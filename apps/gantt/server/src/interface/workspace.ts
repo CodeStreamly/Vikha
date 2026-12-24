@@ -38,7 +38,7 @@ import { bare } from './cookies.ts';
 import { answeredOrRefused, bodyAnswered } from './refusals.ts';
 import { workspaceSave } from './workspaceBodies.ts';
 import { ownPage } from './pages.ts';
-import { accessIn } from './rights.ts';
+import { accessIn, askerIn } from './rights.ts';
 import type { Services, Site } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson, signedOut } from './signIn.ts';
@@ -63,7 +63,7 @@ async function leaving(c: Ctx, signIn: SignInService | null): Promise<Response> 
 
 /** The workspace's settings as the copy runs on them, as the person may see them. */
 async function viewed(c: Ctx, services: Services): Promise<Response> {
-  return json(c, 200, { workspace: await workspaceView(services.workspace, accessIn(c, services)) });
+  return json(c, 200, { workspace: await workspaceView(services.workspace, askerIn(c, services)) });
 }
 
 /** `PUT /api/workspace`: the save kept as the person's, answered with the settings after it. */
@@ -72,8 +72,9 @@ function saved(c: Ctx, services: Services): Promise<Response> {
     const person = askingPerson(c, services);
     if (person === null) return json(c, 401, { error: 'Enter first' });
     const [change, why] = workspaceSave(text);
-    const { projects } = accessIn(c, services);
-    await services.workspace.change(change, { by: person.email.toLowerCase(), ...why }, projects);
+    const saver = { projects: accessIn(c, services).projects, given: services.calendar.given(person.email) };
+    await services.workspace.change(change, { by: person.email.toLowerCase(), ...why }, saver);
+    if (change.teamCalendar !== null) services.calendar.saved(person.email);
     return viewed(c, services);
   });
 }

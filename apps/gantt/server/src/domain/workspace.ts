@@ -9,7 +9,14 @@
  * Its settings and tokens are kept in the database, the tokens encrypted; a value the copy's environment sets wins
  * over the kept one in a workspace drafted from the environment, and in no other.
  */
-import type { TaskStatus, WorkspaceAi, WorkspaceAutomation, WorkspaceHolidays, WorkspaceProblems } from '@vikha/domain';
+import type {
+  AccountCalendar,
+  TaskStatus,
+  WorkspaceAi,
+  WorkspaceAutomation,
+  WorkspaceHolidays,
+  WorkspaceProblems,
+} from '@vikha/domain';
 import { RefusedError } from './recording.ts';
 import type { TeamToml } from './team.ts';
 
@@ -46,10 +53,26 @@ export interface TrackerSettings {
 /** Who each person, by their email in lower case, said they are among the tracker's people; null: nobody (#274). */
 export type TrackerMatches = Readonly<Record<string, string | null>>;
 
+/** The team's calendar as an account connected it, without the key it is reached with ({@link WorkspaceSecrets}). */
+export interface ConnectedCalendar {
+  /** The account's address. */
+  readonly account: string;
+  /** The id of the copy's client the account let in: its key opens nothing through another. */
+  readonly client: string;
+  /** The account's calendars when it was connected. */
+  readonly calendars: readonly AccountCalendar[];
+  /** The id of the one chosen. */
+  readonly id: string;
+  /** Who connected it, by their email in lower case. */
+  readonly by: string;
+}
+
 /** Where the team's time off comes from. */
 interface TimeOffSettings {
   /** The calendar's id, read through its API once the PM has given consent; empty when none. */
   readonly calendarId: string;
+  /** The calendar an account connected, read in place of it; absent while none is. */
+  readonly connected?: ConnectedCalendar | undefined;
 }
 
 /** What a workspace connects to. */
@@ -88,6 +111,8 @@ export interface WorkspaceSecrets {
   readonly trackerToken: string;
   /** The time off calendar's secret address, when it is read without its API. */
   readonly timeOffAddress: string;
+  /** The key of the account that connected the team's calendar; absent while none is connected. */
+  readonly calendarKey?: string | undefined;
 }
 
 /** A workspace before it is kept. */

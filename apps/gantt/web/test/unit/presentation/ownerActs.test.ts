@@ -40,7 +40,7 @@ async function openedBy(role: 'owner' | 'member', answers: { after?: WorkspaceVi
     redraw: () => void steps.push('redraw'),
   };
   const keeper = new WorkspaceSetupKeeper(views, { settings, reporter: reported });
-  const window = openSetup(keeper, reported, role === 'owner' ? owner : null);
+  const window = openSetup(keeper, reported, { owner: role === 'owner' ? owner : null });
   await window.opened;
   return { window, steps, reports: reported.reports };
 }

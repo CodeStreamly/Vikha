@@ -14,7 +14,7 @@ import { WorkspaceSetupKeeper } from '../../../src/application/workspaceSetup.ts
 import { openSetup, workspaceSetupProps } from '../../../src/presentation/workspaceSetup.ts';
 import { reporter } from '../../fixtures.ts';
 import { makeSettingsServer } from '../../settingsServer.ts';
-import { makeWorkspaceView } from '../../settingUp.ts';
+import { makeOffered, makeWorkspaceView } from '../../settingUp.ts';
 
 void test('the setup goes to GanttApp with the save that keeps it, with why and not who, the saved setup handed back', async () => {
   const saved: [WorkspaceSetup, WorkspaceWhy][] = [];
@@ -54,4 +54,22 @@ void test('the page has no window before its first read, then the setup read, th
   const change = { action: 'workspace.edit' as const, by: 'dev-1', comment: '', summary: 'Name: Lumen Works' };
   await onWorkspaceSave?.({ ...shown, name: 'Lumen Works' }, change);
   assert.deepEqual([before, shown.name, window.props().workspaceSetup?.name], [{}, 'Acme', 'Lumen Works']);
+});
+
+void test('#427 AC1: connecting the team’s calendar is offered where the copy can, and gives what the account offers', async () => {
+  const settings = new SettingsKeeper(makeSettingsServer().store);
+  await settings.read();
+  const propsWhere = async (connectsCalendar: boolean) => {
+    const views = {
+      read: () => Promise.resolve(makeWorkspaceView({ connectsCalendar })),
+      save: () => Promise.reject(new Error('unused')),
+      clearExample: () => Promise.reject(new Error('unused')),
+    };
+    const keeper = new WorkspaceSetupKeeper(views, { settings, reporter: reporter() });
+    const window = openSetup(keeper, reporter(), { letIn: () => Promise.resolve(makeOffered()) });
+    await window.opened;
+    return window.props();
+  };
+  const [can, cannot] = [await propsWhere(true), await propsWhere(false)];
+  assert.deepEqual([await can.onTeamCalendar?.(), 'onTeamCalendar' in cannot], [makeOffered(), false]);
 });

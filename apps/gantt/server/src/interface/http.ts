@@ -39,6 +39,7 @@ import { pageText } from './pages.ts';
 import { placeRoutes } from './places.ts';
 import { contentType, staticFile } from './static.ts';
 import { updateRoutes } from './updates.ts';
+import { calendarRoutes } from './teamCalendar.ts';
 import { workspaceRoutes } from './workspace.ts';
 import { localCopy } from './hosts.ts';
 import { oneWorkspace, requestWorkspaceRoutes, servicesIn } from './requestWorkspace.ts';
@@ -103,6 +104,7 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   oauthRoutes(app, served);
   consentRoutes(app, served, site);
   workspaceRoutes(app, site);
+  calendarRoutes(app, served, site);
   mcpRoutes(app, served);
   staticRoutes(app, site);
   app.notFound((c: Ctx) => json(c, 404, { error: 'Not Found' }));

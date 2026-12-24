@@ -45,10 +45,12 @@ const ROUTES = [
   'GET /api/settings',
   'GET /api/updates',
   'GET /api/workspace',
+  'GET /api/workspace/calendar',
   'GET /api/workspace/problems',
   'GET /api/workspaces',
   'GET /api/workspaces/address',
   'GET /auth/back',
+  'GET /auth/calendar',
   'GET /auth/start/:way{[a-z_]{1,32}}',
   'GET /connect',
   'GET /health',
@@ -73,6 +75,7 @@ const ROUTES = [
   'POST /api/updates',
   'POST /api/updates/check',
   'POST /api/who',
+  'POST /api/workspace/calendar',
   'POST /api/workspace/delete',
   'POST /api/workspaces',
   'POST /mcp/consent',
@@ -165,6 +168,7 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ "PUT Quillbrook's grant": 404, "DELETE Quillbrook's grant": 404 },
     ...{ 'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}': 200 },
     ...{ 'POST /api/sign-out': 204, 'POST /api/workspace/delete': 204, 'DELETE /api/workspace/example': 422 },
+    ...{ 'POST /api/workspace/calendar': 409, 'GET /api/workspace/calendar': 404 },
     ...{ 'POST /api/workspaces': 201, 'PUT /api/session to Quillbrook': 403 },
   };
 }

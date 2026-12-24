@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { signInAuth, signInFor } from '../../src/served.ts';
+import { signInAuth, signInFor } from '../../src/copySignIn.ts';
 import type { Door } from '../../src/application/signInPorts.ts';
 import { openKeptCopy } from '../copying.ts';
 import { MemoryIdentities } from '../signingIn.ts';

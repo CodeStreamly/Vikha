@@ -5,43 +5,18 @@
  * and the copy's mark, kept once it has had a workspace and never deleted with one, which names the copy's first.
  */
 import { sql, type RawBuilder, type Transaction } from 'kysely';
-import { z } from 'zod';
 import type { Workspaces } from '../../application/ports.ts';
 import type { WorkspaceEntry } from '../../application/workspacePorts.ts';
-import { AI, AUTOMATIONS, HOLIDAYS, LOGO, PROBLEMS, TRACKER_STATUSES } from '../../common/workspaceSettings.ts';
 import type { TeamToml } from '../../domain/team.ts';
 import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/workspace.ts';
 import { AddressTakenError } from '../../domain/workspaceAddress.ts';
-import { TEAM } from '../parse.ts';
 import { changing } from './changes.ts';
 import { deleteExample } from './exampleRows.ts';
+import { isNone, NO_SECRETS, SECRETS, SETTINGS } from './keptWorkspace.ts';
 import { isWorkspaceId, overTables, scopeFor } from './queries.ts';
 import type { Database } from './schema.ts';
 import { SealedStore } from './sealedStore.ts';
 import { addressTurn, isAddressFree, madeAddress, moveAddress, takeFormer } from './workspaceAddresses.ts';
-
-/** A workspace's settings as kept. */
-const SETTINGS = z.object({
-  tracker: z.object({
-    site: z.string(),
-    project: z.string(),
-    email: z.string(),
-    prioritiesPage: z.string(),
-    fields: z.object({ project: z.string(), start: z.string() }).optional(),
-    statuses: TRACKER_STATUSES.optional(),
-  }),
-  timeOff: z.object({ calendarId: z.string() }),
-  team: TEAM.optional(),
-  origin: z.enum(['environment', 'demo', 'made']).optional(),
-  owner: z.string().optional(),
-  madeOn: z.iso.date().optional(),
-  caughtUpTo: z.iso.date().optional(),
-  ai: AI.optional(),
-  automations: AUTOMATIONS.optional(),
-  matches: z.record(z.string(), z.string().nullable()).optional(),
-  ...{ problems: PROBLEMS.optional(), holidays: HOLIDAYS.optional() },
-  logo: LOGO.optional(),
-});
 
 /**
  * Every table of a workspace's data but the workspaces themselves; the copy's own tables (the migrations, the NBU's
@@ -67,12 +42,6 @@ const WORKSPACE_TABLES = [
   'agent_key',
   'workspace_members',
 ] as const satisfies readonly (keyof Database)[];
-
-/** A workspace's tokens, once opened. */
-const SECRETS = z.object({ trackerToken: z.string(), timeOffAddress: z.string() });
-
-/** No tokens at all. */
-const NO_SECRETS: WorkspaceSecrets = { trackerToken: '', timeOffAddress: '' };
 
 /** A row as read. */
 interface Row extends Pick<Workspace, 'id' | 'name' | 'address'> {
@@ -203,8 +172,7 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
 
   /** The tokens sealed with the copy's key; null when none is set. */
   #sealed(secrets: WorkspaceSecrets): string | null {
-    const isNone = [secrets.trackerToken, secrets.timeOffAddress].every((secret) => secret === '');
-    return isNone ? null : this.sealer.seal(JSON.stringify(secrets));
+    return isNone(secrets) ? null : this.sealer.seal(JSON.stringify(secrets));
   }
 
   /**

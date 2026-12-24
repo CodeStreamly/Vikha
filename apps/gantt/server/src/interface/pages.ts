@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The page's windows the server sends at an address of their own (the consent window at `/mcp/authorize` and
- * `/connect`, the workspace's delete at `/workspace/delete`, an invitation at `/invite`): an HTML file of the page's folder, never framed (RFC 9700 §4.16), and
+ * `/connect`, the workspace's delete at `/workspace/delete`, an invitation at `/invite`, the end of the window a
+ * calendar's account is chosen in at `/auth/calendar`): an HTML file of the page's folder, never framed (RFC 9700 §4.16), and
  * every HTML page with the copy's own address written in.
  */
 import { readFileSync } from 'node:fs';

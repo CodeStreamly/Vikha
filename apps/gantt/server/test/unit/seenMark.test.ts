@@ -46,7 +46,8 @@ function makeView(name = 'Acme'): NonNullable<Shown['workspace']> {
     statuses: null,
   };
   const holidays = makeWorkspaceHolidays();
-  const rest = { calendar: '', timezone: 'UTC', team: [], ai: null, automations: [], fixed: [], example: false };
+  const calendars = { calendar: '', teamCalendar: null, connectsCalendar: false };
+  const rest = { ...calendars, timezone: 'UTC', team: [], ai: null, automations: [], fixed: [], example: false };
   return { name, logo: null, address: 'acme', tracker, holidays, ...rest, problems: { to: 'github' } };
 }
 
@@ -165,4 +166,19 @@ test('the same things read back with their keys in another order make the same m
   const kept = (motto: SettingValue): Partial<Shown> => ({ settings: { settings: { motto }, version: 1 } });
   assert.equal(markOf(kept({ b: 1, a: { d: 2, c: 3 } })), markOf(kept({ a: { c: 3, d: 2 }, b: 1 })));
   assert.notEqual(markOf(kept(['a', 'b'])), markOf(kept(['b', 'a'])));
+});
+
+test('#427: a reading of the team’s calendar moves no mark, and one that stops answering moves those of the settings', () => {
+  const connected = (syncedAt: string | null, why: 'down' | null): Partial<Shown> => {
+    const teamCalendar = { ...{ account: makeEmail(), id: 'team-calendar', calendars: [] }, syncedAt, why };
+    return { workspace: { ...makeView(), teamCalendar } };
+  };
+  const [read, later, down] = [
+    connected('2026-12-03T14:05', null),
+    connected('2026-12-03T14:20', null),
+    connected(null, 'down'),
+  ];
+  assert.equal(markOf(read), markOf(later));
+  assert.notEqual(markOf(read), markOf(down));
+  assert.notEqual(markOf(read), markOf({ workspace: makeView() }));
 });

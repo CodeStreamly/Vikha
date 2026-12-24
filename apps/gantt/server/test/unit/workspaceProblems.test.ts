@@ -11,12 +11,15 @@ import { workspaceView } from '../../src/application/workspaceView.ts';
 import { changedWorkspace } from '../../src/domain/workspaceChange.ts';
 import { makeEmail } from '../factories.ts';
 import { makeKeptWorkspace, makeNewcomer, openCopy, openKeptCopy } from '../copying.ts';
-import { makeWorkspaceChange, makeWorkspaceSettings } from '../workspaces.ts';
+import { makeWorkspaceChange, makeWorkspaceSettings, makeSaver } from '../workspaces.ts';
 
 /** Why the save was made, by Nadia. */
 function makeEntry(): { by: string; comment: string; summary: string } {
   return { by: makeEmail('nadia'), comment: '', summary: 'Where problems go: Your admin’s e-mail' };
 }
+
+/** The copy's owner, asking on a copy without sign-in. */
+const OWNER = { access: ROLE_TEMPLATES.owner, email: null };
 
 test('AC6: a save sets where problems go in the workspace’s settings, and keeps the rest of them as sent', () => {
   const problems = { to: 'link', link: 'https://forms.lumen.example/bugs' } as const;
@@ -28,13 +31,13 @@ test('AC6: a save of an admin’s e-mail is kept with who and why, and the setti
   const draft = { settings: makeWorkspaceSettings({ owner: makeEmail('nadia') }) };
   const { copy, store } = await openKeptCopy(draft);
   const problems = { to: 'email', email: makeEmail('help') } as const;
-  await copy.change(makeWorkspaceChange({ token: 'token-2', problems }), makeEntry(), 'all');
-  const view = await workspaceView(copy, ROLE_TEMPLATES.owner);
+  await copy.change(makeWorkspaceChange({ token: 'token-2', problems }), makeEntry(), makeSaver());
+  const view = await workspaceView(copy, OWNER);
   assert.deepEqual([store.kept?.settings.problems, store.log, view?.problems], [problems, [makeEntry()], problems]);
 });
 
 test('AC6: a workspace whose owner never chose sends problems to Vikha’s developers on GitHub', async () => {
-  const view = await workspaceView((await openKeptCopy()).copy, ROLE_TEMPLATES.owner);
+  const view = await workspaceView((await openKeptCopy()).copy, OWNER);
   assert.deepEqual(view?.problems, { to: 'github' });
 });
 

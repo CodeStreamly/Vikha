@@ -54,6 +54,7 @@ function pageFolder(): string {
   writeFileSync(join(root, 'index.html'), '<p>page</p>');
   writeFileSync(join(root, 'consent.html'), CONSENT_HTML);
   writeFileSync(join(root, 'workspaceDelete.html'), '<p>delete</p>');
+  writeFileSync(join(root, 'calendarBack.html'), '<p>back</p>');
   return root;
 }
 

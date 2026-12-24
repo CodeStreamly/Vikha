@@ -1,7 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The page's test data for the workspace's settings window, invented: Acme's workspace as the server answers it. */
-import type { WorkspaceChange, WorkspaceHolidays, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
+import type {
+  OfferedCalendars,
+  TeamCalendar,
+  WorkspaceChange,
+  WorkspaceHolidays,
+  WorkspaceProblems,
+  WorkspaceView,
+} from '@vikha/domain';
 import type { GanttAutomation } from '../../design-system/index.d.ts';
 import type { ProblemsSource } from '../src/application/problems.ts';
 import type { KeptSetup } from '../src/application/setupParts.ts';
@@ -33,7 +40,7 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
       fields: null,
       statuses: null,
     },
-    calendar: 'time-off@acme.example',
+    ...{ calendar: 'time-off@acme.example', teamCalendar: null, connectsCalendar: false },
     timezone: 'Europe/Kyiv',
     holidays: makeWorkspaceHolidays(),
     team: [{ id: 'dev-1', name: 'Dana', email: 'dana@acme.example' }],
@@ -82,7 +89,8 @@ export function makeAutomation(over: Partial<GanttAutomation> = {}): GanttAutoma
 export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): WorkspaceChange {
   const { site, email, project, prioritiesPage, fields, statuses } = makeWorkspaceView().tracker;
   const tracker = { site, email, project, prioritiesPage, fields, statuses };
-  const kept = { calendar: 'time-off@acme.example', ai: null, automations: [], problems: { to: 'github' } as const };
+  const calendars = { calendar: 'time-off@acme.example', teamCalendar: null };
+  const kept = { ...calendars, ai: null, automations: [], problems: { to: 'github' } as const };
   return {
     name: 'Lumen Works',
     logo: null,
@@ -94,4 +102,20 @@ export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): Worksp
     ...kept,
     ...over,
   };
+}
+
+/** Dana's account connected, its calendar «Time off» chosen and read at 14:05 on 3 Dec; `over` changes some of it. */
+export function makeTeamCalendar(over: Partial<TeamCalendar> = {}): TeamCalendar {
+  const calendars = [
+    { id: 'team-calendar', name: 'Time off', right: 'write' as const },
+    { id: 'holidays', name: 'Holidays', right: 'read' as const },
+  ];
+  const read = { syncedAt: '2026-12-03T14:05', why: null };
+  return { account: 'dana@acme.example', id: 'team-calendar', calendars, ...read, ...over };
+}
+
+/** What Dana's account offers once it let Vikha in: both its calendars, with how much time off each would begin. */
+export function makeOffered(): OfferedCalendars {
+  const { account, calendars } = makeTeamCalendar();
+  return { account, calendars: calendars.map((calendar) => ({ ...calendar, events: 4 })) };
 }

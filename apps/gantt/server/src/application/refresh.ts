@@ -15,7 +15,7 @@ import { buildPlan } from '../domain/plan.ts';
 import { knownWith, projectNow, type KnownProject } from '../domain/projects.ts';
 import type { Built } from '../domain/seen.ts';
 import { pullFailureWords } from '../domain/pullFailure.ts';
-import { readCalendar, takeIn, type CalendarRead } from './calendarReading.ts';
+import { readCalendar, stateAfter, takeIn, type CalendarRead, type CalendarState } from './calendarReading.ts';
 import { withRecords } from './planRecords.ts';
 import { projectsLearned } from './projects.ts';
 import { Serial } from '@vikha/domain';
@@ -43,6 +43,7 @@ export class PlanService {
   #priorities: Record<string, number> = {};
   #known: readonly KnownProject[] = [];
   #last: Drawn | null = null;
+  #calendar: CalendarState | null = null;
   readonly #line = new Serial();
   #opening: () => Promise<void> = () => Promise.resolve();
 
@@ -116,6 +117,18 @@ export class PlanService {
     });
   }
 
+  /** The people of the plan as the tracker and the team name them, whatever they chose to be known by. */
+  async namedPeople(): Promise<GanttPlan['people']> {
+    await this.last();
+    return this.#last?.named ?? [];
+  }
+
+  /** How the team's calendar was last read, read now when it was not yet; null without one. */
+  async calendarState(): Promise<CalendarState | null> {
+    if (this.#calendar === null) await this.#line.run(() => this.#readAway());
+    return this.#calendar;
+  }
+
   /** When the task source was last pulled. */
   pulledAt(): Promise<string> {
     return this.#src.tasks.pulledAt();
@@ -158,6 +171,14 @@ export class PlanService {
     }
   }
 
+  /** What the team's calendar holds now, how the reading went kept. */
+  async #readAway(): Promise<CalendarRead> {
+    const { calendar, clock } = this.#src;
+    const away = await readCalendar(calendar);
+    if (calendar) this.#calendar = stateAfter(away, this.#calendar, clock.minute());
+    return away;
+  }
+
   /** The plan from every source, pulling the tasks first when asked. */
   async #build(pull: boolean): Promise<Drawn> {
     const notes: string[] = [];
@@ -165,7 +186,7 @@ export class PlanService {
       await this.#src.tasks.pull();
       await this.#readPriorities(notes);
     }
-    const away = await readCalendar(this.#src.calendar);
+    const away = await this.#readAway();
     return this.#drawn({ events: away.events, notes: [...notes, ...away.notes] });
   }
 

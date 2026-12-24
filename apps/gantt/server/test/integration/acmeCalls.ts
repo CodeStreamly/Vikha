@@ -30,7 +30,7 @@ const PAYMENT = 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}';
 const GRANT = '/api/connections/:grant{[A-Za-z0-9-]{1,64}}';
 
 /** The windows at an address of their own that only show themselves. */
-const WINDOWS = ['/workspace/delete', '/connect', '/invite'];
+const WINDOWS = ['/workspace/delete', '/connect', '/invite', '/auth/calendar'];
 
 /** What every GET reads before anything is written: its route and the path asked. */
 const READS: readonly (readonly [string, string])[] = [
@@ -43,6 +43,7 @@ const READS: readonly (readonly [string, string])[] = [
   ['GET /api/rates', '/api/rates?date=2026-12-02&currency=EUR'],
   ['GET /api/updates', '/api/updates'],
   ['GET /api/workspace', '/api/workspace'],
+  ['GET /api/workspace/calendar', '/api/workspace/calendar'],
   ['GET /api/workspace/problems', '/api/workspace/problems'],
   ['GET /api/workspaces', '/api/workspaces'],
   ['GET /api/members', '/api/members'],
@@ -154,6 +155,7 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('PUT /api/updates/channel', sent('PUT', '/api/updates/channel', { channel: 'edge' }));
   await browser.send('PUT /api/members', sent('PUT', '/api/members', makeOmarInvite()));
   await browser.send('PUT /api/match', sent('PUT', '/api/match', { person: null }));
+  await browser.send('POST /api/workspace/calendar', toCopy('/api/workspace/calendar', { method: 'POST' }));
   await browser.send('PUT /api/workspace', sent('PUT', '/api/workspace', makeAcmeSave()));
   await browser.send('DELETE /api/workspace/example', toCopy('/api/workspace/example', { method: 'DELETE' }));
   await browser.send('POST /api/workspaces', posted('/api/workspaces', { name: 'Acme Annex' }));

@@ -26,12 +26,13 @@ import {
 import type { WorkspaceHolidays } from '@vikha/domain';
 import { CostsService } from './application/costs.ts';
 import { PaymentsService } from './application/money.ts';
-import type { CalendarSources } from './application/calendarReading.ts';
-import type { Priorities, TaskSource, TeamSource, TimeOffCalendar } from './application/ports.ts';
+import { connectedCalendar, type CalendarSources } from './application/calendarReading.ts';
+import type { CalendarAccounts, Priorities, TaskSource, TeamSource, TimeOffCalendar } from './application/ports.ts';
 import { ProfilesService } from './application/profiles.ts';
 import { ProjectsService } from './application/projectChanges.ts';
 import { PlanService } from './application/refresh.ts';
 import type { Parts } from './application/copyParts.ts';
+import { keptCalendar } from './domain/connectedCalendar.ts';
 import { holidaysIn } from './domain/holidaysSaved.ts';
 import { originOf, type Workspace } from './domain/workspace.ts';
 import { JiraCache } from './infrastructure/atlassian/cache.ts';
@@ -41,7 +42,7 @@ import { DemoTracker } from './infrastructure/demo/tracker.ts';
 import { TRACKER_NAME, trackerSources } from './infrastructure/atlassian/sources.ts';
 import { GoogleCalendar } from './infrastructure/calendar/google.ts';
 import { IcsCalendar } from './infrastructure/calendar/ics.ts';
-import { GoogleToken } from './infrastructure/calendar/token.ts';
+import { GoogleToken, savedConsent } from './infrastructure/calendar/token.ts';
 import { tellChanged } from './infrastructure/database/changes.ts';
 import { DbCosts } from './infrastructure/database/costs.ts';
 import { DbDecisions } from './infrastructure/database/decisions.ts';
@@ -52,7 +53,7 @@ import { DbCards } from './infrastructure/database/personCards.ts';
 import { DbNotes } from './infrastructure/database/personNotes.ts';
 import { DbTakenEvents } from './infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from './infrastructure/database/timeOff.ts';
-import { scopeFor, type Scope } from './infrastructure/database/queries.ts';
+import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbTeam } from './infrastructure/database/team.ts';
 import type { DbWorkspaces } from './infrastructure/database/workspaces.ts';
@@ -91,11 +92,15 @@ export function calendarConsent(env: Env, isFirst: boolean): string | null {
   return isFirst ? tokenFile(env) : null;
 }
 
-/** The API when the workspace may use a consent that was given, else the iCal address, else none. */
+/**
+ * The API when the workspace may use a consent that was given, else the iCal address, else none.
+ *
+ * @knownIssue defect - an iCal address typed in the workspace's settings is kept as a calendar's id and never read (#467)
+ */
 export function timeOffCalendar(env: Env, zone: string, consent: string | null): TimeOffCalendar | null {
   const [calendarId, ics] = [value(env, 'TIME_OFF_CALENDAR_ID'), value(env, 'TIME_OFF_ICS_URL')];
   if (calendarId !== '' && consent !== null && existsSync(consent)) {
-    return new GoogleCalendar(calendarId, new GoogleToken(consent), zone);
+    return new GoogleCalendar(calendarId, new GoogleToken(savedConsent(consent)), zone);
   }
   return ics === '' ? null : new IcsCalendar(ics, zone);
 }
@@ -124,14 +129,15 @@ export function trackerOf(env: Env, tasks: TaskSource): string | null {
 }
 
 /**
- * The copy's environment, its database, its workspaces' store and their task copies: what every workspace's parts are
- * built over; and whether the environment may speak for the workspace, which only the copy's first may.
+ * The copy's environment, its database, its workspaces' store, their task copies and the accounts let in to their
+ * calendars with the copy's client as it is now: what every workspace's parts are built over; and whether the environment may speak for the workspace, which only the copy's first may.
  */
 interface Ground {
   readonly env: Env;
   readonly db: Kysely<Database>;
   readonly store: DbWorkspaces;
   readonly folders: WorkspaceFolders;
+  readonly accounts: () => CalendarAccounts | null;
   readonly isFirst: boolean;
 }
 
@@ -141,8 +147,9 @@ interface Held {
   readonly folder: string;
 }
 
-/** What the workspace runs with: its environment, its team, and the settings the environment sets for it. */
+/** What the workspace runs with: itself, its environment, its team, and the settings the environment sets for it. */
 interface RunWith {
+  readonly workspace: Workspace | null;
   readonly env: Env;
   readonly team: TeamSource;
   readonly fixed: Fixed;
@@ -155,9 +162,9 @@ interface RunWith {
 function runWith({ env: given, db, store, isFirst }: Ground, workspace: Workspace | null): RunWith {
   if (isFirst || workspace === null) {
     const env = envFor(given, workspace);
-    return { env, team: teamFor(env, { store, workspace }, db), fixed: fixedBy(given, workspace) };
+    return { workspace, env, team: teamFor(env, { store, workspace }, db), fixed: fixedBy(given, workspace) };
   }
-  return { env: envWith(copyEnv(given), workspace), team: new DbTeam(db, workspace.id), fixed: {} };
+  return { workspace, env: envWith(copyEnv(given), workspace), team: new DbTeam(db, workspace.id), fixed: {} };
 }
 
 /** The public holidays the plan is counted with: what the workspace keeps, null in an empty copy. */
@@ -165,23 +172,31 @@ function holidaysOf(workspace: Workspace | null): WorkspaceHolidays | null {
   return workspace === null ? null : holidaysIn(workspace.settings.holidays);
 }
 
-/** Where a workspace's calendar is read into: its rows, its time off, its zone, and whether the copy holds it. */
-interface CalendarPlace {
-  readonly scope: Scope;
-  readonly timeOff: DbTimeOff;
+/** Where a workspace's calendar is read into: what is taken in from it, its time off, its zone. */
+interface CalendarPlace extends Pick<CalendarSources, 'taken' | 'timeOff'> {
   readonly zone: string;
-  readonly isHeld: boolean;
 }
 
-/** The workspace's calendar with what is taken in from it; none without one, and in a copy that holds no workspace. */
-function calendarOf(ground: Ground, env: Env, { scope, timeOff, zone, isHeld }: CalendarPlace): CalendarSources | null {
-  const calendar = isHeld ? timeOffCalendar(env, zone, calendarConsent(env, ground.isFirst)) : null;
-  return calendar === null ? null : { calendar, taken: new DbTakenEvents(ground.db, scope), timeOff };
+/**
+ * The workspace's calendar with what is taken in from it: the one an account connected, unless the environment sets
+ * another; none without either, and in a copy that holds no workspace.
+ */
+function calendarOf(
+  { isFirst, accounts }: Ground,
+  { env, fixed, workspace }: RunWith,
+  { taken, timeOff, zone }: CalendarPlace,
+): CalendarSources | null {
+  if (workspace === null) return null;
+  const kept = fixed.calendar === undefined ? keptCalendar(workspace) : null;
+  const calendar =
+    kept === null ? timeOffCalendar(env, zone, calendarConsent(env, isFirst)) : connectedCalendar(kept, accounts, zone);
+  return calendar === null ? null : { calendar, taken, timeOff };
 }
 
 /** The parts of this workspace (none: an empty copy), over the copy's environment and database. */
 export async function partsFor(ground: Ground, workspace: Workspace | null): Promise<Parts> {
-  const { env, team, fixed } = runWith(ground, workspace);
+  const run = runWith(ground, workspace);
+  const { env, team, fixed } = run;
   const zone = (await team.read()).timezone;
   const clock = new SystemClock(zone);
   const folder = ground.folders.tasksOf(workspace?.id ?? null);
@@ -191,6 +206,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const known = new DbProjects(ground.db, scope);
   const decisions = new DbDecisions(ground.db, scope);
   const [timeOff, cards] = [new DbTimeOff(ground.db, scope), new DbCards(ground.db, scope)];
+  const taken = new DbTakenEvents(ground.db, scope);
   const { matches } = workspace?.settings ?? {};
   const profiles = new ProfilesService({ store: new DbProfiles(ground.db, scope), team, matches });
   const plans = new PlanService({
@@ -199,7 +215,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     payments,
     clock,
     priorities,
-    calendar: calendarOf(ground, env, { zone, scope, timeOff, isHeld: workspace !== null }),
+    calendar: calendarOf(ground, run, { taken, timeOff, zone }),
     costs: new DbCosts(ground.db, scope),
     projects: workspace === null ? null : known,
     decisions,
@@ -214,6 +230,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const money = new PaymentsService(books);
   const costs = new CostsService(new DbCosts(ground.db, scope), books);
   const projects = new ProjectsService({ store: known, plans, clock });
-  const kept = { decisions, timeOff, cards, notes: new DbNotes(ground.db, scope), profiles, team, fixed };
+  const calendars = { accounts: () => (fixed.calendar === undefined ? ground.accounts() : null), taken };
+  const kept = { calendars, decisions, timeOff, cards, notes: new DbNotes(ground.db, scope), profiles, team, fixed };
   return { plans, money, costs, projects, ...kept, tracker: trackerOf(env, tasks), zone, clock };
 }

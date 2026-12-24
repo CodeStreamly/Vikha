@@ -193,6 +193,16 @@ the three updater lines in `.env` the copy has no updater, and Settings says to 
 
 ## The time off calendar
 
+In a copy that signs in with a Google client of its own, the team's calendar is connected on the page, in the workspace's
+settings → Connections → Team calendar, by one who may edit the settings. In that client's Google Cloud project:
+
+- turn on the Google Calendar API; until it is on, the settings say so when somebody connects;
+- set the consent screen's publishing status to «In production», unless its users are «Internal»: Google ends a consent
+  given to an app in «Testing» after seven days, and the calendar then has to be connected again.
+
+Disconnecting there forgets the key and keeps the time off; the access itself is taken away in the Google account
+(myaccount.google.com → Security → third-party connections). What `.env` sets, below, wins over the settings.
+
 With `TIME_OFF_CALENDAR_ID` in `.env`, the app reads the team's time off from that Google calendar with the PM's
 consent, given once:
 

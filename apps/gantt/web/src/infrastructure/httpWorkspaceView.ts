@@ -13,6 +13,7 @@
 import type { TaskStatus, WorkspaceChange, WorkspacePerson, WorkspaceTracker, WorkspaceView } from '@vikha/domain';
 import { RequestRefusedError, type WorkspaceViews } from '../application/ports.ts';
 import { AddressTakenError } from '../application/workspaces.ts';
+import { teamCalendarOf } from './calendarAnswer.ts';
 import { answered, everyOf, fieldOf, isTextOrNull, jsonRequest, readRequest, textOf } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 import { aiOf, automationsOf, fixedOf, holidaysOf, problemsOf } from './workspaceAnswer.ts';
@@ -73,18 +74,27 @@ function ownOf(value: unknown): Pick<Extras, 'logo' | 'address' | 'holidays'> | 
   return !isTextOrNull(logo) || address === null || holidays === null ? undefined : { logo, address, holidays };
 }
 
+/** The team's connected calendar and whether one can be connected here, as a value holds them; undefined when it does not. */
+function calendarsOf(value: unknown): Pick<Extras, 'teamCalendar' | 'connectsCalendar'> | undefined {
+  const [teamCalendar, connects] = [teamCalendarOf(fieldOf(value, 'teamCalendar')), fieldOf(value, 'connectsCalendar')];
+  return teamCalendar === undefined || typeof connects !== 'boolean'
+    ? undefined
+    : { teamCalendar, connectsCalendar: connects };
+}
+
 /**
- * What is the workspace's own, the AI, the automations, where problems go, what the environment sets and whether the
+ * What is the workspace's own, its connected calendar, the AI, the automations, where problems go, what the environment sets and whether the
  * example is there, as a value holds them; undefined when it does not.
  */
 function extrasOf(value: unknown): Extras | undefined {
   const [ai, automations] = [aiOf(fieldOf(value, 'ai')), automationsOf(fieldOf(value, 'automations'))];
   const [problems, fixed] = [problemsOf(fieldOf(value, 'problems')), fixedOf(fieldOf(value, 'fixed'))];
-  const [own, example] = [ownOf(value), fieldOf(value, 'example')];
-  if (own === undefined || ai === undefined || automations === null || fixed === null) return undefined;
+  const [own, calendars, example] = [ownOf(value), calendarsOf(value), fieldOf(value, 'example')];
+  if (own === undefined || calendars === undefined) return undefined;
+  if (ai === undefined || automations === null || fixed === null) return undefined;
   return problems === null || typeof example !== 'boolean'
     ? undefined
-    : { ...own, ai, automations, problems, fixed, example };
+    : { ...own, ...calendars, ai, automations, problems, fixed, example };
 }
 
 /** The workspace a value holds, null for none; undefined when it is not one. */

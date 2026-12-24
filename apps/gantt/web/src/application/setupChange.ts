@@ -6,7 +6,7 @@
  *
  * @remarks
  * The server keeps the name, the icon, the address, the tracker (its site, account, project, token, priorities page, fields and statuses),
- * the calendar, the time zone, the public holidays, the AI, the automations and where problems go (`setupProblems.ts`). A part the window shows in a shape the server has no word
+ * the calendar, the team's connected one (`setupCalendar.ts`), the time zone, the public holidays, the AI, the automations and where problems go (`setupProblems.ts`). A part the window shows in a shape the server has no word
  * for (a status in the backlog's or the waiting column, a due or estimate field, all of the tracker's projects or
  * several, the AI turned on) is left as the
  * server holds it, so the window's setup after the save differs there and the save names it as not kept
@@ -15,6 +15,7 @@
 import type { TaskStatus, WorkspaceAi, WorkspaceChange, WorkspaceHolidays, WorkspaceView } from '@vikha/domain';
 import type { GanttTask, PublicHoliday, WorkspaceSetup } from '../../../design-system/index.d.ts';
 import { canonical } from '../domain/canonical.ts';
+import { calendarAfter, calendarAsked } from './setupCalendar.ts';
 import { problemsAsked } from './setupProblems.ts';
 
 /** The board's column each of the chart's statuses is shown in. */
@@ -103,8 +104,11 @@ function holidaysOf({ holidays, daysOff }: WorkspaceSetup, held: WorkspaceHolida
   return { country: holidays, off: [...off], own: own.map((day) => ({ date: day.date, name: nameOf(day) })) };
 }
 
-/** The change a saved setup asks of the server, over the settings it was opened with. */
-export function changeOf(next: WorkspaceSetup, view: WorkspaceView): WorkspaceChange {
+/**
+ * The change a saved setup asks of the server, over the settings it was opened with; `letIn` is the account let in to
+ * its calendars since then, null when none was.
+ */
+export function changeOf(next: WorkspaceSetup, view: WorkspaceView, letIn: string | null = null): WorkspaceChange {
   const { jira } = next;
   return {
     name: next.name,
@@ -120,6 +124,7 @@ export function changeOf(next: WorkspaceSetup, view: WorkspaceView): WorkspaceCh
     },
     token: jira.token === undefined || jira.token === '' ? null : jira.token,
     calendar: next.calendar,
+    teamCalendar: calendarAsked(next.teamCalendar, view.teamCalendar, letIn),
     timezone: next.tz,
     holidays: holidaysOf(next, view.holidays),
     ai: aiOf(next.ai, view.ai),
@@ -138,6 +143,7 @@ export function viewAfter(view: WorkspaceView, change: WorkspaceChange): Workspa
     address: change.address ?? view.address,
     tracker: { ...tracker, ...change.tracker, tokenSet: tracker.tokenSet || change.token !== null },
     calendar: change.calendar,
+    teamCalendar: calendarAfter(view.teamCalendar, change.teamCalendar),
     timezone: change.timezone,
     holidays: change.holidays,
     ai: change.ai,

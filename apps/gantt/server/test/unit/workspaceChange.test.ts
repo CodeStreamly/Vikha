@@ -7,8 +7,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { RefusedError } from '../../src/domain/recording.ts';
-import { changedWorkspace, touchedFixed } from '../../src/domain/workspaceChange.ts';
+import { changedWorkspace, settingsSaved, touchedFixed } from '../../src/domain/workspaceChange.ts';
+import { keptCalendar } from '../../src/domain/connectedCalendar.ts';
+import { makeConnected, makeCalendarGrant } from '../connecting.ts';
 import { makeKeptWorkspace, makeSeedTeam } from '../copying.ts';
+import { makeEmail } from '../factories.ts';
 import { makeAutomation, makeFixed, makeIcon, makeWorkspaceChange, makeWorkspaceSecrets } from '../workspaces.ts';
 
 test('a save sets the name, the tracker, the calendar and the time zone, and keeps the token and the team', () => {
@@ -156,4 +159,30 @@ test('#387 AC6: an icon put in is kept, stays with a save that sends it again, a
   const kept = changedWorkspace(held, makeWorkspaceChange({ logo: makeIcon() }), {});
   const gone = changedWorkspace(kept, makeWorkspaceChange({ logo: null }), {});
   assert.deepEqual([kept.settings.logo, gone.settings.logo], [makeIcon(), undefined]);
+});
+
+test('#427 AC1: a save keeps the calendar let in with the rest of the settings, by one who is not the owner too', () => {
+  const held = makeKeptWorkspace();
+  const teamCalendar = { account: makeEmail(), id: 'team-calendar', again: true };
+  const change = makeWorkspaceChange({ calendar: held.settings.timeOff.calendarId, token: 'token-2', teamCalendar });
+  const saver = { projects: 'all', given: makeCalendarGrant() } as const;
+  const next = settingsSaved(change, makeEmail(), saver)(held, {});
+  assert.deepEqual([keptCalendar(next), next.name], [{ connected: makeConnected(), key: 'key-1' }, 'Lumen Works']);
+  const later = settingsSaved({ ...change, token: null, teamCalendar: null }, makeEmail('omar'), {
+    ...saver,
+    given: null,
+  });
+  assert.deepEqual(keptCalendar(later(next, {})), keptCalendar(next));
+});
+
+test('#427: no calendar is connected where the copy’s environment sets one, and one connected before may be let go', () => {
+  const teamCalendar = { account: makeEmail(), id: 'team-calendar', again: true };
+  const fixed = makeFixed();
+  const touched = [teamCalendar, 'off', null].map((asked) =>
+    touchedFixed(
+      { ...makeWorkspaceChange(), teamCalendar: asked as typeof teamCalendar },
+      { calendar: fixed.calendar ?? '' },
+    ),
+  );
+  assert.deepEqual(touched, [['calendar'], [], []]);
 });

@@ -41,6 +41,14 @@ function clientSeen({ grant, name, rights }: Connection): Pick<Connection, 'gran
   return { grant, name, rights };
 }
 
+/** What of the settings moves the mark: not when the team's calendar was last read, or every reading would read each open page again. */
+function settingsMarked(workspace: WorkspaceView | null): WorkspaceView | null {
+  const calendar = workspace?.teamCalendar ?? null;
+  return workspace === null || calendar === null
+    ? workspace
+    : { ...workspace, teamCalendar: { ...calendar, syncedAt: null } };
+}
+
 /** The value with an object's keys in order; anything else as it is. */
 function inOrder(_key: string, value: unknown): unknown {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
@@ -55,7 +63,7 @@ export function seenMark(shown: Shown, viewer: Viewer, digest: (text: string) =>
   const shared = settings && { ...settings, settings: settingsSeen(settings.settings, sightOf(viewer, plan.plan)) };
   const seen = {
     ...{ name, logo, settings: shared, problems, built: plan },
-    workspace: access.areas.settings === 'none' ? null : workspace,
+    workspace: access.areas.settings === 'none' ? null : settingsMarked(workspace),
     members: access.areas.people === 'none' ? null : members,
     connections: access.areas.settings === 'edit' ? connections.map(clientSeen) : null,
   };

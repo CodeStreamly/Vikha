@@ -28,12 +28,14 @@ import { httpProblems } from './infrastructure/httpProblems.ts';
 import { ProblemsKeeper } from './application/problems.ts';
 import { OwnNotes } from './application/notes.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
+import { httpTeamCalendar } from './infrastructure/httpTeamCalendar.ts';
 import { httpWorkspaceView } from './infrastructure/httpWorkspaceView.ts';
 import { WorkspaceSetupKeeper } from './application/workspaceSetup.ts';
 import { withAddress } from './presentation/workspaceMove.ts';
 import { openSetup, type OwnerActs } from './presentation/workspaceSetup.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { mountPage } from './presentation/ganttPage.ts';
+import { lettingIn } from './presentation/accountWindow.ts';
 import { arrive } from './presentation/arriving.ts';
 import { mountInvitation } from './presentation/invitation.ts';
 import { mountFirstVisit } from './presentation/firstVisit.ts';
@@ -67,6 +69,7 @@ const source = httpPlanSource(fetchHere);
 const settings = httpSettings(fetchHere);
 const keeper = new SettingsKeeper(settings);
 const setups = new WorkspaceSetupKeeper(httpWorkspaceView(fetchHere), { settings: keeper, reporter });
+const letIn = lettingIn(window, httpTeamCalendar(fetchHere));
 const kept = httpKept(fetchHere);
 const problems = new ProblemsKeeper(httpProblems(fetchHere));
 const notes = new OwnNotes(kept.notes);
@@ -170,7 +173,7 @@ function openPlan(session: PageSession, entered: Entered): void {
   const clients = openClients(connections, reporter, switcherWiring.redraw);
   const today = new Date().toISOString().slice(0, 10);
   const people = openTeam(new MembersKeeper(members, session.person), reporter, readsMembers(session));
-  const setup = openSetup(setups, reporter, session.person?.role === 'owner' ? ownerActs : null);
+  const setup = openSetup(setups, reporter, { owner: session.person?.role === 'owner' ? ownerActs : null, letIn });
   const draw = mountPage({
     signedIn: signedInHere(session, entered),
     window,

@@ -18,11 +18,11 @@ import { TeamAccess } from './teamAccess.ts';
 import type { Team } from '../domain/team.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { deletable, roleIn, type Deleter, type Workspace, type WorkspaceRole } from '../domain/workspace.ts';
-import { settingsSaved, type WorkspaceEdit } from '../domain/workspaceChange.ts';
+import { settingsSaved, type SettingsSaver, type WorkspaceEdit } from '../domain/workspaceChange.ts';
 import type { CopyDeps, Parts, Watcher } from './copyParts.ts';
 import type { EntryDoor } from './entry.ts';
 import type { AskedName, WorkspaceEntry } from './workspacePorts.ts';
-import { Serial, type Access, type WorkspaceChange } from '@vikha/domain';
+import { Serial, type WorkspaceChange } from '@vikha/domain';
 
 /** The copy's workspace, its parts, and what changes it. */
 export class CopyWorkspace implements EntryDoor {
@@ -200,14 +200,14 @@ export class CopyWorkspace implements EntryDoor {
   }
 
   /**
-   * Keep the workspace's settings as a save from its window by one who sees these projects sets them, logged with who and why, and hold it.
+   * Keep the workspace's settings as a save from its window by this person sets them, logged with who and why, and hold it.
    *
    * @throws RefusedError when there is no workspace, or the change sets what the copy's environment sets;
    * NotOwnerError when someone but the owner points time off at another calendar or gives another address;
    * AddressTakenError when the address is another workspace's or kept for Vikha.
    */
-  change(change: WorkspaceChange, entry: WorkspaceEntry, projects: Access['projects']): Promise<Workspace> {
-    return this.edit(settingsSaved(change, entry.by, projects), entry);
+  change(change: WorkspaceChange, entry: WorkspaceEntry, saver: SettingsSaver): Promise<Workspace> {
+    return this.edit(settingsSaved(change, entry.by, saver), entry);
   }
 
   /**

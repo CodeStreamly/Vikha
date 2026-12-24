@@ -17,7 +17,7 @@ interface DesignSystem
   extends
     Omit<Host['Vikha'], 'GanttSettings'>,
     Omit<LookHost['Vikha'], 'GanttSettings'>,
-    Pick<Window['Vikha'], 'GanttInvite' | 'InvitePage'> {
+    Pick<Window['Vikha'], 'GanttInvite' | 'InvitePage' | 'ToneText' | 'useI18n'> {
   readonly GanttSettings: Host['Vikha']['GanttSettings'] & {
     readonly load: LookHost['Vikha']['GanttSettings']['load'];
     readonly save: LookHost['Vikha']['GanttSettings']['save'];
@@ -64,7 +64,7 @@ export async function openDesignSystem(): Promise<DesignSystem> {
 
 /** A page of its own drawn to text: the window it mounts into, and the words a person reads on it, piece by piece. */
 interface DrawnPage {
-  readonly window: PageHost<Pick<DesignSystem, 'InvitePage' | 'SignIn'>>;
+  readonly window: PageHost<Pick<DesignSystem, 'InvitePage' | 'SignIn' | 'ToneText' | 'useI18n'>>;
   readonly words: () => string[];
 }
 
@@ -119,6 +119,9 @@ export function makeDrawnPage(vikha: DesignSystem, lang = 'en'): DrawnPage {
   };
   return {
     window: { document, matchMedia: browser.matchMedia, React, ReactDOM: { createRoot: () => root }, Vikha: vikha },
-    words: () => [...drawn.matchAll(/<(h1|p|button)\b.*?<\/\1>/gsu)].map(([piece]) => textOf(piece)),
+    words: () =>
+      [...drawn.matchAll(/<(h1|p|span class="vk-tonetext|button)\b.*?<\/(h1|p|span|button)>/gsu)].map(([piece]) =>
+        textOf(piece),
+      ),
   };
 }

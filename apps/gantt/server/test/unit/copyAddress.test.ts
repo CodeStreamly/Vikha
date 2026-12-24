@@ -3,7 +3,7 @@
 /** Where a copy is: which of its names never leave its machine, and the addresses a sign-in's answer may come to. */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { returnAddresses } from '../../src/domain/copyAddress.ts';
+import { isReturn, returnAddresses } from '../../src/domain/copyAddress.ts';
 import { CopyHosts } from '../../src/domain/copyHosts.ts';
 
 test('a copy on its own machine registers 127.0.0.1 at its port, and is also opened as localhost and by its names', () => {
@@ -30,4 +30,20 @@ test('a copy with no name of its own at the usual port is written as a browser w
     own: ['http://127.0.0.1/auth/back', 'http://localhost/auth/back'],
     hosts: new CopyHosts([]),
   });
+});
+
+test('#427: an answer may go on to a sign-in or to a calendar being connected, at an address of the copy alone', () => {
+  const addresses = returnAddresses(['vikha.local', '*.vikha.local'], '63300');
+  const own = [
+    ...['https://vikha.local/auth/back', 'https://vikha.local/auth/calendar', 'https://acme.vikha.local/auth/calendar'],
+    'http://127.0.0.1:63300/auth/calendar',
+  ];
+  const others = [
+    ...['https://evil.example/auth/calendar', 'http://vikha.local/auth/calendar', 'https://vikha.local/auth/other'],
+    ...['https://vikha.local/auth/calendar?next=x', 'https://vikha.local:8443/auth/calendar', '/auth/calendar', ''],
+  ];
+  assert.deepEqual(
+    [own.map((address) => isReturn(addresses, address)), others.filter((address) => isReturn(addresses, address))],
+    [[true, true, true, true], []],
+  );
 });

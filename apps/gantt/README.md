@@ -306,6 +306,16 @@ decision. It is of the kind "other", its title the note, and `source` says that 
 were taken in is kept (`calendars`, `calendar_events`), so one is never taken in twice, declined ones too, and another
 calendar or none leaves all the time off as it is. Each repeat of a repeating event is an event of its own.
 
+**Connecting the team's calendar** is done in the workspace's settings by one who may edit them, in a copy with a Google
+client of its own: a window opens where they choose a Google account and let Vikha in, then they choose one of its
+calendars and save (`server/src/interface/teamCalendar.ts`, `web/src/application/teamCalendar.ts`). Nothing is connected
+before the save, and what was let in and not saved is forgotten after ten minutes. The account's key is kept sealed with
+the workspace's other tokens and never leaves the server. Whoever sees the settings is told which calendar it is, whose
+account and when it was last read; the account's other calendars are shown to whoever connected it, who alone chooses
+among them. Connecting again puts a new key in place of one that stopped working; disconnecting forgets the key and
+keeps all the time off, and the access itself is taken away in the Google account. A calendar the copy's `.env` sets
+wins and is changed there.
+
 **A person's card** (`person_cards`, its history in `person_card_log`; `POST /api/people/<id>/card`,
 `server/src/interface/cards.ts`) says what they do, how they are reached and their time zone, and the agreement they work
 under: its kind, its days and its terms. One who may edit people changes it (`server/src/domain/keepingCards.ts`). Whoever
@@ -493,7 +503,7 @@ What it needs, all on this Mac (`compose.yaml` wires it):
 | What                                        | Where it comes from                                                                                                                                                                                                |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Atlassian account (Jira + Confluence, read) | `$VIKHA_SECRETS/confluence.env`, or `ATLASSIAN_EMAIL` / `ATLASSIAN_API_TOKEN` in `apps/gantt/.env`                                                                                                                 |
-| Time off calendar (optional)                | `TIME_OFF_ICS_URL` in `apps/gantt/.env`                                                                                                                                                                            |
+| Time off calendar (optional)                | the workspace's settings, or `TIME_OFF_ICS_URL` in `apps/gantt/.env`                                                                                                                                               |
 | Payments                                    | the local Supabase's Postgres (`supabase_db_vikha-dev`, schema `public`); imported once from `$VIKHA_FINANCE/payments.json`                                                                                        |
 | Database password                           | `apps/gantt/.secrets/db_password` (ignored by git): the role `vikha`'s, a Docker secret                                                                                                                            |
 | Backups                                     | `$VIKHA_BACKUPS/gantt-<date>.dump` daily and `gantt-<date>-<time>-stop.dump` at every stop (`pg_dump` of `public`), 30 days, in the folder the workspace chose; after a Docker cleaning: `bash scripts/restore.sh` |
@@ -518,12 +528,13 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             page follows), planReading.ts (the plan and its problems as a person reads them),
                             decisions.ts (deciding about the problems), profiles.ts (a person's own name and photo),
                             keptTimeOff.ts (time off asked for, decided on, changed or withdrawn),
-                            calendarReading.ts (what the team's calendar holds taken into it),
+                            calendarReading.ts (what the team's calendar holds taken into it), calendarConnecting.ts and
+                            workspaceCalendar.ts (an account let in to its calendars, one of them connected),
                             personCards.ts (a person's card), personNotes.ts (a member's own notes on people),
                             exporting.ts (the workspace or a project as a file)
   src/infrastructure/       atlassian/ (Jira pull into the cache, Confluence), database/ (PostgreSQL through
                             Kysely; jobs.ts, the queues on pg-boss; changes.ts, the changes told by NOTIFY), google/ (a copy's own sign-in),
-                            calendar/ (the team's calendar, read), nbu.ts, files.ts (config.toml, the payments file, version.txt),
+                            calendar/ (the team's calendar connected and read), nbu.ts, files.ts (config.toml, the payments file, version.txt),
                             parse.ts (zod schemas of what comes from outside), registry.ts (released tags),
                             updaterClient.ts (the app's way to the updater), upgradeScript.ts (upgrade.sh)
   src/infrastructure/telemetry/ the only way a report leaves: JSON on stderr, OpenTelemetry when an endpoint is set
@@ -533,6 +544,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
                             profiles.ts (/api/profile and /api/people/<id>/picture, a person's own name and photo),
                             timeOff.ts (/api/time-off, time off asked for, decided on, changed or withdrawn),
                             cards.ts (/api/people/<id>/card and /api/notes, a person's card and the notes on them),
+                            teamCalendar.ts (/api/workspace/calendar and /auth/calendar, the team's calendar connected),
                             changes.ts (/api/changes, the stream that tells an open page something changed),
                             connections.ts (/api/connections, the connected AI clients),
                             invitations.ts (/api/invitations, a person invited by a link and joining with it),
@@ -566,9 +578,10 @@ web/src/                    the page (TypeScript)
                             signInPage.ts (the page a sign-in ends on), invitation.ts (inviting by a link), invited.ts (what its page shows, joining),
                             workspaceDelete.ts (the workspace's delete), workspaceSetup.ts, setupParts.ts and
                             setupChange.ts (the workspace's settings window: the copy's values, a save sent to the
-                            server, the parts the page keeps)
+                            server, the parts the page keeps), setupCalendar.ts (the team's calendar in it),
+                            teamCalendar.ts (an account let in to its calendars)
   infrastructure/           httpPlanSource.ts, httpChanges.ts, httpUpdates.ts, httpConnections.ts, httpConsent.ts, httpEntry.ts,
-                            httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts, httpKept.ts (what GanttApp
+                            httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpTeamCalendar.ts, httpProblems.ts, httpKept.ts (what GanttApp
                             saves: httpPayments.ts, httpProjects.ts, httpDecisions.ts, httpTimeOff.ts, httpPersonCards.ts, httpNotes.ts,
                             httpProfile.ts) and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp, savingProps.ts what it saves through; consent.ts mounts ClientConsent; workspaceDelete.ts
@@ -577,10 +590,12 @@ web/src/                    the page (TypeScript)
                             noWorkspace.ts NoWorkspacePage; arriving.ts picks the page's screen: no workspace here, an
                             invitation, the name, the sign-in, the steps, the first visit or the copy;
                             viewersLook.ts draws those pages in the viewer's language and theme;
+                            accountWindow.ts opens the window a calendar's account is chosen in;
                             nothing of their own; watching.ts tells whether the page is shown, its windows, the time
   index.html, main.ts       the page and its composition root
   consent.html, consentMain.ts  the consent window /mcp/authorize and /connect serve, and its composition root
   workspaceDelete.html, workspaceDeleteMain.ts  the workspace's delete /workspace/delete serves, and its root
+  calendarBack.html, calendarBackMain.ts  the end of the window a calendar's account is chosen in, /auth/calendar, and its root
   icons/, manifest.webmanifest  the app's icon (favicon, home screen, install) and its link preview image; the server
                             writes the copy's own address into each page where it says %VIKHA_ORIGIN%
 design-system/              the Vikha design system, a published version, vendored as is (VERSION.json)

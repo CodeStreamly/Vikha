@@ -7,6 +7,7 @@ import type { Fixed } from '../src/domain/workspaceChange.ts';
 import { makeApp } from '../src/interface/http.ts';
 import type { Services } from '../src/interface/services.ts';
 import { CountingSecrets } from './access.ts';
+import { calendarOver } from './connecting.ts';
 import { MemoryMembers, openKeptCopy, type MemoryCopy } from './copying.ts';
 import { folder, KeptReports, services } from './serving.ts';
 import { makeSignedIn, MemoryIdentities } from './signingIn.ts';
@@ -22,36 +23,35 @@ interface SignedInApp {
 interface Changed {
   readonly fixed?: Fixed;
   readonly swapped?: Partial<Services>;
+  /** The page's folder: an empty one unless a test gives one. */
+  readonly root?: string;
 }
 
 /**
  * The app over a copy owned by this email, its members as kept, Dana signed in with `access-1`, its environment
- * setting `fixed` and these services swapped in.
+ * setting `fixed`, these services swapped in and its page in `root`.
  */
 export async function makeSignedInApp(
   owner: string,
   members = new MemoryMembers(),
-  { fixed = {}, swapped = {} }: Changed = {},
+  { fixed = {}, swapped = {}, root = folder() }: Changed = {},
 ): Promise<SignedInApp> {
   const [memory, identities] = [await openKeptCopy({}, fixed), new MemoryIdentities()];
   identities.live.set('access-1', makeSignedIn());
   await memory.copy.enter(owner);
-  const root = folder();
   const signIn = new SignInService(identities, new CountingSecrets(), memory.door);
   const team = new TeamAccess(memory.copy, members);
-  const app = makeApp(
-    { ...(await services(root, new KeptReports())), workspace: memory.copy, signIn, team, ...swapped },
-    { static: root, hosts: new Set() },
-  );
+  const reports = new KeptReports();
+  const over = { workspace: memory.copy, calendar: calendarOver(memory.copy, reports), signIn, team, ...swapped };
+  const app = makeApp({ ...(await services(root, reports)), ...over }, { static: root, hosts: new Set() });
   return { memory, identities, app };
 }
 
 /** Send a request as Dana: a GET without a body, else this method with the body. */
 export type Send = (path: string, method?: string, body?: string) => Promise<readonly [number, unknown]>;
 
-/** The app over a copy owned by this email, its members as kept, its environment setting these, Dana signed in. */
-export async function asDana(owner: string, members = new MemoryMembers(), fixed: Fixed = {}): Promise<Send> {
-  const { app } = await makeSignedInApp(owner, members, { fixed });
+/** Requests to this app as Dana, signed in with `access-1`. */
+export function sendingAsDana({ app }: Pick<SignedInApp, 'app'>): Send {
   return async (path, method = 'GET', body = '') => {
     const headers = {
       ...{ Host: '127.0.0.1', 'Content-Type': 'application/json', 'Content-Length': String(body.length) },
@@ -62,4 +62,9 @@ export async function asDana(owner: string, members = new MemoryMembers(), fixed
     );
     return [answer.status, await answer.json()];
   };
+}
+
+/** The app over a copy owned by this email, its members as kept, its environment setting these, Dana signed in. */
+export async function asDana(owner: string, members = new MemoryMembers(), fixed: Fixed = {}): Promise<Send> {
+  return sendingAsDana(await makeSignedInApp(owner, members, { fixed }));
 }

@@ -43,6 +43,12 @@ const SITE = TEXT.refine((site) => site === '' || isPlainSite(site), 'a plain we
   site.replace(/\/+$/u, ''),
 );
 
+/** The team's calendar as a save asks for it: one an account offers, `off`, or nothing said of it. */
+const CALENDAR = z
+  .union([z.literal('off'), z.object({ account: TEXT, id: TEXT, again: z.boolean() }).strict()])
+  .nullable()
+  .default(null);
+
 /** The settings a save sets. */
 const CHANGE: z.ZodType<WorkspaceChange> = z
   .object({
@@ -61,6 +67,7 @@ const CHANGE: z.ZodType<WorkspaceChange> = z
       .strict(),
     token: z.string().trim().min(1).max(2000).nullable(),
     calendar: TEXT,
+    teamCalendar: CALENDAR,
     timezone: ZONE,
     holidays: HOLIDAYS,
     ai: AI.nullable(),

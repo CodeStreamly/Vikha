@@ -8,7 +8,8 @@ import { askedOf, FIXED_PARTS, type WorkspaceChange } from '../src/workspace.ts'
 /** A save of Lumen Works's settings, its token typed or left as set. */
 function makeChange(token: string | null): WorkspaceChange {
   const tracker = { site: 'https://lumen.example', email: 'pm@lumen.example', project: 'LUMEN', prioritiesPage: '7' };
-  const parts = { calendar: 'time-off@lumen.example', timezone: 'Europe/Warsaw', ai: null, automations: [] };
+  const calendars = { calendar: 'time-off@lumen.example', teamCalendar: null };
+  const parts = { ...calendars, timezone: 'Europe/Warsaw', ai: null, automations: [] };
   const [problems, holidays] = [{ to: 'github' } as const, { country: 'PL', off: [], own: [] }];
   const named = { name: 'Lumen Works', logo: null, address: null };
   return { ...named, tracker: { ...tracker, fields: null, statuses: null }, token, problems, holidays, ...parts };

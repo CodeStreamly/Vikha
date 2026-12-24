@@ -13,7 +13,7 @@ import { workspaceSetupProps } from '../../../src/presentation/workspaceSetup.ts
 import { makeDrawnWindow, openDesignSystem } from '../../designSystem.ts';
 import { makePageDeps } from '../../drawing.ts';
 import { plan } from '../../fixtures.ts';
-import { makeWorkspaceView } from '../../settingUp.ts';
+import { makeTeamCalendar, makeWorkspaceView } from '../../settingUp.ts';
 
 const design = await openDesignSystem();
 
@@ -25,10 +25,14 @@ const ANSWERED = {
 };
 
 /** The settings' menu, open on this part, of a workspace whose tracker is so and whose time off is read from this calendar. */
-function menu(part: string, tracker: Partial<WorkspaceView['tracker']> = {}, calendar = ''): string[] {
+function menu(
+  part: string,
+  tracker: Partial<WorkspaceView['tracker']> = {},
+  held: Pick<WorkspaceView, 'calendar'> & Partial<WorkspaceView> = { calendar: '' },
+): string[] {
   const { window, menu: read } = makeDrawnWindow(design, `portfolio?setup=workspace:${part}`);
   const view = makeWorkspaceView();
-  const setup = setupOf({ ...view, calendar, tracker: { ...view.tracker, ...tracker } }, null);
+  const setup = setupOf({ ...view, ...held, tracker: { ...view.tracker, ...tracker } }, null);
   const workspace = workspaceSetupProps(setup, () => Promise.reject(new Error('unused')));
   mountPage({ ...makePageDeps(window), workspace: () => workspace })({ plan: plan(), strip: '', state: 'ready' }, {});
   return read();
@@ -45,12 +49,17 @@ void test('AC1, AC2: a connected tracker is under Connections, one not connected
 });
 
 void test('AC1: the calendar the time off is read from is under Connections, after the tracker', () => {
-  assert.deepEqual(menu('connections', ANSWERED, 'time-off@acme.example').slice(2, 6), [
+  assert.deepEqual(menu('connections', ANSWERED, { calendar: 'time-off@acme.example' }).slice(2, 6), [
     'Connections*',
     'Jira',
     'Team calendar',
     'AI and agents',
   ]);
+});
+
+void test('#427 AC1: the calendar an account connected is under Connections as the one read from an address is', () => {
+  const held = { calendar: '', teamCalendar: makeTeamCalendar() };
+  assert.equal(menu('connections', ANSWERED, held)[4], 'Team calendar');
 });
 
 void test('AC2: a tracker whose key is not kept yet is not under Connections', () => {

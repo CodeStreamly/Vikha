@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The copy's workspaces in memory, its mark and the history of their settings, for the copy over memory (`copying.ts`). */
 import type { Workspaces } from '../src/application/ports.ts';
-import type { Belonging, ExampleRows, WorkspaceEntry } from '../src/application/workspacePorts.ts';
+import type { Belonging, ExampleRows, WorkspaceEntry, WorkspaceFiles } from '../src/application/workspacePorts.ts';
 import type { TeamToml } from '../src/domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../src/domain/workspace.ts';
 import { addressChoice, AddressTakenError, freeAddress } from '../src/domain/workspaceAddress.ts';
@@ -140,5 +140,16 @@ export class MemoryBelonging implements Belonging {
   /** Every workspace the person belongs to. */
   allOf(email: string): Promise<string[]> {
     return Promise.resolve([...(this.theirs.get(email.toLowerCase()) ?? [])]);
+  }
+}
+
+/** A task copy in memory: how many times it was dropped. */
+export class MemoryFolders implements WorkspaceFiles {
+  drops = 0;
+
+  /** The task copy is gone. */
+  dropTasks(): Promise<void> {
+    this.drops += 1;
+    return Promise.resolve();
   }
 }

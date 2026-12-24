@@ -6,10 +6,18 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { readCalendar, takeIn, type CalendarSources } from '../../src/application/calendarReading.ts';
+import {
+  begunBy,
+  connectedCalendar,
+  readCalendar,
+  stateAfter,
+  takeIn,
+  type CalendarSources,
+} from '../../src/application/calendarReading.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import type { TimeOff } from '../../src/domain/timeOff.ts';
 import { makeCalendar, makeCalendarSources, makeReading } from '../calendars.ts';
+import { makeConnected, MemoryAccounts } from '../connecting.ts';
 import { makeTimeOff } from '../factories.ts';
 import { makePlanSources } from '../moneyServices.ts';
 import { CLOCK, MemoryPayments } from '../support.ts';
@@ -95,4 +103,56 @@ test('AC2 AC5: the plan holds what was taken in, and keeps it when the calendar 
       [1, true],
     ],
   );
+});
+
+test('AC4: what a first reading would begin is counted before it, and is nothing once the calendar was read', async () => {
+  const from = makeCalendarSources(makeCalendar(FIRST, LATER, makeTimeOff({ id: 'event-3', summary: 'Team lunch' })));
+  const reading = { ...makeReading(), clock: CLOCK };
+  const before = await begunBy(from, reading);
+  const isUnread = (await from.taken.taken(from.calendar.key)) === null;
+  await taking(from, [FIRST]);
+  assert.deepEqual([before, isUnread, await begunBy(from, reading)], [2, true, 0]);
+});
+
+test('AC1: a connected calendar is read with its account’s key, through the service as it is at each reading', async () => {
+  const [first, replaced] = [new MemoryAccounts(), new MemoryAccounts('client-2')];
+  first.holds.set('team-calendar', [FIRST]);
+  const services = [first, replaced, null];
+  const kept = { connected: makeConnected(), key: 'key-1' };
+  const calendar = connectedCalendar(kept, () => services.shift() ?? null, 'Europe/Kyiv');
+  assert.deepEqual([calendar.key, await calendar.events()], ['team-calendar', [FIRST]]);
+  assert.deepEqual([first.opens, replaced.opens], [[['key-1', 'team-calendar', 'Europe/Kyiv']], []]);
+  const again = { message: 'the copy no longer has the sign-in client it was connected with; connect it again' };
+  await assert.rejects(calendar.events(), again);
+  await assert.rejects(calendar.events(), again);
+});
+
+test('AC5: a calendar that does not answer keeps the minute it last did, until it answers again', () => {
+  const [up, down] = [
+    { events: [], notes: [] },
+    { events: null, notes: ['down'] },
+  ];
+  const read = { syncedAt: '2026-12-03T14:05', why: null };
+  assert.deepEqual(
+    [stateAfter(up, null, '2026-12-03T14:05'), stateAfter(down, null, '2026-12-03T14:05')],
+    [read, { syncedAt: null, why: 'down' }],
+  );
+  const lost = stateAfter(down, read, '2026-12-03T14:20');
+  assert.deepEqual(
+    [lost, stateAfter(up, lost, '2026-12-03T14:35')],
+    [
+      { syncedAt: '2026-12-03T14:05', why: 'down' },
+      { syncedAt: '2026-12-03T14:35', why: null },
+    ],
+  );
+});
+
+test('AC5: how the calendar was last read is told without reading it again, and is nothing without one', async () => {
+  let reads = 0;
+  const counted = { ...makeCalendar(), events: () => ((reads += 1), Promise.reject(new Error('down'))) };
+  const sources = { ...makePlanSources(new MemoryPayments()), timeOff: new MemoryTimeOff() };
+  const plans = new PlanService({ ...sources, calendar: makeCalendarSources(counted) });
+  const down = { syncedAt: null, why: 'down' };
+  assert.deepEqual([await plans.calendarState(), await plans.calendarState(), reads], [down, down, 1]);
+  assert.equal(await new PlanService({ ...sources, calendar: null }).calendarState(), null);
 });

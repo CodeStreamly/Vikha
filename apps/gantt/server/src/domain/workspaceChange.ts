@@ -23,6 +23,7 @@ import {
   type WorkspaceChange,
   type WorkspaceProblems,
 } from '@vikha/domain';
+import { withCalendar, type CalendarGrant } from './connectedCalendar.ts';
 import { holidaysIn, holidaysSaved } from './holidaysSaved.ts';
 import { RefusedError } from './recording.ts';
 import { automationsAsked } from './settingsSeen.ts';
@@ -35,11 +36,17 @@ export type Fixed = Readonly<Partial<Record<FixedPart, string>>>;
 /** A change of the workspace: the one kept next, made from the one held and what the copy's environment sets. */
 export type WorkspaceEdit = (held: Workspace, fixed: Fixed) => Workspace;
 
+/** Whether the change connects a calendar, which is read in place of any other. */
+function connectsCalendar({ teamCalendar }: WorkspaceChange): boolean {
+  return teamCalendar !== null && teamCalendar !== 'off';
+}
+
 /** The parts the change asks to set otherwise than the environment sets them. */
 export function touchedFixed(change: WorkspaceChange, fixed: Fixed): FixedPart[] {
   return FIXED_PARTS.filter((part) => {
     const asked = askedOf(change, part);
-    return fixed[part] !== undefined && asked !== null && asked !== fixed[part];
+    const isAnother = asked !== null && asked !== fixed[part];
+    return fixed[part] !== undefined && (isAnother || (part === 'calendar' && connectsCalendar(change)));
   });
 }
 
@@ -67,7 +74,7 @@ function settingsOf(change: WorkspaceChange, kept: WorkspaceSettings, fixed: Fix
     ...kept,
     logo: change.logo ?? undefined,
     tracker: trackerOf(change, kept.tracker, chosen),
-    timeOff: { calendarId: chosen('calendar', change.calendar, kept.timeOff.calendarId) },
+    timeOff: { ...kept.timeOff, calendarId: chosen('calendar', change.calendar, kept.timeOff.calendarId) },
     team,
     ...(change.ai === null ? {} : { ai: change.ai }),
     automations: change.automations,
@@ -132,13 +139,23 @@ export function changedWorkspace(held: Workspace, change: WorkspaceChange, fixed
 }
 
 /**
- * A save from the workspace's settings window by the person with this email, who sees these projects, as an edit of
- * the workspace; the automations of a project they do not see stay as they were.
+ * What one who saves the settings brings: the projects they see, and what an account they have just let in gave of its
+ * calendars (null: none waits for the save).
+ */
+export interface SettingsSaver {
+  readonly projects: Access['projects'];
+  readonly given: CalendarGrant | null;
+}
+
+/**
+ * A save from the workspace's settings window by the person with this email, in lower case, as an edit of the workspace;
+ * the automations of a project they do not see stay as they were.
  *
  * @throws NotOwnerError when someone but the owner points time off at another calendar or gives another address;
- * AddressTakenError when the address is kept for Vikha; RefusedError as {@link changedWorkspace} does, and when the address may not be one.
+ * AddressTakenError when the address is kept for Vikha; RefusedError as {@link changedWorkspace} and
+ * {@link withCalendar} do, and when the address may not be one.
  */
-export function settingsSaved(sent: WorkspaceChange, by: string, projects: Access['projects']): WorkspaceEdit {
+export function settingsSaved(sent: WorkspaceChange, by: string, { projects, given }: SettingsSaver): WorkspaceEdit {
   return (held, fixed) => {
     const automations = automationsAsked(sent.automations, held.settings.automations ?? [], projects);
     const change = { ...sent, automations };
@@ -146,7 +163,8 @@ export function settingsSaved(sent: WorkspaceChange, by: string, projects: Acces
       throw new NotOwnerError("Only the workspace's owner changes the calendar time off is read from");
     }
     const address = addressAfter(held, sent.address, by);
-    return { ...changedWorkspace(held, change, fixed), address };
+    const changed = { ...changedWorkspace(held, change, fixed), address };
+    return withCalendar(changed, sent.teamCalendar, { by, given });
   };
 }
 

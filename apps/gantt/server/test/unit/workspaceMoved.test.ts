@@ -6,14 +6,14 @@ import { test } from 'vitest';
 import { settingsSaved } from '../../src/domain/workspaceChange.ts';
 import { makeKeptWorkspace } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
-import { makeWorkspaceChange, makeWorkspaceSettings } from '../workspaces.ts';
+import { makeWorkspaceChange, makeWorkspaceSettings, makeSaver } from '../workspaces.ts';
 
 /** The address Acme, owned by Nadia, has after this person's save that asks for this one. */
 function addressAfter(asked: string | null, by = makeEmail('nadia')): string {
   const held = makeKeptWorkspace({ settings: { ...makeWorkspaceSettings(), owner: makeEmail('nadia') } });
   const calendar = held.settings.timeOff.calendarId;
   const change = makeWorkspaceChange({ address: asked, token: 'token-2', calendar });
-  return settingsSaved(change, by, 'all')(held, {}).address;
+  return settingsSaved(change, by, makeSaver())(held, {}).address;
 }
 
 /** What the change was refused with, as a text; empty when it was not. */

@@ -20,7 +20,7 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
     logo: null,
     address: 'acme',
     tracker: { ...tracker, tokenSet: true, fields: null, statuses: null },
-    calendar: 'time-off@acme.example',
+    ...{ calendar: 'time-off@acme.example', teamCalendar: null, connectsCalendar: false },
     timezone: 'Europe/Kyiv',
     holidays: makeWorkspaceHolidays(),
     team: [

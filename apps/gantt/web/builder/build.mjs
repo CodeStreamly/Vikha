@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Builds the page into dist/: the host (src/main.ts bundled by esbuild into host.js), the consent window an AI client
 // opens (src/consent.html with src/consentMain.ts bundled into consent.js), the page where the owner deletes the
-// workspace (src/workspaceDelete.html with src/workspaceDeleteMain.ts bundled into workspaceDelete.js), the vendored design system
+// workspace (src/workspaceDelete.html with src/workspaceDeleteMain.ts bundled into workspaceDelete.js), the page a
+// calendar's account comes back to (src/calendarBack.html, src/calendarBackMain.ts), the vendored design system
 // (../design-system: its files and its fonts as ds/fonts/), the app's icons and manifest (src/icons/,
 // src/manifest.webmanifest), React, the chart library (vendor/echarts.mjs bundled into
 // vendor/echarts.js as window.echarts) and the IBM Plex fonts from node_modules. Nothing is fetched at run time; the
@@ -37,6 +38,7 @@ const statics = [
   [join(here, 'src', 'index.html'), join(dist, 'index.html')],
   [join(here, 'src', 'consent.html'), join(dist, 'consent.html')],
   [join(here, 'src', 'workspaceDelete.html'), join(dist, 'workspaceDelete.html')],
+  [join(here, 'src', 'calendarBack.html'), join(dist, 'calendarBack.html')],
   [join(here, 'src', 'manifest.webmanifest'), join(dist, 'manifest.webmanifest')],
   ...['bundle.js', 'bundle.css', 'tokens.css'].map((f) => [join(ds, f), join(dist, 'ds', f)]),
 ];
@@ -73,6 +75,12 @@ const workspaceDelete = {
   entryPoints: [join(here, 'src', 'workspaceDeleteMain.ts')],
   outfile: join(dist, 'workspaceDelete.js'),
 };
+// The script of the page a calendar's account comes back to, built as the host is.
+const calendarBack = {
+  ...host,
+  entryPoints: [join(here, 'src', 'calendarBackMain.ts')],
+  outfile: join(dist, 'calendarBack.js'),
+};
 // Apache ECharts, only the parts vendor/echarts.mjs registers, as the global the design system draws with.
 const charts = {
   stdin: {
@@ -108,12 +116,13 @@ const react = {
 };
 await build(react);
 // Each page must load React and the chart library before the design system's bundle, which reads both; consent.html
-// and workspaceDelete.html name them from the site's root, since the server sends them for /mcp/authorize,
-// /connect and /workspace/delete.
+// workspaceDelete.html and calendarBack.html name them from the site's root, since the server sends them for
+// /mcp/authorize, /connect, /workspace/delete and /auth/calendar.
 for (const [name, root] of [
   ['index.html', ''],
   ['consent.html', '/'],
   ['workspaceDelete.html', '/'],
+  ['calendarBack.html', '/'],
 ]) {
   const page = readFileSync(join(here, 'src', name), 'utf8');
   const bundleAt = page.indexOf(`src="${root}ds/bundle.js"`);
@@ -126,6 +135,7 @@ if (watching) {
   await (await context(host)).watch();
   await (await context(consent)).watch();
   await (await context(workspaceDelete)).watch();
+  await (await context(calendarBack)).watch();
   for (const [from, to] of statics) {
     watchFile(from, { interval: 1000 }, () => {
       cpSync(from, to);
@@ -136,6 +146,7 @@ if (watching) {
   await build(host);
   await build(consent);
   await build(workspaceDelete);
+  await build(calendarBack);
 }
 
 // The weights the design system uses (README: Plex Sans 400-700, Plex Mono 400-600), Latin and Cyrillic.

@@ -13,6 +13,7 @@ import { TeamAccess } from '../src/application/teamAccess.ts';
 import { makeApp } from '../src/interface/http.ts';
 import { CountingSecrets } from './access.ts';
 import { followedOver, type MemoryFeed } from './changing.ts';
+import { calendarOver, MemoryAccounts, type MemoryConnecting } from './connecting.ts';
 import { openKeptCopy } from './copying.ts';
 import { makeEntry } from './naming.ts';
 import { makeGoogle, MemoryClients, MemorySessions } from './ownSignIn.ts';
@@ -25,12 +26,13 @@ interface Sent {
   readonly body?: unknown;
 }
 
-/** The copy: how it answers a request, its own client, the sessions it gives and the feed its streams hear. */
+/** The copy: how it answers a request, its own client, the sessions it gives, the feed its streams hear and its calendar. */
 interface ChangingCopy {
   readonly send: (sent: Sent) => Promise<Response>;
   readonly own: OwnSignIn;
   readonly sessions: MemorySessions;
   readonly feed: MemoryFeed;
+  readonly connecting: MemoryConnecting;
 }
 
 /** The copy that answers these host names beside its machine's, keeping this client (none by default). */
@@ -38,16 +40,19 @@ export async function openChangingCopy(
   client: KeptClient | null = null,
   ...hosts: readonly string[]
 ): Promise<ChangingCopy> {
-  const [root, sessions, { copy: workspace, door, members }] = [folder(), new MemorySessions(), await openKeptCopy()];
-  const own = await OwnSignIn.open(
-    new MemoryClients(client),
-    (kept) => makeGoogle(undefined, { client: kept, sessions }).google,
-  );
-  const over = await services(root, new KeptReports());
+  const [root, sessions, reports] = [folder(), new MemorySessions(), new KeptReports()];
+  const { copy: workspace, door, members, connecting } = await openKeptCopy();
+  const own = await OwnSignIn.open(new MemoryClients(client), (kept) => ({
+    identities: makeGoogle(undefined, { client: kept, sessions }).google,
+    calendars: new MemoryAccounts(kept.id),
+  }));
+  connecting.accounts = () => own.calendars();
+  const over = await services(root, reports);
   const team = new TeamAccess(workspace, members);
   const { changes, feed } = followedOver({ ...over, workspace, team });
   const running = {
     ...{ ...over, workspace, team, changes, entry: makeEntry(workspace) },
+    calendar: calendarOver(workspace, reports),
     get signIn(): SignInService | null {
       const identities = own.identities();
       return identities === null ? null : new SignInService(identities, new CountingSecrets(), door);
@@ -62,5 +67,5 @@ export async function openChangingCopy(
     };
     return app.fetch(new Request(url, { method: text === null ? 'GET' : 'POST', headers, body: text }));
   };
-  return { send, own, sessions, feed };
+  return { send, own, sessions, feed, connecting };
 }

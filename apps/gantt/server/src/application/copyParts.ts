@@ -5,11 +5,18 @@ import type { Fixed } from '../domain/workspaceChange.ts';
 import type { Workspace } from '../domain/workspace.ts';
 import type { CostsService } from './costs.ts';
 import type { PaymentsService } from './money.ts';
-import type { Clock, DecisionsStore, PeopleStores, TeamSource } from './ports.ts';
+import type { CalendarAccounts, Clock, DecisionsStore, PeopleStores, TakenEventsStore, TeamSource } from './ports.ts';
 import type { ProfilesService } from './profiles.ts';
 import type { ProjectsService } from './projectChanges.ts';
 import type { PlanService } from './refresh.ts';
 import type { Belonging, DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
+
+/** What the team's calendar is connected with: the service asked now, and what was taken in from each calendar. */
+export interface CalendarParts {
+  /** The accounts that can be let in; null when none can: the copy has no client of its own, or its environment sets the calendar. */
+  accounts(): CalendarAccounts | null;
+  readonly taken: TakenEventsStore;
+}
 
 /**
  * What follows the workspace: its plan, money, projects and team, what is kept about its people, the tracker it pulls (if any), its time zone and clock,
@@ -30,6 +37,7 @@ export interface Parts extends PeopleStores {
   readonly zone: string;
   readonly clock: Clock;
   readonly fixed: Fixed;
+  readonly calendars: CalendarParts;
 }
 
 /**

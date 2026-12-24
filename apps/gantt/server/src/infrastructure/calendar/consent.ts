@@ -14,8 +14,8 @@ import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { z } from 'zod';
 import { body, HTTP_TIMEOUT, type Send } from '../http.ts';
+import { TOKEN_ENDPOINT } from '../google/asking.ts';
 import { parsed } from '../parse.ts';
-import { TOKEN_URI } from './token.ts';
 
 /** Read the calendar's events, nothing else. */
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
@@ -28,7 +28,7 @@ const INSTALLED = z.object({
   client_id: z.string(),
   client_secret: z.string(),
   auth_uri: z.string().default(AUTH_URI),
-  token_uri: z.string().default(TOKEN_URI),
+  token_uri: z.string().default(TOKEN_ENDPOINT),
 });
 
 /** The OAuth desktop client, as Google Cloud gives its file. */

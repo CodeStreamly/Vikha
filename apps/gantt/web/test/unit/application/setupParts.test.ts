@@ -27,7 +27,7 @@ void test('the window shows the copy’s real values, its own parts at their def
     statuses: { Doing: 'progress', Review: 'progress', Gone: 'canceled' },
     resolutions: {},
     team: [{ id: 'dev-1', name: 'Dana', email: 'dana@acme.example', on: true, accounts: null }],
-    calendar: 'time-off@acme.example',
+    ...{ calendar: 'time-off@acme.example', teamCalendar: null },
     priorities: '42',
     tz: 'Europe/Kyiv',
     currency: 'USD',

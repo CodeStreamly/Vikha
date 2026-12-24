@@ -18,7 +18,7 @@ import { MemoryMembers } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { makeSignedInApp } from '../signedIn.ts';
-import { makeWorkspaceChange } from '../workspaces.ts';
+import { makeWorkspaceChange, makeSaver } from '../workspaces.ts';
 
 /** Every choice the owner has, the first again last. */
 function makeChoices(): readonly WorkspaceProblems[] {
@@ -35,7 +35,7 @@ function makeChoices(): readonly WorkspaceProblems[] {
 async function choose(copy: CopyWorkspace, problems: WorkspaceProblems): Promise<void> {
   const entry = { by: makeEmail('nadia'), comment: '', summary: 'Where problems go' };
   const same = { name: 'Acme', calendar: copy.held()?.settings.timeOff.calendarId ?? '' };
-  await copy.change(makeWorkspaceChange({ ...same, token: 'token-2', problems }), entry, 'all');
+  await copy.change(makeWorkspaceChange({ ...same, token: 'token-2', problems }), entry, makeSaver());
 }
 
 /** A read of this path from the app, by the browser with this cookie. */

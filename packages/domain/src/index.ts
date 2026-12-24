@@ -35,6 +35,7 @@ export * from './planSync.ts';
 export type * from './project.ts';
 export { filterPlan, isFiltering, type LeftOut, type PlanFilter } from './planFilter.ts';
 export type * from './settings.ts';
+export type * from './teamCalendar.ts';
 export { Serial } from './serial.ts';
 export { isTaken, TIME_OFF_ACTIONS, TIME_OFF_KINDS, TIME_OFF_STATES } from './timeOff.ts';
 export type * from './timeOff.ts';

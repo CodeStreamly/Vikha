@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 import { authorize, localServerFlow } from '../../src/infrastructure/calendar/consent.ts';
 import { GoogleCalendar } from '../../src/infrastructure/calendar/google.ts';
-import { GoogleToken } from '../../src/infrastructure/calendar/token.ts';
+import { GoogleToken, savedConsent } from '../../src/infrastructure/calendar/token.ts';
 import type { HttpAnswer, HttpRequest } from '../../src/infrastructure/http.ts';
 import { makeEmail } from '../factories.ts';
 import { answer } from '../http.ts';
@@ -43,7 +43,7 @@ function tokenWith(...pages: HttpAnswer[]): readonly [GoogleToken, HttpRequest[]
     if (request.method === 'POST') return Promise.resolve(answer({ access_token: 'a1', expires_in: 3600 }));
     return Promise.resolve(pages.shift() ?? answer({}));
   };
-  return [new GoogleToken(file, send), asked];
+  return [new GoogleToken(savedConsent(file), send), asked];
 }
 
 /** A calendar event over (start, end); its creator and status may be given. */
@@ -155,7 +155,7 @@ test('the access token is kept until a minute before it expires', async () => {
     asked.push(request),
     Promise.resolve(answer({ access_token: `t${String(asked.length)}`, expires_in: 120 }))
   );
-  const token = new GoogleToken(file, send, () => now);
+  const token = new GoogleToken(savedConsent(file), send, () => now);
   assert.deepEqual([await token.access(), await token.access()], ['t1', 't1']);
   now = 61_000;
   assert.equal(await token.access(), 't2');

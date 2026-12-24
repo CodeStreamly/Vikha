@@ -18,7 +18,7 @@ import { DbSignInSessions } from '../../src/infrastructure/database/signInSessio
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import type { OwnSignIn } from '../../src/application/ownSignIn.ts';
 import { makeApp } from '../../src/interface/http.ts';
-import { ownSignIn } from '../../src/served.ts';
+import { ownSignIn } from '../../src/copySignIn.ts';
 import { wire } from '../../src/wiring.ts';
 import { makeEmail } from '../factories.ts';
 import { makeCopyClient, makeSessionPerson, NOW } from '../ownSignIn.ts';

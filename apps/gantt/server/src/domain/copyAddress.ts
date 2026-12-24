@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The addresses of a copy: which host names never leave its machine, and where the provider's answer to a sign-in with
- * the copy's own client may come.
+ * the copy's own client, or to connecting a calendar with it (#427), may come.
  */
 
 import { CopyHosts } from './copyHosts.ts';
@@ -33,12 +33,22 @@ function backAt(origin: string): string {
   return `${origin}/auth/back`;
 }
 
-/** Whether answers may come to this address: one of the copy's own, or of its workspaces' names, over https. */
-export function isReturn({ own, hosts }: ReturnAddresses, address: string): boolean {
-  if (own.includes(address)) return true;
+/** Where the answer to connecting a calendar goes on to, on the origin it was begun at. */
+export const CALENDAR_BACK = '/auth/calendar';
+
+/** Whether answers may come to this origin: one of the copy's own, or of its workspaces' names, over https. */
+function isOrigin({ own, hosts }: ReturnAddresses, origin: string): boolean {
+  if (own.includes(backAt(origin))) return true;
+  const { hostname } = new URL(origin);
+  return hosts.placeOf(hostname) !== null && origin === `https://${hostname}`;
+}
+
+/** Whether answers may come to this address: a sign-in's or a calendar's, on an origin of the copy. */
+export function isReturn(addresses: ReturnAddresses, address: string): boolean {
   if (!URL.canParse(address)) return false;
-  const { hostname } = new URL(address);
-  return hosts.placeOf(hostname) !== null && address === backAt(`https://${hostname}`);
+  const { origin } = new URL(address);
+  const isBack = address === backAt(origin) || address === `${origin}${CALENDAR_BACK}`;
+  return isBack && isOrigin(addresses, origin);
 }
 
 /**

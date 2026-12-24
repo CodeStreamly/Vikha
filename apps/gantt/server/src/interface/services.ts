@@ -32,6 +32,7 @@ import type { TeamAccess } from '../application/teamAccess.ts';
 import type { TrackerMatchService } from '../application/trackerMatch.ts';
 import type { UpdateService } from '../application/updates.ts';
 import type { CopyWorkspace } from '../application/workspace.ts';
+import type { WorkspaceCalendar } from '../application/workspaceCalendar.ts';
 import type { Addressed } from '../application/workspacePorts.ts';
 
 /**
@@ -83,6 +84,8 @@ export interface Services extends PeopleStores {
   readonly invitations: InvitationService;
   /** Who the person who entered is among the tracker's people. */
   readonly match: TrackerMatchService;
+  /** Connecting the team's calendar. */
+  readonly calendar: WorkspaceCalendar;
   /** What each project is called, and the changes to it. */
   readonly projects: ProjectsService;
   /** What was decided about the plan's problems. */

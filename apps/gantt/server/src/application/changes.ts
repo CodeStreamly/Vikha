@@ -99,7 +99,7 @@ export class ChangesService {
       logo: held.settings.logo ?? null,
       built: await plans.last(),
       settings: await settings.read(),
-      workspace: await workspaceView(workspace, allowed),
+      workspace: await workspaceView(workspace, { access: allowed, email }),
       problems: problemsIn(workspace),
       members: await team.members(),
       connections: await connections.list(),

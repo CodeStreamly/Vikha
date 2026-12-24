@@ -5,6 +5,7 @@
     "apps/gantt/web/builder/build.mjs",
     "apps/gantt/web/src/consentMain.ts",
     "apps/gantt/web/src/workspaceDeleteMain.ts",
+    "apps/gantt/web/src/calendarBackMain.ts",
     "apps/gantt/web/eslint.config.mjs",
     "apps/gantt/server/test/**/*.test.ts",
     "apps/gantt/server/vitest.config.ts",
@@ -17,6 +18,7 @@
     "apps/gantt/web/src/index.html",
     "apps/gantt/web/src/consent.html",
     "apps/gantt/web/src/workspaceDelete.html",
+    "apps/gantt/web/src/calendarBack.html",
     "apps/gantt/design-system/**",
     "plugins/**",
     "**/*.mdx"
@@ -46,7 +48,8 @@
         "patterns": [
           "apps/gantt/web/src/main.ts",
           "apps/gantt/web/src/consentMain.ts",
-          "apps/gantt/web/src/workspaceDeleteMain.ts"
+          "apps/gantt/web/src/workspaceDeleteMain.ts",
+          "apps/gantt/web/src/calendarBackMain.ts"
         ]
       },
       {
@@ -100,6 +103,7 @@
           "apps/gantt/server/src/parts.ts",
           "apps/gantt/server/src/served.ts",
           "apps/gantt/server/src/servedCopy.ts",
+          "apps/gantt/server/src/copySignIn.ts",
           "apps/gantt/server/src/staleImage.ts"
         ]
       },
@@ -226,6 +230,7 @@
         "apps/gantt/web/src/index.html",
         "apps/gantt/web/src/consent.html",
         "apps/gantt/web/src/workspaceDelete.html",
+        "apps/gantt/web/src/calendarBack.html",
         "apps/gantt/server/eslint.config.mjs",
         "apps/gantt/server/vitest.config.ts",
         "apps/gantt/server/.dependency-cruiser.cjs",

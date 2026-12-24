@@ -39,6 +39,7 @@ import { FakeReleases, RUNNING } from './updating.ts';
 import { accessOver, CountingSecrets, StoppedMoment } from './access.ts';
 import { invitationsIn } from './inviting.ts';
 import { followedOver } from './changing.ts';
+import { calendarOver } from './connecting.ts';
 import { MemoryMembers, openKeptCopy, type MemoryCopy } from './copying.ts';
 import { SignInService } from '../src/application/signIn.ts';
 import type { CopyWorkspace } from '../src/application/workspace.ts';
@@ -114,8 +115,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     rates: new RateService(new FakeNbu(), new MemoryRates(), CLOCK),
     costs: new CostsService(costs, books),
     projects: new ProjectsService({ store: projects, plans, clock: CLOCK }),
-    decisions,
-    ...{ timeOff, cards, notes },
+    ...{ decisions, timeOff, cards, notes },
     profiles,
     updates: new UpdateService(RUNNING, new FakeReleases(), null),
     version: '1.4.0',
@@ -132,6 +132,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     names: new Sealer(makeKey()),
     moment: new StoppedMoment(),
     match: new TrackerMatchService(workspace),
+    calendar: calendarOver(workspace, reporter),
   };
 }
 
@@ -279,6 +280,8 @@ export async function signedInCopy(): Promise<{ copy: CopyWorkspace; signIn: Sig
 export async function namedCopyApp(memory: MemoryCopy): Promise<ReturnType<typeof makeApp>> {
   const root = folder();
   const team = new TeamAccess(memory.copy, memory.members);
-  const over = { workspace: memory.copy, entry: makeEntry(memory.copy), team };
-  return makeApp({ ...(await services(root, new KeptReports())), ...over }, { static: root, hosts: new Set() });
+  const reports = new KeptReports();
+  const calendar = calendarOver(memory.copy, reports);
+  const over = { workspace: memory.copy, entry: makeEntry(memory.copy), team, calendar };
+  return makeApp({ ...(await services(root, reports)), ...over }, { static: root, hosts: new Set() });
 }

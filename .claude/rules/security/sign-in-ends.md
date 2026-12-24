@@ -13,5 +13,7 @@ paths:
   (`application/signInReturns.ts`); any other goes to the page's refusal.
 - **A sign-in ends only on a page of this copy**: the one it started from, when `domain/returnPage.ts` lists it,
   checked as it starts and again as it ends; anything else ends on the start.
+- **An account that lets Vikha in to its calendars answers the same way**, at the sign-in's registered address, and
+  signs nobody in: what it gave is kept only for the person who began it in that browser (`interface/teamCalendar.ts`).
 - A page is listed there only when opening it does nothing but show it: never one that sends the browser on or changes
   something on a GET.

@@ -5,10 +5,8 @@
  * own.
  *
  * @remarks
- * OpenID Connect's authorization code flow with PKCE, state and nonce, for `openid email profile` only. The library
- * checks the state, the token's issuer, audience, nonce and times, and, asked to (`enableNonRepudiationChecks`), its
- * signature with Google's key set. Google's addresses are its discovery document's (read 2026-12-22), written here so
- * that starting a sign-in asks nothing. Google's own tokens are dropped once the person is known.
+ * OpenID Connect's authorization code flow with PKCE, state and nonce, for `openid email profile` only (`asking.ts`
+ * checks what comes back). Google's own tokens are dropped once the person is known.
  *
  * The browser gets one random token as both of its session's tokens; the copy keeps its digest. A session ends thirty
  * days after it was last renewed: once a day of them is gone its token is refused for access, so it is renewed, which
@@ -16,20 +14,8 @@
  *
  * A client whose secret the copy's key no longer opens still counts as kept: sessions already given are checked as
  * ever, since they need no secret, and nobody new gets in until the secret is entered again.
- *
- * @security the client's secret - opened from its seal here only, sent to Google's token endpoint and nowhere else
  */
-import {
-  authorizationCodeGrant,
-  buildAuthorizationUrl,
-  ClientError,
-  Configuration,
-  customFetch,
-  enableNonRepudiationChecks,
-  ResponseBodyError,
-  type CustomFetch,
-  type ServerMetadata,
-} from 'openid-client';
+import { buildAuthorizationUrl, type Configuration, type CustomFetch } from 'openid-client';
 import type { Identities, Moment, Secrets, SignInSessions } from '../../application/ports.ts';
 import type {
   Admission,
@@ -46,15 +32,8 @@ import type {
 import { unvouched } from '../../application/signInRefusals.ts';
 import type { SignInReturns } from '../../application/signInReturns.ts';
 import { KEPT } from '../../common/kept.ts';
+import { askedWith, ownFetch, tokensFor, UNREADABLE } from './asking.ts';
 import { CLAIMS, isAnsweredFor, personOf, type Claims } from './claims.ts';
-
-/** Where Google is asked. */
-const GOOGLE: ServerMetadata = {
-  issuer: 'https://accounts.google.com',
-  authorization_endpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
-  token_endpoint: 'https://oauth2.googleapis.com/token',
-  jwks_uri: 'https://www.googleapis.com/oauth2/v3/certs',
-};
 
 /** The one way this adapter signs in with. */
 const WAY = 'google';
@@ -62,19 +41,8 @@ const WAY = 'google';
 /** How long a session is used before its end is moved again, in seconds: a day. */
 const RENEWED_AFTER = 24 * 60 * 60;
 
-/** Told to a person who comes back to a copy whose key no longer opens its client's secret. */
-const UNREADABLE = 'This copy can no longer read the secret of its Google client; ask its owner to enter it again';
-
 /** Told to a person whose sign-in the client did not outlive. */
 const CHANGED = 'Signing in with Google changed on this copy meanwhile; start the sign-in again';
-
-/** The library's codes for an answer that failed a check, as against one that never came. */
-const UNPROVEN: readonly (string | undefined)[] = [
-  'OAUTH_INVALID_RESPONSE',
-  'OAUTH_JWT_CLAIM_COMPARISON_FAILED',
-  'OAUTH_JWT_TIMESTAMP_CHECK_FAILED',
-  'OAUTH_KEY_SELECTION_FAILED',
-];
 
 /** What the adapter works with: the copy's sessions, its secrets, its clock, and where Google's answers come. */
 interface OwnSignInParts {
@@ -82,22 +50,6 @@ interface OwnSignInParts {
   readonly secrets: Secrets;
   readonly moment: Moment;
   readonly returns: SignInReturns;
-}
-
-/** The runtime's own `fetch`, as the library calls it. */
-const ownFetch: CustomFetch = (url, options) => fetch(url, { ...options, body: options.body ?? null });
-
-/**
- * The refusal an error of the exchange means: Google's own reason, or the check its answer failed.
- *
- * @throws Error when Google could not be asked, naming the library's code; any other error as it came.
- */
-function refusalOf(error: unknown): NotSignedIn {
-  if (error instanceof ResponseBodyError) return { ok: false, reason: error.error_description ?? error.error };
-  if (!(error instanceof ClientError)) throw error;
-  const code = String(error.code);
-  if (!UNPROVEN.includes(code)) throw new Error(`Google could not be asked (${code})`, { cause: error });
-  return { ok: false, reason: `Google's answer did not pass the checks (${code}); start the sign-in again` };
 }
 
 /** The person as signed in with Google, their address proven. */
@@ -122,14 +74,11 @@ export class GoogleIdentities implements Identities {
 
   /** Signing in with this client over these parts, Google asked with this `fetch`. */
   constructor(client: KeptClient, parts: OwnSignInParts, fetcher: CustomFetch = ownFetch) {
-    const secret = client.secret();
     this.returns = parts.returns;
     this.#client = client;
-    this.#isReadable = secret !== null;
+    this.#isReadable = client.secret() !== null;
     this.#parts = parts;
-    this.#config = new Configuration(GOOGLE, client.id, secret ?? undefined);
-    this.#config[customFetch] = fetcher;
-    enableNonRepudiationChecks(this.#config);
+    this.#config = askedWith(client, fetcher);
   }
 
   /** Google alone. */
@@ -173,19 +122,8 @@ export class GoogleIdentities implements Identities {
 
   /** What Google signs about who came back, every check passed; else why not. */
   async #claimed(answer: SignInAnswer, proof: SignInProof): Promise<Claims | NotSignedIn> {
-    const came = new URL(answer.back);
-    came.searchParams.set('code', answer.code);
-    came.searchParams.set('state', answer.state);
-    try {
-      const tokens = await authorizationCodeGrant(this.#config, came, {
-        pkceCodeVerifier: proof.verifier,
-        expectedState: proof.state,
-        expectedNonce: proof.nonce,
-      });
-      return CLAIMS.parse(tokens.claims());
-    } catch (error: unknown) {
-      return refusalOf(error);
-    }
+    const given = await tokensFor(this.#config, answer, proof);
+    return given.ok ? CLAIMS.parse(given.tokens.claims()) : given;
   }
 
   /** Why this account may not sign in with the copy's client; null when it may. */

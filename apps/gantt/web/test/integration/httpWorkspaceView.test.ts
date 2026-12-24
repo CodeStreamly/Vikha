@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { httpWorkspaceView } from '../../src/infrastructure/httpWorkspaceView.ts';
 import { outcomesOf } from '../calls.ts';
 import { fakeServer, makeEmail } from '../fixtures.ts';
-import { makeWorkspaceChange, makeWorkspaceHolidays, makeWorkspaceView } from '../settingUp.ts';
+import { makeTeamCalendar, makeWorkspaceChange, makeWorkspaceHolidays, makeWorkspaceView } from '../settingUp.ts';
 
 void test('read is GET /api/workspace and answers the workspace as the server sends it', async () => {
   const fields = { project: 'customfield_1', start: 'customfield_2' };
@@ -50,6 +50,26 @@ void test('a field the page does not read is left out; a workspace it cannot rea
   const answers = [...broken.map(([part, value]) => ({ ...makeWorkspaceView(), [part]: value })), 'none'];
   const read = (workspace: unknown) => httpWorkspaceView(fakeServer(200, { workspace }).fetchFn).read();
   assert.deepEqual(await outcomesOf(answers, read), Array<string>(16).fill('HTTP 200'));
+});
+
+void test('#427 AC1: the team’s calendar is read as the server holds it, and whether one can be connected here', async () => {
+  const read = (workspace: unknown) => httpWorkspaceView(fakeServer(200, { workspace }).fetchFn).read();
+  const held = [
+    makeWorkspaceView({ teamCalendar: makeTeamCalendar(), connectsCalendar: true }),
+    makeWorkspaceView({ teamCalendar: makeTeamCalendar({ syncedAt: null, why: 'down' }) }),
+  ];
+  assert.deepEqual(await Promise.all(held.map(read)), held);
+  const broken = [
+    { teamCalendar: { ...makeTeamCalendar(), account: null } },
+    { teamCalendar: { ...makeTeamCalendar(), id: 7 } },
+    { teamCalendar: { ...makeTeamCalendar(), calendars: [{ id: 'team-calendar', name: 'Time off' }] } },
+    { teamCalendar: { ...makeTeamCalendar(), syncedAt: 7 } },
+    { teamCalendar: { ...makeTeamCalendar(), why: 'asleep' } },
+    { teamCalendar: 'none' },
+    { connectsCalendar: 'yes' },
+  ];
+  const answers = broken.map((part) => ({ ...makeWorkspaceView(), ...part }));
+  assert.deepEqual(await outcomesOf(answers, read), Array<string>(7).fill('HTTP 200'));
 });
 
 void test("the server's other refusals are the rejection", async () => {

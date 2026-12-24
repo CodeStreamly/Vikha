@@ -6,10 +6,15 @@ import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { workspaceView } from '../../src/application/workspaceView.ts';
 import { openCopy, openKeptCopy } from '../copying.ts';
+import { makeAccountCalendar, makeConnected, MemoryAccounts } from '../connecting.ts';
+import { makeEmail } from '../factories.ts';
 import { makeFixed, makeWorkspaceDraft, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
 
+/** The copy's owner, asking on a copy without sign-in. */
+const OWNER = { access: ROLE_TEMPLATES.owner, email: null };
+
 test('an empty copy has no workspace to show', async () => {
-  assert.equal(await workspaceView((await openCopy()).copy, ROLE_TEMPLATES.owner), null);
+  assert.equal(await workspaceView((await openCopy()).copy, OWNER), null);
 });
 
 test('a tracker with its own fields and statuses and no token shows them, and that no token is set, in the team’s default zone', async () => {
@@ -23,7 +28,7 @@ test('a tracker with its own fields and statuses and no token shows them, and th
     settings: { ...settings, tracker },
     secrets: makeWorkspaceSecrets({ trackerToken: '' }),
   });
-  const view = await workspaceView((await openKeptCopy(draft)).copy, ROLE_TEMPLATES.owner);
+  const view = await workspaceView((await openKeptCopy(draft)).copy, OWNER);
   assert.deepEqual(
     [view?.tracker.fields, view?.tracker.statuses, view?.tracker.tokenSet, view?.timezone],
     [{ project: 'customfield_1', start: 'customfield_2' }, { Doing: 'In Progress' }, false, 'Europe/Kyiv'],
@@ -32,7 +37,7 @@ test('a tracker with its own fields and statuses and no token shows them, and th
 
 test('what the environment sets is shown as the copy runs on it and named fixed, in the window’s order', async () => {
   const draft = makeWorkspaceDraft({ secrets: makeWorkspaceSecrets({ trackerToken: '' }) });
-  const view = await workspaceView((await openKeptCopy(draft, makeFixed())).copy, ROLE_TEMPLATES.owner);
+  const view = await workspaceView((await openKeptCopy(draft, makeFixed())).copy, OWNER);
   const { site, email, project, prioritiesPage, tokenSet: isTokenSet } = view?.tracker ?? {};
   assert.deepEqual(
     [site, email, project, prioritiesPage, isTokenSet, view?.calendar, view?.fixed],
@@ -49,6 +54,52 @@ test('what the environment sets is shown as the copy runs on it and named fixed,
 });
 
 test('a workspace whose AI and automations were never saved shows none, and nothing fixed', async () => {
-  const view = await workspaceView((await openKeptCopy()).copy, ROLE_TEMPLATES.owner);
+  const view = await workspaceView((await openKeptCopy()).copy, OWNER);
   assert.deepEqual([view?.ai, view?.automations, view?.fixed], [null, [], []]);
+});
+
+/** A copy whose workspace keeps Dana's calendar connected, its environment setting these. */
+async function connectedCopy(fixed = {}): Promise<Awaited<ReturnType<typeof openKeptCopy>>> {
+  const timeOff = { calendarId: '', connected: makeConnected() };
+  const secrets = makeWorkspaceSecrets({ calendarKey: 'key-1' });
+  const memory = await openKeptCopy({ settings: makeWorkspaceSettings({ timeOff }), secrets }, fixed);
+  const accounts = new MemoryAccounts();
+  memory.connecting.accounts = () => accounts;
+  return memory;
+}
+
+test('#427 AC5: the connected calendar is told with its account and when it was last read, and never its key', async () => {
+  const { copy, connecting } = await connectedCopy();
+  const read = await workspaceView(copy, { ...OWNER, email: makeEmail('Dana') });
+  const { account, calendars, id } = makeConnected();
+  const syncedAt = copy.parts().clock.minute();
+  assert.deepEqual(read?.teamCalendar, { account, id, calendars, syncedAt, why: null });
+  assert.equal(JSON.stringify(read).includes('key-1'), false);
+  connecting.accounts = () => null;
+  assert.deepEqual([read.connectsCalendar, (await workspaceView(copy, OWNER))?.connectsCalendar], [true, false]);
+});
+
+test('#427 AC5: a connected calendar that does not answer is told as down', async () => {
+  const { copy, connecting } = await connectedCopy();
+  connecting.accounts = () => null;
+  const { syncedAt, why } = (await workspaceView(copy, OWNER))?.teamCalendar ?? {};
+  assert.deepEqual([syncedAt, why], [null, 'down']);
+});
+
+test('#427: the other calendars of the account are told to whoever connected it alone', async () => {
+  const { copy } = await connectedCopy();
+  const seen = async (email: string | null): Promise<unknown> =>
+    (await workspaceView(copy, { ...OWNER, email }))?.teamCalendar?.calendars;
+  const chosen = [makeAccountCalendar()];
+  assert.deepEqual([await seen(makeEmail('omar')), await seen(null)], [chosen, chosen]);
+  assert.deepEqual(await seen(makeEmail()), makeConnected().calendars);
+});
+
+test('#427: a workspace with none connected, or whose environment sets another, tells of no connected calendar', async () => {
+  const copies = [await connectedCopy(makeFixed()), await openKeptCopy()];
+  const views = await Promise.all(copies.map(({ copy }) => workspaceView(copy, OWNER)));
+  assert.deepEqual(
+    views.map((view) => view?.teamCalendar),
+    [null, null],
+  );
 });

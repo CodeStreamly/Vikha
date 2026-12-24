@@ -88,6 +88,8 @@ export class MemoryProvider {
   refusal: Refusal | null = null;
   /** The token signed by a key the key set does not hold, under the id of one it does. */
   isForged = false;
+  /** What the token's answer holds beside the token: the scopes granted, a lasting key. */
+  grants: Readonly<Record<string, string>> = {};
   /** The id the token names its key by. */
   keyId = 'key-1';
   readonly #claims: JWTPayload;
@@ -111,7 +113,8 @@ export class MemoryProvider {
     if (this.refusal !== null) return Response.json(this.refusal.body, { status: this.refusal.status });
     const key = this.isForged ? (await FORGED).privateKey : keys.privateKey;
     const token = await new SignJWT(this.#claims).setProtectedHeader({ alg: 'RS256', kid: this.keyId }).sign(key);
-    return Response.json({ access_token: 'provider-access', token_type: 'Bearer', expires_in: 3599, id_token: token });
+    const held = { access_token: 'provider-access', token_type: 'Bearer', expires_in: 3599, ...this.grants };
+    return Response.json({ ...held, id_token: token });
   };
 }
 

@@ -8,7 +8,7 @@
  */
 import type { WorkspaceAutomation, WorkspaceChange, WorkspaceHolidays } from '@vikha/domain';
 import type { TeamToml } from '../src/domain/team.ts';
-import type { Fixed } from '../src/domain/workspaceChange.ts';
+import type { Fixed, SettingsSaver } from '../src/domain/workspaceChange.ts';
 import type { WorkspaceDraft, WorkspaceSecrets, WorkspaceSettings } from '../src/domain/workspace.ts';
 
 /** What Acme's workspace connects to: its tracker at acme.example, its time off calendar. */
@@ -75,6 +75,7 @@ export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): Worksp
     tracker: { ...tracker, fields: null, statuses: null },
     token: null,
     calendar: 'time-off@lumen.example',
+    teamCalendar: null,
     timezone: 'Europe/Warsaw',
     holidays: makeWorkspaceHolidays(),
     ai: null,
@@ -84,6 +85,11 @@ export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): Worksp
     address: null,
     ...over,
   };
+}
+
+/** One who saves the settings: they see every project, and let no account in to its calendars. */
+export function makeSaver(over: Partial<SettingsSaver> = {}): SettingsSaver {
+  return { projects: 'all', given: null, ...over };
 }
 
 /** A weekly status report drafted for every project, shown in the app. */

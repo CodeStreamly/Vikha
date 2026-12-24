@@ -26,7 +26,6 @@ import type {
   MemberChange,
   MembersStore,
   TaskSource,
-  WorkspaceFiles,
 } from '../src/application/ports.ts';
 import { ProfilesService } from '../src/application/profiles.ts';
 import { ProjectsService } from '../src/application/projectChanges.ts';
@@ -42,7 +41,8 @@ import type { Fixed } from '../src/domain/workspaceChange.ts';
 import { deleteExample, makeRecords, type MemoryRecords } from './memoryRecords.ts';
 import { MemoryProjects } from './projects.ts';
 import { paymentsDoc, sourcedTasks, teamFile } from './support.ts';
-import { MemoryBelonging, MemoryWorkspaces } from './memoryWorkspaces.ts';
+import { MemoryConnecting } from './connecting.ts';
+import { MemoryBelonging, MemoryFolders, MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { makeWorkspaceDraft, makeWorkspaceSettings } from './workspaces.ts';
 
 /** The fixtures' team as its file is written: Dana (dev-1, with her email) and Pat (pm-1, with none). */
@@ -63,17 +63,6 @@ export function makeKeptWorkspace(over: Partial<WorkspaceDraft> = {}): Workspace
     ...makeWorkspaceDraft({ settings: makeWorkspaceSettings({ team: makeSeedTeam() }) }),
     ...over,
   };
-}
-
-/** A task copy in memory: how many times it was dropped. */
-class MemoryFolders implements WorkspaceFiles {
-  drops = 0;
-
-  /** The task copy is gone. */
-  dropTasks(): Promise<void> {
-    this.drops += 1;
-    return Promise.resolve();
-  }
 }
 
 /** Whether the day falls in the span. */
@@ -216,6 +205,8 @@ export interface MemoryCopy extends MemoryRecords {
   readonly members: MemoryMembers;
   readonly belonging: MemoryBelonging;
   readonly said: string[];
+  /** The calendar service it asks, and what it took in. */
+  readonly connecting: MemoryConnecting;
   /** What the copy is kept with, for one held beside it. */
   readonly deps: CopyDeps;
   /** The copy as signing in meets it: who belongs is asked of the copy's belonging. */
@@ -225,11 +216,12 @@ export interface MemoryCopy extends MemoryRecords {
 /** What the parts of a workspace are made over: the records, the demo's today, and what the environment sets. */
 interface MadeOver extends MemoryRecords {
   readonly calendar: { readonly demo: string };
+  readonly connecting: MemoryConnecting;
   readonly fixed: Fixed;
 }
 
 /** The parts of this workspace (null: of a copy that holds none) over memory. */
-function partsOver({ calendar, fixed, ...records }: MadeOver, workspace: Workspace | null): Parts {
+function partsOver({ calendar, connecting, fixed, ...records }: MadeOver, workspace: Workspace | null): Parts {
   const { payments, costs, decisions, timeOff, cards, notes } = records;
   const settings = workspace?.settings.team ?? {};
   const team = { read: () => Promise.resolve(teamFrom(settings)) };
@@ -238,12 +230,13 @@ function partsOver({ calendar, fixed, ...records }: MadeOver, workspace: Workspa
   const { matches } = workspace?.settings ?? {};
   const profiles = new ProfilesService({ store: records.profiles, team, matches });
   const kept = { payments, costs, decisions, timeOff, cards, profiles };
-  const plans = new PlanService({ tasks: tasksOf(workspace), team, clock, ...kept });
+  const away = connecting.sourcesOf(workspace, zone);
+  const plans = new PlanService({ tasks: tasksOf(workspace), team, clock, calendar: away, ...kept });
   const books = { payments, plans, clock };
   const projects = new ProjectsService({ store: new MemoryProjects(), plans, clock });
   const parts = { money: new PaymentsService(books), costs: new CostsService(costs, books), projects, decisions };
   const own = { profiles, team, zone, clock, tracker: trackerOf(workspace), fixed: workspace === null ? {} : fixed };
-  return { plans, timeOff, cards, notes, ...parts, ...own };
+  return { plans, timeOff, cards, notes, calendars: connecting, ...parts, ...own };
 }
 
 /** The copy opened over memory, holding the store's workspace (none by default), its environment setting these. */
@@ -261,14 +254,14 @@ export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}
     members.changes.splice(0, members.changes.length, ...stay);
   };
   const said: string[] = [];
-  const calendar = { demo: '2026-12-04' };
+  const [calendar, connecting] = [{ demo: '2026-12-04' }, new MemoryConnecting(records.timeOff)];
   const partsOf = (workspace: Workspace | null): Promise<Parts> =>
-    Promise.resolve(partsOver({ ...records, calendar, fixed }, workspace));
+    Promise.resolve(partsOver({ ...records, calendar, connecting, fixed }, workspace));
   const say = (line: string): number => said.push(line);
   const deps = { store, belonging, files: folders, demo: studio, members, partsOf, say };
   const copy = await CopyWorkspace.open(deps, await store.first());
   const door = doorOf(copy, async (email) => (await belonging.firstOf(email)) !== null);
-  return { copy, calendar, store, folders, studio, members, belonging, ...records, said, deps, door };
+  return { copy, calendar, store, folders, studio, members, belonging, ...records, said, connecting, deps, door };
 }
 
 /** The copy holding a kept workspace with the fixtures' team, which no one owns yet, its environment setting these. */

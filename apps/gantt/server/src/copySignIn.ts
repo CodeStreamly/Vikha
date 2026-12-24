@@ -1,0 +1,55 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * How a copy signs people in and asks accounts for their calendars, by its environment and the client it keeps of its
+ * own: over the sign-in server the environment names, else over that client.
+ */
+import type { Kysely } from 'kysely';
+import type { OwnSignIn } from './application/ownSignIn.ts';
+import type { CalendarAccounts, ErrorReporter, Identities } from './application/ports.ts';
+import { SignInService } from './application/signIn.ts';
+import type { Door } from './application/signInPorts.ts';
+import { returnAddresses } from './domain/copyAddress.ts';
+import { portOf, sealerOf, value, type Env } from './environment.ts';
+import type { Database } from './infrastructure/database/schema.ts';
+import { ownSignInOver } from './infrastructure/ownSignIn.ts';
+import { NodeSecrets } from './infrastructure/secrets.ts';
+import { SupabaseIdentities, type SupabaseAuth } from './infrastructure/supabase/identities.ts';
+
+/** Where the sign-in server is, by the environment; null when it names none. */
+export function signInAuth(env: Env): SupabaseAuth | null {
+  const browser = value(env, 'VIKHA_SIGN_IN_URL');
+  if (browser === '') return null;
+  const ways = value(env, 'VIKHA_SIGN_IN_WAYS')
+    .split(',')
+    .map((way) => way.trim());
+  const server = value(env, 'VIKHA_SIGN_IN_SERVER_URL', browser);
+  return { browser, server, key: value(env, 'VIKHA_SIGN_IN_KEY'), ways: ways.filter((way) => way !== '') };
+}
+
+/** The host names and patterns the copy answers besides its own machine's (`ALLOWED_HOSTS`), in lower case. */
+export function hostsOf(env: Env): string[] {
+  const hosts = value(env, 'ALLOWED_HOSTS').split(',');
+  return hosts.map((host) => host.trim().toLowerCase()).filter((host) => host !== '');
+}
+
+/** Signing in with the client the copy keeps of its own, on its machine at `VIKHA_PORT` (the port it listens on by default). */
+export function ownSignIn(env: Env, db: Kysely<Database>, reporter: ErrorReporter): Promise<OwnSignIn> {
+  const addresses = returnAddresses(hostsOf(env), value(env, 'VIKHA_PORT', String(portOf(env))));
+  return ownSignInOver(db, { sealer: sealerOf(env), reporter, addresses });
+}
+
+/**
+ * Sign-in over the sign-in server the environment names, else over the copy's own client; null, and the copy served on
+ * its own host names only, without either.
+ */
+export function signInFor(env: Env, door: Door, own: Identities | null = null): SignInService | null {
+  const auth = signInAuth(env);
+  const identities = auth === null ? own : new SupabaseIdentities(auth);
+  return identities === null ? null : new SignInService(identities, new NodeSecrets(), door);
+}
+
+/** The accounts let in to their calendars with the copy's own client as it is now; none where a sign-in server signs people in. */
+export function accountsOver(env: Env, own: OwnSignIn): () => CalendarAccounts | null {
+  return () => (signInAuth(env) === null ? own.calendars() : null);
+}

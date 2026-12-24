@@ -10,6 +10,7 @@
  */
 import type { WorkspaceHolidays } from './holidays.ts';
 import type { TaskStatus } from './plan.ts';
+import type { TeamCalendar, TeamCalendarAsked } from './teamCalendar.ts';
 
 /** A person of the team as the settings list them; the email is empty when none is known. */
 export interface WorkspacePerson {
@@ -87,6 +88,10 @@ export interface WorkspaceView {
   readonly tracker: WorkspaceTracker;
   /** The time-off calendar's id; empty when none. */
   readonly calendar: string;
+  /** The team's calendar an account connected; null when none did. */
+  readonly teamCalendar: TeamCalendar | null;
+  /** Whether an account's calendar can be connected here. */
+  readonly connectsCalendar: boolean;
   /** The time zone the team's days are counted in. */
   readonly timezone: string;
   /** Its country's public holidays, and what it changed of them. */
@@ -117,6 +122,8 @@ export interface WorkspaceChange {
   /** A new token for the tracker's account; null keeps the one set. */
   readonly token: string | null;
   readonly calendar: string;
+  /** The calendar connected or chosen now, or `off` to let the connected one go; null keeps what is there. */
+  readonly teamCalendar: TeamCalendarAsked | 'off' | null;
   readonly timezone: string;
   readonly holidays: WorkspaceHolidays;
   readonly ai: WorkspaceAi | null;

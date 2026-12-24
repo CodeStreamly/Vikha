@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** Signing in with a copy's own client over its database: the client, the sessions it gives and the provider it is of. */
+/** A copy's own client over its database: the client, the sessions it gives, the provider it is of and its calendars. */
 import type { Kysely } from 'kysely';
 import { OwnSignIn } from '../application/ownSignIn.ts';
 import type { ErrorReporter } from '../application/ports.ts';
 import { SignInReturns } from '../application/signInReturns.ts';
 import type { ReturnAddresses } from '../domain/copyAddress.ts';
+import { GoogleAccounts } from './calendar/accounts.ts';
 import { DbCopyClients } from './database/copyClients.ts';
 import type { Database } from './database/schema.ts';
 import { DbSignInSessions } from './database/signInSessions.ts';
@@ -20,10 +21,13 @@ interface OwnParts {
   readonly addresses: ReturnAddresses;
 }
 
-/** Signing in with the client kept in this database, as it stands at each moment. */
+/** Signing in and connecting calendars with the client kept in this database, as it stands at each moment. */
 export function ownSignInOver(db: Kysely<Database>, { sealer, reporter, addresses }: OwnParts): Promise<OwnSignIn> {
   const moment = new SystemMoment();
   const returns = new SignInReturns(addresses, sealer, moment);
   const parts = { sessions: new DbSignInSessions(db), secrets: new NodeSecrets(), moment, returns };
-  return OwnSignIn.open(new DbCopyClients(db, sealer, reporter), (client) => new GoogleIdentities(client, parts));
+  return OwnSignIn.open(new DbCopyClients(db, sealer, reporter), (client) => ({
+    identities: new GoogleIdentities(client, parts),
+    calendars: new GoogleAccounts(client, returns),
+  }));
 }

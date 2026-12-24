@@ -12,6 +12,7 @@ import { connect } from '../../src/infrastructure/database/connection.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { DbTeam } from '../../src/infrastructure/database/team.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
+import { keptCalendar } from '../../src/domain/connectedCalendar.ts';
 import { madeDraft, type Workspace, type WorkspaceDraft } from '../../src/domain/workspace.ts';
 import {
   makeKey,
@@ -20,6 +21,7 @@ import {
   makeWorkspaceSecrets,
   makeWorkspaceSettings,
 } from '../workspaces.ts';
+import { makeConnected } from '../connecting.ts';
 import { makeEmail } from '../factories.ts';
 import { whileAcmeIsKept, withMigrated } from './databases.ts';
 
@@ -69,6 +71,21 @@ test('the tokens are kept sealed, never as they are', async () => {
         row?.secrets.split('.').length,
       ],
       [false, false, 3],
+    );
+  });
+});
+
+test('#427 AC1: the calendar an account connected is read back whole, its key sealed with the other tokens', async () => {
+  await withMigrated(async (db) => {
+    const settings = makeWorkspaceSettings({ timeOff: { calendarId: '', connected: makeConnected() } });
+    const draft = makeWorkspaceDraft({ settings, secrets: makeWorkspaceSecrets({ calendarKey: 'key-1' }) });
+    await keptFirst(new DbWorkspaces(db, new Sealer(makeKey())), draft);
+    const kept = await new DbWorkspaces(db, new Sealer(makeKey())).first();
+    const { rows } = await sql<{ row: string }>`SELECT workspaces::text AS row FROM workspaces`.execute(db);
+    assert.deepEqual(kept && keptCalendar(kept), { connected: makeConnected(), key: 'key-1' });
+    assert.deepEqual(
+      rows.map(({ row }) => row.includes('key-1')),
+      [false],
     );
   });
 });

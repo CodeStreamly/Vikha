@@ -42,7 +42,7 @@ export async function exportWorkspace(
   project: string | null,
   asker: Asker,
 ): Promise<WorkspaceExport> {
-  const view = await workspaceView(copy, asker.access);
+  const view = await workspaceView(copy, asker);
   if (view === null) throw new RefusedError('This copy holds no workspace');
   const { plan } = await plans.last();
   const from = { plan, view, madeBy: version, madeAt: clock.minute() };

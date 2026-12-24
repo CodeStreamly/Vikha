@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The copy's workspaces as the server serves them: each one's services over its own parts and stores, beside what
- * the copy shares; sign-in over the sign-in server the environment names, else the copy's own client.
+ * the copy shares, how it signs people in among it (`copySignIn.ts`).
  *
  * @remarks
  * Built by the composition root (`wiring.ts`). Each workspace's settings, agent key and agents' access are its own
@@ -12,6 +12,7 @@
  */
 import type { WorkspaceMember } from '@vikha/domain';
 import type { Kysely } from 'kysely';
+import type { CalendarConnecting } from './application/calendarConnecting.ts';
 import { agentAccessOver } from './application/connections.ts';
 import { ChangesService } from './application/changes.ts';
 import { CopyWorkspaces } from './application/copyWorkspaces.ts';
@@ -19,16 +20,16 @@ import { EntryService, type NamedCopy } from './application/entry.ts';
 import { planEventsOver } from './application/planEvents.ts';
 import { heldPeople } from './application/heldPeople.ts';
 import type { OwnSignIn } from './application/ownSignIn.ts';
-import type { ChangeFeed, ErrorReporter, Identities, PeopleStores, SettingsStore } from './application/ports.ts';
-import { doorOf, SignInService } from './application/signIn.ts';
-import type { Door } from './application/signInPorts.ts';
+import type { ChangeFeed, PeopleStores, SettingsStore } from './application/ports.ts';
+import { doorOf } from './application/signIn.ts';
 import { TeamAccess } from './application/teamAccess.ts';
 import { TrackerMatchService } from './application/trackerMatch.ts';
 import type { Parts } from './application/copyParts.ts';
 import { CopyWorkspace } from './application/workspace.ts';
-import { returnAddresses } from './domain/copyAddress.ts';
+import { WorkspaceCalendar } from './application/workspaceCalendar.ts';
 import type { Workspace } from './domain/workspace.ts';
-import { portOf, sealerOf, settle, value, type Env } from './environment.ts';
+import { accountsOver, signInFor } from './copySignIn.ts';
+import { settle, type Env } from './environment.ts';
 import { DbBelonging } from './infrastructure/database/belonging.ts';
 import { DbEnteredNames } from './infrastructure/database/enteredNames.ts';
 import { invitationsOver } from './infrastructure/database/invitations.ts';
@@ -37,9 +38,7 @@ import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { workspaceStores } from './infrastructure/database/stores.ts';
 import { STUDIO } from './infrastructure/demo/content.ts';
-import { ownSignInOver } from './infrastructure/ownSignIn.ts';
 import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
-import { SupabaseIdentities, type SupabaseAuth } from './infrastructure/supabase/identities.ts';
 import { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
 import type { Services } from './interface/services.ts';
 import { logLine } from './interface/log.ts';
@@ -47,39 +46,6 @@ import { partsFor, tasksRoot } from './parts.ts';
 
 /** What every workspace's services share: the product's version and build, the rates, the updates, the reporter. */
 export type CopyWide = Pick<Services, 'version' | 'build' | 'rates' | 'updates' | 'reporter' | 'names' | 'moment'>;
-
-/** Where the sign-in server is, by the environment; null when it names none. */
-export function signInAuth(env: Env): SupabaseAuth | null {
-  const browser = value(env, 'VIKHA_SIGN_IN_URL');
-  if (browser === '') return null;
-  const ways = value(env, 'VIKHA_SIGN_IN_WAYS')
-    .split(',')
-    .map((way) => way.trim());
-  const server = value(env, 'VIKHA_SIGN_IN_SERVER_URL', browser);
-  return { browser, server, key: value(env, 'VIKHA_SIGN_IN_KEY'), ways: ways.filter((way) => way !== '') };
-}
-
-/** The host names and patterns the copy answers besides its own machine's (`ALLOWED_HOSTS`), in lower case. */
-export function hostsOf(env: Env): string[] {
-  const hosts = value(env, 'ALLOWED_HOSTS').split(',');
-  return hosts.map((host) => host.trim().toLowerCase()).filter((host) => host !== '');
-}
-
-/** Signing in with the client the copy keeps of its own, on its machine at `VIKHA_PORT` (the port it listens on by default). */
-export function ownSignIn(env: Env, db: Kysely<Database>, reporter: ErrorReporter): Promise<OwnSignIn> {
-  const addresses = returnAddresses(hostsOf(env), value(env, 'VIKHA_PORT', String(portOf(env))));
-  return ownSignInOver(db, { sealer: sealerOf(env), reporter, addresses });
-}
-
-/**
- * Sign-in over the sign-in server the environment names, else over the copy's own client; null, and the copy served on
- * its own host names only, without either.
- */
-export function signInFor(env: Env, door: Door, own: Identities | null = null): SignInService | null {
-  const auth = signInAuth(env);
-  const identities = auth === null ? own : new SupabaseIdentities(auth);
-  return identities === null ? null : new SignInService(identities, new NodeSecrets(), door);
-}
 
 /** A workspace's own stores: its settings, its agent key, and its agents' access with its use cases. */
 type Own = Pick<Services, 'settings' | 'agentKeys' | 'access' | 'tokens' | 'connections'>;
@@ -106,7 +72,7 @@ export function settingsOf(db: Kysely<Database>, workspace: CopyWorkspace): Sett
   return { read: () => own().settings.read(), keep: (document, seen) => own().settings.keep(document, seen) };
 }
 
-/** What a workspace's services are built over: the environment, the database, what the copy shares, its names, its own sign-in. */
+/** What a workspace's services are built over: the environment, the database, what the copy shares, its names, its own sign-in, the calendars being connected. */
 interface Around {
   readonly env: Env;
   readonly db: Kysely<Database>;
@@ -114,6 +80,7 @@ interface Around {
   readonly named: NamedCopy;
   readonly feed: ChangeFeed;
   readonly own: OwnSignIn;
+  readonly connecting: CalendarConnecting;
 }
 
 /** The copy as entering by name meets it: the names kept in the database, and its workspaces (#379). */
@@ -143,12 +110,21 @@ function followedOver(own: () => Own, followed: Followed): ChangesService {
 /** The services of a workspace that find what it holds at each call by themselves. */
 type Following = Pick<
   Services,
-  'planEvents' | 'changes' | 'settings' | 'agentKeys' | 'team' | 'invitations' | 'entry' | 'match' | 'workspace'
+  | 'planEvents'
+  | 'changes'
+  | 'settings'
+  | 'agentKeys'
+  | 'team'
+  | 'invitations'
+  | 'entry'
+  | 'match'
+  | 'calendar'
+  | 'workspace'
 > &
   PeopleStores;
 
 /** The services over the workspace and its own stores, each the same one whatever the workspace holds later. */
-function followingOf({ db, named, feed }: Around, workspace: CopyWorkspace): Following {
+function followingOf({ db, named, feed, connecting }: Around, workspace: CopyWorkspace): Following {
   const [own, settings] = [heldOwn(db, workspace), settingsOf(db, workspace)];
   const team = new TeamAccess(workspace, new DbMembers(db));
   return {
@@ -160,6 +136,7 @@ function followingOf({ db, named, feed }: Around, workspace: CopyWorkspace): Fol
     invitations: invitationsOver(db, team),
     entry: new EntryService(workspace, named),
     match: new TrackerMatchService(workspace),
+    calendar: new WorkspaceCalendar(workspace, connecting),
     ...heldPeople(workspace),
     workspace,
   };
@@ -209,11 +186,11 @@ export function servicesOf(around: Around, workspace: CopyWorkspace): Services {
  * The copy's workspaces over its database: its first settled at the start (`settle`), with the task copy an older copy
  * kept moved into its folder; the others opened as requests name them, the environment speaking for none of them.
  */
-export async function copyOver(given: Env, db: Kysely<Database>): Promise<CopyWorkspaces> {
+export async function copyOver(given: Env, db: Kysely<Database>, own: OwnSignIn): Promise<CopyWorkspaces> {
   const { store, workspace } = await settle(given, db);
   const folders = new WorkspaceFolders(tasksRoot(given));
   if (workspace !== null) folders.moveOldTasks(workspace.id);
-  const ground = { env: given, db, store, folders };
+  const ground = { env: given, db, store, folders, accounts: accountsOver(given, own) };
   const belonging = new DbBelonging(db);
   const deps = {
     store,
