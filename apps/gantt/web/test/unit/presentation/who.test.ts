@@ -29,7 +29,7 @@ interface Kept {
 /** The copy's start with this query, each address it is rewritten to written to `rewritten`. */
 function makeAddress(rewritten: string[], search = ''): Pick<Parameters<typeof mountWho>[0], 'location' | 'history'> {
   return {
-    location: { pathname: '/', search, assign: () => undefined },
+    location: { pathname: '/', search, hash: '', assign: () => undefined },
     history: { replaceState: (_state, unused, url) => rewritten.push(`${unused}${url}`) },
   };
 }

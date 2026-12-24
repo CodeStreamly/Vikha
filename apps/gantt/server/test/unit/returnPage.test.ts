@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { returnPage } from '../../src/domain/returnPage.ts';
+import { returnPage, toldOn } from '../../src/domain/returnPage.ts';
 
 /** The copy's address in these tests. */
 const HERE = 'https://vikha.local';
@@ -32,6 +32,12 @@ const REFUSED: readonly (readonly [string, string])[] = [
   ['an escaped letter of a page', '/%77orkspace/delete'],
   ['steps up to a page', '/ds/../workspace/delete'],
   ['a fragment', '/workspace/delete#x'],
+  ["a token in an invitation's fragment", '/invite#token-1'],
+  ['a fragment of the start that names no view', '/#token-1'],
+  ["a view over the start's query", '/?new=workspace#/portfolio'],
+  ['a view of another site', '//evil.example/#/portfolio'],
+  ['a new line in a view', '/#/portfolio\r\nSet-Cookie: x=1'],
+  ['a view longer than a page is', `/#/tasks?q=${'a'.repeat(2038)}`],
   ["the sign-in's own start", '/auth/start/google'],
   ["the sign-in's own answer", '/auth/back?code=code-1'],
   ['an answer of the api', '/api/session'],
@@ -64,6 +70,22 @@ test("the consent window's own address is ended on with a client's request whole
   const request = '/connect?client_id=c&redirect_uri=https%3A%2F%2Fagent.acme.example%2Fcb&state=s-1';
   const longest = `/connect?state=${'a'.repeat(2033)}`;
   assert.deepEqual([returnPage(request, HERE), returnPage(longest, HERE)], [request, longest]);
+});
+
+test('#433 AC5: a view of the plan is ended on with all its address names, up to the longest page', () => {
+  const longest = `/#/tasks?q=${'a'.repeat(2037)}`;
+  const views = ['/#/project?item=prj:p1', '/#/tasks?fp=p1,p3&page=1&item=LW-120', '/#/tasks?q=two%20words', longest];
+  assert.deepEqual(
+    views.map((view) => returnPage(view, HERE)),
+    views,
+  );
+});
+
+test('#433 AC5: why a sign-in was refused is told in the query of its page, before the view', () => {
+  assert.deepEqual(
+    ['/', '/workspace/delete?workspace=lumen-1', '/#/tasks?page=1'].map((page) => toldOn(page, 'signIn=no')),
+    ['/?signIn=no', '/workspace/delete?workspace=lumen-1&signIn=no', '/?signIn=no#/tasks?page=1'],
+  );
 });
 
 test("an invitation's page is ended on, told why its sign-in was refused or not", () => {

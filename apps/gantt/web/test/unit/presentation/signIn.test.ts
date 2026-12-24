@@ -23,12 +23,13 @@ interface Seen extends Drawn<SignInProps> {
 /** A window at this page of the copy, with `#root` when `hasRoot`, what it does written to `seen`. */
 function makeWindow(page: string, seen: Seen, hasRoot = true): Parameters<typeof mountSignIn>[0] {
   const window = mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }, { hasRoot, look: EN_DARK });
-  const { pathname, search } = new URL(page, 'https://vikha.local');
+  const { pathname, search, hash } = new URL(page, 'https://vikha.local');
   return {
     ...window,
     location: {
       pathname,
       search,
+      hash,
       assign: (url) => {
         seen.went.push(url);
       },
@@ -108,6 +109,26 @@ void test('a sign-in refused on another page shows its reason there, stays on it
       ['/auth/start/google?page=%2Fworkspace%2Fdelete%3Fworkspace%3Dlumen-1'],
     ],
   );
+});
+
+void test('#433 AC5: a sign-in from a link to a page ends on that page', async () => {
+  const seen = makeSeen();
+  mountSignIn(makeWindow('/#/project?item=prj:p1', seen));
+  await seen.props[0]?.ways?.find((way) => way.id === 'google')?.onStart();
+  assert.deepEqual(seen.went, ['/auth/start/google?page=%2F%23%2Fproject%3Fitem%3Dprj%3Ap1']);
+});
+
+void test('#433 AC5: a sign-in refused on the way to a page leaves the page in the address', () => {
+  const seen = makeSeen();
+  mountSignIn(makeWindow('/?signIn=no#/tasks?item=LW-120&page=1', seen));
+  assert.deepEqual([seen.props[0]?.error, seen.rewritten], ['no', ['/#/tasks?item=LW-120&page=1']]);
+});
+
+void test('a fragment that names no view of the plan is not sent with a sign-in', async () => {
+  const seen = makeSeen();
+  mountSignIn(makeWindow('/#token-1', seen));
+  await seen.props[0]?.ways?.find((way) => way.id === 'google')?.onStart();
+  assert.deepEqual(seen.went, ['/auth/start/google']);
 });
 
 void test('#266: on a copy with no workspace yet the screen says whoever signs in first owns it, and nowhere else', () => {

@@ -31,7 +31,7 @@ export type * from './project.ts';
 export { filterPlan, isFiltering, type LeftOut, type PlanFilter } from './planFilter.ts';
 export type * from './settings.ts';
 export { Serial } from './serial.ts';
-export { CONSENT_PAGE, isPageKept } from './signInPages.ts';
+export { CONSENT_PAGE, isPageKept, isViewNamed } from './signInPages.ts';
 export { compareVersions, isNewer, isRelease, isVersion, newestRelease } from './semver.ts';
 export type * from './updates.ts';
 export {

@@ -213,7 +213,8 @@ opens the page with its workspace in the link (`?workspace=<id>`), and the page 
 last workspace is deleted is empty and stays empty after a restart or an upgrade, until the next person signs in and
 gets a fresh demo; its sign-in screen says so. A person not signed in signs in on the page itself and is
 back on it, its workspace still named (`server/src/domain/returnPage.ts` lists the pages a sign-in may end on; any
-other address ends on the start). The page, like the consent window, is
+other address ends on the start). A link to a page of the plan (`/#/project?item=prj:p1`) opens that page after the
+sign-in too. The delete page, like the consent window, is
 drawn in the viewer's own language and theme, as kept in this browser (`presentation/viewersLook.ts`).
 The owner deletes the demo alone in the workspace's settings («Data and backups»), while the workspace still holds it
 (`DELETE /api/workspace/example`, `server/src/application/example.ts`): its projects, people, payments and procurements go for good, with the changes made to

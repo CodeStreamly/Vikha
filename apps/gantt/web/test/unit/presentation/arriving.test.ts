@@ -14,7 +14,7 @@ import { makeScreens, makeSignedInPerson } from '../../signingIn.ts';
 function arrivedAt(session: PageSession, search = '', pathname = '/'): string[] {
   const steps: string[] = [];
   const address = {
-    location: { pathname, search, assign: (url: string) => steps.push(`go ${url}`) },
+    location: { pathname, search, hash: '', assign: (url: string) => steps.push(`go ${url}`) },
     history: { replaceState: (_state: null, _unused: string, url: string) => steps.push(`rewrite ${url}`) },
   };
   arrive(address, session, makeScreens(steps));

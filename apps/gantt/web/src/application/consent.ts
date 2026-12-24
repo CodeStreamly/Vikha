@@ -106,7 +106,7 @@ export async function openConsent(
   request: string,
 ): Promise<ConsentOpened | null> {
   const session = await readSession(sessions, reporter);
-  const page = pageOf({ pathname: CONSENT_PAGE, search: request });
+  const page = pageOf({ pathname: CONSENT_PAGE, search: request, hash: '' });
   const offered = isPageKept(page) ? session : withoutAccounts(session);
   if (signsIn(session) && mustSignIn(offered)) {
     askToSignIn(offered, page);

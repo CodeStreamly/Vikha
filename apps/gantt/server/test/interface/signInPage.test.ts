@@ -126,6 +126,16 @@ test('a code the server refuses goes back with its reason to the page the sign-i
   assert.equal(await endedOn(await serverCopy(), PAGE, 'code=code-9'), `${PAGE}&signIn=The%20code%20is%20not%20valid`);
 });
 
+test('#433 AC5: a sign-in from a link to a page of the plan ends on that page, its reason before the page when refused', async () => {
+  const send = await serverCopy();
+  const link = '/#/project?item=prj:p1';
+  const cancelled = 'error=access_denied&error_description=Cancelled';
+  assert.deepEqual(
+    [await endedOn(send, link, 'code=code-1'), await endedOn(send, link, cancelled)],
+    [link, '/?signIn=Cancelled#/project?item=prj:p1'],
+  );
+});
+
 /** An AI client's request in the consent window, as the window starts a sign-in from it. */
 const REQUEST = `/connect?${authorizeQuery()}`;
 

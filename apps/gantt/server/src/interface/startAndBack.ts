@@ -24,7 +24,7 @@ import type { SignInService } from '../application/signIn.ts';
 import type { Entrance, Finished, NotSignedIn, Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
 import { INVITE_PAGE } from '../domain/invitation.ts';
-import { returnPage, START } from '../domain/returnPage.ts';
+import { returnPage, START, toldOn } from '../domain/returnPage.ts';
 import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { begunLine, begunSignIn, NO_BEGUN } from './begunSignIn.ts';
 import { bare, cookieOf } from './cookies.ts';
@@ -60,9 +60,8 @@ function endOf(c: Ctx): string {
 
 /** The page the sign-in started from, told why it did not happen. */
 function refused(c: Ctx, reason: string, why?: NotSignedIn['invitation']): Response {
-  const page = endOf(c);
   const told = `signIn=${encodeURIComponent(reason)}${why === undefined ? '' : `&reason=${why}`}`;
-  return sentTo(c, `${page}${page.includes('?') ? '&' : '?'}${told}`, [NO_BEGUN]);
+  return sentTo(c, toldOn(endOf(c), told), [NO_BEGUN]);
 }
 
 /** A sign-in the copy let in, and where it ends: the workspace asked for, the page, and the cookies dropped there. */

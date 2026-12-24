@@ -105,12 +105,13 @@ export function makeAddress(
   steps: string[],
   page: { readonly pathname: string; readonly search: string },
 ): {
-  readonly location: { pathname: string; search: string; assign(url: string): void; reload(): void };
+  readonly location: { pathname: string; search: string; hash: string; assign(url: string): void; reload(): void };
   readonly history: { replaceState(state: null, unused: string, url: string): void };
 } {
   return {
     location: {
       ...page,
+      hash: '',
       assign: (url: string) => steps.push(`go ${url}`),
       reload: () => steps.push('reload'),
     },

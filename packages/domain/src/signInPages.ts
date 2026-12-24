@@ -1,9 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The page a sign-in comes back to, as the server keeps it and the page asks for it: the consent window's, and the longest. */
+/** The page a sign-in comes back to, as the server keeps it and the page asks for it: the consent window's, a view of the plan, and the longest. */
 
 /** The consent window's own address: it shows the client's request in its query and nothing more, so a sign-in may end on it. */
 export const CONSENT_PAGE = '/connect';
+
+/**
+ * Whether an address's fragment names a view of the plan (`#/project?item=prj:p1`), as the page writes its own address.
+ *
+ * @remarks
+ * Any other fragment is not told on: an invitation's is its token.
+ */
+export function isViewNamed(hash: string): boolean {
+  return /^#\/[a-z]/iu.test(hash);
+}
 
 /**
  * The longest page a sign-in comes back to, its query included.
