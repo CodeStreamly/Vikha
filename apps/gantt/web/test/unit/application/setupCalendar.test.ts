@@ -63,6 +63,21 @@ void test('AC1: a consent is asked for once: not again after its save, nor when 
   );
 });
 
+void test('AC1: a fresh offer is told by any calendar that says how much time off it holds, not by all or by none', () => {
+  const held = makeTeamCalendar();
+  const [counted, plain] = [
+    { id: 'team-calendar', name: 'Time off', right: 'write' as const, events: 4 },
+    { id: 'holidays', name: 'Holidays', right: 'read' as const },
+  ];
+  assert.deepEqual(
+    [
+      calendarAsked(justOffered({ calendars: [counted, plain] }), held, held.account),
+      calendarAsked(justOffered({ calendars: [] }), held, held.account),
+    ],
+    [{ account: held.account, id: held.id, again: true }, null],
+  );
+});
+
 void test('AC1: what one account offered is not asked for as another’s', () => {
   const held = makeTeamCalendar();
   assert.deepEqual(calendarAsked(justOffered(), null, makeEmail('omar')), {

@@ -59,6 +59,16 @@ void test('a status keeps its own name while its column stays, takes the columnâ
   });
 });
 
+void test('a status with no name of its own takes its columnâ€™s, whichever column it is set to', () => {
+  const view = makeWorkspaceView();
+  const statuses = { Doing: 'progress' as const, Stuck: 'blocked' as const, Dropped: 'canceled' as const };
+  assert.deepEqual(changeOf({ ...setupOf(view, null), statuses }, view).tracker.statuses, {
+    Doing: 'In Progress',
+    Stuck: 'Blocked',
+    Dropped: 'Canceled',
+  });
+});
+
 void test('the fields are sent when both the server reads are chosen, else as they run', () => {
   const view = makeWorkspaceView();
   const shown = setupOf(view, null);

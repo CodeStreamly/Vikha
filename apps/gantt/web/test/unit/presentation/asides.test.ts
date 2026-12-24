@@ -99,6 +99,15 @@ void test('AC3: the start shows the list to a person with one workspace whom an 
   );
 });
 
+void test('AC3: the list opened by its address shows the invitations that wait beside the workspaces', async () => {
+  const { asides, picked } = makeAsides(makeUnopened(), [makeWaitingInvitation()]);
+  await asides.pick(makeDanas());
+  assert.deepEqual(
+    picked.map(({ workspaces, invitations }) => [workspaces?.length, invitations?.length]),
+    [[2, 1]],
+  );
+});
+
 void test('AC3: a page opened into a workspace asks for no invitation and shows no list', async () => {
   const { asides, picked, steps } = makeAsides([], [makeWaitingInvitation()]);
   const shown = [await asides.choose(makeDanas(), makeTwoWorkspaceRows()), await asides.choose(makeDanas(), null)];

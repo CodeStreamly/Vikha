@@ -150,6 +150,11 @@ void test('AC3: the one workspace a person has is listed, not opened, beside an 
   assert.deepEqual([props?.workspaces?.length, props?.invitations?.length, steps], [1, 1, []]);
 });
 
+void test('AC3: several workspaces are listed, none opened, beside as many invitations as the others', async () => {
+  const { props, steps } = await makeList(makeUnopened(), { invitations: [makeWaitingInvitation()] });
+  assert.deepEqual([props?.workspaces?.length, props?.invitations?.length, steps], [2, 1, []]);
+});
+
 void test('AC5: «Create a workspace» opens the steps of making one, and makes nothing itself', async () => {
   const { props, steps } = await makeList(makeUnopened());
   props?.onNew?.();
