@@ -9,7 +9,8 @@ back once its blockers are done. An agent never writes there (`.claude/settings.
 this script runs outside the sandbox by its exact command. It downloads the whole board each time (a page per hundred
 issues): GraphQL answers have no ETag, and GitHub's reference does not say that a project's `updatedAt` moves when a
 card does, so nothing cheaper can tell that the board did not change. A file is written only when its text changed.
-A failed request leaves the copy as it was and says why.
+A failed request leaves the copy as it was and says why. A pull ends by naming what came since the last one: the
+cards the design made ready and the issues with a new comment (`pull_news.py`).
 
     .venv/bin/python scripts/checks/tasks_pull.py             pull the board
     .venv/bin/python scripts/checks/tasks_pull.py start <n>   move issue <n>'s card to In Progress, then pull
@@ -29,6 +30,7 @@ import board_blocked
 import board_cards
 import board_closed
 import board_move
+import pull_news
 import released
 import tasks_board
 from parsing import Unparsed
@@ -87,11 +89,23 @@ def write(root: Path, tasks: list[Task]) -> tuple[int, int]:
     return written, removed
 
 
+def own(path: Path) -> bool:
+    """Is it a file of its own: no symbolic link and no hard link to another name?"""
+    return not path.is_symlink() and path.is_file() and path.stat().st_nlink == 1
+
+
 def same(path: Path, content: str) -> bool:
-    """Does the file already hold this text, as a file of its own (no symbolic or hard link)?"""
-    if path.is_symlink() or not path.is_file() or path.stat().st_nlink != 1:
-        return False
-    return path.read_text(encoding="utf-8") == content
+    """Does the file already hold this text, as a file of its own?"""
+    return own(path) and path.read_text(encoding="utf-8") == content
+
+
+def told(root: Path, tasks: list[Task]) -> list[str]:
+    """What came since the last pull (`pull_news.py`), as the lines to say; then what this pull saw is kept for the
+    next one. The record is read only as a file of its own and written the way the copy's files are."""
+    place = root / pull_news.SEEN
+    before = pull_news.seen(place.read_bytes()) if own(place) else Unparsed(pull_news.FIRST)
+    replace(place, pull_news.kept(tasks))
+    return pull_news.news(tasks, before)
 
 
 def replace(path: Path, content: str) -> None:
@@ -140,6 +154,8 @@ def pull(root: Path = ROOT, run: Runner | None = None) -> int:
     written, removed = write(root, tasks)
     counts = ", ".join(f"{sum(t.folder == name for t in tasks)} {name}" for name in FOLDERS)
     print(f"tasks pull: {len(tasks)} tasks ({counts}); {written} files written, {removed} removed")
+    for line in told(root, tasks):
+        print(f"tasks pull: {line}")
     return 0
 
 

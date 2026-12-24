@@ -204,13 +204,13 @@ def test_every_page_is_read_past_a_hundred(tmp_path: Path) -> None:
 
 
 def test_a_second_pull_of_the_same_board_writes_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    root = repo(tmp_path)
-    board = Board([issue(1, "Only")])
+    root, board = repo(tmp_path), Board([issue(1, "Only")])
     tasks_pull.pull(root, run=board)
     capsys.readouterr()
     assert tasks_pull.pull(root, run=board) == 0
     assert capsys.readouterr().out == (
         "tasks pull: 1 tasks (0 Design, 1 Backlog, 0 In Progress, 0 Blocked, 0 Paused, 0 Done); 0 files written, 0 removed\n"
+        "tasks pull: nothing new since the last pull\n"
     )
 
 
