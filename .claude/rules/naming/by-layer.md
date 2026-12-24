@@ -10,8 +10,9 @@ paths:
 
 - `domain/`: a type is a noun (`Milestone`, `Money`); a rule is a function named by what it answers (`isLate`,
   `dueDate`, `placeItems`). No technology words.
-- `application/`: a use case is a verb phrase (`refreshPlan`, `recordRate`); every port lives in `ports.ts`, named by
-  what it provides (`PlanSource`, `Clock`), never `I…` or `…Port`.
+- `application/`: a use case is a verb phrase (`refreshPlan`, `recordRate`); a port lives in `ports.ts`, or with the
+  others of its area in `<area>Ports.ts` (`signInPorts.ts`), named by what it provides (`PlanSource`, `Clock`), never
+  `I…` or `…Port`.
 - `infrastructure/`: an adapter is the technology and the port (`PostgresRatesStore`, `JiraPlanSource`); a folder per
   technology (`database/`, `atlassian/`); boundary parsing in `parse.ts`.
 - `interface/` (server) and `presentation/` (page): a handler is named by its route or tool, never by a rule; an MCP

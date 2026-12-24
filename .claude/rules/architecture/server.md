@@ -22,8 +22,9 @@ reaches the package's own code (the `required` rule `test-runs-product-code`, `t
 `-T err-long`, so a failure says why; `server/test/architecture/depcruise.test.ts` plants one violation per rule.
 
 - `domain/`: pure rules and types. No I/O, no clock, no environment, no npm package but `@vikha/domain`.
-- `application/`: use cases and `ports.ts` (what is needed from outside, as interfaces). Every action of the page and
-  of an agent is a use case here; the HTTP handler and the MCP tool both call it.
+- `application/`: use cases and the ports (`ports.ts` and an area's `<area>Ports.ts`: what is needed from outside, as
+  interfaces). Every action of the page and of an agent is a use case here; the HTTP handler and the MCP tool both
+  call it.
 - `infrastructure/`: adapters behind the ports (PostgreSQL through Kysely, with migrations in `supabase/migrations/`;
   Jira, Confluence, the calendars, the NBU, files, telemetry).
 - `interface/`: HTTP (Hono) and MCP (`/mcp`, the official SDK): parse, call a use case, answer. No rules here.
