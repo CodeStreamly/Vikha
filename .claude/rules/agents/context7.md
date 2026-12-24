@@ -1,7 +1,7 @@
 # Technical facts come from Context7, not memory
 
 A library's, tool's or platform's API, options, defaults, versions and limits are read in Context7
-(`resolve-library-id`, then `query-docs`), not recalled; when unsure, Context7 first.
+(`resolve-library-id`, then `query-docs`), not recalled.
 
 - **When**: before code that uses it, a plan, a technical decision or a brief to an executor; in a review of such
   code; before it is told to the owner or another session.

@@ -10,6 +10,9 @@
   `create-business-requirements`, step 7); never one agent per layer of the same app.
 - Tasks that change mostly the same files go to one agent, one after the other; a few shared lines are merged and are
   no reason to wait.
+- The main copy is never taken back to an earlier state: unfinished work starts in its own copy. What must still leave
+  it is first kept whole under a ref, and the owner is told beforehand what is set aside and the command that brings
+  it back.
 - Work is finished when its result is in (the commit on `main`, the pull request merged, the document accepted by the
   owner), not when it is handed over; its task and its thread stay open until then.
 - A second session that did not write the change is the independent reviewer; the one that wrote it is not.
