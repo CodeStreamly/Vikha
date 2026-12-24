@@ -14,11 +14,15 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { z } from 'zod';
 import { SignInService } from '../../src/application/signIn.ts';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { signInLine } from '../../src/interface/signInCookies.ts';
 import { CountingSecrets } from '../access.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
+import { dataAddress, makePicture, makeProfile, MemoryProfiles, profilesOver } from '../profiles.ts';
+import { KeptReports } from '../serving.ts';
 import { MemoryIdentities } from '../signingIn.ts';
 import { browserOn, listed } from '../switcherApp.ts';
 import { makeEntered, makeKeptSignIn, type Browser } from '../switching.ts';
@@ -165,6 +169,39 @@ test('AC4: «Add» makes an empty workspace owned by the person and opens it, st
       },
     ],
   );
+});
+
+/** A workspace asked for by Ola, seen in it as this name with this photo. */
+function makeAsked(name: string, picture: string | null): { path: string; method: string; body: object } {
+  return { method: 'POST', path: '/api/workspaces', body: { name: 'Studio', person: { name, picture } } };
+}
+
+test('#393 AC1: who makes a workspace is seen in it by the name and photo they gave, and nowhere else', async () => {
+  const [open, made] = [new MemoryProfiles(), new MemoryProfiles()];
+  const around = { made: { profiles: profilesOver(made) } };
+  const browser = await browserOn({ profiles: profilesOver(open) }, {}, around);
+  await browser({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
+  const [added] = await browser(makeAsked(' Ola Berg ', dataAddress(makePicture('a'))));
+  const seen = makeProfile({ email: nameEmail('Ola'), name: 'Ola Berg', picture: { version: 'a' } });
+  assert.deepEqual([added, await made.all(), await open.all()], [201, [seen], []]);
+});
+
+test('#393 AC1: a workspace whose maker’s name was not kept is theirs all the same, and the failure is reported', async () => {
+  const reporter = new KeptReports();
+  const keep = () => Promise.reject(new Error('down'));
+  const made = { reporter, profiles: Object.assign(profilesOver(new MemoryProfiles()), { keep }) };
+  const browser = await browserOn({}, {}, { made });
+  await browser({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
+  const [added] = await browser(makeAsked('Ola Berg', null));
+  assert.deepEqual([added, reporter.reports.length], [201, 1]);
+});
+
+test('#393 AC3: a maker’s photo that is no picture is refused before anything is made', async () => {
+  const browser = await browserOn();
+  await browser({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
+  const [refused] = await browser(makeAsked('Ola Berg', 'data:image/gif;base64,R0lGODlh'));
+  const { workspaces } = z.object({ workspaces: z.array(z.unknown()) }).parse(await listed(browser));
+  assert.deepEqual([refused, workspaces.length], [400, 2]);
 });
 
 test('AC4: «Add» from nobody entered is 401 and makes nothing', async () => {

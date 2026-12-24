@@ -20,10 +20,9 @@ import { open, refresh } from './application/loadPlan.ts';
 import { httpDecisions } from './infrastructure/httpDecisions.ts';
 import { savingProps } from './presentation/savingProps.ts';
 import { keepSettings, SettingsKeeper, startPage } from './application/settings.ts';
-import { readUpdates, updateActions, type Following } from './application/updates.ts';
-import type { ServerUpdates } from '@vikha/domain';
+import { VersionWatch } from './application/versionWatch.ts';
 import { httpUpdates } from './infrastructure/httpUpdates.ts';
-import { versionProps, type PageBuild } from './presentation/versionProps.ts';
+import { versionProps } from './presentation/versionProps.ts';
 import { httpPayments } from './infrastructure/httpPayments.ts';
 import { httpPlanSource } from './infrastructure/httpPlanSource.ts';
 import { httpProfile } from './infrastructure/httpProfile.ts';
@@ -38,6 +37,7 @@ import { consoleLine, serverReporter } from './infrastructure/telemetry/serverRe
 import { mountPage } from './presentation/ganttPage.ts';
 import { arrive } from './presentation/arriving.ts';
 import { mountInvitation } from './presentation/invitation.ts';
+import { mountFirstVisit } from './presentation/firstVisit.ts';
 import { inviting } from './application/invitation.ts';
 import { httpInvitations } from './infrastructure/httpInvitations.ts';
 import { mountSignIn, startOf } from './presentation/signIn.ts';
@@ -75,9 +75,6 @@ const members = httpMembers(fetchHere);
 const connections = new ConnectionsKeeper(httpConnections(fetchHere), `${window.location.origin}/mcp`);
 /** How often an open page asks about versions: every five minutes, as long as the server keeps the release list. */
 const VERSION_CHECK_MS = 300_000;
-const updatesSource = httpUpdates(fetchHere);
-/** The server's last answer about versions, and the page's own version: the one it was built from. */
-const versions: { updates: ServerUpdates | null; page: PageBuild } = { updates: null, page: VIKHA_PAGE };
 /** The page as last drawn, so a new answer about versions draws it again. */
 let last: Parameters<ReturnType<typeof mountPage>> = ['loading', null];
 /** Draw the page again as last drawn; nothing until the plan is open. */
@@ -90,16 +87,16 @@ const reloadHere = (): void => {
 const goTo = (url: string): void => {
   window.location.assign(url);
 };
-const following: Following = {
-  source: updatesSource,
+/** What the server runs, as last answered. */
+const versions = new VersionWatch({
+  source: httpUpdates(fetchHere),
   wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   reload: reloadHere,
-  draw: (updates) => {
-    versions.updates = updates;
+  redraw: () => {
     redraw();
   },
   reporter,
-};
+});
 const { session: sessions, enter } = httpEntry(fetchHere, reporter);
 const matches = httpMatch(fetchHere);
 const invitations = { server: httpInvitations(fetchHere), reporter };
@@ -111,9 +108,6 @@ const keepMatch = (person: string | null): Promise<void> => matches.keep(person)
 const signOutHere = (): void => {
   void signOut(sessions, reporter, reloadHere);
 };
-
-/** What a person does from «Updates», over the last answer about versions. */
-const onUpdates = updateActions(following, () => versions.updates);
 
 /** The copy's workspaces at the server, and where a failure to reach them goes. */
 const workspaces = { source: httpWorkspaces(fetchHere), reporter };
@@ -180,7 +174,7 @@ function openPlan(session: PageSession, entered: Entered): void {
   const draw = mountPage({
     signedIn: signedInHere(session, entered),
     window,
-    versionProps: () => versionProps(versions.updates, versions.page, onUpdates),
+    versionProps: () => versionProps(versions.shown(), VIKHA_PAGE, versions.actions),
     connections: clients.props,
     workspace: () => withAddress(setup.props(), { ...workspaces, rows: entered.workspaces.rows(), window, go: goTo }),
     problems: () => problems.shown(),
@@ -203,14 +197,8 @@ function openPlan(session: PageSession, entered: Entered): void {
   void Promise.all([startPage({ keeper, reporter }, () => open(source, reporter), show), ready]).then(([state]) => {
     follow({ team: people, workspaces: entered.workspaces, draw: show, readOver: clients.again }, state);
   });
-  /** Read the server's versions again and draw them. */
-  const readVersions = (): Promise<void> =>
-    readUpdates(updatesSource, reporter).then((updates) => {
-      versions.updates = updates ?? versions.updates;
-      redraw();
-    });
-  void readVersions();
-  setInterval(() => void readVersions(), VERSION_CHECK_MS);
+  void versions.read();
+  setInterval(() => void versions.read(), VERSION_CHECK_MS);
 }
 
 /** Entering a copy on its own machine: a name of the copy's, another typed, or Google; then the chart opens again. */
@@ -236,6 +224,12 @@ async function openSteps(person: SignedInPerson): Promise<void> {
   mountSteps(window, { person, rows: await readWorkspaces(workspaces.source, reporter), ...workspaces });
 }
 
+/** The first visit to a workspace joined: how the person's teammates will see them. */
+async function openFirstVisit(person: SignedInPerson): Promise<void> {
+  const rows = await readWorkspaces(workspaces.source, reporter);
+  mountFirstVisit(window, { person, rows, store: kept.profile, reporter });
+}
+
 void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), reporter }).then(async (isMoving) => {
   if (isMoving) return;
   const session = await readSession(sessions, reporter);
@@ -245,6 +239,7 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
     signIn: mountSignIn,
     invite: (invited) => void mountInvitation(window, invited, invitations),
     make: (person) => void openSteps(person),
+    join: (person) => void openFirstVisit(person),
     open: (entered) => void openEntered(entered),
   });
 });

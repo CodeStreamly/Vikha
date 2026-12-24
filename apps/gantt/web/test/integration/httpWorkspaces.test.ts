@@ -68,10 +68,14 @@ void test('AC2: a switch is PUT /api/session naming the workspace, done when the
   assert.deepEqual(s.calls, ['PUT /api/session {"workspace":"ws-2"}']);
 });
 
-void test('#386 AC5: an add is POST /api/workspaces with the name, the address and the start, done when the server made and opened it', async () => {
+void test('#386 AC5: an add is POST /api/workspaces with the name, the address, the start and how its maker is seen, done when the server made and opened it', async () => {
   const s = server(201, OPENED);
-  await httpWorkspaces(s.fetchFn).add(makeAskedWorkspace({ start: 'example' }));
-  assert.deepEqual(s.calls, ['POST /api/workspaces {"name":"Lumen Works","address":"lumen-works","start":"example"}']);
+  await httpWorkspaces(s.fetchFn).add(
+    makeAskedWorkspace({ start: 'example', person: { name: 'Dana', picture: 'account' } }),
+  );
+  assert.deepEqual(s.calls, [
+    'POST /api/workspaces {"name":"Lumen Works","address":"lumen-works","start":"example","person":{"name":"Dana","picture":"account"}}',
+  ]);
 });
 
 void test('#386 AC2: an add at an address taken meanwhile rejects naming the field, with the reason or the status', async () => {

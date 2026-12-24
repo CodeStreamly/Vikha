@@ -55,6 +55,15 @@ test('AC4: the person themselves changes their name, its spaces cut', async () =
   assert.deepEqual([answer, store.kept.get(makeEmail())?.profile.name], [[200, { kept: true }], 'Dana Rivers']);
 });
 
+test('AC1: who just joined gives their name and photo at once, on the plan or not yet', async () => {
+  const [store, picture] = [new MemoryProfiles(), dataAddress(makePicture('a'))];
+  const answer = await sent(await known(store), { person: 'dev-1', name: 'Dana Rivers', picture });
+  assert.deepEqual(
+    [answer, await store.all()],
+    [[200, { kept: true }], [makeProfile({ name: 'Dana Rivers', picture: { version: 'a' } })]],
+  );
+});
+
 test('AC5: another person is refused, and the refusal changes nothing', async () => {
   const store = new MemoryProfiles();
   const client = await known(store);
@@ -141,13 +150,13 @@ test('AC3: a picture of another type, or over 1 MB, is refused, saying which are
   );
 });
 
-test('a body that is no single change is refused', async () => {
+test('a body that changes nothing, or says it wrong, is refused', async () => {
   const client = await known();
   const bodies = [
     { person: 'dev-1' },
     { person: 'dev-1', name: '   ' },
     { person: 'dev-1', name: 'x'.repeat(81) },
-    { person: 'dev-1', name: 'Dana', picture: null },
+    { person: 'dev-1', name: 'Dana', email: makeEmail() },
     { name: 'Dana' },
   ];
   const statuses = [];

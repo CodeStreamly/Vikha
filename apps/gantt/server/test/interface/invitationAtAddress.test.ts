@@ -76,9 +76,9 @@ test('AC3: somebody signed in who is only in another workspace joins at the addr
   );
 });
 
-test('AC3: signing in from the link opened at the address ends on that workspace’s start', async () => {
+test('AC3: signing in from the link opened at the address ends on the first visit to that workspace', async () => {
   const { browser, to } = await signedInFrom(ACME);
-  assert.deepEqual([to, await openAt(browser, ACME)], ['/', 'Acme']);
+  assert.deepEqual([to, await openAt(browser, ACME)], ['/?new=person', 'Acme']);
 });
 
 test('AC3: signing in from the link opened at another workspace’s address enters the one the invitation is for', async () => {

@@ -3,7 +3,7 @@
 /** The viewer's own name and photo saved (#393, #434): as they are, and a photo taken away put back until the page is left. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ProfileKeeper, type ProfileChange, type ProfileStore } from '../../../src/application/profile.ts';
+import { faceOf, ProfileKeeper, type ProfileChange, type ProfileStore } from '../../../src/application/profile.ts';
 
 /** The photo Dana put in. */
 const PHOTO = 'data:image/png;base64,iVBORw0KGgoA';
@@ -51,6 +51,19 @@ void test('AC6: the account’s photo taken away is put back as the account’s'
   await keeper.save('dev-1', { picture: null });
   await keeper.save('dev-1', { picture: ACCOUNT });
   assert.deepEqual(store.told, [{ picture: null }, { picture: 'account' }]);
+});
+
+void test('#393 AC1: asked the first time, the account’s photo left as it is stays the account’s, one taken away is none', () => {
+  const said = [
+    faceOf({ name: 'Dana', picture: ACCOUNT }, ACCOUNT),
+    faceOf({ name: 'Dana', picture: PHOTO }, ACCOUNT),
+    faceOf({ name: 'Dana', picture: null }, ACCOUNT),
+    faceOf({ name: 'Dana', picture: null }, null),
+  ];
+  assert.deepEqual(
+    said.map(({ picture }) => picture),
+    ['account', PHOTO, null, 'account'],
+  );
 });
 
 void test('AC9: a photo that could not be read to be put back is not taken away, and why is said', async () => {

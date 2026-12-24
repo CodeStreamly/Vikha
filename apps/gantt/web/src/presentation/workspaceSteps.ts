@@ -11,6 +11,7 @@
 import type { ReactElement } from 'react';
 import type { WorkspaceStep, WorkspaceStepsProps } from '../../../design-system/index.d.ts';
 import type { ErrorReporter } from '../application/ports.ts';
+import { faceOf } from '../application/profile.ts';
 import type { SignedInPerson } from '../application/session.ts';
 import {
   addWorkspace,
@@ -22,12 +23,14 @@ import {
 import { mountInLook, type PageHost } from './viewersLook.ts';
 
 /**
- * The steps there are: the company with its address, then the example or an empty start.
+ * The steps there are: the company with its address, how the person is seen in it, then the example or an empty start.
  *
  * @remarks
- * The person's own name is known from entering or from their account, and nobody can be invited yet, so neither is a step.
+ * One who entered by name is seen by that name, so they are not asked; nobody can be invited yet, so that is no step.
  */
-const STEPS: readonly WorkspaceStep[] = ['company', 'start'];
+function stepsFor({ email }: Pick<SignedInPerson, 'email'>): WorkspaceStep[] {
+  return email === null ? ['company', 'start'] : ['company', 'you', 'start'];
+}
 
 /** The part of the window the steps mount into: `#root`, the viewer's look, React, WorkspaceSteps and the address. */
 type StepsHost = PageHost<{ readonly WorkspaceSteps: (props: WorkspaceStepsProps) => ReactElement }> & {
@@ -36,7 +39,7 @@ type StepsHost = PageHost<{ readonly WorkspaceSteps: (props: WorkspaceStepsProps
 
 /** What the steps need: who makes the workspace, those the browser entered, the server that makes it, and where a failure goes. */
 interface StepsDeps {
-  readonly person: Pick<SignedInPerson, 'name' | 'picture'>;
+  readonly person: Pick<SignedInPerson, 'name' | 'email' | 'picture'>;
   /** Null when they could not be read. */
   readonly rows: readonly WorkspaceRow[] | null;
   readonly source: WorkspaceSource;
@@ -66,11 +69,14 @@ export function mountSteps(window: StepsHost, { person, rows, source, reporter }
     window.location.assign(url);
   };
   const props: WorkspaceStepsProps = {
-    steps: [...STEPS],
+    steps: stepsFor(person),
     ending: endingOf(rows) ?? `.${host}`,
     person: { name: person.name, picture: person.picture },
     onCheckAddress: (address) => askAddress({ source, reporter }, address),
-    onFinish: ({ name, address, start }) => addWorkspace({ source, reporter, go }, { name, address, start }),
+    onFinish: ({ name, address, start, person: face }) => {
+      const seen = face === null ? null : faceOf(face, person.picture);
+      return addWorkspace({ source, reporter, go }, { name, address, start, person: seen });
+    },
     onCancel: () => {
       go(`/${hash}`);
     },

@@ -3,8 +3,8 @@
 /** The names and photos people chose in a workspace, in the database: one row a person, the photo in it. */
 import { createHash } from 'node:crypto';
 import { sql, type Selectable } from 'kysely';
-import type { AccountPhoto, ProfilesStore } from '../../application/profilePorts.ts';
-import type { KeptPicture, Picture, Profile, ProfileChange } from '../../domain/profile.ts';
+import type { KeptChange, ProfilesStore } from '../../application/profilePorts.ts';
+import type { KeptPicture, Picture, Profile } from '../../domain/profile.ts';
 import { changing } from './changes.ts';
 import type { ProfilesTable } from './decisionTables.ts';
 import { withinWorkspace, WorkspaceStore } from './queries.ts';
@@ -38,9 +38,12 @@ function profileOf(
 }
 
 /** The columns a change sets. */
-function changedColumns(change: ProfileChange | AccountPhoto): Partial<Selectable<ProfilesTable>> {
-  if ('name' in change) return { name: change.name };
-  return 'account' in change ? { account_picture: change.account } : pictureColumns(change.picture);
+function changedColumns({ name, picture, account }: KeptChange): Partial<Selectable<ProfilesTable>> {
+  return {
+    ...(name === undefined ? {} : { name }),
+    ...(picture === undefined ? {} : pictureColumns(picture)),
+    ...(account === undefined ? {} : { account_picture: account }),
+  };
 }
 
 /** The profiles of one workspace. */
@@ -73,7 +76,7 @@ export class DbProfiles extends WorkspaceStore implements ProfilesStore {
    *
    * @throws RefusedError in a copy that holds no workspace.
    */
-  async keep(email: string, change: ProfileChange | AccountPhoto): Promise<void> {
+  async keep(email: string, change: KeptChange): Promise<void> {
     const changed = changedColumns(change);
     const row = { workspace_id: this.scope, email, ...changed };
     await withinWorkspace(

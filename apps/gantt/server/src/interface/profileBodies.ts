@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The body of a change of a person's own name or photo, as the page sends it. */
+/** A person's own name and photo, as the page sends them: changed in their settings, or where Vikha first asks for them. */
 import { z } from 'zod';
 import { LOGO, MAX_ICON } from '../common/workspaceSettings.ts';
 import { PICTURE_TYPES, type Picture, type ProfileChange } from '../domain/profile.ts';
@@ -37,19 +37,24 @@ const PICTURE = z
 /** The person of the plan it is about; null for one the plan does not name. */
 const PERSON = z.string().min(1).max(200).nullable();
 
-/** A change of the name. */
-const NAME_SAVE = z.object({ person: PERSON, name: z.string().trim().min(1).max(MAX_NAME) }).strict();
+/** A name as the person types it. */
+const NAME = z.string().trim().min(1).max(MAX_NAME);
 
-/** A change of the photo. */
-const PICTURE_SAVE = z.object({ person: PERSON, picture: PICTURE }).strict();
+/** The name and the photo together, as whoever makes a workspace sends them. */
+export const FACE = z.object({ name: NAME, picture: PICTURE }).strict();
+
+/** A change of either, or of both. */
+const PROFILE_SAVE = z
+  .object({ person: PERSON, name: NAME.optional(), picture: PICTURE.optional() })
+  .strict()
+  .refine(({ name, picture }) => name !== undefined || picture !== undefined, 'a name, a picture or both');
 
 /**
  * What the page sends to change a person's name or photo: whose, and the change.
  *
- * @throws SyntaxError for a text that is no JSON; ZodError for anything but one change.
+ * @throws SyntaxError for a text that is no JSON; ZodError for a wrong value.
  */
 export function profileSave(text: string): { readonly person: string | null; readonly change: ProfileChange } {
-  const sent = z.looseObject({}).parse(JSON.parse(text));
-  const { person, ...change } = 'picture' in sent ? PICTURE_SAVE.parse(sent) : NAME_SAVE.parse(sent);
+  const { person, ...change } = PROFILE_SAVE.parse(JSON.parse(text));
   return { person, change };
 }

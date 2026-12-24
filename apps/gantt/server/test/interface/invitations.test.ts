@@ -137,13 +137,13 @@ test('AC2: the link shows nobody signed in what it opens, then the browser reads
   assert.deepEqual([omar.jar.get('vikha_invite'), await omar.post('/api/invitations/read', {})], ['secret-1', read]);
 });
 
-test('AC3: Omar signs in from the link and is in Acme, open on the start, his invitation used up', async () => {
+test('AC3, #393 AC1: Omar signs in from the link and is in Acme, asked first how he is seen, his invitation used up', async () => {
   const { dana, omar, memory } = await makeInvitingApp();
   await dana.post('/api/invitations', makeInvitee());
   await omar.post('/api/invitations/read', { token: 'secret-1' });
   const ended = await omar.signIn();
   const session = await omar.open('/api/session');
-  assert.deepEqual([ended, omar.jar.get('vikha_workspace')], ['/', memory.copy.held()?.id]);
+  assert.deepEqual([ended, omar.jar.get('vikha_workspace')], ['/?new=person', memory.copy.held()?.id]);
   assert.deepEqual([omar.jar.has('vikha_invite'), omar.jar.has('vikha_verifier')], [false, false]);
   assert.partialDeepStrictEqual(session, { status: 200, body: { person: { email: makeEmail('omar') } } });
   assert.equal((await omar.open('/api/plan')).status, 200);

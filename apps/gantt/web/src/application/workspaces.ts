@@ -12,6 +12,7 @@
 import type { AccessRole } from '@vikha/domain';
 import { orReported } from './fallback.ts';
 import { RequestRefusedError, type ErrorReporter } from './ports.ts';
+import type { SentFace } from './profile.ts';
 import { reportedUnless } from './reporting.ts';
 
 /**
@@ -29,11 +30,15 @@ export interface WorkspaceRow {
   readonly expired: boolean;
 }
 
-/** What a person asks a new workspace to be: its name, its own part of its address, the example in it or nothing. */
+/**
+ * What a person asks a new workspace to be: its name, its own part of its address, the example in it or nothing, and
+ * how they are seen in it (null: entered by name, so by that name).
+ */
 export interface AskedWorkspace {
   readonly name: string;
   readonly address: string;
   readonly start: 'example' | 'empty';
+  readonly person: SentFace | null;
 }
 
 /**

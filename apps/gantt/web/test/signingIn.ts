@@ -95,7 +95,7 @@ export function makeTwoWorkspaceRows(): WorkspaceRow[] {
 
 /** Lumen Works asked for at `lumen-works`, started empty; `over` changes some of it. */
 export function makeAskedWorkspace(over: Partial<AskedWorkspace> = {}): AskedWorkspace {
-  return { name: 'Lumen Works', address: 'lumen-works', start: 'empty', ...over };
+  return { name: 'Lumen Works', address: 'lumen-works', start: 'empty', person: null, ...over };
 }
 
 /**
@@ -112,7 +112,10 @@ export function fakeWorkspaceSource(
   const source: WorkspaceSource = {
     list: () => (list instanceof Error ? Promise.reject(list) : Promise.resolve(list)),
     open: (id) => act(`open ${id}`).then(() => url),
-    add: ({ name, address, start }) => act(`add ${name} at ${address}, ${start}`).then(() => url),
+    add: ({ name, address, start, person }) => {
+      const seen = person === null ? '' : `, seen as ${person.name} with ${person.picture ?? 'no photo'}`;
+      return act(`add ${name} at ${address}, ${start}${seen}`).then(() => url);
+    },
     isFree: (address) => act(`ask ${address}`).then(() => address === 'lumen-works'),
   };
   return { source, steps };
@@ -126,6 +129,7 @@ export function makeScreens(steps: string[]): Parameters<typeof arrive>[2] {
     signIn: () => steps.push('sign in'),
     invite: ({ person }) => steps.push(`invitation for ${person?.name ?? 'nobody'}`),
     make: ({ name }) => steps.push(`new workspace for ${name}`),
+    join: ({ name }) => steps.push(`first visit of ${name}`),
     open: ({ person }) => steps.push(`open for ${person?.name ?? 'nobody'}`),
   };
 }

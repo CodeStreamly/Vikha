@@ -142,8 +142,8 @@ there, the open one checked (`GET /api/workspaces`, `server/src/interface/switch
 (`PUT /api/session`) and the page loads again from it, so nothing of the one before stays on screen; a reload opens
 the workspace last picked. A row whose sign-in ran out says so and leads to signing in with Google again. «New
 workspace» opens a page of steps (`/?new=workspace`, the design system's WorkspaceSteps,
-`web/src/presentation/workspaceSteps.ts`): the company's name with the address made from it, then the example or an
-empty start. Only the last step makes the workspace, owned by the person, and opens it without signing out
+`web/src/presentation/workspaceSteps.ts`): the company's name with the address made from it, how the
+person is seen in it (asked only of one with an account), then the example or an empty start. Only the last step makes the workspace, owned by the person, and opens it without signing out
 (`POST /api/workspaces`); leaving before it makes nothing and goes back to the view the person was at. Each workspace
 keeps an address of its own, unique in the copy (`server/src/domain/workspaceAddress.ts`): made from its name unless
 `POST /api/workspaces` gives one; `GET /api/workspaces/address` says whether one is free, and one taken meanwhile
@@ -163,7 +163,8 @@ replaced or expired link and another address are refused with a sentence and a f
 (`server/src/interface/invitations.ts`). A copy without sign-in has no invitations. `/invite` is the copy's own page
 (`index.html`), which takes the token out of its address before it asks the server anything and shows the design
 system's SignIn: the invitation, or the one workspace to pick when the invited address is signed in already
-(`web/src/presentation/invitation.ts`).
+(`web/src/presentation/invitation.ts`). Whoever joined arrives at `/?new=person`, where the design system's JoinPage
+asks how their teammates will see them (`web/src/presentation/firstVisit.ts`), then the workspace opens.
 
 **What others change shows by itself.** An open page follows the server's stream of changes (`GET /api/changes`,
 Server-Sent Events), which says only that something this person sees changed. The page then reads the plan as last
@@ -281,7 +282,8 @@ tracker are never told. The plan carries only the photo's address, `/api/people/
 one who sees the person; an agent and the export get none. Until they choose, their teammates see the photo of the
 account they sign in with, by its own address, kept when they open the workspace: somebody only named on the team shows
 the first letters of the name, as does one with no photo or who took it away. A photo taken away is gone from the server
-at once, and the page puts it back until it is left (`web/src/application/profile.ts`).
+at once, and the page puts it back until it is left (`web/src/application/profile.ts`). Both are asked, filled in from the
+sign-in, when the person makes a workspace or first joins one, and changed later in «My settings».
 
 Earned value (of the company, projects, a milestone or a task), a milestone's critical path and whether a task is overdue
 are the shared domain's too (`packages/domain/src/earnedFigures.ts`, `criticalPath.ts`, `overdue.ts`): the page asks it
@@ -489,6 +491,7 @@ server/                     the server (TypeScript: Hono on Node 26, Kysely, zod
 web/src/                    the page (TypeScript)
   domain/plan.ts            the plan as GanttApp takes it, over the design system's types; version.ts (Settings' version)
   application/              ports.ts, loadPlan.ts (open, refresh), updates.ts (the update button, the reload offer),
+                            versionWatch.ts (the server's versions kept up while the page is open),
                             rules.ts (the server's problems and the shared domain's rules, as GanttApp takes them),
                             earnedFigures.ts (its earned value, in the design system's names),
                             changes.ts (following what others change), rereading.ts and again.ts (the page read again after one),
@@ -503,9 +506,9 @@ web/src/                    the page (TypeScript)
                             httpInvitations.ts, httpWorkspace.ts, httpWorkspaceView.ts, httpProblems.ts, httpDecisions.ts, httpProfile.ts and workspaceAnswer.ts (the server)
   presentation/ganttPage.ts mounts the design system's GanttApp, savingProps.ts what it saves through; consent.ts mounts ClientConsent; workspaceDelete.ts
                             mounts WorkspaceDeletePage, signInHere.ts the ways in for a person not signed in on either;
-                            invitation.ts SignIn at /invite; workspaceSteps.ts mounts WorkspaceSteps;
+                            invitation.ts SignIn at /invite; workspaceSteps.ts mounts WorkspaceSteps; firstVisit.ts JoinPage;
                             noWorkspace.ts NoWorkspacePage; arriving.ts picks the page's screen: no workspace here, an
-                            invitation, the name, the sign-in, the steps or the copy;
+                            invitation, the name, the sign-in, the steps, the first visit or the copy;
                             viewersLook.ts draws those pages in the viewer's language and theme;
                             nothing of their own; watching.ts tells whether the page is shown, its windows, the time
   index.html, main.ts       the page and its composition root

@@ -74,7 +74,7 @@ void test('AC3: signing in from the invitation starts on its page, so it is what
   assert.equal(steps.at(-1), 'go /auth/start/google?page=%2Finvite');
 });
 
-void test('AC3: Omar, signed in already, picks Acme among those he is invited to, joins once and is at the start', async () => {
+void test('AC3: Omar, signed in already, picks Acme among those he is invited to, joins once and is on his first visit', async () => {
   const { props, steps } = await opened(OMAR);
   assert.deepEqual(
     [props[0]?.workspaces, props[0]?.invite],
@@ -83,7 +83,7 @@ void test('AC3: Omar, signed in already, picks Acme among those he is invited to
   void props[0]?.onPick?.('invited');
   void props[0]?.onPick?.('invited');
   await new Promise(setImmediate);
-  assert.deepEqual(steps.slice(3), ['accept', 'go /']);
+  assert.deepEqual(steps.slice(3), ['accept', 'go /?new=person']);
 });
 
 void test('AC4: Omar told the link was used meanwhile sees the reason, and signs in to the copy itself', async () => {

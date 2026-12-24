@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What a person is known by in the workspace, over HTTP: `PUT /api/profile` with `{"person": "<id>" | null}` and a
- * `name` or a `picture` keeps their own (#393, #434); `GET /api/people/<id>/picture` gives the photo a person put in.
+ * `name`, a `picture` or both keeps their own (#393, #434); `GET /api/people/<id>/picture` gives the photo a person put in.
  *
  * @remarks
  * The picture is a PNG, JPEG or WebP of at most 1 MB as its `data:` address, null for none, `account` for the account's

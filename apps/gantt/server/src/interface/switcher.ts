@@ -7,7 +7,8 @@
  * name), the person's role there, the `url` it opens at where the copy offers one (`places.ts`), whether it is the one open and whether its sign-in ran out; `PUT /api/session` with
  * `{"workspace": "<id>"}` opens another; `GET /api/workspaces/address?address=acme` answers whether a new workspace may
  * have the address; `POST /api/workspaces` with `{"name": "...", "address": "acme", "start": "example"}` makes a
- * workspace owned by the person and opens it, without signing out.
+ * workspace owned by the person and opens it, without signing out; `"person": {"name", "picture"}` beside them is how
+ * their teammates see them there (`profiles.ts`), null from one who entered by name.
  *
  * @remarks
  * An add with no `address` gets one made from its name; with no `start`, or `empty`, the workspace starts empty, and
@@ -32,9 +33,11 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { HeldSignIn, KeptSignIn, SignInWay } from '../application/switcher.ts';
 import type { Entered } from '../application/workspacePorts.ts';
+import type { ProfileChange } from '../domain/profile.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { cookieOf } from './cookies.ts';
 import { urlField } from './places.ts';
+import { FACE, PROFILE_LIMIT } from './profileBodies.ts';
 import { bodyAnswered } from './refusals.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import { legacyPerson } from './signIn.ts';
@@ -54,18 +57,22 @@ import {
   type Doors,
 } from './signIns.ts';
 
-/** The largest body a switch or an add takes: 1 KB. */
+/** The largest body a switch takes: 1 KB. */
 const LIMIT = 1024;
+
+/** The largest body an add takes: what a switch does, and the person's photo. */
+const ADD_LIMIT = LIMIT + PROFILE_LIMIT;
 
 /** What a switch sends: the workspace to open. */
 const SWITCH = z.object({ workspace: z.string().min(1).max(64) }).strict();
 
-/** What an add sends: the new workspace's name, its address when the person chose one, and what it starts from. */
+/** What an add sends: the new workspace's name, its address when the person chose one, what it starts from, and how they are seen in it. */
 const ADD = z
   .object({
     name: z.string().min(1).max(200),
     address: z.string().nullable().default(null),
     start: z.enum(['example', 'empty']).default('empty'),
+    person: FACE.nullable().default(null),
   })
   .strict();
 
@@ -164,13 +171,30 @@ async function addressAsked(c: Ctx, served: ServedWorkspaces): Promise<Response>
 }
 
 /**
+ * How the person who made this workspace is seen in it.
+ *
+ * @remarks
+ * The workspace is theirs by now, so a failure to keep this is reported and undoes nothing: made again, its address
+ * would be taken. They set both in their settings.
+ */
+async function seenAs({ profiles, reporter }: Services, email: string, face: ProfileChange): Promise<void> {
+  try {
+    await profiles.keep(email, face);
+  } catch (error: unknown) {
+    reporter.report(error, { action: 'keep the name and photo of who made a workspace' });
+  }
+}
+
+/**
  * `POST /api/workspaces`: a workspace made for the person as asked, opened through the sign-in they came through; 409
  * naming the field when its address is not available.
  */
 async function added(c: Ctx, served: ServedWorkspaces, text: string): Promise<Response> {
   const person = c.get('signedIn');
   if (person === undefined) return json(c, 401, { error: 'Enter first' });
-  const workspace = await served.switcher.add(person, ADD.parse(JSON.parse(text)));
+  const { person: face, ...asked } = ADD.parse(JSON.parse(text));
+  const workspace = await served.switcher.add(person, asked);
+  if (face !== null) await seenAs(await served.forPerson(person.email, workspace.id), person.email, face);
   const opened = openedThrough(c, { id: workspace.id, name: workspace.name });
   return withCookies(json(c, 201, { workspace, ...urlField(c, workspace.address) }), opened);
 }
@@ -196,6 +220,6 @@ export function switcherRoutes(app: Hono<Bound>, services: Services, served: Ser
     ),
   );
   app.post('/api/workspaces', (c) =>
-    bodyAnswered(c, { limit: LIMIT, forbidding: null }, (text) => added(c, served, text)),
+    bodyAnswered(c, { limit: ADD_LIMIT, forbidding: null }, (text) => added(c, served, text)),
   );
 }

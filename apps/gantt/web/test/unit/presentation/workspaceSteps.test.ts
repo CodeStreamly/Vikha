@@ -7,10 +7,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { NewWorkspace, WorkspaceStepsProps } from '../../../../design-system/index.d.ts';
+import type { SignedInPerson } from '../../../src/application/session.ts';
 import { AddressTakenError, type WorkspaceRow } from '../../../src/application/workspaces.ts';
 import { isMakingWorkspace, mountSteps, stepsAddress } from '../../../src/presentation/workspaceSteps.ts';
 import { keptProps, LOOKS, makeSeen, mountedWith, type Look, type Seen } from '../../mounting.ts';
-import { reporter } from '../../fixtures.ts';
+import { makeEmail, reporter } from '../../fixtures.ts';
 import { fakeWorkspaceSource, makeSignedInPerson, makeWorkspaceRow } from '../../signingIn.ts';
 
 /** Lumen Works as the steps hand it over, started empty; `over` changes some of it. */
@@ -21,7 +22,7 @@ function makeFinished(over: Partial<NewWorkspace> = {}): NewWorkspace {
 /** The steps opened by Nadia over a view of people, the server answering with `refusal` (null: done, or free). */
 function makeSteps(
   refusal: Error | null = null,
-  setup: { look?: Look; hasRoot?: boolean; rows?: WorkspaceRow[] } = {},
+  setup: { look?: Look; hasRoot?: boolean; rows?: WorkspaceRow[]; account?: Partial<SignedInPerson> } = {},
 ) {
   const seen: Seen<WorkspaceStepsProps> = makeSeen();
   const [{ source, steps }, heard] = [fakeWorkspaceSource([], refusal), reporter()];
@@ -29,7 +30,7 @@ function makeSteps(
     ...mountedWith(seen, { WorkspaceSteps: keptProps('WorkspaceSteps', seen.props) }, setup),
     location: { host: 'vikha.local', hash: '#view=people', assign: (url: string) => void steps.push(`to ${url}`) },
   };
-  const person = makeSignedInPerson({ name: 'Nadia', email: null });
+  const person = makeSignedInPerson({ name: 'Nadia', email: null, ...setup.account });
   mountSteps(window, { person, rows: setup.rows ?? null, source, reporter: heard });
   return { seen, steps, reports: heard.reports, props: seen.props[0] };
 }
@@ -57,11 +58,25 @@ void test('AC2: an address typed is asked of the server, which says whether it i
   );
 });
 
-void test('AC3: the name known at sign-in is not asked again, only shown, and no step invites anybody', () => {
+void test('AC3: one who entered by name is not asked for it again, and no step invites anybody', () => {
   const { props } = makeSteps();
   assert.deepEqual(
     [props?.steps, props?.person, props !== undefined && 'team' in props],
     [['company', 'start'], { name: 'Nadia', picture: null }, false],
+  );
+});
+
+void test('#393 AC1: one with an account is asked how they are seen, filled in from it, and the workspace is made so', async () => {
+  const picture = 'https://photos.example/nadia.png';
+  const { props, steps } = makeSteps(null, { account: { email: makeEmail('nadia'), picture } });
+  await props?.onFinish(makeFinished({ person: { name: 'Nadia Berg', picture } }));
+  assert.deepEqual(
+    [props?.steps, props?.person, steps[0]],
+    [
+      ['company', 'you', 'start'],
+      { name: 'Nadia', picture },
+      'add Lumen Works at lumen-works, empty, seen as Nadia Berg with account',
+    ],
   );
 });
 

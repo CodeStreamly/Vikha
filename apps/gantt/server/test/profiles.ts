@@ -9,8 +9,8 @@
  * `test/smoke/profileFactories.test.ts`.
  */
 import { ProfilesService } from '../src/application/profiles.ts';
-import type { AccountPhoto, ProfilesStore } from '../src/application/profilePorts.ts';
-import type { KeptPicture, Picture, Profile, ProfileChange } from '../src/domain/profile.ts';
+import type { KeptChange, ProfilesStore } from '../src/application/profilePorts.ts';
+import type { KeptPicture, Picture, Profile } from '../src/domain/profile.ts';
 import type { TrackerMatches } from '../src/domain/workspace.ts';
 import { makeEmail } from './factories.ts';
 import { teamFile } from './support.ts';
@@ -37,7 +37,14 @@ export function makeProfile(over: Partial<Profile> = {}): Profile {
   return { email: makeEmail(), name: null, picture: 'account', account: null, ...over };
 }
 
-/** The profiles kept in memory; a photo's version is its last letter. */
+/** A photo changed so, as it is chosen and kept; its version is its last letter. */
+function keptAs(change: Picture | 'none' | 'account'): { choice: Profile['picture']; picture: KeptPicture | null } {
+  if (typeof change === 'string') return { choice: change, picture: null };
+  const version = Buffer.from(change.bytes).toString('latin1').slice(-1);
+  return { choice: { version }, picture: { ...change, version } };
+}
+
+/** The profiles kept in memory. */
 export class MemoryProfiles implements ProfilesStore {
   readonly kept = new Map<string, { profile: Profile; picture: KeptPicture | null }>();
 
@@ -57,15 +64,11 @@ export class MemoryProfiles implements ProfilesStore {
   }
 
   /** Keep the change in place of what it changes. */
-  keep(email: string, change: ProfileChange | AccountPhoto): Promise<void> {
+  keep(email: string, change: KeptChange): Promise<void> {
     const { profile, picture } = this.kept.get(email) ?? { profile: makeProfile({ email }), picture: null };
-    if ('name' in change || 'account' in change) this.kept.set(email, { profile: { ...profile, ...change }, picture });
-    else if (typeof change.picture === 'string') {
-      this.kept.set(email, { profile: { ...profile, picture: change.picture }, picture: null });
-    } else {
-      const version = Buffer.from(change.picture.bytes).toString('latin1').slice(-1);
-      this.kept.set(email, { profile: { ...profile, picture: { version } }, picture: { ...change.picture, version } });
-    }
+    const { name = profile.name, account = profile.account } = change;
+    const shown = change.picture === undefined ? { choice: profile.picture, picture } : keptAs(change.picture);
+    this.kept.set(email, { profile: { email, name, account, picture: shown.choice }, picture: shown.picture });
     return Promise.resolve();
   }
 }

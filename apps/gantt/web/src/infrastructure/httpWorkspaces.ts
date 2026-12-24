@@ -87,8 +87,8 @@ export function httpWorkspaces(fetchFn: Fetch<'GET' | 'PUT' | 'POST'>): Workspac
   return {
     list: async () => listedIn(await fetchFn('/api/workspaces', readRequest('GET')), 'workspaces', rowOf),
     open: async (id) => opened(await fetchFn('/api/session', jsonRequest('PUT', { workspace: id }))),
-    add: async ({ name, address, start }: AskedWorkspace) =>
-      made(await fetchFn('/api/workspaces', jsonRequest('POST', { name, address, start }))),
+    add: async ({ name, address, start, person }: AskedWorkspace) =>
+      made(await fetchFn('/api/workspaces', jsonRequest('POST', { name, address, start, person }))),
     isFree: async (address) => {
       const asked = `/api/workspaces/address?address=${encodeURIComponent(address)}`;
       return (await answered(await fetchFn(asked, readRequest('GET')), isSaid)).ok;

@@ -19,6 +19,7 @@ import {
   type OpenInvitation,
 } from '../application/invitation.ts';
 import type { PageSession } from '../application/session.ts';
+import { FIRST_VISIT } from './firstVisit.ts';
 import { drawingSignIn, START, startOf, waysOf, type Address, type SignInHost } from './signIn.ts';
 
 /** The invitation's page, as the server serves it and a sign-in ends on it. */
@@ -87,7 +88,7 @@ export async function mountInvitation(
     if (isJoining) return;
     isJoining = true;
     const refused = await joinWith(ports, invitation);
-    if (refused === null) window.location.assign(START);
+    if (refused === null) window.location.assign(FIRST_VISIT);
     else drawSignIn(refused);
   };
   draw(joinProps(invitation, () => void join()));

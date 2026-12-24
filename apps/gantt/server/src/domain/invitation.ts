@@ -16,6 +16,9 @@ import { memberByEmail } from './team.ts';
 /** The page of the copy an invitation opens on. */
 export const INVITE_PAGE = '/invite';
 
+/** Where whoever joined arrives: the page asks once how their teammates will see them. */
+export const FIRST_VISIT = '/?new=person';
+
 /** How long an invitation lives, in seconds: seven days. */
 export const INVITED_FOR = 7 * 24 * 60 * 60;
 

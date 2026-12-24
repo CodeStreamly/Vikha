@@ -39,8 +39,11 @@ export interface Profile {
   readonly account: string | null;
 }
 
-/** One change of it: the name, or the photo put in, taken away or left to the account again. */
-export type ProfileChange = { readonly name: string } | { readonly picture: Picture | 'none' | 'account' };
+/** What is changed of it: the name, the photo put in, taken away or left to the account again, or both at once. */
+export interface ProfileChange {
+  readonly name?: string | undefined;
+  readonly picture?: Picture | 'none' | 'account' | undefined;
+}
 
 /** The longest address of an account's photo that is kept. */
 const MAX_ADDRESS = 2048;

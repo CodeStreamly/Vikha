@@ -15,7 +15,7 @@
  * On a copy on its own machine anyone's account comes in and has a workspace of its own, as by a name (`who.ts`).
  *
  * One begun on an invitation's page lets its person in by the invitation the browser keeps (`invitations.ts`), and ends
- * on the start with its workspace open; a refused one goes back to that page, `reason=<why>` beside the sentence when
+ * where its workspace asks them for their name and photo; a refused one goes back to that page, `reason=<why>` beside the sentence when
  * it is the invitation that refused.
  */
 import type { Hono } from 'hono';
@@ -23,7 +23,7 @@ import type { InvitationService } from '../application/invitations.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { Entrance, Finished, NotSignedIn, Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
-import { INVITE_PAGE } from '../domain/invitation.ts';
+import { FIRST_VISIT, INVITE_PAGE } from '../domain/invitation.ts';
 import { returnPage, START, toldOn } from '../domain/returnPage.ts';
 import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { begunLine, begunSignIn, NO_BEGUN } from './begunSignIn.ts';
@@ -110,7 +110,7 @@ function entranceBy(invitations: InvitationService, token: string): ReturnType<I
   return invitations.entrance(token);
 }
 
-/** The sign-in finished by the invitation the browser keeps: its workspace opened on the start, or why not. */
+/** The sign-in finished by the invitation the browser keeps: its workspace opened on their first visit, or why not. */
 async function joined(c: Ctx, served: ServedWorkspaces, finish: Finish): Promise<Response> {
   const token = inviteKept(c);
   if (token === null) return refused(c, OPEN_AGAIN);
@@ -119,7 +119,7 @@ async function joined(c: Ctx, served: ServedWorkspaces, finish: Finish): Promise
   const finished = await finish(entrance);
   if (!finished.ok) return refused(c, finished.reason, finished.invitation);
   const dropped = [NO_BEGUN, NO_INVITE];
-  return signedInto(c, served, { ...finished, asked: entrance.workspace, page: START, dropped });
+  return signedInto(c, served, { ...finished, asked: entrance.workspace, page: FIRST_VISIT, dropped });
 }
 
 /**

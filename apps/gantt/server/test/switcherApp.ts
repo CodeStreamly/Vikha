@@ -29,6 +29,8 @@ function makeNamedMemberships(): Membership[] {
 export interface Around {
   readonly others?: Readonly<Record<string, readonly Membership[]>>;
   readonly served?: Partial<Services>;
+  /** What a workspace made here differs in. */
+  readonly made?: Partial<Services>;
   /** The host names and patterns answered besides the machine's own; none by default. */
   readonly hosts?: readonly string[];
 }
@@ -71,10 +73,13 @@ export async function switcherApp(
   const { copy } = await openCopy(
     new MemoryWorkspaces({ ...makeKeptWorkspace({ name: 'Quillbrook' }), id: 'quill-1' }),
   );
-  const quill = { ...acme, workspace: copy };
+  const beside = new Map([
+    ['quill-1', { ...acme, workspace: copy }],
+    ['made-1', { ...acme, ...around.made }],
+  ]);
   const served = {
     ...oneWorkspace(first),
-    forPerson: (_: string, asked: string | null) => Promise.resolve(asked === 'quill-1' ? quill : acme),
+    forPerson: (_: string, asked: string | null) => Promise.resolve(beside.get(asked ?? '') ?? acme),
     at: (address: string) => Promise.resolve(ledTo(address)),
     switcher: new WorkspaceSwitcher(workspaces),
   };
