@@ -76,7 +76,7 @@ export function projectsOf(project: string): string[] {
 
 /** The tracker's project as set: the one chosen or none; as held when all or several are, which the copy cannot read. */
 function projectOf({ projects = [] }: WorkspaceSetup['jira'], held: string): string {
-  return projects === 'all' || projects.length > 1 ? held : (projects[0] ?? '');
+  return Array.isArray(projects) && projects.length <= 1 ? (projects[0] ?? '') : held;
 }
 
 /** The tracker's fields as the server keeps them. */
