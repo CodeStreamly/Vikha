@@ -31,6 +31,12 @@ def queued(text: str) -> str:
     return json.dumps(line)
 
 
+def answered(window: Json) -> str:
+    """A transcript line with the result of a question window the person answered (compact JSON, no origin)."""
+    line: Json = {"type": "user", "message": {"role": "user", "content": []}, "toolUseResult": window}
+    return json.dumps(line, separators=(",", ":"))
+
+
 def write_transcript(path: Path, lines: list[str]) -> Path:
     """A transcript file with these lines, its folders made as needed."""
     path.parent.mkdir(parents=True, exist_ok=True)
