@@ -1,0 +1,124 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Writes in a workspace for the tests of what each tells: of what is decided about its problems, of its AI clients, of
+ * its projects and invitations, of its people and their time off, and those that tell nothing.
+ *
+ * @remarks
+ * Each is made through the store its use case makes it through, in an order in which each one can be made.
+ */
+import { randomUUID } from 'node:crypto';
+import type { KeptTimeOff } from '@vikha/domain';
+import type { Kysely } from 'kysely';
+import { movedTimeOff, type MovedTimeOff } from '../../src/domain/keepingTimeOff.ts';
+import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
+import { DbDecisions } from '../../src/infrastructure/database/decisions.ts';
+import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
+import { DbCards } from '../../src/infrastructure/database/personCards.ts';
+import { DbNotes } from '../../src/infrastructure/database/personNotes.ts';
+import { DbProfiles } from '../../src/infrastructure/database/profiles.ts';
+import { DbProjects } from '../../src/infrastructure/database/projects.ts';
+import { scopeFor } from '../../src/infrastructure/database/queries.ts';
+import type { Database } from '../../src/infrastructure/database/schema.ts';
+import { DbAgentKeys } from '../../src/infrastructure/database/stores.ts';
+import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
+import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
+import { DbVisits } from '../../src/infrastructure/database/visits.ts';
+import { makeCardFields, makeCardStep } from '../cards.ts';
+import { makeCheckDecision, makeDismissed } from '../decisions.ts';
+import { CALLBACK, makeEmail, makeGrant, makeIssuedCode, makeLogEntry } from '../factories.ts';
+import { digestOf, makeSentInvitation } from '../inviting.ts';
+import { makeKnown, makeProjectStep } from '../projects.ts';
+import { makeDeciding, makeKeptTimeOff, makeSentTimeOff } from '../timeOff.ts';
+
+/** A write in a workspace, by what it does. */
+export type Write = readonly [string, () => Promise<unknown>];
+
+/** The minute the calendar was read and the note was written at. */
+const AT = '2026-12-03T14:05';
+
+/** The decisions about the workspace's problems, and a mark on a task. */
+export function decisionsMade(db: Kysely<Database>, id: string): Write[] {
+  const decisions = new DbDecisions(db, scopeFor(id));
+  const reason = { comment: 'agreed with the client' };
+  const off = { ...makeCheckDecision(), entry: makeLogEntry('check.off', reason) };
+  const dismissed = { ...makeDismissed(), entry: makeLogEntry('problem.dismiss', reason) };
+  const marked = { item: 'AC-1', mark: 'shared', isOn: true, entry: makeLogEntry('item.mark', reason) } as const;
+  return [
+    ['check switched off', () => decisions.keepCheck(off)],
+    ['problem dismissed', () => decisions.keepProblem(dismissed)],
+    ['task marked', () => decisions.keepMark(marked)],
+  ];
+}
+
+/** Let a client in as its code is exchanged, its registering and its code telling nothing themselves; the grant's id. */
+export async function letIn(agents: DbAgentAccess): Promise<string> {
+  const [client, grant] = [randomUUID(), randomUUID()];
+  await agents.addClient({ id: client, name: 'Acme Agent', redirectUris: [CALLBACK] });
+  await agents.keepCode(makeIssuedCode({ client }));
+  const token = { digest: 'b'.repeat(64), grant, kind: 'access', expiresAt: 1_800_003_600 } as const;
+  await agents.redeem('a'.repeat(64), makeGrant({ id: grant, client }), [token]);
+  return grant;
+}
+
+/** The id of the one client let in. */
+async function grantIn(agents: DbAgentAccess): Promise<string> {
+  return (await agents.connections())[0]?.grant ?? '';
+}
+
+/** The writes of a client: let in, given other rights, disconnected. */
+export function clientsConnected(db: Kysely<Database>, id: string): Write[] {
+  const agents = new DbAgentAccess(db, scopeFor(id));
+  return [
+    ['client let in', () => letIn(agents)],
+    ['client’s rights', async () => agents.setRights(await grantIn(agents), 'propose')],
+    ['client disconnected', async () => agents.revokeGrant(await grantIn(agents))],
+  ];
+}
+
+/** The writes of the workspace's projects, and an invitation into it. */
+export function namesAndInvitations(db: Kysely<Database>, id: string): Write[] {
+  const projects = new DbProjects(db, scopeFor(id));
+  const changed = { project: makeKnown({ code: 'WEB' }), step: makeProjectStep() };
+  return [
+    ['projects learned', () => projects.keep(() => [makeKnown()])],
+    ['project renamed', () => projects.change({ id: 'acmewebsite', seen: 0 }, () => changed)],
+    ['invitation', () => new DbInvitations(db).send(id, makeSentInvitation('one'))],
+    ['invitation used', () => new DbInvitations(db).redeem(digestOf('one'), 1_900_000_000)],
+  ];
+}
+
+/** The time off kept: asked for, approved, and taken in from the team's calendar. */
+function timeOffKept(db: Kysely<Database>, id: string): Write[] {
+  const timeOff = new DbTimeOff(db, scopeFor(id));
+  const step = makeLogEntry('timeOff.ask');
+  const event = { event: 'event-1', person: 'dev-1', off: { off: makeKeptTimeOff({ source: 'calendar' }), step } };
+  const approved = (held: KeptTimeOff): MovedTimeOff =>
+    movedTimeOff(held, makeSentTimeOff(), makeDeciding('timeOff.approve'));
+  return [
+    ['time off asked for', () => timeOff.add({ off: makeKeptTimeOff(), step })],
+    ['time off approved', async () => timeOff.move({ id: (await timeOff.all())[0]?.id ?? '', seen: 1 }, approved)],
+    ['calendar taken in', () => new DbTakenEvents(db, scopeFor(id)).take('team-calendar', [event], AT)],
+  ];
+}
+
+/** What is kept of the workspace's people: a card, what one is known by, and their time off. */
+export function peopleKept(db: Kysely<Database>, id: string): Write[] {
+  const scope = scopeFor(id);
+  const changed = { card: makeCardFields(), step: makeCardStep() };
+  return [
+    ['card', () => new DbCards(db, scope).change({ id: 'dev-1', seen: 0 }, () => changed)],
+    ['profile', () => new DbProfiles(db, scope).keep(makeEmail(), { name: 'Dana K' })],
+    ...timeOffKept(db, id),
+  ];
+}
+
+/** The writes that tell nothing: one in each table no open page follows, in the order of the tables' names. */
+export function untold(db: Kysely<Database>, id: string): Write[] {
+  const scope = scopeFor(id);
+  return [
+    ['agent key', () => new DbAgentKeys(db, scope).keep(digestOf('key'))],
+    ['note on a person', () => new DbNotes(db, scope).keep(makeEmail(), 'dev-1', { text: 'Likes mornings', at: AT })],
+    ['visit', () => new DbVisits(db).keep(id, makeEmail(), '2026-12-07')],
+  ];
+}

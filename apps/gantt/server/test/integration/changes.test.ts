@@ -9,7 +9,6 @@
  * notifications over in the order they were committed, so once that one is heard, the write's own have been.
  */
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { Socket } from 'node:net';
 import { workspaceMember, type CostAction } from '@vikha/domain';
 import { sql, type Kysely } from 'kysely';
@@ -17,75 +16,48 @@ import { test, vi } from 'vitest';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { changing, DbChanges, listenerAt, tellChanged } from '../../src/infrastructure/database/changes.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
-import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
-import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { DbSettings } from '../../src/infrastructure/database/stores.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { wire } from '../../src/wiring.ts';
 import { EventReader } from '../changing.ts';
 import { makeNewcomer } from '../copying.ts';
-import {
-  CALLBACK,
-  makeEmail,
-  makeGrant,
-  makeIssuedCode,
-  makeLogEntry,
-  makeReceipt,
-  makeStoredFee,
-} from '../factories.ts';
-import { digestOf, makeSentInvitation } from '../inviting.ts';
-import { makeKnown, makeProjectStep } from '../projects.ts';
+import { makeEmail, makeLogEntry, makeReceipt, makeStoredFee } from '../factories.ts';
 import { folder, KeptReports, servedUntilStopped } from '../serving.ts';
 import { cookieHeader, cookiesSet } from '../signingIn.ts';
 import { FIXTURES, importedDoc } from '../support.ts';
 import { makeKey, makeTeamToml, makeWorkspaceDraft } from '../workspaces.ts';
 import { twoWorkspaces, withDatabase, withMigrated } from './databases.ts';
 import { heldBy, workspaceTables } from './quillbrook.ts';
+import {
+  clientsConnected,
+  decisionsMade,
+  letIn,
+  namesAndInvitations,
+  peopleKept,
+  untold,
+  type Write,
+} from './workspaceWrites.ts';
 
-/** The workspace table nothing a page shows is read from: a write in it tells nothing. */
-const SILENT = ['agent_key'];
-
-/** A write in a workspace, by what it does. */
-type Write = readonly [string, () => Promise<unknown>];
-
-/** Let a client in as its code is exchanged, its registering and its code telling nothing themselves; the grant's id. */
-async function letIn(agents: DbAgentAccess): Promise<string> {
-  const [client, grant] = [randomUUID(), randomUUID()];
-  await agents.addClient({ id: client, name: 'Acme Agent', redirectUris: [CALLBACK] });
-  await agents.keepCode(makeIssuedCode({ client }));
-  const token = { digest: 'b'.repeat(64), grant, kind: 'access', expiresAt: 1_800_003_600 } as const;
-  await agents.redeem('a'.repeat(64), makeGrant({ id: grant, client }), [token]);
-  return grant;
-}
-
-/** The id of the one client let in. */
-async function grantIn(agents: DbAgentAccess): Promise<string> {
-  return (await agents.connections())[0]?.grant ?? '';
-}
-
-/** The writes of the workspace's projects, and an invitation into it. */
-function namesAndInvitations(db: Kysely<Database>, id: string): Write[] {
-  const projects = new DbProjects(db, scopeFor(id));
-  const changed = { project: makeKnown({ code: 'WEB' }), step: makeProjectStep() };
-  return [
-    ['projects learned', () => projects.keep(() => [makeKnown()])],
-    ['project renamed', () => projects.change({ id: 'acmewebsite', seen: 0 }, () => changed)],
-    ['invitation', () => new DbInvitations(db).send(id, makeSentInvitation('one'))],
-    ['invitation used', () => new DbInvitations(db).redeem(digestOf('one'), 1_900_000_000)],
-  ];
-}
+/**
+ * The workspace tables no open page follows, by name: a write in them tells nothing.
+ *
+ * @remarks
+ * The mark a page follows (`src/domain/seenMark.ts`) is read from none of them: the agent key is on no page, a note on
+ * a person is its author's alone, who is given their notes as the page opens (#12), and the day a person came in is
+ * as of the last read of their list of workspaces (#388).
+ */
+const SILENT = ['agent_key', 'person_notes', 'workspace_visits'];
 
 /** Every write the stores make of what a page shows of the workspace, in an order in which each one can be made. */
 function writesIn(db: Kysely<Database>, id: string): Write[] {
   const scope = scopeFor(id);
   const [payments, costs] = [new DbPayments(db, scope), new DbCosts(db, scope)];
   const [settings, workspaces] = [new DbSettings(db, scope), new DbWorkspaces(db, new Sealer(makeKey()))];
-  const agents = new DbAgentAccess(db, scope);
   const member = workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'member' });
   const step = (action: CostAction): ReturnType<typeof makeLogEntry<CostAction>> =>
     makeLogEntry(action, { comment: 'bank' });
@@ -97,6 +69,7 @@ function writesIn(db: Kysely<Database>, id: string): Write[] {
     ['team', () => workspaces.keepTeam(id, makeTeamToml())],
     ['caught up', () => workspaces.keepCaughtUp(id, '2026-12-03')],
     ['workspace', () => workspaces.keepChange(renamed, entry)],
+    ['workspace moved', () => workspaces.keepChange({ ...renamed, address: 'acme-works' }, entry)],
     ['member', () => new DbMembers(db).keep(id, { member, by: makeEmail('nadia'), note: '' })],
     ['settings', () => settings.keep('{"motto": "Ship it"}', null)],
     ['import', () => payments.load(importedDoc(), '2026-12-01T10:00')],
@@ -104,10 +77,10 @@ function writesIn(db: Kysely<Database>, id: string): Write[] {
     ['cost', () => costs.keep(makeStoredFee(), step('cost.add'), 0)],
     ['cost deleted', () => costs.remove({ id: 'CO-001', seen: 1 }, step('cost.delete'))],
     ['cost restored', () => costs.restore({ id: 'CO-001', seen: 2 }, step('cost.restore'))],
-    ['client let in', () => letIn(agents)],
-    ['client’s rights', async () => agents.setRights(await grantIn(agents), 'propose')],
-    ['client disconnected', async () => agents.revokeGrant(await grantIn(agents))],
+    ...clientsConnected(db, id),
     ...namesAndInvitations(db, id),
+    ...decisionsMade(db, id),
+    ...peopleKept(db, id),
     ['wiped', () => workspaces.wipe(id)],
   ];
 }
@@ -154,17 +127,27 @@ function changedTables(before: Record<string, unknown>, after: Record<string, un
   return Object.keys(after).filter((table) => JSON.stringify(before[table]) !== JSON.stringify(after[table]));
 }
 
+/** How many times each of these writes told the first workspace, by what it does, and the tables they changed there. */
+async function made(
+  at: { readonly db: Kysely<Database>; readonly changes: DbChanges },
+  ids: readonly [string, string],
+  writes: readonly Write[],
+): Promise<readonly [told: [string, number][], touched: Set<string>]> {
+  const [told, touched]: [[string, number][], Set<string>] = [[], new Set()];
+  for (const [name, write] of writes) {
+    const before = await heldBy(at.db, ids[0]);
+    told.push([name, await timesTold(at, ids, write)]);
+    for (const table of changedTables(before, await heldBy(at.db, ids[0]))) touched.add(table);
+  }
+  return [told, touched];
+}
+
 test('AC1: every write in a workspace tells it once, and no table a page is read from is without such a write', async () => {
   await withMigrated(async (db, url) => {
     await whileHearing(url, async (changes) => {
       const ids = await twoWorkspaces(db);
       const writes = writesIn(db, ids[0]);
-      const [told, touched]: [[string, number][], Set<string>] = [[], new Set()];
-      for (const [name, write] of writes) {
-        const before = await heldBy(db, ids[0]);
-        told.push([name, await timesTold({ db, changes }, ids, write)]);
-        for (const table of changedTables(before, await heldBy(db, ids[0]))) touched.add(table);
-      }
+      const [told, touched] = await made({ db, changes }, ids, writes);
       assert.deepEqual(
         told,
         writes.map(([name]) => [name, 1]),
@@ -174,6 +157,21 @@ test('AC1: every write in a workspace tells it once, and no table a page is read
     });
   });
 }, 120_000);
+
+test('a write in a table no open page follows tells nothing, and each such table has one', async () => {
+  await withMigrated(async (db, url) => {
+    await whileHearing(url, async (changes) => {
+      const ids = await twoWorkspaces(db);
+      const [told, touched] = await made({ db, changes }, ids, untold(db, ids[0]));
+      const none = [
+        ['agent key', 0],
+        ['note on a person', 0],
+        ['visit', 0],
+      ];
+      assert.deepEqual([told, [...touched].sort()], [none, SILENT]);
+    });
+  });
+});
 
 test('AC3: a write in one workspace tells no other', async () => {
   await withMigrated(async (db, url) => {
