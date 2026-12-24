@@ -152,6 +152,12 @@ test('any other error of the provider keeps its sentence, else its code; an answ
   assertFailed(await tried({ came: {} }), { kind: 'failed', reason: '' });
 });
 
+test('an answer that brings an error beside a code fails with the error, and the code is not exchanged', async () => {
+  const after = await tried({ came: { error: 'server_error', code: 'code-1' } });
+  assertFailed(after, { kind: 'failed', reason: 'server_error' });
+  assert.deepEqual(after.provider.exchanged, []);
+});
+
 test('a provider that could not be asked fails the trial with no sentence, and is reported', async () => {
   const away = new Error('the network is away');
   const after = await tried({ before: ({ provider }) => (provider.failure = away) });

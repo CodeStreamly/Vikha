@@ -65,8 +65,9 @@ test('an account beside no owner is its own address; the team places its owner b
       placeOf(team, olas, zora),
       placeOf(team, olas, ACCOUNT),
       placeOf(byAccount, olas, OLA),
+      placeOf(byAccount, olas, zora),
     ],
-    [ACCOUNT, null, null, 'pm', 'ola'],
+    [ACCOUNT, null, null, 'pm', 'ola', null],
   );
 });
 

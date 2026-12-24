@@ -14,7 +14,7 @@ import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { Bound, Ctx } from '../../src/interface/answering.ts';
 import { makeApp } from '../../src/interface/http.ts';
-import { accessIn } from '../../src/interface/rights.ts';
+import { accessIn, roleOfAsker } from '../../src/interface/rights.ts';
 import { CountingSecrets } from '../access.ts';
 import { MemoryMembers, openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
@@ -141,6 +141,16 @@ test('a route that reads the access without the rights guard before it refuses t
   app.onError((error: Error, c: Ctx) => c.text(error.message, 500));
   const answer = await app.fetch(new Request('http://127.0.0.1/open'));
   assert.deepEqual([answer.status, await answer.text()], [500, '/open is not behind the rights guard']);
+});
+
+test('a route that reads the role without the rights guard before it refuses to answer too, naming the guard', async () => {
+  const app = new Hono<Bound>();
+  const signIn = new SignInService(new MemoryIdentities(), new CountingSecrets(), (await openKeptCopy()).door);
+  const signed = { ...(await services(folder(), new KeptReports())), signIn };
+  app.get('/role', (c) => c.json(roleOfAsker(c, signed)));
+  app.onError((error: Error, c: Ctx) => c.text(error.message, 500));
+  const answer = await app.fetch(new Request('http://127.0.0.1/role'));
+  assert.deepEqual([answer.status, await answer.text()], [500, '/role is not behind the rights guard']);
 });
 
 test('#379: a person entered by name on a copy where nobody signs in has their own access, never the owner’s', async () => {

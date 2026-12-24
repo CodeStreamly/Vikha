@@ -5,10 +5,16 @@
  * the address the browser reaches.
  */
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { test } from 'vitest';
-import { signInAuth, signInFor } from '../../src/copySignIn.ts';
+import { accountsOver, signInAuth, signInFor, signInSetupFor } from '../../src/copySignIn.ts';
 import type { Door } from '../../src/application/signInPorts.ts';
+import { SignInSetup } from '../../src/application/signInSetup.ts';
 import { openKeptCopy } from '../copying.ts';
+import { makeCopyClient } from '../ownSignIn.ts';
+import { folder, KeptReports } from '../serving.ts';
+import { openDatabase } from '../servingEmpty.ts';
+import { openSettingUp } from '../signInClients.ts';
 import { MemoryIdentities } from '../signingIn.ts';
 
 /** The door of a copy holding a workspace with the fixtures' team. */
@@ -25,6 +31,16 @@ test('a copy with no sign-in server signs in with its own client; one whose envi
   const env = { VIKHA_SIGN_IN_URL: 'http://127.0.0.1:63221/auth/v1', VIKHA_SIGN_IN_WAYS: 'apple' };
   const [byOwn, byServer] = [signInFor({}, await door(), own), signInFor(env, await door(), own)];
   assert.deepEqual([byOwn?.ways(), byServer?.ways()], [['google'], ['apple']]);
+});
+
+test('the copy’s own client is set up in Settings and lets calendars in, unless a sign-in server signs people in', async () => {
+  const { own } = await openSettingUp(makeCopyClient());
+  const [db, reporter] = [openDatabase(() => undefined), new KeptReports()];
+  const kept = { VIKHA_KEY_FILE: join(folder(), 'workspace.key') };
+  const byServer = { ...kept, VIKHA_SIGN_IN_URL: 'http://127.0.0.1:63221/auth/v1' };
+  const [setup, none] = [kept, byServer].map((env) => signInSetupFor(env, db, { own, reporter }));
+  assert.deepEqual([setup instanceof SignInSetup, none], [true, null]);
+  assert.deepEqual([accountsOver(kept, own)()?.client, accountsOver(byServer, own)()], ['client-1', null]);
 });
 
 test('the ways are the comma-separated providers named, blanks dropped', async () => {

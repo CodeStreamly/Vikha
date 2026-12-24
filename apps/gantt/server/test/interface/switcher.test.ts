@@ -160,12 +160,14 @@ test('#393 AC1: who makes a workspace is seen in it by the name and photo they g
 
 test('#393 AC1: a workspace whose maker’s name was not kept is theirs all the same, and the failure is reported', async () => {
   const reporter = new KeptReports();
-  const keep = () => Promise.reject(new Error('down'));
+  const down = new Error('down');
+  const keep = () => Promise.reject(down);
   const made = { reporter, profiles: Object.assign(profilesOver(new MemoryProfiles()), { keep }) };
   const browser = await browserOn({}, {}, { made });
   await browser({ method: 'POST', path: '/api/who', body: { name: 'Ola' } });
   const [added] = await browser(makeAsked('Ola Berg', null));
-  assert.deepEqual([added, reporter.reports.length], [201, 1]);
+  const told = [[down, { action: 'keep the name and photo of who made a workspace' }]];
+  assert.deepEqual([added, reporter.reports], [201, told]);
 });
 
 test('#393 AC3: a maker’s photo that is no picture is refused before anything is made', async () => {

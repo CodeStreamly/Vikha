@@ -11,6 +11,8 @@ import assert from 'node:assert/strict';
 import type { TrialFailure } from '@vikha/domain';
 import { test } from 'vitest';
 import type { CameBack } from '../../src/application/signInTrialPorts.ts';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
+import { NO_BEGUN } from '../../src/interface/begunSignIn.ts';
 import { makeEmail } from '../factories.ts';
 import { enterAt, HOME, HostBrowser } from '../hostBrowser.ts';
 import { makeCopyClient, stopTheClock } from '../ownSignIn.ts';
@@ -118,6 +120,31 @@ test('a trial is finished only by the person who began it: another one entered s
   omars.keep('vikha.local', olas.browser.set.slice(-1));
   assert.equal((await omars.ask(backWith(query))).to, PAGE);
   await assertUntouched(olas);
+});
+
+test('a trial answered in a browser that names nobody any more ends on its page, forgotten there, and changes nothing', async () => {
+  const olas = await openOlas(makeCopyClient());
+  const { query } = await begun(olas.browser);
+  const nobodys = new HostBrowser(olas.app);
+  nobodys.keep('vikha.local', olas.browser.set.slice(-1));
+  const ended = await nobodys.ask(backWith(query));
+  assert.deepEqual([ended.status, ended.to, nobodys.set], [302, PAGE, [NO_BEGUN]]);
+  await assertUntouched(olas);
+});
+
+test('a trial begun while its workspace is being deleted is none: its answer finds no sign-in begun', async () => {
+  const { app, browser, memory, trials } = await openOlas(makeCopyClient());
+  const kept = trials.kept.bind(trials);
+  trials.kept = async () => {
+    await memory.copy.remove({ by: { email: nameEmail('Ola') }, name: 'Acme' });
+    return kept();
+  };
+  const { answer, query } = await begun(browser);
+  trials.kept = kept;
+  const began = new HostBrowser(app);
+  began.keep('vikha.local', browser.set.slice(-1));
+  const ended = await began.ask(backWith(query));
+  assert.deepEqual([answer.status, ended.to], [302, '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again']);
 });
 
 test('an answer that comes once its client was dropped, or saved again, changes nothing', async () => {

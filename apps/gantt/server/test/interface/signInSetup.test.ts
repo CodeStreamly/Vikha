@@ -127,6 +127,16 @@ test('the secret is in no answer, typed, kept, refused by the provider or in a b
     [answers.map(([status]) => status), JSON.stringify(answers).includes('client-secret')],
     [[200, 200, 200, 400, 400, 400], false],
   );
+  assert.deepEqual(answers[3], [400, { error: 'Type the secret of this client: none is kept for it' }]);
+});
+
+test('a client whose trial failed is dropped as one still to be tried is', async () => {
+  const copy = await openChangingCopy();
+  const ask = await asOla(copy);
+  copy.provider.refusal = 'The provided client secret is invalid.';
+  const [, failed] = await ask('PUT', '/api/copy/sign-in', ROUTES[1][1]);
+  const dropped = await ask('DELETE', '/api/copy/sign-in/trial');
+  assert.deepEqual([fieldsOf(failed, 'state'), dropped, copy.trials.trial], [['failed'], [200, makeView()], null]);
 });
 
 test('a body that is not a client is refused and puts nothing on trial', async () => {

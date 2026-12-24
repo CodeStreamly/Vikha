@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import type { WorkspaceHolidays } from '@vikha/domain';
 import { test } from 'vitest';
-import { COUNTRIES } from '../../src/common/workspaceSettings.ts';
+import { COUNTRIES, HOLIDAYS } from '../../src/common/workspaceSettings.ts';
 import { holidayLists } from '../../src/domain/publicHolidays.ts';
 import { holidaysIn, holidaysSaved } from '../../src/domain/holidaysSaved.ts';
 import { changedWorkspace } from '../../src/domain/workspaceChange.ts';
@@ -42,9 +42,30 @@ test('AC3: a day off by the country’s list, or added already, is refused; one 
   assert.deepEqual(saved({ own: [epiphany], country: 'none' }).own, [epiphany]);
 });
 
+test('a save that adds no day keeps the country and the days it works on, with no day of its own', () => {
+  const asked = makeWorkspaceHolidays({ off: ['2027-01-06'], own: [] });
+  assert.deepEqual(holidaysSaved(asked, holidaysIn(undefined)), { country: 'PL', off: ['2027-01-06'], own: [] });
+});
+
 test('a day added before stays when the workspace moves to a country whose list has it', () => {
   const held = makeWorkspaceHolidays({ country: 'none', off: [], own: [makeDayOff({ date: '2027-01-06' })] });
   assert.deepEqual(holidaysSaved({ ...held, country: 'PL' }, held), { ...held, country: 'PL' });
+});
+
+test('a day of public holidays is one before 2100, worked on or added', () => {
+  const [last, after] = ['2099-12-31', '2100-01-01'].map((date) =>
+    HOLIDAYS.safeParse(makeWorkspaceHolidays({ off: [date], own: [makeDayOff({ date })] })),
+  );
+  assert.deepEqual(
+    [last?.error, after?.error?.issues.map(({ path, message }) => [path.join('.'), message])],
+    [
+      undefined,
+      [
+        ['off.0', 'a day before 2100'],
+        ['own.0.date', 'a day before 2100'],
+      ],
+    ],
+  );
 });
 
 test('the countries a save may name are those Vikha has a list for, and none', () => {

@@ -8,14 +8,65 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
+import type { Workspace } from '../../src/domain/workspace.ts';
+import type { Env } from '../../src/environment.ts';
 import { GoogleCalendar } from '../../src/infrastructure/calendar/google.ts';
 import { IcsCalendar } from '../../src/infrastructure/calendar/ics.ts';
 import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
 import { DemoTracker } from '../../src/infrastructure/demo/tracker.ts';
-import { atlassian, browseBase, calendarConsent, timeOffCalendar, tokenFile, trackerOf } from '../../src/parts.ts';
+import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
+import { Sealer } from '../../src/infrastructure/sealing.ts';
+import { WorkspaceFolders } from '../../src/infrastructure/workspaceFolders.ts';
+import {
+  atlassian,
+  browseBase,
+  calendarConsent,
+  partsFor,
+  timeOffCalendar,
+  tokenFile,
+  trackerOf,
+} from '../../src/parts.ts';
 import { makeEmail } from '../factories.ts';
-import { folder } from '../serving.ts';
-import { makeWorkspaceEnv } from '../workspaces.ts';
+import { makeConnected, MemoryAccounts } from '../connecting.ts';
+import { makeKeptWorkspace } from '../copying.ts';
+import { folder, KeptReports } from '../serving.ts';
+import { openDatabase } from '../servingEmpty.ts';
+import { FIXTURES } from '../support.ts';
+import { makeKey, makeWorkspaceEnv, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
+
+/** The copy's first workspace, with the team's calendar connected by Dana's account. */
+function makeConnectedWorkspace(): Workspace {
+  return makeKeptWorkspace({
+    settings: makeWorkspaceSettings({ timeOff: { calendarId: '', connected: makeConnected() } }),
+    secrets: makeWorkspaceSecrets({ timeOffAddress: '', calendarKey: 'key-1' }),
+  });
+}
+
+/** What the parts of this workspace, built over this environment, let calendars in with, and which it opened by a plan. */
+async function calendarsWith(env: Env): Promise<{ readonly isLetIn: boolean; readonly opened: readonly unknown[] }> {
+  const [accounts, db, root] = [new MemoryAccounts(), openDatabase(() => undefined), folder()];
+  const parts = await partsFor(
+    {
+      ...{ env, db, store: new DbWorkspaces(db, new Sealer(makeKey())), folders: new WorkspaceFolders(root) },
+      ...{ accounts: () => accounts, reporter: new KeptReports(), isFirst: true },
+    },
+    makeConnectedWorkspace(),
+  );
+  await parts.plans.last();
+  return { isLetIn: parts.calendars.accounts() === accounts, opened: accounts.opens };
+}
+
+test('the calendar an account connected is read, and accounts are let in, unless the environment sets a calendar', async () => {
+  const team = { TEAM_FILE: `${FIXTURES}config.toml` };
+  const [kept, set] = [await calendarsWith(team), await calendarsWith({ ...team, TIME_OFF_CALENDAR_ID: 'team' })];
+  assert.deepEqual(
+    [kept, set],
+    [
+      { isLetIn: true, opened: [['key-1', 'team-calendar', 'Europe/Kyiv']] },
+      { isLetIn: false, opened: [] },
+    ],
+  );
+});
 
 test("the calendar's consent is kept in the secrets folder unless the environment names another file", () => {
   assert.deepEqual(

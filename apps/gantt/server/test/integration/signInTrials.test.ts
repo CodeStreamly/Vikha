@@ -109,7 +109,10 @@ test('the client that passed is in use with who passed it, closed to their compa
 test('a client for a company is not taken into use by an account of none, and stays on trial', async () => {
   await withMigrated(async (db) => {
     const { over, sessions, attempt } = await triedBeside(db);
-    await assert.rejects(over.clients.keep(attempt, makePassing({ domain: null })), RangeError);
+    await assert.rejects(over.clients.keep(attempt, makePassing({ domain: null })), {
+      name: 'RangeError',
+      message: 'a client for a company is passed by an account of none',
+    });
     const live = await sessions.live(DIGEST, NOW);
     const left = [(await over.clients.kept())?.id, (await over.trials.kept())?.attempt, live?.person.id];
     assert.deepEqual(left, ['client-1', attempt, 'sub-dana']);

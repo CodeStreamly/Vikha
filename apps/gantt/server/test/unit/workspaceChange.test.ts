@@ -183,3 +183,9 @@ test('#427: no calendar is connected where the copy’s environment sets one, an
   );
   assert.deepEqual(touched, [['calendar'], [], []]);
 });
+
+test('#427: a calendar connected touches no other setting the environment sets, sent as it runs', () => {
+  const teamCalendar = { account: makeEmail(), id: 'team-calendar', again: true };
+  const change = makeWorkspaceChange({ teamCalendar });
+  assert.deepEqual(touchedFixed(change, { site: change.tracker.site, timezone: change.timezone }), []);
+});

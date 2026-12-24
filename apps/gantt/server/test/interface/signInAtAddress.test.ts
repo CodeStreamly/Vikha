@@ -71,3 +71,14 @@ test('AC4: a person of the copy who signs in at the address of a workspace they 
   const { reason, email } = z.object({ reason: z.unknown(), email: z.unknown() }).parse(body);
   assert.deepEqual([status, reason, email, entered, home.status], [403, 'not-a-member', makeEmail(), [], 200]);
 });
+
+test('AC4: a person of the copy refused at a workspace’s address is told so on the page they asked for there', async () => {
+  const steps = await signedInAt(await googleBrowser([IN_ACME]), QUILLBROOK);
+  assert.deepEqual(steps.slice(1), [`${QUILLBROOK}/auth/back`, PAGE]);
+});
+
+test('an answer that belongs to no sign-in of the copy says it expired, whatever reason it brings', async () => {
+  const browser = await googleBrowser([IN_ACME]);
+  const { status, to } = await browser.ask(`${HOME}/auth/back?error=access_denied&state=made-up`);
+  assert.deepEqual([status, to], [302, '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again']);
+});

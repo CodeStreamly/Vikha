@@ -8,6 +8,8 @@
  * Called without a socket. Ola, entered by name, owns Acme, which had the address `old-acme` before.
  */
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'vitest';
 import { z } from 'zod';
 import type { WorkspaceChange } from '@vikha/domain';
@@ -70,6 +72,19 @@ test('AC5: no cache keeps where an old address leads, since another workspace ma
   const headers = { Host: 'old-acme.vikha.local', Accept: PAGE };
   const answer = await app.fetch(new Request(OLD, { headers }));
   assert.deepEqual([answer.status, answer.headers.get('cache-control')], [302, 'no-store']);
+});
+
+test('AC5: only a page a browser asks for goes on to the new address, not another request to the old one', async () => {
+  const { app, root } = await switcherApp({}, { hosts: ['vikha.local', '*.vikha.local'] });
+  writeFileSync(join(root, 'index.html'), '<p>page</p>');
+  const browser = new HostBrowser(app);
+  const part = await browser.ask(`${OLD}/`);
+  const sent = await browser.ask(`${OLD}/`, { method: 'POST', body: {}, accept: PAGE });
+  const silent = await app.fetch(new Request(OLD, { headers: { Host: 'old-acme.vikha.local' } }));
+  assert.deepEqual(
+    [part.status, part.to, sent.status, sent.to, silent.status, silent.headers.get('location')],
+    [200, null, 404, null, 200, null],
+  );
 });
 
 test('AC5: a page open at the old address, and a tool that keeps it, go on being served its workspace', async () => {

@@ -11,6 +11,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
+import { NO_BEGUN } from '../../src/interface/begunSignIn.ts';
 import { HOME, HostBrowser, said } from '../hostBrowser.ts';
 import { makeCopyClient, stopTheClock } from '../ownSignIn.ts';
 import { AT, makePassing } from '../signInClients.ts';
@@ -39,6 +40,18 @@ test('a trial that passes turns the sign-in on from the next request, says who p
     [await standing(browser, 'state', 'tested', 'failure'), trials.trial, sessions.begun],
     [['on', passed, null], null, 0],
   );
+});
+
+test('a trial is finished with the code the provider gave and the proof the browser kept, which goes from it then', async () => {
+  const { browser, provider } = await openOlas();
+  const { query } = await begun(browser);
+  const kept = keptIn(browser);
+  const before = browser.set.length;
+  await browser.ask(backWith(query));
+  const [[client, code, verifier] = []] = provider.exchanged;
+  assert.deepEqual([provider.exchanged.length, client, code], [1, 'client-2', 'code-1']);
+  assert.equal(kept.includes(`"verifier":"${verifier ?? ''}"`), true);
+  assert.deepEqual(browser.set.slice(before), [NO_BEGUN]);
 });
 
 test('the provider answers at the registered address, which sends the answer on to where the trial began', async () => {

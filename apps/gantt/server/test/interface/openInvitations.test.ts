@@ -8,7 +8,9 @@
  * Called without a socket, as the router answers, over the copy in memory of `test/waiting.ts`.
  */
 import assert from 'node:assert/strict';
+import { workspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { slotFor } from '../../src/interface/signIns.ts';
 import { makeEmail } from '../factories.ts';
@@ -129,6 +131,16 @@ test('AC3: a name entered on the copy’s own machine has no invitation, and acc
   );
 });
 
+test('AC3: a name with one workspace has it open at once, whatever is invited by the address made up for the name', async () => {
+  const copy = await waitingCopy({ on: 'machine' });
+  const email = nameEmail('Omar');
+  const member = workspaceMember({ email, person: null, role: 'member' });
+  await copy.named.first.members.keep('quill-1', { member, by: makeEmail(), note: '' });
+  await invited(copy, 'workspace-1', email);
+  await enterAt(copy.browser, HOME, 'Omar');
+  assert.equal(await openAt(copy.browser, HOME), 'Quillbrook');
+});
+
 test('AC3: a name another copy marked, or one kept on a copy on the internet, is nobody here', async () => {
   const [machine, net] = [await waitingCopy({ on: 'machine' }), await waitingCopy()];
   const elsewhere = { kind: 'name', name: 'Omar', mark: new Sealer(makeKey(9)).mark('Omar') } as const;
@@ -170,6 +182,28 @@ test('AC3: an accept of one used, of none kept there and of a malformed one is r
   );
 });
 
+test('AC3: reading the invitations, or an accept refused, sets no cookie while no session was renewed', async () => {
+  const [entered, signedIn] = [await waitingCopy({ on: 'machine' }), await omarWaits()];
+  await enterAt(entered.browser, HOME, 'Omar');
+  const before = await waitingCopy();
+  holdingBefore(before, makeOmar());
+  const set = [entered, signedIn, before].map(({ browser }) => browser.set.length);
+  const answers = [
+    await waitingAt(entered.browser, HOME),
+    await waitingAt(signedIn.browser),
+    await waitingAt(before.browser),
+    await acceptAt(signedIn.browser, 'quill-1'),
+  ];
+  assert.deepEqual(
+    answers.map(({ status }) => status),
+    [200, 200, 200, 404],
+  );
+  assert.deepEqual(
+    [entered, signedIn, before].map(({ browser }) => browser.set.length),
+    set,
+  );
+});
+
 test('AC3: a session renewed while the invitations are read or accepted is kept', async () => {
   const copy = await omarWaits();
   copy.identities.live.delete('access-1');
@@ -200,6 +234,17 @@ test('AC3: the workspace opens under the account that accepted, out of any other
   await acceptAt(copy.browser);
   const { person } = said(await copy.browser.ask(`${NET}/api/session`));
   assert.deepEqual([person?.name, copy.identities.ended], ['Omar', ['access-person-1']]);
+});
+
+test('AC3: of three sign-ins the one the workspace is moved out of ends, and one with a workspace of its own stays', async () => {
+  const copy = await waitingCopy();
+  await invited(copy);
+  const nadia = makeSignedIn({ id: 'person-3', email: makeEmail('nadia'), name: 'Nadia' });
+  const nadias = heldAs(copy, nadia, { entered: [makeEntered({ id: 'quill-1' })] });
+  const held = [nadias, heldAs(copy, makeOmar(), { entered: [] }), heldAs(copy, makeSignedIn())];
+  holding(copy, NET, held, 'workspace-1');
+  await acceptAt(copy.browser);
+  assert.deepEqual(copy.identities.ended, ['access-person-1']);
 });
 
 test('AC3: the workspace opens for whoever accepted in the session a browser kept before it kept several', async () => {

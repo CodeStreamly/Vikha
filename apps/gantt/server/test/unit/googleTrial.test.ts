@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import { inspect } from 'node:util';
+import { ClientError } from 'openid-client';
 import { test } from 'vitest';
 import { UnprovenAnswerError, type CameBack } from '../../src/application/signInTrialPorts.ts';
 import { GoogleTrial } from '../../src/infrastructure/google/trial.ts';
@@ -48,6 +49,11 @@ function refusedBy(refusal: { readonly status: number; readonly body: unknown })
   const provider = new MemoryProvider();
   provider.refusal = refusal;
   return trialOver(provider).refusedClient();
+}
+
+/** The code the library gave this error of its own; undefined for any other error. */
+function codeOf(error: unknown): string | undefined {
+  return error instanceof ClientError ? error.code : undefined;
 }
 
 test('Google is asked at its token endpoint with the id, the secret and the registered address', async () => {
@@ -170,6 +176,12 @@ test('an account signed for another sign-in, another client or by a forged key i
   assert.deepEqual(
     thrown.map((error) => error instanceof UnprovenAnswerError),
     [true, true, true],
+  );
+  assert.deepEqual(
+    thrown.map((error) => (error instanceof Error ? [error.message, codeOf(error.cause)] : error)),
+    ['OAUTH_JWT_CLAIM_COMPARISON_FAILED', 'OAUTH_JWT_CLAIM_COMPARISON_FAILED', 'OAUTH_INVALID_RESPONSE'].map(
+      (check) => [`Google's answer did not pass the checks (${check})`, check],
+    ),
   );
 });
 
