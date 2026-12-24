@@ -24,16 +24,18 @@ const REFUSED = new Set([404, 409, 422]);
 /** What the reply holds, as `read` takes it; rejects with the server's reason when it refused or holds nothing of it. */
 async function heldIn<T>(reply: Reply, read: (answer: unknown) => T | null): Promise<T> {
   let held: T[] = [];
-  const isReadable = (answer: { error?: string }): answer is { error?: string } => {
+  const isAnswer = (answer: { error?: string }): answer is { error?: string } => {
     const taken = read(answer);
     held = taken === null ? [] : [taken];
-    return taken !== null;
+    return true;
   };
-  await answered(reply, isReadable).catch((failure: unknown) => {
+  await answered(reply, isAnswer).catch((failure: unknown) => {
     const isRefusal = REFUSED.has(reply.status) && failure instanceof Error;
     throw isRefusal ? new RequestRefusedError(failure.message) : failure;
   });
-  return held.reduce((taken) => taken);
+  const [taken] = held;
+  if (taken === undefined) throw new Error(`HTTP ${String(reply.status)}`);
+  return taken;
 }
 
 /** The service's page an answer names, over https; null when it names none. */
