@@ -135,9 +135,16 @@ export class IcsCalendar implements TimeOffCalendar {
     this.#send = send;
   }
 
-  /** Its events as time off. */
+  /**
+   * Its events as time off.
+   *
+   * @throws Error when the address answers something else, such as a page that asks to sign in: read as a calendar of no
+   * events, it would look as if every event were deleted.
+   */
   async events(): Promise<TimeOff[]> {
-    return timeOffEvents(body(await this.#answer(), this.#url), this.#zone);
+    const text = body(await this.#answer(), this.#url);
+    if (!text.includes('BEGIN:VCALENDAR')) throw new Error('its address answered no calendar');
+    return timeOffEvents(text, this.#zone);
   }
 
   /**

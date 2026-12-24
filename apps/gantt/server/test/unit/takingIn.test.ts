@@ -52,7 +52,7 @@ test('AC2: an event that comes later is a request marked as from the calendar, i
     },
     step: {
       ...{ at: '2026-12-03T14:05', by: 'dev-1', action: 'timeOff.ask' },
-      ...{ summary: 'Came from the team calendar', comment: '' },
+      ...{ summary: 'Came from the team calendar', comment: '', kind: 'cameFromCalendar' },
     },
   });
 });
@@ -60,7 +60,8 @@ test('AC2: an event that comes later is a request marked as from the calendar, i
 test('AC4: what a calendar held when it was first read is approved, with nobody who approved it', () => {
   const [found] = begunWith([makeTimeOff()], { before: null });
   assert.deepEqual([found?.off.state, found?.off.by, found?.off.source], ['approved', null, 'calendar']);
-  assert.deepEqual([found?.step.action, found?.step.summary], ['timeOff.add', 'Was in the team calendar already']);
+  const { action, summary, kind } = found?.step ?? {};
+  assert.deepEqual([action, summary, kind], ['timeOff.add', 'Was in the team calendar already', 'wasInCalendar']);
 });
 
 test('AC1: an event Vikha wrote is taken in by no workspace, at the first reading and later', () => {

@@ -18,10 +18,10 @@ import {
   type Access,
   type AccessRole,
   type KeptTimeOff,
-  type LogEntry,
   type TimeOffAction,
   type TimeOffChange,
   type TimeOffKind,
+  type TimeOffLine,
   type TimeOffState,
   type TimeOffTerms,
 } from '@vikha/domain';
@@ -48,7 +48,7 @@ export interface TimeOffSent extends TimeOffTerms {
 type TimeOffBefore = Pick<KeptTimeOff, 'from' | 'to' | 'hours' | 'kind' | 'note'>;
 
 /** A line of a time off's history, with what it was before when the line changed that. */
-export interface TimeOffStep extends LogEntry<TimeOffAction> {
+export interface TimeOffStep extends TimeOffLine {
   readonly before?: TimeOffBefore;
 }
 
@@ -131,7 +131,7 @@ export function termsProblem(terms: TimeOffTerms): string | null {
 }
 
 /** The days, the hours, the kind and the note, as kept: the hours to a hundredth, the note with no space around it. */
-function termsOf({ from, to, hours, kind, note }: TimeOffBefore): TimeOffBefore {
+export function termsOf({ from, to, hours, kind, note }: TimeOffBefore): TimeOffBefore {
   return { from, to, hours: hours === null ? null : roundHalfEven(hours, 2), kind, note: note.trim() };
 }
 

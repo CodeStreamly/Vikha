@@ -5,7 +5,7 @@
  * of another format or version is refused.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type GanttPlan, type WorkspaceExport } from '@vikha/domain';
+import { ROLE_TEMPLATES, TIME_OFF_LINE_KINDS, type GanttPlan, type WorkspaceExport } from '@vikha/domain';
 import { test } from 'vitest';
 import { exported } from '../../src/domain/exporting.ts';
 import { exportRead } from '../../src/interface/exportFile.ts';
@@ -30,13 +30,14 @@ function makeFullPlan(): GanttPlan {
   const receipt = { date: '2026-12-02', amount: 400, invoice: 'A-1', rate: 1.1, rateSource: 'nbu' } as const;
   const logged = { ...receipt, currency: 'EUR' };
   const asked = { ...makeTimeOffChange('timeOff.ask'), at: '2026-12-01T10:00' };
+  const fromCalendar = TIME_OFF_LINE_KINDS.map((kind) => ({ ...asked, kind }));
   const bought = { at: '2026-12-01T10:00', by: 'pm-1', action: 'cost.add', summary: 'Added', comment: 'tool' } as const;
   return makeTwoProjectPlan({
     people: makeCarded(),
     timeOff: [
       makeDayAway(),
       makeKeptTimeOff({ log: [asked] }),
-      makeKeptTimeOff({ state: 'approved', source: 'calendar' }),
+      makeKeptTimeOff({ state: 'approved', source: 'calendar', log: fromCalendar }),
     ],
     items: [
       makeMilestone({ loe: true, invoice: true, blockedBy: ['AC-9'], history: [moved], labels: ['launch'] }),
@@ -66,6 +67,15 @@ function fileOf(plan: GanttPlan): WorkspaceExport {
 test('AC1: the file read back is the file written, every field of every record in it', () => {
   const file = fileOf(makeFullPlan());
   assert.deepEqual(exportRead(JSON.stringify(file)), file);
+});
+
+test('#427: a line of time off keeps what the calendar did in it, one without it reads back without it, and another kind is refused', () => {
+  const file = fileOf(makeFullPlan());
+  const read = exportRead(JSON.stringify(file)).plan.timeOff.map(({ log = [] }) => log.map(({ kind }) => kind));
+  const calendars = ['wasInCalendar', 'cameFromCalendar', 'movedInCalendar', 'deletedInCalendar'];
+  assert.deepEqual(read, [[], [undefined], calendars]);
+  const other = JSON.stringify(file).replace('wasInCalendar', 'sentByPigeon');
+  assert.throws(() => exportRead(other), /kind/u);
 });
 
 test('AC1: a file with no money and no settings reads back as one', () => {

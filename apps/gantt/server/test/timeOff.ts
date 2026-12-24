@@ -72,8 +72,9 @@ export class MemoryTimeOff extends MemoryKept<KeptTimeOff> implements TimeOffSto
 
   /** Keep it under this id with the step after these lines. */
   #keep(id: string, log: KeptTimeOff['log'], { off, step }: MovedTimeOff): KeptTimeOff {
-    const { at, by, action, summary, comment } = step;
-    const kept = { ...off, id, log: [...log, { at, by, action, summary, comment }] };
+    const { at, by, action, summary, comment, kind } = step;
+    const line = { at, by, action, summary, comment, ...(kind === undefined ? {} : { kind }) };
+    const kept = { ...off, id, log: [...log, line] };
     this.kept.set(id, kept);
     return kept;
   }

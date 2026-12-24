@@ -9,7 +9,14 @@
  *
  * @security one who exports - a field nobody decided on reaches no file
  */
-import { CONTRACT_KINDS, TIME_OFF_ACTIONS, TIME_OFF_KINDS, TIME_OFF_STATES, type WorkspaceExport } from '@vikha/domain';
+import {
+  CONTRACT_KINDS,
+  TIME_OFF_ACTIONS,
+  TIME_OFF_KINDS,
+  TIME_OFF_LINE_KINDS,
+  TIME_OFF_STATES,
+  type WorkspaceExport,
+} from '@vikha/domain';
 import { z } from 'zod';
 import {
   AI,
@@ -60,6 +67,13 @@ const PERSON = z.object({
   leave: z.object({ days: z.number() }).nullable().exactOptional(),
 });
 
+/** A line of a time off's history, with what the team's calendar did when it was the calendar's. */
+const AWAY_LINE = z.object({
+  ...LINE,
+  action: z.enum(TIME_OFF_ACTIONS),
+  kind: z.enum(TIME_OFF_LINE_KINDS).exactOptional(),
+});
+
 /** Days away; those kept in Vikha with where they stand, why and their history. */
 const AWAY = z.object({
   ...{ person: SAID, from: SAID, to: SAID, note: SAID, hours: NUMBER },
@@ -70,7 +84,7 @@ const AWAY = z.object({
   asked: SAID.exactOptional(),
   by: TEXT.exactOptional(),
   source: z.literal('calendar').nullable().exactOptional(),
-  log: z.array(z.object({ ...LINE, action: z.enum(TIME_OFF_ACTIONS) })).exactOptional(),
+  log: z.array(AWAY_LINE).exactOptional(),
 });
 
 /** A project and what it is called. */

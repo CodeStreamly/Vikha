@@ -151,7 +151,8 @@ test('the time off of the example a workspace starts from is never written, what
 test('a failure of Vikha’s own while writing is told, and stops nobody', async () => {
   const reporter = new KeptReports();
   const from = makeCalendarSources(new MemoryCalendar());
-  const timeOff = { all: () => Promise.reject(new Error('the database is away')) };
+  const timeOff = new MemoryTimeOff();
+  timeOff.all = () => Promise.reject(new Error('the database is away'));
   await from.taken.take('team-calendar', [], NOW);
   await new CalendarExchange({ ...from, timeOff, reporter }, CLOCK).write([]);
   assert.deepEqual(
@@ -178,6 +179,24 @@ test('AC1 AC3: the calendar follows the plan built again and time off kept since
   await plans.refresh();
   await plans.timeOffKept();
   assert.deepEqual(await shownIn(calendar), both.slice(0, 1));
+});
+
+test('AC2: a request that follows its event writes nothing into the calendar, moved or given to nobody known', async () => {
+  const theirs = makeTimeOff({ id: 'theirs', first: '2026-12-07', last: '2026-12-09' });
+  const [calendar, timeOff] = [new MemoryCalendar(), new MemoryTimeOff()];
+  const from = makeCalendarSources(calendar, timeOff);
+  await from.taken.take(calendar.key, [], '2026-12-02T18:00');
+  const plans = new PlanService({ ...makePlanSources(new MemoryPayments()), timeOff, calendar: from });
+  const states: string[] = [];
+  const last = { ...theirs, last: '2026-12-10' };
+  for (const holds of [theirs, last, { ...last, summary: 'Office party' }]) {
+    calendar.holds = [holds];
+    await plans.refresh();
+    await plans.timeOffKept();
+    states.push(...(await timeOff.all()).map(({ to, state }) => `${to} ${state}`));
+  }
+  assert.deepEqual(states, ['2026-12-09 asked', '2026-12-10 asked', '2026-12-10 withdrawn']);
+  assert.deepEqual(calendar.asked, []);
 });
 
 test('a plan with no calendar follows nothing', async () => {

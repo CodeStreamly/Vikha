@@ -125,6 +125,16 @@ test('AC2: somebody else’s event stays while anybody in it waits for a decisio
   ]);
 });
 
+test('AC2: an event whose request the calendar itself took back is left, and shows whoever else is away in it', () => {
+  const step = makeLogEntry<TimeOffAction>('timeOff.withdraw');
+  const gone = makeLeave({ state: 'withdrawn', log: [{ ...step, kind: 'deletedInCalendar' }] });
+  const pats = makeLeave({ id: 'pats', person: 'pm-1' });
+  const found = { events: [makeTheirs()], links: [linked(), linked('pats', 'pm-1')] };
+  assert.deepEqual([changing([gone], found), changing([gone, pats], found)], [[], []]);
+  const back = makeLeave({ state: 'withdrawn', log: [step] });
+  assert.deepEqual(changing([back], found), [removed('theirs', 'leave')]);
+});
+
 test('AC2: an event nothing was taken in from, or whose time off is no longer kept, is left alone', () => {
   const events = [makeTheirs(), makeOwn({ wrote: 'elsewhere' })];
   assert.deepEqual([changing([], { events }), changing([], { events, links: [linked()] })], [[], []]);

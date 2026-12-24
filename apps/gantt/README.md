@@ -340,6 +340,15 @@ decision. It is of the kind "other", its title the note, and `source` says that 
 were taken in is kept (`calendars`, `calendar_events`), so one is never taken in twice, declined ones too, and another
 calendar or none leaves all the time off as it is. Each repeat of a repeating event is an event of its own.
 
+**A request that still waits follows its event** (`server/src/domain/movedEvents.ts`): moved in the calendar, the
+request takes the event's days, hours and title; deleted there, or given to somebody else, the request is withdrawn. Only
+a request that came from the calendar follows it: one asked for in Vikha does not, and what was approved, declined or
+withdrawn is never changed by the calendar. A title changed alone changes nothing; a request whose days have all passed
+is left to whoever decides, since a calendar may stop listing old events. A calendar that could not be read, or an older
+reading than the last, moves nothing, and a follow writes nothing back into the calendar. Each step the calendar made
+says which it was (`kind` in `time_off_log`: `wasInCalendar`, `cameFromCalendar`, `movedInCalendar`,
+`deletedInCalendar`), beside its English summary; a step a person made has none, and no request to the server can set it.
+
 **The team's calendar shows approved time off** (`server/src/domain/shownTimeOff.ts`): Vikha writes an event of whole
 days that says who is away, and for how many hours when it is part of a day, never why; it keeps nobody busy and nobody
 gets a letter about it. The event is changed with its time off and goes when that is taken back; moved, renamed or

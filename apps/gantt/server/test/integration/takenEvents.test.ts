@@ -37,7 +37,7 @@ const KEY = 'team-calendar';
 function makeTaken(event: string, over: Partial<TakenIn> = {}): TakenIn {
   const step = {
     ...makeTimeOffChange('timeOff.ask', { summary: 'Came from the team calendar' }),
-    at: '2026-12-03T14:05',
+    ...{ at: '2026-12-03T14:05', kind: 'cameFromCalendar' as const },
   };
   return { event, person: 'dev-1', off: { off: makeKeptTimeOff({ source: 'calendar' }), step }, ...over };
 }
@@ -70,11 +70,11 @@ test('AC2 AC4: a calendar was never read until it is, then what was taken in is 
     const kept = (await timeOff.all()).map(({ source, state, log }) => [
       source,
       state,
-      log.map((line) => line.summary),
+      log.map(({ summary, kind }) => [summary, kind]),
     ]);
     assert.deepEqual(kept, [
-      [null, 'asked', ['told by the page']],
-      ['calendar', 'asked', ['Came from the team calendar']],
+      [null, 'asked', [['told by the page', undefined]]],
+      ['calendar', 'asked', [['Came from the team calendar', 'cameFromCalendar']]],
     ]);
   });
 });

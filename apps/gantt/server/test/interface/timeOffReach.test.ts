@@ -71,6 +71,15 @@ test('AC1: what a member asks for is kept as waiting, asked by them whoever the 
   assert.deepEqual(await opened(dana), [waiting]);
 });
 
+test('#427: a body that says the calendar made the step is taken as the person’s own', async () => {
+  const dana = await asking();
+  const change = { ...makeTimeOffChange('timeOff.ask'), kind: 'cameFromCalendar' };
+  const body = { id: null, seen: 0, off: makeSentTimeOff(), change };
+  const answer = await read(await dana.fetch(fromDana(posted('/api/time-off', body))));
+  const waiting = keptBy({}, 'timeOff.ask');
+  assert.deepEqual([answer, await dana.timeOff.all()], [[200, { timeOff: waiting }], [waiting]]);
+});
+
 test('AC3 AC4: one who may edit time off approves, declines with a reason, and enters it approved', async () => {
   const pats = makeKeptTimeOff({ person: 'pm-1' });
   const dana = await asking(DECIDER, pats, { ...pats, id: FIRST_ID.replace('1', '2') });

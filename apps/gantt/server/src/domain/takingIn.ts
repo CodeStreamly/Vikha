@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What the team's calendar holds, taken into the time off kept in Vikha: an event is taken in once for each person it
- * is of, and what becomes of it later is Vikha's to say (#427).
+ * is of (#427); what a request follows of its event later is `movedEvents.ts`.
  *
  * @remarks
  * The events already there when a calendar is first read are approved, so nobody's load changes that day; one that
@@ -17,6 +17,9 @@ import { roundHalfEven, type GanttPerson, type KeptTimeOff } from '@vikha/domain
 import { MAX_HOURS, MAX_TEXT, termsProblem, type MovedTimeOff } from './keepingTimeOff.ts';
 import { byId, memberByEmail, namesOf, type Team } from './team.ts';
 import { isFor, type TimeOff } from './timeOff.ts';
+
+/** When somebody is away: the days, and the hours of a part of one. */
+type Away = Pick<KeptTimeOff, 'from' | 'to' | 'hours'>;
 
 /** Working days in a week: a day's hours are a fifth of the week's. */
 const WORKING_DAYS = 5;
@@ -55,8 +58,13 @@ function creatorOf(event: TimeOff, { team, people }: Reading): GanttPerson | nul
   return people.find((person) => person.id === id) ?? null;
 }
 
+/** Who a step the calendar made is by: whoever put the event there when they are on the chart, else the person away. */
+export function authorOf(event: TimeOff, person: GanttPerson, reading: Reading): string {
+  return creatorOf(event, reading)?.id ?? person.id;
+}
+
 /** Whose the event is: the people its title names, else whoever put it there. */
-function ownersOf(event: TimeOff, reading: Reading): readonly GanttPerson[] {
+export function ownersOf(event: TimeOff, reading: Reading): readonly GanttPerson[] {
   const members = byId(reading.team);
   const named = reading.people.filter((person) => {
     const member = members.get(person.id);
@@ -74,20 +82,29 @@ export function hoursOf({ hours }: TimeOff, { norm }: GanttPerson): number | nul
   return taken > MAX_HOURS ? null : taken;
 }
 
+/** What the event says of the person's time off: its days, the hours of a part of a day, and its title as the note. */
+export function saidBy(event: TimeOff, person: GanttPerson): Pick<KeptTimeOff, 'from' | 'to' | 'hours' | 'note'> {
+  const note = event.summary.trim().slice(0, MAX_TEXT);
+  return { from: event.first, to: event.last, hours: hoursOf(event, person), note };
+}
+
+/** Whether both are of the same days and the same hours. */
+export function isSameTime(one: Away, other: Away): boolean {
+  return one.from === other.from && one.to === other.to && one.hours === other.hours;
+}
+
 /** The time off that begins with the event: approved by nobody when it was there first, else waiting. */
 function begun(event: TimeOff, person: GanttPerson, reading: Reading): MovedTimeOff {
   const isFirst = reading.before === null;
   const { at } = reading;
-  const note = event.summary.trim().slice(0, MAX_TEXT);
-  const days = { from: event.first, to: event.last, hours: hoursOf(event, person) };
-  const by = creatorOf(event, reading)?.id ?? person.id;
   return {
     off: {
-      ...{ person: person.id, ...days, kind: 'other', note, state: isFirst ? 'approved' : 'asked' },
+      ...{ person: person.id, ...saidBy(event, person), kind: 'other', state: isFirst ? 'approved' : 'asked' },
       ...{ reason: '', asked: at.slice(0, 10), by: null, source: 'calendar' },
     },
     step: {
-      ...{ at, by, action: isFirst ? 'timeOff.add' : 'timeOff.ask', comment: '' },
+      ...{ at, by: authorOf(event, person, reading), action: isFirst ? 'timeOff.add' : 'timeOff.ask', comment: '' },
+      kind: isFirst ? 'wasInCalendar' : 'cameFromCalendar',
       summary: isFirst ? 'Was in the team calendar already' : 'Came from the team calendar',
     },
   };
@@ -96,12 +113,7 @@ function begun(event: TimeOff, person: GanttPerson, reading: Reading): MovedTime
 /** The time off of the same days of the same person, decided on well or waiting; undefined when none is kept. */
 function sameKept({ off }: MovedTimeOff, kept: readonly KeptTimeOff[]): KeptTimeOff | undefined {
   return kept.find(
-    (one) =>
-      one.person === off.person &&
-      (one.state === 'asked' || one.state === 'approved') &&
-      one.from === off.from &&
-      one.to === off.to &&
-      one.hours === off.hours,
+    (one) => one.person === off.person && (one.state === 'asked' || one.state === 'approved') && isSameTime(one, off),
   );
 }
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Reading the team's calendar: what it holds and Vikha does not know yet is taken into the time off kept
- * (`domain/takingIn.ts`).
+ * (`domain/takingIn.ts`), and what still waits follows the events it came from (`domain/movedEvents.ts`).
  *
  * @remarks
  * A calendar that cannot be read costs nothing kept: the plan says so in a note, and the time off stays as it is. A
@@ -10,10 +10,20 @@
  * their events, there from the start, would have to wait for a decision.
  */
 import type { GanttPerson } from '@vikha/domain';
-import { takenIn } from '../domain/takingIn.ts';
+import { ConflictError } from '../domain/conflict.ts';
+import { requestsMoved, type MovedRequest } from '../domain/movedEvents.ts';
+import { takenIn, type Reading } from '../domain/takingIn.ts';
 import type { Team } from '../domain/team.ts';
 import { TIME_OFF_NOTE, type TimeOff } from '../domain/timeOff.ts';
-import type { Clock, ErrorReporter, TakenEventsStore, TaskSource, TimeOffCalendar, TimeOffStore } from './ports.ts';
+import type {
+  CalendarTaken,
+  Clock,
+  ErrorReporter,
+  TakenEventsStore,
+  TaskSource,
+  TimeOffCalendar,
+  TimeOffStore,
+} from './ports.ts';
 
 /** What a calendar is read from and taken into: the calendar of the workspace, what came from it, the time off kept. */
 interface CalendarTakes {
@@ -22,8 +32,12 @@ interface CalendarTakes {
   readonly timeOff: Pick<TimeOffStore, 'all'>;
 }
 
-/** What a workspace's calendar is exchanged with: the same, and where what fails apart from any request is told. */
+/**
+ * What a workspace's calendar is exchanged with: the same, the time off that follows it, and where what fails apart from
+ * any request is told.
+ */
 export interface CalendarSources extends CalendarTakes {
+  readonly timeOff: Pick<TimeOffStore, 'all' | 'move'>;
   readonly reporter: ErrorReporter;
 }
 
@@ -70,14 +84,43 @@ async function isPeopleKnown(tasks: PlanRead['tasks']): Promise<boolean> {
   return (await tasks.pulledAt()) !== '' || (await tasks.pullState()) === null;
 }
 
-/** Take in what was read and is not known yet, for these people of the plan, and keep when it was; nothing read, nothing done. */
+/** Keep what the request became, unless somebody changed it since it was read: the next reading sees what they made of it. */
+async function keepMoved(timeOff: CalendarSources['timeOff'], { id, seen, became }: MovedRequest): Promise<void> {
+  try {
+    await timeOff.move({ id, seen }, () => became);
+  } catch (error: unknown) {
+    if (!(error instanceof ConflictError)) throw error;
+  }
+}
+
+/**
+ * Make the waiting requests follow their events.
+ *
+ * @remarks
+ * A reading older than the last one taken in changes none: what came into the calendar since would look deleted in it.
+ */
+async function follow(
+  timeOff: CalendarSources['timeOff'],
+  { events, last }: { readonly events: readonly TimeOff[]; readonly last: CalendarTaken | null },
+  reading: Reading,
+): Promise<void> {
+  if (last === null || (last.at ?? '') > reading.at) return;
+  for (const request of requestsMoved(events, last.events, reading)) await keepMoved(timeOff, request);
+}
+
+/**
+ * Take in what was read, for these people of the plan, and keep when it was: the requests that wait follow their events
+ * first, so an event put on the days another left is not taken for that one; nothing read, nothing done.
+ */
 export async function takeIn(
-  { calendar, taken, timeOff }: CalendarTakes,
+  { calendar, taken, timeOff }: Omit<CalendarSources, 'reporter'>,
   { events, at }: CalendarRead,
   { team, people, tasks }: PlanRead,
 ): Promise<void> {
   if (events === null) return;
-  const before = (await taken.taken(calendar.key))?.events ?? null;
-  if (before === null && !(await isPeopleKnown(tasks))) return;
-  await taken.take(calendar.key, takenIn(events, { team, people, kept: await timeOff.all(), before, at }), at);
+  const last = await taken.taken(calendar.key);
+  if (last === null && !(await isPeopleKnown(tasks))) return;
+  const reading = { team, people, kept: await timeOff.all(), before: last?.events ?? null, at };
+  await follow(timeOff, { events, last }, reading);
+  await taken.take(calendar.key, takenIn(events, { ...reading, kept: await timeOff.all() }), at);
 }

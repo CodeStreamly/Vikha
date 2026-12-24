@@ -37,7 +37,7 @@ export { filterPlan, isFiltering, type LeftOut, type PlanFilter } from './planFi
 export type * from './settings.ts';
 export type * from './teamCalendar.ts';
 export { Serial } from './serial.ts';
-export { isTaken, TIME_OFF_ACTIONS, TIME_OFF_KINDS, TIME_OFF_STATES } from './timeOff.ts';
+export { isTaken, TIME_OFF_ACTIONS, TIME_OFF_KINDS, TIME_OFF_LINE_KINDS, TIME_OFF_STATES } from './timeOff.ts';
 export type * from './timeOff.ts';
 export { CONSENT_PAGE, isPageKept, isViewNamed } from './signInPages.ts';
 export { compareVersions, isNewer, isRelease, isVersion, newestRelease } from './semver.ts';

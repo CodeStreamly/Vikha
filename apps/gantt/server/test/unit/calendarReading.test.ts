@@ -1,30 +1,30 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Reading the team's calendar into the time off kept (#427): the first reading and the later ones, what waits for the
- * tasks to be pulled, and a calendar that does not answer.
+ * Reading the team's calendar into the time off kept (#427): the first reading and the later ones, the requests that
+ * follow their events, what waits for the tasks to be pulled, and a calendar that does not answer.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { begunBy, readCalendar, takeIn, type CalendarSources } from '../../src/application/calendarReading.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import type { TimeOff } from '../../src/domain/timeOff.ts';
-import { makeCalendar, makeCalendarSources, makeReading } from '../calendars.ts';
+import { makeCalendar, makeCalendarSources, makeReading, MemoryTakenEvents } from '../calendars.ts';
 import { makeTimeOff } from '../factories.ts';
 import { makePlanSources } from '../moneyServices.ts';
 import { CLOCK, MemoryPayments } from '../support.ts';
-import { MemoryTimeOff } from '../timeOff.ts';
+import { makeKeptTimeOff, makeTimeOffChange, MemoryTimeOff } from '../timeOff.ts';
 
 /** Take these events in for Dana and Pat, the tasks pulled then and going well unless said. */
 async function taking(
   from: CalendarSources,
   events: readonly TimeOff[] | null,
-  { pulledAt = '2026-12-03T13:00', hasTracker = true } = {},
+  { pulledAt = '2026-12-03T13:00', hasTracker = true, at = '2026-12-03T14:05' } = {},
 ): Promise<void> {
   const { team, people } = makeReading();
   const state = hasTracker ? { failure: null } : null;
   const pulls = { pulledAt: () => Promise.resolve(pulledAt), pullState: () => Promise.resolve(state) };
-  await takeIn(from, { events, notes: [], at: '2026-12-03T14:05' }, { team, people, tasks: pulls });
+  await takeIn(from, { events, notes: [], at }, { team, people, tasks: pulls });
 }
 
 /** Where each time off kept stands, by its note. */
@@ -123,4 +123,105 @@ test('AC5: how the calendar was last read is told without reading it again, and 
   const down = { syncedAt: null, why: 'down', unwritten: 0 };
   assert.deepEqual([await plans.calendarState(), await plans.calendarState(), reads], [down, down, 1]);
   assert.equal(await new PlanService({ ...sources, calendar: null }).calendarState(), null);
+});
+
+/** Pat's event of 7 to 9 Dec 2026, which came after the calendar was first read. */
+const PATS = makeTimeOff({ id: 'pats', summary: 'Pat away', first: '2026-12-07', last: '2026-12-09' });
+
+/** A calendar read twice, Pat's request taken in from {@link PATS} at the second reading, over this store. */
+async function requested(timeOff = new MemoryTimeOff()): Promise<CalendarSources> {
+  const from = makeCalendarSources(makeCalendar(), timeOff);
+  await taking(from, []);
+  await taking(from, [PATS]);
+  return from;
+}
+
+/** Each time off kept: whose, its first day, where it stands and what each line of its history tells. */
+async function told({ timeOff }: CalendarSources): Promise<string[]> {
+  return (await timeOff.all()).map(({ person, from, state, log }) => {
+    return [person, from, state, ...log.map(({ kind }) => kind ?? 'by a person')].join(' ');
+  });
+}
+
+test('AC2: a waiting request follows its event to its days, and the same reading again changes nothing more', async () => {
+  const from = await requested();
+  const moved = { ...PATS, first: '2026-12-08', summary: 'Pat, later' };
+  await taking(from, [moved]);
+  const [once] = await from.timeOff.all();
+  await taking(from, [moved]);
+  assert.deepEqual([once?.from, once?.note, once?.state], ['2026-12-08', 'Pat, later', 'asked']);
+  assert.deepEqual(await told(from), ['pm-1 2026-12-08 asked cameFromCalendar movedInCalendar']);
+});
+
+test('AC2: a waiting request is withdrawn with its event, once, and stays so when the event is back', async () => {
+  const from = await requested();
+  await taking(from, []);
+  await taking(from, []);
+  await taking(from, [PATS]);
+  assert.deepEqual(await told(from), ['pm-1 2026-12-07 withdrawn cameFromCalendar deletedInCalendar']);
+});
+
+test('AC2: an event given to somebody else withdraws the one request and begins another', async () => {
+  const from = await requested();
+  await taking(from, [{ ...PATS, summary: 'Dana away' }]);
+  assert.deepEqual(await told(from), [
+    'pm-1 2026-12-07 withdrawn cameFromCalendar deletedInCalendar',
+    'dev-1 2026-12-07 asked cameFromCalendar',
+  ]);
+});
+
+test('AC2: an event put on the days another was moved from or deleted on is a request of its own', async () => {
+  const [moved, deleted] = [await requested(), await requested()];
+  const again = { ...PATS, id: 'again' };
+  await taking(moved, [{ ...PATS, first: '2026-12-08' }, again]);
+  await taking(deleted, [again]);
+  assert.deepEqual(
+    [await told(moved), await told(deleted)],
+    [
+      ['pm-1 2026-12-08 asked cameFromCalendar movedInCalendar', 'pm-1 2026-12-07 asked cameFromCalendar'],
+      ['pm-1 2026-12-07 withdrawn cameFromCalendar deletedInCalendar', 'pm-1 2026-12-07 asked cameFromCalendar'],
+    ],
+  );
+});
+
+test('AC2: a request asked for in Vikha does not follow the event of the same days', async () => {
+  const from = await requested(new MemoryTimeOff(makeKeptTimeOff({ person: 'pm-1' })));
+  await taking(from, [{ ...PATS, first: '2026-12-08' }]);
+  await taking(from, []);
+  assert.deepEqual(await told(from), ['pm-1 2026-12-07 asked']);
+});
+
+test('AC2: a calendar not read, or read before the last reading taken in, moves and withdraws nothing', async () => {
+  const from = await requested();
+  await taking(from, null);
+  await taking(from, [], { at: '2026-12-03T14:04' });
+  assert.deepEqual(await told(from), ['pm-1 2026-12-07 asked cameFromCalendar']);
+});
+
+test('AC2: a request follows its event also when the minute of the last reading was not kept', async () => {
+  const timeOff = new MemoryTimeOff(makeKeptTimeOff({ id: 'waits', source: 'calendar' }));
+  const taken = new MemoryTakenEvents(timeOff);
+  taken.read.set('team-calendar', { at: null, events: [{ event: 'gone', person: 'dev-1', off: 'waits' }] });
+  const from = { ...makeCalendarSources(makeCalendar(), timeOff), taken };
+  await taking(from, []);
+  assert.deepEqual(await told(from), ['dev-1 2026-12-07 withdrawn deletedInCalendar']);
+});
+
+test('AC2: a request somebody decides on while the calendar is read stays as they made it', async () => {
+  const from = await requested();
+  const { timeOff } = from;
+  const step = { ...makeTimeOffChange('timeOff.decline', { by: 'pm-1' }), at: '2026-12-03T14:05' };
+  const move: MemoryTimeOff['move'] = async (opened, became) => {
+    await timeOff.move(opened, (held) => ({ off: { ...held, state: 'declined', reason: 'We ship' }, step }));
+    return timeOff.move(opened, became);
+  };
+  await taking({ ...from, timeOff: { all: () => timeOff.all(), move } }, []);
+  assert.deepEqual(await told(from), ['pm-1 2026-12-07 declined cameFromCalendar by a person']);
+});
+
+test('AC2: a request that could not be kept for another reason fails the reading', async () => {
+  const from = await requested();
+  const move = (): Promise<never> => Promise.reject(new Error('the database is away'));
+  const broken = { ...from, timeOff: { all: () => from.timeOff.all(), move } };
+  await assert.rejects(taking(broken, []), /the database is away/u);
 });

@@ -3,7 +3,7 @@
 /**
  * The time off a workspace keeps on a real PostgreSQL (#423): each as it stands now with every step in order, moved
  * only when nobody moved it since it was opened, each workspace reading only its own, a delete of the workspace taking
- * it, and what the database itself refuses.
+ * it, what the team's calendar did in a step, and what the database itself refuses.
  */
 import assert from 'node:assert/strict';
 import type { KeptTimeOff, TimeOffAction } from '@vikha/domain';
@@ -28,6 +28,9 @@ import {
   withMigrated,
   withWorkspace,
 } from './databases.ts';
+
+/** The migration that keeps what the team's calendar did in a step. */
+const LINE_KINDS = '20261223155109_time_off_line_kinds.sql';
 
 /** The migration that keeps time off. */
 const TIME_OFF = '20261223113233_time_off.sql';
@@ -65,6 +68,25 @@ test('AC1 AC6: what is asked for, approved and changed is read back as it stands
     assert.deepEqual([changed, await store.all()], [{ ...now, log }, [changed]]);
     const { from, to, hours, kind, note } = makeKeptTimeOff();
     assert.deepEqual(rows, [{ terms: null }, { terms: null }, { terms: { from, to, hours, kind, note } }]);
+  });
+});
+
+test('#427: what the calendar did in a step is kept and read back, and a step a person made has nothing of it', async () => {
+  await withWorkspace(async (db) => {
+    const store = new DbTimeOff(db, COPY_WORKSPACE);
+    const [came, gone] = [
+      makeAsking({ kind: 'cameFromCalendar' }),
+      makeAsking({ action: 'timeOff.withdraw', kind: 'deletedInCalendar' }),
+    ];
+    const { id, log } = await store.add({ off: makeKeptTimeOff({ source: 'calendar' }), step: came });
+    const off = makeKeptTimeOff({ source: 'calendar', state: 'withdrawn' });
+    const moved = await store.move({ id, seen: 1 }, () => ({ off, step: gone }));
+    const byPerson = await store.add(makeBegun({ from: '2026-12-08' }));
+    assert.deepEqual([log, moved.log, byPerson.log], [[came], [came, gone], [makeAsking()]]);
+    assert.deepEqual(
+      (await store.all()).map((kept) => kept.log),
+      [[came, gone], [makeAsking()]],
+    );
   });
 });
 
@@ -162,10 +184,34 @@ test('one time off and twenty are read in the same number of queries', async () 
   });
 });
 
+/** The columns of the histories now, by name. */
+async function logColumns(db: Kysely<Database>): Promise<string[]> {
+  const { rows } = await sql<{ name: string }>`select column_name::text as name from information_schema.columns
+    where table_schema = 'public' and table_name = 'time_off_log' order by column_name`.execute(db);
+  return rows.map(({ name }) => name);
+}
+
+test('#427: the rollback of what the calendar did drops that column alone and keeps every line', async () => {
+  await withWorkspace(async (db) => {
+    const step = makeAsking({ kind: 'cameFromCalendar', summary: 'Came from the team calendar' });
+    await new DbTimeOff(db, COPY_WORKSPACE).add({ off: makeKeptTimeOff({ source: 'calendar' }), step });
+    for (const file of newerThan(LINE_KINDS)) await rollBack(db, file);
+    const before = await logColumns(db);
+    await rollBack(db, LINE_KINDS);
+    const { rows } = await sql`select summary from time_off_log`.execute(db);
+    const after = await logColumns(db);
+    assert.deepEqual(
+      before.filter((name) => !after.includes(name)),
+      ['kind'],
+    );
+    assert.deepEqual([after.length, rows], [before.length - 1, [{ summary: 'Came from the team calendar' }]]);
+  });
+}, 120_000);
+
 test('the rollback stops while any time off is kept, one taken back too, then drops both tables', async () => {
   await withWorkspace(async (db) => {
-    for (const file of newerThan(TIME_OFF)) await rollBack(db, file);
     await new DbTimeOff(db, COPY_WORKSPACE).add(makeBegun({ state: 'withdrawn' }));
+    for (const file of newerThan(TIME_OFF)) await rollBack(db, file);
     const message = "time_off holds somebody's time off; keep this migration while any exists";
     await assert.rejects(rollBack(db, TIME_OFF), { message });
     await sql`delete from time_off`.execute(db);

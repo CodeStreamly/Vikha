@@ -4,7 +4,7 @@
  * The tables of the time off kept in Vikha: each as it stands now, every step of its history, and what of it was taken
  * in from the team's calendars.
  */
-import type { TimeOffKind, TimeOffState } from '@vikha/domain';
+import type { TimeOffKind, TimeOffLineKind, TimeOffState } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
 
 /** One time off of a person as it stands now. */
@@ -41,6 +41,8 @@ interface TimeOffLogTable {
   comment: string;
   /** The days, the hours, the kind and the note before a change of them, as JSON; null on any other line. */
   terms_before: ColumnType<unknown, string | null, string | null>;
+  /** What the team's calendar did; null on a step a person made and on a line kept before this was. */
+  kind: TimeOffLineKind | null;
   created_at: Generated<string>;
 }
 

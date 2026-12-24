@@ -134,6 +134,14 @@ test('the calendar is read from its address, and told from another by a digest o
   assert.notEqual(calendar.key, other.key);
 });
 
+test('an address that answers something else than a calendar is not read, and an empty calendar is', async () => {
+  const reading = (text: string) =>
+    new IcsCalendar('https://x/a.ics', 'Europe/Kyiv', () => Promise.resolve(answer(text))).events();
+  await assert.rejects(reading('<html><title>Sign in</title></html>'), { message: 'its address answered no calendar' });
+  await assert.rejects(reading(''), { message: 'its address answered no calendar' });
+  assert.deepEqual(await reading('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR'), []);
+});
+
 test('a calendar that refuses names the server, and one that cannot be asked only says so', async () => {
   const reading = (send: Send) => new IcsCalendar('https://x/private-1/a.ics', 'Europe/Kyiv', send).events();
   await assert.rejects(

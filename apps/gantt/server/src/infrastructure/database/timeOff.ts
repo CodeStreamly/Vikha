@@ -1,7 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The time off a workspace keeps, in the database: one row each as it stands now, and one row a step of its history. */
-import { TIME_OFF_ACTIONS, type KeptTimeOff } from '@vikha/domain';
+import {
+  TIME_OFF_ACTIONS,
+  type KeptTimeOff,
+  type LogEntry,
+  type TimeOffAction,
+  type TimeOffLineKind,
+} from '@vikha/domain';
 import { sql, type Insertable, type Selectable } from 'kysely';
 import type { Opened, TimeOffStore } from '../../application/ports.ts';
 import { ConflictError, unchangedSince } from '../../domain/conflict.ts';
@@ -29,17 +35,22 @@ export function timeOffRow({ off }: MovedTimeOff): Omit<Insertable<Database['tim
   return { person, ...days, kind, note, state, reason, asked_on: asked, decided_by: by, source };
 }
 
+/** The line with what the team's calendar did in it, when it was the calendar's. */
+function lineWith(entry: LogEntry<TimeOffAction>, kind: TimeOffLineKind | null): Log[number] {
+  return kind === null ? entry : { ...entry, kind };
+}
+
 /** The histories of the workspace's time off (of the one with this id when it is given), each in order, by its id. */
 async function logs({ db, scope }: In, id: string | null = null): Promise<ReadonlyMap<string, Log>> {
   const rows = await db
     .selectFrom('time_off_log')
-    .select(['time_off_id', 'at', 'by_person', 'action', 'summary', 'comment'])
+    .select(['time_off_id', 'at', 'by_person', 'action', 'summary', 'comment', 'kind'])
     .where('workspace_id', '=', scope)
     .$if(id !== null, (query) => query.where('time_off_id', '=', id))
     .orderBy('time_off_id')
     .orderBy('position')
     .execute();
-  const lineOf = (row: (typeof rows)[number]): Log[number] => entryOf(row, TIME_OFF_ACTIONS);
+  const lineOf = (row: (typeof rows)[number]): Log[number] => lineWith(entryOf(row, TIME_OFF_ACTIONS), row.kind);
   return linesBy(rows, (row) => row.time_off_id, lineOf);
 }
 
@@ -51,8 +62,8 @@ interface Place {
 
 /** The columns of a step at this place of a time off's history. */
 export function stepRow(place: Place, step: TimeOffStep): Omit<Insertable<Database['time_off_log']>, 'workspace_id'> {
-  const { before, ...entry } = step;
-  return { ...entryRow(entry), ...place, terms_before: before === undefined ? null : JSON.stringify(before) };
+  const { before, kind = null, ...entry } = step;
+  return { ...entryRow(entry), ...place, terms_before: before === undefined ? null : JSON.stringify(before), kind };
 }
 
 /** Add the step at this place of the time off's history; returns it as the plan shows it, without what was before. */
@@ -61,8 +72,8 @@ async function writeStep({ db, scope }: In, place: Place, step: TimeOffStep): Pr
     .insertInto('time_off_log')
     .values({ ...stepRow(place, step), workspace_id: scope })
     .execute();
-  const { at, by, action, summary, comment } = step;
-  return { at, by, action, summary, comment };
+  const { at, by, action, summary, comment, kind = null } = step;
+  return lineWith({ at, by, action, summary, comment }, kind);
 }
 
 /** The time off of one workspace. */

@@ -7,7 +7,8 @@
  * Approved time off is shown by one event: the one somebody else put there and it was taken in from, for as long as
  * that says the truth of everyone it was taken in for; else one Vikha writes, which says who is away and never why. An
  * event of Vikha's that was moved, renamed or deleted is written again, and it goes with its time off. An event of
- * somebody else's that is no longer true goes too, unless somebody in it still waits for a decision or was declined.
+ * somebody else's that is no longer true goes too, unless somebody in it still waits for a decision or was declined; a
+ * request the calendar itself took back says nothing of its event, which is of others by then.
  *
  * What ended longer ago than `PAST_DAYS` is left as the calendar has it, and so is the time off of a person no
  * longer on the chart and what another workspace's Vikha wrote.
@@ -59,6 +60,11 @@ function isTrueOf(event: TimeOff, off: KeptTimeOff, following: Following): boole
   return event.first === off.from && event.last === off.to && hoursOf(event, person) === off.hours;
 }
 
+/** Whether the calendar itself took the request back: its event was deleted in it, or is somebody else's since. */
+function isLostThere({ log }: KeptTimeOff): boolean {
+  return log.at(-1)?.kind === 'deletedInCalendar';
+}
+
 /** What somebody else's events do for the time off: which approved ones they show, and which events are to go. */
 interface Others {
   readonly shown: ReadonlySet<string>;
@@ -71,7 +77,9 @@ function othersOf(following: Following): Others {
   const linked = Map.groupBy(following.links, ({ event }) => event);
   const [shown, gone]: [Set<string>, EventChange[]] = [new Set(), []];
   for (const event of following.events) {
-    const offs = (linked.get(event.id) ?? []).flatMap(({ off }) => kept.get(off) ?? []);
+    const offs = (linked.get(event.id) ?? [])
+      .flatMap(({ off }) => kept.get(off) ?? [])
+      .filter((off) => !isLostThere(off));
     const rightly = offs.filter((off) => isTrueOf(event, off, following)).map(({ id }) => id);
     const isLeft =
       rightly.length === offs.length || offs.some(({ state }) => state === 'asked' || state === 'declined');

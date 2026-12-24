@@ -34,6 +34,23 @@ export const TIME_OFF_ACTIONS = [
 /** One of {@link TIME_OFF_ACTIONS}. */
 export type TimeOffAction = (typeof TIME_OFF_ACTIONS)[number];
 
+/** What the team's calendar did in a step nobody made: it held the event first, got it later, moved it or lost it. */
+export const TIME_OFF_LINE_KINDS = [
+  'wasInCalendar',
+  'cameFromCalendar',
+  'movedInCalendar',
+  'deletedInCalendar',
+] as const;
+
+/** One of {@link TIME_OFF_LINE_KINDS}. */
+export type TimeOffLineKind = (typeof TIME_OFF_LINE_KINDS)[number];
+
+/** One line of a time off's history. */
+export interface TimeOffLine extends LogEntry<TimeOffAction> {
+  /** What the team's calendar did; absent on a step a person made and on a line kept before the kinds were. */
+  kind?: TimeOffLineKind;
+}
+
 /** What the page sends with a change of time off. */
 export type TimeOffChange = Change<TimeOffAction>;
 
@@ -59,7 +76,7 @@ export interface KeptTimeOff extends TimeOffTerms {
   by: string | null;
   /** Where it came from when nobody entered it in Vikha: the team's calendar; null for any other. */
   source: 'calendar' | null;
-  log: LogEntry<TimeOffAction>[];
+  log: TimeOffLine[];
 }
 
 /** A day or days away on the plan: what is not kept in Vikha, or not for this reader to know, is left out. */
