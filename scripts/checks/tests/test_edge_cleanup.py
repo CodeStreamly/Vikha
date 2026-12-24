@@ -89,6 +89,16 @@ def test_a_run_that_only_lists_names_every_tag_and_removes_nothing(capsys: pytes
     ]
 
 
+def test_a_run_with_no_build_old_enough_removes_nothing_and_ends_well(capsys: pytest.CaptureFixture[str]) -> None:
+    """AC1: every build is of the last days, as in the first month of the registry."""
+    fake = FakeRegistry(make_shelf({"aaaaaaa": 3, "bbbbbbb": 2, "ccccccc": 1}))
+    assert clean(fake.registry(deletes=True), KEEP, NOW) == 0
+    assert len(fake.shelf.versions) == 24
+    said = capsys.readouterr()
+    assert said.out.splitlines() == ["0 edge builds removed; the newest 2 and every one of the last 30 days stay"]
+    assert said.err == ""
+
+
 def test_a_run_told_to_remove_takes_the_old_builds_tags_and_names_them(capsys: pytest.CaptureFixture[str]) -> None:
     """AC1, AC3."""
     fake = three_builds()

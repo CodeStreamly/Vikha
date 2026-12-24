@@ -141,12 +141,12 @@ def to_read(versions: Iterable[Version], leaving: Collection[Build]) -> list[Ver
 
 
 def removals(
-    versions: Collection[Version], children: Mapping[str, AbstractSet[str]], leaving: Iterable[Build]
+    versions: Collection[Version], children: Mapping[str, AbstractSet[str]], leaving: Collection[Build]
 ) -> list[Removal]:
-    """What goes with each build. The tagged versions go first, so a run cut short leaves no tag over a missing image;
-    then the untagged indexes, then the images."""
+    """What goes with each build; with none leaving, nothing, and no manifest is asked for. The tagged versions go
+    first, so a run cut short leaves no tag over a missing image; then the untagged indexes, then the images."""
     tagged = [version for version in versions if version.tags]
-    if unread := [version.digest for version in tagged if version.digest not in children]:
+    if leaving and (unread := [version.digest for version in tagged if version.digest not in children]):
         raise Refused(f"the manifest of {', '.join(unread)} was not read")
     plan: list[Removal] = []
     for build in leaving:

@@ -119,6 +119,12 @@ def test_a_kept_version_whose_manifest_was_not_read_stops_the_plan() -> None:
         removed(Shelf(shelf.versions, children))
 
 
+def test_with_no_build_to_go_nothing_is_planned_and_no_manifest_is_asked_for() -> None:
+    """AC1: every build is among the newest or of the last days, and such a run reads no manifest."""
+    shelf = make_shelf({"aaaaaaa": 3, "bbbbbbb": 2, "ccccccc": 1})
+    assert removals(shelf.versions, {}, chosen(shelf.versions, KEEP, NOW)) == []
+
+
 def test_the_manifests_read_are_every_tagged_one_and_the_untagged_as_old_as_the_plan() -> None:
     shelf = make_shelf({"aaaaaaa": OLD, "bbbbbbb": 2, "ccccccc": 1})
     read = {v.digest for v in to_read(shelf.versions, chosen(shelf.versions, KEEP, NOW))}
