@@ -49,7 +49,13 @@ export const SECRETS: z.ZodType<WorkspaceSecrets> = z.object({
 /** No tokens at all. */
 export const NO_SECRETS: WorkspaceSecrets = { trackerToken: '', timeOffAddress: '' };
 
-/** Whether none of these tokens is set. */
+/**
+ * Whether none of these tokens is set.
+ *
+ * @remarks
+ * Every token the type holds is counted, one added later too. They are read off a copy because an interface's own
+ * values come back as `any`.
+ */
 export function isNone(secrets: WorkspaceSecrets): boolean {
-  return Object.values(secrets).every((secret) => secret === undefined || secret === '');
+  return Object.values({ ...secrets }).every((secret) => secret === undefined || secret === '');
 }

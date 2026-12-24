@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { z } from 'zod';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { Membership } from '../../src/application/workspacePorts.ts';
 import { CountingSecrets } from '../access.ts';
@@ -65,8 +66,8 @@ test('AC4: a person of the copy who signs in at the address of a workspace they 
   const { status, body } = await browser.ask(`${QUILLBROOK}/api/session`);
   const [line = ''] = browser.set.filter((one) => one.startsWith('vikha_on_'));
   const kept = Buffer.from(line.slice(line.indexOf('=') + 1, line.indexOf(';')), 'base64url').toString();
-  const { entered } = JSON.parse(kept) as { entered: unknown };
+  const { entered } = z.object({ entered: z.unknown() }).parse(JSON.parse(kept));
   const home = await browser.ask(`${HOME}/api/session`);
-  const { reason, email } = body as { reason: unknown; email: unknown };
+  const { reason, email } = z.object({ reason: z.unknown(), email: z.unknown() }).parse(body);
   assert.deepEqual([status, reason, email, entered, home.status], [403, 'not-a-member', makeEmail(), [], 200]);
 });

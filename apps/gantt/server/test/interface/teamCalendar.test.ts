@@ -13,6 +13,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TeamCalendarAsked } from '@vikha/domain';
 import { test } from 'vitest';
+import { z } from 'zod';
 import { openChangingCopy } from '../changingSignIn.ts';
 import { MemoryAccounts } from '../connecting.ts';
 import { makeEmail } from '../factories.ts';
@@ -60,7 +61,7 @@ type Asking = Awaited<ReturnType<typeof connecting>>;
 /** Dana's browser once she began: where it goes, the state it brings back and the cookies it keeps. */
 async function begun({ fetched }: Asking): Promise<{ url: URL; state: string; cookie: string }> {
   const answer = await fetched(PATH, { method: 'POST' });
-  const { url } = (await answer.json()) as { url: string };
+  const { url } = z.object({ url: z.string() }).parse(await answer.json());
   const went = new URL(url);
   const cookie = `vikha_access=access-1; ${cookieHeader(answer.headers.getSetCookie())}`;
   return { url: went, state: went.searchParams.get('state') ?? '', cookie };
@@ -84,9 +85,10 @@ function saveOf(teamCalendar: TeamCalendarAsked | 'off'): string {
   return JSON.stringify({ workspace: change, why: { comment: '', summary: 'Team calendar' } });
 }
 
-/** The team's calendar of an answer. */
-function calendarOf([, body]: readonly [number, unknown]): unknown {
-  return (body as { workspace: { teamCalendar: unknown } }).workspace.teamCalendar;
+/** The team's calendar of an answer; null when none is connected. */
+function calendarOf([, body]: readonly [number, unknown]): Readonly<Record<string, unknown>> | null {
+  const answered = z.object({ workspace: z.object({ teamCalendar: z.looseObject({}).nullable() }) });
+  return answered.parse(body).workspace.teamCalendar;
 }
 
 test('AC1: a person lets an account in, is offered its calendars, and the one they save is connected', async () => {
@@ -107,7 +109,7 @@ test('AC1: a person lets an account in, is offered its calendars, and the one th
   const saved = await copy.send('/api/workspace', 'PUT', saveOf({ account: makeEmail(), id: 'holidays', again: true }));
   const known = { account: makeEmail(), id: 'holidays', calendars, why: null };
   const exchanged = { syncedAt: '', unwritten: 0 };
-  assert.deepEqual([saved[0], { ...(calendarOf(saved) as object), syncedAt: '' }], [200, { ...known, ...exchanged }]);
+  assert.deepEqual([saved[0], { ...calendarOf(saved), syncedAt: '' }], [200, { ...known, ...exchanged }]);
   assert.equal(JSON.stringify(saved).includes('key-1'), false);
   assert.deepEqual(await copy.send(PATH), [404, { error: 'No calendar is being connected; start again' }]);
 });

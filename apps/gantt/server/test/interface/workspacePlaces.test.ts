@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
+import { z } from 'zod';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import {
   ACME,
@@ -83,7 +84,8 @@ test('AC1: a workspace opened at its address is listed by the browser under that
   await browser.ask(`${QUILLBROOK}/api/session`);
   const [first = '', ...more] = browser.set.slice(-1);
   const value = /^vikha_on_[^=]+=([^;]+)/u.exec(first)?.[1] ?? '';
-  const { entered } = JSON.parse(Buffer.from(value, 'base64url').toString()) as { entered: unknown };
+  const kept: unknown = JSON.parse(Buffer.from(value, 'base64url').toString());
+  const { entered } = z.object({ entered: z.unknown() }).parse(kept);
   const before = browser.set.length;
   await browser.ask(`${QUILLBROOK}/api/session`);
   assert.deepEqual(

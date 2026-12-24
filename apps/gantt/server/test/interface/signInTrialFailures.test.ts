@@ -65,8 +65,8 @@ for (const [how, back, came, failure] of FAILURES) {
 
 test('a trial ends on the start when it names a page of another site, or none a sign-in may end on', async () => {
   const { browser } = await openOlas();
-  const ends = [];
-  const kept = [];
+  const ends: (string | null)[] = [];
+  const kept: boolean[] = [];
   for (const page of ['https://evil.example/', '/api/plan', '//evil.example/#/settings']) {
     const { query } = await begun(browser, page);
     kept.push(keptIn(browser).includes('"page"'));

@@ -75,7 +75,7 @@ async function allFour(
 
 test('one who entered by name reads the sign-in, saves a client on trial, drops it, and reads none again', async () => {
   const ask = await asOla(await openChangingCopy());
-  const answers = [];
+  const answers: Read[] = [];
   for (const [[method, path], body] of ROUTES.slice(0, 3)) answers.push(await ask(method, path, body));
   assert.deepEqual(answers, [
     [200, makeView()],

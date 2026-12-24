@@ -90,9 +90,9 @@ test('settings kept in full are left when sent as kept, whatever the order of th
 });
 
 test('settings the environment sets are left when sent as the copy runs on them', () => {
-  const { site, project, email, prioritiesPage, calendar, timezone } = makeFixed();
+  const { site = '', project = '', email = '', prioritiesPage = '', calendar = '', timezone = '' } = makeFixed();
   const tracker = { ...makeWindowLeft().tracker, site, project, email, prioritiesPage };
-  const sent = { ...makeWindowLeft({ automations: [SITE] }), tracker, calendar, timezone } as WorkspaceChange;
+  const sent = { ...makeWindowLeft({ automations: [SITE] }), tracker, calendar, timezone };
   const held = makeKeptWorkspace();
   assert.deepEqual(savedBySite(sent, held, makeFixed()), {
     ...held,

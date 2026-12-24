@@ -178,11 +178,8 @@ test('#427 AC1: a save keeps the calendar let in with the rest of the settings, 
 test('#427: no calendar is connected where the copy’s environment sets one, and one connected before may be let go', () => {
   const teamCalendar = { account: makeEmail(), id: 'team-calendar', again: true };
   const fixed = makeFixed();
-  const touched = [teamCalendar, 'off', null].map((asked) =>
-    touchedFixed(
-      { ...makeWorkspaceChange(), teamCalendar: asked as typeof teamCalendar },
-      { calendar: fixed.calendar ?? '' },
-    ),
+  const touched = [teamCalendar, 'off' as const, null].map((asked) =>
+    touchedFixed({ ...makeWorkspaceChange(), teamCalendar: asked }, { calendar: fixed.calendar ?? '' }),
   );
   assert.deepEqual(touched, [['calendar'], [], []]);
 });

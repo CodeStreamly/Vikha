@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { z } from 'zod';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { KeptSignIn } from '../../src/application/switcher.ts';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
@@ -162,12 +163,15 @@ test('a workspace’s address reads no sign-in, open workspace or older session 
   assert.equal((await browser.ask(`${ACME}/api/session`)).status, 401);
 });
 
+/** What a sign-in kept for an address holds of its session. */
+const KEPT = z.object({ way: z.object({ session: z.object({ access: z.string() }) }) });
+
 /** The access tokens of the sessions the browser was sent for every address, sorted. */
 function sessionsSet(browser: HostBrowser): string[] {
   return browser.set
     .filter((line) => line.startsWith('vikha_on_'))
     .map((line) => Buffer.from(line.slice(line.indexOf('=') + 1, line.indexOf(';')), 'base64url').toString())
-    .map((text) => (JSON.parse(text) as { way: { session: { access: string } } }).way.session.access)
+    .map((text) => KEPT.parse(JSON.parse(text)).way.session.access)
     .toSorted();
 }
 

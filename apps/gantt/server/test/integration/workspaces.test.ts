@@ -99,6 +99,15 @@ test('a workspace with no tokens keeps none', async () => {
   });
 });
 
+test('a calendar key there but not set counts as no token', async () => {
+  await withMigrated(async (db) => {
+    const secrets = makeWorkspaceSecrets({ trackerToken: '', calendarKey: undefined });
+    await keptFirst(new DbWorkspaces(db, new Sealer(makeKey())), makeWorkspaceDraft({ secrets }));
+    const { rows } = await sql<{ secrets: string | null }>`SELECT secrets FROM workspaces`.execute(db);
+    assert.deepEqual(rows, [{ secrets: null }]);
+  });
+});
+
 test('tokens sealed with another key stop the start', async () => {
   await withMigrated(async (db) => {
     await keptFirst(new DbWorkspaces(db, new Sealer(makeKey(1))));

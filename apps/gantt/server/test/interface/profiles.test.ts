@@ -138,7 +138,7 @@ test('AC3: a picture of another type, or over 1 MB, is refused, saying which are
   const large = { ...makePicture(), bytes: Buffer.concat([makePicture().bytes, Buffer.alloc(1024 * 1024)]) };
   const gif = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
   const disguised = `data:image/png;base64,${Buffer.from('<svg onload=x>').toString('base64')}`;
-  const answers = [];
+  const answers: [number, unknown][] = [];
   for (const picture of [gif, disguised, 'https://acme.example/a.png', dataAddress(large)]) {
     answers.push(await sent(client, { person: 'dev-1', picture }));
   }
@@ -157,7 +157,7 @@ test('a body that changes nothing, or says it wrong, is refused', async () => {
     { person: 'dev-1', name: 'Dana', email: makeEmail() },
     { name: 'Dana' },
   ];
-  const statuses = [];
+  const statuses: number[] = [];
   for (const body of bodies) statuses.push((await sent(client, body))[0]);
   assert.deepEqual(statuses, [400, 400, 400, 400, 400]);
 });
