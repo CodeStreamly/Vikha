@@ -18,7 +18,7 @@ import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { exampleCleared } from '../../src/domain/example.ts';
 import { changeMember, memberFor, rosterMembers, type Roster } from '../../src/domain/members.ts';
 import { ownersAccount } from '../../src/domain/ownersAccount.ts';
-import { knownAs } from '../../src/domain/ownerAddresses.ts';
+import { knownAs, placeOf } from '../../src/domain/ownerAddresses.ts';
 import { deletable, roleIn, type Workspace } from '../../src/domain/workspace.ts';
 import { SETTINGS } from '../../src/infrastructure/database/keptWorkspace.ts';
 import { makeKeptWorkspace, makeSeedTeam, openKeptCopy } from '../copying.ts';
@@ -51,6 +51,22 @@ test('the owner’s account is one more address of the owner; every other addres
       [OLA, 'owner'],
       [makeEmail('dana'), 'member'],
     ],
+  );
+});
+
+test('an account beside no owner is its own address; the team places its owner by either address, and nobody it does not list', () => {
+  const { team } = makeOlasRoster();
+  const byAccount = { ...team, members: [makeMember({ id: 'ola', email: ACCOUNT })] };
+  const [zora, olas] = [makeEmail('zora'), { owner: OLA, ownerAccount: ACCOUNT }];
+  assert.deepEqual(
+    [
+      knownAs({ ownerAccount: ACCOUNT }, makeEmail('Ola')),
+      placeOf(team, { owner: zora }, zora),
+      placeOf(team, olas, zora),
+      placeOf(team, olas, ACCOUNT),
+      placeOf(byAccount, olas, OLA),
+    ],
+    [ACCOUNT, null, null, 'pm', 'ola'],
   );
 });
 

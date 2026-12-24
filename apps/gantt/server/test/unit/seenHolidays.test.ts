@@ -6,7 +6,14 @@
  * the countries in use.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type GanttPlan, type PublicHolidays } from '@vikha/domain';
+import {
+  NO_HOLIDAYS,
+  ROLE_TEMPLATES,
+  type Access,
+  type GanttPlan,
+  type PublicHolidays,
+  type WorkspaceHolidays,
+} from '@vikha/domain';
 import { test } from 'vitest';
 import { leftToAct } from '../../src/application/planReading.ts';
 import { withRecords } from '../../src/application/planRecords.ts';
@@ -16,10 +23,10 @@ import { makeEmptyPlan, makePeopleAway, makeViewer } from '../planning.ts';
 import { MemoryPayments } from '../support.ts';
 import { makeWorkspaceHolidays } from '../workspaces.ts';
 
-/** The plan of a workspace in Poland on 3 Dec 2026, Dana on it from Germany. */
-async function planned(): Promise<GanttPlan> {
+/** The plan of a workspace in Poland on 3 Dec 2026, Dana on it from Germany; `said` changes what it says of holidays. */
+async function planned(said: Partial<WorkspaceHolidays> = {}): Promise<GanttPlan> {
   const cards = new MemoryCards(makeKeptCard({ person: 'dana', countries: [makeCountry({ country: 'DE' })] }));
-  const sources = { payments: new MemoryPayments(), cards, holidays: makeWorkspaceHolidays() };
+  const sources = { payments: new MemoryPayments(), cards, holidays: makeWorkspaceHolidays(said) };
   return (await withRecords(makeEmptyPlan(makePeopleAway(['dana'])), sources, (project) => project)).plan;
 }
 
@@ -78,4 +85,15 @@ test('an agent reads the lists only of the countries the workspace and its peopl
   const plan = await planned();
   const { holidays } = leftToAct({ plan, notes: [], problems: [] }).plan;
   assert.deepEqual([Object.keys(holidays?.lists ?? {}), holidays?.own], [['PL', 'DE'], plan.holidays?.own]);
+});
+
+test('a workspace of no country is off, for a client, only on the days it added itself', async () => {
+  const plan = await planned({ country: NO_HOLIDAYS });
+  const { holidays } = planSeen(plan, makeViewer({ ...ROLE_TEMPLATES.client, projects: 'all' }));
+  assert.deepEqual(holidays, { country: NO_HOLIDAYS, lists: {}, off: [], own: makeWorkspaceHolidays().own });
+});
+
+test('a plan with no public holidays reaches an agent with none', () => {
+  const plan = makeEmptyPlan();
+  assert.equal(leftToAct({ plan, notes: [], problems: [] }).plan.holidays, undefined);
 });

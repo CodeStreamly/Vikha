@@ -19,6 +19,7 @@ import {
 import { test } from 'vitest';
 import { withCard } from '../../src/domain/keepingCards.ts';
 import { planSeen } from '../../src/domain/seen.ts';
+import { cardAuthorsOf } from '../../src/domain/seenCards.ts';
 import { makeCardChange, makeCardSent, makeCardStep, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
 import { makeEmptyPlan, makePeopleAway, makeViewer } from '../planning.ts';
 
@@ -84,6 +85,19 @@ test('AC1: one limited to a project is told the names of who changed the card th
   assert.deepEqual(
     [named(makeLooking('none', 'none', ['site']), 'dev-1'), named(makeLooking('view', 'none', ['site']), 'pm-1')],
     [['dev-1', 'pm-1', 'dev-9'], ['pm-1']],
+  );
+});
+
+test('who changed a card is named only where that card is seen; a person with no card names nobody', () => {
+  const { people } = makeCardedPlan();
+  const authors = (access: Access, person: string | null): string[] => cardAuthorsOf(people, { access, person });
+  assert.deepEqual(
+    [
+      authors(makeLooking('view', 'none'), null),
+      authors(makeLooking('none', 'none'), 'dev-1'),
+      authors(makeLooking('none', 'none'), 'pm-1'),
+    ],
+    [['pm-1', 'dev-9'], ['pm-1', 'dev-9'], []],
   );
 });
 
