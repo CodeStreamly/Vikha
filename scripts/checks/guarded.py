@@ -1,36 +1,26 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The files that hold the gates, and how a path a check names is read as the file it reaches.
-
-A path is judged as the file it reaches: made absolute against the working folder, `..` and symlinks resolved, then
-spelled the way the disk spells it (macOS paths are case-insensitive, so `.Claude/Approved-Weakenings.json` is the
-owner's file), and taken relative to the repository. A path inside one of the repository's own worktrees
-(`.claude/worktrees/<name>/...`) is judged as the same path of the repository: a worktree is no way around a guard.
-Patterns match case-insensitively: `*` within one folder, `**` across folders.
+"""The files that hold the gates, and how the folder a command names is read.
 
 - `GUARDS`: the files that hold the gates (the hooks, the checks, the stage runner, git's hooks, the lint configs).
-  Editing one asks the person first (`.claude/settings.json` → `permissions.ask`).
+  The Bash sandbox keeps every command out of them; which of them ask the person before the Edit tool changes one
+  is `.claude/settings.json` → `permissions.ask` (`tests/test_settings.py` pins it against this list).
+- `APPROVALS`: the owner's file, written by hand only (`permissions.deny`).
 
 A leading tilde is read as bash reads it (`expanded`); one it cannot read (`~-`, an unknown user) is never guessed.
 """
 
 from __future__ import annotations
 
-import errno
 import os
 import re
-from dataclasses import dataclass
 from pathlib import Path
 
 from parsing import substitute
 
 APPROVALS = ".claude/approved-weakenings.json"  # the owner's, by hand only (`permissions.deny`)
-WORKTREES = ".claude/worktrees"
-DATA_VOLUME = "/System/Volumes/Data"  # macOS reaches every user folder through this prefix too
 KNOWN = re.compile(r"\$(?:PWD|HOME)\b|\$\{(?:PWD|HOME)(?::?[-=][^}]*)?\}")  # the variables a hook can read itself
 VARIABLE = re.compile(r"[$`]")
-PATH_MAX = os.pathconf("/", "PC_PATH_MAX")  # the longest path the system reads: 1024 bytes on macOS
-NAME_MAX = os.pathconf("/", "PC_NAME_MAX")  # the longest name of one file or folder: 255 bytes
 GUARDS = (
     ".claude/settings.json",
     ".githooks/**",
@@ -56,53 +46,6 @@ GUARDS = (
     ".fallowrc.json",
     ".prettierignore",
 )
-
-
-def same(relative: str, other: str) -> bool:
-    """Do two relative paths name the same file on a case-insensitive disk?"""
-    return relative.casefold() == other.casefold()
-
-
-@dataclass(frozen=True)
-class Unread:
-    """The file system could not answer (a name too long, a NUL byte, a loop of links, no right to read), and why."""
-
-    why: str
-
-
-def entries(folder: Path) -> list[str] | Unread:
-    """The names in a folder (none when it is no folder), or why the file system could not tell."""
-    try:
-        return [entry.name for entry in folder.iterdir()] if folder.is_dir() else []
-    except (OSError, ValueError) as error:
-        return Unread(str(error))
-
-
-def impossible(path: Path) -> bool:
-    """Does a part of the path have a name longer than the file system takes? Then no file is there, and none can be
-    written there, whatever the folders before it are."""
-    return any(len(os.fsencode(part)) > NAME_MAX for part in path.parts)
-
-
-def on_disk(path: Path) -> Path:
-    """`path` spelled as the disk spells it: each part that exists in another case takes the disk's case. A folder
-    the file system cannot read raises `OSError` (its links may lead anywhere: the caller fails closed), unless a
-    name in it is too long to exist at all."""
-    spelled = Path(path.anchor)
-    for part in path.parts[1:]:
-        found = entries(spelled)
-        if isinstance(found, Unread) and not impossible(spelled):
-            raise OSError(errno.ENAMETOOLONG, f"the file system cannot read the folder ({found.why})", str(spelled))
-        names = found if isinstance(found, list) else []
-        exact = part if part in names else next((name for name in names if name.casefold() == part.casefold()), part)
-        spelled /= exact
-    return spelled
-
-
-def firm(path: str) -> str:
-    """The path without macOS's data-volume prefix: `/System/Volumes/Data/Users/x` is `/Users/x` (a firmlink, which
-    `realpath` keeps)."""
-    return path[len(DATA_VOLUME) :] if path.startswith(DATA_VOLUME + "/") else path
 
 
 def expanded(raw: str, cwd: Path) -> str | None:
@@ -136,27 +79,6 @@ def folder_of(where: str | None, cwd: Path) -> Path | None:
     return None if home is None else cwd / home
 
 
-def resolved(raw: str, root: Path, cwd: Path | None = None) -> Path:
-    """The file `raw` reaches: absolute, `..` and symlinks resolved, in the disk's own case; a tilde the hook cannot
-    read stays as it is written."""
-    path = Path(expanded(raw, cwd or root) or raw)
-    absolute = (path if path.is_absolute() else (cwd or root) / path).resolve()
-    if len(os.fsencode(absolute)) >= PATH_MAX and not impossible(absolute):  # `resolve()` follows no link past it
-        raise OSError(errno.ENAMETOOLONG, "a path longer than the system reads: its links may lead anywhere", raw)
-    return on_disk(Path(firm(str(absolute))))
-
-
 def main_copy(root: Path) -> Path:
     """The repository's main copy: a worktree's hook guards the main copy's files as its own."""
     return root.parents[2] if root.parent.name == "worktrees" and root.parent.parent.name == ".claude" else root
-
-
-def relative(raw: str, root: Path, cwd: Path | None = None) -> str | None:
-    """`raw` as a path relative to the repository (a worktree's paths as the repository's), or None outside it."""
-    absolute = resolved(raw, root, cwd)
-    base = main_copy(on_disk(root.resolve()))
-    if not absolute.is_relative_to(base):
-        return None
-    inside = absolute.relative_to(base).as_posix()
-    worktree = re.match(rf"(?:{re.escape(WORKTREES)}/[^/]+(?:/|$))+", inside, re.IGNORECASE)
-    return (inside[worktree.end() :] or ".") if worktree else inside  # a worktree's own folder is the repository's
