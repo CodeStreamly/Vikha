@@ -44,9 +44,20 @@ export interface KeptSignIn {
 }
 
 /** The browser's sign-ins once one entered a workspace: the ones to keep as they now are, and the slots to drop. */
-interface Reentered {
+export interface Reentered {
   readonly kept: readonly KeptSignIn[];
   readonly dropped: readonly string[];
+}
+
+/** Those of these sign-ins that had entered this workspace, moved out of each: one left with no workspace is dropped. */
+export function movedOut(held: readonly KeptSignIn[], { id }: Entered): Reentered {
+  const left = held
+    .filter(({ entered }) => entered.some((one) => one.id === id))
+    .map((signIn) => ({ ...signIn, entered: signIn.entered.filter((one) => one.id !== id) }));
+  return {
+    kept: left.filter(({ entered }) => entered.length > 0),
+    dropped: left.filter(({ entered }) => entered.length === 0).map(({ slot }) => slot),
+  };
 }
 
 /**
@@ -57,15 +68,10 @@ export function enteredWith(held: readonly KeptSignIn[], signIn: KeptSignIn, wor
   const others = held.filter((other) => other.slot !== signIn.slot);
   const own = held.find((other) => other.slot === signIn.slot)?.entered ?? signIn.entered;
   if (workspace === null) return { kept: [{ ...signIn, entered: own }], dropped: [] };
-  const without = (entered: readonly Entered[]): Entered[] => entered.filter((one) => one.id !== workspace.id);
-  const moved = others.filter((other) => other.entered.some((one) => one.id === workspace.id));
-  const left = moved.map((other) => ({ ...other, entered: without(other.entered) }));
+  const { kept, dropped } = movedOut(others, workspace);
   const isIn = own.some((one) => one.id === workspace.id);
   const entered = isIn ? own.map((one) => (one.id === workspace.id ? workspace : one)) : [...own, workspace];
-  return {
-    kept: [{ ...signIn, entered }, ...left.filter((one) => one.entered.length > 0)],
-    dropped: left.filter((one) => one.entered.length === 0).map((one) => one.slot),
-  };
+  return { kept: [{ ...signIn, entered }, ...kept], dropped };
 }
 
 /** A sign-in a browser keeps: who it names now (null: it ran out), how it shows, the workspaces entered with it. */

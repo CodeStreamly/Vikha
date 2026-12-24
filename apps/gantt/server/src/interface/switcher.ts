@@ -155,14 +155,14 @@ async function switched(c: Ctx, at: { doors: Doors; served: ServedWorkspaces }, 
  * The sign-in the request came through with the session the guard renewed, and the lines that keep that session when
  * it was kept before the browser kept several; the guard sends no renewal of its own after.
  */
-function cameThrough(c: Ctx): { readonly by: KeptSignIn | null; readonly lines: string[] } {
+export function cameThrough(c: Ctx): { readonly by: KeptSignIn | null; readonly lines: string[] } {
   const { by: came, renewed } = takenOver(c);
   if (came === null) return { by: null, lines: renewed === null ? [] : renewedLines(null, renewed) };
   return { by: { ...came, way: renewedWay(came.way, renewed) }, lines: [] };
 }
 
-/** The lines that open a workspace the person just came into, through the sign-in the request came through. */
-export function openedThrough(c: Ctx, workspace: Entered): string[] {
+/** The lines that open a workspace the person just made, through the sign-in the request came through. */
+function openedThrough(c: Ctx, workspace: Entered): string[] {
   const { by, lines } = cameThrough(c);
   return [...lines, ...openedLines(by, workspace)];
 }

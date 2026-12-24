@@ -11,9 +11,20 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { makeEmail } from '../factories.ts';
 import { enterAt, HOME, openAt, said, type AnswerAt, type HostBrowser } from '../hostBrowser.ts';
-import { makeSignedIn } from '../signingIn.ts';
+import { makeSession, makeSignedIn } from '../signingIn.ts';
+import { makeEntered } from '../switching.ts';
 import { signInAt } from '../visiting.ts';
-import { heldAs, holding, invited, madeMember, makeOmar, NET, omarsState, waitingCopy } from '../waiting.ts';
+import {
+  heldAs,
+  holding,
+  holdingBefore,
+  invited,
+  madeMember,
+  makeOmar,
+  NET,
+  omarsState,
+  waitingCopy,
+} from '../waiting.ts';
 
 /** Omar's address. */
 const OMAR = makeEmail('omar');
@@ -155,6 +166,18 @@ test('AC3: a session renewed while the invitations are read or accepted is kept'
   assert.deepEqual(statuses, [200, 200]);
 });
 
+test('AC3: another sign-in the workspace is moved out of stays signed in when its session is renewed on the way', async () => {
+  const copy = await waitingCopy({ account: makeSignedIn() });
+  await invited(copy);
+  await invited(copy, 'quill-1', makeEmail());
+  const entered = ['workspace-1', 'quill-1'].map((id) => makeEntered({ id }));
+  holding(copy, NET, [heldAs(copy, makeSignedIn(), { entered }), heldAs(copy, makeOmar(), { entered: [] })]);
+  copy.identities.live.delete('access-person-1');
+  copy.identities.renewals.set('refresh-person-1', makeSession({ access: 'access-7', refresh: 'refresh-7' }));
+  assert.equal((await acceptAt(copy.browser)).status, 200);
+  assert.deepEqual(await waitingNames(copy.browser), ['Quillbrook']);
+});
+
 test('AC3: the workspace opens under the account that accepted, out of any other sign-in that entered it', async () => {
   const copy = await waitingCopy();
   await invited(copy);
@@ -163,4 +186,14 @@ test('AC3: the workspace opens under the account that accepted, out of any other
   await acceptAt(copy.browser);
   const { person } = said(await copy.browser.ask(`${NET}/api/session`));
   assert.deepEqual([person?.name, copy.identities.ended], ['Omar', ['access-person-1']]);
+});
+
+test('AC3: the workspace opens for whoever accepted in the session a browser kept before it kept several', async () => {
+  const copy = await waitingCopy();
+  await invited(copy);
+  holding(copy, NET, [heldAs(copy, makeSignedIn())], 'quill-1');
+  holdingBefore(copy, makeOmar());
+  const { status } = await acceptAt(copy.browser);
+  const { person } = said(await copy.browser.ask(`${NET}/api/session`));
+  assert.deepEqual([status, person?.name, copy.identities.ended], [200, 'Omar', ['access-person-1']]);
 });

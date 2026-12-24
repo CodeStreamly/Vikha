@@ -26,7 +26,7 @@ import type { Carried, SignInService } from '../application/signIn.ts';
 import type { NameMarks, Session, SignedIn } from '../application/signInPorts.ts';
 import { KEPT } from '../common/kept.ts';
 import { isSameMark } from '../common/sameMark.ts';
-import { enteredWith, type KeptSignIn, type SignInWay } from '../application/switcher.ts';
+import { enteredWith, type KeptSignIn, type Reentered, type SignInWay } from '../application/switcher.ts';
 import type { Entered } from '../application/workspacePorts.ts';
 import { keptBy, type Ctx } from './answering.ts';
 import { cookie, cookieOf, sentCookies } from './cookies.ts';
@@ -192,15 +192,24 @@ export function lastPerName(lines: readonly string[]): string[] {
   return lines.filter((line, at) => !lines.slice(at + 1).some((later) => nameSet(later) === nameSet(line)));
 }
 
+/** Those of these sign-ins that keep no workspace once one was entered. */
+export function leftIn(held: readonly KeptSignIn[], { dropped }: Reentered): KeptSignIn[] {
+  return held.filter(({ slot }) => dropped.includes(slot));
+}
+
 /**
- * The Set-Cookie lines once this sign-in entered this workspace (none: entered nothing new) among the browser's
- * sign-ins: each one changed kept, each left with no workspace dropped, and the workspace open.
+ * The Set-Cookie lines once a workspace was entered (none: nothing new was) in a browser of these sign-ins: each one
+ * changed kept, each left with no workspace dropped, and the workspace open.
  */
-export function enteringLines(held: readonly KeptSignIn[], signIn: KeptSignIn, workspace: Entered | null): string[] {
-  const { kept, dropped } = enteredWith(held, signIn, workspace);
+export function reenteredLines(held: readonly KeptSignIn[], after: Reentered, workspace: Entered | null): string[] {
   const open = workspace === null ? [] : [openLine(workspace.id)];
-  const left = held.filter(({ slot }) => dropped.includes(slot));
-  return [...kept.map((one) => signInLine(one, workspace?.id)), ...left.map((one) => droppedLine(one)), ...open];
+  const dropped = leftIn(held, after).map((one) => droppedLine(one));
+  return [...after.kept.map((one) => signInLine(one, workspace?.id)), ...dropped, ...open];
+}
+
+/** The same lines once this sign-in of the browser's entered this workspace (none: entered nothing new). */
+export function enteringLines(held: readonly KeptSignIn[], signIn: KeptSignIn, workspace: Entered | null): string[] {
+  return reenteredLines(held, enteredWith(held, signIn, workspace), workspace);
 }
 
 /** The Set-Cookie lines that leave the sign-in a request came through, when it is one the browser keeps: none else. */

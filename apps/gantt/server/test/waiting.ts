@@ -111,3 +111,10 @@ export function holding({ browser }: WaitingCopy, origin: string, held: readonly
   const opened = open === undefined ? [] : [`vikha_workspace=${open}; Path=/`];
   browser.keep(new URL(origin).hostname, [...held.map((one) => signInLine(one)), ...opened]);
 }
+
+/** The copy's browser holding the session of this live account the way one was kept before a browser kept several. */
+export function holdingBefore({ browser, identities }: WaitingCopy, account: SignedIn): void {
+  const access = `access-${account.id}`;
+  identities.live.set(access, account);
+  browser.keep(new URL(NET).hostname, [`vikha_access=${access}; Path=/`]);
+}

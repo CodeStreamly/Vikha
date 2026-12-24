@@ -21,9 +21,11 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { INVITE_PAGE, InvitationRefused, invitationLink, type InvitationRefusal } from '../domain/invitation.ts';
 import { NotAllowedError } from '../domain/members.ts';
+import { renewedBefore } from './addressedPerson.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { read } from './bodies.ts';
 import { inviteKept, inviteLine, NO_INVITE } from './inviteCookie.ts';
+import { joining } from './leftSignIns.ts';
 import { whereSignedIn } from './members.ts';
 import { ownPage } from './pages.ts';
 import { originOf } from './places.ts';
@@ -31,7 +33,7 @@ import { bodyAnswered } from './refusals.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import type { Services, ServedWorkspaces, Site } from './services.ts';
 import { signedInPerson } from './signIn.ts';
-import { openedThrough, withCookies } from './switcher.ts';
+import { cameThrough, withCookies } from './switcher.ts';
 import { cameInto } from './visits.ts';
 
 /** The largest body taken: 4 KB. */
@@ -116,18 +118,19 @@ function opened(c: Ctx, { invitations }: Services): Promise<Response> {
 }
 
 /**
- * The person signed in let in by the invitation the browser keeps, its workspace opened.
- *
- * @knownIssue behaviour - another sign-in of the browser that had entered the workspace is the one served (#473)
+ * The person signed in let in by the invitation the browser keeps, its workspace opened under the sign-in they came
+ * through, as an accept from the list opens it (`leftSignIns.ts` → `joining`).
  */
-function accepted(c: Ctx, { invitations }: Services, served: ServedWorkspaces): Promise<Response> {
+function accepted(c: Ctx, { invitations, reporter }: Services, served: ServedWorkspaces): Promise<Response> {
   return orRefused(c, async () => {
     const token = keptToken(c);
     if (c.get('signedInBy')?.way.kind === 'name') throw new InvitationRefused('otherAddress');
     const { email } = signedInPerson(c);
     const { workspace } = await invitations.join(token, email);
     await cameInto(served, workspace, email);
-    return withCookies(json(c, 200, { workspace }), [...openedThrough(c, workspace), NO_INVITE]);
+    const { by, lines } = cameThrough(c);
+    const opened = await joining(c, { checked: renewedBefore(c), reporter }, { by, workspace });
+    return withCookies(json(c, 200, { workspace }), [...lines, ...opened, NO_INVITE]);
   });
 }
 

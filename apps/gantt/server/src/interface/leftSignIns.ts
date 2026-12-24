@@ -8,18 +8,35 @@
  */
 import type { MiddlewareHandler } from 'hono';
 import type { ErrorReporter } from '../application/ports.ts';
-import { enteredWith, type KeptSignIn } from '../application/switcher.ts';
+import { enteredWith, movedOut, type KeptSignIn } from '../application/switcher.ts';
 import type { Entered } from '../application/workspacePorts.ts';
 import { requestFields, type Bound, type Ctx } from './answering.ts';
 import { cookieIn, cookieOf, cookiesAfter, sentCookies } from './cookies.ts';
 import { MOST, pastBound } from './signInBound.ts';
 import { droppedLine, nameOf, roomOf, signInLine, signInsIn } from './signInCookies.ts';
-import { chosenSignIn, enteringLines, lastOfEach, nowOf, OPEN, openLine, signInOf } from './signIns.ts';
+import {
+  chosenSignIn,
+  keptSignIns,
+  lastOfEach,
+  leftIn,
+  nowOf,
+  OPEN,
+  openLine,
+  reenteredLines,
+  signInOf,
+} from './signIns.ts';
 
 /** A sign-in just made, and the workspace it entered; null when it entered none. */
 interface Entering {
   readonly signIn: KeptSignIn;
   readonly workspace: Entered | null;
+}
+
+/** A workspace a person joined by an invitation, and the browser's sign-in that proves the address it was for. */
+interface Joined {
+  /** The sign-in, its session as renewed; null: the session kept before the browser kept several. */
+  readonly by: KeptSignIn | null;
+  readonly workspace: Entered;
 }
 
 /**
@@ -59,23 +76,25 @@ async function replacing(
   return before.filter((one) => nameOf(one) !== nameOf(signIn)).map((one) => droppedLine(one));
 }
 
-/** Those of these sign-ins that keep no workspace once this one entered its own. */
-function leftBy(held: readonly KeptSignIn[], { signIn, workspace }: Entering): KeptSignIn[] {
-  const { dropped } = enteredWith(held, signIn, workspace);
-  return held.filter(({ slot }) => dropped.includes(slot));
-}
-
 /**
- * The Set-Cookie lines that open another workspace under this sign-in of the browser's, among these it keeps: the
- * workspace moved out of any other, and the session of one left with none ended.
+ * The Set-Cookie lines that open a workspace under the sign-in its person joined it with, by the invitation's link or
+ * from the list: moved out of any other of the browser's, and the session of one left with none ended.
+ *
+ * @remarks
+ * `checked` are the browser's sign-ins as they were found while the request was answered: a session renewed on the way
+ * is kept or ended as it now is, since the one the request brought opens nothing any more. The session kept before the
+ * browser kept several has no list of workspaces entered: once no sign-in holds the workspace open, it is served under
+ * that session (`signIns.ts`).
  */
-export async function reentering(
+export async function joining(
   c: Ctx,
-  { held, reporter }: { readonly held: readonly KeptSignIn[]; readonly reporter: ErrorReporter },
-  entered: Entering,
+  { checked, reporter }: { readonly checked: readonly KeptSignIn[]; readonly reporter: ErrorReporter },
+  { by, workspace }: Joined,
 ): Promise<readonly string[]> {
-  await endSessions(c, reporter, leftBy(held, entered));
-  return enteringLines(held, entered.signIn, entered.workspace);
+  const held = keptSignIns(c).map((kept) => checked.find(({ slot }) => slot === kept.slot) ?? kept);
+  const after = by === null ? movedOut(held, workspace) : enteredWith(held, by, workspace);
+  await endSessions(c, reporter, leftIn(held, after));
+  return reenteredLines(held, after, workspace);
 }
 
 /** The Set-Cookie lines that keep this sign-in among the browser's own, the sessions it takes the place of ended. */
@@ -85,8 +104,9 @@ export async function entering(
   { signIn, workspace }: Entering,
 ): Promise<readonly string[]> {
   const held = lastOfEach(c, sentSignIns(c));
-  const left = leftBy(held, { signIn, workspace });
-  return [...(await replacing(c, reporter, { signIn, left })), ...enteringLines(held, signIn, workspace)];
+  const after = enteredWith(held, signIn, workspace);
+  const replaced = await replacing(c, reporter, { signIn, left: leftIn(held, after) });
+  return [...replaced, ...reenteredLines(held, after, workspace)];
 }
 
 /**

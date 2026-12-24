@@ -17,7 +17,7 @@ import type { KeptSignIn } from '../application/switcher.ts';
 import type { Addressed } from '../application/workspacePorts.ts';
 import type { Ctx } from './answering.ts';
 import type { ServedWorkspaces } from './services.ts';
-import { signInLine } from './signInCookies.ts';
+import { signInLine, signInsIn } from './signInCookies.ts';
 import { cookieOf } from './cookies.ts';
 import { keptSignIns, OPEN, personBy, renewedLines, renewedWay, type Doors } from './signIns.ts';
 
@@ -64,6 +64,12 @@ export async function personAt(
   );
   c.set('chosen', { by: found.by, asked: at.id, isIn: found.isIn });
   return found;
+}
+
+/** The sign-ins whose sessions were renewed while the one in the workspace was looked for, as they now are. */
+export function renewedBefore(c: Ctx): KeptSignIn[] {
+  const passed = c.get('passed');
+  return passed === undefined ? [] : passed.flatMap((line) => signInsIn(line));
 }
 
 /** The lines the session's answer sets: the session renewed on the way kept, and the workspace listed as entered. */
