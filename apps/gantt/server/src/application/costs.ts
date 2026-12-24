@@ -6,6 +6,11 @@
  * @remarks
  * A save puts the procurement into the last plan too, so the next page load shows it without pulling the tasks again.
  * A deleted procurement is kept, so the «Undo» that follows a delete brings it back (`domain/restoring.ts`).
+ *
+ * A fee stands on the project it is filed under and on that of every payment it is paid for: it is changed, deleted and
+ * restored only by a person who sees them all.
+ *
+ * @security every save of a procurement - only by a person who sees every project it stands on, as kept and as sent
  */
 import type { Access, CostAction, CostChange, GanttCost, GanttPlan, LogEntry } from '@vikha/domain';
 import { ConflictError } from '../domain/conflict.ts';
@@ -16,12 +21,6 @@ import { costAmong, isProjectReached, OutOfReachError } from '../domain/seen.ts'
 import { costKept, costShown } from '../domain/stored.ts';
 import { NotFoundError, type Books } from './money.ts';
 import type { CostsStore } from './ports.ts';
-
-/** The fee naming also the payments it is held with that are not among those seen; anything else as it is. */
-function withPayments(cost: GanttCost, held: readonly string[] | undefined, seen: ReadonlySet<string>): GanttCost {
-  if (cost.payments === undefined || held === undefined) return cost;
-  return { ...cost, payments: [...cost.payments, ...held.filter((id) => !seen.has(id))] };
-}
 
 /** Recording procurements and referral fees. */
 export class CostsService {
@@ -35,20 +34,20 @@ export class CostsService {
   }
 
   /**
-   * Add, change or delete one procurement; returns it as kept, with its log and the payments its person sees.
+   * Add, change, delete or restore one procurement; returns it as kept, with its log as its person may read it.
    *
    * @remarks
    * For a delete, the one removed, its log ending with the delete. The log sent with the procurement is the one the
-   * window was opened with: its length is the version the save is made on. The payments a fee names that its person
-   * does not see stay on it.
+   * window was opened with: its length is the version the save is made on.
    *
    * @throws NotFoundError, RefusedError, ConflictError (its message goes to the window), or OutOfReachError when the
-   * procurement, as sent or as kept, is of a project out of those its person sees.
+   * procurement, as sent or as kept, is of a project out of those its person sees, or is kept with a payment they do
+   * not see; nothing is written then.
    */
   async save(cost: GanttCost, change: CostChange, projects: Access['projects']): Promise<GanttCost> {
     const { plan } = await this.#books.plans.last();
-    await this.#reached(cost, projects);
     const payments = await this.#paymentsSeen(plan, projects);
+    await this.#reached(cost, projects, payments);
     if (change.action === 'cost.restore') return costAmong(await this.#restore(cost, change), projects, payments);
     const known = {
       people: new Set(plan.people.map((p) => p.id)),
@@ -57,13 +56,13 @@ export class CostsService {
     };
     const kept = checked(cost, change, known);
     const { id } = kept;
-    const held = id === null ? null : ((await this.#store.get(id)) ?? (await this.#gone(id)));
+    if (id !== null && (await this.#store.get(id)) === null) await this.#gone(id);
     const entry = logged(change, this.#books.clock.minute());
     const seen = cost.log.length;
     const saved =
       change.action === 'cost.delete' && id !== null
         ? { ...kept, log: await this.#store.remove({ id, seen }, entry) }
-        : await this.#keep(withPayments(kept, held?.payments, payments), entry, seen);
+        : await this.#keep(kept, entry, seen);
     await this.#books.plans.reloadPayments();
     return costAmong(saved, projects, payments);
   }
@@ -103,14 +102,15 @@ export class CostsService {
   }
 
   /**
-   * The procurement checked against the projects its person sees, as sent and as kept (deleted or not).
+   * The procurement, as sent and as kept (deleted or not), checked against the projects and payments its person sees.
    *
-   * @throws OutOfReachError when either is of a project out of them.
+   * @throws OutOfReachError when either is of a project out of them, or the one kept names a payment out of them.
    */
-  async #reached(cost: GanttCost, projects: Access['projects']): Promise<void> {
+  async #reached(cost: GanttCost, projects: Access['projects'], payments: ReadonlySet<string>): Promise<void> {
     const kept = cost.id === null ? null : ((await this.#store.get(cost.id)) ?? (await this.#store.deleted(cost.id)));
     const touched = kept === null ? [cost.project] : [cost.project, this.#books.plans.projectNow(kept.project)];
-    if (!touched.every((project) => isProjectReached(projects, project))) throw new OutOfReachError();
+    const isFiledInReach = touched.every((project) => isProjectReached(projects, project));
+    if (!isFiledInReach || kept?.payments?.some((id) => !payments.has(id)) === true) throw new OutOfReachError();
   }
 
   /**

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A procurement is recorded only in a project its person may see, from the page and from an AI client alike; one of
- * no project only by a person who sees every project.
+ * no project only by a person who sees every project, and one that stands on several is changed only by a person who
+ * sees them all.
  *
  * @remarks
  * Dana signs in and allows the Acme Agent (`test/grantPeople.ts`, access token `secret-2`), kept with the money edit
@@ -21,8 +22,8 @@ import { makeFee, sourcedTasks } from '../support.ts';
 /** The fixtures' project Dana is kept away from. */
 const WEBSITE = 'acmewebsite';
 
-/** The refusal of a procurement out of the person's projects. */
-const OUT_OF_REACH = "This procurement's project is not one its person may see";
+/** The refusal of a procurement out of the person's projects, alone or among others. */
+const OUT_OF_REACH = 'Only a person who sees every project this procurement stands on may save it';
 
 /** Dana's client, Dana kept with the money edit right on another project only. */
 function elsewhere(): Promise<DanasClient> {
@@ -44,10 +45,15 @@ function makeOther(task: SourcedTask): SourcedTask {
   return { ...task, item: { ...task.item, key: 'SH-1', parent: null } };
 }
 
-/** The page's save of a procurement in this project, as Dana. */
-async function savedByDana(client: DanasClient, project: string | null): Promise<[number, unknown]> {
-  const change = { action: 'cost.add', by: 'dev-1', comment: 'Payments 2026', summary: 'Added 300 USD' };
-  return read(await client.fetch(fromDana(posted('/api/costs', { cost: makeFee({ project }), change }))));
+/** The page's save of this procurement, as Dana. */
+async function costSaved(client: DanasClient, cost: object, action = 'cost.add'): Promise<[number, unknown]> {
+  const change = { action, by: 'dev-1', comment: 'Payments 2026', summary: 'Added 300 USD' };
+  return read(await client.fetch(fromDana(posted('/api/costs', { cost, change }))));
+}
+
+/** The page's save of a new procurement in this project, as Dana. */
+function savedByDana(client: DanasClient, project: string | null): Promise<[number, unknown]> {
+  return costSaved(client, makeFee({ project }));
 }
 
 test('a person limited to other projects records no procurement in a project they do not see, nor of no project', async () => {
@@ -103,6 +109,17 @@ test('a fee names only payments its person sees: another one is refused as if it
     422,
     { error: 'no client payment PL-3 in our database' },
   ]);
+});
+
+test('a fee kept for a payment a person does not see is not theirs to change, and is kept as it was', async () => {
+  const client = await danasClient('propose', { dana: { role: 'finance' } });
+  const added = await costSaved(client, makeFee({ project: WEBSITE, payments: ['PL-1', 'PL-3'] }));
+  const { cost } = z.object({ cost: z.looseObject({}) }).parse(added[1]);
+  await client.setDana({ role: 'finance', access: { areas: { money: 'edit' }, projects: [WEBSITE] } });
+  const refused = await costSaved(client, { ...cost, amount: 900, payments: ['PL-1'] }, 'cost.edit');
+  await client.setDana({ role: 'finance' });
+  const again = await costSaved(client, cost, 'cost.edit');
+  assert.deepEqual([added[0], refused, again[0]], [200, [403, { error: OUT_OF_REACH }], 200]);
 });
 
 test('AC4: an AI client that names a project nobody has is refused, never booked on the whole company', async () => {
