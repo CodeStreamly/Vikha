@@ -145,6 +145,7 @@ class Task:
     labels: tuple[str, ...]
     created: str
     said: tuple[Said, ...]
+    is_bug: bool = False
 
 
 def command(call: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -236,6 +237,7 @@ def tasks(found: list[Node], status: dict[int, str]) -> list[Task]:
             labels=tuple(sorted(label["name"] for label in node["labels"]["nodes"])),
             created=node["createdAt"][:10],
             said=said(node),
+            is_bug=node["issueType"] is not None and node["issueType"]["name"] == "Bug",
         )
         for node in found
         if node["number"] in kept

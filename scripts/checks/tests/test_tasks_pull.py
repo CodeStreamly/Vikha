@@ -208,7 +208,7 @@ def test_a_second_pull_of_the_same_board_writes_nothing(tmp_path: Path, capsys: 
     tasks_pull.pull(root, run=board)
     capsys.readouterr()
     assert tasks_pull.pull(root, run=board) == 0
-    assert capsys.readouterr().out == (
+    assert capsys.readouterr().out.startswith(
         "tasks pull: 1 tasks (0 Design, 1 Backlog, 0 In Progress, 0 Blocked, 0 Paused, 0 Done); 0 files written, 0 removed\n"
         "tasks pull: nothing new since the last pull\n"
     )

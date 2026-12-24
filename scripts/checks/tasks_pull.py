@@ -10,7 +10,8 @@ this script runs outside the sandbox by its exact command. It downloads the whol
 issues): GraphQL answers have no ETag, and GitHub's reference does not say that a project's `updatedAt` moves when a
 card does, so nothing cheaper can tell that the board did not change. A file is written only when its text changed.
 A failed request leaves the copy as it was and says why. A pull ends by naming what came since the last one: the
-cards the design made ready and the issues with a new comment (`pull_news.py`).
+cards the design made ready and the issues with a new comment (`pull_news.py`), then the open tasks that are not in
+the shape of their kind or lack a label, a milestone or an epic (`task_shape.py`).
 
     .venv/bin/python scripts/checks/tasks_pull.py             pull the board
     .venv/bin/python scripts/checks/tasks_pull.py start <n>   move issue <n>'s card to In Progress, then pull
@@ -32,6 +33,7 @@ import board_closed
 import board_move
 import pull_news
 import released
+import task_shape
 import tasks_board
 from parsing import Unparsed
 from repo import ROOT
@@ -154,7 +156,7 @@ def pull(root: Path = ROOT, run: Runner | None = None) -> int:
     written, removed = write(root, tasks)
     counts = ", ".join(f"{sum(t.folder == name for t in tasks)} {name}" for name in FOLDERS)
     print(f"tasks pull: {len(tasks)} tasks ({counts}); {written} files written, {removed} removed")
-    for line in told(root, tasks):
+    for line in [*told(root, tasks), *task_shape.named(tasks, task_shape.forms())]:
         print(f"tasks pull: {line}")
     return 0
 
