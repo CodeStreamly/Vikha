@@ -99,7 +99,7 @@ async function switchedOn(c: Ctx, served: ServedWorkspaces, { found, trial, acco
 /** What the browser brought back from the provider. */
 function answerIn(c: Ctx): TrialAnswer {
   const [code, error] = [c.req.query('code'), c.req.query('error')];
-  return { state: c.req.query('state') ?? '', code, error, description: c.req.query('error_description') };
+  return { state: c.req.query('state'), code, error, description: c.req.query('error_description') };
 }
 
 /** The trial finished by this person, where they may; a pass written into the history. */

@@ -108,9 +108,11 @@ async function signedInto(c: Ctx, served: ServedWorkspaces, coming: Coming): Pro
   const workspace = id === undefined ? null : await served.switcher.memberIn(id, person.email);
   const way = { kind: 'account', session, email: person.email } as const;
   const signIn: KeptSignIn = { slot: slotFor('account', person.id), at: nowOf(c), way, entered: [] };
-  const entered = workspace === null ? null : { id: workspace.id, name: workspace.name };
+  const { entered, isInNone } =
+    workspace === null
+      ? { entered: null, isInNone: (await served.switcher.memberships(person.email)).length === 0 }
+      : { entered: { id: workspace.id, name: workspace.name }, isInNone: false };
   const arrival = { email: person.email, signIn, workspace: entered, isAtStart: page === START };
-  const isInNone = entered === null && (await served.switcher.memberships(person.email)).length === 0;
   const cookies = [...(await arriving(c, { served, reporter }, arrival)), ...dropped];
   return sentTo(c, isInNone ? homeStart(c) : page, cookies);
 }

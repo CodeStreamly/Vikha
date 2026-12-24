@@ -25,5 +25,6 @@ export function knownAs({ owner, ownerAccount }: OwnerAddresses, email: string):
 export function placeOf(team: Team, of: OwnerAddresses, email: string): string | null {
   const known = knownAs(of, email);
   const isOwner = known === of.owner;
-  return memberByEmail(team, known) ?? (isOwner ? memberByEmail(team, of.ownerAccount ?? '') : null);
+  const account = isOwner ? of.ownerAccount : undefined;
+  return memberByEmail(team, known) ?? (account === undefined ? null : memberByEmail(team, account));
 }

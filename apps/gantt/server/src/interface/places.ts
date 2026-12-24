@@ -94,7 +94,7 @@ function placed(hosts: CopyHosts): MiddlewareHandler<Bound> {
 
 /** Whether a browser asks for a page here, not for a part of one. */
 function isPageAsked(c: Ctx): boolean {
-  return c.req.method === 'GET' && (c.req.header('Accept') ?? '').includes('text/html');
+  return c.req.method === 'GET' && c.req.header('Accept')?.includes('text/html') === true;
 }
 
 /** The same page at the address its workspace has now, when it was asked for at one it left; null when it was not. */

@@ -57,7 +57,7 @@ export const AUTOMATIONS = z.array(AUTOMATION).max(100);
 export const COUNTRIES = ['UA', 'PL', 'DE', 'GB', 'US', 'none'] as const;
 
 /** A day of public holidays: before 2100, since Easter is counted up to 2099. */
-const HOLIDAY = z.iso.date().refine((date) => date < '2100', 'a day before 2100');
+const HOLIDAY = z.iso.date().refine((date) => date < '2100-01-01', 'a day before 2100');
 
 /** The workspace's country, the listed days it works on and the days off it adds, a few hundred of each at most. */
 export const HOLIDAYS = z

@@ -157,16 +157,22 @@ function accountOf(found: Found | null): string | null {
   return found?.name === null ? found.person.email : null;
 }
 
+/** The person signed in with an account, as this workspace knows them, their account's photo kept for their teammates. */
+async function accountIn(
+  { workspace, profiles, signIn }: Services,
+  person: SignedIn,
+): Promise<Awaited<ReturnType<SignInService['viewer']>> | undefined> {
+  await photoOfEntered({ copy: workspace, profiles }, person);
+  return signIn?.viewer(person);
+}
+
 /**
  * The person as the page is told, in the workspace the request is served from: their role and their own rights there;
  * the photo of the account they came with is their teammates' to see from now on.
  */
 async function viewerIn(found: Found, served: ServedWorkspaces): Promise<unknown> {
   const services = await served.forPerson(found.person.email, found.asked);
-  if (found.name === null)
-    await photoOfEntered({ copy: services.workspace, profiles: services.profiles }, found.person);
-  const { entry, signIn } = services;
-  const person = await (found.name === null ? signIn?.viewer(found.person) : entry.viewer(found.name));
+  const person = await (found.name === null ? accountIn(services, found.person) : services.entry.viewer(found.name));
   return person ? toldOf(services, person) : null;
 }
 

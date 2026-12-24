@@ -42,7 +42,7 @@ interface BegunTrial {
 
 /** What the browser brought back from the provider: its state, and the code or why there is none. */
 export interface TrialAnswer {
-  readonly state: string;
+  readonly state: string | undefined;
   readonly code?: string | undefined;
   readonly error?: string | undefined;
   readonly description?: string | undefined;
@@ -122,7 +122,7 @@ export class SignInTrial {
   }
 
   /** The client on trial while it is the one begun with, and the state is this trial's and not too old; null else. */
-  async #answered({ attempt, proof }: BegunTrial, state: string): Promise<KeptTrial | null> {
+  async #answered({ attempt, proof }: BegunTrial, state: string | undefined): Promise<KeptTrial | null> {
     const trial = await this.#parts.trials.kept();
     const isToIt = state === proof.state && this.belongsAt(state) !== null;
     return isToIt && trial?.attempt === attempt ? trial : null;
@@ -130,11 +130,11 @@ export class SignInTrial {
 
   /** Who came back from the provider, or how the trial failed there; null when the answer is not proven to be to it. */
   async #backFrom(trial: KeptTrial, came: TrialAnswer, proof: SignInProof): Promise<CameBack | TrialFailure | null> {
-    const { state, code, error, description } = came;
+    const { code, error, description } = came;
     if (error === CANCELLED) return { kind: 'cancelled', reason: '' };
     if (error !== undefined || code === undefined) return failed(description ?? error);
     try {
-      return await this.#parts.providerOf(trial).came({ code, state }, proof);
+      return await this.#parts.providerOf(trial).came({ code, state: proof.state }, proof);
     } catch (thrown: unknown) {
       this.#parts.reporter.report(thrown, { source: 'sign-in trial' });
       return thrown instanceof UnprovenAnswerError ? null : failed();

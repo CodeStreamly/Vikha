@@ -35,8 +35,7 @@ export async function toldOfOwner(
   first: Pick<Services, 'workspace'>,
   email: string,
 ): Promise<{ readonly copyOwner?: false }> {
-  if (isLocalCopy(c)) return {};
-  return (await isOwnerOfCopy(c, first, { email, isAllowedHere: false })) ? {} : { copyOwner: false };
+  return (await isOwnerOfCopy(c, first, { email, isAllowedHere: true })) ? {} : { copyOwner: false };
 }
 
 /**

@@ -53,7 +53,7 @@ interface Setting {
 /** The person the request comes from, when they are the copy's owner; null otherwise. */
 async function ownerAsking(c: Ctx, first: Services): Promise<SignedIn | null> {
   const person = c.get('signedIn') ?? null;
-  const isAllowedHere = person !== null && c.get('role') === 'owner';
+  const isAllowedHere = c.get('role') === 'owner';
   return (await isOwnerOfCopy(c, first, { email: person?.email ?? null, isAllowedHere })) ? person : null;
 }
 
