@@ -1,24 +1,29 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The content guard: `any` and swallowed errors are refused as they are written into our TypeScript and Python."""
+"""The content check: `any`, an ignore comment and a swallowed error are found in our TypeScript and Python."""
 
 from __future__ import annotations
 
-import io
-import json
 from pathlib import Path
 
 import content_guard as guard
 import pytest
-from hookcalls import call, edit, reason_of, write
-from parsing import Json
 
 TS = "apps/gantt/web/src/application/probe.ts"
 PY = "apps/gantt/gantt/application/probe.py"
+RULES = "(.claude/rules/types/, .claude/rules/errors.md)"
+
+
+def constructs(tmp_path: Path, relative: str, code: str) -> list[str]:
+    """Each construct the stage reports for `code` held in a file the repository names `relative`."""
+    file = tmp_path / "probe"
+    file.write_text(code, encoding="utf-8")
+    found = guard.file_findings(file, relative)
+    return [line.split(": ", 1)[1].removesuffix(f" is not allowed {RULES}") for line in found]
 
 
 @pytest.mark.parametrize(
-    ("path", "code", "what"),
+    "case",
     [
         (TS, "export const x: any = 1;", "the type `any`"),
         (TS, "const y = value as any;", "the type `any`"),
@@ -41,9 +46,9 @@ PY = "apps/gantt/gantt/application/probe.py"
         ("packages/common/src/x.py", "def f() -> Any: ...\n", "`Any`"),
     ],
 )
-def test_new_text_with_a_banned_construct_is_refused(path: str, code: str, what: str) -> None:
-    reason = reason_of(guard.decide(write(path, code)))
-    assert reason.startswith(f"{path}: this writes {what}")
+def test_a_banned_construct_is_found(tmp_path: Path, case: tuple[str, str, str]) -> None:
+    path, code, what = case
+    assert constructs(tmp_path, path, code) == [what]
 
 
 @pytest.mark.parametrize(
@@ -64,36 +69,9 @@ def test_new_text_with_a_banned_construct_is_refused(path: str, code: str, what:
         ("/elsewhere/apps/x.ts", "const x: any = 1;"),
     ],
 )
-def test_clean_text_and_files_out_of_scope_pass(case: tuple[str, str]) -> None:
+def test_clean_text_and_files_out_of_scope_pass(tmp_path: Path, case: tuple[str, str]) -> None:
     path, code = case
-    assert guard.decide(write(path, code)) is None
-
-
-def test_an_edit_may_keep_or_remove_what_was_there() -> None:
-    old = "const a: any = 1;"
-    assert guard.decide(edit(TS, old, "const a: any = 2;")) is None
-    assert guard.decide(edit(TS, old, "const a: unknown = 2;")) is None
-    assert reason_of(guard.decide(edit(TS, old, "const a: any = 2;\nconst b: any = 3;")))
-
-
-def test_a_multi_edit_counts_every_edit() -> None:
-    edits: Json = [{"old_string": "a", "new_string": "b"}, {"old_string": "c", "new_string": "x: any"}]
-    assert reason_of(guard.decide(call("MultiEdit", file_path=TS, edits=edits)))
-
-
-def test_other_tools_and_broken_calls_pass(tmp_path: Path) -> None:
-    assert guard.decide(call("Bash", command="echo any")) is None
-    assert guard.decide({"tool_name": "Write", "tool_input": "x"}) is None
-    assert guard.decide(write(str(tmp_path / "x.ts"), "const a: any = 1;"), tmp_path) is None
-
-
-def test_the_hook_prints_the_deny(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(write(TS, "let a: any;"))))
-    assert guard.main(["content_guard.py", "hook"]) == 0
-    assert '"permissionDecision": "deny"' in capsys.readouterr().out
-    monkeypatch.setattr("sys.stdin", io.StringIO("not json"))
-    assert guard.main(["content_guard.py", "hook"]) == 0
-    assert "could not read this call" in capsys.readouterr().out
+    assert constructs(tmp_path, path, code) == []
 
 
 def test_the_stage_finds_every_construct_already_in_a_file(

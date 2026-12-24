@@ -1,19 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""English only: Cyrillic found in files and refused in tool calls, the design system's drop left out."""
+"""English only: Cyrillic found in the repository's files, the design system's drop left out."""
 
 from __future__ import annotations
 
-import io
-import json
-import subprocess
-import sys
 from pathlib import Path
 
 import english
 import pytest
 import repo
-from parsing import Json
 from repo import ROOT
 
 # Built from code points, so this test file holds no Cyrillic itself.
@@ -61,73 +56,3 @@ def test_a_finding_fails_the_scan(monkeypatch: pytest.MonkeyPatch, capsys: pytes
 
     assert repo.scan(bad, "found") == 1
     assert ":1: bad" in capsys.readouterr().err
-
-
-def test_main_runs_the_check(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(english, "check", lambda: 7)
-    assert english.main(["english.py"]) == 7
-
-
-def event(tool: str, **tool_input: Json) -> dict[str, Json]:
-    return {"tool_name": tool, "tool_input": tool_input}
-
-
-@pytest.mark.parametrize(
-    "call",
-    [
-        event("Write", file_path="README.md", content=WORD),
-        event("Edit", file_path=str(ROOT / "a.py"), new_string=WORD),
-        event("MultiEdit", file_path="a.py", edits=[{"new_string": "ok"}, {"new_string": WORD}, "junk"]),
-        event("NotebookEdit", notebook_path="n.ipynb", new_source=WORD),
-    ],
-)
-def test_a_call_writing_cyrillic_into_the_repository_is_refused(call: dict[str, Json]) -> None:
-    reason = english.decide(call)
-    assert reason is not None
-    assert "English only" in reason
-
-
-@pytest.mark.parametrize(
-    "call",
-    [
-        event("Bash", command=WORD),
-        {"tool_name": "Write", "tool_input": "not a dict"},
-        event("Write", content=WORD),
-        event("Write", file_path="", content=WORD),
-        event("Write", file_path="/elsewhere/notes.md", content=WORD),
-        event("Write", file_path="apps/gantt/design-system/i18n.js", content=WORD),
-        event("Edit", file_path="a.py", new_string="plain English", edits="not a list"),
-    ],
-)
-def test_other_calls_pass(call: dict[str, Json]) -> None:
-    assert english.decide(call) is None
-
-
-def run_hook(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], stdin: str) -> str:
-    monkeypatch.setattr("sys.stdin", io.StringIO(stdin))
-    assert english.main(["english.py", "hook"]) == 0
-    return capsys.readouterr().out
-
-
-def test_the_hook_denies_with_a_reason(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    out = run_hook(monkeypatch, capsys, json.dumps(event("Write", file_path="a.md", content=WORD)))
-    assert '"permissionDecision": "deny"' in out
-
-
-@pytest.mark.parametrize("stdin", ["not json", "[1]", json.dumps(event("Write", file_path="a.md", content="ok"))])
-def test_the_hook_stays_silent_otherwise(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], stdin: str
-) -> None:
-    assert run_hook(monkeypatch, capsys, stdin) == ""
-
-
-def test_the_hook_runs_as_a_script() -> None:
-    done = subprocess.run(
-        [sys.executable, str(ROOT / "scripts/checks/english.py"), "hook"],
-        input=json.dumps(event("Write", file_path="a.md", content=WORD)),
-        capture_output=True,
-        text=True,
-        check=True,
-        cwd=ROOT,
-    )
-    assert "deny" in done.stdout

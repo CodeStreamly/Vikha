@@ -11,78 +11,10 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
-from pathlib import Path
 
-from english import target, written_text
-from guarded import APPROVALS, resolved
 from parsing import Json, deny, parse_json, stdin_text
-from repo import ROOT
 
-__all__ = ["APPROVALS", "WRITES", "FileCall", "denying", "file_call", "main_of", "run"]
-
-WRITES = frozenset({"Write", "Edit", "MultiEdit"})
 UNREADABLE = "the hook could not read this call as a JSON object, so it does not let it through: run it again"
-
-
-@dataclass(frozen=True)
-class FileCall:
-    """A Write, Edit or MultiEdit on a file of the repository: the whole file before and after, and the parts."""
-
-    tool: str
-    relative: str
-    before: str
-    after: str
-    removed: str
-    added: str
-
-
-def edits_of(tool: str, tool_input: dict[str, Json]) -> list[dict[str, Json]]:
-    """The edits a call makes: a MultiEdit's list, or an Edit as one; a Write has none."""
-    edits = tool_input.get("edits") if tool == "MultiEdit" else [tool_input] if tool == "Edit" else []
-    return [e for e in edits if isinstance(e, dict)] if isinstance(edits, list) else []
-
-
-def after(tool: str, tool_input: dict[str, Json], before: str) -> str:
-    """The file's text once the call has run: Write's content, or the edits applied to `before`."""
-    if tool == "Write":
-        content = tool_input.get("content")
-        return content if isinstance(content, str) else before
-    text = before
-    for edit in edits_of(tool, tool_input):
-        old, new = edit.get("old_string"), edit.get("new_string")
-        if isinstance(old, str) and isinstance(new, str) and old:
-            text = text.replace(old, new) if edit.get("replace_all") else text.replace(old, new, 1)
-    return text
-
-
-def replaced_text(tool: str, tool_input: dict[str, Json], before: str) -> str:
-    """What the call takes out: an Edit's old strings, or the whole file a Write replaces."""
-    if tool == "Write":
-        return before
-    parts = [edit.get("old_string") for edit in edits_of(tool, tool_input)]
-    return "\n".join(p for p in parts if isinstance(p, str))
-
-
-def file_call(event: dict[str, Json], root: Path = ROOT) -> FileCall | None:
-    """The call as a FileCall, or None when it is no write to a file of this repository."""
-    tool, tool_input = event.get("tool_name"), event.get("tool_input")
-    if tool not in WRITES or not isinstance(tool_input, dict):
-        return None
-    relative, raw = target(tool_input, root), tool_input.get("file_path")
-    if relative is None or not isinstance(raw, str):
-        return None
-    path = resolved(raw, root)
-    before = path.read_text(encoding="utf-8") if path.is_file() else ""
-    name = str(tool)
-    return FileCall(
-        tool=name,
-        relative=relative,
-        before=before,
-        after=after(name, tool_input, before),
-        removed=replaced_text(name, tool_input, before),
-        added=written_text(tool_input),
-    )
 
 
 def run(stdin: str, answer: Callable[[dict[str, Json]], str | None]) -> int:

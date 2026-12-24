@@ -13,28 +13,18 @@ Comments and string literals are blanked first (a word in prose or in a test's s
 two directives, which live in comments. The stage reads every file git tracks or would track and fails on each
 construct, old code included; ESLint, mypy, type-coverage and `scripts/checks/swallowed.py` hold the same in depth.
 
-`hook` is the same check for one tool call, as a Claude Code PreToolUse hook on Write, Edit and MultiEdit: it counts
-each construct in the text the call takes out and in the text it puts in, and refuses the call when one grows.
-`.claude/settings.json` does not wire it: hooks are few (`.claude/rules/agents/hooks.md`), and the stage holds this.
-
     uv run python scripts/checks/content_guard.py              the stage: the whole repository
     uv run python scripts/checks/content_guard.py PATH ...     only these files
-    python scripts/checks/content_guard.py hook
 """
 
 from __future__ import annotations
 
 import re
 import sys
-from collections import Counter
 from pathlib import Path
 
-from calls import APPROVALS, FileCall, file_call, main_of
-from guarded import same
-from parsing import Json, deny, substitute
+from parsing import substitute
 from repo import ROOT, report, scan, text_of
-
-LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
 SCOPES = ("apps/", "packages/", "plugins/", "scripts/")
 EXCLUDED = frozenset({"vendor", "design-system", "node_modules"})
@@ -73,16 +63,10 @@ PY_RULES: tuple[tuple[str, re.Pattern[str], bool], ...] = (
         False,
     ),
 )
-WHY = {
-    "typescript": "Type it (`unknown`, then narrow) and hand an error on: throw it, report it, or return it in a "
-    "failure (.claude/rules/types/, .claude/rules/errors.md).",
-    "python": "Type it (`object`, then validate at the boundary) and hand an error on: raise it, report it, or "
-    "return it in a failure (.claude/rules/types/, .claude/rules/errors.md).",
-}
 
 
 def language(relative: str) -> str | None:
-    """`typescript` or `python` for a file this hook guards, else None."""
+    """`typescript` or `python` for a file this check reads, else None."""
     parts = relative.split("/")
     if not relative.startswith(SCOPES) or EXCLUDED & set(parts) or relative.endswith((".d.ts", ".d.mts")):
         return None
@@ -113,29 +97,6 @@ def found_lines(text: str, lang: str) -> list[tuple[int, str]]:
     )
 
 
-def grown(call: FileCall, lang: str) -> list[str]:
-    """Each construct the call writes more of than it takes out."""
-    added = Counter(what for _, what in found_lines(call.added, lang))
-    removed = Counter(what for _, what in found_lines(call.removed, lang))
-    return [what for what in added if added[what] > removed[what]]
-
-
-def decide(event: dict[str, Json], root: Path = ROOT) -> str | None:
-    """The deny answer for a call that writes `any` or a swallowed error into our code, else None."""
-    call = file_call(event, root)
-    if call is not None and same(call.relative, APPROVALS):
-        return deny(
-            f"{APPROVALS} is the owner's: only he writes it, by hand (`permissions.deny` in .claude/settings.json)."
-        )
-    lang = language(call.relative) if call is not None else None
-    if call is None or lang is None:
-        return None
-    found = grown(call, lang)
-    if not found:
-        return None
-    return deny(f"{call.relative}: this writes {', '.join(found)}. {WHY[lang]}")
-
-
 def file_findings(path: Path, relative: str) -> list[str]:
     """Every construct in one file of the repository, as `path:line: what`."""
     lang = language(relative)
@@ -146,13 +107,8 @@ def file_findings(path: Path, relative: str) -> list[str]:
     return [f"{relative}:{line}: {what} is not allowed ({rules})" for line, what in found_lines(text, lang)]
 
 
-hook = main_of(decide, __doc__)
-
-
 def main(argv: list[str]) -> int:
-    """`hook` answers a tool call; otherwise the stage scans the given files, or the whole repository."""
-    if argv[1:] == ["hook"]:
-        return hook(argv)
+    """The stage scans the given files, or the whole repository when none is given."""
     if argv[1:]:
         found = [line for arg in argv[1:] for line in file_findings(Path(arg).resolve(), arg)]
         return report(found, f"{len(argv) - 1} files, {len(found)} found")

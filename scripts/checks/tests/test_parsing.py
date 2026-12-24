@@ -6,12 +6,10 @@ from __future__ import annotations
 
 import io
 import re
-from pathlib import Path
 
-import calls
 import parsing
 import pytest
-from parsing import Json, Unparsed
+from parsing import Unparsed
 
 
 @pytest.mark.parametrize(
@@ -27,14 +25,6 @@ def test_shell_words_and_utf8() -> None:
     assert parsing.shell_words("echo 'open") == Unparsed("not shell words: No closing quotation")
     assert parsing.decode(b"ok") == "ok"
     assert parsing.decode(b"\xff") == Unparsed("not UTF-8: invalid start byte")
-
-
-def test_a_multi_edit_with_junk_and_a_notebook_are_read_safely(tmp_path: Path) -> None:
-    junk: dict[str, Json] = {"tool_name": "MultiEdit", "tool_input": {"file_path": "a.py", "edits": "x"}}
-    found = calls.file_call(junk, tmp_path)
-    assert found is not None
-    assert (found.removed, found.added) == ("", "")
-    assert calls.file_call({"tool_name": "Write", "tool_input": {"content": "x"}}, tmp_path) is None
 
 
 def test_toml_and_typed_groups() -> None:
