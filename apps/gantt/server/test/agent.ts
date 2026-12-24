@@ -21,7 +21,7 @@ export const KEY = 'k3y';
 /** Who calls a server of tools made without the route: the holder of the key of the copy's first workspace, its owner. */
 export function makeCaller(over: Partial<Caller> = {}): Caller {
   const [entry, ownsCopy] = [new URL('http://127.0.0.1/mcp'), () => Promise.resolve(true)];
-  return { mayPropose: true, isOwner: true, isInFirst: true, ownsCopy, entry, ...OWNERS, ...over };
+  return { mayPropose: true, isOwner: true, canReachCopy: true, ownsCopy, entry, ...OWNERS, ...over };
 }
 
 /** A JSON-RPC answer with a result. */

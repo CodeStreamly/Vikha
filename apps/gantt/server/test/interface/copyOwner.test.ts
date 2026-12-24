@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Who updates a copy over HTTP: on a server its owner alone, the owner of its first workspace, starts an update, asks
- * for new releases and changes the channel; on its own machine whoever may edit the first workspace's settings does.
+ * for new releases and changes the channel; on its own machine whoever may edit the settings of the workspace they are
+ * in does, whichever it is.
  *
  * @remarks
- * The copy is the one Acme and Lumen Works share (`test/sharedCopy.ts`): Nadia owns Acme, its first workspace.
+ * The copy is the one Acme and Lumen Works share (`test/sharedCopy.ts`): Nadia owns Acme, its first workspace, Lee owns
+ * Lumen Works and Ola is in neither.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -92,36 +94,42 @@ test('on a server the updates are read by the first workspace’s administrator 
   assert.deepEqual(answers[2], [403, { error: 'You are not in this workspace' }]);
 });
 
-test('on its own machine whoever may edit the first workspace’s settings starts, asks and changes the channel', async () => {
-  const [administered, owned] = [await sharedCopy(MACHINE), await sharedCopy(MACHINE)];
-  const answers = [await updating(administered, 'omar'), await updating(owned, 'nadia')];
-  assert.deepEqual(
-    answers.map((three) => three.map(([status]) => status)),
-    [
-      [202, 200, 200],
-      [202, 200, 200],
-    ],
-  );
-  assert.deepEqual(
-    [changed(administered), changed(owned)],
-    [
-      [['1.5.0'], 1, 'edge'],
-      [['1.5.0'], 1, 'edge'],
-    ],
-  );
-});
+for (const [who, name] of [
+  ['the owner of the first workspace', 'nadia'],
+  ['its administrator', 'omar'],
+  ['the owner of another workspace', 'lee'],
+] as const) {
+  test(`on its own machine ${who} starts the copy’s update, asks for releases and changes the channel`, async () => {
+    const copy = await sharedCopy(MACHINE);
+    const answers = await updating(copy, name);
+    assert.deepEqual(
+      [answers.map(([status]) => status), changed(copy)],
+      [
+        [202, 200, 200],
+        [['1.5.0'], 1, 'edge'],
+      ],
+    );
+  });
+}
 
-test('on its own machine one who may not edit the first workspace’s settings, or is not in it, is told so', async () => {
-  const copy = await sharedCopy(MACHINE);
-  const [member, beside] = [await updating(copy, 'dana'), await updating(copy, 'lee')];
-  assert.deepEqual(
-    [member, beside, changed(copy)],
-    [
-      Array.from({ length: 3 }, () => [403, { error: 'You may not edit the settings of this workspace' }]),
-      Array.from({ length: 3 }, () => [403, { error: 'You are not in this workspace' }]),
-      [[], 0, null],
-    ],
-  );
+for (const [who, name, why] of [
+  ['one who may not edit the settings of the workspace they are in', 'dana', 'You may not edit the settings of this'],
+  ['one who is in no workspace of the copy', 'ola', 'You are not in this'],
+] as const) {
+  test(`on its own machine ${who} is told so, and nothing changes`, async () => {
+    const copy = await sharedCopy(MACHINE);
+    const refused = Array.from({ length: 3 }, () => [403, { error: `${why} workspace` }]);
+    assert.deepEqual([await updating(copy, name), changed(copy)], [refused, [[], 0, null]]);
+  });
+}
+
+test('on its own machine the copy’s updates are read from any workspace of the copy, by those in it alone', async () => {
+  const { send } = await sharedCopy(MACHINE);
+  const read = (who: Parameters<typeof send>[0]) => send(who, ['GET', '/api/updates']);
+  const [nadias, danas, lees, olas] = [await read('nadia'), await read('dana'), await read('lee'), await read('ola')];
+  assert.equal(nadias[0], 200);
+  assert.deepEqual([danas, lees], [nadias, nadias]);
+  assert.deepEqual(olas, [403, { error: 'You are not in this workspace' }]);
 });
 
 test('on its own machine, where nobody signs in, a request that names nobody asks for new releases', async () => {

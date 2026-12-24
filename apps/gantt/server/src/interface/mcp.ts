@@ -40,6 +40,7 @@ import { keyPrincipal, openedBy, principalIn, tokenPrincipal, type OpenedWorkspa
 import { agentServer } from './agentTools.ts';
 import type { Bound, Ctx } from './answering.ts';
 import { isOwnerOfCopy } from './copyOwner.ts';
+import { isLocalCopy } from './hosts.ts';
 import { resourceOf } from './oauth.ts';
 import { isOfAnother } from './places.ts';
 import type { ServedWorkspaces, Services } from './services.ts';
@@ -122,15 +123,19 @@ async function caller(c: Ctx, served: ServedWorkspaces): Promise<[AuthInfo, Open
   }
 }
 
-/** Whether these services are of the copy's first workspace, the one the copy's updates are run from. */
-function isOfFirst(served: ServedWorkspaces, { services }: OpenedWorkspace): boolean {
+/**
+ * Whether what the whole copy shares, its updates, is reached from this workspace: on the copy's own machine from any,
+ * on a server from its first alone, as over HTTP (`requestWorkspace.ts`).
+ */
+function isCopyReachedFrom(c: Ctx, served: ServedWorkspaces, { services }: OpenedWorkspace): boolean {
+  if (isLocalCopy(c)) return true;
   return services.workspace.held()?.id === served.first().workspace.held()?.id;
 }
 
 /**
- * Who calls: their rights, whether they hold the workspace's own key (which only its owner can issue), whether they
- * work in the copy's first workspace, whether their person is the copy's owner, the entry they reached, and the access
- * and person they act with.
+ * Who calls: their rights, whether they hold the workspace's own key (which only its owner can issue), whether what the
+ * whole copy shares is reached from their workspace, whether their person is the copy's owner, the entry they reached,
+ * and the access and person they act with.
  *
  * @remarks
  * A key carries no person, so on a server its holder is never the copy's owner.
@@ -141,7 +146,7 @@ function callerOf(c: Ctx, served: ServedWorkspaces, [authInfo, opened]: [AuthInf
   return {
     mayPropose: authInfo.scopes.includes('propose'),
     isOwner: authInfo.clientId === KEY_CLIENT,
-    isInFirst: isOfFirst(served, opened),
+    canReachCopy: isCopyReachedFrom(c, served, opened),
     ownsCopy: () => isOwnerOfCopy(c, served.first(), asking),
     entry: resourceOf(c),
     ...reach,

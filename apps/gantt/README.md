@@ -459,8 +459,9 @@ The window lists the workspaces the person belongs to, the one open on the page 
 the one they allow it in and in no other: its grant and tokens are kept there, so its tools and events answer from that
 workspace whichever is open on the page, and deleting it ends them (`agentReach.ts`, `agentWorkspaces.ts`). A client
 that should work in two workspaces is allowed twice. An agent key is likewise its own workspace's. The copy's updates
-(`read_updates`, `start_update`) are for an agent of the copy's first workspace only, and on a copy on a server
-`start_update` is for a client its owner allowed there: a key names no person, so it starts none.
+(`read_updates`, `start_update`) are for an agent of any workspace on a copy on its own machine; on a copy on a server
+they are for one of its first workspace only, and `start_update` is for a client the copy's owner allowed there: a key
+names no person, so it starts none.
 Settings → Connections shows the address and the connected clients (`web/src/application/connections.ts`), each by the
 name it registered with (at most 200 characters, never checked, so none is shown as a known client) and who allowed it;
 the page opens without waiting for them. A refused change says why under its row. Anyone
@@ -563,8 +564,9 @@ included, gets 403 with a sentence that names the action, «Only the owner of th
 changed. The night updates follow the switch in the first workspace's settings, so there it is the copy's owner's as
 well: a save by anyone else that turns it (`PUT /api/settings`) gets 403 and keeps nothing, and one that leaves it as it
 is is saved. Who may read `GET /api/updates` does not depend on it. On
-a copy on its own machine whoever may edit the first workspace's settings does all of this. The commands of whoever runs
-the server ask nobody.
+a copy on its own machine every workspace manages the copy: whoever is in one, whichever it is, reads the updates there,
+and whoever may edit its settings starts an update, asks for new releases and changes the channel of the one copy; so
+does an AI client that works in it (`read_updates`, `start_update`). The commands of whoever runs the server ask nobody.
 
 A workspace with no tracker connected opens on its last plan; an empty one says so and leads to Workspace settings →
 Sources (`web/src/presentation/tracker.ts`). The update channel is chosen in Settings on a copy that has the updater.

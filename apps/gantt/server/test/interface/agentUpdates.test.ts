@@ -1,12 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * An update of a copy on a server started through an agent: only for the copy's owner, asked for at each call as the
- * store names them, so for a client they allowed in the copy's first workspace, and never with a key, which names nobody.
+ * An update of the copy started through an agent: on a server only for the copy's owner, on its own machine from any
+ * workspace of the copy, for whoever may edit its settings.
  *
  * @remarks
+ * On a server the owner is asked for at each call as the store names them, so it is for a client they allowed in the
+ * copy's first workspace, and never with a key, which names nobody.
+ *
  * Dana allows the Acme Agent (`test/grantPeople.ts`); its access token is `secret-2`, the workspace's key `k3y`. The
- * client asks its person in a form, and hears yes. A copy on its own machine: `agentAsks.test.ts`.
+ * client asks its person in a form, and hears yes. The copy of two workspaces is `test/sharedCopy.ts`, each with a key.
  */
 import assert from 'node:assert/strict';
 import { createMcpHandler } from '@modelcontextprotocol/server';
@@ -18,7 +21,7 @@ import { askingClient, called } from '../asking.ts';
 import { makeEmail } from '../factories.ts';
 import { danasClient, type DanasClient } from '../grantPeople.ts';
 import { folder, KeptReports, services } from '../serving.ts';
-import { makeAcme, SERVER } from '../sharedCopy.ts';
+import { MACHINE, makeAcme, SERVER, sharedCopy } from '../sharedCopy.ts';
 import { buttonOf, FakeReleases, FakeUpdater, RUNNING } from '../updating.ts';
 
 /** What the agent of anybody but the copy's owner reads. */
@@ -80,16 +83,54 @@ test('on a server the workspace’s key starts no update', async () => {
   assert.deepEqual([await asked(client.fetch), updater.started], [[REFUSED, true, 0], []]);
 });
 
-test('a client that works in another workspace starts none, though its person is the copy’s owner', async () => {
+/** What an agent of another workspace reads on a server when it asks for the copy's updates. */
+const ELSEWHERE =
+  "The copy's updates belong to its first workspace: this client works in another one of the copy's workspaces";
+
+/** What the holder of this fetch reads when it asks for the copy's updates: its text, and whether it is an error. */
+async function readUpdates(fetch: Fetch): Promise<[string, boolean]> {
+  return called(await askingClient(fetch, null, { action: 'decline' }), 'read_updates');
+}
+
+test('on a server an agent of another workspace neither reads the copy’s updates nor starts one', async () => {
+  const { agentOf, updater } = await sharedCopy(SERVER);
+  const answers = [await readUpdates(agentOf('lumen')), await asked(agentOf('lumen'))];
+  assert.deepEqual(
+    [answers, updater.started],
+    [
+      [
+        [ELSEWHERE, true],
+        [ELSEWHERE, true, 0],
+      ],
+      [],
+    ],
+  );
+});
+
+test('on a server a client of another workspace starts none, though its person is the copy’s owner', async () => {
   const updater = new FakeUpdater();
   const updates = new UpdateService(RUNNING, new FakeReleases(), buttonOf(updater));
   const served = { ...(await services(folder(), new KeptReports())), updates };
-  const caller = makeCaller({ isOwner: false, isInFirst: false });
+  const caller = makeCaller({ isOwner: false, canReachCopy: false });
   const handler = createMcpHandler(() => agentServer(served, caller, []));
   const answer = await asked((request) => handler.fetch(request));
-  const elsewhere =
-    "The copy's updates belong to its first workspace: this client works in another one of the copy's workspaces";
-  assert.deepEqual([answer, updater.started], [[elsewhere, true, 0], []]);
+  assert.deepEqual([answer, updater.started], [[ELSEWHERE, true, 0], []]);
+});
+
+test('on its own machine an agent of any workspace reads the copy’s updates and starts the copy’s one', async () => {
+  const { agentOf, updater } = await sharedCopy(MACHINE);
+  const [acmes, lumens] = [await readUpdates(agentOf('acme')), await readUpdates(agentOf('lumen'))];
+  const [, isError, times] = await asked(agentOf('lumen'));
+  assert.deepEqual([lumens, lumens[1]], [acmes, false]);
+  assert.deepEqual([isError, times, updater.started], [false, 1, ['1.5.0']]);
+});
+
+test('on its own machine the client of one who may not edit the settings starts none and asks nothing', async () => {
+  const updater = new FakeUpdater();
+  const updates = new UpdateService(RUNNING, new FakeReleases(), buttonOf(updater));
+  const client = await danasClient('propose', { swapped: { updates } });
+  const refused = 'The person who allowed this client may not edit the settings of this workspace';
+  assert.deepEqual([await asked(asDanas(client)), updater.started], [[refused, true, 0], []]);
 });
 
 test('a copy that cannot say who owns it starts nothing, tells the agent no detail and reports it', async () => {

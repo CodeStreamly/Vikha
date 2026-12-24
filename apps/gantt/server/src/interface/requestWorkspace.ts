@@ -7,10 +7,10 @@
  *
  * @remarks
  * Runs after the session guard and before the rights guard, which then finds the person in that workspace. A request
- * nobody signed in for (the page's files, the session's own route), a request to what acts on the whole copy (its
- * updates) and every request of a copy without sign-in that names nobody are served from the copy's first workspace.
- * An agent's call is served from the workspace its credential is of (`mcp.ts`), whatever is found here. A person who does not belong to the workspace asked for is served their own, never that
- * one.
+ * nobody signed in for (the page's files, the session's own route), on a server a request to what acts on the whole copy
+ * (its updates), and every request of a copy without sign-in that names nobody are served from the copy's first
+ * workspace. An agent's call is served from the workspace its credential is of (`mcp.ts`), whatever is found here. A
+ * person who does not belong to the workspace asked for is served their own, never that one.
  *
  * At a workspace's own address (`places.ts`) nothing else is served: a person who is not in it is refused there.
  *
@@ -22,16 +22,23 @@ import { WorkspaceSwitcher } from '../application/switcher.ts';
 import type { Addressed, ListedWorkspace, Membership, SwitcherWorkspaces } from '../application/workspacePorts.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { keptBy, type Bound, type Ctx } from './answering.ts';
+import { isLocalCopy } from './hosts.ts';
 import { isOfAnother, notMember } from './places.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 
+/** What acts on the whole copy, never on one workspace: its updates. */
+const COPY_WIDE = /^\/api\/updates(\/|$)/;
+
 /**
- * What acts on the whole copy, never on one workspace: its updates.
+ * Whether the request is judged in the copy's first workspace, whoever it comes from.
  *
  * @remarks
- * A person reaches what is here, and is given rights over it, as a member of the copy's first workspace.
+ * On a server a person reaches what the whole copy shares as a member of its first workspace. On the copy's own machine
+ * every workspace manages the copy, so there they reach it with their rights in the one they are in.
  */
-const COPY_WIDE = /^\/api\/updates(\/|$)/;
+function isOfFirst(c: Ctx): boolean {
+  return COPY_WIDE.test(c.req.path) && !isLocalCopy(c);
+}
 
 /**
  * Whether the person asks at the address of a workspace they are not in, or of another than these services hold (null:
@@ -46,7 +53,7 @@ function isRefusedAt(c: Ctx, services: Services | null): boolean {
 function servedFrom(served: ServedWorkspaces): MiddlewareHandler<Bound> {
   return async (c, next) => {
     const person = c.get('signedIn');
-    const isOwn = person !== undefined && !COPY_WIDE.test(c.req.path);
+    const isOwn = person !== undefined && !isOfFirst(c);
     const services = isOwn ? await served.forPerson(person.email, c.get('asked') ?? null) : served.first();
     if (person !== undefined && isRefusedAt(c, isOwn ? services : null)) return notMember(c);
     c.set('services', services);

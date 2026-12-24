@@ -71,13 +71,15 @@ export interface Hints {
 }
 
 /**
- * Who calls: whether they may record changes, whether they hold the workspace's own key (its owner's), whether they
- * work in the copy's first workspace, the copy's MCP entry as they reached it, which the copy's own links are built from, and the access and person they act with.
+ * Who calls: whether they may record changes, whether they hold the workspace's own key (its owner's), whether what the
+ * whole copy shares is reached from the workspace they work in, the copy's MCP entry as they reached it, which the copy's
+ * own links are built from, and the access and person they act with.
  */
 export interface Caller extends Reach {
   readonly mayPropose: boolean;
   readonly isOwner: boolean;
-  readonly isInFirst: boolean;
+  /** On the copy's own machine from any workspace, on a server from the copy's first alone. */
+  readonly canReachCopy: boolean;
   /** Whether the person they act for is the copy's owner, asked of the store when a tool changes what the copy shares. */
   readonly ownsCopy: () => Promise<boolean>;
   readonly entry: URL;
@@ -89,7 +91,7 @@ export type Registering = (server: McpServer, services: Services, caller: Caller
 /** What a caller other than the owner is told when it calls a tool only the owner may. */
 const OWNERS_ONLY = "Only the copy's owner may do this: connect with the copy's agent key";
 
-/** What a caller of another workspace is told when it calls a tool of the copy's updates. */
+/** What a caller of another workspace is told on a server when it calls a tool of the copy's updates. */
 const FIRSTS_ONLY =
   "The copy's updates belong to its first workspace: this client works in another one of the copy's workspaces";
 
@@ -113,7 +115,7 @@ interface Allowed {
   readonly hints: Pick<Hints, 'readOnlyHint'>;
   /** Only for the copy's owner: whoever holds the copy's own agent key. */
   readonly isOwnersOnly?: boolean;
-  /** Only from the copy's first workspace: it acts on the whole copy, as the page's updates do. */
+  /** Only from where the whole copy is reached: it acts on all of it, as the page's updates do. */
   readonly isCopyWide?: boolean;
   /** The area and level it takes; none for a tool anyone in the workspace may run. */
   readonly need?: Need;
@@ -135,6 +137,6 @@ function beyondReach(need: Need | undefined, caller: Caller): string | null {
 export function refusedFor(allowed: Allowed, caller: Caller): string | null {
   if (!caller.mayPropose && !allowed.hints.readOnlyHint) return READ_ONLY;
   if (allowed.isOwnersOnly === true && !caller.isOwner) return OWNERS_ONLY;
-  if (allowed.isCopyWide === true && !caller.isInFirst) return FIRSTS_ONLY;
+  if (allowed.isCopyWide === true && !caller.canReachCopy) return FIRSTS_ONLY;
   return beyondReach(allowed.need, caller);
 }

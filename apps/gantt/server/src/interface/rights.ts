@@ -11,8 +11,9 @@
  * to it (`domain/seen.ts`). Anyone in the workspace may allow an AI client: its grant carries them, and its agent
  * reads with their access (`agentReach.ts`).
  *
- * A route that changes what the whole copy shares (`copys`) needs its right in the copy's first workspace on every
- * copy, and on a server the copy's owner besides (`domain/copyOwner.ts`): everybody else is told whose it is.
+ * A route that changes what the whole copy shares (`copys`) needs its right in the workspace the person is in on the
+ * copy's own machine; on a server it needs the copy's owner (`domain/copyOwner.ts`), judged in the copy's first
+ * workspace: everybody else is told whose it is.
  */
 import {
   accessOf,
@@ -45,7 +46,7 @@ interface Need {
   readonly copys?: string;
 }
 
-/** The right a change to the whole copy takes in its first workspace. */
+/** The right a change to the whole copy takes in the workspace it is judged in (`requestWorkspace.ts`). */
 const COPYS = { area: 'settings', level: 'edit' } as const;
 
 /** What each route needs; a closed route not named here needs only to be in the workspace. */

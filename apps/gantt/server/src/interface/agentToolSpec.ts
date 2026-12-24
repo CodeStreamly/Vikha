@@ -24,7 +24,7 @@ interface ToolSpec<S extends z.ZodObject> {
   readonly description: string;
   readonly hints: Hints;
   readonly need?: Need;
-  /** Whether it acts on the whole copy, so only an agent of the copy's first workspace may run it. */
+  /** Whether it acts on the whole copy: on a server only an agent of the copy's first workspace may run it. */
   readonly isCopyWide?: boolean;
   readonly input: S;
   readonly run: (services: Services, sent: z.infer<S>, caller: Caller) => Promise<unknown>;

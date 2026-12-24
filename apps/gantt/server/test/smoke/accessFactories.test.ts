@@ -115,8 +115,8 @@ test('a caller holds the key of the copy’s first workspace as its owner, unles
     [
       true,
       'http://127.0.0.1/mcp',
-      { mayPropose: true, isOwner: true, isInFirst: true, access: ROLE_TEMPLATES.owner, person: null },
+      { mayPropose: true, isOwner: true, canReachCopy: true, access: ROLE_TEMPLATES.owner, person: null },
     ],
   );
-  assert.deepEqual([makeCaller({ isInFirst: false }).isInFirst, makeCaller().entry === entry], [false, false]);
+  assert.deepEqual([makeCaller({ canReachCopy: false }).canReachCopy, makeCaller().entry === entry], [false, false]);
 });

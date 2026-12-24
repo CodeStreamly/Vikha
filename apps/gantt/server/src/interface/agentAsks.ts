@@ -11,10 +11,11 @@
  * one request at a time and such a request carries no capabilities.
  *
  * `start_update` asks for a yes in a form, and starts the update only on it; on a server only for the copy's owner, who
- * is asked for at the question and again at the yes. `delete_workspace` never deletes: the
- * workspace is deleted on the copy's own page, by its owner signed in, typing its name; the tool opens that page in
- * the person's browser when the client can (url mode), else gives the link. Each question and its answer is a line
- * in the server's log: the copy keeps no history of these two actions anywhere else.
+ * is asked for at the question and again at the yes, and on the copy's own machine for whoever may edit the settings of
+ * the workspace they work in. `delete_workspace` never deletes: the workspace is deleted on the copy's own page, by its
+ * owner signed in, typing its name; the tool opens that page in the person's browser when the client can (url mode),
+ * else gives the link. Each question and its answer is a line in the server's log: the copy keeps no history of these
+ * two actions anywhere else.
  */
 import {
   acceptedContent,

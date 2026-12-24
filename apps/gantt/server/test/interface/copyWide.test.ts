@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What acts on the whole copy, its updates, is served from the copy's first workspace, whichever workspace the person's
- * request would be served from; the agents' consent window follows the person's workspace.
+ * What acts on the whole copy, its updates: on a server it is served from the copy's first workspace, whichever workspace
+ * the person's request would be served from, on its own machine from the person's; the agents' consent window follows
+ * the person's workspace on both.
  *
  * @remarks
  * Called without a socket. The copy holds two workspaces: its first, owned by Nadia, where Dana is a manager, and
@@ -26,6 +27,7 @@ import { CALLBACK, makeEmail } from '../factories.ts';
 import { MemoryWorkspaces } from '../memoryWorkspaces.ts';
 import { openNamedCopy } from '../naming.ts';
 import { folder, KeptReports, services } from '../serving.ts';
+import { SERVER } from '../sharedCopy.ts';
 import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 import { makeMembership, MemorySwitcherWorkspaces } from '../switching.ts';
 
@@ -54,9 +56,13 @@ async function workspaceOf(owner: string, members: MemoryMembers, identities: Me
 /**
  * The app over the copy's first (Nadia's, Dana a manager there) and Dana's own, every request of hers in her own; the
  * switcher finds what it finds there unless a test gives another.
+ *
+ * @remarks
+ * The copy is on its own machine unless it answers public `hosts`.
  */
 async function twoWorkspacesApp(
   over: Partial<ServedWorkspaces> = {},
+  hosts: readonly string[] = [],
 ): Promise<(request: Request) => Promise<Response>> {
   const identities = new MemoryIdentities();
   identities.live.set('access-1', makeSignedIn());
@@ -66,7 +72,7 @@ async function twoWorkspacesApp(
   const first = await workspaceOf(makeEmail('nadia'), managers, identities);
   const own = await workspaceOf(makeEmail(), new MemoryMembers(), identities);
   const served = { ...oneWorkspace(first.services), forPerson: () => Promise.resolve(own.services), ...over };
-  const app = makeApp(first.services, { static: first.root, hosts: new Set() }, served);
+  const app = makeApp(first.services, { static: first.root, hosts: new Set(hosts) }, served);
   return async (request) => app.fetch(request);
 }
 
@@ -76,42 +82,60 @@ function asDana(request: Request): Request {
   return request;
 }
 
-test('updating the copy takes the right in its first workspace: a manager there who owns another gets 403', async () => {
-  const fetch = await twoWorkspacesApp();
-  const answers = [
-    await fetch(asDana(posted('/api/updates/check', {}))),
-    await fetch(asDana(posted('/api/updates', { version: '1.5.0' }))),
+/** The answers to Dana reading the updates, asking for new releases and starting an update. */
+async function danasUpdates(fetch: (request: Request) => Promise<Response>): Promise<[number, unknown][]> {
+  const asked = [
+    toCopy('/api/updates'),
+    posted('/api/updates/check', {}),
+    posted('/api/updates', { version: '1.5.0' }),
   ];
-  assert.deepEqual(await Promise.all(answers.map(async (answer) => [answer.status, await answer.json()])), [
-    [403, { error: 'You may not edit the settings of this workspace' }],
-    [403, { error: 'You may not edit the settings of this workspace' }],
+  const answers: [number, unknown][] = [];
+  for (const request of asked) {
+    const answer = await fetch(asDana(request));
+    answers.push([answer.status, await answer.json()]);
+  }
+  return answers;
+}
+
+test('on a server a manager of the first workspace who owns another reads the updates and changes nothing', async () => {
+  const [read, ...changes] = await danasUpdates(await twoWorkspacesApp({}, [SERVER]));
+  assert.equal(read?.[0], 200);
+  assert.deepEqual(changes, [
+    [403, { error: 'Only the owner of this copy asks for new releases' }],
+    [403, { error: 'Only the owner of this copy starts an update' }],
   ]);
 });
 
-test('once the first is deleted and the copy opened again, the owner of a demo beside it gets 403 for the updates', async () => {
+/** The services of the copy's first workspace, deleted and the copy opened again, Dana owning a demo beside it. */
+async function firstDeleted(): Promise<Services> {
   const { settings } = makeKeptWorkspace();
   const nadias = makeKeptWorkspace({ settings: { ...settings, team: {}, owner: makeEmail('nadia') } });
   const { workspaces, first } = await openNamedCopy(new MemoryWorkspaces(nadias));
   await workspaces.welcome(makeNewcomer({ id: 'dev-1', email: makeEmail() }));
   await workspaces.first().remove({ by: 'copy key', name: 'Acme' });
-  const copy = (await openNamedCopy(first.store)).workspaces.first();
-  const base = await services(folder(), new KeptReports());
-  const none: Services = { ...base, workspace: copy, team: new TeamAccess(copy, first.members) };
-  const fetch = await twoWorkspacesApp({ first: () => none });
-  const answers = [
-    await fetch(asDana(toCopy('/api/updates'))),
-    await fetch(asDana(posted('/api/updates/check', {}))),
-    await fetch(asDana(posted('/api/updates', { version: '1.5.0' }))),
-  ];
   assert.deepEqual(
     first.store.beside.map((one) => [one.name, one.settings.owner]),
     [['Demo', 'dana@acme.example']],
   );
-  assert.deepEqual(await Promise.all(answers.map(async (answer) => [answer.status, await answer.json()])), [
+  const copy = (await openNamedCopy(first.store)).workspaces.first();
+  const base = await services(folder(), new KeptReports());
+  return { ...base, workspace: copy, team: new TeamAccess(copy, first.members) };
+}
+
+test('on a server whose first workspace was deleted the owner of a demo beside it gets 403 for the updates', async () => {
+  const none = await firstDeleted();
+  assert.deepEqual(await danasUpdates(await twoWorkspacesApp({ first: () => none }, [SERVER])), [
     [403, { error: 'You are not in this workspace' }],
-    [403, { error: 'You are not in this workspace' }],
-    [403, { error: 'You are not in this workspace' }],
+    [403, { error: 'Only the owner of this copy asks for new releases' }],
+    [403, { error: 'Only the owner of this copy starts an update' }],
   ]);
+});
+
+test('on its own machine whose first workspace was deleted the owner of a demo beside it reaches the updates', async () => {
+  const none = await firstDeleted();
+  const [read, checked, started] = await danasUpdates(await twoWorkspacesApp({ first: () => none }));
+  assert.deepEqual([read?.[0], checked?.[0]], [200, 200]);
+  assert.deepEqual(started, [422, { error: 'this copy is updated by command, in its folder: bash upgrade.sh 1.5.0' }]);
 });
 
 test('AC6: a client registered with the copy is allowed in the workspace a person of another one is served from', async () => {

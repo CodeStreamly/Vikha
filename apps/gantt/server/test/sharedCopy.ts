@@ -6,8 +6,9 @@
  *
  * @remarks
  * Nadia owns Acme, where Omar is an administrator (a manager who edits the settings too) and Dana, on the team, a
- * member; Lee owns Lumen Works. Each is signed in with a session named after them. The copy answers a public name, so it
- * is a copy on a server, unless a test gives it a local one.
+ * member; Lee owns Lumen Works; Ola is in neither. Each is signed in with a session named after them. An agent calls
+ * with the key of either workspace. The copy answers a public name, so it is a copy on a server, unless a test gives it
+ * a local one.
  */
 import { workspaceMember } from '@vikha/domain';
 import { SignInService } from '../src/application/signIn.ts';
@@ -17,17 +18,19 @@ import { TeamAccess } from '../src/application/teamAccess.ts';
 import { UpdateService } from '../src/application/updates.ts';
 import type { CopyWorkspace } from '../src/application/workspace.ts';
 import type { Workspace } from '../src/domain/workspace.ts';
+import { keyDigest } from '../src/interface/agentKey.ts';
 import { makeApp } from '../src/interface/http.ts';
 import { oneWorkspace } from '../src/interface/requestWorkspace.ts';
 import type { Services } from '../src/interface/services.ts';
 import { CountingSecrets } from './access.ts';
+import type { Fetch } from './agent.ts';
 import { KeptChannel } from './channelFakes.ts';
 import { calendarOver } from './connecting.ts';
 import { makeKeptWorkspace, makeSeedTeam } from './copying.ts';
 import { makeEmail } from './factories.ts';
 import { MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { openNamedCopy } from './naming.ts';
-import { folder, KeptReports, services } from './serving.ts';
+import { folder, KeptReports, MemoryAgentKeys, services } from './serving.ts';
 import { makeSignedIn, MemoryIdentities, NOBODY } from './signingIn.ts';
 import { buttonOf, FakeReleases, FakeUpdater, RUNNING } from './updating.ts';
 import { makeWorkspaceSettings } from './workspaces.ts';
@@ -39,7 +42,7 @@ export const SERVER = 'vikha.acme.example';
 export const MACHINE = 'vikha.local';
 
 /** Who signs in, by the name their session and their email start with. */
-type Who = 'nadia' | 'omar' | 'dana' | 'lee';
+type Who = 'nadia' | 'omar' | 'dana' | 'lee' | 'ola';
 
 /** A request by one of them: its status and its JSON body. */
 type SendAs = (who: Who, what: readonly [method: string, path: string], body?: unknown) => Promise<[number, unknown]>;
@@ -47,6 +50,8 @@ type SendAs = (who: Who, what: readonly [method: string, path: string], body?: u
 /** The copy the two companies share: requests to it, its workspaces' store, Acme's settings, and what its updates touch. */
 interface SharedCopy {
   readonly send: SendAs;
+  /** The calls of an agent that holds this workspace's key. */
+  readonly agentOf: (workspace: 'acme' | 'lumen') => Fetch;
   readonly store: MemoryWorkspaces;
   readonly settings: SettingsStore;
   readonly updater: FakeUpdater;
@@ -70,7 +75,7 @@ function makeLumen(): Workspace {
 /** The sign-in server where each of them has a live session, `<name>-1`. */
 function everyoneSignedIn(): MemoryIdentities {
   const identities = new MemoryIdentities();
-  for (const name of ['nadia', 'omar', 'dana', 'lee'] satisfies Who[]) {
+  for (const name of ['nadia', 'omar', 'dana', 'lee', 'ola'] satisfies Who[]) {
     identities.live.set(`${name}-1`, makeSignedIn({ id: name, email: makeEmail(name), name }));
   }
   return identities;
@@ -84,6 +89,15 @@ function sendingTo(app: ReturnType<typeof makeApp>, host: string): SendAs {
     const headers = { Host: host, Cookie: `vikha_access=${who}-1`, ...length };
     const answer = await app.fetch(new Request(`https://${host}${path}`, { method, headers, body: text }));
     return [answer.status, await answer.json()];
+  };
+}
+
+/** The calls of whoever holds this agent key, whatever credential they come with. */
+function holdingKey(app: ReturnType<typeof makeApp>, key: string): Fetch {
+  return async (request) => {
+    const headers = new Headers(request.headers);
+    headers.set('Authorization', `Bearer ${key}`);
+    return app.fetch(new Request(request, { headers }));
   };
 }
 
@@ -105,6 +119,7 @@ export async function sharedCopy(host = SERVER): Promise<SharedCopy> {
   const over = async (workspace: CopyWorkspace): Promise<Services> => {
     const own = {
       workspace,
+      agentKeys: new MemoryAgentKeys(keyDigest(`${workspace.held()?.address ?? 'no'}-k3y`)),
       team: new TeamAccess(workspace, first.members),
       calendar: calendarOver(workspace, reports),
     };
@@ -115,6 +130,10 @@ export async function sharedCopy(host = SERVER): Promise<SharedCopy> {
     const held = await workspaces.forPerson(email, asked);
     return held === workspaces.first() ? acme : over(held);
   };
-  const app = makeApp(acme, { static: root, hosts: new Set([host]) }, { ...oneWorkspace(acme), forPerson });
-  return { send: sendingTo(app, host), store, settings: acme.settings, updater, releases, channels };
+  const forCredential = async (_kind: unknown, digest: string): Promise<Services | null> =>
+    digest === keyDigest('lumen-k3y') ? forPerson(makeEmail('lee'), 'lumen-1') : acme;
+  const served = { ...oneWorkspace(acme), forPerson, forCredential };
+  const app = makeApp(acme, { static: root, hosts: new Set([host]) }, served);
+  const agentOf = (workspace: 'acme' | 'lumen'): Fetch => holdingKey(app, `${workspace}-k3y`);
+  return { send: sendingTo(app, host), agentOf, store, settings: acme.settings, updater, releases, channels };
 }
