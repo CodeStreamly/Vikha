@@ -52,9 +52,9 @@ function shownPerson(off: KeptTimeOff, { people, today }: Following): GanttPerso
   return isPast(off, today) ? undefined : people.find(({ id }) => id === off.person);
 }
 
-/** Whether somebody else's event says the truth of this time off; one not decided on well is not Vikha's to correct. */
+/** Whether somebody else's event says the truth of this time off: it is approved, and the event is of its days and hours. */
 function isTrueOf(event: TimeOff, off: KeptTimeOff, following: Following): boolean {
-  if (off.state !== 'approved') return off.state !== 'withdrawn';
+  if (off.state !== 'approved') return false;
   const person = shownPerson(off, following);
   if (person === undefined) return true;
   return event.first === off.from && event.last === off.to && hoursOf(event, person) === off.hours;
@@ -138,11 +138,8 @@ export function countOf(changes: readonly EventChange[]): number {
 }
 
 /** Whether the time off was ever approved, so the calendar was made to show it. */
-function wasApproved({ state, log }: KeptTimeOff): boolean {
-  return (
-    state === 'approved' ||
-    (state === 'withdrawn' && log.some(({ action }) => action === 'timeOff.approve' || action === 'timeOff.add'))
-  );
+function wasApproved({ log }: KeptTimeOff): boolean {
+  return log.some(({ action }) => action === 'timeOff.approve' || action === 'timeOff.add');
 }
 
 /**
@@ -153,5 +150,5 @@ function wasApproved({ state, log }: KeptTimeOff): boolean {
  */
 export function changedSince(kept: readonly KeptTimeOff[], answered: string | null, today: string): number {
   if (answered === null) return kept.filter((off) => off.state === 'approved' && !isPast(off, today)).length;
-  return kept.filter((off) => wasApproved(off) && (off.log.at(-1)?.at ?? '') > answered).length;
+  return kept.filter((off) => wasApproved(off) && off.log.some(({ at }) => at > answered)).length;
 }

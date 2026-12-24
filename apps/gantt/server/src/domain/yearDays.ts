@@ -41,6 +41,9 @@ export function workdayFrom(date: string): string {
 /** The years the moon takes to come back to the same day. */
 const MOON_YEARS = 19;
 
+/** A full moon of the western Easter this many days after 21 March, or more, counts a day earlier. */
+const LATE_MOON = 28;
+
 /** Days from 21 March to the full moon of Easter, by the year and its church's shift. */
 function moonAfter(year: number, shift: number): number {
   return (MOON_YEARS * (year % MOON_YEARS) + shift) % 30;
@@ -49,8 +52,7 @@ function moonAfter(year: number, shift: number): number {
 /** Easter Sunday of the western churches. */
 export function easterOf(year: number): string {
   const moon = moonAfter(year, 24);
-  const isLate = moon === 29 || (moon === 28 && year % MOON_YEARS > 10);
-  return nextWeekday(addDays(`${String(year)}-03-22`, isLate ? moon - 1 : moon), SUNDAY);
+  return nextWeekday(addDays(`${String(year)}-03-22`, moon >= LATE_MOON ? moon - 1 : moon), SUNDAY);
 }
 
 /** Easter Sunday of the Orthodox churches. */

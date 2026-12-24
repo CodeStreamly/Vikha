@@ -37,9 +37,14 @@ const NAME = 'vikha_calendar';
 /** The page that closes the window the account was chosen in, in the page's folder. */
 const PAGE = { path: '/calendarBack.html', what: 'page a calendar is connected through' };
 
+/** The state as its cookie keeps it. */
+function keptAs(state: string): string {
+  return Buffer.from(state).toString('base64url');
+}
+
 /** The Set-Cookie line that keeps this state, or drops the one kept. */
 function stateLine(state: string | null): string {
-  const value = state === null ? '' : Buffer.from(state).toString('base64url');
+  const value = state === null ? '' : keptAs(state);
   return cookie(NAME, value, { path: '/auth', seconds: state === null ? 0 : WAITS });
 }
 
@@ -75,9 +80,8 @@ async function offered(c: Ctx, services: Services): Promise<Response> {
 
 /** `GET /auth/calendar`: the account's answer taken when this browser began it, and the page that closes the window. */
 async function cameBack(c: Ctx, services: Services, site: Site): Promise<Response> {
-  const state = c.req.query('state') ?? '';
-  const kept = Buffer.from(cookieOf(c, NAME) ?? '', 'base64url').toString();
-  if (state !== '' && state === kept) {
+  const state = c.req.query('state');
+  if (state !== undefined && cookieOf(c, NAME) === keptAs(state)) {
     await services.calendar.finish(state, { code: c.req.query('code'), error: c.req.query('error') });
   }
   return withCookie(ownPage(c, site, PAGE), stateLine(null));

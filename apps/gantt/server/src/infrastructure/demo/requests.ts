@@ -16,14 +16,14 @@ const WEEK = 7;
 /** From a Monday to the Friday of its week. */
 const TO_FRIDAY = 4;
 
-/** The first Monday, this many days past the day at least, of a week the person is not away in. */
+/**
+ * The first Monday, this many days past the day at least, of a week the person is not away in: nobody of the studio
+ * leaves again within weeks of coming back, so it is this one or the Monday after the time off begun by then.
+ */
 function freeMonday(person: string, day: string, after: number): string {
-  let monday = mondayFrom(addDays(day, after));
-  const away = timeOffUntil(addDays(monday, WEEK * WEEK)).filter((one) => one.person === person);
-  while (away.some(({ from, to }) => from <= addDays(monday, TO_FRIDAY) && to >= monday)) {
-    monday = addDays(monday, WEEK);
-  }
-  return monday;
+  const monday = mondayFrom(addDays(day, after));
+  const away = timeOffUntil(monday).filter((one) => one.person === person);
+  return [monday, ...away.map(({ to }) => mondayFrom(to))].toSorted().reduceRight((latest) => latest);
 }
 
 /** The working week that starts on this Monday, whole. */

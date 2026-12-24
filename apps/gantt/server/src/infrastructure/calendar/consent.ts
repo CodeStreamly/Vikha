@@ -76,7 +76,7 @@ function codeFrom(
   let listening = port;
   return new Promise((resolve, reject) => {
     const server = createServer((request, response) => {
-      const url = new URL(request.url ?? '/', `http://localhost:${String(port)}`);
+      const url = new URL(String(request.url), `http://localhost:${String(port)}`);
       const code = url.searchParams.get('code');
       const isGranted = code !== null && url.searchParams.get('state') === state;
       response.writeHead(isGranted ? 200 : 400, { 'Content-Type': 'text/plain; charset=utf-8' });

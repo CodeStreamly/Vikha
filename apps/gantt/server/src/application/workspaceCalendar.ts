@@ -33,7 +33,7 @@ export class WorkspaceCalendar {
 
   /** The person with this email, connecting for the workspace held now. */
   #who(email: string): Connector {
-    return { workspace: this.#copy.held()?.id ?? '', email: email.toLowerCase() };
+    return { workspace: this.#copy.held()?.id, email: email.toLowerCase() };
   }
 
   /**

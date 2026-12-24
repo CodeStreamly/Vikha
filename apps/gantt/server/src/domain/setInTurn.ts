@@ -25,8 +25,7 @@ interface Keeping<Set> {
  */
 export function inTurn<Set extends FromDay>(sent: readonly Set[], { isRepeated, field }: Keeping<Set>): Set[] {
   const sets = [...sent].sort(byKeys(({ from }) => [from]));
-  if (sets.some(({ from }, place) => from === sets[place - 1]?.from)) {
-    throw new FieldRefusedError(field, 'two cannot count from one day');
-  }
+  const days = new Set(sets.map(({ from }) => from));
+  if (days.size < sets.length) throw new FieldRefusedError(field, 'two cannot count from one day');
   return sets.filter((set, place) => !isRepeated(set, sets[place - 1]));
 }

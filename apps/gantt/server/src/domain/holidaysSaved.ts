@@ -14,7 +14,7 @@ export function holidaysIn(kept: WorkspaceHolidays | undefined): WorkspaceHolida
   return kept ?? { country: NO_HOLIDAYS, off: [], own: [] };
 }
 
-/** The days off by the country's list, up to this day's year. */
+/** The days off by the country's list, up to this day's year, without those worked on. */
 function daysListed({ country, off }: WorkspaceHolidays, last: string): Set<string> {
   const listed = (holidayLists(last)[country] ?? []).map(({ date }) => date);
   return new Set(listed.filter((date) => !off.includes(date)));
@@ -29,8 +29,9 @@ export function holidaysSaved(asked: WorkspaceHolidays, held: WorkspaceHolidays)
   const own = asked.own.map(({ date, name }) => ({ date, name })).sort(byKeys(({ date }) => [date]));
   const days = own.map(({ date }) => date);
   const kept = new Set(held.own.map(({ date }) => date));
-  const listed = daysListed(asked, days.at(-1) ?? '');
-  const taken = days.find((date, place) => date === days[place - 1] || (!kept.has(date) && listed.has(date)));
+  const last = days.at(-1);
+  const listed = last === undefined ? new Set<string>() : daysListed(asked, last);
+  const taken = days.find((date, place) => days.indexOf(date) !== place || (!kept.has(date) && listed.has(date)));
   if (taken !== undefined) throw new RefusedError(`${taken} is a day off already`);
   return { country: asked.country, off: [...new Set(asked.off)].sort(), own };
 }

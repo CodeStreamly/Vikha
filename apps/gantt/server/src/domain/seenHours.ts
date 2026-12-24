@@ -17,7 +17,7 @@ const UNTOLD = '';
 
 /** The two records as one of nobody, on the earlier day. */
 function together(one: Worklog, other: Worklog): Worklog {
-  const date = one.date < other.date ? one.date : other.date;
+  const date = [one.date, other.date].toSorted().reduce((earlier) => earlier);
   return { person: UNTOLD, date, hours: one.hours + other.hours, key: one.key };
 }
 

@@ -21,9 +21,9 @@ import type { TimeOffCalendar } from './timeOffPorts.ts';
 /** How long what an account gave waits for the settings to be saved, in seconds. */
 const HELD = 30 * 60;
 
-/** Who connects a calendar: the workspace it is for, and the person by their email in lower case. */
+/** Who connects a calendar: the workspace it is for (undefined: the copy holds none), and the person by their email in lower case. */
 export interface Connector {
-  readonly workspace: string;
+  readonly workspace: string | undefined;
   readonly email: string;
 }
 
@@ -100,7 +100,6 @@ export class CalendarConnecting {
   /** Begin: where the browser goes, and the state it brings back to the address `back`; what waited before is dropped. */
   begin(who: Connector, accounts: CalendarAccounts, back: string): { readonly url: string; readonly state: string } {
     const { secrets, moment } = this.#deps;
-    this.#sweep();
     this.forget(who);
     const [verifier, secret, nonce] = [secrets.secret(), secrets.secret(), secrets.secret()];
     const state = accounts.returns.state(secret, back);
