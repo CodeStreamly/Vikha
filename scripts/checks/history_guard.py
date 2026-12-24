@@ -9,6 +9,8 @@ A Claude Code PreToolUse hook on Bash (`.claude/settings.json`). It refuses a co
 - a history rewrite: `git commit --amend`, `git rebase` (only `--abort` and `--quit` pass), `git filter-branch`,
   `git filter-repo`, `git replace`, `git reset --hard` (workflow/: never rewrite history), `git reflog expire` and
   `git reflog delete` (a commit HEAD was moved away from stays in a reflog, which keeps it reachable);
+- work thrown away that no commit of a kept branch holds: `git clean` (only a dry run passes), `git stash drop` and
+  `clear`, `git branch` by force (`-D`, `-f`, `--force`: a merged branch is deleted with `-d`);
 - `git checkout ... -- <path>` or `git restore <path>` (not only `--staged`) over a file with changes git has not
   committed: they are lost (`.claude/rules/tests/`: copy the file first and write the copy back).
 
@@ -89,11 +91,29 @@ def loss(paths: list[str], cwd: Path, root: Path) -> str | None:
     return f"would overwrite uncommitted changes in {named}" if done.stdout.strip() else None
 
 
+def switched(args: list[str], letter: str, name: str) -> bool:
+    """Is the switch given, by its name or by its letter, alone or in a cluster of letters?"""
+    return name in args or any(letter in word for word in args if word.startswith("-") and not word.startswith("--"))
+
+
+def wiped(sub: str, args: list[str]) -> str | None:
+    """Why the command throws away work that no commit of a kept branch holds, or None."""
+    if sub == "clean" and not switched(args, "n", "--dry-run"):
+        return "`git clean` deletes files git does not track, which nothing brings back; move them into `_to_delete/`"
+    if sub == "stash" and args[:1] in (["drop"], ["clear"]):
+        return "`git stash` would throw stashed work away; a stash is dropped only by the owner"
+    if sub == "branch" and (switched(args, "D", "--force") or switched(args, "f", "--force")):
+        return "`git branch` by force drops commits no other branch holds; a merged branch is deleted with `-d`"
+    return None
+
+
 def git_reason(words: list[str], cwd: Path, root: Path) -> str | None:
     """Why one git command rewrites history or destroys uncommitted work, or None."""
     sub, args = subcommand(words)
     if sub == "push" and forced(args):
         return "a force push rewrites the remote's history; never force-push (.claude/rules/workflow/)"
+    if (gone := wiped(sub, args)) is not None:
+        return gone
     rebase = sub == "rebase" and not {"--abort", "--quit"} & set(args)
     dropped = (sub == "reflog" and args[:1] in (["expire"], ["delete"])) or (sub == "reset" and "--hard" in args)
     if rebase or sub in REWRITES or (sub == "commit" and "--amend" in args) or dropped:
