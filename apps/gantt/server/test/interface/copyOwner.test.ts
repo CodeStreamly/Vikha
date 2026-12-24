@@ -21,19 +21,39 @@ import { FakeReleases, RUNNING } from '../updating.ts';
 /** The copy these tests ask. */
 type Copy = Awaited<ReturnType<typeof sharedCopy>>;
 
-/** The three requests that change the copy's updates, by this person: an update started, releases asked, Edge chosen. */
-async function updating({ send }: Copy, who: Parameters<Copy['send']>[0]): Promise<[number, unknown][]> {
-  return [
+/** What came of the three requests that change the copy's updates. */
+interface Outcome {
+  readonly answers: readonly (readonly [number, unknown])[];
+  /** The updates started till now, the times releases were asked for, and the channel chosen. */
+  readonly changed: readonly [readonly string[], number, string | null];
+}
+
+/** What comes of the three requests by this person: an update started, releases asked for, Edge chosen. */
+async function updating(
+  { send, updater, releases, channels }: Copy,
+  who: Parameters<Copy['send']>[0],
+): Promise<Outcome> {
+  const answers = [
     await send(who, ['POST', '/api/updates'], { version: '1.5.0' }),
     await send(who, ['POST', '/api/updates/check']),
     await send(who, ['PUT', '/api/updates/channel'], { channel: 'edge' }),
   ];
+  return { answers, changed: [[...updater.started], releases.checked, channels.chosen?.channel ?? null] };
 }
 
-/** What the three requests change: the updates started, the times releases were asked for, and the channel chosen. */
-function changed({ updater, releases, channels }: Copy): [readonly string[], number, string | null] {
-  return [[...updater.started], releases.checked, channels.chosen?.channel ?? null];
+/** The three answers' statuses, with what the requests changed. */
+function told({ answers, changed }: Outcome): unknown[] {
+  return [answers.map(([status]) => status), changed];
 }
+
+/** What {@link told} says of one who may: each request done, 1.5.0 started, releases asked for once, Edge chosen. */
+const UPDATED = [
+  [202, 200, 200],
+  [['1.5.0'], 1, 'edge'],
+];
+
+/** What the requests change when each is refused. */
+const NOTHING = [[], 0, null];
 
 /** The answers to the three requests by one who is not the owner of a copy on a server. */
 const REFUSED = [
@@ -48,36 +68,20 @@ for (const [who, name] of [
   ['a member of the first workspace', 'dana'],
 ] as const) {
   test(`on a server ${who} starts no update, asks for no releases and changes no channel`, async () => {
-    const copy = await sharedCopy();
-    assert.deepEqual([await updating(copy, name), changed(copy)], [REFUSED, [[], 0, null]]);
+    assert.deepEqual(await updating(await sharedCopy(), name), { answers: REFUSED, changed: NOTHING });
   });
 }
 
 test('on a server the first workspace’s owner starts an update, asks for releases and changes the channel', async () => {
-  const copy = await sharedCopy();
-  const answers = await updating(copy, 'nadia');
-  assert.deepEqual(
-    [answers.map(([status]) => status), changed(copy)],
-    [
-      [202, 200, 200],
-      [['1.5.0'], 1, 'edge'],
-    ],
-  );
+  assert.deepEqual(told(await updating(await sharedCopy(), 'nadia')), UPDATED);
 });
 
 test('once the store gives the first workspace another owner, the one before is refused and the new one is not', async () => {
   const copy = await sharedCopy();
   copy.store.kept = makeAcme('omar');
-  const before = [await updating(copy, 'nadia'), changed(copy)];
-  const answers = await updating(copy, 'omar');
-  assert.deepEqual(before, [REFUSED, [[], 0, null]]);
-  assert.deepEqual(
-    [answers.map(([status]) => status), changed(copy)],
-    [
-      [202, 200, 200],
-      [['1.5.0'], 1, 'edge'],
-    ],
-  );
+  const [before, now] = [await updating(copy, 'nadia'), await updating(copy, 'omar')];
+  assert.deepEqual(before, { answers: REFUSED, changed: NOTHING });
+  assert.deepEqual(told(now), UPDATED);
 });
 
 test('on a server the updates are read by the first workspace’s administrator as by its owner', async () => {
@@ -100,15 +104,7 @@ for (const [who, name] of [
   ['the owner of another workspace', 'lee'],
 ] as const) {
   test(`on its own machine ${who} starts the copy’s update, asks for releases and changes the channel`, async () => {
-    const copy = await sharedCopy(MACHINE);
-    const answers = await updating(copy, name);
-    assert.deepEqual(
-      [answers.map(([status]) => status), changed(copy)],
-      [
-        [202, 200, 200],
-        [['1.5.0'], 1, 'edge'],
-      ],
-    );
+    assert.deepEqual(told(await updating(await sharedCopy(MACHINE), name)), UPDATED);
   });
 }
 
@@ -117,9 +113,8 @@ for (const [who, name, why] of [
   ['one who is in no workspace of the copy', 'ola', 'You are not in this'],
 ] as const) {
   test(`on its own machine ${who} is told so, and nothing changes`, async () => {
-    const copy = await sharedCopy(MACHINE);
     const refused = Array.from({ length: 3 }, () => [403, { error: `${why} workspace` }]);
-    assert.deepEqual([await updating(copy, name), changed(copy)], [refused, [[], 0, null]]);
+    assert.deepEqual(await updating(await sharedCopy(MACHINE), name), { answers: refused, changed: NOTHING });
   });
 }
 

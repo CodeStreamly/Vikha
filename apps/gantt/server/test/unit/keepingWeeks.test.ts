@@ -7,10 +7,10 @@
 import assert from 'node:assert/strict';
 import type { PersonWeek } from '@vikha/domain';
 import { test } from 'vitest';
-import { changedCard } from '../../src/domain/keepingCards.ts';
 import { weeksOf } from '../../src/domain/keepingWeeks.ts';
 import { FieldRefusedError } from '../../src/domain/recording.ts';
-import { makeCardChanging, makeCardFields, makeCardSent, makeKeptCard, makeWeek } from '../cards.ts';
+import { makeWeek } from '../cards.ts';
+import { assertLeftAsHeld, assertSetOver } from '../savedCards.ts';
 
 /** Five days of eight hours. */
 const FULL = [8, 8, 8, 8, 8, 0, 0];
@@ -23,16 +23,12 @@ test('AC2: the weeks are kept the earliest first, one with the hours of the week
 });
 
 test('AC2: a set week is told with what the weeks were before, and the rest of the card stays', () => {
-  const held = makeKeptCard({ weeks: [makeWeek()] });
-  const weeks = [makeWeek(), makeWeek({ from: '2026-12-21', hours: FULL })];
-  const { card, step } = changedCard(held, { ...makeCardSent(), weeks }, makeCardChanging());
-  assert.deepEqual([card, step.before], [{ ...makeCardFields(), weeks }, { weeks: [makeWeek()] }]);
+  const full = makeWeek({ from: '2026-12-21', hours: FULL });
+  assertSetOver({ weeks: [makeWeek()] }, { weeks: [makeWeek(), full] });
 });
 
 test('AC2: a card sent without its weeks leaves them as they were', () => {
-  const held = makeKeptCard({ weeks: [makeWeek()] });
-  const { card, step } = changedCard(held, makeCardSent({ role: 'Lead' }), makeCardChanging());
-  assert.deepEqual([card.weeks, step.before], [[makeWeek()], { role: 'Developer' }]);
+  assertLeftAsHeld({ weeks: [makeWeek()] });
 });
 
 /** The field these weeks are refused for. */

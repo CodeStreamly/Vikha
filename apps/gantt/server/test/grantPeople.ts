@@ -10,6 +10,9 @@
  */
 import { workspaceMember, type GanttPlan, type WorkspaceMember } from '@vikha/domain';
 import { z } from 'zod';
+import type { PeopleStores } from '../src/application/peoplePorts.ts';
+import { withRecords } from '../src/application/planRecords.ts';
+import type { PlanService } from '../src/application/refresh.ts';
 import { keyDigest } from '../src/interface/agentKey.ts';
 import type { Services } from '../src/interface/services.ts';
 import { makeAccess } from './access.ts';
@@ -27,10 +30,12 @@ import {
 import { MemoryMembers } from './copying.ts';
 import { CALLBACK, makeEmail } from './factories.ts';
 import type { MemoryWorkspaces } from './memoryWorkspaces.ts';
+import { makeEmptyPlan, makePeopleAway } from './planning.ts';
 import { folder, KeptReports, MemoryAgentKeys, services } from './serving.ts';
 import type { SignedIn } from '../src/application/signInPorts.ts';
 import { makeSignedInApp } from './signedIn.ts';
 import { makeSignedIn } from './signingIn.ts';
+import { MemoryPayments } from './support.ts';
 
 /** The app, the access parts behind it, the store of its workspace, and Dana's member record as the owner keeps it. */
 export type DanasClient = ReturnType<typeof makeAccess> & {
@@ -89,11 +94,31 @@ export async function danasClient(
   return { ...made, fetch, workspaces: memory.store, members, setDana };
 }
 
-/** Dana's client over this plan, Dana kept as `dana` says; a pull brings the same plan. */
-export async function danasPlanClient(plan: GanttPlan, dana: Partial<WorkspaceMember>): Promise<DanasClient> {
+/** Dana's client over the plan `last` reads, Dana kept as `dana` says, these services swapped in; a pull brings the same. */
+export async function danasClientOver(
+  last: PlanService['last'],
+  dana: Partial<WorkspaceMember>,
+  swapped: Partial<Services> = {},
+): Promise<DanasClient> {
   const { plan: plans } = await services(folder(), new KeptReports());
-  const last = () => Promise.resolve({ plan, notes: [] });
-  return danasClient('propose', { dana, swapped: { plan: Object.assign(plans, { last, refresh: last }) } });
+  const plan = Object.assign(plans, { last, refresh: last });
+  return danasClient('propose', { dana, swapped: { ...swapped, plan } });
+}
+
+/** Dana's client over this plan, Dana kept as `dana` says; a pull brings the same plan. */
+export function danasPlanClient(plan: GanttPlan, dana: Partial<WorkspaceMember>): Promise<DanasClient> {
+  return danasClientOver(() => Promise.resolve({ plan, notes: [] }), dana);
+}
+
+/** Dana's client over a plan with Dana and Pat and what these stores keep of them, Dana kept as `dana` says; the stores too. */
+export async function danasPeopleClient<Stores extends Partial<PeopleStores>>(
+  stores: Stores,
+  dana: Partial<WorkspaceMember>,
+): Promise<DanasClient & Stores> {
+  const { people } = makePeopleAway(['dev-1', 'pm-1']);
+  const sources = { payments: new MemoryPayments(), ...stores };
+  const last = () => withRecords(makeEmptyPlan({ people }), sources, (id) => id);
+  return { ...(await danasClientOver(last, dana, stores)), ...stores };
 }
 
 /** The text a tool answers Dana's client. */

@@ -12,11 +12,7 @@ import { CountingSecrets } from '../access.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeAnswer, makeProof, makeSession, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
-
-/** Omar's account: in no workspace of the copy. */
-function makeOmar(over: Partial<SignedIn> = {}): SignedIn {
-  return makeSignedIn({ id: 'person-2', email: makeEmail('omar'), name: 'Omar', ...over });
-}
+import { makeOmar } from '../waiting.ts';
 
 /** A sign-in server that asks whether the copy lets the account in before it gives a session, and keeps the answer. */
 class AskingIdentities extends MemoryIdentities {

@@ -10,7 +10,6 @@ import { ROLE_TEMPLATES, type Access, type GanttPlan, type Settings } from '@vik
 import { test } from 'vitest';
 import { readPeople } from '../../src/application/people.ts';
 import { teamFrom } from '../../src/domain/team.ts';
-import { makeLeaveYear } from '../cards.ts';
 import { makeKeptWorkspace, makeSeedTeam } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeEmptyPlan, makeMilestone } from '../planning.ts';
@@ -132,15 +131,16 @@ async function leaveRead(access: Access, email: string): Promise<unknown[]> {
 }
 
 test('#426 AC1 AC6: one who edits time off reads what is left of everyone’s leave, a person of their own, a colleague of nobody’s', async () => {
-  const danas = [makeLeaveYear({ used: 0.33, waiting: 5, left: 23.67 })];
-  const all = [
-    ['dev-1', danas],
+  assert.deepEqual(await leaveRead(makeAreas({ timeOff: 'edit' }), makeEmail('lee')), [
+    ['dev-1', [{ year: 2026, days: 24, used: 0.33, waiting: 5, left: 23.67 }]],
     ['pm-1', undefined],
     ['dev-9', []],
-  ];
-  assert.deepEqual(await leaveRead(makeAreas({ timeOff: 'edit' }), makeEmail('lee')), all);
-  const own = [['dev-1', danas], ...['pm-1', 'dev-9'].map((id) => [id, undefined])];
-  assert.deepEqual(await leaveRead(makeAreas(), makeEmail()), own);
+  ]);
+  assert.deepEqual(await leaveRead(makeAreas(), makeEmail()), [
+    ['dev-1', [{ year: 2026, days: 24, used: 0.33, waiting: 5, left: 23.67 }]],
+    ['pm-1', undefined],
+    ['dev-9', undefined],
+  ]);
   assert.deepEqual(
     await leaveRead(makeAreas(), makeEmail('lee')),
     ['dev-1', 'pm-1', 'dev-9'].map((id) => [id, undefined]),
@@ -150,7 +150,7 @@ test('#426 AC1 AC6: one who edits time off reads what is left of everyone’s le
 test('#426 AC2: a part of a day takes its part of the hours a month Settings gives the person', async () => {
   const settings = { people: { 'dev-1': { hours: 92 } } };
   const [dana] = await readBy(ROLE_TEMPLATES.owner, null, { plan: makeLeavePlan(), settings });
-  assert.deepEqual(dana?.leave, [makeLeaveYear({ used: 0.5, waiting: 5, left: 23.5 })]);
+  assert.deepEqual(dana?.leave, [{ year: 2026, days: 24, used: 0.5, waiting: 5, left: 23.5 }]);
 });
 
 test('one limited to a project reads the people its records name, and themselves', async () => {

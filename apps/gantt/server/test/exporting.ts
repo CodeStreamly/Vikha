@@ -10,17 +10,17 @@
 import type { GanttPlan, LogEntry, UnplacedPayment, WorkspaceView } from '@vikha/domain';
 import { makeEmail } from './factories.ts';
 import { makeEmptyPlan, makeMilestone, makePeopleAway, makePlanCost, makePlanPayment } from './planning.ts';
-import { makeAutomation, makeWorkspaceHolidays } from './workspaces.ts';
+import { makeAutomation, makeWorkspaceHolidays, makeWorkspaceSettings } from './workspaces.ts';
 
 /** Acme's settings as its owner reads them: Trackly's address with a token set, one automation, Dana on the team. */
 export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceView {
-  const tracker = { site: 'https://acme.example', email: 'pm@acme.example', project: 'ACME', prioritiesPage: '42' };
+  const { tracker, timeOff } = makeWorkspaceSettings();
   return {
     name: 'Acme',
     logo: null,
     address: 'acme',
     tracker: { ...tracker, tokenSet: true, fields: null, statuses: null },
-    ...{ calendar: 'time-off@acme.example', teamCalendar: null, connectsCalendar: false },
+    ...{ calendar: timeOff.calendarId, teamCalendar: null, connectsCalendar: false },
     timezone: 'Europe/Kyiv',
     holidays: makeWorkspaceHolidays(),
     team: [

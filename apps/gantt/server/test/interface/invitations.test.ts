@@ -7,7 +7,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
-import type { SignedIn } from '../../src/application/signInPorts.ts';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import { CountingSecrets } from '../access.ts';
@@ -15,6 +14,7 @@ import { makeEmail } from '../factories.ts';
 import { makeInvitee, makeInviting } from '../inviting.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
+import { makeOmar } from '../waiting.ts';
 
 /** An answer: its status, its body (null when it is no JSON), where it sends the browser. */
 interface Answer {
@@ -72,11 +72,6 @@ class Browser {
     if (line.includes('Max-Age=0')) this.jar.delete(pair.slice(0, at));
     else this.jar.set(pair.slice(0, at), pair.slice(at + 1));
   }
-}
-
-/** Omar as Google knows him. */
-function makeOmar(over: Partial<SignedIn> = {}): SignedIn {
-  return makeSignedIn({ id: 'person-2', email: makeEmail('omar'), name: 'Omar', ...over });
 }
 
 /** Dana's copy, her browser, one of whoever signs in with `code-1` (Omar), and what is behind them. */

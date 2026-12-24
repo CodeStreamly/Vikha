@@ -6,22 +6,13 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { DemoCard } from '../../src/application/ports.ts';
 import { STUDIO } from '../../src/infrastructure/demo/content.ts';
 import { makeAgreement, makeCardFields, makeCardSent, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
-import { makeNewcomer, openCopy, type MemoryCopy } from '../copying.ts';
-
-/** The copy whose first workspace is the example, its people having these cards. */
-async function withCards(...carded: readonly DemoCard[]): Promise<MemoryCopy> {
-  const memory = await openCopy();
-  memory.studio.carded.push(...carded);
-  await memory.copy.welcome(makeNewcomer());
-  return memory;
-}
+import { makeNewcomer, openExample } from '../copying.ts';
 
 test('AC1 AC2: the demo’s cards are filled in by the PM, the agreement too, and say they came with the demo', async () => {
   const card = { ...makeCardSent(), ...makeAgreement() };
-  const { cards } = await withCards({ person: 'dev-1', card });
+  const { cards } = await openExample({ carded: [{ person: 'dev-1', card }] });
   const [{ log, ...kept } = makeKeptCard()] = await cards.all();
   assert.deepEqual(kept, { person: 'dev-1', ...makeCardFields() });
   assert.deepEqual(
@@ -31,7 +22,7 @@ test('AC1 AC2: the demo’s cards are filled in by the PM, the agreement too, an
 });
 
 test('#386 AC5: the example’s cards go with it, changed since or not, and one a person filled in stays', async () => {
-  const { copy, cards } = await withCards({ person: 'dev-1', card: makeCardSent() });
+  const { copy, cards } = await openExample({ carded: [{ person: 'dev-1', card: makeCardSent() }] });
   const own = makeKeptCard({ person: 'pm-1' });
   cards.kept.set('pm-1', own);
   await copy.clearExample(makeNewcomer().email);

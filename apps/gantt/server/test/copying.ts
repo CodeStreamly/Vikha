@@ -270,6 +270,15 @@ export function openKeptCopy(over: Partial<WorkspaceDraft> = {}, fixed: Fixed = 
   return openCopy(new MemoryWorkspaces(makeKeptWorkspace(over)), fixed);
 }
 
+/** The copy whose first workspace is the example, Pat's, its studio's people with these cards and asking for this. */
+export async function openExample(people: Partial<Pick<MemoryStudio, 'asked' | 'carded'>>): Promise<MemoryCopy> {
+  const memory = await openCopy();
+  memory.studio.asked.push(...(people.asked ?? []));
+  memory.studio.carded.push(...(people.carded ?? []));
+  await memory.copy.welcome(makeNewcomer());
+  return memory;
+}
+
 /** The members kept in memory, per workspace, with every change in order. */
 export class MemoryMembers implements MembersStore {
   readonly changes: (MemberChange & { readonly workspace: string })[] = [];

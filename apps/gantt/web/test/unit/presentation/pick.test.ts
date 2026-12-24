@@ -12,7 +12,16 @@ import type { WorkspaceRow } from '../../../src/application/workspaces.ts';
 import { isPicking, mountPick, PICK_PAGE } from '../../../src/presentation/pick.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
 import { fakeWaiting, makeWaitingInvitation } from '../../inviting.ts';
-import { keptProps, LOOKS, makeAddress, makeSeen, mountedWith, type Look } from '../../mounting.ts';
+import {
+  fakeEnter,
+  keptProps,
+  LOOKS,
+  LOOKS_SET,
+  makeAddress,
+  makeSeen,
+  mountedWith,
+  type Look,
+} from '../../mounting.ts';
 import { makeIcon } from '../../settingUp.ts';
 import { fakeWorkspaceSource, makeRanOutRow, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';
 
@@ -45,10 +54,7 @@ async function makeList(rows: readonly WorkspaceRow[] | null, opening: Opening =
     ...mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }, look === undefined ? {} : { look }),
     ...makeAddress(steps, { pathname: '/', search }),
   };
-  const enter = (name: string): Promise<null> => {
-    steps.push(`enter ${name}`);
-    return Promise.resolve(null);
-  };
+  const enter = fakeEnter(steps);
   const whose = { name: 'Dana Reyes', email: makeEmail(), canAdd: true, ...opening.whose };
   await mountPick(window, { whose, session: { ways, names }, rows, invitations, ...server, reporter: heard, enter });
   return { seen, steps, reports: heard.reports, props: seen.props.at(-1), last: () => seen.props.at(-1) };
@@ -243,6 +249,6 @@ void test('the list is drawn in the viewer’s language and theme', async () => 
   const drawn = await Promise.all(LOOKS.map(([look]) => makeList(makeUnopened(), { look })));
   assert.deepEqual(
     drawn.map(({ seen }) => seen.attributes),
-    LOOKS.map(([{ lang }, theme]) => [`lang=${lang}`, `data-theme=${theme}`]),
+    LOOKS_SET,
   );
 });

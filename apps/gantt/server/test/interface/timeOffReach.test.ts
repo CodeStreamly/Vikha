@@ -12,26 +12,17 @@ import assert from 'node:assert/strict';
 import type { GanttPlan, KeptTimeOff, TimeOffAction, WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { withRecords } from '../../src/application/planRecords.ts';
 import type { TimeOffSent } from '../../src/domain/keepingTimeOff.ts';
 import { posted, read, toCopy } from '../authorizing.ts';
-import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
-import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
-import { folder, KeptReports, services } from '../serving.ts';
-import { MemoryPayments } from '../support.ts';
+import { danasPeopleClient, fromDana, type DanasClient } from '../grantPeople.ts';
 import { FIRST_ID, makeKeptTimeOff, makeSentTimeOff, makeTimeOffChange, MemoryTimeOff } from '../timeOff.ts';
 
 /** Dana's client over a plan with Dana and Pat and this time off kept, Dana a member unless said. */
-async function asking(
+function asking(
   dana: Partial<WorkspaceMember> = { role: 'member' },
   ...kept: readonly KeptTimeOff[]
 ): Promise<DanasClient & { readonly timeOff: MemoryTimeOff }> {
-  const timeOff = new MemoryTimeOff(...kept);
-  const { plan: plans } = await services(folder(), new KeptReports());
-  const { people } = makePeopleAway(['dev-1', 'pm-1']);
-  const last = () => withRecords(makeEmptyPlan({ people }), { payments: new MemoryPayments(), timeOff }, (id) => id);
-  const plan = Object.assign(plans, { last, refresh: last });
-  return { ...(await danasClient('propose', { dana, swapped: { plan, timeOff } })), timeOff };
+  return danasPeopleClient({ timeOff: new MemoryTimeOff(...kept) }, dana);
 }
 
 /** What is sent: the action, the time off's id (none: it begins), the length of its history, its fields. */

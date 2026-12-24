@@ -9,13 +9,11 @@ import assert from 'node:assert/strict';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import { ConflictError } from '../../src/domain/conflict.ts';
-import { changedCard, type ChangedCard, type KeptCard } from '../../src/domain/keepingCards.ts';
+import { changedCard, type CardSent, type ChangedCard, type KeptCard } from '../../src/domain/keepingCards.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
 import { DbCards } from '../../src/infrastructure/database/personCards.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
-import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
-import { Sealer } from '../../src/infrastructure/sealing.ts';
 import {
   makeAgreement,
   makeCardChanging,
@@ -26,7 +24,6 @@ import {
   makeKeptCard,
   makeWeek,
 } from '../cards.ts';
-import { makeKey } from '../workspaces.ts';
 import {
   COPY_WORKSPACE,
   newerThan,
@@ -36,6 +33,7 @@ import {
   withMigrated,
   withWorkspace,
 } from './databases.ts';
+import { assertDeleteTakesOurs, constraintAgainst } from './stores.ts';
 
 /** The migration that keeps cards and notes. */
 const PERSON_CARDS = '20261223120014_person_cards.sql';
@@ -73,38 +71,44 @@ test('AC1 AC2: a card filled in and changed is read back as it stands, with each
   });
 });
 
-test('#424 AC2: the weeks set for a person are read back in their order, and the history holds what they were', async () => {
-  await withWorkspace(async (db) => {
+/** Dana's card as read back after each of two changes of it, first to `one`, then to `other`. */
+function readAfterEach(one: Partial<CardSent>, other: Partial<CardSent>): Promise<(KeptCard | undefined)[]> {
+  return withWorkspace(async (db) => {
     const store = new DbCards(db, COPY_WORKSPACE);
-    const [first, later] = [makeWeek({ hours: [7.5, 7.5, 0, 0, 24, 0.25, 0] }), makeWeek({ from: '2026-12-14' })];
-    await store.change({ id: 'dev-1', seen: 0 }, changedTo({ weeks: [later, first] }));
-    await store.change({ id: 'dev-1', seen: 1 }, changedTo({ weeks: [first] }));
-    const [kept] = await store.all();
-    assert.deepEqual([kept?.weeks, kept?.log[1]?.before], [[first], { weeks: [first, later] }]);
+    await store.change({ id: 'dev-1', seen: 0 }, changedTo(one));
+    const [first] = await store.all();
+    await store.change({ id: 'dev-1', seen: 1 }, changedTo(other));
+    const [second] = await store.all();
+    return [first, second];
   });
-});
+}
 
-test('#425 AC5: the countries set for a person are read back in their order, and the history holds what they were', async () => {
-  await withWorkspace(async (db) => {
-    const store = new DbCards(db, COPY_WORKSPACE);
-    const [first, later] = [makeCountry(), makeCountry({ from: '2027-01-04', country: null })];
-    await store.change({ id: 'dev-1', seen: 0 }, changedTo({ countries: [later, first] }));
-    await store.change({ id: 'dev-1', seen: 1 }, changedTo({ countries: [first] }));
-    const [kept] = await store.all();
-    assert.deepEqual([kept?.countries, kept?.log[1]?.before], [[first], { countries: [first, later] }]);
+/** What a card holds from a day on: the test of it, its field, and two of them, the earlier first. */
+const FROM_DAYS = [
+  [
+    '#424 AC2: the weeks set for a person are read back in their order, and the history holds what they were',
+    'weeks',
+    () => [makeWeek({ hours: [7.5, 7.5, 0, 0, 24, 0.25, 0] }), makeWeek({ from: '2026-12-14' })],
+  ],
+  [
+    '#425 AC5: the countries set for a person are read back in their order, and the history holds what they were',
+    'countries',
+    () => [makeCountry(), makeCountry({ from: '2027-01-04', country: null })],
+  ],
+] as const;
+
+for (const [name, field, makeBoth] of FROM_DAYS) {
+  test(name, async () => {
+    const [first, later] = makeBoth();
+    const [, kept] = await readAfterEach({ [field]: [later, first] }, { [field]: [first] });
+    assert.deepEqual([kept?.[field], kept?.log[1]?.before], [[first], { [field]: [first, later] }]);
   });
-});
+}
 
 test('#426 AC1: the days of leave set for a person are read back to a tenth, and the history holds what they were', async () => {
-  await withWorkspace(async (db) => {
-    const store = new DbCards(db, COPY_WORKSPACE);
-    await store.change({ id: 'dev-1', seen: 0 }, changedTo({ leave: { days: 25.5 } }));
-    const [set] = await store.all();
-    await store.change({ id: 'dev-1', seen: 1 }, changedTo({ leave: null }));
-    const [cleared] = await store.all();
-    assert.deepEqual([set?.leave, cleared?.leave], [{ days: 25.5 }, null]);
-    assert.deepEqual(cleared?.log[1]?.before, { leave: { days: 25.5 } });
-  });
+  const [set, cleared] = await readAfterEach({ leave: { days: 25.5 } }, { leave: null });
+  assert.deepEqual([set?.leave, cleared?.leave], [{ days: 25.5 }, null]);
+  assert.deepEqual(cleared?.log[1]?.before, { leave: { days: 25.5 } });
 });
 
 test('AC6: a card changed since it was opened, or whose change is refused, stays as it was', async () => {
@@ -134,22 +138,15 @@ test('two workspaces keep the card of one person apart, and the delete of one ta
     const [acme, lumen] = await twoWorkspaces(db);
     const [ours, theirs] = [new DbCards(db, scopeFor(acme)), new DbCards(db, scopeFor(lumen))];
     await ours.change({ id: 'dev-1', seen: 0 }, changedTo());
-    const before = await theirs.all();
-    const kept = await theirs.change({ id: 'dev-1', seen: 0 }, changedTo({ role: 'Lead' }));
-    await new DbWorkspaces(db, new Sealer(makeKey())).wipe(acme);
-    assert.deepEqual([before, await ours.all(), await theirs.all()], [[], [], [kept]]);
+    const keep = () => theirs.change({ id: 'dev-1', seen: 0 }, changedTo({ role: 'Lead' }));
+    await assertDeleteTakesOurs(db, acme, { ours, theirs, keep });
   });
 });
 
 /** What the database refuses a card with this agreement for: the constraint's name. */
-async function refusedBy(db: Kysely<Database>, ...over: Parameters<typeof makeAgreement>): Promise<string> {
-  const card = makeCardFields(...over);
-  try {
-    await new DbCards(db, COPY_WORKSPACE).change({ id: 'dev-1', seen: 0 }, () => ({ card, step: makeCardStep() }));
-    return 'kept';
-  } catch (error: unknown) {
-    return /constraint "([^"]+)"/u.exec(String(error))?.[1] ?? String(error);
-  }
+function refusedBy(db: Kysely<Database>, ...over: Parameters<typeof makeAgreement>): Promise<string> {
+  const changed = { card: makeCardFields(...over), step: makeCardStep() };
+  return constraintAgainst(() => new DbCards(db, COPY_WORKSPACE).change({ id: 'dev-1', seen: 0 }, () => changed));
 }
 
 test('the database itself refuses days of an agreement out of order, and days of none', async () => {

@@ -6,9 +6,9 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { changedCard } from '../../src/domain/keepingCards.ts';
 import { countriesOf } from '../../src/domain/keepingCountries.ts';
-import { makeCardChanging, makeCardFields, makeCardSent, makeCountry, makeKeptCard } from '../cards.ts';
+import { makeCountry } from '../cards.ts';
+import { assertLeftAsHeld, assertSetOver } from '../savedCards.ts';
 
 test('AC5: the countries are kept the earliest first, one that counted already left out', () => {
   const [polish, again] = [makeCountry(), makeCountry({ from: '2026-12-14' })];
@@ -26,16 +26,12 @@ test('AC2: the workspace’s country chosen before any other is nothing to keep,
 });
 
 test('AC5: a set country is told with what the countries were before, and the rest of the card stays', () => {
-  const held = makeKeptCard({ countries: [makeCountry()] });
-  const countries = [makeCountry(), makeCountry({ from: '2026-12-21', country: 'DE' })];
-  const { card, step } = changedCard(held, { ...makeCardSent(), countries }, makeCardChanging());
-  assert.deepEqual([card, step.before], [{ ...makeCardFields(), countries }, { countries: [makeCountry()] }]);
+  const german = makeCountry({ from: '2026-12-21', country: 'DE' });
+  assertSetOver({ countries: [makeCountry()] }, { countries: [makeCountry(), german] });
 });
 
 test('a card sent without its countries leaves them as they were', () => {
-  const held = makeKeptCard({ countries: [makeCountry()] });
-  const { card, step } = changedCard(held, makeCardSent({ role: 'Lead' }), makeCardChanging());
-  assert.deepEqual([card.countries, step.before], [[makeCountry()], { role: 'Developer' }]);
+  assertLeftAsHeld({ countries: [makeCountry()] });
 });
 
 test('two countries from one day are refused at the day they count from', () => {

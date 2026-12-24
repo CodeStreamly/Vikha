@@ -16,6 +16,7 @@ import {
   type MarkDecided,
   type ProblemDecided,
 } from '../src/domain/deciding.ts';
+import { entryFactory } from './factories.ts';
 
 /** The site's check for a missing charter, switched off by pm-1 on 3 Dec 2026. */
 export function makeCheckDecision(over: Partial<CheckDecision> = {}): CheckDecision {
@@ -31,9 +32,11 @@ export function makeDismissed(over: Partial<Dismissal> = {}): Dismissal {
 }
 
 /** What the page sends with a decision by pm-1, its reason given; any of it may be given. */
-export function makeDecisionChange<A extends string>(action: A, over: Partial<Change<A>> = {}): Change<A> {
-  return { action, by: 'pm-1', comment: 'agreed with the client', summary: 'told by the page', ...over };
-}
+export const makeDecisionChange = entryFactory<Omit<Change<string>, 'action'>>({
+  by: 'pm-1',
+  comment: 'agreed with the client',
+  summary: 'told by the page',
+});
 
 /** The decisions kept in memory, each as it was told to the store too. */
 export class MemoryDecisions implements DecisionsStore {

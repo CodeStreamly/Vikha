@@ -129,71 +129,54 @@ function clear(db: Kysely<Database>, id: string, payments: readonly string[]): P
 /** The ids of the fixtures' payments. */
 const PAYMENTS = ['PL-1', 'PL-2', 'PL-3', 'PL-5'];
 
-test("AC5: the example's rows go and the person's own stay, their fee no longer naming a payment that went", async () => {
-  await withMigrated(async (db) => {
+/** What this reads of Acme once its example went, a person's own rows beside it. */
+function leftInAcme<T>(read: (db: Kysely<Database>, acme: string) => Promise<T>): Promise<T> {
+  return withMigrated(async (db) => {
     const [acme] = await twoWorkspaces(db);
     await plantExample(db, acme);
     await plantOwn(db, acme);
     await clear(db, acme, PAYMENTS);
-    const left = await sql<{ left: string }>`SELECT concat_ws(',', (SELECT count(*) FROM receipts),
-      (SELECT count(*) FROM payment_log), (SELECT count(*) FROM workspace_log)) AS left`.execute(db);
-    assert.deepEqual(
-      [await heldIn(db, acme), left.rows[0]?.left],
-      [[['OWN-1'], ['CO-103'], ['OWN-1'], ['omar@acme.example'], false], '0,0,1'],
-    );
+    return read(db, acme);
   });
+}
+
+test("AC5: the example's rows go and the person's own stay, their fee no longer naming a payment that went", async () => {
+  const left = await leftInAcme(async (db, acme) => {
+    const { rows } = await sql<{ left: string }>`SELECT concat_ws(',', (SELECT count(*) FROM receipts),
+      (SELECT count(*) FROM payment_log), (SELECT count(*) FROM workspace_log)) AS left`.execute(db);
+    return [await heldIn(db, acme), rows[0]?.left];
+  });
+  assert.deepEqual(left, [[['OWN-1'], ['CO-103'], ['OWN-1'], ['omar@acme.example'], false], '0,0,1']);
 });
 
 test('AC5: what the example decided about its problems goes, and what a person decided stays', async () => {
-  await withMigrated(async (db) => {
-    const [acme] = await twoWorkspaces(db);
-    await plantExample(db, acme);
-    await plantOwn(db, acme);
-    await clear(db, acme, PAYMENTS);
-    const { checks, dismissed, marks } = await new DbDecisions(db, scopeFor(acme)).all();
-    const reasons = [...checks, ...dismissed].map(({ comment }) => comment);
-    assert.deepEqual([reasons, marks], [['Ours', 'Ours'], { Ours: { shared: true } }]);
-  });
+  const { checks, dismissed, marks } = await leftInAcme((db, acme) => new DbDecisions(db, scopeFor(acme)).all());
+  const reasons = [...checks, ...dismissed].map(({ comment }) => comment);
+  assert.deepEqual([reasons, marks], [['Ours', 'Ours'], { Ours: { shared: true } }]);
 });
 
 test('AC5: the time off the example’s people asked for goes with its history, and a person’s own stays', async () => {
-  await withMigrated(async (db) => {
-    const [acme] = await twoWorkspaces(db);
-    await plantExample(db, acme);
-    await plantOwn(db, acme);
-    await clear(db, acme, PAYMENTS);
-    const left = await new DbTimeOff(db, scopeFor(acme)).all();
+  const [left, steps] = await leftInAcme(async (db, acme) => {
     const { rows } = await sql<{ steps: string }>`SELECT count(*)::text AS steps FROM time_off_log`.execute(db);
-    assert.deepEqual([left.map(({ note }) => note), rows], [['Ours'], [{ steps: '2' }]]);
+    return [await new DbTimeOff(db, scopeFor(acme)).all(), rows] as const;
   });
+  assert.deepEqual([left.map(({ note }) => note), steps], [['Ours'], [{ steps: '2' }]]);
 });
 
 test('#12: the cards the example filled in go with their history, changed since too, and a person’s own stays', async () => {
-  await withMigrated(async (db) => {
-    const [acme] = await twoWorkspaces(db);
-    await plantExample(db, acme);
-    await plantOwn(db, acme);
-    await clear(db, acme, PAYMENTS);
-    const left = await new DbCards(db, scopeFor(acme)).all();
-    assert.deepEqual(
-      left.map(({ person, log }) => [person, log.map(({ comment }) => comment)]),
-      [['dev-1', ['Ours', 'Later']]],
-    );
-  });
+  const left = await leftInAcme((db, acme) => new DbCards(db, scopeFor(acme)).all());
+  assert.deepEqual(
+    left.map(({ person, log }) => [person, log.map(({ comment }) => comment)]),
+    [['dev-1', ['Ours', 'Later']]],
+  );
 });
 
 test('AC5: what the example’s member chose to be known by goes with them, and a person’s own choice stays', async () => {
-  await withMigrated(async (db) => {
-    const [acme] = await twoWorkspaces(db);
-    await plantExample(db, acme);
-    await plantOwn(db, acme);
-    await clear(db, acme, PAYMENTS);
-    const left = await new DbProfiles(db, scopeFor(acme)).all();
-    assert.deepEqual(
-      left.map(({ email }) => email),
-      [makeEmail('omar')],
-    );
-  });
+  const left = await leftInAcme((db, acme) => new DbProfiles(db, scopeFor(acme)).all());
+  assert.deepEqual(
+    left.map(({ email }) => email),
+    [makeEmail('omar')],
+  );
 });
 
 test('AC5: with no payment left the planning rates go too, and another workspace keeps every row', async () => {

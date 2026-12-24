@@ -7,7 +7,7 @@
  * @remarks
  * The defaults are pinned by `test/smoke/cardFactories.test.ts`.
  */
-import type { CardAgreement, CardChange, LeaveYear, PersonCountry, PersonWeek } from '@vikha/domain';
+import type { CardAgreement, CardChange, PersonCountry, PersonWeek } from '@vikha/domain';
 import type { CardsStore, NotesStore, Opened, PersonNote } from '../src/application/ports.ts';
 import { unchangedSince } from '../src/domain/conflict.ts';
 import type { CardChanging, CardSent, CardStep, ChangedCard, KeptCard } from '../src/domain/keepingCards.ts';
@@ -33,11 +33,6 @@ export function makeCountry(over: Partial<PersonCountry> = {}): PersonCountry {
 /** A working week from Monday 7 Dec 2026 on: four long days, from Monday to Thursday. */
 export function makeWeek(over: Partial<PersonWeek> = {}): PersonWeek {
   return { from: '2026-12-07', hours: [10, 10, 10, 10, 0, 0, 0], ...over };
-}
-
-/** The leave of 2026 of a person with 24 days a year, nothing of it used or waiting. */
-export function makeLeaveYear(over: Partial<LeaveYear> = {}): LeaveYear {
-  return { year: 2026, days: 24, used: 0, waiting: 0, left: 24, ...over };
 }
 
 /** Dana's card as one who is not sent her agreement sends it. */

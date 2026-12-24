@@ -15,9 +15,8 @@ import { test } from 'vitest';
 import { z } from 'zod';
 import { posted, read, toCopy } from '../authorizing.ts';
 import { makeCheckDecision, makeDecisionChange, makeDismissed, MemoryDecisions } from '../decisions.ts';
-import { danasClient, fromDana, toldBy, type DanasClient } from '../grantPeople.ts';
+import { danasClientOver, fromDana, toldBy, type DanasClient } from '../grantPeople.ts';
 import { makeEmptyPlan, makeMilestone, makePeopleAway } from '../planning.ts';
-import { folder, KeptReports, services } from '../serving.ts';
 
 /** The facts the site's late task rests on. */
 const LATE = 'due=2026-12-01;status=In Progress';
@@ -46,13 +45,11 @@ async function deciding(
   decisions = new MemoryDecisions(),
   made = makeLate,
 ): Promise<DanasClient & { readonly decisions: MemoryDecisions }> {
-  const { plan: plans } = await services(folder(), new KeptReports());
   const last = async () => {
     const { checks, dismissed, marks } = await decisions.all();
     return { plan: { ...made(), checks: [...checks], dismissed: [...dismissed], marks }, notes: [] };
   };
-  const plan = Object.assign(plans, { last, refresh: last });
-  return { ...(await danasClient('propose', { dana, swapped: { plan, decisions } })), decisions };
+  return { ...(await danasClientOver(last, dana, { decisions })), decisions };
 }
 
 /** What Dana is answered to this decision. */

@@ -12,7 +12,6 @@ import assert from 'node:assert/strict';
 import type { AccessLevel, GanttPerson, WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { withRecords } from '../../src/application/planRecords.ts';
 import type { CardSent, KeptCard } from '../../src/domain/keepingCards.ts';
 import { posted, read, toCopy } from '../authorizing.ts';
 import {
@@ -21,28 +20,20 @@ import {
   makeCardSent,
   makeCountry,
   makeKeptCard,
-  makeLeaveYear,
   makeWeek,
   MemoryCards,
   MemoryNotes,
 } from '../cards.ts';
 import { makeEmail } from '../factories.ts';
-import { danasClient, fromDana, toldBy, type DanasClient } from '../grantPeople.ts';
-import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
-import { folder, KeptReports, services } from '../serving.ts';
-import { MemoryPayments } from '../support.ts';
+import { danasPeopleClient, fromDana, toldBy, type DanasClient } from '../grantPeople.ts';
+import { makePeopleAway } from '../planning.ts';
 
 /** Dana's client with the stores behind her copy. */
 type Carded = DanasClient & { readonly cards: MemoryCards; readonly notes: MemoryNotes };
 
 /** Dana's client over a plan with Dana and Pat and these cards kept, Dana a member with these rights. */
-async function carded(dana: Partial<WorkspaceMember>, ...kept: readonly KeptCard[]): Promise<Carded> {
-  const [cards, notes] = [new MemoryCards(...kept), new MemoryNotes()];
-  const { plan: plans } = await services(folder(), new KeptReports());
-  const { people } = makePeopleAway(['dev-1', 'pm-1']);
-  const last = () => withRecords(makeEmptyPlan({ people }), { payments: new MemoryPayments(), cards }, (id) => id);
-  const plan = Object.assign(plans, { last, refresh: last });
-  return { ...(await danasClient('propose', { dana, swapped: { plan, cards, notes } })), cards, notes };
+function carded(dana: Partial<WorkspaceMember>, ...kept: readonly KeptCard[]): Promise<Carded> {
+  return danasPeopleClient({ cards: new MemoryCards(...kept), notes: new MemoryNotes() }, dana);
 }
 
 /** A member with these looks at the people, the money and the time off. */
@@ -148,7 +139,7 @@ test('#426 AC1: days of leave set by one who edits people and time off are on th
   const told = agents.parse(JSON.parse(await toldBy(dana, 'read_people'))).people.map(({ leave }) => leave);
   assert.deepEqual(
     [status, (await peopleOf(dana))[1]?.leave, told],
-    [200, { days: 24 }, [undefined, [makeLeaveYear()]]],
+    [200, { days: 24 }, [undefined, [{ year: 2026, days: 24, used: 0, waiting: 0, left: 24 }]]],
   );
 });
 

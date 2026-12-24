@@ -42,10 +42,21 @@ export function makeTimeOff(over: Partial<TimeOff> = {}): TimeOff {
   return { id: 'event-1', summary: 'Vacation — Danka', ...day, creator: '', ...over };
 }
 
-/** A change Dana made on 3 Dec 2026 at 14:05, with no comment. */
-export function makeLogEntry<A extends string>(action: A, over: Partial<LogEntry<A>> = {}): LogEntry<A> {
-  return { at: '2026-12-03T14:05', by: 'dev-1', action, summary: 'Received', comment: '', ...over };
+/** Makes what is said of any action: a fresh one each time, with only the parts given in place of the usual ones. */
+type EntryFactory<Said> = <A extends string>(action: A, over?: Partial<Said & { action: A }>) => Said & { action: A };
+
+/** The factory of the entries that say this of their action unless a test says otherwise. */
+export function entryFactory<Said extends object>(said: Said): EntryFactory<Said> {
+  return (action, over = {}) => ({ action, ...said, ...over });
 }
+
+/** A change Dana made on 3 Dec 2026 at 14:05, with no comment. */
+export const makeLogEntry = entryFactory<Omit<LogEntry<string>, 'action'>>({
+  at: '2026-12-03T14:05',
+  by: 'dev-1',
+  summary: 'Received',
+  comment: '',
+});
 
 /** A receipt of 1,000 EUR on 2 Dec 2026, at a rate set by hand. */
 export function makeReceipt(over: Partial<StoredReceipt> = {}): StoredReceipt {

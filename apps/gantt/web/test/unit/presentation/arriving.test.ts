@@ -22,6 +22,15 @@ function arrivedAt(session: PageSession, search = '', pathname = '/'): string[] 
   return steps;
 }
 
+/** The steps taken at this query by a person who is in, by nobody where an account signs in, and where nothing does. */
+function eachArrivedAt(search: string): string[][] {
+  return [
+    arrivedAt({ person: makeSignedInPerson(), ways: ['google', 'name'], names: [] }, search),
+    arrivedAt({ person: null, ways: ['google'], names: [] }, search),
+    arrivedAt({ person: null, ways: [], names: [] }, search),
+  ];
+}
+
 /** The query a refused sign-in comes back to the start with. */
 const REFUSED = '?signIn=The%20person%20cancelled';
 
@@ -79,27 +88,13 @@ void test('a sign-in refused on the way to the steps is told at the start they l
 });
 
 void test('#393 AC1: a person who just joined is asked how their teammates see them, and nobody else is', () => {
-  const [visit, ways] = ['?new=person', ['google', 'name']];
-  assert.deepEqual(
-    [
-      arrivedAt({ person: makeSignedInPerson(), ways, names: [] }, visit),
-      arrivedAt({ person: null, ways: ['google'], names: [] }, visit),
-      arrivedAt({ person: null, ways: [], names: [] }, visit),
-    ],
-    [['first visit of Dana Reyes'], ['sign in'], ['open for nobody']],
-  );
+  const steps = [['first visit of Dana Reyes'], ['sign in'], ['open for nobody']];
+  assert.deepEqual(eachArrivedAt('?new=person'), steps);
 });
 
 void test('#388 AC1: a person who is in gets the list of their workspaces at its address, and nobody else does', () => {
-  const [list, ways] = ['?pick=workspace', ['google', 'name']];
-  assert.deepEqual(
-    [
-      arrivedAt({ person: makeSignedInPerson(), ways, names: [] }, list),
-      arrivedAt({ person: null, ways: ['google'], names: [] }, list),
-      arrivedAt({ person: null, ways: [], names: [] }, list),
-    ],
-    [['workspaces of Dana Reyes'], ['sign in'], ['open for nobody']],
-  );
+  const steps = [['workspaces of Dana Reyes'], ['sign in'], ['open for nobody']];
+  assert.deepEqual(eachArrivedAt('?pick=workspace'), steps);
 });
 
 void test('#388 AC4: an account in no workspace gets the list at the start, before any screen to sign in', () => {

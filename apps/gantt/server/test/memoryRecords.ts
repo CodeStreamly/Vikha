@@ -4,6 +4,7 @@
  * What a copy in memory keeps of its workspaces besides their settings: the payments, the procurements, what was decided
  * about the problems, the time off, the people's cards, the notes on them and what people chose to be known by; and the example's part of it deleted.
  */
+import type { PeopleStores } from '../src/application/peoplePorts.ts';
 import type { ExampleRows } from '../src/application/workspacePorts.ts';
 import { MemoryCards, MemoryNotes } from './cards.ts';
 import { MemoryDecisions } from './decisions.ts';
@@ -11,26 +12,33 @@ import { MemoryProfiles } from './profiles.ts';
 import { MemoryCosts, MemoryPayments } from './support.ts';
 import { MemoryTimeOff } from './timeOff.ts';
 
-/** The records of every workspace of a copy in memory. */
-export interface MemoryRecords {
-  readonly payments: MemoryPayments;
-  readonly costs: MemoryCosts;
-  readonly decisions: MemoryDecisions;
+/** The people's part of the records: their time off, their cards and the notes on them. */
+interface MemoryPeople extends PeopleStores {
   readonly timeOff: MemoryTimeOff;
   readonly cards: MemoryCards;
   readonly notes: MemoryNotes;
+}
+
+/** The records of every workspace of a copy in memory. */
+export interface MemoryRecords extends MemoryPeople {
+  readonly payments: MemoryPayments;
+  readonly costs: MemoryCosts;
+  readonly decisions: MemoryDecisions;
   readonly profiles: MemoryProfiles;
+}
+
+/** The people's part with nothing kept yet. */
+function makePeople(): MemoryPeople {
+  return { timeOff: new MemoryTimeOff(), cards: new MemoryCards(), notes: new MemoryNotes() };
 }
 
 /** The records of a copy that keeps nothing yet. */
 export function makeRecords(): MemoryRecords {
   return {
+    ...makePeople(),
     payments: new MemoryPayments(),
     costs: new MemoryCosts(),
     decisions: new MemoryDecisions(),
-    timeOff: new MemoryTimeOff(),
-    cards: new MemoryCards(),
-    notes: new MemoryNotes(),
     profiles: new MemoryProfiles(),
   };
 }

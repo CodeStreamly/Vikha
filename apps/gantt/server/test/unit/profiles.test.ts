@@ -10,24 +10,14 @@ import { test } from 'vitest';
 import { ProfilesService } from '../../src/application/profiles.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import { makeEmail } from '../factories.ts';
+import { makePlanSources } from '../moneyServices.ts';
 import { makePicture, makeProfile, MemoryProfiles, profilesOver } from '../profiles.ts';
-import { CLOCK, MemoryPayments, sourcedTasks, teamFile } from '../support.ts';
-
-/** The tasks of the fixtures, pulled once. */
-const TASKS = {
-  pull: () => Promise.resolve(),
-  tasks: () => Promise.resolve(sourcedTasks()),
-  pulledAt: () => Promise.resolve('2026-12-03T19:40'),
-  pullState: () => Promise.resolve(null),
-};
+import { MemoryPayments } from '../support.ts';
 
 /** The plans of the fixtures with what people chose put in, and how Dana is on the last one. */
 function planned(): { readonly profiles: ProfilesService; readonly dana: () => Promise<GanttPerson | undefined> } {
   const profiles = profilesOver(new MemoryProfiles());
-  const plans = new PlanService({
-    ...{ tasks: TASKS, team: teamFile(), payments: new MemoryPayments(), clock: CLOCK },
-    profiles,
-  });
+  const plans = new PlanService({ ...makePlanSources(new MemoryPayments()), profiles });
   return { profiles, dana: async () => (await plans.last()).plan.people.find(({ id }) => id === 'dev-1') };
 }
 

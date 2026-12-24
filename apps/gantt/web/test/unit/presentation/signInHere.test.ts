@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import type { SignInProps, SignInWay } from '../../../../design-system/index.d.ts';
 import type { PageSession } from '../../../src/application/session.ts';
 import { mountSignInHere } from '../../../src/presentation/signInHere.ts';
-import { keptProps, makeAddress, makeSeen, mountedWith } from '../../mounting.ts';
+import { fakeEnter, keptProps, makeAddress, makeSeen, mountedWith } from '../../mounting.ts';
 
 /** What the page did: SignIn's props as last drawn, and each step it took. */
 interface Asked {
@@ -38,10 +38,7 @@ function askedBy(session: PageSession, search = LUMEN, page?: string): Asked {
     ...mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }),
     ...makeAddress(steps, { pathname: '/workspace/delete', search }),
   };
-  const enter = (name: string): Promise<null> => {
-    steps.push(`enter ${name}`);
-    return Promise.resolve(null);
-  };
+  const enter = fakeEnter(steps);
   mountSignInHere(window, session, page === undefined ? { enter } : { enter, page });
   return { props: seen.props.at(-1), steps };
 }

@@ -15,10 +15,7 @@ import { RefusedError } from '../../src/domain/recording.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
-import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
-import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { makeDeciding, makeKeptTimeOff, makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
-import { makeKey } from '../workspaces.ts';
 import {
   COPY_WORKSPACE,
   newerThan,
@@ -28,6 +25,7 @@ import {
   withMigrated,
   withWorkspace,
 } from './databases.ts';
+import { assertDeleteTakesOurs, constraintAgainst } from './stores.ts';
 
 /** The migration that keeps what the team's calendar did in a step. */
 const LINE_KINDS = '20261223155109_time_off_line_kinds.sql';
@@ -138,21 +136,13 @@ test('two workspaces keep time off apart, and the delete of one takes its own al
     const [ours, theirs] = [new DbTimeOff(db, scopeFor(acme)), new DbTimeOff(db, scopeFor(lumen))];
     const { id } = await ours.add(makeBegun());
     await assert.rejects(theirs.move({ id, seen: 1 }, decided('timeOff.approve')), ConflictError);
-    const before = await theirs.all();
-    const kept = await theirs.add(makeBegun());
-    await new DbWorkspaces(db, new Sealer(makeKey())).wipe(acme);
-    assert.deepEqual([before, await ours.all(), await theirs.all()], [[], [], [kept]]);
+    await assertDeleteTakesOurs(db, acme, { ours, theirs, keep: () => theirs.add(makeBegun()) });
   });
 });
 
 /** What the database refuses this time off with: the constraint's name. */
-async function refusedBy(db: Kysely<Database>, over: Partial<KeptTimeOff>): Promise<string> {
-  try {
-    await new DbTimeOff(db, COPY_WORKSPACE).add(makeBegun(over));
-    return 'kept';
-  } catch (error: unknown) {
-    return /constraint "([^"]+)"/u.exec(String(error))?.[1] ?? String(error);
-  }
+function refusedBy(db: Kysely<Database>, over: Partial<KeptTimeOff>): Promise<string> {
+  return constraintAgainst(() => new DbTimeOff(db, COPY_WORKSPACE).add(makeBegun(over)));
 }
 
 test('the database itself refuses days out of order, hours of many days and a decision without its reason or author', async () => {

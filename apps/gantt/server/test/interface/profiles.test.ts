@@ -13,21 +13,19 @@ import { test } from 'vitest';
 import { PICTURE_TYPES } from '../../src/domain/profile.ts';
 import { read, toCopy } from '../authorizing.ts';
 import { makeEmail } from '../factories.ts';
-import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
+import { danasClient, danasClientOver, fromDana, type DanasClient } from '../grantPeople.ts';
 import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
 import { dataAddress, makePicture, makeProfile, MemoryProfiles, profilesOver } from '../profiles.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 
 /** Dana's client over a plan of Dana and Pat, Dana kept as given, over this store. */
-async function known(
+function known(
   store = new MemoryProfiles(),
   dana: Partial<WorkspaceMember> = { role: 'manager', access: { projects: 'all' } },
 ): Promise<DanasClient> {
-  const { plan: plans } = await services(folder(), new KeptReports());
   const plan = makeEmptyPlan(makePeopleAway(['dev-1', 'pm-1']));
-  const last = () => Promise.resolve({ plan, notes: [] });
   const profiles = profilesOver(store, { [makeEmail('pat')]: 'pm-1' });
-  return danasClient('propose', { dana, swapped: { plan: Object.assign(plans, { last, refresh: last }), profiles } });
+  return danasClientOver(() => Promise.resolve({ plan, notes: [] }), dana, { profiles });
 }
 
 /** The request that changes a profile as this body says. */

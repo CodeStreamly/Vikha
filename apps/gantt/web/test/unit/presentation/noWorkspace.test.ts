@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mountNoWorkspace, type NoWorkspaceProps } from '../../../src/presentation/noWorkspace.ts';
-import { keptProps, LOOKS, makeSeen, mountedWith, type Look, type Seen } from '../../mounting.ts';
+import { keptProps, LOOKS, LOOKS_SET, makeSeen, mountedWith, type Look, type Seen } from '../../mounting.ts';
 
 /** The page opened at acme.vikha.local, which no workspace has. */
 function openedNowhere(setup: { look?: Look; hasRoot?: boolean } = {}) {
@@ -29,10 +29,7 @@ void test('AC5 and #388: the page names the address opened, and leads to the lis
 
 void test('the page is drawn in the viewer’s language and theme', () => {
   const drawn = LOOKS.map(([look]) => openedNowhere({ look }).seen.attributes);
-  assert.deepEqual(
-    drawn,
-    LOOKS.map(([{ lang }, theme]) => [`lang=${lang}`, `data-theme=${theme}`]),
-  );
+  assert.deepEqual(drawn, LOOKS_SET);
 });
 
 void test('a page with no #root is refused', () => {

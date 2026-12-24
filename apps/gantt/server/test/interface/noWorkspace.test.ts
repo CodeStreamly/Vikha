@@ -247,22 +247,18 @@ async function toldEmpty(on: 'net' | 'machine', origin: string): Promise<unknown
   return answers.map(({ status, body }) => [status, body]);
 }
 
+/** What browsers nobody signed in with are told: these ways in, and of each whether its copy is empty. */
+function makeTold(ways: object, ...empties: readonly boolean[]): unknown[] {
+  return empties.map((empty) => [401, { error: 'Sign in first', ...ways, empty }]);
+}
+
 test('on the internet a signed-out browser is told the copy is empty only when it holds no workspace', async () => {
-  const told = { error: 'Sign in first', ways: ['google'] };
-  const [held, empty] = [
-    [401, { ...told, empty: false }],
-    [401, { ...told, empty: true }],
-  ];
-  assert.deepEqual(await toldEmpty('net', NET), [held, held, empty]);
+  assert.deepEqual(await toldEmpty('net', NET), makeTold({ ways: ['google'] }, false, false, true));
 });
 
 test('on its own machine a signed-out browser is told the copy is empty while its first workspace is none', async () => {
-  const told = { error: 'Sign in first', ways: ['google', 'name'], names: [] };
-  const [held, empty] = [
-    [401, { ...told, empty: false }],
-    [401, { ...told, empty: true }],
-  ];
-  assert.deepEqual(await toldEmpty('machine', HOME), [held, empty, empty]);
+  const ways = { ways: ['google', 'name'], names: [] };
+  assert.deepEqual(await toldEmpty('machine', HOME), makeTold(ways, false, true, true));
 });
 
 test('on its own machine a copy with no workspace at all tells an account it is in none and may make one', async () => {

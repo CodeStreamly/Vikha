@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { httpWorkspaceView } from '../../src/infrastructure/httpWorkspaceView.ts';
 import { outcomesOf } from '../calls.ts';
 import { fakeServer, makeEmail } from '../fixtures.ts';
-import { makeTeamCalendar, makeWorkspaceChange, makeWorkspaceHolidays, makeWorkspaceView } from '../settingUp.ts';
+import { makeTeamCalendar, makeWorkspaceChange, makeWorkspaceView } from '../settingUp.ts';
 
 void test('read is GET /api/workspace and answers the workspace as the server sends it', async () => {
   const fields = { project: 'customfield_1', start: 'customfield_2' };
@@ -29,7 +29,7 @@ void test('an empty copy, and a person who may not see the settings, read none',
 void test('a field the page does not read is left out; a workspace it cannot read refuses the answer', async () => {
   const extra = { ...makeWorkspaceView(), secret: 'x', tracker: { ...makeWorkspaceView().tracker, token: 'y' } };
   assert.deepEqual(await httpWorkspaceView(fakeServer(200, { workspace: extra }).fetchFn).read(), makeWorkspaceView());
-  const tracker = makeWorkspaceView().tracker;
+  const { tracker, holidays } = makeWorkspaceView();
   const broken: readonly (readonly [string, unknown])[] = [
     ['name', 7],
     ['logo', 7],
@@ -42,10 +42,10 @@ void test('a field the page does not read is left out; a workspace it cannot rea
     ['tracker', { ...tracker, statuses: { Doing: 'Somewhere' } }],
     ['tracker', null],
     ['example', 'yes'],
-    ['holidays', { ...makeWorkspaceHolidays(), country: null }],
-    ['holidays', { ...makeWorkspaceHolidays(), off: [7] }],
-    ['holidays', { ...makeWorkspaceHolidays(), own: [{ date: '2026-12-31' }] }],
-    ['holidays', { ...makeWorkspaceHolidays(), own: [{ name: 'Office closed' }] }],
+    ['holidays', { ...holidays, country: null }],
+    ['holidays', { ...holidays, off: [7] }],
+    ['holidays', { ...holidays, own: [{ date: '2026-12-31' }] }],
+    ['holidays', { ...holidays, own: [{ name: 'Office closed' }] }],
   ];
   const answers = [...broken.map(([part, value]) => ({ ...makeWorkspaceView(), [part]: value })), 'none'];
   const read = (workspace: unknown) => httpWorkspaceView(fakeServer(200, { workspace }).fetchFn).read();

@@ -9,16 +9,8 @@ import { test } from 'vitest';
 import type { DemoRequest } from '../../src/application/ports.ts';
 import { STUDIO } from '../../src/infrastructure/demo/content.ts';
 import { timeOffUntil } from '../../src/infrastructure/demo/people.ts';
-import { makeNewcomer, openCopy, type MemoryCopy } from '../copying.ts';
+import { makeNewcomer, openExample } from '../copying.ts';
 import { makeKeptTimeOff, makeSentTimeOff } from '../timeOff.ts';
-
-/** The copy whose first workspace is the example, its people asking for this. */
-async function withRequests(...asked: readonly DemoRequest[]): Promise<MemoryCopy> {
-  const memory = await openCopy();
-  memory.studio.asked.push(...asked);
-  await memory.copy.welcome(makeNewcomer());
-  return memory;
-}
 
 /** The days between two, in days. */
 function daysBetween(from: string, to: string): number {
@@ -31,7 +23,8 @@ function makeRequest(decided: DemoRequest['decided']): DemoRequest {
 }
 
 test('each person asks for their own, and the PM approves one, declines one and leaves one waiting', async () => {
-  const { timeOff } = await withRequests(makeRequest(null), makeRequest('approved'), makeRequest('declined'));
+  const asked = [makeRequest(null), makeRequest('approved'), makeRequest('declined')];
+  const { timeOff } = await openExample({ asked });
   const kept = await timeOff.all();
   const steps = kept.map(({ log }) => log.map((line) => `${line.by} ${line.action}`));
   assert.deepEqual(
@@ -42,12 +35,12 @@ test('each person asks for their own, and the PM approves one, declines one and 
       ['declined', 'We ship', 'pm-1'],
     ],
   );
-  const asked = 'dev-1 timeOff.ask';
-  assert.deepEqual(steps, [[asked], [asked, 'pm-1 timeOff.approve'], [asked, 'pm-1 timeOff.decline']]);
+  const ask = 'dev-1 timeOff.ask';
+  assert.deepEqual(steps, [[ask], [ask, 'pm-1 timeOff.approve'], [ask, 'pm-1 timeOff.decline']]);
 });
 
 test('each step says what it was, and that it came with the demo', async () => {
-  const { timeOff } = await withRequests(makeRequest('approved'), makeRequest('declined'));
+  const { timeOff } = await openExample({ asked: [makeRequest('approved'), makeRequest('declined')] });
   const said = [...timeOff.kept.values()].map(({ log }) => log.map((line) => line.summary));
   const reasons = [...timeOff.kept.values()].flatMap(({ log }) => log.map((line) => line.comment));
   assert.deepEqual(said, [
@@ -58,7 +51,7 @@ test('each step says what it was, and that it came with the demo', async () => {
 });
 
 test('#386 AC5: the example’s time off goes with it, and what a person asked for stays', async () => {
-  const { copy, timeOff } = await withRequests({ off: makeSentTimeOff(), decided: null });
+  const { copy, timeOff } = await openExample({ asked: [{ off: makeSentTimeOff(), decided: null }] });
   timeOff.kept.set('own', makeKeptTimeOff({ id: 'own' }));
   await copy.clearExample(makeNewcomer().email);
   assert.deepEqual([...timeOff.kept.keys()], ['own']);

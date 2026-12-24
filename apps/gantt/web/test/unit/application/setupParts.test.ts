@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import type { WorkspaceView } from '@vikha/domain';
 import { changeOf } from '../../../src/application/setupChange.ts';
 import { fixedTouched, keptOf, keptSetupOf, setupOf, unkeptParts } from '../../../src/application/setupParts.ts';
-import { makeAutomation, makeIcon, makeKeptSetup, makeWorkspaceHolidays, makeWorkspaceView } from '../../settingUp.ts';
+import { makeAutomation, makeIcon, makeKeptSetup, makeWorkspaceView } from '../../settingUp.ts';
 
 void test('the window shows the copy’s real values, its own parts at their defaults until someone keeps them', () => {
   const tracker = {
@@ -121,7 +121,8 @@ void test('#425 AC3: another country, a day worked on and a day added are asked 
 void test('#425: a setup that says nothing of the days off asks for them as the workspace holds them', () => {
   const view = makeWorkspaceView();
   const { daysOff: _daysOff, ...next } = setupOf(view, null);
-  assert.deepEqual(changeOf(next, view).holidays, makeWorkspaceHolidays());
+  const own = [{ date: '2027-01-02', name: 'Bridge day' }];
+  assert.deepEqual(changeOf(next, view).holidays, { country: 'PL', off: ['2027-01-06'], own });
 });
 
 void test('the team, the AI turned on, a status in the backlog and a due field are named as not kept, in order', () => {

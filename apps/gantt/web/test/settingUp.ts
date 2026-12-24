@@ -1,14 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The page's test data for the workspace's settings window, invented: Acme's workspace as the server answers it. */
-import type {
-  OfferedCalendars,
-  TeamCalendar,
-  WorkspaceChange,
-  WorkspaceHolidays,
-  WorkspaceProblems,
-  WorkspaceView,
-} from '@vikha/domain';
+import type { OfferedCalendars, TeamCalendar, WorkspaceChange, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
 import type { GanttAutomation } from '../../design-system/index.d.ts';
 import type { ProblemsSource } from '../src/application/problems.ts';
 import type { KeptSetup } from '../src/application/setupParts.ts';
@@ -26,7 +19,8 @@ export function fakeProblems(...answers: (WorkspaceProblems | Error)[]): Problem
 /**
  * Acme's workspace as the copy runs on it: its tracker at acme.example with a token set, a calendar, Kyiv's time and
  * Dana on the team, no AI or automation saved, problems going to Vikha's developers, nothing set by the environment, no
- * example in it; `over` changes some of it.
+ * example in it; Poland's public holidays, Epiphany of 2027 worked on and the Saturday before it off for everyone;
+ * `over` changes some of it.
  */
 export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceView {
   return {
@@ -42,7 +36,7 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
     },
     ...{ calendar: 'time-off@acme.example', teamCalendar: null, connectsCalendar: false },
     timezone: 'Europe/Kyiv',
-    holidays: makeWorkspaceHolidays(),
+    holidays: { country: 'PL', off: ['2027-01-06'], own: [{ date: '2027-01-02', name: 'Bridge day' }] },
     team: [{ id: 'dev-1', name: 'Dana', email: 'dana@acme.example' }],
     ai: null,
     automations: [],
@@ -53,11 +47,6 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
     example: false,
     ...over,
   };
-}
-
-/** Poland's public holidays, Epiphany of 2027 worked on and the Saturday before it off for everyone. */
-export function makeWorkspaceHolidays(over: Partial<WorkspaceHolidays> = {}): WorkspaceHolidays {
-  return { country: 'PL', off: ['2027-01-06'], own: [{ date: '2027-01-02', name: 'Bridge day' }], ...over };
 }
 
 /** An icon as the settings page cuts it: a picture's address. */
@@ -87,7 +76,8 @@ export function makeAutomation(over: Partial<GanttAutomation> = {}): GanttAutoma
 
 /** A save that renames Acme's workspace to Lumen Works and moves it to Warsaw's time, the rest as it runs. */
 export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): WorkspaceChange {
-  const { site, email, project, prioritiesPage, fields, statuses } = makeWorkspaceView().tracker;
+  const { tracker: shown, holidays } = makeWorkspaceView();
+  const { site, email, project, prioritiesPage, fields, statuses } = shown;
   const tracker = { site, email, project, prioritiesPage, fields, statuses };
   const calendars = { calendar: 'time-off@acme.example', teamCalendar: null };
   const kept = { ...calendars, ai: null, automations: [], problems: { to: 'github' } as const };
@@ -98,7 +88,7 @@ export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): Worksp
     tracker,
     token: null,
     timezone: 'Europe/Warsaw',
-    holidays: makeWorkspaceHolidays(),
+    holidays,
     ...kept,
     ...over,
   };

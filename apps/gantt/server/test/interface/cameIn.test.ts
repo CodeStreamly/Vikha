@@ -16,6 +16,15 @@ import { KeptReports } from '../serving.ts';
 import { makeMembership } from '../switching.ts';
 import { daysIn, signInAt, visiting, visitingAsOmar } from '../visiting.ts';
 
+/** Ola, who came in on 7 December and switched to Acme at the copy's own address, on this day. */
+async function inAcme(today = '2026-12-07'): ReturnType<typeof visiting> {
+  const visit = await visiting();
+  await enterAt(visit.browser, HOME);
+  await pickAt(visit.browser, HOME, 'workspace-1');
+  visit.workspaces.today = today;
+  return visit;
+}
+
 test('AC1: a name entered keeps the day in the workspace it opens, and in none it did not open', async () => {
   const { browser, workspaces } = await visiting();
   await enterAt(browser, ACME);
@@ -23,10 +32,7 @@ test('AC1: a name entered keeps the day in the workspace it opens, and in none i
 });
 
 test('AC1: a switch keeps the day in the workspace switched to', async () => {
-  const { browser, workspaces } = await visiting();
-  await enterAt(browser, HOME);
-  await pickAt(browser, HOME, 'workspace-1');
-  workspaces.today = '2026-12-08';
+  const { browser, workspaces } = await inAcme('2026-12-08');
   await pickAt(browser, HOME, 'quill-1');
   assert.deepEqual(daysIn(workspaces), [
     ['quill-1', '2026-12-08'],
@@ -35,9 +41,7 @@ test('AC1: a switch keeps the day in the workspace switched to', async () => {
 });
 
 test('AC1: a workspace made keeps the day its maker came into it', async () => {
-  const { browser, workspaces } = await visiting();
-  await enterAt(browser, HOME);
-  await pickAt(browser, HOME, 'workspace-1');
+  const { browser, workspaces } = await inAcme();
   await browser.ask(`${HOME}/api/workspaces`, { method: 'POST', body: { name: 'Studio' } });
   assert.deepEqual(daysIn(workspaces), [
     ['made-1', '2026-12-07'],
@@ -46,10 +50,7 @@ test('AC1: a workspace made keeps the day its maker came into it', async () => {
 });
 
 test('AC1: an address opened for the first time keeps the day there, and its page read again on a later day keeps none', async () => {
-  const { browser, workspaces } = await visiting();
-  await enterAt(browser, HOME);
-  await pickAt(browser, HOME, 'workspace-1');
-  workspaces.today = '2026-12-08';
+  const { browser, workspaces } = await inAcme('2026-12-08');
   await browser.ask(`${QUILLBROOK}/api/session`);
   workspaces.today = '2026-12-09';
   await browser.ask(`${QUILLBROOK}/api/session`);

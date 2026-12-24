@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Deleting } from '../../../src/application/workspaceDelete.ts';
 import { mountDelete, type DeleteHost, type DeletePageProps } from '../../../src/presentation/workspaceDelete.ts';
-import { keptProps, LOOKS, makeSeen, mountedWith, type Look, type Seen } from '../../mounting.ts';
+import { keptProps, LOOKS, LOOKS_SET, makeSeen, mountedWith, type Look, type Seen } from '../../mounting.ts';
 import { makeSignedInPerson } from '../../signingIn.ts';
 
 /** Dana, Acme's owner, on its delete page. */
@@ -64,7 +64,7 @@ void test('the page speaks the viewer’s language in their theme', async () => 
   await Promise.all(drawn.map((page) => page.mounted));
   assert.deepEqual(
     drawn.map(({ seen }) => seen.attributes),
-    LOOKS.map(([{ lang }, theme]) => [`lang=${lang}`, `data-theme=${theme}`]),
+    LOOKS_SET,
   );
 });
 

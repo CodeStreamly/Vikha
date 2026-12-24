@@ -13,7 +13,7 @@ import { workspaceSetupProps } from '../../../src/presentation/workspaceSetup.ts
 import { makeDrawnWindow, openDesignSystem } from '../../designSystem.ts';
 import { makePageDeps } from '../../drawing.ts';
 import { plan } from '../../fixtures.ts';
-import { makeWorkspaceHolidays, makeWorkspaceView } from '../../settingUp.ts';
+import { makeWorkspaceView } from '../../settingUp.ts';
 
 const design = await openDesignSystem();
 
@@ -25,7 +25,7 @@ function makeHolidays(): PublicHolidays {
       { date: '2027-05-01', name: 'May Day' },
     ],
   };
-  return { ...makeWorkspaceHolidays(), lists };
+  return { ...makeWorkspaceView().holidays, lists };
 }
 
 /** The buttons of the settings of a workspace in Poland, with these lists sent or none. */

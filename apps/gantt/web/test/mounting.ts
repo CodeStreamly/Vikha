@@ -25,6 +25,14 @@ export const LOOKS: readonly [Look, string][] = [
   [{ lang: 'en', theme: 'light', isSystemDark: true }, 'light'],
 ];
 
+/** The attributes the root element is given in each of {@link LOOKS}, in the same order. */
+export const LOOKS_SET: readonly (readonly string[])[] = [
+  ['lang=en', 'data-theme=dark'],
+  ['lang=ru', 'data-theme=dark'],
+  ['lang=uk', 'data-theme=light'],
+  ['lang=en', 'data-theme=light'],
+];
+
 /** What a page did: the props its component got, what its use cases were given, and what it drew and set. */
 export interface Seen<P> {
   readonly props: P[];
@@ -116,6 +124,14 @@ export function makeAddress(
       reload: () => steps.push('reload'),
     },
     history: { replaceState: (_state: null, unused: string, url: string) => steps.push(`rewrite ${unused}${url}`) },
+  };
+}
+
+/** An entry by name that lets everybody in, each name kept in `steps`. */
+export function fakeEnter(steps: string[]): (name: string) => Promise<null> {
+  return (name) => {
+    steps.push(`enter ${name}`);
+    return Promise.resolve(null);
   };
 }
 
