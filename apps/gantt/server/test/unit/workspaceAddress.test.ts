@@ -86,6 +86,11 @@ test("Vikha's own addresses and encoded names are kept, and a name that only beg
   assert.deepEqual(asked.filter(isReserved), asked.slice(0, 9));
 });
 
+test("the name of Vikha's maker is an address like any other, and Vikha's own name stays kept", () => {
+  assert.equal(givenAddress('codestreamly'), 'codestreamly');
+  assert.deepEqual(['codestreamly', 'vikha'].map(isReserved), [false, true]);
+});
+
 test('an address given is taken as it is, one that may not be an address is refused, a kept one is told as taken', () => {
   const rule =
     'An address is 1 to 63 lowercase Latin letters, digits and dashes, with a letter in it and no dash at an end';

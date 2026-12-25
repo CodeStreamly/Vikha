@@ -68,7 +68,7 @@ const UKRAINIAN_LATIN: ReadonlyMap<string, string> = new Map([
 /** The addresses kept for Vikha itself and for what a domain's own services are called; never given to a workspace. */
 const RESERVED: ReadonlySet<string> = new Set(
   [
-    'www app api mcp admin root vikha codestreamly local localhost internal',
+    'www app api mcp admin root vikha local localhost internal',
     'auth oauth sso login signin sign-in signup sign-up account accounts id',
     'mail email smtp imap pop mx ftp ssh vpn dns ns ns1 ns2',
     'autoconfig autodiscover wpad isatap postmaster hostmaster webmaster abuse security',
