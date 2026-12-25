@@ -69,7 +69,11 @@ export class EnvFileVersion implements RunningVersion {
     this.#folder = folder;
   }
 
-  /** The last `VIKHA_VERSION` line's value, quotes taken off; rejects when there is none. */
+  /**
+   * The last `VIKHA_VERSION` line's value, quotes taken off; rejects when there is none.
+   *
+   * @knownIssue defect - only the form `VIKHA_VERSION=<version>` is read, not the others Compose takes (#690)
+   */
   async read(): Promise<string> {
     const text = await readFile(join(this.#folder, '.env'), 'utf8');
     const lines = text.split('\n').filter((line) => /^\s*VIKHA_VERSION=/u.test(line));
