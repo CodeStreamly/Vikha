@@ -105,7 +105,7 @@ export class MemoryProvider {
   readonly fetch = async (url: string, init: { readonly body?: unknown }): Promise<Response> => {
     const form = init.body instanceof URLSearchParams ? Object.fromEntries(init.body) : {};
     this.asked.push({ url, form });
-    const keys = await KEYS;
+    const keys = await keyPair();
     if (url === 'https://www.googleapis.com/oauth2/v3/certs') {
       return Response.json({
         keys: [{ ...(await exportJWK(keys.publicKey)), kid: 'key-1', alg: 'RS256', use: 'sig' }],
@@ -113,16 +113,30 @@ export class MemoryProvider {
     }
     if (url !== 'https://oauth2.googleapis.com/token') throw new Error(`nothing answers at ${url}`);
     if (this.refusal !== null) return Response.json(this.refusal.body, { status: this.refusal.status });
-    const key = this.isForged ? (await FORGED).privateKey : keys.privateKey;
+    const key = this.isForged ? (await forgedPair()).privateKey : keys.privateKey;
     const token = await new SignJWT(this.#claims).setProtectedHeader({ alg: 'RS256', kid: this.keyId }).sign(key);
     const held = { access_token: 'provider-access', token_type: 'Bearer', expires_in: 3599, ...this.grants };
     return Response.json({ ...held, id_token: token });
   };
 }
 
-/** The provider's keys, and another pair no key set names; made once, since making an RSA pair is slow. */
-const KEYS = generateKeyPair('RS256');
-const FORGED = generateKeyPair('RS256');
+/**
+ * A pair of keys made when it is first asked for, and once, since making an RSA pair is slow.
+ *
+ * @remarks
+ * Never as the file is loaded: a test file that signs nobody in would end while a pair is being made, and Node aborts
+ * the whole run then.
+ */
+function madeOnAsk(): () => ReturnType<typeof generateKeyPair> {
+  let pair: ReturnType<typeof generateKeyPair> | null = null;
+  return () => (pair ??= generateKeyPair('RS256'));
+}
+
+/** The provider's keys. */
+const keyPair = madeOnAsk();
+
+/** Another pair, which no key set names. */
+const forgedPair = madeOnAsk();
 
 /** The copy's sessions in memory: an address belongs to the first account that came with it. */
 export class MemorySessions implements SignInSessions {
