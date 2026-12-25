@@ -6,7 +6,7 @@
 import type { GanttCost, GanttPayment, PaymentLogEntry } from '../../design-system/index.d.ts';
 import type { ErrorReporter, ReportContext, PlanSource, PulledPlan, SharedSettings } from '../src/application/ports.ts';
 import type { ServerPlan } from '../src/domain/plan.ts';
-import type { ServerUpdates } from '@vikha/domain';
+import type { PlanSync, ServerUpdates } from '@vikha/domain';
 
 /** A plan with these task keys and nothing else on it, as the server sends it. */
 export function plan(items: string[] = ['DEMO-1', 'DEMO-2']): ServerPlan {
@@ -39,6 +39,11 @@ export function plan(items: string[] = ['DEMO-1', 'DEMO-2']): ServerPlan {
       history: [],
     })),
   };
+}
+
+/** How the pulls of the tasks go: from Acme's own board, its times in Kyiv, the last one done, unless changed. */
+export function makeSync(over: Partial<PlanSync> = {}): PlanSync {
+  return { source: 'Acme board', timezone: 'Europe/Kyiv', ...over };
 }
 
 /** A PlanSource whose answers are given: a plan, or an error. */

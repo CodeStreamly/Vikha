@@ -10,7 +10,7 @@ import { makeEmptyPlan, makeViewer } from '../planning.ts';
 /** A plan holding every part it may, the charters too, and a part nobody wrote a rule for. */
 function makeFullPlan(): GanttPlan {
   const unruled = { risks: [{ id: 'R-1' }] };
-  const sync = { timezone: 'Asia/Tbilisi' };
+  const sync = { source: 'Board', timezone: 'Asia/Tbilisi' };
   const finance = { reporting: 'EUR', rates: {}, paidShare: 0.95 };
   const money = { finance, unplaced: [], paymentsAsOf: '2026-12-03T19:41' };
   return makeEmptyPlan({ ...money, sync, charters: [{ project: 'site', state: 'draft' }], ...unruled });

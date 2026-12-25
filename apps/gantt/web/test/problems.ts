@@ -12,5 +12,5 @@ export function makeWarning(over: Partial<GanttWarning> = {}): GanttWarning {
 /** The limits GanttApp hands a check, at the design system's defaults. */
 export function makeCheckOptions(over: Partial<GanttCheckOptions> = {}): GanttCheckOptions {
   const load = { loadUnder: 70, loadOver: 100, hoursMissing: 50, reviewHours: 1 };
-  return { ...load, blockedLimit: 3, lateDays: 2, horizonWeeks: 6, ...over };
+  return { ...load, blockedLimit: 3, lateDays: 2, horizonWeeks: 6, soonDays: 14, ...over };
 }

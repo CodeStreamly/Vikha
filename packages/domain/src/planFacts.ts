@@ -11,12 +11,18 @@ export interface PlanFacts {
   readonly item: (key: string | null) => GanttItem | undefined;
   /** The tasks right under this one. */
   readonly children: (key: string) => readonly GanttItem[];
-  /** The tasks that block this one. */
+  /** The tasks that block this one, each once. */
   readonly blockers: (key: string) => readonly GanttItem[];
   /** The hours each person logged on this task, in the order they first did. */
   readonly logged: (key: string) => ReadonlyMap<string, number>;
   /** Whether a person said this of the task; the team's own task has the sub-tasks right under it be the team's too. */
   readonly isMarked: (item: GanttItem, mark: ItemMark) => boolean;
+}
+
+/** Finds one of these tasks by its key: undefined for none, or one that is not among them. */
+export function itemByKey(items: readonly GanttItem[]): PlanFacts['item'] {
+  const byKey = new Map<string | null, GanttItem>(items.map((item) => [item.key, item]));
+  return (key) => byKey.get(key);
 }
 
 /** The items by each key they are listed under, in their own order. */
@@ -50,12 +56,11 @@ function marksOf({ marks = {} }: GanttPlan): PlanFacts['isMarked'] {
 
 /** The plan's facts. */
 export function factsOf(plan: GanttPlan): PlanFacts {
-  const byKey = new Map<string | null, GanttItem>(plan.items.map((item) => [item.key, item]));
   return {
     plan,
-    item: (key) => byKey.get(key),
+    item: itemByKey(plan.items),
     children: listedBy(plan.items, ({ parent }) => [parent]),
-    blockers: listedBy(plan.items, ({ blocks }) => blocks),
+    blockers: listedBy(plan.items, ({ blocks }) => [...new Set(blocks)]),
     logged: hoursLogged(plan),
     isMarked: marksOf(plan),
   };

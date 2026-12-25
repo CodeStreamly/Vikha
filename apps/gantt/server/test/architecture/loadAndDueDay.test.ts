@@ -2,16 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A person's load and a payment's expected day in `@vikha/domain` are the design system's, for every plan: the week's
- * planned and logged hours and where they went, its time off and public holidays, norm, share and tone, the weeks over capacity, the expected day and its basis, and
+ * planned and logged hours and where they went, its time off and public holidays, norm, share, tone and the decimals
+ * its hours are written with, the weeks over capacity, the expected day and its basis, and
  * the load's settings made safe, all as the page computes them, so an agent is told what the page shows.
  *
  * @remarks
  * The rules are run from the vendored bundle's own source (`test/design.ts`), on plans drawn at random: a new design version that changes a
  * rule fails here until the shared domain follows it. The plan has no agents' stories (`GanttDelivery`) and no
  * client's acceptance (`GanttAcceptance`): Vikha's plan holds neither, so the bundle runs without them too.
- *
- * @knownIssue design - the bundle takes the hours of a part-day absence on a weekend from the week, though nobody works
- * that day, so no plan drawn here has one (#465)
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
@@ -54,11 +52,6 @@ function makeDrawnItems() {
 /** An item drawn at random. */
 const item = makeDrawnItems();
 
-/** Whether the day is a Saturday or a Sunday. */
-function isRest(iso: string): boolean {
-  return new Date(iso).getUTCDay() % 6 === 0;
-}
-
 /** A plan of up to three people, their time off and logged hours, on a day drawn too. */
 function makeDrawnPlans() {
   return fc
@@ -82,11 +75,9 @@ function makeDrawnPlans() {
           makeMilestone({ ...drawn, key: `K-${String(place)}`, parent: parentIn(items, drawn) }),
         ),
         people: people.map(({ known }, place) => ({ id: `p${String(place)}`, name: 'Dana', short: 'D', ...known })),
-        timeOff: away
-          .filter(([, from, , hours]) => hours === null || !isRest(from))
-          .map(([who, from, length, hours]) => {
-            return { person: `p${String(who)}`, from, to: addDays(from, length), note: '', hours };
-          }),
+        timeOff: away.map(([who, from, length, hours]) => {
+          return { person: `p${String(who)}`, from, to: addDays(from, length), note: '', hours };
+        }),
         worklogs: logs.map(([who, date, hours]) => ({ person: `p${String(who)}`, date, hours, key: 'K-0' })),
       }),
       hoursMonth: people.flatMap(({ hoursMonth }, place) =>
@@ -128,16 +119,22 @@ function designedMondays(plan: GanttPlan): string[] {
   return days.filter((monday) => typeof monday === 'string');
 }
 
-/** A week of the shared rule with its fields named as the bundle names them. */
+/**
+ * A week of the shared rule with its fields named as the bundle names them.
+ *
+ * @remarks
+ * None of its hours stand on a project closed to who looks (`elsewhere`): the plan compared is whole.
+ */
 function makeDesignWeek(week: WeekLoad): unknown {
-  const { planned, logged, norm, offDays, offHours, tone } = week;
+  const { planned, logged, norm, offDays, offHours, tone, digits } = week;
   return {
-    ...{ planned, logged, norm, offDays, offHours, tone },
+    ...{ planned, logged, norm, offDays, offHours, tone, digits },
     past: week.time === 'past',
     current: week.time === 'current',
     items: week.loggedOn,
     util: week.share,
     over: tone === 'over',
+    elsewhere: null,
   };
 }
 
@@ -156,7 +153,7 @@ function designedWeeks(plan: GanttPlan, load: LoadRules): unknown {
 }
 
 test.prop([plans, rules], { numRuns: 400 })(
-  'every person’s week is the design system’s: hours, where they went, time off, norm, share and tone',
+  'every person’s week is the design system’s: hours, where they went, time off, norm, share, tone and decimals',
   (drawn, drawnRules) => {
     const load: LoadRules = { ...drawnRules, hoursMonth: new Map(drawn.hoursMonth) };
     assert.deepEqual(ourWeeks(drawn.plan, load), designedWeeks(drawn.plan, load));

@@ -21,7 +21,8 @@ export function httpDecisions(fetchFn: Fetch<'POST'>): DecisionsStore {
       (await answered(await sent('/api/problems/checks', { check, change }), holds<Kept>('check'))).check,
     problem: async (problem, change) =>
       (await answered(await sent('/api/problems', { problem, change }), holds<Kept>('problem'))).problem,
-    mark: async (mark, change) =>
-      (await answered(await sent('/api/problems/marks', { mark, change }), holds<Kept>('mark'))).mark,
+    mark: async (mark, change) => {
+      await answered(await sent('/api/problems/marks', { mark, change }), holds<Kept>('mark'));
+    },
   };
 }

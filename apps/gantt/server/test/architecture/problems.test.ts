@@ -6,13 +6,14 @@
  *
  * @remarks
  * The design system's list is the one GanttApp makes: `GanttDomain.warnings` less what Settings switches off
- * (`GanttView.onlyVisible`), by the plan with the projects' deadlines from Settings on it (`designedProblems`), and less
- * the charters missing where the plan keeps none ({@link expectedProblems}). It is compared on plans drawn at random, on the demo studio's and on the fixtures'. The
- * order is not compared, no part-day absence is drawn on a weekend (`loadAndDueDay.test.ts` says why), and a problem of no task has no `key` here where the design system writes null.
+ * (`GanttView.onlyVisible`), by the plan with the projects' deadlines from Settings on it (`designedProblems`). It is
+ * compared on plans drawn at random, on the demo studio's and on the fixtures'. The order is not compared, and a problem
+ * of no task has no `key` here where the design system writes null.
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
 import {
+  addDays,
   PROBLEM_RULES,
   problemSettingsOf,
   problemsOf,
@@ -33,6 +34,7 @@ import {
   someDay,
   tenths,
 } from '../design.ts';
+import { person } from '../drawnPeople.ts';
 import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
 import { buildPlan } from '../../src/domain/plan.ts';
 import { sources } from '../support.ts';
@@ -40,19 +42,6 @@ import { sources } from '../support.ts';
 /** The problems the shared domain finds in this plan, under these settings. */
 function ourProblems(plan: GanttPlan, settings: Settings): string[] {
   return listedProblems(crossed(problemsOf(plan, problemSettingsOf(settings))));
-}
-
-/**
- * The design system's problems as the server should tell them.
- *
- * @remarks
- * One thing is left out: `charterMissing` on a plan that holds no `charters` at all. The design system takes that for
- * charters nobody wrote and asks each running project for one, though nobody can write one yet. On a plan that holds
- * them, even none, nothing is left out.
- */
-function expectedProblems(plan: GanttPlan, settings: Settings): string[] {
-  const found = designedProblems(plan, settings);
-  return plan.charters === undefined ? found.filter((told) => !told.includes('["rule","charterMissing"]')) : found;
 }
 
 /** What of an item the rules read, drawn at random; the tracker marks only a milestone as one without end. */
@@ -69,7 +58,7 @@ function makeDrawnItems() {
     status: fc.constantFrom<GanttItem['status']>('To Do', 'In Progress', 'Blocked', 'Done', 'Canceled'),
     assignee: fc.option(fc.constantFrom('p0', 'p1'), { nil: null }),
     estimate: fc.option(fc.oneof(tenths(80), fc.constantFrom(8, 40)), { nil: null }),
-    blocks: fc.subarray(['K-0', 'K-1', 'K-2']),
+    blocks: fc.array(fc.constantFrom('K-0', 'K-1', 'K-2'), { maxLength: 3 }),
     invoice: fc.constantFrom(false, false, false, true),
     isEndless: fc.constantFrom(false, false, true),
     blockedSince: fc.option(day, { nil: undefined }),
@@ -143,19 +132,21 @@ function makeDrawnPlans() {
       today: day,
       items: fc.array(makeDrawnItems(), { maxLength: 9 }),
       away: fc.array(fc.tuple(fc.constantFrom('p0', 'p1'), day, fc.constantFrom(null, 3)), { maxLength: 4 }),
+      staff: fc.tuple(person, person),
       logs: fc.array(makeDrawnLogs(), { maxLength: 8 }),
       payments: makeDrawnPayments(),
       charters: makeDrawnCharters(),
       marks: makeDrawnMarks(),
     })
-    .map(({ today, items, away, logs, payments, charters, marks }) =>
+    .map(({ today, items, away, staff, logs, payments, charters, marks }) =>
       makeEmptyPlan({
         ...{ today, ...(charters === undefined ? {} : { charters }), ...(marks === undefined ? {} : { marks }) },
         projects: ['site', 'app'].map((id) => ({ id, name: `The ${id}`, priority: 1, team: [] })),
-        people: ['p0', 'p1', 'p2'].map((id) => ({ id, name: id, short: id, norm: 40 })),
-        timeOff: away
-          .filter(([, from, hours]) => hours === null || new Date(from).getUTCDay() % 6 !== 0)
-          .map(([person, from, hours]) => ({ person, from, to: from, note: '', hours })),
+        people: [...staff.map(({ known }) => known), { norm: 40 }].map((known, place) => {
+          const id = `p${String(place)}`;
+          return { ...known, id, name: id, short: id };
+        }),
+        timeOff: away.map(([who, from, hours]) => ({ person: who, from, to: from, note: '', hours })),
         items: items.map(({ dates, blockedSince, isEndless, ...drawn }, place) =>
           makeMilestone({
             ...drawn,
@@ -183,6 +174,7 @@ function makeDrawnDeadline() {
 function makeDrawnSettings() {
   return fc.record({
     blockedLimit: fc.constantFrom(0, 1, 3, 25, 'many'),
+    soonDays: fc.constantFrom(0, 1, 14, 29.5, 60, 75, 'soon'),
     loadOver: fc.constantFrom(100, 120),
     horizonWeeks: fc.constantFrom(1, 6),
     hiddenProjects: fc.subarray(['site', 'app']),
@@ -195,20 +187,46 @@ function makeDrawnSettings() {
 test.prop([makeDrawnPlans(), makeDrawnSettings()], { numRuns: 1500 })(
   'AC3: every problem of a plan is the design system’s, and there are as many',
   (plan, kept) => {
-    assert.deepEqual(ourProblems(plan, kept), expectedProblems(plan, kept));
+    assert.deepEqual(ourProblems(plan, kept), designedProblems(plan, kept));
+  },
+);
+
+/** Work under a milestone some days from today, about as near as Settings calls near, and what Settings calls so. */
+function makeDrawnNearing() {
+  const ahead = [-1, 0, 1, 2, 13, 14, 15, 59, 60, 61] as const;
+  return fc
+    .record({
+      ahead: fc.constantFrom(...ahead),
+      soonDays: fc.constantFrom<(number | string)[]>(...ahead, 'soon'),
+      type: fc.constantFrom<GanttItem['type'][]>('task', 'subtask'),
+      cat: fc.constantFrom<GanttItem['cat'][]>('todo', 'progress'),
+      assignee: fc.constantFrom(null, null, 'p0'),
+    })
+    .map(({ ahead: days, soonDays, ...drawn }) => {
+      const today = '2026-12-03';
+      const milestone = makeMilestone({ key: 'K-0', due: addDays(today, days) });
+      const work = makeMilestone({ key: 'K-1', epic: 'K-0', start: null, due: null, ...drawn });
+      return { plan: makeEmptyPlan({ today, items: [milestone, work] }), kept: { soonDays } };
+    });
+}
+
+test.prop([makeDrawnNearing()], { numRuns: 1000 })(
+  'work of a milestone about as near as Settings calls near is told as nobody’s and as overdue from the page’s own day',
+  ({ plan, kept }) => {
+    assert.deepEqual(ourProblems(plan, kept), designedProblems(plan, kept));
   },
 );
 
 test('AC3: on the demo’s plan the server finds as many problems as the page, and the same ones', () => {
   const plan = buildStudioPlan();
-  assert.deepEqual(ourProblems(plan, {}), expectedProblems(plan, {}));
-  assert.deepEqual([ourProblems(plan, {}).length, designedProblems(plan, {}).length], [24, 31]);
+  assert.deepEqual(ourProblems(plan, {}), designedProblems(plan, {}));
+  assert.equal(ourProblems(plan, {}).length, 24);
 });
 
 test('AC3: on the fixtures’ plan the server finds as many problems as the page, and the same ones', () => {
   const plan = buildPlan(sources());
-  assert.deepEqual(ourProblems(plan, {}), expectedProblems(plan, {}));
-  assert.deepEqual([ourProblems(plan, {}).length, designedProblems(plan, {}).length], [1, 2]);
+  assert.deepEqual(ourProblems(plan, {}), designedProblems(plan, {}));
+  assert.equal(ourProblems(plan, {}).length, 1);
 });
 
 test('AC2: GanttApp lists exactly the problems sent with the plan, whatever it finds by itself, a check for each rule', () => {

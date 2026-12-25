@@ -20,9 +20,17 @@ import { fakeInvitations, makeOpenInvitation } from '../../inviting.ts';
 /** The server's refusal of a link somebody joined with. */
 const USED = new InvitationRefusedError('This invitation was used already', 'used');
 
+/** What a link that lets nobody in shows. */
+type Refused = Extract<InvitationShown, { kind: 'refused' }>;
+
 /** The account of this name, signed in. */
 function makeAccount(name = 'Omar'): Account {
   return { name, email: makeEmail(name) };
+}
+
+/** A link refused as used already, to nobody signed in and after no failed sign-in, unless `over` says otherwise. */
+function makeRefused(over: Partial<Refused> = {}): Refused {
+  return { ...{ kind: 'refused', why: 'used', said: null }, account: null, told: null, ...over };
 }
 
 /** What a person met: what the page shows them, what the server was asked and what was reported. */
@@ -61,27 +69,26 @@ void test('whoever is signed in with no account sees what the link opens, and jo
 
 void test('AC3: one signed in with another address is told so, and with which', async () => {
   const { shown } = await opened(makeAccount('Dana'));
-  assert.deepEqual(shown, { kind: 'refused', why: 'otherAddress', account: makeAccount('Dana'), told: null });
+  assert.deepEqual(shown, makeRefused({ why: 'otherAddress', account: makeAccount('Dana') }));
 });
 
 void test('AC3: a link that lets nobody in says why by the server’s word, and is no fault of the page', async () => {
   const [omar, nobody] = [await opened(makeAccount(), USED), await opened(null, USED)];
-  const refused = { kind: 'refused', why: 'used', told: 'This invitation was used already' };
   assert.deepEqual(
     [omar.shown, nobody.shown, omar.reports],
-    [{ ...refused, account: makeAccount() }, { ...refused, account: null }, []],
+    [makeRefused({ account: makeAccount() }), makeRefused(), []],
   );
 });
 
 void test('a refusal the server gives no word for is said by its sentence', async () => {
   const { shown } = await opened(null, new InvitationRefusedError('Not Found', null));
-  assert.deepEqual(shown, { kind: 'refused', why: 'other', account: null, told: 'Not Found' });
+  assert.deepEqual(shown, makeRefused({ why: 'other', said: 'Not Found' }));
 });
 
 void test('an invitation the server failed to read is reported, and the person is told to open the link again', async () => {
   const { shown, reports } = await opened(null, new Error('HTTP 502'));
-  const told = 'The invitation did not open; open its link again';
-  assert.deepEqual(shown, { kind: 'refused', why: 'other', account: null, told });
+  const said = 'The invitation did not open; open its link again';
+  assert.deepEqual(shown, makeRefused({ why: 'other', said }));
   assert.deepEqual(reports, [['HTTP 502', { action: 'read the invitation' }]]);
 });
 
@@ -89,7 +96,7 @@ void test('AC3: a sign-in the invitation refused says why, of the account that t
   const refused = { told: 'It is for another address', why: 'otherAddress', account: makeEmail('lina') };
   const { shown, steps } = await opened(makeAccount(), undefined, { token: null, refused });
   const lina = { name: null, email: makeEmail('lina') };
-  assert.deepEqual([shown, steps], [{ kind: 'refused', why: refused.why, account: lina, told: refused.told }, []]);
+  assert.deepEqual([shown, steps], [makeRefused({ why: 'otherAddress', account: lina }), []]);
 });
 
 void test('AC3: a link used while its person signed in says so of nobody but who is signed in', async () => {
@@ -100,7 +107,7 @@ void test('AC3: a link used while its person signed in says so of nobody but who
   ];
   assert.deepEqual(
     [dana, nobody].map(({ shown }) => shown),
-    [makeAccount('Dana'), null].map((account) => ({ kind: 'refused', why: 'used', account, told: 'It was used' })),
+    [makeAccount('Dana'), null].map((account) => makeRefused({ account })),
   );
 });
 
@@ -114,14 +121,19 @@ void test('AC2: a sign-in that failed on its own leaves the invitation open, its
   );
 });
 
+void test('a sign-in that failed on its own is told beside a link that is over, too', async () => {
+  const arrived = { token: null, refused: { told: 'The sign-in expired', why: null, account: null } };
+  const { shown } = await opened(makeAccount(), USED, arrived);
+  assert.deepEqual(shown, makeRefused({ account: makeAccount(), told: 'The sign-in expired' }));
+});
+
 void test('AC1: joining leaves nothing more to show', async () => {
   assert.deepEqual(await joined(), { shown: null, steps: ['accept'], reports: [] });
 });
 
 void test('AC3: a link another browser used first says so in place of the invitation', async () => {
   const { shown, reports } = await joined(USED);
-  const used = { kind: 'refused', why: 'used', account: makeAccount(), told: 'This invitation was used already' };
-  assert.deepEqual([shown, reports], [used, []]);
+  assert.deepEqual([shown, reports], [makeRefused({ account: makeAccount() }), []]);
 });
 
 void test('AC1: a join that failed otherwise rejects, so the person may try again; only the server’s fault is reported', async () => {

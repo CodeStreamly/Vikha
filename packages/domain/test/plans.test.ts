@@ -86,7 +86,10 @@ test('the problems’ settings are the defaults, fresh on every call', () => {
   assert.deepEqual(
     [settings, settings === makeProblemSettings(), makeProblemSettings({ blockedLimit: 5 }).blockedLimit],
     [
-      { blockedLimit: 3, load: makeLoadRules(), hiddenProjects: [], isEmptyHidden: false, ongoing: new Set() },
+      {
+        ...{ blockedLimit: 3, soonDays: 14, load: makeLoadRules() },
+        ...{ hiddenProjects: [], isEmptyHidden: false, ongoing: new Set() },
+      },
       false,
       5,
     ],

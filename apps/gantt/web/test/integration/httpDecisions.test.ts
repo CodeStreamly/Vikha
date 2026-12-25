@@ -55,12 +55,23 @@ void test('AC6: a problem is posted by its id with the facts the page read, and 
   assert.deepEqual(server.calls, [`POST /api/problems ${JSON.stringify({ problem, change })}`]);
 });
 
-void test('AC3: a mark is posted as GanttApp gives it, and comes back', async () => {
+void test('AC3: a mark is posted as GanttApp gives it', async () => {
   const mark = { key: 'K-1', mark: 'shared', on: true } as const;
   const server = fakeServer(200, { mark });
   const change = makeChange('item.mark');
-  assert.deepEqual(await saving(server).onMarkSave(mark, change), mark);
+  await saving(server).onMarkSave(mark, change);
   assert.deepEqual(server.calls, [`POST /api/problems/marks ${JSON.stringify({ mark, change })}`]);
+});
+
+void test('the answer «Not agreed» about a milestone’s day is refused with its reason, and nothing is sent', async () => {
+  const server = fakeServer(200, {});
+  const answer = { why: 'The venue is not booked', asked: 'Vera', again: '2026-12-16' };
+  const saved = saving(server).onMarkSave(
+    { keys: ['K-1'], mark: 'notAgreed', on: true, answer },
+    makeChange('item.mark'),
+  );
+  await assert.rejects(Promise.resolve(saved), /^Error: Vikha does not keep this answer yet$/u);
+  assert.deepEqual(server.calls, []);
 });
 
 void test('a refused decision is said with the server’s reason, one about a problem that changed as a conflict', async () => {

@@ -136,7 +136,7 @@ export interface CostsStore {
 export type DecisionChange = Parameters<NonNullable<GanttAppProps['onProblemSave']>>[1];
 
 /** A mark set on a task or taken off it, as the page sends it. */
-export type MarkedItem = Parameters<NonNullable<GanttAppProps['onMarkSave']>>[0];
+export type MarkedItem = Extract<Parameters<NonNullable<GanttAppProps['onMarkSave']>>[0], { key: string }>;
 
 /** What people decide about the problems, kept in our database for everybody. */
 export interface DecisionsStore {
@@ -150,7 +150,7 @@ export interface DecisionsStore {
   /** Say that a problem is not one, by the facts the page read it by, or take that back. */
   problem(problem: Pick<Dismissal, 'id' | 'facts'>, change: DecisionChange): Promise<Dismissal>;
   /** Set a mark on a task or take it off. */
-  mark(mark: MarkedItem, change: DecisionChange): Promise<MarkedItem>;
+  mark(mark: MarkedItem, change: DecisionChange): Promise<void>;
 }
 
 /** What a report says besides the error: where it happened, as short named texts (no money, no secrets). */

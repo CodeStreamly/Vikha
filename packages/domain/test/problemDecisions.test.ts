@@ -74,6 +74,8 @@ test('AC6: the facts are what a problem tells but names, days gone by and small 
     makeProblem('lowEvm', { args: { ms: 'Launch', spi: 0.84, cpi: null, ev: 8, pv: 16, ac: 9, basis: 'hours' } }),
     makeProblem('overNorm', { args: { planned: 52.5, week: '2026-12-07', norm: 40 } }),
     makeProblem('blockedLong', { args: { n: 5, limit: 3, note: 'Waiting' } }),
+    makeProblem('payPartly', { args: { n: 4, amount: 600, came: 400, total: 1000, state: 'partly', upTo: null } }),
+    makeProblem('noAssignee', { args: { why: 'near', n: 9, msDue: '2026-12-12' } }),
   ].map(factsOfProblem);
   assert.deepEqual(told, [
     'amount=1000;currency=EUR',
@@ -81,6 +83,8 @@ test('AC6: the facts are what a problem tells but names, days gone by and small 
     'basis=hours;spi=0.8',
     'norm=40;planned=50;week=2026-12-07',
     'limit=3',
+    'amount=600;came=400;state=partly;total=1000',
+    'msDue=2026-12-12;why=near',
   ]);
 });
 
@@ -92,6 +96,6 @@ test('AC6: the figures behind an index pass for the rule that tells the indexes,
 
 test('the rules about money take the word of one who edits it, the rest of one who edits the chart', () => {
   const ofMoney = PROBLEM_RULES.filter((rule) => areaOfRule(rule) === 'money');
-  assert.deepEqual(ofMoney, ['payOverdue', 'payUnconfirmed', 'invoiceDate', 'noInvoiceTask', 'noRate']);
+  assert.deepEqual(ofMoney, ['payOverdue', 'payUnconfirmed', 'payPartly', 'invoiceDate', 'noInvoiceTask', 'noRate']);
   assert.equal(areaOfRule('overdue'), 'chart');
 });

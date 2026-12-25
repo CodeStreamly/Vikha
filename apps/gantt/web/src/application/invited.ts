@@ -38,7 +38,7 @@ export interface Arrival {
   readonly refused: RefusedSignIn | null;
 }
 
-/** What the link shows; `told` is the server's sentence, null for none. */
+/** What the link shows; `told` is why the sign-in the person came back from came to nothing, null for none. */
 export type InvitationShown =
   /** The invitation, for somebody to sign in with its address. */
   | { readonly kind: 'signIn'; readonly invitation: OpenInvitation; readonly told: string | null }
@@ -49,8 +49,14 @@ export type InvitationShown =
       readonly account: Account;
       readonly told: string | null;
     }
-  /** Why the link does not let them in; no account when nobody is signed in with one. */
-  | { readonly kind: 'refused'; readonly why: string; readonly account: Account | null; readonly told: string | null };
+  /** Why the link does not let them in: its kind, and the sentence of one with no word (null: the word says it all). */
+  | {
+      readonly kind: 'refused';
+      readonly why: string;
+      readonly said: string | null;
+      readonly account: Account | null;
+      readonly told: string | null;
+    };
 
 /** The kind of a refusal the server gave no word for: the design system then says the sentence. */
 const UNSAID = 'other';
@@ -60,7 +66,7 @@ function shownTo(account: Account | null, invitation: OpenInvitation, told: stri
   if (account === null) return { kind: 'signIn', invitation, told };
   const isInvited = account.email.toLowerCase() === invitation.email.toLowerCase();
   if (isInvited) return { kind: 'join', invitation, account, told };
-  return { kind: 'refused', why: 'otherAddress', account, told };
+  return { kind: 'refused', why: 'otherAddress', said: null, account, told };
 }
 
 /** The account a refusal is about: the one that tried to sign in, where the page is told it, else the one signed in. */
@@ -68,13 +74,13 @@ function triedBy({ account }: RefusedSignIn, signedIn: Account | null): Account 
   return account === null ? signedIn : { name: null, email: account };
 }
 
-/** What the link says when it was not read: the server's refusal, or, once reported, that it did not open. */
-function unread(error: unknown, account: Account | null, reporter: ErrorReporter): InvitationShown {
+/** Why the link was not read: the server's word, its sentence where it gave none, or, once reported, what to do. */
+function unread(error: unknown, reporter: ErrorReporter): { readonly why: string; readonly said: string | null } {
   if (error instanceof InvitationRefusedError) {
-    return { kind: 'refused', why: error.why ?? UNSAID, account, told: error.message };
+    return error.why === null ? { why: UNSAID, said: error.message } : { why: error.why, said: null };
   }
   reporter.report(error, { action: 'read the invitation' });
-  return { kind: 'refused', why: UNSAID, account, told: 'The invitation did not open; open its link again' };
+  return { why: UNSAID, said: 'The invitation did not open; open its link again' };
 }
 
 /**
@@ -89,14 +95,14 @@ export async function openInvitation(
   { token, refused }: Arrival,
   account: Account | null,
 ): Promise<InvitationShown> {
-  const told = refused === null ? null : refused.told;
   if (refused !== null && refused.why !== null) {
-    return { kind: 'refused', why: refused.why, account: triedBy(refused, account), told };
+    return { kind: 'refused', why: refused.why, said: null, account: triedBy(refused, account), told: null };
   }
+  const told = refused === null ? null : refused.told;
   try {
     return shownTo(account, await server.read(token), told);
   } catch (error: unknown) {
-    return unread(error, account, reporter);
+    return { kind: 'refused', ...unread(error, reporter), account, told };
   }
 }
 
@@ -116,6 +122,6 @@ export async function joinWith(
     return null;
   } catch (error: unknown) {
     if (!(error instanceof InvitationRefusedError) || error.why === null) throw error;
-    return { kind: 'refused', why: error.why, account, told: error.message };
+    return { kind: 'refused', why: error.why, said: null, account, told: null };
   }
 }

@@ -5,7 +5,8 @@
  *
  * @remarks
  * A payment whose day has passed is only «not confirmed» until somebody says the money has not come; it is a debt from
- * then on. What was said is a line of the history and is kept nowhere else, so the two never differ.
+ * then on, unless a part of it came: what is left is then only asked about. What was said is a line of the history and
+ * is kept nowhere else, so the two never differ.
  */
 import { lateSince, type DebtChange, type GanttPayment, type GanttPlan } from '@vikha/domain';
 import { changeProblem, RefusedError } from './recording.ts';

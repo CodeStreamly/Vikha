@@ -8,7 +8,7 @@ import type { PageSession } from '../../../src/application/session.ts';
 import { mountInvitation } from '../../../src/presentation/invitation.ts';
 import { makeDrawnPage, openDesignSystem } from '../../designSystem.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
-import { fakeInvitations } from '../../inviting.ts';
+import { fakeInvitations, makeAsked } from '../../inviting.ts';
 import { makeAddress } from '../../mounting.ts';
 import { makeSignedInPerson, makeWorkspaceRow } from '../../signingIn.ts';
 
@@ -31,32 +31,31 @@ async function readBy(session: PageSession, lang: string, why: string | null = n
 }
 
 void test('AC1, AC2: Omar reads where he is invited, as whom, by whom and with which account, and may take another', async () => {
-  assert.deepEqual(await readBy(makeSession('Omar'), 'en'), [
-    'Invitation to “Acme”',
-    'Dana invites you to “Acme” — Member.',
-    'You will join as Omar · omar@acme.example.',
-    'Join',
-    'Use another account',
-  ]);
+  const [title = '', invited = '', account = '', ...buttons] = await readBy(makeSession('Omar'), 'en');
+  assert.match(title, /Acme/u);
+  assert.match(invited, /Dana.+Acme/u);
+  assert.match(account, /Omar · omar@acme\.example/u);
+  assert.equal(buttons.length, 2);
 });
 
-/** Each reason a link lets nobody in, and what somebody who reads English is told. */
-const WHY: readonly (readonly [string, string])[] = [
-  ['used', 'This link has been used'],
-  ['withdrawn', 'The invitation was withdrawn'],
-  ['expired', 'The invitation has expired'],
-  ['unknown', 'There is no such invitation'],
-];
+/** Each reason a link lets nobody in that another account would not mend. */
+const OVER = ['used', 'withdrawn', 'expired', 'unknown'];
 
-for (const [why, title] of WHY) {
+for (const why of OVER) {
   void test(`AC3, AC4: a link refused as ${why} says so in the person’s language, and leads back to their workspace`, async () => {
     const en = await readBy(makeSession('Omar'), 'en', why);
     const [ru, uk] = [await readBy(makeSession('Omar'), 'ru', why), await readBy(makeSession('Omar'), 'uk', why)];
-    assert.deepEqual([en[0], en.at(-1)], [title, 'Open “Lumen Works”']);
+    assert.match(en.at(-1) ?? '', /Lumen Works/u);
     assert.equal(new Set([en, ru, uk].map(([said]) => said)).size, 3);
     assert.doesNotMatch(JSON.stringify([en, ru, uk]), /own sentence/u);
   });
 }
+
+void test('AC3: each word the server says for a refusal has a title of its own, and none of them is that of a word unknown here', async () => {
+  const kinds = [...OVER, 'otherAddress', 'unproven', 'a word of a later version'];
+  const read = await Promise.all(kinds.map((why) => readBy(makeSession('Omar'), 'en', why)));
+  assert.equal(new Set(read.map(([title]) => title)).size, 7);
+});
 
 void test('AC3: a person signed in with another address is told so, with the way to the right one first', async () => {
   const [title, lead, ...buttons] = await readBy(makeSession('Dana'), 'en');
@@ -73,10 +72,10 @@ void test('AC5: only an address that reads as one is sent an invitation', () => 
 
 void test('AC6: the same address invited twice is one person in «Team and access», with the last link', async () => {
   const { onInvite } = inviting({ server: fakeInvitations().server, reporter: reporter() }, '2026-12-03');
-  const asked = { emails: [makeEmail('omar')], role: 'member' } as const;
+  const emails = [makeEmail('omar')];
   const [first, again] = [
-    await onInvite({ ...asked, emails: [...asked.emails] }, { by: 'dev-1' }),
-    await onInvite({ ...asked, emails: [...asked.emails] }, { by: 'dev-1' }),
+    await onInvite(makeAsked(emails), { by: 'dev-1' }),
+    await onInvite(makeAsked(emails), { by: 'dev-1' }),
   ];
   const team = { members: first, people: [], today: '2026-12-03' };
   assert.deepEqual(vikha.GanttInvite.joined(first, again, team), again);

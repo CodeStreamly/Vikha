@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NotConnectedError, ServerFailureError } from '../../../src/application/ports.ts';
 import { open, openedAgain, refresh } from '../../../src/application/loadPlan.ts';
-import { plan, reporter, source } from '../../fixtures.ts';
+import { makeSync, plan, reporter, source } from '../../fixtures.ts';
 
 void test('open pulls Jira and shows the new plan', async () => {
   const s = source(plan(), new Error('unused'));
@@ -118,8 +118,8 @@ void test('a page that opened with an error shows the plan once there is one, st
 
 void test('AC4, #455: a refresh says how the pulls go now, on the plan it brings and beside it, or says nothing', async () => {
   const unused = new Error('unused');
-  const fresh = await refresh(source({ ...plan(), sync: { timezone: 'Europe/Kyiv' } }, unused));
+  const fresh = await refresh(source({ ...plan(), sync: makeSync() }, unused));
   const silent = await refresh(source(plan(), unused));
-  const zone = { timezone: 'Europe/Kyiv' };
+  const zone = makeSync();
   assert.deepEqual([fresh.sync, fresh.data.sync, 'sync' in silent, 'sync' in silent.data], [zone, zone, false, false]);
 });

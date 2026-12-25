@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import type { SignInProps, SignInWay } from '../../../../design-system/index.d.ts';
 import { mountWho } from '../../../src/presentation/who.ts';
 import { keptProps, LOOKS, makeSeen, mountedWith, type Look, type Seen } from '../../mounting.ts';
+import { makePress } from '../../signingIn.ts';
 
 /** What the first visit did: SignIn's props, the names it entered under, where it went on to, the addresses rewritten. */
 interface Visit {
@@ -79,7 +80,7 @@ void test('AC1: the first visit is SignIn with the name way alone when the copy 
 
 void test('AC1: with Google set up, the name comes first and Google beside it, which starts signing in there', async () => {
   const visit = makeVisit(null, ['google']);
-  await wayOf(visit, 'google')?.onStart();
+  await wayOf(visit, 'google')?.onStart(makePress());
   assert.deepEqual([idsOf(visit), visit.onward, visit.entered], [['name', 'google'], ['google'], []]);
 });
 
@@ -185,7 +186,7 @@ void test('#379 AC1: with no name entered yet, the page asks for the first one i
 
 void test('#379 AC1: picking a name from the list enters under it and goes on to the chart', async () => {
   const visit = makeListVisit();
-  void lastProps(visit)?.onPick?.('Omar');
+  void lastProps(visit)?.onPick?.('Omar', makePress());
   await settled();
   assert.deepEqual([visit.entered, visit.onward], [['Omar'], ['chart']]);
 });
@@ -204,7 +205,7 @@ void test('#379 AC1: «Another name» shows the field, Google beside it, and ent
 
 void test("#379 AC1: a name picked and refused shows the server's reason over the field, and the page stays", async () => {
   const visit = makeListVisit('Too long');
-  void lastProps(visit)?.onPick?.('Omar');
+  void lastProps(visit)?.onPick?.('Omar', makePress());
   await settled();
   assert.deepEqual([lastProps(visit)?.error, lastProps(visit)?.workspaces, visit.onward], ['Too long', undefined, []]);
 });

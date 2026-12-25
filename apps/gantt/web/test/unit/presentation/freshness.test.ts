@@ -7,7 +7,7 @@ import type { Opened, Refreshed } from '../../../src/application/loadPlan.ts';
 import type { PulledPlan } from '../../../src/application/ports.ts';
 import { prepare } from '../../../src/domain/plan.ts';
 import { watchingFreshness } from '../../../src/presentation/freshness.ts';
-import { plan } from '../../fixtures.ts';
+import { makeSync, plan } from '../../fixtures.ts';
 
 /** The page opened on the last plan, whose pulls go this way. */
 function makeOpened(sync?: PulledPlan['sync']): Opened {
@@ -15,11 +15,7 @@ function makeOpened(sync?: PulledPlan['sync']): Opened {
 }
 
 /** How the pulls go after a failure. */
-const FAILED = {
-  timezone: 'Europe/Kyiv',
-  failure: 'signIn',
-  error: 'the access token has expired or was revoked',
-} as const;
+const FAILED = makeSync({ failure: 'signIn', error: 'the access token has expired or was revoked' });
 
 /** The same failure as GanttApp is told it. */
 const WHY = { kind: 'signIn', message: 'the access token has expired or was revoked' };
@@ -35,16 +31,24 @@ function makeWatch() {
 void test("AC1: the time now is on the clock the plan's times are written by, whatever zone the viewer is in", () => {
   const { props } = makeWatch();
   assert.deepEqual(
-    ['Europe/Kyiv', 'America/New_York'].map((timezone) => props(makeOpened({ timezone })).now),
+    ['Europe/Kyiv', 'America/New_York'].map((timezone) => props(makeOpened(makeSync({ timezone }))).now),
     ['2026-12-03T22:00', '2026-12-03T15:00'],
+  );
+});
+
+void test('#307: GanttApp is handed the name the workspace’s people call the source by, whatever it is', () => {
+  const { props } = makeWatch();
+  assert.deepEqual(
+    ['Acme board', 'Lumen tasks'].map((source) => props(makeOpened(makeSync({ source }))).taskSource),
+    ['Acme board', 'Lumen tasks'],
   );
 });
 
 void test('AC2: the kind of the last failure goes to GanttApp with the server’s words; none is null', () => {
   const { props } = makeWatch();
-  const unsorted = { timezone: 'UTC', error: 'the tracker did not answer' };
+  const unsorted = makeSync({ error: 'the tracker did not answer' });
   assert.deepEqual(
-    [FAILED, unsorted, { timezone: 'UTC' }].map((sync) => props(makeOpened(sync)).syncError),
+    [FAILED, unsorted, makeSync()].map((sync) => props(makeOpened(sync)).syncError),
     [WHY, 'the tracker did not answer', null],
   );
 });
@@ -55,15 +59,15 @@ void test('AC4: a refresh that brings fresh data takes the reason away on the ne
   props(opened);
   await assert.rejects(refreshing(() => Promise.reject(new Error('Tracker down')))(), /Tracker down/u);
   const afterFailure = props(opened).syncError;
-  await refresh({ timezone: 'Europe/Kyiv' });
+  await refresh(makeSync());
   assert.deepEqual([afterFailure, props(opened).syncError, props(opened).syncError], [WHY, null, null]);
 });
 
 void test('AC4: a plan opened again after a refresh is the newer word: its failure is told', async () => {
   const { props, refresh } = makeWatch();
   props(makeOpened(FAILED));
-  await refresh({ timezone: 'Europe/Kyiv' });
-  const later = makeOpened({ timezone: 'UTC', error: 'the tracker did not answer' });
+  await refresh(makeSync());
+  const later = makeOpened(makeSync({ error: 'the tracker did not answer' }));
   assert.equal(props(later).syncError, 'the tracker did not answer');
 });
 

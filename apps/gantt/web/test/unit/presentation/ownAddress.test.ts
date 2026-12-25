@@ -13,7 +13,7 @@ import { LUMEN, makeAsides, makeDanas, makeInNone } from '../../asiding.ts';
 import { reporter } from '../../fixtures.ts';
 import { makeWaitingInvitation } from '../../inviting.ts';
 import { makeAddress } from '../../mounting.ts';
-import { fakeWorkspaceSource, makeSignedInPerson, makeTwoWorkspaceRows } from '../../signingIn.ts';
+import { fakeWorkspaceSource, makePress, makeSignedInPerson, makeTwoWorkspaceRows } from '../../signingIn.ts';
 
 /** Acme, the one opened last, and Lumen Works, each at its own address. */
 function makePlaced(): WorkspaceRow[] {
@@ -55,7 +55,7 @@ void test('AC2: at the copy’s own address several workspaces are listed though
   const { asides, picked, steps } = makeAsides([], [], VIEW);
   const isShown = await asides.choose(makeDanas(), makePlaced(), null);
   const before = [...steps];
-  await picked[0]?.onPick?.('ws-2');
+  await picked[0]?.onPick?.('ws-2', makePress());
   assert.deepEqual(
     [isShown, picked[0]?.workspaces?.length, before, steps.slice(1)],
     [true, 2, ['read invitations'], ['open ws-2', `go ${LUMEN}/?person=dev-1#/portfolio`]],

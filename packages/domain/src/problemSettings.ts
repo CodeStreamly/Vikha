@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What of the shared settings decides the plan's problems, made safe as the design system's `GanttSettings.clamp` makes
- * it: how long a task may stay blocked, the load's limits, the projects and people switched off, and the
- * projects without end.
+ * it: how long a task may stay blocked, how many days ahead a milestone is near, the load's limits, the projects and
+ * people switched off, and the projects without end.
  */
 import type { LoadRules } from './load.ts';
 import { bounded, loadRulesOf, textsIn, type Bounded } from './loadRules.ts';
@@ -13,6 +13,8 @@ import type { Settings, SettingValue } from './settings.ts';
 export interface ProblemSettings {
   /** The working days a task may stay blocked before it is a problem. */
   readonly blockedLimit: number;
+  /** The calendar days before a milestone's day from which its open work must have somebody assigned. */
+  readonly soonDays: number;
   readonly load: LoadRules;
   /** The projects switched off: none of their problems is told. */
   readonly hiddenProjects: readonly string[];
@@ -24,6 +26,9 @@ export interface ProblemSettings {
 
 /** The working days a task may stay blocked: 1 to 20, three by default. */
 const BLOCKED_LIMIT: Bounded = [3, 1, 20];
+
+/** The calendar days ahead a milestone is near: 1 to 60, two weeks by default. */
+const SOON_DAYS: Bounded = [14, 1, 60];
 
 /** The projects Settings runs without end, from its map of how each project is run. */
 function ongoingIn(deadlines: SettingValue | undefined): ReadonlySet<string> {
@@ -41,6 +46,7 @@ export function problemSettingsOf(settings: Settings | null): ProblemSettings {
   const kept = new Map(Object.entries(settings ?? {}));
   return {
     blockedLimit: bounded(kept.get('blockedLimit'), BLOCKED_LIMIT),
+    soonDays: bounded(kept.get('soonDays'), SOON_DAYS),
     load: { ...loadRulesOf(settings), hoursMonth: new Map() },
     hiddenProjects: textsIn(kept.get('hiddenProjects')),
     isEmptyHidden: kept.get('emptyProjects') === 'hide',

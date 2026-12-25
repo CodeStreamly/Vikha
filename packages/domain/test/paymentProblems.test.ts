@@ -40,18 +40,33 @@ test('a payment expected today or later, of no milestone in the plan, has no pro
   assert.deepEqual([problemsOfOne({ dueByContract: '2026-12-03' }), problemsOfOne({})], [[], []]);
 });
 
-/** The problem of money expected on 1 Dec, two days ago; `over` changes what it tells. */
-function makeLate(rule: 'payOverdue' | 'payUnconfirmed', over: Partial<Problem['args']> = {}): Problem {
-  const args = { n: 2, date: '2026-12-01', amount: 1000, currency: 'EUR', source: null, ...over };
+/** The problem of 1,000 EUR expected on 1 Dec, two days ago; `over` changes what it tells. */
+function makeLate(rule: 'payOverdue' | 'payUnconfirmed' | 'payPartly', over: Partial<Problem['args']> = {}): Problem {
+  const money = { n: 2, date: '2026-12-01', amount: 1000, currency: 'EUR', source: null, upTo: null };
+  const states = { payOverdue: 'overdue', payUnconfirmed: 'unconfirmed', payPartly: 'partly' };
+  const args = { ...money, state: states[rule], came: null, total: null, ...over };
   return { id: `${rule}:P-1`, rule, msg: rule, payment: 'P-1', project: 'site', args };
 }
 
-test('#444 AC4: money past its day that nobody said has not come is payUnconfirmed, with what is still out', () => {
+test('#444 AC4: money past its day that nobody said has not come is payUnconfirmed, with its invoice task', () => {
   const past = { dueByContract: '2026-12-01' };
   assert.deepEqual(
-    [problemsOfOne(past), problemsOfOne({ ...past, task: 'AC-7', ...makeReceived(400) }, [makeInvoiceTask()])],
-    [[makeLate('payUnconfirmed')], [{ ...makeLate('payUnconfirmed', { amount: 600 }), key: 'AC-7' }]],
+    [problemsOfOne(past), problemsOfOne({ ...past, task: 'AC-7' }, [makeInvoiceTask()])],
+    [[makeLate('payUnconfirmed')], [{ ...makeLate('payUnconfirmed'), key: 'AC-7' }]],
   );
+});
+
+test('money past its day of which a part came is payPartly, told with what came, what is left and the whole', () => {
+  const partly = [makeLate('payPartly', { amount: 600, came: 400, total: 1000 })];
+  const past = { dueByContract: '2026-12-01', ...makeReceived(400) };
+  assert.deepEqual(
+    [problemsOfOne(past), problemsOfOne({ ...past, notCome: { date: '2026-12-02', by: 'dana' } })],
+    [partly, partly],
+  );
+});
+
+test('a part that came of money still expected today or later is no problem', () => {
+  assert.deepEqual(problemsOfOne({ dueByContract: '2026-12-03', ...makeReceived(400) }), []);
 });
 
 test('#444 AC4: it is payOverdue once a person said, on its day or later, that the money has not come', () => {
@@ -68,7 +83,7 @@ test('a payment is out until the share that counts as paid has come, in one rece
   const twice = { received: [...makeReceived(500).received, ...makeReceived(450).received] };
   assert.deepEqual(
     [makeReceived(949), makeReceived(950), twice].map((got) => rulesOf(problemsOfOne({ ...past, ...got }))),
-    [['payUnconfirmed'], [], []],
+    [['payPartly'], [], []],
   );
 });
 

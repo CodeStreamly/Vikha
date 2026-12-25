@@ -17,6 +17,7 @@ import {
   criticalPathOf,
   earnedFiguresOf,
   isOverdue,
+  itemByKey,
   problemSettingsOf,
   problemsOf,
   type GanttItem,
@@ -124,7 +125,8 @@ test('AC1: on the demo’s plan the earned value of every scope is the design sy
 /** Each milestone's critical path and the overdue tasks, by the shared domain. */
 function ourMarks({ items, today }: GanttPlan): unknown {
   const milestones = items.filter(({ type }) => type === 'epic');
-  const late = items.filter((item) => isOverdue(item, today));
+  const itemOf = itemByKey(items);
+  const late = items.filter((item) => isOverdue(item, today, itemOf));
   return [milestones.map(({ key }) => [...criticalPathOf(items, key)]), late.map(({ key }) => key)];
 }
 

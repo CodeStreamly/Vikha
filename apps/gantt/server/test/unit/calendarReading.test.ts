@@ -22,7 +22,7 @@ async function taking(
   { pulledAt = '2026-12-03T13:00', hasTracker = true, at = '2026-12-03T14:05' } = {},
 ): Promise<void> {
   const { team, people } = makeReading();
-  const state = hasTracker ? { failure: null } : null;
+  const state = hasTracker ? { source: 'Board', failure: null } : null;
   const pulls = { pulledAt: () => Promise.resolve(pulledAt), pullState: () => Promise.resolve(state) };
   await takeIn(from, { events, notes: [], at }, { team, people, tasks: pulls });
 }

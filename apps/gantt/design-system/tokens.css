@@ -240,6 +240,8 @@
   --cq-legend: 1000px;
   --cq-sheet: 1100px;
   --cq-evm-chart: 1130px;
+  --cq-meet-line: 412px;
+  --cq-meet-panes: 730px;
   --row-h: 32px;
   --row-h-person: 44px;
   --bar-h: 16px;
@@ -299,6 +301,7 @@
   --stepper-value-w: 128px;
   --select-value-max: 180px;
   --list-max-h: 320px;
+  --list-max-w: 560px;
   --cal-w: 264px;
   --tip-max-w: 280px;
   --tip-min-w: 180px;
@@ -312,6 +315,7 @@
   --dialog-col-min: 520px;
   --field-w: 340px;
   --field-w-s: 112px;
+  --figure-w-min: 4ch;
   --search-w: 240px;
   --crop-w: 240px;
   --slider-w: 220px;
@@ -355,14 +359,15 @@
   --meet-props-w-min: 260px;
   --meet-props-w-max: 560px;
   --meet-at-w: 64px;
+  --meet-words-w-min: 320px;
+  --meet-lines-w-min: 400px;
+  --meet-room-w-min: 384px;
   --google-btn-h: 40px;
   --google-logo: 18px;
   --google-pad: 12px;
   --google-gap: 10px;
   --signin-w: 400px;
   --hit-touch: 44px;
-  --access-projects-w: 88px;
-  --access-act-w: 112px;
   --trend-line: 2px;
   --trend-line-thin: 1.5px;
   --trend-dot: 4px;
@@ -390,6 +395,7 @@
   --gallery-w-field: 240px;
   --gallery-w-phone: 390px;
   --gallery-w-panel: 440px;
+  --gallery-w-pane: 550px;
   --gallery-w-page: 1240px;
   --assist-w: 400px;
   --landing-w: 1200px;

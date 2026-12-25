@@ -49,7 +49,7 @@ test('AC2: a failed pull is kept with the last time, read again after a restart,
   await restarted.pull();
   assert.deepEqual(
     [failed, await restarted.pullState()],
-    [[{ failure: 'signIn' }, '2026-12-03T19:40'], { failure: null }],
+    [[{ source: 'Jira', failure: 'signIn' }, '2026-12-03T19:40'], { source: 'Jira', failure: null }],
   );
 });
 

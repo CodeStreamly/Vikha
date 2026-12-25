@@ -47,7 +47,10 @@ const PLAN_ASK = z.object({
   overdue: z
     .boolean()
     .optional()
-    .describe('Only tasks overdue today, as the page counts them: not done, canceled, ongoing or a sub-task'),
+    .describe(
+      'Only tasks overdue today, as the page counts them: past their due day or, with none of their own, past their ' +
+        'milestone’s; not done, canceled, ongoing or a sub-task',
+    ),
   dueBefore: z.iso.date().optional().describe('Only tasks due earlier than this day, done ones too'),
 });
 

@@ -22,7 +22,7 @@ export function keptProblems(
   kept: GanttPlan,
   [filter, today]: readonly [PlanFilter, IsoDate],
 ): Problem[] {
-  const isKept = keeperOf(filter, today);
+  const isKept = keeperOf(filter, { items: kept.items, today });
   const keys = new Set(kept.items.map(({ key }) => key));
   const payments = new Set(kept.payments?.map(({ id }) => id));
   return problems.filter(({ key, payment, project = null, person = null, monday }) => {

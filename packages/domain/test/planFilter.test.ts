@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A filtered plan's records: which tasks, payments and procurements each filter keeps, the period's edges, a record
- * with no dates, a parent beside its children, overdue on the day itself and after, and the filters together.
+ * with no dates, a parent beside its children, overdue on the day itself and after, by its milestone's day too, and the
+ * filters together.
  *
  * @remarks
  * The filters are asked on Thursday 3 Dec 2026, the plan's own day.
@@ -79,6 +80,23 @@ for (const [name, filter, over, isKept] of TASK_CASES) {
     assert.equal(isTaskKept(filter, over), isKept);
   });
 }
+
+test('overdue keeps a task with no due day past its milestone’s, though the milestone itself is not asked for', () => {
+  const [past, ahead] = [{ due: '2026-12-02' }, { key: 'AC-8', due: '2026-12-03' }].map((over) =>
+    makeWork({ key: 'AC-9', type: 'epic', assignee: null, ...over }),
+  );
+  assert.ok(past !== undefined && ahead !== undefined);
+  const dayless = [
+    makeWork({ epic: 'AC-9', due: null }),
+    makeWork({ key: 'AC-2', epic: 'AC-8', due: null }),
+    makeWork({ key: 'AC-3', epic: 'AC-9', due: null, type: 'subtask' }),
+  ];
+  const plan = makePlan({ items: [past, ahead, ...dayless] });
+  const kept = [{ overdue: true }, { overdue: true, people: ['dana'] }].map((filter) =>
+    filterPlan(plan, filter, TODAY).plan.items.map(({ key }) => key),
+  );
+  assert.deepEqual(kept, [['AC-9', 'AC-1'], ['AC-1']]);
+});
 
 test('a parent does not come with its children, nor a child with its parent; the child still names it', () => {
   const [parent, child] = [

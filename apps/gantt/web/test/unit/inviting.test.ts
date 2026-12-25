@@ -5,7 +5,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { makeInvitedMember, makeOpenInvitation, makeWaitingInvitation } from '../inviting.ts';
+import { makeEmail } from '../fixtures.ts';
+import { makeAsked, makeInvitedMember, makeOpenInvitation, makeWaitingInvitation } from '../inviting.ts';
 
 void test('an invitation is Omar’s to Acme as a member, by Dana, and he is kept as invited, off the team', () => {
   assert.deepEqual(makeOpenInvitation(), {
@@ -28,6 +29,13 @@ void test('an invitation that waits is Omar’s to Acme (ws-1), which has no ico
     ...{ workspace: { id: 'ws-1', name: 'Acme' }, logo: null },
     ...{ by: 'Dana', email: 'omar@acme.example' },
   });
+});
+
+void test('what «Invite» sends is its addresses as members, with no role and no exception, in a list of its own', () => {
+  const emails = [makeEmail('omar')];
+  const asked = makeAsked(emails);
+  assert.deepEqual(asked, { emails: ['omar@acme.example'], role: 'member', roles: [], except: [] });
+  assert.notEqual(asked.emails, emails);
 });
 
 void test('an override changes its field alone, and each call is a fresh object', () => {

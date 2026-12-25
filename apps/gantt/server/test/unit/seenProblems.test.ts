@@ -11,12 +11,19 @@ import { planSeen } from '../../src/domain/seen.ts';
 import { problemsSeen } from '../../src/domain/seenProblems.ts';
 import { makeEmptyPlan, makeMilestone, makePlanPayment, makeViewer } from '../planning.ts';
 
-/** Person `dev-1`'s 50 hours in the week of 7 Dec 2026 on the site, a late task of the app's, and its late payment. */
-function makeTroubled(): GanttPlan {
-  const week = { start: '2026-12-07', due: '2026-12-11', assignee: 'dev-1', estimate: 50 };
+/** Dana, 40 hours a week, and two projects, the site and the app, with this in them. */
+function makeTwoProjects(over: Partial<GanttPlan>): GanttPlan {
   return makeEmptyPlan({
     people: [{ id: 'dev-1', name: 'Dana', short: 'D', norm: 40 }],
     projects: ['site', 'app'].map((id) => ({ id, name: id, priority: 1, team: [] })),
+    ...over,
+  });
+}
+
+/** Person `dev-1`'s 50 hours in the week of 7 Dec 2026 on the site, a late task of the app's, and its late payment. */
+function makeTroubled(): GanttPlan {
+  const week = { start: '2026-12-07', due: '2026-12-11', assignee: 'dev-1', estimate: 50 };
+  return makeTwoProjects({
     items: [
       makeMilestone({ type: 'task', cat: 'todo', status: 'To Do', ...week }),
       makeMilestone({ key: 'AC-2', type: 'task', cat: 'todo', project: 'app', due: '2026-12-02' }),
@@ -30,6 +37,27 @@ function makeTroubled(): GanttPlan {
 function told(access: Access, today = '2026-12-03', settings: Settings | null = null): string[] {
   const viewer = makeViewer(access);
   return problemsSeen(planSeen(makeTroubled(), viewer), viewer, { today, settings }).map(({ id }) => id);
+}
+
+/** The app's milestone two days past its day, and three tasks of the site's under it: running, not begun, and Dana's. */
+function makeAcross(): GanttPlan {
+  const work = { type: 'task', epic: 'AC-9', start: null, due: null, cat: 'todo', status: 'To Do' } as const;
+  return makeTwoProjects({
+    items: [
+      makeMilestone({ key: 'AC-9', project: 'app', cat: 'done', due: '2026-12-01' }),
+      makeMilestone({ ...work, key: 'AC-1', cat: 'progress', status: 'In Progress' }),
+      makeMilestone({ ...work, key: 'AC-2' }),
+      makeMilestone({ ...work, key: 'AC-3', assignee: 'dev-1' }),
+    ],
+  });
+}
+
+/** What one with this access is told on 3 Dec 2026 of work nobody is assigned to and of work overdue: which and why. */
+function toldAcross(access: Access): string[] {
+  const viewer = makeViewer(access);
+  return problemsSeen(planSeen(makeAcross(), viewer), viewer, { today: '2026-12-03', settings: null })
+    .filter(({ rule }) => rule === 'noAssignee' || rule === 'overdue')
+    .map(({ key, msg }) => `${key ?? ''} ${msg}`);
 }
 
 /** The owner's access with these areas changed. */
@@ -56,6 +84,25 @@ test('AC1: one without the money area is told of no payment; one without the loa
   );
 });
 
+test('one who does not see a milestone’s project is told nothing of its day, only that running work is nobody’s', () => {
+  assert.deepEqual(
+    [toldAcross(ROLE_TEMPLATES.owner), toldAcross(makeAccess({}, ['site']))],
+    [
+      ['AC-1 noOneRunning', 'AC-1 overdueByMs', 'AC-2 noOnePast', 'AC-2 overdueByMs', 'AC-3 overdueByMs'],
+      ['AC-1 noOneRunning'],
+    ],
+  );
+});
+
+test('work somebody is assigned to is never told as nobody’s, whatever of the people one is let see', () => {
+  const least = { load: 'none', money: 'none', rates: 'none', settings: 'none' } as const;
+  const told = toldAcross(makeAccess(least));
+  assert.deepEqual(
+    told.filter((one) => one.startsWith('AC-3')),
+    ['AC-3 overdueByMs'],
+  );
+});
+
 test('the problems are of the day asked, whichever day the plan was built', () => {
   assert.deepEqual(told(makeAccess({ load: 'none', money: 'none' }), '2026-12-12'), ['overdue:AC-1', 'overdue:AC-2']);
 });
@@ -64,7 +111,7 @@ test('a project Settings runs without end is asked for no milestone day, and no 
   const plan = {
     ...makeTroubled(),
     payments: [],
-    items: [makeMilestone({ due: null }), makeMilestone({ key: 'AC-2', type: 'task' })],
+    items: [makeMilestone({ due: null }), makeMilestone({ key: 'AC-2', type: 'task', assignee: 'dev-1' })],
   };
   const [viewer, today] = [makeViewer(ROLE_TEMPLATES.member), '2026-12-03'];
   const kept = [null, { deadlines: { site: 'ongoing' } }];

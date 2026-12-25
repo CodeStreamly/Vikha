@@ -18,10 +18,10 @@ import { REPOSITORY } from '../support.ts';
 /** The design system's bundle, as vendored. */
 const BUNDLE = readFileSync(new URL('apps/gantt/design-system/bundle.js', REPOSITORY), 'utf8');
 
-/** The areas and role templates of the bundle's `GanttAccess`, from its opening up to the roles' list. */
+/** The areas and role templates of the bundle's `GanttAccess`, from its opening up to what copies a template. */
 function designTemplates(): unknown {
   const start = BUNDLE.indexOf('const GanttAccess = (function () {');
-  const end = BUNDLE.indexOf('const GIVEN', start);
+  const end = BUNDLE.indexOf('function template(role)', start);
   const source = BUNDLE.slice(start + 'const GanttAccess = '.length, end);
   const text: unknown = runInNewContext(`${source} return JSON.stringify({ AREAS, ROLES }); })()`);
   return JSON.parse(String(text));

@@ -9,7 +9,9 @@
  * public holidays `holidays.ts`. A week that has ended reads by the hours logged, this week by the larger of logged and
  * planned, a later week by the plan. Those hours as a whole per cent of
  * the norm are under below `loadUnder`, over above `loadOver`, else within it; a week with no norm is over when it
- * holds hours. A person is over capacity in each week from this one, for `horizonWeeks`, whose load is over.
+ * holds hours. What is compared is what the page writes (`GanttRules.weekMark`): whole hours against the whole norm,
+ * and both to a tenth where whole ones would say another mark, so 13.4 hours of 13 are over and 40.2 of 40 are not.
+ * A person is over capacity in each week from this one, for `horizonWeeks`, whose load is over.
  */
 import { capacityOf, tenth, type Absence, type Capacity } from './capacity.ts';
 import { dayNumber, isoDay, mondayOf } from './days.ts';
@@ -77,13 +79,23 @@ export interface WeekLoad extends Capacity {
   readonly loggedOn: readonly LoggedOn[];
   /** The hours the week reads by. */
   readonly hours: number;
-  /** The hours as a whole per cent of the norm; null when the norm is none. */
+  /**
+   * The hours as a per cent of the norm; null when the norm is none.
+   *
+   * @remarks
+   * Whole, and to a tenth only where a whole one would stand on the other side of the limit the week is past.
+   */
   readonly share: number | null;
   /** Null for a week with no norm and no hours. */
   readonly tone: LoadTone | null;
+  /** The decimals the hours and the norm are written with: one where whole hours would say another mark. */
+  readonly digits: 0 | 1;
 }
 
-/** A week a person is over capacity, as the problem says it: whole hours against the whole norm. */
+/** How a week's hours stand to its norm, and with how many decimals both are written. */
+type WeekMark = Pick<WeekLoad, 'share' | 'tone' | 'digits'>;
+
+/** A week a person is over capacity, as the problem says it: the hours against the norm as the page writes them. */
 export interface OverCapacity {
   readonly person: string;
   readonly name: string;
@@ -95,16 +107,50 @@ export interface OverCapacity {
 /** Days in a week. */
 const WEEK = 7;
 
-/** The per cent of a norm the hours make; null when the norm is none. */
+/** Hours in tenths, a whole number, so no fraction of a float decides a mark. */
+function tenthsOf(hours: number): number {
+  return Math.round(hours * 10);
+}
+
+/** The whole per cent of a norm the hours make; null when the norm is none. */
 function shareOf(hours: number, norm: number): number | null {
   return norm > 0 ? Math.round((hours / norm) * 100) : null;
 }
 
-/** Where a week's per cent of its norm stands under these rules; with no norm, over when it holds hours. */
-function toneOf(share: number | null, hours: number, rules: LoadRules): LoadTone | null {
+/** Where hours stand against a norm by their whole per cent of it; with no norm, over when there are hours. */
+function toneOf(hours: number, norm: number, rules: LoadRules): LoadTone | null {
+  const share = shareOf(hours, norm);
   if (share === null) return hours > 0 ? 'over' : null;
   if (share > rules.loadOver) return 'over';
   return share < rules.loadUnder ? 'under' : 'ok';
+}
+
+/** Where hours stand against a norm with no rounding of their share; over a norm of none, whatever they are. */
+function exactTone(hours: number, norm: number, rules: LoadRules): LoadTone {
+  if (hours * 100 > norm * rules.loadOver) return 'over';
+  return hours * 100 < norm * rules.loadUnder ? 'under' : 'ok';
+}
+
+/** The per cent of a norm the hours make, to a tenth, rounded away from the limit the week is past. */
+function shareToTenth(hours: number, norm: number, tone: LoadTone): number {
+  const share = (hours * 1000) / norm;
+  return (tone === 'over' ? Math.ceil(share) : Math.floor(share)) / 10;
+}
+
+/**
+ * How hours stand to a norm as the page writes them: in whole hours, or both to a tenth.
+ *
+ * @remarks
+ * Whole hours where they say the same mark as the hours to a tenth. Where they would say another, the hours to a
+ * tenth decide, and a share that a whole per cent would put on the other side of the limit is told to a tenth.
+ */
+function markOf(hours: number, norm: number, rules: LoadRules): WeekMark {
+  const [tenths, normTenths] = [tenthsOf(hours), tenthsOf(norm)];
+  const share = shareOf(tenths, normTenths);
+  const tone = toneOf(tenths, normTenths, rules);
+  if (toneOf(Math.round(tenths / 10), Math.round(normTenths / 10), rules) === tone) return { share, tone, digits: 0 };
+  const exact = exactTone(tenths, normTenths, rules);
+  return { share: exact === tone ? share : shareToTenth(tenths, normTenths, exact), tone: exact, digits: 1 };
 }
 
 /** A person's worklogs of the week from each Monday's day number. */
@@ -150,9 +196,8 @@ export function loadOf(plan: LoadPlan, rules: LoadRules): (person: Loaded) => (m
       const logged = tenth(logs.reduce((sum, log) => sum + log.hours, 0));
       const hours = hoursOf(time, planned, logged);
       const capacity = capacityIn(day);
-      const share = shareOf(hours, capacity.norm);
-      const tone = toneOf(share, hours, rules);
-      return { monday, time, planned, logged, loggedOn: loggedOnOf(logs), hours, ...capacity, share, tone };
+      const mark = markOf(hours, capacity.norm, rules);
+      return { monday, time, planned, logged, loggedOn: loggedOnOf(logs), hours, ...capacity, ...mark };
     };
   };
 }
@@ -173,12 +218,12 @@ export function overCapacity(plan: StaffedPlan, rules: LoadRules): OverCapacity[
     mondays
       .map(load(person))
       .filter((week) => week.tone === 'over')
-      .map(({ monday, hours, norm }) => ({
+      .map(({ monday, hours, norm, digits }) => ({
         person: person.id,
         name: person.name,
         week: monday,
-        hours: Math.round(hours),
-        norm: Math.round(norm),
+        hours: digits === 0 ? Math.round(hours) : hours,
+        norm: digits === 0 ? Math.round(norm) : norm,
       })),
   );
 }

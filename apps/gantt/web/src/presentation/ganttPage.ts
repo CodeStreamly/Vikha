@@ -74,8 +74,6 @@ export type PropDeps = Omit<
  * @remarks
  * `settings` is null when the server could not be reached: GanttApp then keeps them in this browser, reporting none.
  *
- * @knownIssue design - GanttApp names the task source «Jira» beside Refresh whatever the workspace's source is (the
- * demo's invented tracker too), and has no prop for the name (#307)
  * @knownIssue design - GanttApp's lists of people to choose, «Add time off» among them, still offer one the plan sends
  * with `nameOnly`, and the save for them is refused (#711)
  */
@@ -93,7 +91,7 @@ export function appProps(
     dataState: state,
     strip,
     ...helpProps(opened, deps),
-    mirrorAsOf: plan.asOf || null,
+    mirrorAsOf: plan.asOf === '' ? null : plan.asOf,
     paymentsAsOf: plan.paymentsAsOf ?? null,
     onRefresh: deps.onRefresh,
     onRetry: deps.onRefresh,

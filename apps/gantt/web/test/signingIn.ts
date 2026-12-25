@@ -5,7 +5,7 @@
  */
 import type { MemberRights } from '@vikha/domain';
 import type { arrive } from '../src/presentation/arriving.ts';
-import type { GanttAppProps, SignInProps } from '../../design-system/index.d.ts';
+import type { GanttAppProps, PressHow, SignInProps } from '../../design-system/index.d.ts';
 import type { Host } from '../src/presentation/host.ts';
 import type { SignedInHere } from '../src/presentation/signedIn.ts';
 import type { SwitcherHere } from '../src/presentation/switcher.ts';
@@ -24,6 +24,11 @@ export function makeRights(over: Partial<MemberRights> = {}): MemberRights {
 export function makeSignedInPerson(over: Partial<SignedInPerson> = {}): SignedInPerson {
   const shown = { name: 'Dana Reyes', email: makeEmail(), picture: null };
   return { ...shown, member: 'dev-1', role: 'owner', rights: makeRights(), ...over };
+}
+
+/** How a button of the sign-in screens was pressed: once, and not taken back. */
+export function makePress(): PressHow {
+  return { signal: new AbortController().signal };
 }
 
 /** A session source answering this session, or failing with this error. */

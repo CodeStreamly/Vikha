@@ -2,19 +2,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The problems of a task's days: past its milestone, its parent or its own due day, before what blocks it, with no day
- * at all, on its assignee's day off, or blocked too long.
+ * at all, with nobody assigned while it runs or its milestone nears, on its assignee's day off, or blocked too long.
  *
  * @remarks
  * The design system's checks of the same names in `GanttRules.warnings`, on a task that is neither canceled nor an
  * invoice.
  */
 import { wholeDaysOff } from './capacity.ts';
-import { dayNumber, isoDay, isWeekend, workingDays } from './days.ts';
-import { isOverdue } from './overdue.ts';
-import type { GanttItem } from './plan.ts';
+import { dayNumber, isoDay, workingDays } from './days.ts';
+import { milestoneOf, overdueSince } from './overdue.ts';
+import type { GanttItem, GanttPlan } from './plan.ts';
 import type { PlanFacts } from './planFacts.ts';
 import { isLater, itemProblem, type Problem } from './problem.ts';
 import type { ProblemSettings } from './problemSettings.ts';
+import { workdaysOf } from './workingWeek.ts';
 
 /** What a rule reads a task against. */
 type Within = readonly [facts: PlanFacts, settings: ProblemSettings];
@@ -35,7 +36,11 @@ function afterParent(item: GanttItem, [facts]: Within): Problem[] {
   return isLater(args.due, args.parentDue) ? [itemProblem(item, 'afterParent', { args })] : [];
 }
 
-/** `beforeBlocker`: open work starts before a task that blocks it and is still open has ended, once for each. */
+/**
+ * `beforeBlocker`: open work starts before a task that blocks it and is still open has ended, once for each.
+ *
+ * @knownIssue defect - problems about two blockers of one task share one id: only one can be said not to be one (#748)
+ */
 function beforeBlocker(item: GanttItem, [facts]: Within): Problem[] {
   const { start, type } = item;
   if (start === null || type === 'subtask' || item.cat === 'done') return [];
@@ -52,10 +57,42 @@ function noMilestoneDate(item: GanttItem, [facts, { ongoing }]: Within): Problem
   return [itemProblem(item, 'noMilestoneDate', { args: { ms: item.title } })];
 }
 
-/** `overdue`: its due day has passed and it is not done (`isOverdue`). */
-function overdue(item: GanttItem, [{ plan }]: Within): Problem[] {
+/** Which sentence tells of a milestone this many days ahead: near, today or past. */
+function nearCase(days: number): string {
+  if (days < 0) return 'noOnePast';
+  return days === 0 ? 'noOneToday' : 'noOneNear';
+}
+
+/** Whether nobody is assigned to this open work: never said of a milestone, of ongoing work, or of the team's own. */
+function isNobodys(item: GanttItem, facts: PlanFacts): boolean {
+  const { type, cat, assignee, ...marks } = item;
+  if (type === 'epic' || marks.loe === true || cat === 'done') return false;
+  return assignee === null && !facts.isMarked(item, 'shared');
+}
+
+/**
+ * `noAssignee`: nobody is assigned to open work in progress, or to open work whose milestone is near, today or past.
+ *
+ * @remarks
+ * It is one problem of the task whichever its reason, so its id names no case.
+ */
+function noAssignee(item: GanttItem, [facts, { soonDays }]: Within): Problem[] {
+  if (!isNobodys(item, facts)) return [];
+  const nobody = itemProblem(item, 'noAssignee', {});
+  if (item.cat === 'progress') return [{ ...nobody, msg: 'noOneRunning', args: { why: 'running' } }];
+  const msDue = milestoneOf(item, facts.item)?.due ?? null;
+  if (msDue === null) return [];
+  const n = dayNumber(msDue) - dayNumber(facts.plan.today);
+  return n > soonDays ? [] : [{ ...nobody, msg: nearCase(n), args: { why: 'near', n, msDue } }];
+}
+
+/** `overdue`: its due day, or with none its milestone's, has passed and it is not done (`overdueSince`). */
+function overdue(item: GanttItem, [facts]: Within): Problem[] {
   const { due, status } = item;
-  return isOverdue(item, plan.today) ? [itemProblem(item, 'overdue', { args: { due, status } })] : [];
+  const day = overdueSince(item, facts.plan.today, facts.item);
+  if (day === null) return [];
+  const told = due === null ? { msg: 'overdueByMs', args: { msDue: day, status } } : { args: { due, status } };
+  return [itemProblem(item, 'overdue', told)];
 }
 
 /** Whether a sub-task of the same person carries the days of this task, so their days off are told there. */
@@ -65,14 +102,21 @@ function isCarriedBelow({ key, assignee }: GanttItem, facts: PlanFacts): boolean
     .some((child) => child.assignee === assignee && child.start !== null && child.due !== null && child.cat !== 'done');
 }
 
-/** The working days of an open task's own dates that its assignee, not switched off in Settings, is off; none without. */
+/** Whether this person works on a day: by the week set for them, else Monday to Friday. */
+function isWorkday(person: string, { people }: GanttPlan): (day: number) => boolean {
+  const known = people.find(({ id }) => id === person) ?? { id: person, norm: 0 };
+  return workdaysOf(known, undefined).isOn;
+}
+
+/** The days an open task's assignee, not switched off in Settings, works by their week and is off within its own dates. */
 function daysOffWithin(item: GanttItem, [{ plan }, { load }]: Within): number[] {
   const { type, cat, start, due, assignee } = item;
   if (type === 'epic' || cat === 'done' || start === null || due === null) return [];
   if (assignee === null || load.hiddenPeople.includes(assignee)) return [];
   const [from, to] = [dayNumber(start), dayNumber(due)];
+  const isWorked = isWorkday(assignee, plan);
   const off = [...wholeDaysOff(plan.timeOff, assignee)].sort((one, other) => one - other);
-  return off.filter((day) => day >= from && day <= to && !isWeekend(day));
+  return off.filter((day) => day >= from && day <= to && isWorked(day));
 }
 
 /** `dayOff`: work stands on a working day its assignee is off, told once with the first day and how many. */
@@ -93,7 +137,7 @@ function blockedLong(item: GanttItem, [{ plan }, { blockedLimit: limit }]: Withi
 }
 
 /** The rules of a task's days. */
-const RULES = [afterMilestone, afterParent, beforeBlocker, noMilestoneDate, overdue, dayOff, blockedLong];
+const RULES = [afterMilestone, afterParent, beforeBlocker, noMilestoneDate, noAssignee, overdue, dayOff, blockedLong];
 
 /** The problems of this task's days. */
 export function dateProblems(item: GanttItem, within: Within): Problem[] {

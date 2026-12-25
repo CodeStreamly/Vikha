@@ -1,16 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The problems of the payments: money not come by its day or not known to have, an invoice task on another day than the
- * money is expected, no invoice task at all, and money received with no rate.
+ * The problems of the payments: money not come by its day, come in part or not known to have, an invoice task on
+ * another day than the money is expected, no invoice task at all, and money received with no rate.
  *
  * @remarks
  * The design system's `GanttPay.warnings`. Its «accepted and not invoiced» needs the client's acceptance, which no plan
- * holds yet. The `source` a problem of money names is the source of payments the workspace trusts, null while it is Vikha's own.
+ * holds yet. The `source` a problem of money names is the source of payments the workspace trusts, and `upTo` the day
+ * that source reaches: both null while the payments are Vikha's own.
  */
 import { dayNumber } from './days.ts';
 import { expectedDue, isPaid, lateSince, receivedOf } from './paymentDue.ts';
-import type { GanttFinance, GanttPayment } from './plan.ts';
+import type { GanttFinance, GanttPayment, IsoDate } from './plan.ts';
 import type { PlanFacts } from './planFacts.ts';
 import type { Problem, ProblemRule } from './problem.ts';
 
@@ -20,20 +21,32 @@ function told({ id, task, project }: GanttPayment, rule: ProblemRule, args: Prob
   return { id: `${rule}:${id}`, rule, msg: rule, payment: id, project, args, ...about };
 }
 
+/** How money past its day stands, and the rule that tells it. */
+const LATE = { partly: 'payPartly', overdue: 'payOverdue', unconfirmed: 'payUnconfirmed' } as const;
+
 /**
- * `payOverdue` or `payUnconfirmed`: its day has passed and the money is still out, known not to have come or not known.
+ * How a payment past this day stands: a part of it came, a person said it had not come, or nobody knows.
  *
  * @remarks
- * It is a debt only once a person said, on that day or later, that the money had not come: until then nobody knows.
+ * It is a debt only once a person said, on that day or later, that the money had not come. One of which a part came is
+ * no debt whatever was said: what is left is asked about.
  */
+function stateOfLate({ notCome }: GanttPayment, day: IsoDate, came: number): keyof typeof LATE {
+  if (came > 0) return 'partly';
+  return notCome !== undefined && notCome.date >= day ? 'overdue' : 'unconfirmed';
+}
+
+/** `payPartly`, `payOverdue` or `payUnconfirmed`: its day has passed and the money, or some of it, is still out. */
 function payLate(payment: GanttPayment, { plan }: PlanFacts): Problem[] {
   const day = lateSince(plan, payment);
   if (day === null) return [];
-  const { notCome, currency } = payment;
-  const rule = notCome !== undefined && notCome.date >= day ? 'payOverdue' : 'payUnconfirmed';
-  const amount = Math.max(0, payment.amount - receivedOf(payment));
+  const { amount: total, currency } = payment;
+  const came = receivedOf(payment);
+  const state = stateOfLate(payment, day, came);
+  const part = state === 'partly' ? { came, total } : { came: null, total: null };
   const n = dayNumber(plan.today) - dayNumber(day);
-  return [told(payment, rule, { n, date: day, amount, currency, source: null })];
+  const amount = Math.max(0, total - came);
+  return [told(payment, LATE[state], { n, date: day, amount, currency, source: null, state, ...part, upTo: null })];
 }
 
 /** `invoiceDate`: its open invoice task is due on another day than the money is expected. */

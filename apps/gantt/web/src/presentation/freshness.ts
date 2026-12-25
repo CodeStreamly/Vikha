@@ -16,8 +16,11 @@ import { minuteIn } from '../domain/wallClock.ts';
 interface FreshnessWatch {
   /** The refresh, how the pulls go heard from each plan it brings. */
   readonly refreshing: (refresh: () => Promise<Refreshed>) => () => Promise<Refreshed>;
-  /** The time now and the last failure at this draw; neither where nothing can go stale (no tracker, the demo). */
-  readonly props: (opened: Opened | 'loading') => Pick<GanttAppProps, 'now' | 'syncError'>;
+  /**
+   * Where the tasks come from, the time now and the last failure at this draw; none where nothing can go stale (no
+   * tracker, the demo).
+   */
+  readonly props: (opened: Opened | 'loading') => Pick<GanttAppProps, 'taskSource' | 'now' | 'syncError'>;
 }
 
 /**
@@ -45,7 +48,8 @@ export function watchingFreshness(clock: () => Date): FreshnessWatch {
       shown = opened;
       const plan = opened === 'loading' ? null : opened.plan;
       const { sync } = refreshed ?? plan ?? {};
-      return sync === undefined ? {} : { now: minuteIn(clock(), sync.timezone), syncError: whyFailed(sync) };
+      if (sync === undefined) return {};
+      return { taskSource: sync.source, now: minuteIn(clock(), sync.timezone), syncError: whyFailed(sync) };
     },
   };
 }

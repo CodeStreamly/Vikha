@@ -256,7 +256,7 @@ test('a refresh answers the plan it brought, narrowed to what the asker may see'
 
 test('a refresh that read only a part says so to anyone, and names no project', async () => {
   const { after, sources } = makeRefresh();
-  const sync = { timezone: 'Europe/Kyiv', failure: 'part', error: 'part' } as const;
+  const sync = { source: 'Board', timezone: 'Europe/Kyiv', failure: 'part', error: 'part' } as const;
   const refresh = () => Promise.resolve({ ...after, plan: { ...after.plan, sync } });
   const part = { ...sources, plans: { ...sources.plans, refresh } };
   const { notes } = await refreshSummary(part, { access: SITE_ONLY, email: null });

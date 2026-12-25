@@ -4,6 +4,7 @@
  * The page's test data for invitations, invented: Omar invited to Acme by Dana, and fakes of the server's invitations.
  */
 import type { WorkspaceMember } from '@vikha/domain';
+import type { Invited as Asked } from '../../design-system/index.d.ts';
 import type { InvitationServer, Invited, OpenInvitation } from '../src/application/invitation.ts';
 import type { WaitingInvitation, WaitingInvitationSource } from '../src/application/waitingInvitations.ts';
 import { fakeNamedCall } from './calls.ts';
@@ -17,6 +18,11 @@ export function makeOpenInvitation(over: Partial<OpenInvitation> = {}): OpenInvi
 /** Omar as the server keeps him once invited: off the team, a member; `over` changes some of it. */
 export function makeInvitedMember(over: Partial<WorkspaceMember> = {}): WorkspaceMember {
   return { email: makeEmail('omar'), person: null, role: 'member', access: {}, state: 'invited', ...over };
+}
+
+/** What «Invite» sends for these addresses: members, with no role and no exception on a project. */
+export function makeAsked(emails: readonly string[]): Asked {
+  return { emails: [...emails], role: 'member', roles: [], except: [] };
 }
 
 /** The link the server made for Omar, shown once. */

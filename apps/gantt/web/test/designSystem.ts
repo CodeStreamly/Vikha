@@ -33,8 +33,11 @@ interface DesignSystem
 /** The bundle's address: beside this package, wherever a copy of the package's tests runs inside it. */
 const BUNDLE = `${import.meta.url.slice(0, import.meta.url.lastIndexOf('/web/'))}/design-system/bundle.js`;
 
-/** An element that takes whatever is done to it. */
-const element = { style: {}, setAttribute: () => undefined, appendChild: () => undefined };
+/** An element that takes whatever is done to it, and draws nothing: no text on it has a width. */
+const element = {
+  ...{ style: {}, setAttribute: () => undefined, appendChild: () => undefined },
+  getContext: () => null,
+};
 
 const [addEventListener, removeEventListener] = [() => undefined, () => undefined];
 /** The settings the browser keeps for the person: the language they read in. */

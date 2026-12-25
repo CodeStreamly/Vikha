@@ -31,9 +31,6 @@ interface TrackerPlaces {
   readonly shape: TrackerShape;
 }
 
-/** The tracker's name as a workspace shows it to its people. */
-export const TRACKER_NAME = 'Jira';
-
 /** The accounts of Jira sites, reached as the tasks are: at public addresses only. */
 export function trackerAccounts(): TrackerAccounts {
   return new JiraAccounts(publicOnly(trackerSend));

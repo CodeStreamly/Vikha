@@ -24,7 +24,13 @@ import {
   type Look,
 } from '../../mounting.ts';
 import { makeIcon } from '../../settingUp.ts';
-import { fakeWorkspaceSource, makeRanOutRow, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';
+import {
+  fakeWorkspaceSource,
+  makePress,
+  makeRanOutRow,
+  makeTwoWorkspaceRows,
+  makeWorkspaceRow,
+} from '../../signingIn.ts';
 
 /**
  * How the list is opened: whose, the copy's ways in and names, the server's refusal, the address workspaces open at.
@@ -83,19 +89,19 @@ void test('AC1: each workspace is under its account with its icon, name, address
 
 void test('AC2: a workspace picked is opened at the server, then at its own address', async () => {
   const { props, steps } = await makeList(makeUnopened(), { url: 'https://lumen.vikha.local' });
-  await props?.onPick?.('ws-2');
+  await props?.onPick?.('ws-2', makePress());
   assert.deepEqual(steps, ['open ws-2', 'go https://lumen.vikha.local']);
 });
 
 void test('AC2: where workspaces have no address the page opens from its start once one is picked', async () => {
   const { props, steps } = await makeList(makeUnopened());
-  await props?.onPick?.('ws-2');
+  await props?.onPick?.('ws-2', makePress());
   assert.deepEqual(steps, ['open ws-2', 'go /']);
 });
 
 void test('AC2: a pick the server refuses is handed back with its reason, for the list to say above', async () => {
   const { props, steps, reports } = await makeList(makeUnopened(), { refusal: new Error('Enter first') });
-  await assert.rejects(Promise.resolve(props?.onPick?.('ws-2')), /^Error: Enter first$/u);
+  await assert.rejects(Promise.resolve(props?.onPick?.('ws-2', makePress())), /^Error: Enter first$/u);
   assert.deepEqual([steps, reports.length], [['open ws-2'], 1]);
 });
 
@@ -134,14 +140,14 @@ void test('AC3: each invitation stands apart from the workspaces, with its icon,
 void test('AC3: an invitation accepted opens the first visit at the workspace’s own address', async () => {
   const invitations = [makeWaitingInvitation({ email: makeEmail() }), makeWaitingInvitation()];
   const { props, steps } = await makeList([], { invitations, url: 'https://acme.vikha.local' });
-  await props?.onAccept?.(props.invitations?.[1]?.id ?? '');
+  await props?.onAccept?.(props.invitations?.[1]?.id ?? '', makePress());
   assert.deepEqual(steps, ['accept ws-1 for omar@acme.example', 'go https://acme.vikha.local/?new=person']);
 });
 
 void test('AC3: an accept the server refuses is handed back with its reason, for the list to say above', async () => {
   const opening = { invitations: [makeWaitingInvitation()], refusal: new Error('This invitation ran out') };
   const { props, steps, reports } = await makeList([], opening);
-  const accepted = Promise.resolve(props?.onAccept?.(props.invitations?.[0]?.id ?? ''));
+  const accepted = Promise.resolve(props?.onAccept?.(props.invitations?.[0]?.id ?? '', makePress()));
   await assert.rejects(accepted, /^Error: This invitation ran out$/u);
   assert.deepEqual([steps, reports.length], [['accept ws-1 for omar@acme.example'], 1]);
 });
@@ -180,14 +186,14 @@ void test('AC6: on one’s own machine each name stands with its workspaces, no 
 
 void test('AC1: a workspace whose sign-in ran out leads to signing in with it again, and opens nothing', async () => {
   const { props, steps } = await makeList([...makeUnopened(), makeRanOutRow({ id: 'ws-3' })]);
-  await props?.onPick?.('ws-3');
+  await props?.onPick?.('ws-3', makePress());
   assert.deepEqual(steps, ['go /auth/start/google']);
 });
 
 void test('AC6: a name that no longer holds leads to entering by name, where the copy has no sign-in', async () => {
   const lost = makeRanOutRow({ id: 'ws-3', email: null, person: 'Ola' });
   const { props, steps, last } = await makeList([...makeUnopened(), lost], { ways: ['name'] });
-  await props?.onPick?.('ws-3');
+  await props?.onPick?.('ws-3', makePress());
   assert.deepEqual([steps, last()?.ways?.map(({ id }) => id)], [['rewrite /'], ['name']]);
 });
 
@@ -195,7 +201,7 @@ void test('AC4: on one’s own machine «Use another account» is the first visi
   const { props, steps, last } = await makeList(makeUnopened(), { ways: ['google', 'name'] });
   props?.onOther?.();
   const ways = last()?.ways ?? [];
-  for (const way of ways) await (way.id === 'name' ? way.onEnter({ name: 'Omar' }) : way.onStart());
+  for (const way of ways) await (way.id === 'name' ? way.onEnter({ name: 'Omar' }) : way.onStart(makePress()));
   assert.deepEqual(
     [ways.map(({ id }) => id), last()?.workspaces, steps],
     [['name', 'google'], undefined, ['rewrite /', 'enter Omar', 'reload', 'go /auth/start/google']],
@@ -205,7 +211,7 @@ void test('AC4: on one’s own machine «Use another account» is the first visi
 void test('AC4: on one’s own machine «Use another account» lists the names kept, each to enter by', async () => {
   const { props, steps, last } = await makeList(makeUnopened(), { ways: ['google', 'name'], names: ['Ola', 'Omar'] });
   props?.onOther?.();
-  await last()?.onPick?.('Omar');
+  await last()?.onPick?.('Omar', makePress());
   assert.deepEqual(
     [last()?.workspaces?.map(({ name }) => name), steps],
     [

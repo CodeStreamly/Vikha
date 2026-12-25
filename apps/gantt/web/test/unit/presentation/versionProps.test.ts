@@ -74,7 +74,7 @@ void test('«About Vikha» names the build and date of the page itself while the
 
 void test('the build and date of the server stand when the page has no version, no stamp, or the same version', () => {
   const server = serverUpdates({ current: '0.9.0', build: 'b242f15', builtAt: '2026-12-17T14:22:06Z' });
-  const shown = (page: PageBuild): [string, string, string] => {
+  const shown = (page: PageBuild): (string | null)[] => {
     const { current = '', build = '', builtAt = '' } = versionProps(server, page, actions).version ?? {};
     return [current, build, builtAt];
   };

@@ -149,9 +149,9 @@ export class PlanService {
   async #synced({ plan, notes, timezone }: Drawn): Promise<Built> {
     const state = await this.#src.tasks.pullState();
     if (state === null) return { plan, notes };
-    const { failure } = state;
+    const { failure, source } = state;
     const failed = failure === null ? {} : { failure, error: pullFailureWords(failure) };
-    return { plan: { ...plan, sync: { timezone, ...failed } }, notes };
+    return { plan: { ...plan, sync: { source, timezone, ...failed } }, notes };
   }
 
   /** The project of the last plan a record kept under this one is of now: itself, or the one that had its name. */

@@ -237,7 +237,7 @@ test('a milestone, done work, and work with no start, no due day or nobody on it
     makeWork({ cat: 'done' }),
     makeWork({ start: null }),
     makeWork({ due: null }),
-    makeWork({ assignee: null }),
+    makeWork({ assignee: null, status: 'To Do', cat: 'todo' }),
   ];
   const plan = { timeOff: [makeTimeOff()] };
   assert.deepEqual(

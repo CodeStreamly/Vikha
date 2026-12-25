@@ -17,6 +17,14 @@ test('how long work may stay blocked is rounded into 1 to 20 working days; no nu
   assert.deepEqual(limits, [1, 1, 5, 20, 20, 3]);
 });
 
+test('how many days ahead a milestone is near is rounded into 1 to 60; no number is two weeks', () => {
+  const kept = [0, 1, 29.5, 60, 75, 'soon', undefined];
+  assert.deepEqual(
+    kept.map((soonDays) => problemSettingsOf(soonDays === undefined ? {} : { soonDays }).soonDays),
+    [1, 1, 30, 60, 60, 14, 14],
+  );
+});
+
 test('the projects and people switched off are the ids kept, and empty projects go only when Settings hides them', () => {
   const kept = { hiddenProjects: ['site', 7], hiddenPeople: ['dana'], emptyProjects: 'hide' };
   assert.deepEqual(problemSettingsOf(kept), {

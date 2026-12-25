@@ -14,10 +14,12 @@ export const PULL_FAILURES = ['signIn', 'access', 'missing', 'busy', 'silent', '
 export type PullFailure = (typeof PULL_FAILURES)[number];
 
 /**
- * How the task source's pulls go: the time zone `asOf` is in, and why the last pull failed, its kind for the page to say
- * in the person's language and plain English words for whoever has none for the kind.
+ * How the task source's pulls go: what the workspace's people call the source, the time zone `asOf` is in, and why the
+ * last pull failed, its kind for the page to say in the person's language and plain English words for whoever has none
+ * for the kind.
  */
 export interface PlanSync {
+  source: string;
   timezone: string;
   failure?: PullFailure;
   error?: string;

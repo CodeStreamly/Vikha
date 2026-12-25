@@ -39,8 +39,9 @@ export type {
 /** A pull refused because the workspace has no task source connected yet: a state to show, not a failure. */
 export class NotConnectedError extends Error {}
 
-/** How the pulls of a task source go: why the last one failed, null when it did not. */
+/** How the pulls of a task source go: what its people call it, and why the last one failed, null when it did not. */
 export interface PullState {
+  readonly source: string;
   readonly failure: PullFailure | null;
 }
 

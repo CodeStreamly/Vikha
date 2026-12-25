@@ -24,6 +24,9 @@ const WORKERS = 6;
 /** 2: items carry their worklogs; 3: users carry accountType (app accounts are not people). */
 const CACHE_SCHEMA = 3;
 
+/** The tracker's name as a workspace shows it to its people. */
+export const TRACKER_NAME = 'Jira';
+
 /** Run the work on every key, this many at a time. */
 async function eachOf(keys: readonly string[], workers: number, work: (key: string) => Promise<void>): Promise<void> {
   let next = 0;
@@ -75,7 +78,7 @@ export class JiraMirror extends CachedItems implements TaskSource {
   /** Why the last pull failed or did not read everything, as the cache keeps it. */
   pullState(): Promise<PullState | null> {
     const { failure, isPart } = this.cache.state();
-    return Promise.resolve({ failure: failure ?? (isPart === true ? 'part' : null) });
+    return Promise.resolve({ source: TRACKER_NAME, failure: failure ?? (isPart === true ? 'part' : null) });
   }
 
   /** Fetch what changed since the last pull, forget what was removed, and say so on stderr. */

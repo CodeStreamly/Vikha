@@ -82,8 +82,6 @@ function listed(signedIn: SignedInHere): Pick<GanttAppProps, 'workspaces' | 'wor
  *
  * @knownIssue design - a person who is not the copy's owner is not told who installs updates and makes workspaces
  * (#472)
- * @knownIssue design - one who said who they are in the tracker and chose no name here is shown by the tracker's name,
- * not by their account's (#265)
  */
 export function whoProps(
   signedIn: SignedInHere | null,

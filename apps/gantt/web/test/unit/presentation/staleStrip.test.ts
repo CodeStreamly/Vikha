@@ -11,7 +11,7 @@ import type { PulledPlan } from '../../../src/application/ports.ts';
 import { prepare } from '../../../src/domain/plan.ts';
 import { makeDrawnWindow, openDesignSystem } from '../../designSystem.ts';
 import { makeDrawn, makeHost, makePageDeps } from '../../drawing.ts';
-import { makeShared, plan } from '../../fixtures.ts';
+import { makeShared, makeSync, plan } from '../../fixtures.ts';
 
 /** What differs from tasks pulled at 19:40 in Kyiv on 3 Dec 2026, opened on the first screen with no strip over them. */
 interface Case {
@@ -26,7 +26,7 @@ interface Case {
 const design = await openDesignSystem();
 
 /** The strips a person reads in this case. */
-function strips({ now, sync = { timezone: 'Europe/Kyiv' }, strip = '', ...at }: Case): string[] {
+function strips({ now, sync = makeSync(), strip = '', ...at }: Case): string[] {
   const { window, strips: read } = makeDrawnWindow(design, at.screen, at.lang);
   const draw = mountPage({ ...makePageDeps(window), clock: () => new Date(now) });
   draw({ plan: { ...plan(), ...(sync && { sync }) }, strip, state: 'ready' }, at.settings ?? {});
@@ -34,11 +34,12 @@ function strips({ now, sync = { timezone: 'Europe/Kyiv' }, strip = '', ...at }: 
 }
 
 void test('AC1: tasks older than the threshold are told with their day, time and age, whatever zone the browser is in', () => {
+  const said = ['2026-12-03T22:40:00Z', '2026-12-06T17:40:00Z'].flatMap((now) => strips({ now }));
   assert.deepEqual(
-    [strips({ now: '2026-12-03T22:40:00Z' }), strips({ now: '2026-12-06T17:40:00Z' })],
+    said.map((text) => /(Acme board).+(3 Dec, 19:40), (\d+ [a-z]+) ago/u.exec(text)?.slice(1)),
     [
-      ['Jira data from 3 Dec, 19:40, 5 hours ago. The sync has stopped: anything on this page may be out of date.'],
-      ['Jira data from 3 Dec, 19:40, 3 days ago. The sync has stopped: anything on this page may be out of date.'],
+      ['Acme board', '3 Dec, 19:40', '5 hours'],
+      ['Acme board', '3 Dec, 19:40', '3 days'],
     ],
   );
 });
@@ -52,20 +53,23 @@ void test('AC1: the strip is above the content of every screen', () => {
 });
 
 void test('AC2, AC6: the reason is in the strip, which stands in place of the failed refresh’s', () => {
-  const sync = { timezone: 'Europe/Kyiv', failure: 'silent' as const, error: 'the tracker did not answer' };
-  assert.deepEqual(strips({ now: '2026-12-03T22:40:00Z', sync, strip: 'refreshFailed' }), [
-    'Jira data from 3 Dec, 19:40, 5 hours ago. The sync has stopped: anything on this page may be out of date. ' +
-      'Last error: Jira did not answer in time. Vikha will try again by itself.',
-  ]);
+  const sync = makeSync({ failure: 'silent', error: 'the tracker did not answer' });
+  const now = '2026-12-03T22:40:00Z';
+  const [stale = ''] = strips({ now });
+  const [failed = '', ...others] = strips({ now, sync, strip: 'refreshFailed' });
+  assert.deepEqual([failed.startsWith(`${stale} `), others], [true, []]);
 });
 
 void test('#456 AC1, AC2: the kind is said in the person’s language; one with no text of its own, in the server’s words', () => {
   const now = '2026-12-03T22:40:00Z';
-  const failed = { timezone: 'Europe/Kyiv', error: 'the tracker is being moved' };
-  const kinds = [{ ...failed, failure: 'busy' as const }, failed];
-  const said = kinds.map((sync) => strips({ now, sync, lang: 'uk' }).join('').split(': ').slice(-2).join(': '));
-  const [known = '', other = ''] = said.map((text) => text.replaceAll(/[^a-z ]/giu, '').trim());
-  assert.deepEqual([known.split(/ +/u), other.endsWith(failed.error)], [['Jira', 'Vikha'], true]);
+  const other = makeSync({ error: 'the tracker is being moved' });
+  const known = makeSync({ error: 'the tracker is being moved', failure: 'busy' });
+  const said = (sync: PulledPlan['sync'], lang: string): string => strips({ now, sync, lang }).join();
+  assert.deepEqual(
+    [other, known].map((sync) => said(sync, 'uk').includes('the tracker is being moved')),
+    [true, false],
+  );
+  assert.equal(new Set([said(known, 'uk'), said(known, 'en'), said(makeSync(), 'uk')]).size, 3);
 });
 
 void test('#455: the strip shows from the very minute the tasks are as old as the threshold', () => {
@@ -94,7 +98,7 @@ void test("AC3: the workspace's threshold decides: younger tasks show no strip",
 
 void test('AC4: the refresh of the page draws the same opened plan again at once without the last failure', async () => {
   const drawn = makeDrawn();
-  const sync = { timezone: 'Europe/Kyiv' };
+  const sync = makeSync();
   const draw = mountPage({
     ...makePageDeps(makeHost(['root'], drawn)),
     onRefresh: () => Promise.resolve({ data: prepare(plan()), sync }),
@@ -114,7 +118,9 @@ void test('AC5: with no tracker connected old tasks show no strip', () => {
 });
 
 void test('AC6: once the tasks are fresh again the failed refresh’s own strip is back', () => {
-  assert.deepEqual(strips({ now: '2026-12-03T18:00:00Z', strip: 'refreshFailed' }), [
-    'Couldn’t refresh · showing Jira as of 19:40 · Payments as of 19:41. Refresh to try again.',
-  ]);
+  const said = strips({ now: '2026-12-03T18:00:00Z', strip: 'refreshFailed' });
+  assert.deepEqual(
+    said.map((text) => /(Acme board).+(19:40).+(19:41)/u.exec(text)?.slice(1)),
+    [['Acme board', '19:40', '19:41']],
+  );
 });

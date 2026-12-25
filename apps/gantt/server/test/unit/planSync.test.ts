@@ -21,11 +21,11 @@ import { MemoryPayments, team } from '../support.ts';
 /** A plan whose source fails its next pulls for `source.failing` (null: they work), and how often it told a change. */
 function makeService() {
   const source: { failing: PullFailure | null } = { failing: null };
-  let state: PullState | null = { failure: null };
+  let state: PullState | null = { source: 'Board', failure: null };
   const told = { times: 0 };
   const sources = makePlanSources(new MemoryPayments());
   const pull = (): Promise<void> => {
-    state = { failure: source.failing };
+    state = { source: 'Board', failure: source.failing };
     return source.failing === null ? Promise.resolve() : Promise.reject(new Error('HTTP 401 for https://acme.example'));
   };
   const plans = new PlanService({
@@ -40,12 +40,15 @@ function makeService() {
   return { plans, source, told, disconnect };
 }
 
-test('AC1: the plan says which zone its times are in, read or refreshed', async () => {
+test('AC1: the plan says where its tasks come from and which zone its times are in, read or refreshed', async () => {
   const { plans } = makeService();
   const read = (await plans.last()).plan.sync;
   assert.deepEqual(
     [read, (await plans.refresh()).plan.sync],
-    [{ timezone: 'Asia/Tbilisi' }, { timezone: 'Asia/Tbilisi' }],
+    [
+      { source: 'Board', timezone: 'Asia/Tbilisi' },
+      { source: 'Board', timezone: 'Asia/Tbilisi' },
+    ],
   );
 });
 
@@ -57,6 +60,7 @@ test("AC2: a failed pull leaves its kind and Vikha's words for it on the last pl
     cause: new Error('HTTP 401 for https://acme.example'),
   });
   assert.deepEqual((await plans.last()).plan.sync, {
+    source: 'Board',
     timezone: 'Asia/Tbilisi',
     failure: 'signIn',
     error: 'the access token has expired or was revoked',
@@ -80,7 +84,9 @@ test('AC2: each kind of failure has its own fixed words', () => {
 });
 
 test('of all the kinds only a reading of a part adds a note, which names no project', () => {
-  const notes = PULL_FAILURES.map((failure) => partNotes({ sync: { timezone: 'Europe/Kyiv', failure } }));
+  const notes = PULL_FAILURES.map((failure) =>
+    partNotes({ sync: { source: 'Board', timezone: 'Europe/Kyiv', failure } }),
+  );
   const part = 'Some of the chosen projects could not be read; the others are up to date';
   assert.deepEqual(notes, [[], [], [], [], [], [], [part], []]);
 });
@@ -112,7 +118,7 @@ test('AC4: a refresh that works takes the reason off its own plan and the next o
   const fresh = (await plans.refresh()).plan.sync;
   assert.deepEqual(
     [fresh, (await plans.last()).plan.sync, told.times],
-    [{ timezone: 'Asia/Tbilisi' }, { timezone: 'Asia/Tbilisi' }, 2],
+    [{ source: 'Board', timezone: 'Asia/Tbilisi' }, { source: 'Board', timezone: 'Asia/Tbilisi' }, 2],
   );
 });
 
@@ -129,7 +135,8 @@ test("AC5: the demo's invented tasks never go stale", async () => {
 });
 
 test('whoever sees the plan sees how its pulls go: a client of one project, and an agent that filters', () => {
-  const sync = { timezone: 'Europe/Kyiv', failure: 'silent' as const, error: 'the tracker did not answer' };
+  const failed = { failure: 'silent' as const, error: 'the tracker did not answer' };
+  const sync = { source: 'Board', timezone: 'Europe/Kyiv', ...failed };
   const seen = builtSeen(
     { plan: makeEmptyPlan({ sync }), notes: [] },
     makeViewer({ ...ROLE_TEMPLATES.client, projects: ['site'] }),

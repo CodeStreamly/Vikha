@@ -128,7 +128,7 @@ function makeStaffedPlan(): GanttDataShape {
 function makeWeek(over: Partial<WeekLoad> = {}): WeekLoad {
   return {
     ...{ monday: 20787, planned: 0, logged: 0, past: false, current: true, items: [], norm: 40 },
-    ...{ offDays: 0, offHours: 0, util: 0, tone: 'under', over: false },
+    ...{ offDays: 0, offHours: 0, util: 0, tone: 'under', over: false, digits: 0 },
     ...over,
   };
 }
@@ -186,7 +186,7 @@ void test('a problem is a task of p1 past its due day of 1 Dec 2026, fresh on ev
 void test('a check’s limits are the design system’s defaults, fresh on every call, an override changing its own alone', () => {
   assert.deepEqual(makeCheckOptions({ lateDays: 5 }), {
     ...{ blockedLimit: 3, hoursMissing: 50, lateDays: 5, horizonWeeks: 6 },
-    ...{ loadUnder: 70, loadOver: 100, reviewHours: 1 },
+    ...{ loadUnder: 70, loadOver: 100, reviewHours: 1, soonDays: 14 },
   });
   assert.notEqual(makeCheckOptions(), makeCheckOptions());
 });
@@ -222,4 +222,20 @@ void test('AC5: a task is overdue on the day of the plan the page draws', () => 
   const [item] = drawn.items;
   assert.ok(item);
   assert.deepEqual([isTaskOverdue(drawn, item), isTaskOverdue({ ...drawn, today: '2026-12-02' }, item)], [true, false]);
+});
+
+void test('AC5: a task with no day of its own is overdue once the day of its milestone has passed', () => {
+  const [milestone, task] = plan(['ACME-1', 'ACME-2']).items;
+  assert.ok(milestone && task);
+  const items = [
+    { ...milestone, type: 'epic' as const, due: '2026-12-02' },
+    { ...task, epic: 'ACME-1' },
+  ];
+  const drawn = prepare({ ...plan(), items });
+  const item = drawn.byKey['ACME-2'];
+  assert.ok(item);
+  assert.deepEqual(
+    ['2026-12-02', '2026-12-03'].map((today) => isTaskOverdue({ ...drawn, today }, item)),
+    [false, true],
+  );
 });

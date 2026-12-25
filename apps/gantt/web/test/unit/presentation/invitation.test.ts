@@ -14,7 +14,7 @@ import { mountInvitation, type InvitePageProps } from '../../../src/presentation
 import { makeEmail, reporter } from '../../fixtures.ts';
 import { fakeInvitations } from '../../inviting.ts';
 import { keptProps, makeAddress, makeSeen, mountedWith } from '../../mounting.ts';
-import { makeSignedInPerson, makeWorkspaceRow } from '../../signingIn.ts';
+import { makePress, makeSignedInPerson, makeWorkspaceRow } from '../../signingIn.ts';
 
 /** Nobody signed in to a copy that offers Google. */
 const SIGNED_OUT: PageSession = { person: null, ways: ['google'], names: [] };
@@ -88,7 +88,7 @@ void test('another link opened over the page is read anew', async () => {
 
 void test('signing in from the invitation starts on its page, so it is what lets the person in', async () => {
   const { signIn, steps } = await opened(SIGNED_OUT);
-  await signIn[0]?.ways?.find((way) => way.id === 'google')?.onStart();
+  await signIn[0]?.ways?.find((way) => way.id === 'google')?.onStart(makePress());
   assert.equal(steps.at(-1), 'go /auth/start/google?page=%2Finvite');
 });
 
@@ -129,7 +129,7 @@ void test('AC3: a link used while Omar was looking says so in place of the invit
   await invited[0]?.onJoin();
   assert.deepEqual(
     [invited[1]?.problem, invited[1]?.message, invited[1]?.invite, steps.at(-1)],
-    ['used', 'It was used', undefined, 'accept'],
+    ['used', null, undefined, 'accept'],
   );
 });
 

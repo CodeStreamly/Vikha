@@ -12,7 +12,8 @@
  * A period includes both its days, and either end may be open. A record is in it when any of its days are: a task
  * from its start to its due day (the one it has, when it has one), a payment on the day it is expected and each day
  * money came, a procurement on its day when paid once, else from its first day to its last or on without end. A task
- * is overdue by the rule the page and the problems share (`isOverdue`).
+ * is overdue by the rule the page and the problems share (`isOverdue`): one with no due day of its own goes by its
+ * milestone's, found in the whole plan, so the milestone need not be kept with it.
  *
  * What only describes the records follows them: the projects asked for or holding a kept record, the hours logged on
  * the kept tasks (all of them, whatever the period), what was said of those tasks, what was decided about the problems of
@@ -34,6 +35,7 @@ import type {
   TaskStatus,
   UnplacedPayment,
 } from './plan.ts';
+import { itemByKey } from './planFacts.ts';
 
 /** What to keep of a plan: projects and people by id, a task by key; a filter left out, or `overdue` false, keeps all. */
 export interface PlanFilter {
@@ -88,13 +90,17 @@ function isInPeriod({ from, to }: PlanFilter, days: readonly Span[]): boolean {
   );
 }
 
+/** The tasks a filter is asked among, and the day it is asked on. */
+type Asked = Pick<GanttPlan, 'items' | 'today'>;
+
 /** What the filter asks only of a task; a record that is none fails each. */
-function tasksAsked(filter: PlanFilter, today: IsoDate): ((item: GanttItem) => boolean)[] {
+function tasksAsked(filter: PlanFilter, { items, today }: Asked): ((item: GanttItem) => boolean)[] {
   const { task, statuses, dueBefore } = filter;
+  const itemOf = itemByKey(items);
   return [
     ...(task === undefined ? [] : [(item: GanttItem) => item.key === task]),
     ...(statuses === undefined ? [] : [(item: GanttItem) => statuses.includes(item.status)]),
-    ...(filter.overdue === true ? [(item: GanttItem) => isOverdue(item, today)] : []),
+    ...(filter.overdue === true ? [(item: GanttItem) => isOverdue(item, today, itemOf)] : []),
     ...(dueBefore === undefined ? [] : [(item: GanttItem) => item.due !== null && item.due < dueBefore]),
   ];
 }
@@ -202,9 +208,9 @@ export function isFiltering(filter: PlanFilter): boolean {
   return Object.values({ ...filter }).some((asked) => asked !== undefined && asked !== false);
 }
 
-/** Whether the filter keeps a record, asked on this day. */
-export function keeperOf(filter: PlanFilter, today: IsoDate): (facts: Facts) => boolean {
-  const asked = tasksAsked(filter, today);
+/** Whether the filter keeps a record, asked among these tasks on this day. */
+export function keeperOf(filter: PlanFilter, among: Asked): (facts: Facts) => boolean {
+  const asked = tasksAsked(filter, among);
   return ({ project, person, days, item }) => {
     const isTaskKept = asked.every((isMet) => item !== null && isMet(item));
     return (
@@ -215,6 +221,6 @@ export function keeperOf(filter: PlanFilter, today: IsoDate): (facts: Facts) => 
 
 /** The plan with only what the filter keeps on this day, and how much was left out. */
 export function filterPlan(plan: GanttPlan, filter: PlanFilter, today: IsoDate): FilteredPlan {
-  const kept = recordsKept(plan, keeperOf(filter, today));
+  const kept = recordsKept(plan, keeperOf(filter, { items: plan.items, today }));
   return { plan: described(kept, filter), leftOut: leftOutOf(plan, kept) };
 }

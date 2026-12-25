@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { InvitationRefusedError, inviting } from '../../../src/application/invitation.ts';
 import { outcomesOf } from '../../calls.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
-import { fakeInvitations, LINK } from '../../inviting.ts';
+import { fakeInvitations, LINK, makeAsked } from '../../inviting.ts';
 
 /** What GanttApp says beside an invitation: who sends it. */
 const BY = { by: 'dev-1' };
@@ -27,8 +27,9 @@ void test('AC1: everybody invited is listed as invited today, each with their li
   const fake = fakeInvitations();
   const { onInvite, reports } = makeInviting(fake);
   const emails = [makeEmail('omar'), makeEmail('nadia')];
-  assert.deepEqual(await onInvite({ emails, role: 'member' }, BY), emails.map(makeListed));
-  const sent = emails.map((email) => `invite ${email} ${email} member`);
+  const listed = [makeListed('omar@acme.example'), makeListed('nadia@acme.example')];
+  assert.deepEqual(await onInvite(makeAsked(emails), BY), listed);
+  const sent = ['omar', 'nadia'].map((name) => `invite ${name}@acme.example ${name}@acme.example member`);
   assert.deepEqual([fake.steps, reports], [sent, []]);
 });
 
@@ -46,11 +47,9 @@ void test('AC7: a refused invitation stops the rest and says why; only a failure
     invite: new InvitationRefusedError('This person is in the workspace already', null),
   });
   const failed = fakeInvitations({ invite: new Error('HTTP 500') });
-  const asked = { emails: [makeEmail('omar'), makeEmail('nadia')], role: 'member' } as const;
+  const emails = [makeEmail('omar'), makeEmail('nadia')];
   const [first, second] = [makeInviting(refused), makeInviting(failed)];
-  const told = await outcomesOf([first, second], ({ onInvite }) =>
-    onInvite({ ...asked, emails: [...asked.emails] }, BY),
-  );
+  const told = await outcomesOf([first, second], ({ onInvite }) => onInvite(makeAsked(emails), BY));
   assert.deepEqual(told, ['This person is in the workspace already', 'HTTP 500']);
   assert.deepEqual(
     [refused.steps.length, first.reports, second.reports],

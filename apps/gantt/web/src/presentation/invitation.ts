@@ -76,17 +76,13 @@ function inviteOf({ workspace, role, by }: OpenInvitation): Pick<NonNullable<Sig
   return { workspace: { name: workspace, logo: null, accent: null }, role, by };
 }
 
-/**
- * What InvitePage says: the invitation to join, or why it does not let the person in.
- *
- * @knownIssue design - why a sign-in with another account came to nothing is not shown: InvitePage says `message` only
- * for a refusal it has no words for (#466)
- */
+/** What InvitePage says: the invitation to join, or why it does not let the person in. */
 function saidOf(
   shown: Exclude<InvitationShown, { kind: 'signIn' }>,
 ): Omit<InvitePageProps, 'onJoin' | 'onOther' | 'onHome'> {
-  const said = { account: shown.account, message: shown.told };
-  return shown.kind === 'join' ? { ...said, invite: inviteOf(shown.invitation) } : { ...said, problem: shown.why };
+  const said = { account: shown.account, error: shown.told };
+  if (shown.kind === 'join') return { ...said, invite: inviteOf(shown.invitation) };
+  return { ...said, problem: shown.why, message: shown.said };
 }
 
 /** Draws what the link shows into the page's `#root`; joining goes on to the first visit, or draws why not. */

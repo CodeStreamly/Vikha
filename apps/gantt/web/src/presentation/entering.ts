@@ -35,8 +35,6 @@ function hasNobody(opened: Opened | 'loading'): boolean {
  * Watch whether the plan has anybody to choose as who enters: as it opened, then as a refresh since brought it.
  *
  * @invariant Nobody is named before the plan is read: GanttApp keeps the name it is mounted with.
- * @knownIssue design - once told who enters, GanttApp no longer says under «You» that the workspace is theirs, or that
- * they are not on the team yet (#265)
  */
 export function watchingEntering(): EnteringWatch {
   let isAnyoneBrought = false;

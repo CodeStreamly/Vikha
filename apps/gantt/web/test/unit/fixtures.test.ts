@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fee, makeEmail, makePayment, makePaymentLogEntry, makeShared } from '../fixtures.ts';
+import { fee, makeEmail, makePayment, makePaymentLogEntry, makeShared, makeSync } from '../fixtures.ts';
 import { makeMatchOffer, makeRights, makeSignedInPerson, makeWorkspaceRow } from '../signingIn.ts';
 import { makeConnection, makeConsentAsk } from '../connecting.ts';
 import { makeAutomation, makeKeptSetup, makeWorkspaceChange, makeWorkspaceView } from '../settingUp.ts';
@@ -41,6 +41,11 @@ void test('a fee is a new referral fee of 300 USD paid once for one payment', ()
     [cost.id, cost.kind, cost.amount, cost.currency, cost.billing, cost.payments, cost.owner],
     [null, 'fee', 300, 'USD', 'once', ['PL-1'], null],
   );
+});
+
+void test('the pulls are of Acme’s own board, on Kyiv’s clock, none failed, or as changed', () => {
+  const pulls = { source: 'Acme board', timezone: 'Europe/Kyiv' };
+  assert.deepEqual([makeSync(), makeSync({ failure: 'busy' })], [pulls, { ...pulls, failure: 'busy' }]);
 });
 
 void test('the shared settings hold the design system defaults the tests start from', () => {

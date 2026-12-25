@@ -12,10 +12,10 @@ import type { CheckDecision, Dismissal } from './decisions.ts';
 import type { Problem, ProblemRule } from './problem.ts';
 
 /** The rules about money: only one who edits it decides about them. */
-const OF_MONEY = rules('payOverdue', 'payUnconfirmed', 'invoiceDate', 'noInvoiceTask', 'noRate');
+const OF_MONEY = rules('payOverdue', 'payUnconfirmed', 'payPartly', 'invoiceDate', 'noInvoiceTask', 'noRate');
 
-/** The rules whose `n` is the days gone by: the same problem a day later. */
-const DAILY = rules('payOverdue', 'payUnconfirmed', 'blockedLong');
+/** The rules whose `n` counts days to or from today: the same problem a day later. */
+const DAILY = rules('payOverdue', 'payUnconfirmed', 'payPartly', 'blockedLong', 'noAssignee');
 
 /** The rules whose figures move with each day's work: they count by their first digit. */
 const MOVING = rules('lowEvm', 'overNorm');

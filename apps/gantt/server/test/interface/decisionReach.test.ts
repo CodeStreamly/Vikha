@@ -19,11 +19,11 @@ import { danasClientOver, fromDana, toldBy, type DanasClient } from '../grantPeo
 import { makeEmptyPlan, makeMilestone, makePeopleAway } from '../planning.ts';
 
 /** The facts the site's late task rests on. */
-const LATE = 'due=2026-12-01;status=In Progress';
+const LATE = 'due=2026-12-01;status=To Do';
 
-/** The site's and the app's late tasks, with Dana and Pat on the plan. */
+/** The site's and the app's late tasks, neither begun, with Dana and Pat on the plan. */
 function makeLate(): GanttPlan {
-  const task = { type: 'task', due: '2026-12-01' } as const;
+  const task = { type: 'task', cat: 'todo', status: 'To Do', due: '2026-12-01' } as const;
   return makeEmptyPlan({
     ...makePeopleAway(['dev-1', 'pm-1']),
     projects: ['site', 'app'].map((id) => ({ id, name: id, priority: 1, team: [] })),
@@ -35,7 +35,7 @@ function makeLate(): GanttPlan {
 function makeOverNorm(): GanttPlan {
   const task = { type: 'task', cat: 'todo', status: 'To Do' } as const;
   const week = { start: '2026-12-14', due: '2026-12-18', assignee: 'dev-1', estimate: 50 };
-  const items = [makeMilestone({ type: 'task', due: '2026-12-01' }), makeMilestone({ ...task, key: 'AC-3', ...week })];
+  const items = [makeMilestone({ ...task, due: '2026-12-01' }), makeMilestone({ ...task, key: 'AC-3', ...week })];
   return makeEmptyPlan({ ...makePeopleAway(['dev-1', 'pm-1']), items });
 }
 

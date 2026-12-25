@@ -10,6 +10,7 @@ import type { SignInProps } from '../../../../design-system/index.d.ts';
 import { mountSignIn, startOf } from '../../../src/presentation/signIn.ts';
 import { makeEmail } from '../../fixtures.ts';
 import { keptProps, makeSeen as makeSeenOf, mountedWith, type Look, type Seen as Drawn } from '../../mounting.ts';
+import { makePress } from '../../signingIn.ts';
 
 /** The viewer keeps English and the dark theme. */
 const EN_DARK: Look = { lang: 'en', theme: 'dark', isSystemDark: false };
@@ -53,7 +54,7 @@ void test('SignIn is given the Google way alone, whose button starts it at the s
   mountSignIn(makeWindow('/', seen));
   const ways = seen.props[0]?.ways ?? [];
   const google = ways.find((way) => way.id === 'google');
-  await (google === undefined ? undefined : google.onStart());
+  await (google === undefined ? undefined : google.onStart(makePress()));
   assert.deepEqual(
     [ways.map((way) => way.id), seen.went, seen.props[0]?.error, seen.rewritten, seen.rendered.length],
     [['google'], ['/auth/start/google'], null, [], 1],
@@ -100,7 +101,7 @@ void test('a sign-in refused on another page shows its reason there, stays on it
   const seen = makeSeen();
   mountSignIn(makeWindow('/workspace/delete?workspace=lumen-1&signIn=The%20person%20cancelled', seen));
   const google = seen.props[0]?.ways?.find((way) => way.id === 'google');
-  await google?.onStart();
+  await google?.onStart(makePress());
   assert.deepEqual(
     [seen.props[0]?.error, seen.rewritten, seen.went],
     [
@@ -114,7 +115,7 @@ void test('a sign-in refused on another page shows its reason there, stays on it
 void test('#433 AC5: a sign-in from a link to a page ends on that page', async () => {
   const seen = makeSeen();
   mountSignIn(makeWindow('/#/project?item=prj:p1', seen));
-  await seen.props[0]?.ways?.find((way) => way.id === 'google')?.onStart();
+  await seen.props[0]?.ways?.find((way) => way.id === 'google')?.onStart(makePress());
   assert.deepEqual(seen.went, ['/auth/start/google?page=%2F%23%2Fproject%3Fitem%3Dprj%3Ap1']);
 });
 
@@ -127,7 +128,7 @@ void test('#433 AC5: a sign-in refused on the way to a page leaves the page in t
 void test('a fragment that names no view of the plan is not sent with a sign-in', async () => {
   const seen = makeSeen();
   mountSignIn(makeWindow('/#token-1', seen));
-  await seen.props[0]?.ways?.find((way) => way.id === 'google')?.onStart();
+  await seen.props[0]?.ways?.find((way) => way.id === 'google')?.onStart(makePress());
   assert.deepEqual(seen.went, ['/auth/start/google']);
 });
 
@@ -141,15 +142,15 @@ void test('#266: on a copy with no workspace yet the screen says who will own it
 void test('#385 AC4: an account not in the team is told which one it is, and starts with another', async () => {
   const seen = makeSeen();
   mountSignIn(makeWindow('/', seen), { outsider: OUTSIDER });
-  await seen.props[0]?.ways?.find((way) => way.id === 'google')?.onStart();
+  await seen.props[0]?.ways?.find((way) => way.id === 'google')?.onStart(makePress());
   assert.deepEqual(
     [seen.props[0]?.refused, seen.props[0]?.error, seen.went],
-    [{ email: OUTSIDER.email, why: null }, null, ['/auth/start/google']],
+    [{ email: OUTSIDER.email }, null, ['/auth/start/google']],
   );
 });
 
 void test('#385 AC4: a sign-in refused on the way to another account keeps the account shown, with its reason', () => {
   const seen = makeSeen();
   mountSignIn(makeWindow('/?signIn=The%20person%20cancelled', seen), { outsider: OUTSIDER });
-  assert.deepEqual(seen.props[0]?.refused, { email: OUTSIDER.email, why: 'The person cancelled' });
+  assert.deepEqual([seen.props[0]?.refused, seen.props[0]?.error], [{ email: OUTSIDER.email }, 'The person cancelled']);
 });

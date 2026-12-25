@@ -88,9 +88,9 @@ export function criticalTasks(plan: GanttDataShape, milestone: string): Set<stri
   return criticalPathOf(plan.items, milestone);
 }
 
-/** Whether the task is overdue on the day the page draws, by the rule its problem is found by. */
+/** Whether the task is overdue on the day the page draws, by its day or its milestone's: the rule its problem is found by. */
 export function isTaskOverdue(plan: GanttDataShape, item: GanttItem): boolean {
-  return isOverdue(item, plan.today);
+  return isOverdue(item, plan.today, (key) => (key === null ? undefined : plan.byKey[key]));
 }
 
 /**

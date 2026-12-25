@@ -70,10 +70,11 @@ export function makeLoadRules(over: Partial<LoadRules> = {}): LoadRules {
   return { loadUnder: 70, loadOver: 100, horizonWeeks: 6, hoursMonth: new Map(), hiddenPeople: [], ...over };
 }
 
-/** The problems' default settings: blocked for three working days at most, the default load, nothing switched off. */
+/** The problems' default settings: blocked for three working days at most, a milestone near from two weeks ahead, the default load, nothing switched off. */
 export function makeProblemSettings(over: Partial<ProblemSettings> = {}): ProblemSettings {
   return {
     blockedLimit: 3,
+    soonDays: 14,
     load: makeLoadRules(),
     hiddenProjects: [],
     isEmptyHidden: false,

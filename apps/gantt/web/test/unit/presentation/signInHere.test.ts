@@ -10,6 +10,7 @@ import type { SignInProps, SignInWay } from '../../../../design-system/index.d.t
 import type { PageSession } from '../../../src/application/session.ts';
 import { mountSignInHere } from '../../../src/presentation/signInHere.ts';
 import { fakeEnter, keptProps, makeAddress, makeSeen, mountedWith } from '../../mounting.ts';
+import { makePress } from '../../signingIn.ts';
 
 /** What the page did: SignIn's props as last drawn, and each step it took. */
 interface Asked {
@@ -53,7 +54,7 @@ const STARTED = 'go /auth/start/google?page=%2Fworkspace%2Fdelete%3Fworkspace%3D
 
 void test('a copy on the internet offers the account alone, whose sign-in ends on this page', async () => {
   const asked = askedOn(['google']);
-  await wayOf(asked, 'google')?.onStart();
+  await wayOf(asked, 'google')?.onStart(makePress());
   assert.deepEqual([asked.props?.ways?.map((way) => way.id), asked.steps], [['google'], [STARTED]]);
 });
 
@@ -65,7 +66,7 @@ void test('a copy on its own machine offers the name, which loads this page agai
 
 void test('beside the name the account is offered too, and its sign-in ends on this page', async () => {
   const asked = askedOn(['google', 'name']);
-  await wayOf(asked, 'google')?.onStart();
+  await wayOf(asked, 'google')?.onStart(makePress());
   assert.deepEqual([asked.props?.ways?.map((way) => way.id), asked.steps], [['name', 'google'], [STARTED]]);
 });
 
@@ -85,9 +86,9 @@ void test('beside the name, a sign-in that came back refused shows its reason an
 void test('a page that names another to end on starts the account there, and a name still loads the page itself', async () => {
   const page = '/connect?state=state-1';
   const [local, internet] = [askedOn(['google', 'name'], [], LUMEN, page), askedOn(['google'], [], LUMEN, page)];
-  await wayOf(local, 'google')?.onStart();
+  await wayOf(local, 'google')?.onStart(makePress());
   await wayOf(local, 'name')?.onEnter({ name: 'Nadia' });
-  await wayOf(internet, 'google')?.onStart();
+  await wayOf(internet, 'google')?.onStart(makePress());
   const started = 'go /auth/start/google?page=%2Fconnect%3Fstate%3Dstate-1';
   assert.deepEqual([local.steps, internet.steps], [[started, 'enter Nadia', 'reload'], [started]]);
 });
