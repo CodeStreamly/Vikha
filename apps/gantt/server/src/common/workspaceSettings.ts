@@ -17,6 +17,25 @@ export const TASK_STATUSES = ['To Do', 'In Progress', 'In Review', 'Blocked', 'D
 /** The tracker's fields the chart reads, by the tracker's ids. */
 export const TRACKER_FIELDS = z.object({ project: z.string().min(1).max(200), start: z.string().min(1).max(200) });
 
+/** The tracker's projects the workspace reads, as they are kept: every one, or a list of keys. */
+export const TRACKER_PROJECTS = z.union([z.literal('all'), z.array(z.string())]);
+
+/** A project of the tracker itself. */
+const BY_OWN = z.object({ by: z.literal('own') });
+
+/** What one of the tracker's fields names. */
+const BY_FIELD = z.object({ by: z.literal('field'), field: z.string() });
+
+/** What a project is, as it is kept: a project of the tracker itself, or what one of its fields names. */
+export const PROJECT_WAY = z.discriminatedUnion('by', [BY_OWN, BY_FIELD]);
+
+/** What the workspace's settings say a project is, as they are kept: the same, or by a field where tasks carry it. */
+export const KEPT_WAY = z.discriminatedUnion('by', [
+  BY_OWN,
+  BY_FIELD,
+  z.object({ by: z.literal('carried'), field: z.string() }),
+]);
+
 /** The tracker's status names as the chart's. */
 export const TRACKER_STATUSES = z.record(z.string().min(1).max(200), z.enum(TASK_STATUSES));
 

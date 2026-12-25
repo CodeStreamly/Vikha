@@ -83,8 +83,8 @@ test('a body without a name, with more than a name, or not JSON is refused with 
     [answers, memory.store.wipes],
     [
       [
-        [400, { error: '✖ Invalid input: expected string, received undefined' }],
-        [400, { error: '✖ Unrecognized key: "force"' }],
+        [400, { error: 'Invalid input: expected string, received undefined' }],
+        [400, { error: 'Unrecognized key: "force"' }],
         [400, { error: `Unexpected token 'A', "Acme" is not valid JSON` }],
       ],
       0,

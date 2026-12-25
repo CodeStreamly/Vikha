@@ -23,7 +23,7 @@ import { adfText, basics, type Basics } from './basics.ts';
 import { textIn, type RawFields, type RawHistory, type RawItem } from './raw.ts';
 import { USUAL_SHAPE, type TrackerShape } from './shape.ts';
 
-/** The standard fields the chart asks Jira for, besides the shape's own. */
+/** The standard fields the chart asks Jira for, besides the site's own. */
 const STANDARD_FIELDS: readonly string[] = [
   'summary',
   'issuetype',
@@ -39,11 +39,12 @@ const STANDARD_FIELDS: readonly string[] = [
   'timespent',
   'comment',
   'updated',
+  'project',
 ];
 
-/** Every field the chart asks Jira for on a site of this shape. */
-export function trackerFields(shape: TrackerShape): string[] {
-  return [...STANDARD_FIELDS, shape.fields.project, shape.fields.start];
+/** Every field the chart asks Jira for: the standard ones, then these of the site's own. */
+export function trackerFields(own: readonly string[]): string[] {
+  return [...STANDARD_FIELDS, ...own];
 }
 
 /** Jira's issue types as the chart's. */

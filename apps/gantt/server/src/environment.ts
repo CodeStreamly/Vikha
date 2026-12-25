@@ -9,7 +9,7 @@
  * (`wiring.ts` lists them), so a copy upgrades without retyping anything and a value set there still wins, in a
  * workspace drafted from it and in no other: a demo workspace never reads a connector or the team file.
  */
-import type { FixedPart } from '@vikha/domain';
+import { projectsIn, projectsText, type FixedPart } from '@vikha/domain';
 import type { TeamSource } from './application/ports.ts';
 import { teamFrom, type Team, type TeamToml } from './domain/team.ts';
 import { givesAnything, originOf, type Workspace, type WorkspaceDraft } from './domain/workspace.ts';
@@ -62,17 +62,23 @@ export function siteOf(env: Env): string {
   return value(env, 'ATLASSIAN_SITE').replace(/\/+$/u, '');
 }
 
-/** The tracker's account and project, or null when any of the four settings is missing. */
+/** The tracker's projects as their text (`projectsText`): the keys between the commas of `JIRA_PROJECT`, else these. */
+function projectsNamed(env: Env, otherwise = ''): string {
+  const given = projectsText(projectsIn(value(env, 'JIRA_PROJECT')));
+  return given === '' ? otherwise : given;
+}
+
+/** The tracker's account and projects, or null when any of the four settings is missing. */
 export function accountOf(env: Env): TrackerAccount | null {
-  const [email, token, site, project] = [emailIn(env), tokenIn(env), siteOf(env), value(env, 'JIRA_PROJECT')];
-  return [email, token, site, project].includes('') ? null : { site, email, token, project };
+  const [email, token, site, projects] = [emailIn(env), tokenIn(env), siteOf(env), projectsNamed(env)];
+  return [email, token, site, projects].includes('') ? null : { site, email, token, projects: projectsIn(projects) };
 }
 
 /** The first workspace as the environment sets it today. */
 export function draftOf(env: Env): WorkspaceDraft {
   const tracker = {
     site: siteOf(env),
-    project: value(env, 'JIRA_PROJECT'),
+    projects: projectsIn(projectsNamed(env)),
     email: emailIn(env),
     prioritiesPage: value(env, 'PRIORITIES_PAGE_ID'),
     ...USUAL_SHAPE,
@@ -89,7 +95,7 @@ export function envWith(env: Env, workspace: Workspace): Env {
   return {
     ...env,
     ATLASSIAN_SITE: value(env, 'ATLASSIAN_SITE', tracker.site),
-    JIRA_PROJECT: value(env, 'JIRA_PROJECT', tracker.project),
+    JIRA_PROJECT: projectsNamed(env, projectsText(tracker.projects)),
     ATLASSIAN_EMAIL: emailIn(env, tracker.email),
     ATLASSIAN_API_TOKEN: tokenIn(env, trackerToken),
     PRIORITIES_PAGE_ID: value(env, 'PRIORITIES_PAGE_ID', tracker.prioritiesPage),
@@ -139,7 +145,7 @@ function teamFileOf(env: Env): TomlTeamFile {
 /** The workspace's settings the environment may set, each with how it is read from it. */
 const FIXING: readonly (readonly [FixedPart, (env: Env) => string])[] = [
   ['site', siteOf],
-  ['project', (env) => value(env, 'JIRA_PROJECT')],
+  ['project', (env) => projectsNamed(env)],
   ['email', (env) => emailIn(env)],
   ['token', (env) => tokenIn(env)],
   ['prioritiesPage', (env) => value(env, 'PRIORITIES_PAGE_ID')],

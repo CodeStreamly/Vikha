@@ -108,8 +108,9 @@ Never change `COMPOSE_PROJECT_NAME` of a copy that has data: Docker keeps the da
 
 The page does the same in Settings → the workspace's settings; what is set here wins over the page.
 
-1. **The team's Jira.** Ask the person for their Atlassian site and Jira project key, then set in the copy's
-   `.env`: `ATLASSIAN_SITE=https://<site>.atlassian.net`, `JIRA_PROJECT=<KEY>`. Optional, if the person uses them:
+1. **The team's Jira.** Ask the person for their Atlassian site and the keys of the Jira projects to read, then set
+   in the copy's `.env`: `ATLASSIAN_SITE=https://<site>.atlassian.net`, `JIRA_PROJECT=<KEY>` (several:
+   `<KEY>,<KEY>`; every one the account may see: `*`). Optional, if the person uses them:
    `PRIORITIES_PAGE_ID` (a Confluence page that ranks the projects), `TIME_OFF_CALENDAR_ID` or `TIME_OFF_ICS_URL`.
 
 2. **The Atlassian account.** The person creates an API token at

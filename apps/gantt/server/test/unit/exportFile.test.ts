@@ -78,6 +78,12 @@ test('#427: a line of time off keeps what the calendar did in it, one without it
   assert.throws(() => exportRead(other), /kind/u);
 });
 
+test('a file written before a workspace read several projects names its one, read as a list of it', () => {
+  const file = fileOf(makeFullPlan());
+  const before = JSON.stringify(file).replace('"projects":["ACME"],"project":"ACME"', '"project":"LUM"');
+  assert.deepEqual(exportRead(before).settings?.tracker.projects, ['LUM']);
+});
+
 test('AC1: a file with no money and no settings reads back as one', () => {
   const file = { ...fileOf(makeFullPlan()), money: null, settings: null };
   assert.deepEqual(exportRead(JSON.stringify(file)), file);

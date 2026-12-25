@@ -4,20 +4,24 @@
  * The task source and the priorities built from the tracker's settings the composition root read: Jira mirrored into
  * the cache when the account is set, else the cache alone.
  */
+import type { TrackerProjects } from '@vikha/domain';
 import type { Priorities, TaskSource } from '../../application/ports.ts';
+import type { TrackerAccounts } from '../../application/trackerPorts.ts';
 import { publicOnly, trackerSend } from '../publicAddress.ts';
 import { minuteIn } from '../zone.ts';
+import { JiraAccounts } from './accounts.ts';
 import { NoCredentials, type JiraCache } from './cache.ts';
 import { ConfluencePriorities } from './confluence.ts';
-import { JiraApi, JiraMirror } from './jira.ts';
+import { JiraApi } from './jira.ts';
+import { JiraMirror } from './mirror.ts';
 import type { TrackerShape } from './shape.ts';
 
-/** The tracker's account and the project it is read for. */
+/** The tracker's account and the projects it is read for. */
 export interface TrackerAccount {
   readonly site: string;
   readonly email: string;
   readonly token: string;
-  readonly project: string;
+  readonly projects: TrackerProjects;
 }
 
 /** The cache the tasks are mirrored into, the page that ranks the projects (empty: none), the site's shape. */
@@ -30,6 +34,11 @@ interface TrackerPlaces {
 /** The tracker's name as a workspace shows it to its people. */
 export const TRACKER_NAME = 'Jira';
 
+/** The accounts of Jira sites, reached as the tasks are: at public addresses only. */
+export function trackerAccounts(): TrackerAccounts {
+  return new JiraAccounts(publicOnly(trackerSend));
+}
+
 /** Jira mirrored into the cache, and the priorities page, when the account is set; else the cache alone. */
 export function trackerSources(
   given: TrackerAccount | null,
@@ -37,11 +46,11 @@ export function trackerSources(
   zone: string,
 ): readonly [TaskSource, Priorities | null] {
   if (given === null) return [new NoCredentials(cache, shape), null];
-  const { project, ...signedIn } = given;
+  const { projects, ...signedIn } = given;
   const account = { ...signedIn, send: publicOnly(trackerSend) };
   const minute = (): string => minuteIn(new Date(), zone);
   return [
-    new JiraMirror(new JiraApi(account, project, shape), cache, minute),
+    new JiraMirror(new JiraApi(account, projects, shape), cache, minute),
     page === '' ? null : new ConfluencePriorities(account, page),
   ];
 }

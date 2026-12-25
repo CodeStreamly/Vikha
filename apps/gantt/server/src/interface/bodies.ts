@@ -186,17 +186,21 @@ export function costSave(text: string): readonly [GanttCost, CostChange] {
   return [sent.cost, sent.change];
 }
 
+/** What zod found wrong, a line each, without the sign it draws before one. */
+function found(error: z.ZodError): string {
+  return z.prettifyError(error).replaceAll(/^✖ /gmu, '');
+}
+
 /** An error's message as one readable, scrubbed line (its type's name when it has none). */
 export function firstLine(error: unknown): string {
-  const text =
-    error instanceof z.ZodError ? z.prettifyError(error) : error instanceof Error ? error.message : String(error);
+  const text = error instanceof z.ZodError ? found(error) : error instanceof Error ? error.message : String(error);
   const name = error instanceof Error ? error.name : 'Error';
   return scrub(text.split('\n').find((line) => line !== '') ?? name);
 }
 
 /** What was found wrong in a body, in two lines at most. */
 export function invalid(what: string, error: unknown): string {
-  const lines = error instanceof z.ZodError ? z.prettifyError(error).split('\n') : [firstLine(error)];
+  const lines = error instanceof z.ZodError ? found(error).split('\n') : [firstLine(error)];
   return `not a ${what} the chart sends: ${lines
     .slice(0, 2)
     .map((line) => line.trim())

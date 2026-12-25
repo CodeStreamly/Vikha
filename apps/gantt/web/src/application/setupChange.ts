@@ -15,6 +15,7 @@
 import {
   canonical,
   type TaskStatus,
+  type TrackerProjects,
   type WorkspaceAi,
   type WorkspaceChange,
   type WorkspaceHolidays,
@@ -69,14 +70,9 @@ function fieldsOf(set: WorkspaceSetup['fields'], held: WorkspaceView['tracker'][
   return typeof project === 'string' && typeof start === 'string' ? { project, start } : held;
 }
 
-/** The tracker's projects as the settings list them: the one the copy reads, or none. */
-export function projectsOf(project: string): string[] {
-  return project === '' ? [] : [project];
-}
-
-/** The tracker's project as set: the one chosen or none; as held when all or several are, which the copy cannot read. */
-function projectOf({ projects = [] }: WorkspaceSetup['jira'], held: string): string {
-  return Array.isArray(projects) && projects.length <= 1 ? (projects[0] ?? '') : held;
+/** The tracker's projects as picked; none when the setup says nothing of them. */
+function projectsPicked({ projects = [] }: WorkspaceSetup['jira']): TrackerProjects {
+  return projects;
 }
 
 /** The tracker's fields as the server keeps them. */
@@ -123,7 +119,7 @@ export function changeOf(next: WorkspaceSetup, view: WorkspaceView, letIn: strin
     tracker: {
       site: jira.site,
       email: jira.email,
-      project: projectOf(jira, view.tracker.project),
+      projects: projectsPicked(jira),
       prioritiesPage: next.priorities,
       fields: fieldsOf(next.fields, view.tracker.fields),
       statuses: statusesOf(next.statuses, view.tracker.statuses),

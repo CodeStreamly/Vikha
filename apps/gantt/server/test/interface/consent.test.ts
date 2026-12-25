@@ -147,7 +147,7 @@ test.each([
     'This client is not registered with the copy',
     null,
   ],
-  [{ request: authorizeQuery(), answer: 'allow', rights: 'admin' }, '✖ Invalid input', null],
+  [{ request: authorizeQuery(), answer: 'allow', rights: 'admin' }, 'Invalid input', null],
 ])('an answer to an unsound request, %j, is refused with where to go, if anywhere', async (body, error, redirect) => {
   const { fetch } = await registeredApp();
   assert.deepEqual(await read(await fetch(posted('/mcp/consent', body))), [400, { error, redirect }]);

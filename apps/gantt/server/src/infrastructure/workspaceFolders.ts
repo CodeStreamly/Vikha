@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import type { WorkspaceFiles } from '../application/ports.ts';
 import { isMissing } from './files.ts';
 
-/** What a task copy holds: its items and the state of its last pull (`atlassian/cache.ts`). */
+/** What a task copy at the root holds, from before several projects: its items and its last pull's state (`atlassian/cache.ts`). */
 const TASK_FILES = ['items', 'state.json'] as const;
 
 /** The folder of a workspace that is none: an empty copy reads its tasks from nowhere a workspace's are. */

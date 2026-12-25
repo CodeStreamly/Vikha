@@ -12,6 +12,7 @@
  */
 import { isFiltering, keptProblems, openProblems, type Problem } from '@vikha/domain';
 import { itemChanges, type ItemChanges } from '../domain/itemChanges.ts';
+import { partNotes } from '../domain/pullFailure.ts';
 import { builtAsked, type Narrowed, type PlanAsk } from '../domain/planAsk.ts';
 import { builtSeen, planSeen, type Built, type Viewer } from '../domain/seen.ts';
 import { decisionsUntold } from '../domain/seenDecisions.ts';
@@ -46,7 +47,7 @@ interface PlanRead extends PlanFound {
   readonly filter?: Narrowed;
 }
 
-/** What a refresh came to: when the tasks were read, how many there are, what changed since the reading before. */
+/** What a refresh came to: when the tasks were read, how many there are, what changed since, what could not be read. */
 interface RefreshSummary {
   readonly readAt: string;
   readonly items: number;
@@ -122,7 +123,7 @@ export async function refreshSummary(sources: RefreshSources, asker: Asker): Pro
     readAt: plan.asOf,
     items: plan.items.length,
     sinceLastRead: itemChanges(planSeen(held.plan, viewer).items, plan.items),
-    notes,
+    notes: [...notes, ...partNotes(plan)],
     problemCount: problems.length,
   };
 }

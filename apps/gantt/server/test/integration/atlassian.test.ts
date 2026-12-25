@@ -10,12 +10,13 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
 import { ConfluencePriorities, parsePriorities } from '../../src/infrastructure/atlassian/confluence.ts';
-import { JiraApi, JiraMirror } from '../../src/infrastructure/atlassian/jira.ts';
+import { JiraApi } from '../../src/infrastructure/atlassian/jira.ts';
+import { JiraMirror } from '../../src/infrastructure/atlassian/mirror.ts';
 import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
 import { headersOf, type Atlassian } from '../../src/infrastructure/atlassian/site.ts';
 import type { HttpAnswer, HttpRequest } from '../../src/infrastructure/http.ts';
-import { makeEmail } from '../factories.ts';
-import { answer, RecordedWaits } from '../http.ts';
+import { answer } from '../http.ts';
+import { BY_FIELD, makeOneProjectAccount } from '../jiraSite.ts';
 
 /** Jira as a function of each request; the requests are kept. */
 class FakeSite {
@@ -34,7 +35,7 @@ class FakeSite {
       this.asked.push(request);
       return Promise.resolve(this.#answer(request, this));
     };
-    return { site: 'https://x', email: makeEmail('me'), token: 'token', send, waiting: new RecordedWaits() };
+    return makeOneProjectAccount(send);
   }
 
   /** The last part of each path asked with GET, from the first `since` on. */
@@ -79,9 +80,9 @@ function logged(request: HttpRequest): HttpAnswer {
   });
 }
 
-/** The fields every site is asked for, before the two the site's shape names. */
+/** The fields every site is asked for, before those of its own. */
 const USUAL_FIELDS =
-  'summary,issuetype,status,parent,duedate,assignee,labels,issuelinks,created,resolutiondate,timeoriginalestimate,timespent,comment,updated';
+  'summary,issuetype,status,parent,duedate,assignee,labels,issuelinks,created,resolutiondate,timeoriginalestimate,timespent,comment,updated,project';
 
 /** A site of two items, pulled once into a new cache. */
 async function pulledOnce(): Promise<{ site: FakeSite; cache: JiraCache; mirror: JiraMirror }> {
@@ -99,14 +100,14 @@ function cacheFolder(): string {
 
 /** A mirror of this site in a new cache. */
 function mirrorOf(site: FakeSite, cache = new JiraCache(cacheFolder())): JiraMirror {
-  return new JiraMirror(new JiraApi(site.fakeAccount(), 'AC'), cache, () => '2026-12-03T19:40');
+  return new JiraMirror(new JiraApi(site.fakeAccount(), ['AC'], BY_FIELD), cache, () => '2026-12-03T19:40');
 }
 
 test('worklogs come with an item that has time spent', async () => {
   const site = new FakeSite(logged);
-  const api = new JiraApi(site.fakeAccount(), 'AC');
-  assert.equal((await api.item('AC-2')).worklogs?.length, 3);
-  assert.deepEqual((await api.item('AC-1')).worklogs, []);
+  const api = new JiraApi(site.fakeAccount(), ['AC']);
+  assert.equal((await api.item('AC-2', [])).worklogs?.length, 3);
+  assert.deepEqual((await api.item('AC-1', [])).worklogs, []);
   const starts = site.asked.map((r) => new URL(r.url).searchParams.get('startAt'));
   assert.deepEqual(
     [site.fetched(), starts],
@@ -132,8 +133,9 @@ test('a mirror of a site shaped another way fetches every item again once, askin
   const site = new FakeSite(twoItems);
   const cache = new JiraCache(cacheFolder());
   await mirrorOf(site, cache).pull();
-  const shape = { ...USUAL_SHAPE, fields: { project: 'customfield_20001', start: 'customfield_20002' } };
-  const reshaped = new JiraMirror(new JiraApi(site.fakeAccount(), 'AC', shape), cache, () => '2026-12-03T19:41');
+  const fields = { project: 'customfield_20001', start: 'customfield_20002' };
+  const shape = { ...USUAL_SHAPE, fields, way: { by: 'field' as const, field: fields.project } };
+  const reshaped = new JiraMirror(new JiraApi(site.fakeAccount(), ['AC'], shape), cache, () => '2026-12-03T19:41');
   const before = site.asked.length;
   await reshaped.pull();
   const asked = site.asked
@@ -201,7 +203,7 @@ test('an empty cache was never pulled', async () => {
 
 test('an answer of the wrong shape fails at the boundary', async () => {
   const site = new FakeSite(() => answer({ key: 'AC-9', fields: { summary: 42 } }));
-  await assert.rejects(new JiraApi(site.fakeAccount(), 'AC').item('AC-9'), /summary/);
+  await assert.rejects(new JiraApi(site.fakeAccount(), ['AC']).item('AC-9', []), /summary/);
 });
 
 test('the priorities table', () => {
@@ -230,13 +232,16 @@ function paged(request: HttpRequest): HttpAnswer {
 }
 
 test('the index follows every page', async () => {
-  const { stamps } = await new JiraApi(new FakeSite(paged).fakeAccount(), 'AC').index();
+  const { stamps } = await new JiraApi(new FakeSite(paged).fakeAccount(), ['AC']).index({
+    projects: [{ id: '1', key: 'AC', name: 'Acme' }],
+    telling: [],
+  });
   assert.deepEqual(Object.fromEntries(stamps), { 'AC-1': 'a', 'AC-2': 'b' });
 });
 
 test('a long history is read page by page', async () => {
   const site = new FakeSite(paged);
-  const item = await new JiraApi(site.fakeAccount(), 'AC').item('AC-7');
+  const item = await new JiraApi(site.fakeAccount(), ['AC']).item('AC-7', []);
   assert.equal(item.changelog?.histories?.length, 2);
   assert.deepEqual(site.fetched(), ['AC-7', 'changelog', 'changelog']);
 });

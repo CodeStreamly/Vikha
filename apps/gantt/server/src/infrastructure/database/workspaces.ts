@@ -12,7 +12,7 @@ import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/w
 import { AddressTakenError } from '../../domain/workspaceAddress.ts';
 import { changing } from './changes.ts';
 import { deleteExample } from './exampleRows.ts';
-import { isNone, NO_SECRETS, SECRETS, SETTINGS } from './keptWorkspace.ts';
+import { isNone, NO_SECRETS, SECRETS, SETTINGS, settingsText } from './keptWorkspace.ts';
 import { isWorkspaceId, overTables, scopeFor } from './queries.ts';
 import type { Database } from './schema.ts';
 import { SealedStore } from './sealedStore.ts';
@@ -150,7 +150,7 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
       await moveAddress(trx, id, address);
       await trx
         .updateTable('workspaces')
-        .set({ name, settings: JSON.stringify(settings), secrets: this.#sealed(secrets), updated_at: sql`now()` })
+        .set({ name, settings: settingsText(settings), secrets: this.#sealed(secrets), updated_at: sql`now()` })
         .where('id', '=', id)
         .executeTakeFirstOrThrow();
       const { by, comment, summary, gone } = entry;
@@ -190,7 +190,7 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     const address = given ?? (await madeAddress(trx, name));
     const row = await trx
       .insertInto('workspaces')
-      .values({ name, address, settings: JSON.stringify(settings), secrets: this.#sealed(secrets) })
+      .values({ name, address, settings: settingsText(settings), secrets: this.#sealed(secrets) })
       .onConflict((on) => on.column('address').doNothing())
       .returning('id')
       .executeTakeFirst();

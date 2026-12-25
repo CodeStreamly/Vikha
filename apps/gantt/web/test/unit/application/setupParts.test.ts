@@ -47,7 +47,7 @@ void test('the AI and the automations the copy keeps are shown as kept', () => {
 });
 
 void test('a tracker with no project, its usual fields and statuses shows none of them', () => {
-  const tracker = { ...makeWorkspaceView().tracker, project: '', tokenSet: false };
+  const tracker = { ...makeWorkspaceView().tracker, projects: [], tokenSet: false };
   const shown = setupOf(makeWorkspaceView({ tracker }), null);
   assert.deepEqual([shown.jira.projects, shown.jira.tokenSet, shown.fields, shown.statuses], [[], false, {}, {}]);
 });
@@ -81,7 +81,7 @@ void test('#432: the settings page’s save, its own empty parts put in as it op
   assert.deepEqual([unkeptParts(opened, makeWorkspaceView()), unkeptParts(picked, makeWorkspaceView())], [[], []]);
 });
 
-void test('#432: a resolution’s meaning, every project or several, and a key’s last day are named as not kept', () => {
+void test('#432: a resolution’s meaning and a key’s last day are named as not kept, every project or several are not', () => {
   const view = makeWorkspaceView();
   const shown = setupOf(view, null);
   const changes = [
@@ -92,7 +92,7 @@ void test('#432: a resolution’s meaning, every project or several, and a key�
   ];
   assert.deepEqual(
     changes.map((change) => unkeptParts({ ...shown, ...change }, view)),
-    [['resolutions'], ['jira'], ['jira'], ['jira']],
+    [['resolutions'], [], [], ['jira']],
   );
 });
 
@@ -161,7 +161,7 @@ void test('the kept part read back from the shared settings takes only what it k
 /** The copy's settings with no tracker account at all, unless told a part of one. */
 function makeUnconnected(part: Partial<WorkspaceView['tracker']> = {}): WorkspaceView {
   const { fields, statuses } = makeWorkspaceView().tracker;
-  const tracker = { site: '', email: '', project: '', prioritiesPage: '', tokenSet: false, fields, statuses, ...part };
+  const tracker = { site: '', email: '', projects: [], prioritiesPage: '', tokenSet: false, fields, statuses, ...part };
   return makeWorkspaceView({ tracker });
 }
 
@@ -170,12 +170,13 @@ void test('#378: with no part of a tracker account the tracker is shown as not c
     makeUnconnected(),
     makeUnconnected({ site: 'https://acme.example' }),
     makeUnconnected({ email: 'pm@acme.example' }),
-    makeUnconnected({ project: 'ACME' }),
+    makeUnconnected({ projects: ['ACME'] }),
+    makeUnconnected({ projects: 'all' }),
     makeUnconnected({ tokenSet: true }),
   ];
   assert.deepEqual(
     views.map((view) => setupOf(view, null).source),
-    ['vikha', 'jira', 'jira', 'jira', 'jira'],
+    ['vikha', 'jira', 'jira', 'jira', 'jira', 'jira'],
   );
 });
 

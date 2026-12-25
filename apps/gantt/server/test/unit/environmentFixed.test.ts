@@ -28,6 +28,12 @@ test('a value the environment leaves empty is not fixed, and the team file fixes
   assert.deepEqual(fixedBy(env, makeKeptWorkspace()), { project: 'ACME', timezone: 'Europe/Kyiv' });
 });
 
+test('several projects are named between commas, the spaces around them dropped; commas alone name none', () => {
+  const fixed = (keys: string): string | undefined =>
+    fixedBy({ JIRA_PROJECT: keys, TEAM_FILE: '/nowhere/config.toml' }, makeKeptWorkspace()).project;
+  assert.deepEqual([fixed('LUM , ACME'), fixed(' ACME '), fixed(' , ')], ['ACME,LUM', 'ACME', undefined]);
+});
+
 test('a demo and an empty copy have nothing fixed, whatever the environment sets', () => {
   const env = { ...makeWorkspaceEnv(), TEAM_FILE: `${FIXTURES}config.toml` };
   const demo = makeKeptWorkspace({ settings: makeWorkspaceSettings({ origin: 'demo' }) });

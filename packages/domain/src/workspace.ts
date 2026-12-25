@@ -11,6 +11,7 @@
 import type { WorkspaceHolidays } from './holidays.ts';
 import type { TaskStatus } from './plan.ts';
 import type { TeamCalendar, TeamCalendarAsked } from './teamCalendar.ts';
+import { projectsText, type TrackerProjects } from './trackerProjects.ts';
 
 /** A person of the team as the settings list them; the email is empty when none is known. */
 export interface WorkspacePerson {
@@ -24,7 +25,8 @@ export interface WorkspaceTracker {
   /** The tracker's site, without a slash at its end; empty when none is set. */
   readonly site: string;
   readonly email: string;
-  readonly project: string;
+  /** The projects of the tracker the workspace reads. */
+  readonly projects: TrackerProjects;
   /** The page whose table ranks the projects; empty when none. */
   readonly prioritiesPage: string;
   readonly tokenSet: boolean;
@@ -157,7 +159,7 @@ export const FIXED_PARTS: readonly FixedPart[] = [
 /** Each part the environment may set, as a change asks for it. */
 const ASKED: Readonly<Record<FixedPart, (change: WorkspaceChange) => string | null>> = {
   site: (change) => change.tracker.site,
-  project: (change) => change.tracker.project,
+  project: (change) => projectsText(change.tracker.projects),
   email: (change) => change.tracker.email,
   token: (change) => change.token,
   prioritiesPage: (change) => change.tracker.prioritiesPage,
@@ -165,7 +167,12 @@ const ASKED: Readonly<Record<FixedPart, (change: WorkspaceChange) => string | nu
   timezone: (change) => change.timezone,
 };
 
-/** The value a change asks for a part the environment may set; null: it leaves the part as set (a token not typed). */
+/**
+ * The value a change asks for a part the environment may set; null: it leaves the part as set (a token not typed).
+ *
+ * @remarks
+ * The projects are their text ({@link projectsText}): the same ones in another order ask for the same value.
+ */
 export function askedOf(change: WorkspaceChange, part: FixedPart): string | null {
   return ASKED[part](change);
 }

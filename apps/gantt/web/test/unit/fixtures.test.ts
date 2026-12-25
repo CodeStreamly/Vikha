@@ -114,7 +114,7 @@ void test('a workspace is Acme on its tracker with a token set, Kyiv’s time, D
     [
       view.name,
       view.tracker.site,
-      view.tracker.project,
+      view.tracker.projects,
       view.tracker.tokenSet,
       view.calendar,
       view.timezone,
@@ -123,7 +123,7 @@ void test('a workspace is Acme on its tracker with a token set, Kyiv’s time, D
     [
       'Acme',
       'https://acme.example',
-      'ACME',
+      ['ACME'],
       true,
       'time-off@acme.example',
       'Europe/Kyiv',

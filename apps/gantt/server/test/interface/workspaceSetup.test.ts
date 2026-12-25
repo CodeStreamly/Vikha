@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { workspaceMember, type AccessRole } from '@vikha/domain';
 import { test } from 'vitest';
 import { makeApp } from '../../src/interface/http.ts';
-import { MemoryMembers } from '../copying.ts';
+import { MemoryMembers, openCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { asDana, type Send } from '../signedIn.ts';
@@ -48,7 +48,7 @@ test('the owner reads the workspace as the copy runs on it: its name, tracker, c
   );
   assert.deepEqual(part('tracker'), {
     site: 'https://acme.example',
-    project: 'ACME',
+    ...{ projects: ['ACME'], project: 'ACME' },
     email: 'pm@acme.example',
     prioritiesPage: '42',
     tokenSet: true,
@@ -110,4 +110,12 @@ test('a copy where nobody signs in gives its owner, whoever opens it, the worksp
   const answer = await app.fetch(new Request('http://127.0.0.1/api/workspace', { headers: { Host: '127.0.0.1' } }));
   const body: unknown = await answer.json();
   assert.deepEqual([answer.status, typeof body === 'object' && body !== null && 'workspace' in body], [200, true]);
+});
+
+test('a copy that holds no workspace has no settings to read', async () => {
+  const root = folder();
+  const empty = { ...(await services(root, new KeptReports())), workspace: (await openCopy()).copy };
+  const app = makeApp(empty, { static: root, hosts: new Set() });
+  const answer = await app.fetch(new Request('http://127.0.0.1/api/workspace', { headers: { Host: '127.0.0.1' } }));
+  assert.deepEqual([answer.status, await answer.json()], [200, { workspace: null }]);
 });

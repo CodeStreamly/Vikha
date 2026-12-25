@@ -9,7 +9,14 @@
  * `PUT /api/settings` take the settings' edit right). The server's parts go to it, logged with who and why; the
  * page's own to the shared settings. The rules of what is kept: `setupParts.ts`, `setupChange.ts`.
  */
-import { canonical, type OfferedCalendars, type WorkspaceView, type WorkspaceWhy } from '@vikha/domain';
+import {
+  canonical,
+  type OfferedCalendars,
+  type TrackerAsked,
+  type TrackerSeen,
+  type WorkspaceView,
+  type WorkspaceWhy,
+} from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';
 import { LastRead } from './again.ts';
 import { changeOf } from './setupChange.ts';
@@ -122,6 +129,17 @@ export class WorkspaceSetupKeeper {
     const offered = await reportedUnless(this.#ports.reporter, refusal, connect);
     this.#letIn = offered.account;
     return offered;
+  }
+
+  /**
+   * Whose tracker account this is, and the projects it may see; nothing is kept.
+   *
+   * @remarks
+   * Rejects when the tracker does not say; a refusal is the person's to read, any other failure is reported.
+   */
+  checkTracker(asked: TrackerAsked): Promise<TrackerSeen> {
+    const refusal = { kind: RequestRefusedError, action: 'test the tracker’s connection' };
+    return reportedUnless(this.#ports.reporter, refusal, () => this.#views.seenBy(asked));
   }
 
   /** Whether the workspace still holds the example it started from, as last read. */

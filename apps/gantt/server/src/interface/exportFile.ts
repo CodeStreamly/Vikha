@@ -11,6 +11,7 @@
  */
 import {
   CONTRACT_KINDS,
+  projectsIn,
   TIME_OFF_ACTIONS,
   TIME_OFF_KINDS,
   TIME_OFF_LINE_KINDS,
@@ -24,6 +25,7 @@ import {
   HOLIDAYS,
   TASK_STATUSES,
   TRACKER_FIELDS,
+  TRACKER_PROJECTS,
   TRACKER_STATUSES,
 } from '../common/workspaceSettings.ts';
 import { COST, read } from './bodies.ts';
@@ -184,13 +186,16 @@ const MONEY = z.object({
   costs: z.array(COST),
 });
 
-/** The settings that carry over. */
+/** The settings that carry over; a file written before `projects` names one project, as `project`. */
 const SETTINGS = z.object({
-  tracker: z.object({
-    ...{ site: SAID, project: SAID, prioritiesPage: SAID },
-    fields: TRACKER_FIELDS.nullable(),
-    statuses: TRACKER_STATUSES.nullable(),
-  }),
+  tracker: z
+    .object({
+      ...{ site: SAID, project: SAID, prioritiesPage: SAID },
+      projects: TRACKER_PROJECTS.optional(),
+      fields: TRACKER_FIELDS.nullable(),
+      statuses: TRACKER_STATUSES.nullable(),
+    })
+    .transform((tracker) => ({ ...tracker, projects: tracker.projects ?? projectsIn(tracker.project) })),
   ai: AI.strip().nullable(),
   automations: z.array(AUTOMATIONS.element.strip()),
   holidays: HOLIDAYS.extend({ own: z.array(HOLIDAYS.shape.own.element.strip()) }).strip(),

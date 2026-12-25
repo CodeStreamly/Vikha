@@ -49,7 +49,7 @@ test('the owner is found by email whatever its case; anyone else, and everyone w
 });
 
 test('a draft gives something by any one tracker value, calendar, token or team, and nothing when all are empty', () => {
-  const tracker = { site: '', project: '', email: '', prioritiesPage: '' };
+  const tracker = { site: '', projects: [], email: '', prioritiesPage: '' };
   const empty = makeWorkspaceSettings({ tracker, timeOff: { calendarId: '' } });
   const none = makeWorkspaceSecrets({ trackerToken: '' });
   const drafts = [
@@ -58,7 +58,7 @@ test('a draft gives something by any one tracker value, calendar, token or team,
       settings: { ...empty, tracker: { ...tracker, site: 'https://acme.example' } },
       secrets: none,
     }),
-    makeWorkspaceDraft({ settings: { ...empty, tracker: { ...tracker, project: 'ACME' } }, secrets: none }),
+    makeWorkspaceDraft({ settings: { ...empty, tracker: { ...tracker, projects: ['ACME'] } }, secrets: none }),
     makeWorkspaceDraft({ settings: { ...empty, tracker: { ...tracker, email: makeEmail('pm') } }, secrets: none }),
     makeWorkspaceDraft({ settings: { ...empty, tracker: { ...tracker, prioritiesPage: '42' } }, secrets: none }),
     makeWorkspaceDraft({ settings: { ...empty, timeOff: { calendarId: 'off' } }, secrets: none }),
@@ -105,7 +105,7 @@ test('AC4: a workspace a person makes is empty: connected to nothing, made by th
   assert.deepEqual(madeDraft({ owner: makeEmail('Omar').toUpperCase(), name: '  Studio ' }), {
     name: 'Studio',
     settings: {
-      tracker: { site: '', project: '', email: '', prioritiesPage: '' },
+      tracker: { site: '', projects: [], email: '', prioritiesPage: '' },
       timeOff: { calendarId: '' },
       origin: 'made',
       owner: 'omar@acme.example',

@@ -65,7 +65,8 @@ export interface ExportedMoney {
 
 /** The workspace's settings that carry over: how its tracker is read, never its account or its token. */
 export interface ExportedSettings {
-  tracker: Pick<WorkspaceTracker, 'site' | 'project' | 'prioritiesPage' | 'fields' | 'statuses'>;
+  /** Its `project` is the one a reader that knows only one is given (`oneProject`). */
+  tracker: Pick<WorkspaceTracker, 'site' | 'projects' | 'prioritiesPage' | 'fields' | 'statuses'> & { project: string };
   ai: WorkspaceAi | null;
   automations: readonly WorkspaceAutomation[];
   holidays: WorkspaceHolidays;

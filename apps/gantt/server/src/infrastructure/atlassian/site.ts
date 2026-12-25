@@ -29,16 +29,22 @@ export function headersOf(account: Atlassian): Record<string, string> {
 /** A read of a path: its query, and what a retry line names it. */
 interface Read {
   readonly path: string;
-  readonly params?: Readonly<Record<string, string | number>>;
+  /** A list is a name said once for each of its values. */
+  readonly params?: Readonly<Record<string, string | number | readonly string[]>>;
   /** What a retry line names it; `Jira <path>` when absent. */
   readonly what?: string;
   /** A JSON document to POST (a read all the same: Jira's search); a GET when absent. */
   readonly post?: unknown;
 }
 
+/** Reads a path of a site: with retries at a pull, once where a person waits for the answer. */
+export type ReadSite = (read: Read) => Promise<string>;
+
 /** The URL of a read, its query values encoded. */
 function urlOf(account: Atlassian, read: Read): string {
-  const pairs = Object.entries(read.params ?? {}).map(([key, value]): [string, string] => [key, String(value)]);
+  const pairs = Object.entries(read.params ?? {}).flatMap(([key, value]) =>
+    (typeof value === 'object' ? value : [String(value)]).map((one): [string, string] => [key, one]),
+  );
   const query = new URLSearchParams(pairs).toString();
   return `${account.site}${read.path}${query === '' ? '' : `?${query}`}`;
 }
@@ -51,10 +57,45 @@ function requestOf(account: Atlassian, read: Read): HttpRequest {
   return { method: 'POST', url, headers, body: JSON.stringify(read.post), timeout: HTTP_TIMEOUT };
 }
 
+/** Send a read once, for a person who waits; the answer's text, or an error for an error answer. */
+export async function readOnce(account: Atlassian, read: Read): Promise<string> {
+  const request = requestOf(account, read);
+  return body(await account.send(request), request.url);
+}
+
 /** Send a read, retried on a temporary failure; the answer's text, or an error for an error answer. */
 export async function readText(account: Atlassian, read: Read): Promise<string> {
   const request = requestOf(account, read);
   const retrying = account.waiting === undefined ? {} : { waiting: account.waiting };
   const answer = await withRetries(() => account.send(request), read.what ?? `Jira ${read.path}`, retrying);
   return body(answer, request.url);
+}
+
+/** One page of a list Jira answers in pages: its rows, and whether it is the last, given how many are held. */
+export interface Page<Row> {
+  readonly rows: readonly Row[];
+  readonly last: (held: number) => boolean;
+}
+
+/** A list that goes on past the pages Vikha reads of it. */
+export class EndlessListError extends Error {
+  override readonly name = 'EndlessListError';
+}
+
+/**
+ * Every row of a list read page by page from the row it starts at, until the last or an empty page.
+ *
+ * @throws EndlessListError when the list goes on after `most` pages.
+ */
+export async function everyPage<Row>(
+  read: (startAt: number) => Promise<Page<Row>>,
+  most = Number.POSITIVE_INFINITY,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let pages = 1; pages <= most; pages += 1) {
+    const page = await read(rows.length);
+    rows.push(...page.rows);
+    if (page.rows.length === 0 || page.last(rows.length)) return rows;
+  }
+  throw new EndlessListError('The list goes on past the pages read of it');
 }

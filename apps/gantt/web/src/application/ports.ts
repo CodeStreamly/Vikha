@@ -28,6 +28,7 @@ import type {
 } from '../../../design-system/index.d.ts';
 import type { ServerPlan } from '../domain/plan.ts';
 import type { KeptSetup } from './setupParts.ts';
+import type { TrackerAccounts } from './trackerPorts.ts';
 
 /** The plan, and how the pulls of its tasks go: no `sync` where nothing can go stale (no tracker, the demo). */
 export type PulledPlan = ServerPlan & { readonly sync?: PlanSync };
@@ -217,7 +218,7 @@ export interface MembersStore {
 }
 
 /** The workspace's settings as the copy runs on them, read from the server. */
-export interface WorkspaceViews {
+export interface WorkspaceViews extends TrackerAccounts {
   /**
    * The settings; null in an empty copy and for a person who may not see them.
    *

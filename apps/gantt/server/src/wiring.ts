@@ -14,7 +14,8 @@
  * - `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` (or `CONFLUENCE_EMAIL`, `CONFLUENCE_TOKEN`): the Atlassian account,
  *   read only. Without it the chart serves the cache and «Refresh» says why it failed.
  * - `ATLASSIAN_SITE`: the workspace's Atlassian site, e.g. https://example.atlassian.net; required with the account.
- * - `JIRA_PROJECT`: the Jira project key the chart reads; required with the account.
+ * - `JIRA_PROJECT`: the keys of the Jira projects the chart reads, comma-separated, or `*` for every one the account
+ *   may see; required with the account.
  * - `PRIORITIES_PAGE_ID`: the Confluence page whose table ranks the projects; without it no priorities.
  * - The team's time off: the Google Calendar API when `TIME_OFF_CALENDAR_ID` is set and `authorize-calendar` has
  *   saved the PM's consent (`GOOGLE_CALENDAR_TOKEN_FILE`, from the OAuth client in `GOOGLE_OAUTH_CLIENT_FILE`); else

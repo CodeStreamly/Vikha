@@ -49,7 +49,7 @@ export function demoTeam(seed: TeamToml, newcomer: Newcomer, seat: string): Team
 
 /** The demo workspace for this newcomer, its owner, over the seed's team, made on its day: no tracker, no calendar, no token. */
 export function demoDraft(seed: TeamToml, newcomer: Newcomer, start: DemoStart): WorkspaceDraft {
-  const tracker = { site: '', project: '', email: '', prioritiesPage: '' };
+  const tracker = { site: '', projects: [], email: '', prioritiesPage: '' };
   const settings = {
     tracker,
     timeOff: { calendarId: '' },

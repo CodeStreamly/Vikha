@@ -85,6 +85,7 @@ async function openedSettings(connectsCalendar: boolean) {
       sent.push(change.teamCalendar);
       return Promise.resolve(makeWorkspaceView());
     },
+    seenBy: () => Promise.reject(new Error('unused')),
     clearExample: () => Promise.reject(new Error('unused')),
   };
   const keeper = new WorkspaceSetupKeeper(views, { settings, reporter: reported });

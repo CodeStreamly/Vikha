@@ -29,6 +29,7 @@ async function openedBy(
   const views = {
     read: () => (unread === undefined ? Promise.resolve(makeWorkspaceView({ example: true })) : Promise.reject(unread)),
     save: () => Promise.reject(new Error('unused')),
+    seenBy: () => Promise.reject(new Error('unused')),
     clearExample: () => {
       steps.push('clear');
       return after instanceof Error ? Promise.reject(after) : Promise.resolve(after);
@@ -85,5 +86,5 @@ void test('#381: the owner deletes the workspace from its settings by its name; 
 
 void test('#381, #386: a person who is not the owner is offered neither delete', async () => {
   const { window } = await openedBy('member');
-  assert.deepEqual(Object.keys(window.props()).sort(), ['onWorkspaceSave', 'workspaceSetup']);
+  assert.deepEqual(Object.keys(window.props()).sort(), ['onTestJira', 'onWorkspaceSave', 'workspaceSetup']);
 });

@@ -5,7 +5,7 @@
  * boundary: `{"workspace": WorkspaceChange, "why": {"comment", "summary"}}`; and a new workspace as its maker asks for it
  * (`POST /api/workspaces`).
  */
-import type { WorkspaceChange, WorkspaceWhy } from '@vikha/domain';
+import { projectsIn, type WorkspaceWhy } from '@vikha/domain';
 import { z } from 'zod';
 import {
   AI,
@@ -17,9 +17,10 @@ import {
   TRACKER_STATUSES,
 } from '../common/workspaceSettings.ts';
 import { FACE } from './profileBodies.ts';
+import type { SentChange } from '../domain/projectSent.ts';
 
 /** A setting's text: at most 500 characters, its spaces around trimmed. */
-const TEXT = z.string().trim().max(500);
+export const TEXT = z.string().trim().max(500);
 
 /** A time zone the copy can count days in, by its IANA name; the clock's own refusal when it is none. */
 export const ZONE = z
@@ -41,9 +42,49 @@ function isPlainSite(site: string): boolean {
 }
 
 /** A tracker's address: none yet, or a plain web address, its trailing slashes dropped. */
-const SITE = TEXT.refine((site) => site === '' || isPlainSite(site), 'a plain web address').transform((site) =>
-  site.replace(/\/+$/u, ''),
-);
+export const SITE = TEXT.refine(
+  (site) => site === '' || isPlainSite(site),
+  'The address is written in full, as https://your-team.example',
+).transform((site) => site.replace(/\/+$/u, ''));
+
+/** A project's key as the tracker writes one, in capitals: a letter, then letters, digits and underscores. */
+const PROJECT_KEY = z
+  .string()
+  .trim()
+  .max(255)
+  .regex(/^[A-Za-z][A-Za-z0-9_]*$/u, "a project's key")
+  .toUpperCase();
+
+/** The projects a save chooses: every one the account may see, or at most five hundred by their keys. */
+const PROJECTS = z.union([z.literal('all'), z.array(PROJECT_KEY).max(500)]);
+
+/** The one project, or none, a page open from before `projects` sends in its place. */
+const ONE_PROJECT = z.union([z.literal(''), PROJECT_KEY]);
+
+/**
+ * The tracker a save sets.
+ *
+ * @remarks
+ * `project` sent in place of `projects` stays beside the list of it, since it may mean the choice as it is
+ * ({@link SentChange}). It goes no sooner than two weeks after the release that brings `projects`.
+ */
+const TRACKER = z
+  .object({
+    site: SITE,
+    email: TEXT,
+    projects: PROJECTS.exactOptional(),
+    project: ONE_PROJECT.exactOptional(),
+    prioritiesPage: TEXT,
+    fields: TRACKER_FIELDS.strict().nullable(),
+    statuses: TRACKER_STATUSES.nullable(),
+  })
+  .strict()
+  .transform(({ projects, project, ...tracker }, given) => {
+    if (project === undefined && projects !== undefined) return { ...tracker, projects };
+    if (project !== undefined && projects === undefined) return { ...tracker, project, projects: projectsIn(project) };
+    given.addIssue({ code: 'custom', message: 'its projects, said once' });
+    return z.NEVER;
+  });
 
 /** The team's calendar as a save asks for it: one an account offers, `off`, or nothing said of it. */
 const CALENDAR = z
@@ -51,23 +92,17 @@ const CALENDAR = z
   .nullable()
   .default(null);
 
+/** A tracker's token as it is typed; null for the one kept. */
+export const TOKEN = z.string().trim().min(1).max(2000).nullable();
+
 /** The settings a save sets. */
-const CHANGE: z.ZodType<WorkspaceChange> = z
+const CHANGE: z.ZodType<SentChange> = z
   .object({
     name: z.string().trim().min(1).max(200),
     logo: LOGO.nullable(),
     address: z.string().max(200).nullable(),
-    tracker: z
-      .object({
-        site: SITE,
-        email: TEXT,
-        project: TEXT,
-        prioritiesPage: TEXT,
-        fields: TRACKER_FIELDS.strict().nullable(),
-        statuses: TRACKER_STATUSES.nullable(),
-      })
-      .strict(),
-    token: z.string().trim().min(1).max(2000).nullable(),
+    tracker: TRACKER,
+    token: TOKEN,
     calendar: TEXT,
     teamCalendar: CALENDAR,
     timezone: ZONE,
@@ -87,7 +122,7 @@ const SAVE = z
   .strict();
 
 /** The settings a save sets, and why it was made; zod's error or a SyntaxError when the body is not one. */
-export function workspaceSave(text: string): readonly [WorkspaceChange, WorkspaceWhy] {
+export function workspaceSave(text: string): readonly [SentChange, WorkspaceWhy] {
   const value: unknown = JSON.parse(text);
   const sent = SAVE.parse(value);
   return [sent.workspace, sent.why];

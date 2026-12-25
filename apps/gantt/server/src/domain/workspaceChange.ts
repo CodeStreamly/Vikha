@@ -32,12 +32,20 @@ import {
 } from '@vikha/domain';
 import { withCalendar, type CalendarGrant } from './connectedCalendar.ts';
 import { holidaysIn, holidaysSaved } from './holidaysSaved.ts';
+import { asMeant, type SentChange } from './projectSent.ts';
 import { RefusedError } from './recording.ts';
 import { isProjectReached, OutOfReachError } from './seen.ts';
 import { automationsAsked } from './settingsSeen.ts';
 import { settingsRunning, type Fixed } from './settingsRunning.ts';
 import { givenAddress } from './workspaceAddress.ts';
-import { NotOwnerError, roleIn, type TrackerSettings, type Workspace, type WorkspaceSettings } from './workspace.ts';
+import {
+  NotOwnerError,
+  roleIn,
+  type KeptWay,
+  type TrackerSettings,
+  type Workspace,
+  type WorkspaceSettings,
+} from './workspace.ts';
 
 /** A change of the workspace: the one kept next, made from the one held and what the copy's environment sets. */
 export type WorkspaceEdit = (held: Workspace, fixed: Fixed) => Workspace;
@@ -57,14 +65,25 @@ export function touchedFixed(change: WorkspaceChange, fixed: Fixed): FixedPart[]
 }
 
 /** The asked value, or the kept one where the environment sets the part. */
-type Chosen = (part: FixedPart, asked: string, kept: string) => string;
+type Chosen = <Part>(part: FixedPart, asked: Part, kept: Part) => Part;
+
+/**
+ * What a project is after the change: as it was, unless the change names another field for it, which then tells it, or
+ * takes the named one back, which leaves it to Vikha.
+ */
+function wayAfter({ tracker }: WorkspaceChange, { fields, way }: TrackerSettings): KeptWay | undefined {
+  const field = tracker.fields?.project;
+  if (field === fields?.project) return way;
+  return field === undefined ? undefined : { by: 'field', field };
+}
 
 /** The tracker as the change sets it, its fields and statuses the tracker's usual ones when it names none. */
 function trackerOf(change: WorkspaceChange, kept: TrackerSettings, chosen: Chosen): TrackerSettings {
-  const { tracker } = change;
+  const [{ tracker }, way] = [change, wayAfter(change, kept)];
   return {
     site: chosen('site', tracker.site, kept.site),
-    project: chosen('project', tracker.project, kept.project),
+    projects: chosen('project', tracker.projects, kept.projects),
+    ...(way === undefined ? {} : { way }),
     email: chosen('email', tracker.email, kept.email),
     prioritiesPage: chosen('prioritiesPage', tracker.prioritiesPage, kept.prioritiesPage),
     ...(tracker.fields === null ? {} : { fields: tracker.fields }),
@@ -143,23 +162,32 @@ function movesTheToken(held: Workspace, change: WorkspaceChange, fixed: Fixed): 
 }
 
 /**
- * The workspace as the change makes it.
+ * Refuse a change of what the copy's environment sets, naming the parts, and one that would send the token set to
+ * another tracker or account.
  *
- * @throws RefusedError naming the parts when the change sets one otherwise than the copy's environment does, and
- * when it turns the AI on, when it would send the token set to another tracker, and when it adds a day off already.
+ * @throws RefusedError when the change does either.
  */
-export function changedWorkspace(held: Workspace, change: WorkspaceChange, fixed: Fixed): Workspace {
+export function refuseTouched(held: Workspace, change: WorkspaceChange, fixed: Fixed): void {
   const touched = touchedFixed(change, fixed);
   if (touched.length > 0) {
     throw new RefusedError(`The copy's environment sets these settings; change them there: ${touched.join(', ')}`);
-  }
-  if (turnsAiOn(held, change)) {
-    throw new RefusedError("The AI is turned on with the workspace's own key, which Vikha does not keep yet");
   }
   if (movesTheToken(held, change, fixed)) {
     throw new RefusedError(
       'A new tracker address or account takes its token typed again; the token set goes to no other place',
     );
+  }
+}
+
+/**
+ * The workspace as the change makes it.
+ *
+ * @throws RefusedError as {@link refuseTouched} does, when it turns the AI on, and when it adds a day off already.
+ */
+export function changedWorkspace(held: Workspace, change: WorkspaceChange, fixed: Fixed): Workspace {
+  refuseTouched(held, change, fixed);
+  if (turnsAiOn(held, change)) {
+    throw new RefusedError("The AI is turned on with the workspace's own key, which Vikha does not keep yet");
   }
   const token = change.token === null || fixed.token !== undefined ? held.secrets.trackerToken : change.token;
   return {
@@ -188,10 +216,10 @@ export interface SettingsSaver {
  * address; AddressTakenError when the address is kept for Vikha; RefusedError as {@link changedWorkspace} and
  * {@link withCalendar} do, and when the address may not be one.
  */
-export function settingsSaved(sent: WorkspaceChange, by: string, { projects, given }: SettingsSaver): WorkspaceEdit {
+export function settingsSaved(sent: SentChange, by: string, { projects, given }: SettingsSaver): WorkspaceEdit {
   return (held, fixed) => {
     const automations = automationsAsked(sent.automations, held.settings.automations ?? [], projects);
-    const change = { ...sent, automations };
+    const change = { ...asMeant(sent, held, fixed), automations };
     if (!isProjectReached(projects, null)) return automationsSet(held, change, fixed);
     if (movesTheCalendar(held, change, fixed) && roleIn(held.settings, by) !== 'owner') {
       throw new NotOwnerError("Only the workspace's owner changes the calendar time off is read from");

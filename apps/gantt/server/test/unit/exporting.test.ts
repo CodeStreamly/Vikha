@@ -135,7 +135,12 @@ test('AC1: a workspace no payment was ever brought into has empty money, not mon
 
 test('AC1: the settings carry how the tracker is read, never its account, its token, the calendar or an address', () => {
   assert.deepEqual(fileOf(makeRights()).settings, {
-    tracker: { site: 'https://acme.example', project: 'ACME', prioritiesPage: '42', fields: null, statuses: null },
+    tracker: {
+      site: 'https://acme.example',
+      projects: ['ACME'],
+      project: 'ACME',
+      ...{ prioritiesPage: '42', fields: null, statuses: null },
+    },
     ai: null,
     automations: [
       {
@@ -200,7 +205,7 @@ test('AC3: one who sees the site alone gets nothing of the app, no settings, and
 
 test('AC3: without the settings right the file holds no settings; with a look at them it does', () => {
   const [none, view] = [fileOf(makeRights({ settings: 'none' })), fileOf(makeRights({ settings: 'view' }))];
-  assert.deepEqual([none.settings, view.settings?.tracker.project], [null, 'ACME']);
+  assert.deepEqual([none.settings, view.settings?.tracker.projects], [null, ['ACME']]);
 });
 
 test('AC3: a project’s file says why somebody is away only to one who may know it, themselves always', () => {

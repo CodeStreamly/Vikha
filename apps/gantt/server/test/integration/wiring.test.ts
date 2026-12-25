@@ -17,20 +17,21 @@ import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbAgentKeys } from '../../src/infrastructure/database/stores.ts';
 import { hasAgentKey } from '../../src/interface/agentKey.ts';
 import { ConfluencePriorities } from '../../src/infrastructure/atlassian/confluence.ts';
-import { JiraMirror } from '../../src/infrastructure/atlassian/jira.ts';
+import { JiraMirror } from '../../src/infrastructure/atlassian/mirror.ts';
 import { NoCredentials } from '../../src/infrastructure/atlassian/cache.ts';
 import { atlassian, timeOffCalendar } from '../../src/parts.ts';
 import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
 import { start } from '../../src/wiring.ts';
+import { bareAnswer } from '../jiraSite.ts';
 import { FakeProcess, folder, KeptReports, servedUntilStopped } from '../serving.ts';
 import { makeWorld } from '../factories.ts';
 import { FIXTURES } from '../support.ts';
 import { COPY_WORKSPACE, othersOn, schedulesIn, withDatabase } from './databases.ts';
 
-/** The tracker's own `fetch` answers an empty page of tasks: the wiring is tested here, not the network. */
+/** The tracker's own `fetch` answers from here: the wiring is tested, not the network. */
 vi.mock('undici', async (original) => ({
   ...(await original<typeof Undici>()),
-  fetch: () => Promise.resolve(new Response('{"issues": [], "isLast": true}')),
+  fetch: (url: string) => Promise.resolve(new Response(bareAnswer(url))),
 }));
 
 /** The environment every wiring needs besides the database. */
@@ -284,8 +285,7 @@ test('the authorize command with no flow given asks the consent from the client 
 });
 
 test('a pull from Jira is stamped with the minute in the team time zone', async () => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-12-03T18:15:00Z'));
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-03T18:15:00Z') });
   try {
     const site = { ATLASSIAN_SITE: 'https://93.184.216.34' };
     const [mirror] = atlassian({ ...makeAccountEnv(), ...site, CONFLUENCE_TOKEN: 't' }, 'Europe/Kyiv', {

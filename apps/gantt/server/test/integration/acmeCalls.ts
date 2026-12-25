@@ -97,7 +97,7 @@ const SENT = z.object({ link: z.url() });
 
 /** Acme renamed, with no tracker or calendar and the team's own time zone, so nothing the copy runs on moves. */
 function makeAcmeSave(): Record<string, unknown> {
-  const tracker = { site: '', email: '', project: '', prioritiesPage: '', fields: null, statuses: null };
+  const tracker = { site: '', email: '', projects: [], prioritiesPage: '', fields: null, statuses: null };
   const workspace = makeWorkspaceChange({ name: 'Acme Renamed', tracker, calendar: '', timezone: 'Europe/Kyiv' });
   return { workspace, why: { comment: '', summary: 'Renamed' } };
 }
@@ -173,6 +173,8 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('PUT /api/members', sent('PUT', '/api/members', makeOmarInvite()));
   await browser.send('PUT /api/match', sent('PUT', '/api/match', { person: null }));
   await browser.send('POST /api/workspace/calendar', toCopy('/api/workspace/calendar', { method: 'POST' }));
+  const account = { site: '', email: '', token: null };
+  await browser.send('POST /api/workspace/tracker', posted('/api/workspace/tracker', account));
   await browser.send('PUT /api/workspace', sent('PUT', '/api/workspace', makeAcmeSave()));
   await browser.send('DELETE /api/workspace/example', toCopy('/api/workspace/example', { method: 'DELETE' }));
   await browser.send('POST /api/workspaces', posted('/api/workspaces', { name: 'Acme Annex' }));

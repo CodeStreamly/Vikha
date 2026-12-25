@@ -12,6 +12,7 @@
  *   it is named here
  */
 import {
+  oneProject,
   ROLE_TEMPLATES,
   type ExportedMoney,
   type ExportedSettings,
@@ -100,8 +101,9 @@ function moneyOf({ finance, payments = [], unplaced = [], costs = [] }: GanttPla
 
 /** The settings that carry over to another workspace: nothing it signs in with. */
 function settingsOf({ tracker, ai, automations, holidays }: WorkspaceView): ExportedSettings {
-  const { site, project, prioritiesPage, fields, statuses } = tracker;
-  return { tracker: { site, project, prioritiesPage, fields, statuses }, ai, automations, holidays };
+  const { site, projects, prioritiesPage, fields, statuses } = tracker;
+  const chosen = { projects, project: oneProject(projects) };
+  return { tracker: { site, ...chosen, prioritiesPage, fields, statuses }, ai, automations, holidays };
 }
 
 /**

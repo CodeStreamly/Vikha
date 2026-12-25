@@ -13,6 +13,7 @@ import { test } from 'node:test';
 import * as personCards from '../../src/application/personCards.ts';
 import * as savingStores from '../../src/application/savingStores.ts';
 import * as timeOff from '../../src/application/timeOff.ts';
+import * as trackerPorts from '../../src/application/trackerPorts.ts';
 import * as host from '../../src/presentation/host.ts';
 
 /** Each module by its path in the page's source. */
@@ -20,6 +21,7 @@ const MODULES: readonly [string, object][] = [
   ['application/personCards.ts', personCards],
   ['application/savingStores.ts', savingStores],
   ['application/timeOff.ts', timeOff],
+  ['application/trackerPorts.ts', trackerPorts],
   ['presentation/host.ts', host],
 ];
 

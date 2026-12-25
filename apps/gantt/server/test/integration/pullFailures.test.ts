@@ -11,16 +11,18 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 import { JiraCache, NoCredentials } from '../../src/infrastructure/atlassian/cache.ts';
 import { failureOf } from '../../src/infrastructure/atlassian/failure.ts';
-import { JiraApi, JiraMirror } from '../../src/infrastructure/atlassian/jira.ts';
+import { JiraApi } from '../../src/infrastructure/atlassian/jira.ts';
+import { JiraMirror } from '../../src/infrastructure/atlassian/mirror.ts';
 import { HttpStatusError, type HttpAnswer } from '../../src/infrastructure/http.ts';
 import { publicOnly } from '../../src/infrastructure/publicAddress.ts';
 import { makeEmail } from '../factories.ts';
 import { answer, RecordedWaits } from '../http.ts';
+import { withOneProject } from '../jiraSite.ts';
 
 /** A mirror in this folder of a site that gives this answer to everything. */
 function mirrorIn(folder: string, given: () => Promise<HttpAnswer>): JiraMirror {
   const signedIn = { site: 'https://acme.example', email: makeEmail('me'), token: 'tok-1' };
-  const api = new JiraApi({ ...signedIn, send: given, waiting: new RecordedWaits() }, 'AC');
+  const api = new JiraApi({ ...signedIn, send: withOneProject(given), waiting: new RecordedWaits() }, ['AC']);
   return new JiraMirror(api, new JiraCache(folder), () => '2026-12-03T19:40');
 }
 
@@ -75,13 +77,15 @@ test('AC2: no answer, an answer that cannot be read and an address refused are k
       failureOf(Object.assign(new Error('timed out'), { name: 'TimeoutError' })),
       failureOf(new TypeError('fetch failed', { cause: new Error('ECONNREFUSED') })),
       failureOf(await refusedAddress()),
+      failureOf(Object.assign(new Error('getaddrinfo ENOTFOUND x'), { code: 'ENOTFOUND' })),
+      failureOf(Object.assign(new Error('getaddrinfo EAI_AGAIN x'), { code: 'EAI_AGAIN' })),
       (await unread.pullState())?.failure,
       (await misshapen.pullState())?.failure,
       failureOf(new TypeError('x is not a function')),
       failureOf(new Error('ENOSPC', { cause: new Error('disk') })),
       failureOf('plain'),
     ],
-    ['silent', 'silent', 'missing', 'unreadable', 'unreadable', 'other', 'other', 'other'],
+    ['silent', 'silent', 'missing', 'missing', 'silent', 'unreadable', 'unreadable', 'other', 'other', 'other'],
   );
 });
 

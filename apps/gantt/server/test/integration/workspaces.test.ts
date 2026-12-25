@@ -182,8 +182,8 @@ test("the owner is kept in lower case beside the workspace's other settings", as
     await store.keepOwner(id, makeEmail('Pat'));
     const read = await store.first();
     assert.deepEqual(
-      [read?.settings.owner, read?.settings.origin, read?.settings.tracker.project],
-      ['pat@acme.example', 'demo', 'ACME'],
+      [read?.settings.owner, read?.settings.origin, read?.settings.tracker.projects],
+      ['pat@acme.example', 'demo', ['ACME']],
     );
   });
 });

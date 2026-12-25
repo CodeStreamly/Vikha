@@ -18,11 +18,12 @@ import type { Team } from '../domain/team.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { deletable, roleIn } from '../domain/workspace.ts';
 import type { Deleter, Workspace, WorkspaceDraft, WorkspaceRole } from '../domain/workspace.ts';
+import type { SentChange } from '../domain/projectSent.ts';
 import { settingsSaved, type SettingsSaver, type WorkspaceEdit } from '../domain/workspaceChange.ts';
 import type { CopyDeps, Parts, Watcher } from './copyParts.ts';
 import type { EntryDoor } from './entry.ts';
 import type { AskedName, WorkspaceEntry } from './workspacePorts.ts';
-import { Serial, type WorkspaceChange } from '@vikha/domain';
+import { Serial } from '@vikha/domain';
 
 /** The copy's workspace, its parts, and what changes it. */
 export class CopyWorkspace implements EntryDoor {
@@ -205,7 +206,7 @@ export class CopyWorkspace implements EntryDoor {
    *
    * @throws RefusedError when none is held; AddressTakenError when another has the address; what {@link settingsSaved} throws.
    */
-  change(change: WorkspaceChange, entry: WorkspaceEntry, saver: SettingsSaver): Promise<Workspace> {
+  change(change: SentChange, entry: WorkspaceEntry, saver: SettingsSaver): Promise<Workspace> {
     return this.edit(settingsSaved(change, entry.by, saver), entry);
   }
 

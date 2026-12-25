@@ -114,7 +114,7 @@ test('a client that registers without a name is shown by the default one', async
 });
 
 test.each([
-  [{ client_name: 'Acme Agent' }, 'invalid_client_metadata', '✖ Invalid input: expected array, received undefined'],
+  [{ client_name: 'Acme Agent' }, 'invalid_client_metadata', 'Invalid input: expected array, received undefined'],
   [
     { redirect_uris: ['http://agent.acme.example/cb'] },
     'invalid_redirect_uri',

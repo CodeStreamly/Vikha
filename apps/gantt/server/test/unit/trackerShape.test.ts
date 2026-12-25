@@ -56,19 +56,18 @@ test('a change of the start date is found by the field the shape names', () => {
   assert.deepEqual(item.history, [{ field: 'start', from: null, to: '2026-03-04', by: null, at: '2026-03-01' }]);
 });
 
-test('Jira is asked for the fields the shape names', () => {
-  const asked = trackerFields(OWN);
-  assert.deepEqual(
-    [asked.includes('customfield_20001'), asked.includes('customfield_20002'), asked.includes('customfield_10044')],
-    [true, true, false],
-  );
+test('Jira is asked for its own project of every item, then for the fields of the site’s own', () => {
+  assert.deepEqual(trackerFields(Object.values(OWN.fields)).slice(-3), ['project', ...Object.values(OWN.fields)]);
 });
 
 test('a workspace that names no fields or statuses reads the usual shape, and one that does reads its own', () => {
   const tracker = makeWorkspaceSettings().tracker;
   assert.deepEqual(
     [shapeOf({ ...tracker, fields: undefined, statuses: undefined }), shapeOf({ ...tracker, ...OWN })],
-    [USUAL_SHAPE, OWN],
+    [
+      { ...USUAL_SHAPE, way: undefined },
+      { ...OWN, way: undefined },
+    ],
   );
 });
 

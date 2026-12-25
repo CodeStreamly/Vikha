@@ -12,9 +12,9 @@ import { setupOf } from '../../../src/application/setupParts.ts';
 import { SettingsKeeper } from '../../../src/application/settings.ts';
 import { WorkspaceSetupKeeper } from '../../../src/application/workspaceSetup.ts';
 import { openSetup, workspaceSetupProps } from '../../../src/presentation/workspaceSetup.ts';
-import { reporter } from '../../fixtures.ts';
+import { makeEmail, reporter } from '../../fixtures.ts';
 import { makeSettingsServer } from '../../settingsServer.ts';
-import { makeOffered, makeWorkspaceView } from '../../settingUp.ts';
+import { makeOffered, makeTrackerSeen, makeWorkspaceView } from '../../settingUp.ts';
 
 void test('the setup goes to GanttApp with the save that keeps it, with why and not who, the saved setup handed back', async () => {
   const saved: [WorkspaceSetup, WorkspaceWhy][] = [];
@@ -42,6 +42,7 @@ void test('the page has no window before its first read, then the setup read, th
   const views = {
     read: () => Promise.resolve(makeWorkspaceView()),
     save: () => Promise.resolve(makeWorkspaceView({ name: 'Lumen Works' })),
+    seenBy: () => Promise.reject(new Error('unused')),
     clearExample: () => Promise.reject(new Error('unused')),
   };
   const settings = new SettingsKeeper(makeSettingsServer().store);
@@ -63,6 +64,7 @@ void test('#427 AC1: connecting the team’s calendar is offered where the copy 
     const views = {
       read: () => Promise.resolve(makeWorkspaceView({ connectsCalendar })),
       save: () => Promise.reject(new Error('unused')),
+      seenBy: () => Promise.reject(new Error('unused')),
       clearExample: () => Promise.reject(new Error('unused')),
     };
     const keeper = new WorkspaceSetupKeeper(views, { settings, reporter: reporter() });
@@ -72,4 +74,26 @@ void test('#427 AC1: connecting the team’s calendar is offered where the copy 
   };
   const [can, cannot] = [await propsWhere(true), await propsWhere(false)];
   assert.deepEqual([await can.onTeamCalendar?.(), 'onTeamCalendar' in cannot], [makeOffered(), false]);
+});
+
+void test('#410 AC1: testing the connection asks the tracker with what is typed, and gives its projects to choose from', async () => {
+  const settings = new SettingsKeeper(makeSettingsServer().store);
+  await settings.read();
+  const asked: unknown[] = [];
+  const views = {
+    read: () => Promise.resolve(makeWorkspaceView()),
+    save: () => Promise.reject(new Error('unused')),
+    seenBy: (account: unknown) => (asked.push(account), Promise.resolve(makeTrackerSeen())),
+    clearExample: () => Promise.reject(new Error('unused')),
+  };
+  const window = openSetup(new WorkspaceSetupKeeper(views, { settings, reporter: reporter() }), reporter());
+  const isOffered = 'onTestJira' in window.props();
+  await window.opened;
+  const typed = { site: 'https://acme.example', email: makeEmail('pm') };
+  const { onTestJira } = window.props();
+  const seen = await onTestJira?.({ ...typed, token: 'typed-1' });
+  await onTestJira?.({ ...typed, token: '' });
+  await onTestJira?.(typed);
+  const kept = { ...typed, token: null };
+  assert.deepEqual([isOffered, seen, asked], [false, makeTrackerSeen(), [{ ...typed, token: 'typed-1' }, kept, kept]]);
 });

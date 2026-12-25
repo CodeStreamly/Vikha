@@ -33,7 +33,7 @@
       "tracker": {
         "site": "https://tracker.invalid",
         "email": "nadia@lumen.example",
-        "project": "LUMEN",
+        "projects": ["LUMEN"],
         "prioritiesPage": "",
         "fields": null,
         "statuses": null

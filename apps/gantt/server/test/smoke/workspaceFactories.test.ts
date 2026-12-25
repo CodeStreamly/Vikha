@@ -22,7 +22,7 @@ import {
 
 test("Acme's settings name its tracker, project, account, priorities page and calendar", () => {
   assert.deepEqual(makeWorkspaceSettings(), {
-    tracker: { site: 'https://acme.example', project: 'ACME', email: 'pm@acme.example', prioritiesPage: '42' },
+    tracker: { site: 'https://acme.example', projects: ['ACME'], email: 'pm@acme.example', prioritiesPage: '42' },
     timeOff: { calendarId: 'time-off@acme.example' },
   });
 });

@@ -28,6 +28,7 @@
  * malformed body, 401 nobody signed in or entered, 403 not the owner, 422 the name is another or there is no
  * workspace.
  */
+import { oneProject } from '@vikha/domain';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { knownAs } from '../domain/ownerAddresses.ts';
@@ -63,9 +64,18 @@ async function leaving(c: Ctx, signIn: SignInService | null): Promise<Response> 
   return signIn === null ? bare(c, { status: 204, cookies: forgottenLines(c) }) : signedOut(c, signIn);
 }
 
-/** The workspace's settings as the copy runs on them, as the person may see them. */
+/**
+ * The workspace's settings as the copy runs on them, as the person may see them.
+ *
+ * @remarks
+ * The tracker's `project` beside its `projects` is for a page open from before `projects`, which reads no settings
+ * without it: it goes no sooner than two weeks after the release that brings `projects`.
+ */
 async function viewed(c: Ctx, services: Services): Promise<Response> {
-  return json(c, 200, { workspace: await workspaceView(services.workspace, askerIn(c, services)) });
+  const view = await workspaceView(services.workspace, askerIn(c, services));
+  if (view === null) return json(c, 200, { workspace: null });
+  const tracker = { ...view.tracker, project: oneProject(view.tracker.projects) };
+  return json(c, 200, { workspace: { ...view, tracker } });
 }
 
 /**

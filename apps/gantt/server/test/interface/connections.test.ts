@@ -117,8 +117,7 @@ test('AC4: an unknown client is answered 404 with a reason a person reads, and r
       [
         400,
         {
-          error:
-            'not a change of rights the chart sends: ✖ Invalid option: expected one of "read"|"propose" → at rights',
+          error: 'not a change of rights the chart sends: Invalid option: expected one of "read"|"propose" → at rights',
         },
       ],
     ],

@@ -7,7 +7,7 @@
  * may name an address, an account or a person
  */
 
-import type { PullFailure } from '@vikha/domain';
+import type { GanttPlan, PullFailure } from '@vikha/domain';
 
 /** The words of each kind, for whoever has none of their own for it. */
 const WORDS: Readonly<Record<PullFailure, string>> = {
@@ -17,8 +17,15 @@ const WORDS: Readonly<Record<PullFailure, string>> = {
   busy: 'the tracker asked to wait: too many requests',
   silent: 'the tracker did not answer',
   unreadable: 'the tracker gave an answer Vikha could not read',
+  part: 'some of the chosen projects could not be read; the others are up to date',
   other: 'the tasks could not be read',
 };
+
+/** What a reading of only a part of the chosen projects adds to its notes: that it was one, naming no project. */
+export function partNotes({ sync }: Pick<GanttPlan, 'sync'>): string[] {
+  const words = WORDS.part;
+  return sync?.failure === 'part' ? [`${words.slice(0, 1).toUpperCase()}${words.slice(1)}`] : [];
+}
 
 /** The failure in plain words. */
 export function pullFailureWords(failure: PullFailure): string {

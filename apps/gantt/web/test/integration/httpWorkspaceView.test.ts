@@ -16,6 +16,12 @@ void test('read is GET /api/workspace and answers the workspace as the server se
   assert.deepEqual(s.calls, ['GET /api/workspace']);
 });
 
+void test('#410 AC1: every project chosen is read as the choice of all', async () => {
+  const tracker = { ...makeWorkspaceView().tracker, projects: 'all' as const };
+  const workspace = makeWorkspaceView({ tracker });
+  assert.deepEqual(await httpWorkspaceView(fakeServer(200, { workspace }).fetchFn).read(), workspace);
+});
+
 void test('an empty copy, and a person who may not see the settings, read none', async () => {
   const answers = [
     await httpWorkspaceView(fakeServer(200, { workspace: null }).fetchFn).read(),
@@ -40,6 +46,8 @@ void test('a field the page does not read is left out; a workspace it cannot rea
     ['tracker', { ...tracker, tokenSet: 'yes' }],
     ['tracker', { ...tracker, fields: { project: 'customfield_1' } }],
     ['tracker', { ...tracker, statuses: { Doing: 'Somewhere' } }],
+    ['tracker', { ...tracker, projects: 'some' }],
+    ['tracker', { ...tracker, projects: ['ACME', 7] }],
     ['tracker', null],
     ['example', 'yes'],
     ['holidays', { ...holidays, country: null }],
@@ -49,7 +57,7 @@ void test('a field the page does not read is left out; a workspace it cannot rea
   ];
   const answers = [...broken.map(([part, value]) => ({ ...makeWorkspaceView(), [part]: value })), 'none'];
   const read = (workspace: unknown) => httpWorkspaceView(fakeServer(200, { workspace }).fetchFn).read();
-  assert.deepEqual(await outcomesOf(answers, read), Array<string>(16).fill('HTTP 200'));
+  assert.deepEqual(await outcomesOf(answers, read), Array<string>(18).fill('HTTP 200'));
 });
 
 void test('#427 AC1: the team’s calendar is read as the server holds it, and whether one can be connected here', async () => {

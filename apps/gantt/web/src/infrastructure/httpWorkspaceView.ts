@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The local server's workspace settings (`GET` and `PUT /api/workspace`, `DELETE /api/workspace/example`,
- * `apps/gantt/server/src/interface/workspace.ts`) as the page's WorkspaceViews.
+ * The local server's workspace settings (`GET` and `PUT /api/workspace`, `DELETE /api/workspace/example`, and
+ * `POST /api/workspace/tracker`; `apps/gantt/server/src/interface/workspace.ts`, `trackerCheck.ts`) as the page's WorkspaceViews.
  *
  * @remarks
  * The answer is `{"workspace": {...}}`, null in an empty copy; to a read, a 403 (the person may not see the settings)
@@ -10,12 +10,20 @@
  * {@link RequestRefusedError} with its reason, one that gives an address not available (409) an
  * {@link AddressTakenError}. An answer holding a workspace the page cannot read is refused whole.
  */
-import type { TaskStatus, WorkspaceChange, WorkspacePerson, WorkspaceTracker, WorkspaceView } from '@vikha/domain';
+import type {
+  TaskStatus,
+  TrackerSeen,
+  WorkspaceChange,
+  WorkspacePerson,
+  WorkspaceTracker,
+  WorkspaceView,
+} from '@vikha/domain';
 import { RequestRefusedError, type WorkspaceViews } from '../application/ports.ts';
 import { AddressTakenError } from '../application/workspaces.ts';
 import { teamCalendarOf } from './calendarAnswer.ts';
 import { answered, everyOf, fieldOf, isTextOrNull, jsonRequest, readRequest, textOf } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
+import { isSeen, projectsOf } from './trackerAnswer.ts';
 import { aiOf, automationsOf, fixedOf, holidaysOf, problemsOf } from './workspaceAnswer.ts';
 
 /** The answer of one who may not see the settings. */
@@ -45,12 +53,12 @@ function fieldsOf(value: unknown): WorkspaceTracker['fields'] | undefined {
 /** The tracker a value holds, when every field is there with its type. */
 function trackerOf(value: unknown): WorkspaceTracker | null {
   const [site, email] = [textOf(value, 'site'), textOf(value, 'email')];
-  const [project, prioritiesPage] = [textOf(value, 'project'), textOf(value, 'prioritiesPage')];
+  const [projects, prioritiesPage] = [projectsOf(fieldOf(value, 'projects')), textOf(value, 'prioritiesPage')];
   const [tokenSet, fields] = [fieldOf(value, 'tokenSet'), fieldsOf(fieldOf(value, 'fields'))];
   const statuses = statusesOf(fieldOf(value, 'statuses'));
-  if (site === null || email === null || project === null || prioritiesPage === null) return null;
+  if (site === null || email === null || projects === null || prioritiesPage === null) return null;
   if (typeof tokenSet !== 'boolean' || fields === undefined || statuses === undefined) return null;
-  return { site, email, project, prioritiesPage, tokenSet, fields, statuses };
+  return { site, email, projects, prioritiesPage, tokenSet, fields, statuses };
 }
 
 /** A person of the team a value holds, when they have an id, a name and an email. */
@@ -149,8 +157,19 @@ async function savedIn(reply: Reply): Promise<WorkspaceView> {
   return view;
 }
 
-/** GET reads the workspace's settings, PUT keeps a change to them, DELETE takes the example out of the workspace. */
-export function httpWorkspaceView(fetchFn: Fetch<'GET' | 'PUT' | 'DELETE'>): WorkspaceViews {
+/** What the tracker told in a check's reply; a refusal with its reason when the server refused it. */
+async function seenIn(reply: Reply): Promise<TrackerSeen> {
+  const { who, projects } = await answered(reply, isSeen).catch((failure: unknown) => {
+    throw refusalOf(reply.status, failure);
+  });
+  return { who, projects };
+}
+
+/**
+ * GET reads the workspace's settings, PUT keeps a change to them, DELETE takes the example out of the workspace, POST
+ * checks the tracker's connection.
+ */
+export function httpWorkspaceView(fetchFn: Fetch<'GET' | 'PUT' | 'DELETE' | 'POST'>): WorkspaceViews {
   return {
     read: async () => {
       const reply = await fetchFn('/api/workspace', readRequest('GET'));
@@ -158,6 +177,7 @@ export function httpWorkspaceView(fetchFn: Fetch<'GET' | 'PUT' | 'DELETE'>): Wor
     },
     save: async (workspace: WorkspaceChange, why) =>
       savedIn(await fetchFn('/api/workspace', jsonRequest('PUT', { workspace, why }))),
+    seenBy: async (asked) => seenIn(await fetchFn('/api/workspace/tracker', jsonRequest('POST', asked))),
     clearExample: async () => savedIn(await fetchFn('/api/workspace/example', readRequest('DELETE'))),
   };
 }

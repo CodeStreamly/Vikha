@@ -24,20 +24,28 @@ void test('a typed token is sent, an empty one is not, and a project left empty 
     changeOf({ ...shown, jira: { ...shown.jira, token: 'token-2', projects: [] } }, view),
     changeOf({ ...shown, jira: { ...shown.jira, token: '' } }, view),
   ];
-  assert.deepEqual([typed.token, typed.tracker.project, empty.token], ['token-2', '', null]);
+  assert.deepEqual([typed.token, typed.tracker.projects, empty.token], ['token-2', [], null]);
 });
 
-void test('#432: the one project chosen is sent; all of them, or several, leave the one the copy reads', () => {
+void test('#410 AC1: the projects picked, one, several or all, are sent and shown the same after the save', () => {
+  const view = makeWorkspaceView();
+  const shown = setupOf(view, null);
+  const picks = [[], ['LUMEN'], ['LUMEN', 'ACME'], 'all' as const];
+  const changes = picks.map((projects) => changeOf({ ...shown, jira: { ...shown.jira, projects } }, view));
+  assert.deepEqual(
+    [
+      changes.map(({ tracker }) => tracker.projects),
+      changes.map((change) => setupOf(viewAfter(view, change), null).jira.projects),
+    ],
+    [picks, picks],
+  );
+});
+
+void test('a setup that says nothing of the projects sends none', () => {
   const view = makeWorkspaceView();
   const shown = setupOf(view, null);
   const { projects: _projects, ...unchosen } = shown.jira;
-  const sent = [['LUMEN'], ['LUMEN', 'ACME'], 'all' as const].map(
-    (projects) => changeOf({ ...shown, jira: { ...shown.jira, projects } }, view).tracker.project,
-  );
-  assert.deepEqual(
-    [sent, changeOf({ ...shown, jira: unchosen }, view).tracker.project],
-    [['LUMEN', 'ACME', 'ACME'], ''],
-  );
+  assert.deepEqual(changeOf({ ...shown, jira: unchosen }, view).tracker.projects, []);
 });
 
 void test('a status keeps its own name while its column stays, takes the column’s otherwise, and has none in the backlog', () => {

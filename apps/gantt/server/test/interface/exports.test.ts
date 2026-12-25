@@ -62,7 +62,7 @@ test('AC2: a query that names no project’s id, or asks for anything else, is r
     answers.map(({ status }) => status),
     [400, 400, 400, 400],
   );
-  assert.deepEqual(await answers[0]?.json(), { error: "✖ a project's id" });
+  assert.deepEqual(await answers[0]?.json(), { error: "a project's id" });
 });
 
 test('AC3: a member gets no money, and one off the people area no email of anybody', async () => {

@@ -104,8 +104,9 @@ export const READINGS: readonly Registering[] = [
       'that block it. Payments and procurements come with a project or a period, not with a filter of tasks, and a ' +
       'problem with the task or payment it is about. The answer’s filter says what was applied, how much was left ' +
       'out and what is not known. asOf says when the tasks were read, in the time zone of sync; sync.error, when ' +
-      'there, says why reading them again failed. A person with nameOnly is there only because a history names them: ' +
-      'nothing of theirs is told or can be changed.',
+      'there, says why reading them again failed or, where sync.failure is part, that only some of the chosen ' +
+      'projects were read then. A person with nameOnly is there only because a history names them: nothing of ' +
+      'theirs is told or can be changed.',
     run: planFor,
   }),
   tool({

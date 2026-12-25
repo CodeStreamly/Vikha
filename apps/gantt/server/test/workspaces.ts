@@ -14,7 +14,7 @@ import type { WorkspaceDraft, WorkspaceSecrets, WorkspaceSettings } from '../src
 
 /** What Acme's workspace connects to: its tracker at acme.example, its time off calendar. */
 export function makeWorkspaceSettings(over: Partial<WorkspaceSettings> = {}): WorkspaceSettings {
-  const tracker = { site: 'https://acme.example', project: 'ACME', email: 'pm@acme.example', prioritiesPage: '42' };
+  const tracker = { site: 'https://acme.example', projects: ['ACME'], email: 'pm@acme.example', prioritiesPage: '42' };
   return { tracker, timeOff: { calendarId: 'time-off@acme.example' }, ...over };
 }
 
@@ -70,7 +70,12 @@ export function makeWorkspaceHolidays(over: Partial<WorkspaceHolidays> = {}): Wo
  * automation, icon or new address, its problems going to Vikha's developers.
  */
 export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): WorkspaceChange {
-  const tracker = { site: 'https://lumen.example', email: 'pm@lumen.example', project: 'LUMEN', prioritiesPage: '7' };
+  const tracker = {
+    site: 'https://lumen.example',
+    email: 'pm@lumen.example',
+    projects: ['LUMEN'],
+    prioritiesPage: '7',
+  };
   return {
     name: 'Lumen Works',
     tracker: { ...tracker, fields: null, statuses: null },

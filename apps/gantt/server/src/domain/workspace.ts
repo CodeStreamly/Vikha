@@ -9,13 +9,15 @@
  * Its settings and tokens are kept in the database, the tokens encrypted; a value the copy's environment sets wins
  * over the kept one in a workspace drafted from the environment, and in no other.
  */
-import type {
-  AccountCalendar,
-  TaskStatus,
-  WorkspaceAi,
-  WorkspaceAutomation,
-  WorkspaceHolidays,
-  WorkspaceProblems,
+import {
+  projectsText,
+  type AccountCalendar,
+  type TaskStatus,
+  type TrackerProjects,
+  type WorkspaceAi,
+  type WorkspaceAutomation,
+  type WorkspaceHolidays,
+  type WorkspaceProblems,
 } from '@vikha/domain';
 import { knownAs, type OwnerAddresses } from './ownerAddresses.ts';
 import { RefusedError } from './recording.ts';
@@ -35,12 +37,26 @@ export interface TrackerFields {
   readonly start: string;
 }
 
-/** Where the workspace's tasks come from: the tracker's site and project, the account that reads it, the priorities page. */
+/**
+ * What a project is in the workspace: a project of the tracker itself, or what one of its fields names on each task, by
+ * the tracker's own field id.
+ */
+export type ProjectWay = { readonly by: 'own' } | { readonly by: 'field'; readonly field: string };
+
+/**
+ * What the settings say a project is: as a person said it for every project, or, `carried`, the field that told them
+ * before a workspace read several, which tells those whose tasks carry it and leaves the others to Vikha.
+ */
+export type KeptWay = ProjectWay | { readonly by: 'carried'; readonly field: string };
+
+/** Where the workspace's tasks come from: the tracker's site and projects, the account that reads it, the priorities page. */
 export interface TrackerSettings {
   /** The tracker's site, without a slash at its end; empty when none is set. */
   readonly site: string;
-  /** The project the chart reads. */
-  readonly project: string;
+  /** The projects the chart reads. */
+  readonly projects: TrackerProjects;
+  /** What a project is; when absent, Vikha tells it by what the tracker's tasks carry. */
+  readonly way?: KeptWay | undefined;
   /** The account's email. */
   readonly email: string;
   /** The page whose table ranks the projects; empty when none. */
@@ -163,7 +179,7 @@ export function givenName(text: string): string {
  */
 export function madeDraft(made: { readonly owner: string; readonly name: string }): WorkspaceDraft {
   const name = givenName(made.name);
-  const tracker = { site: '', project: '', email: '', prioritiesPage: '' };
+  const tracker = { site: '', projects: [], email: '', prioritiesPage: '' };
   const settings = { tracker, timeOff: { calendarId: '' }, origin: 'made' as const, owner: made.owner.toLowerCase() };
   return { name, settings, secrets: { trackerToken: '', timeOffAddress: '' } };
 }
@@ -187,7 +203,13 @@ function isOwnedBy(settings: OwnerAddresses, email: string): boolean {
 /** Whether a draft connects to anything: a tracker, a calendar, a token or a team. */
 export function givesAnything(draft: WorkspaceDraft): boolean {
   const { tracker, timeOff, team } = draft.settings;
-  const values = [tracker.site, tracker.project, tracker.email, tracker.prioritiesPage, timeOff.calendarId];
+  const values = [
+    tracker.site,
+    projectsText(tracker.projects),
+    tracker.email,
+    tracker.prioritiesPage,
+    timeOff.calendarId,
+  ];
   const secrets = [draft.secrets.trackerToken, draft.secrets.timeOffAddress];
   return team !== undefined || [...values, ...secrets].some((value) => value !== '');
 }

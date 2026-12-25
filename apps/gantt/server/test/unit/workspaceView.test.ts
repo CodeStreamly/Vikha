@@ -38,13 +38,13 @@ test('a tracker with its own fields and statuses and no token shows them, and th
 test('what the environment sets is shown as the copy runs on it and named fixed, in the window’s order', async () => {
   const draft = makeWorkspaceDraft({ secrets: makeWorkspaceSecrets({ trackerToken: '' }) });
   const view = await workspaceView((await openKeptCopy(draft, makeFixed())).copy, OWNER);
-  const { site, email, project, prioritiesPage, tokenSet: isTokenSet } = view?.tracker ?? {};
+  const { site, email, projects, prioritiesPage, tokenSet: isTokenSet } = view?.tracker ?? {};
   assert.deepEqual(
-    [site, email, project, prioritiesPage, isTokenSet, view?.calendar, view?.fixed],
+    [site, email, projects, prioritiesPage, isTokenSet, view?.calendar, view?.fixed],
     [
       'https://lumen.example',
       'pm@lumen.example',
-      'LUMEN',
+      ['LUMEN'],
       '7',
       true,
       'time-off@lumen.example',

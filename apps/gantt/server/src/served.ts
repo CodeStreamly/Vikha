@@ -22,6 +22,7 @@ import type { OwnSignIn } from './application/ownSignIn.ts';
 import type { ChangeFeed, ErrorReporter, PeopleStores, SettingsStore } from './application/ports.ts';
 import { doorOf } from './application/signInDoor.ts';
 import { TeamAccess } from './application/teamAccess.ts';
+import { TrackerCheck } from './application/trackerCheck.ts';
 import { TrackerMatchService } from './application/trackerMatch.ts';
 import { heldParts, type Parts } from './application/copyParts.ts';
 import { CopyWorkspace } from './application/workspace.ts';
@@ -29,6 +30,7 @@ import { WorkspaceCalendar } from './application/workspaceCalendar.ts';
 import type { Workspace } from './domain/workspace.ts';
 import { accountsOver, signInFor } from './copySignIn.ts';
 import { settle, type Env } from './environment.ts';
+import { trackerAccounts } from './infrastructure/atlassian/sources.ts';
 import { DbBelonging } from './infrastructure/database/belonging.ts';
 import { DbEnteredNames } from './infrastructure/database/enteredNames.ts';
 import { invitationsOver } from './infrastructure/database/invitations.ts';
@@ -124,6 +126,7 @@ type Following = Pick<
   | 'invitations'
   | 'entry'
   | 'match'
+  | 'tracker'
   | 'calendar'
   | 'workspace'
 > &
@@ -142,6 +145,7 @@ function followingOf({ db, named, feed, connecting }: Around, workspace: CopyWor
     invitations: invitationsOver(db, team),
     entry: new EntryService(workspace, named),
     match: new TrackerMatchService(workspace),
+    tracker: new TrackerCheck(workspace, trackerAccounts()),
     calendar: new WorkspaceCalendar(workspace, connecting),
     ...heldPeople(workspace),
     workspace,

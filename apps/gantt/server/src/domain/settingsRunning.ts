@@ -4,12 +4,12 @@
  * The workspace's settings as the copy runs on them, which the settings' window shows and sends back with a save: the
  * value the copy's environment sets where it sets one, else the one kept, else the usual one.
  */
-import { USUAL_PROBLEMS, type FixedPart, type WorkspaceChange } from '@vikha/domain';
+import { projectsIn, USUAL_PROBLEMS, type FixedPart, type WorkspaceChange } from '@vikha/domain';
 import { holidaysIn } from './holidaysSaved.ts';
 import { teamFrom } from './team.ts';
 import type { TrackerSettings, Workspace } from './workspace.ts';
 
-/** What the copy's environment sets for the workspace held, by part: the value it runs on. */
+/** What the copy's environment sets for the workspace held, by part: the value it runs on, its projects as their text. */
 export type Fixed = Readonly<Partial<Record<FixedPart, string>>>;
 
 /** The parts of a save the window sends back as shown: all but those only a change says, and the automations. */
@@ -20,7 +20,7 @@ function trackerRunning(tracker: TrackerSettings, fixed: Fixed): Shown['tracker'
   return {
     site: fixed.site ?? tracker.site,
     email: fixed.email ?? tracker.email,
-    project: fixed.project ?? tracker.project,
+    projects: fixed.project === undefined ? tracker.projects : projectsIn(fixed.project),
     prioritiesPage: fixed.prioritiesPage ?? tracker.prioritiesPage,
     fields: tracker.fields ?? null,
     statuses: tracker.statuses ?? null,

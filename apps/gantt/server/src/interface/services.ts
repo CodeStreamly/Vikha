@@ -20,6 +20,7 @@ import type { SignInSetup } from '../application/signInSetup.ts';
 import type { NameMarks } from '../application/signInPorts.ts';
 import type { WorkspaceSwitcher } from '../application/switcher.ts';
 import type { TeamAccess } from '../application/teamAccess.ts';
+import type { TrackerCheck } from '../application/trackerCheck.ts';
 import type { TrackerMatchService } from '../application/trackerMatch.ts';
 import type { UpdateService } from '../application/updates.ts';
 import type { CopyWorkspace } from '../application/workspace.ts';
@@ -75,6 +76,8 @@ export interface Services extends ServedParts {
   readonly invitations: InvitationService;
   /** Who the person who entered is among the tracker's people. */
   readonly match: TrackerMatchService;
+  /** The check of a tracker's connection before it is saved. */
+  readonly tracker: TrackerCheck;
   /** Connecting the team's calendar. */
   readonly calendar: WorkspaceCalendar;
   /** The copy's workspace these are of: whether it holds one, and its delete. */

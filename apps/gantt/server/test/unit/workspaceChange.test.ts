@@ -21,7 +21,7 @@ test('a save sets the name, the tracker, the calendar and the time zone, and kee
     [next.name, next.settings.tracker, next.settings.timeOff, next.settings.team],
     [
       'Lumen Works',
-      { site: 'https://lumen.example', project: 'LUMEN', email: 'pm@lumen.example', prioritiesPage: '7' },
+      { site: 'https://lumen.example', projects: ['LUMEN'], email: 'pm@lumen.example', prioritiesPage: '7' },
       { calendarId: 'time-off@lumen.example' },
       { ...makeSeedTeam(), timezone: 'Europe/Warsaw' },
     ],
@@ -63,7 +63,7 @@ test('every value the environment sets, sent as it runs, keeps the kept one; the
     [next.name, next.settings.tracker, next.settings.timeOff, next.secrets],
     [
       'Lumen Works',
-      { site: 'https://acme.example', project: 'ACME', email: 'pm@acme.example', prioritiesPage: '42' },
+      { site: 'https://acme.example', projects: ['ACME'], email: 'pm@acme.example', prioritiesPage: '42' },
       { calendarId: 'time-off@acme.example' },
       held.secrets,
     ],

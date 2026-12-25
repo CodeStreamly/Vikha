@@ -12,7 +12,7 @@ import type { KeptSettings, SettingsDocument, SettingsStore, WorkspaceViews } fr
 import { ConflictError, RequestRefusedError } from '../../../src/application/ports.ts';
 import { SettingsKeeper } from '../../../src/application/settings.ts';
 import { openWorkspaceSetup, WorkspaceSetupKeeper } from '../../../src/application/workspaceSetup.ts';
-import { makeShared, reporter } from '../../fixtures.ts';
+import { makeEmail, makeShared, reporter } from '../../fixtures.ts';
 import { makeWorkspaceChange, makeWorkspaceView } from '../../settingUp.ts';
 
 /** A store at version 4 holding these settings, each save kept with the version it was sent over. */
@@ -40,6 +40,7 @@ function views(view: WorkspaceView | null | Error, sent: Sent, after: WorkspaceV
       sent.push([change, why]);
       return after instanceof Error ? Promise.reject(after) : Promise.resolve(after);
     },
+    seenBy: () => Promise.reject(new Error('unused')),
     clearExample: () => Promise.reject(new Error('unused')),
   };
 }
@@ -213,3 +214,18 @@ function makeWorkspaceSetupShape() {
     holidays: 'none',
   };
 }
+
+void test('#410 AC1: a refusal of the tracker’s check is the person’s to read, any other failure is reported too', async () => {
+  const settings = new SettingsKeeper(storeAt4(null).s);
+  const failing = async (failure: Error) => {
+    const kept = reporter();
+    const server = { ...views(makeWorkspaceView(), [], failure), seenBy: () => Promise.reject(failure) };
+    const keeper = new WorkspaceSetupKeeper(server, { settings, reporter: kept });
+    const asked = { site: 'https://acme.example', email: makeEmail('pm'), token: null };
+    await assert.rejects(keeper.checkTracker(asked), failure);
+    return kept.reports;
+  };
+  const refused = new RequestRefusedError('The tracker did not answer. Try again');
+  const told = [['HTTP 500', { action: 'test the tracker’s connection' }]];
+  assert.deepEqual([await failing(refused), await failing(new Error('HTTP 500'))], [[], told]);
+});

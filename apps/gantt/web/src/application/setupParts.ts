@@ -13,13 +13,13 @@
  *
  * @knownIssue scope - the team's people and their accounts, the task source, the code connector, the other
  * connectors, the AI turned on with its key, a status in the backlog or waiting column, the due and estimate fields,
- * what a resolution means, several of the tracker's projects and the last day of its key are
- * shown and not saved from the window: the server has no way to keep them yet. (#306)
+ * what a resolution means and the last day of its key are shown and not saved from the window: the server has no way to
+ * keep them yet. (#306)
  */
 import { askedOf, canonical, USUAL_AI, type FixedPart, type WorkspaceChange, type WorkspaceView } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';
 import { calendarChosen, calendarShown } from './setupCalendar.ts';
-import { changeOf, columnsOf, projectsOf, viewAfter } from './setupChange.ts';
+import { changeOf, columnsOf, viewAfter } from './setupChange.ts';
 import { problemsAsked, problemsShown } from './setupProblems.ts';
 
 /** The parts of the setup the page keeps itself, in the shared settings. */
@@ -33,7 +33,7 @@ const LOG_KEEPS: readonly NonNullable<WorkspaceSetup['logKeep']>[] = ['90', '365
  * it keeps the tracker's own steps, which name what is missing.
  */
 function hasTrackerPart({ tracker }: WorkspaceView): boolean {
-  return [tracker.site, tracker.email, tracker.project, tracker.tokenSet].some(Boolean);
+  return [tracker.site, tracker.email, tracker.projects.length > 0, tracker.tokenSet].some(Boolean);
 }
 
 /** The setup the window shows: the copy's real values, the page's own parts kept over their defaults. */
@@ -47,7 +47,7 @@ export function setupOf(view: WorkspaceView, kept: KeptSetup | null): WorkspaceS
     jira: {
       site: tracker.site,
       email: tracker.email,
-      projects: projectsOf(tracker.project),
+      projects: tracker.projects === 'all' ? 'all' : [...tracker.projects],
       tokenSet: tracker.tokenSet,
     },
     fields: { ...tracker.fields },

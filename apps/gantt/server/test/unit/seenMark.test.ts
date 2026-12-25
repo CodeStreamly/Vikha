@@ -40,7 +40,7 @@ function makeView(name = 'Acme'): NonNullable<Shown['workspace']> {
   const tracker = {
     site: '',
     email: '',
-    project: '',
+    projects: [],
     prioritiesPage: '',
     tokenSet: false,
     fields: null,

@@ -69,12 +69,19 @@ test('an error as one readable line, and what is wrong with a body', () => {
   const zod = z.object({ a: z.string() }).safeParse({ a: 1 }).error;
   assert.deepEqual(
     [firstLine(new Error('\nsecond line')), firstLine(new TypeError('')), firstLine('text'), firstLine(zod)],
-    ['second line', 'TypeError', 'text', '✖ Invalid input: expected string, received number'],
+    ['second line', 'TypeError', 'text', 'Invalid input: expected string, received number'],
   );
   assert.equal(
     invalid('receipt', new SyntaxError('Unexpected token')),
     'not a receipt the chart sends: Unexpected token',
   );
+  const twice = z.string().min(3, 'Too short').regex(/^A/u, 'No capital').safeParse('b').error;
+  assert.equal(invalid('receipt', twice), 'not a receipt the chart sends: Too short No capital');
+});
+
+test('what is wrong with a body keeps every sign of the page’s own words', () => {
+  const unknown = z.object({}).strict().safeParse({ 'paid ✖ late': 1 }).error;
+  assert.equal(invalid('receipt', unknown), 'not a receipt the chart sends: Unrecognized key: "paid ✖ late"');
 });
 
 test('a use case that fails unexpectedly is answered 500 on the routes that write', async () => {

@@ -42,7 +42,7 @@ test('the demo is named as asked, Demo when nobody named it, owned by the newcom
   assert.deepEqual(draft, {
     name: 'Lumen Works',
     settings: {
-      tracker: { site: '', project: '', email: '', prioritiesPage: '' },
+      tracker: { site: '', projects: [], email: '', prioritiesPage: '' },
       timeOff: { calendarId: '' },
       team: { person: [{ name: 'Pat Lee', account: 'person-7', email: 'pat@acme.example' }] },
       origin: 'demo',

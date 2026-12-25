@@ -75,7 +75,7 @@ test('the button starts the update (202), a refusal is 422, a malformed body 400
       [422, '1.3.0 is not newer than the running 1.4.0'],
       [
         400,
-        'not a request for an update the chart sends: ✖ Unrecognized key: "to" ✖ Invalid input: expected string, ' +
+        'not a request for an update the chart sends: Unrecognized key: "to" Invalid input: expected string, ' +
           'received undefined',
       ],
     ],

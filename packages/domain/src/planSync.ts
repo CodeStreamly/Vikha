@@ -7,8 +7,8 @@
  * Absent from a plan that cannot go stale: no task source is connected, or its tasks are invented.
  */
 
-/** The kinds of failure to read the task source. */
-export const PULL_FAILURES = ['signIn', 'access', 'missing', 'busy', 'silent', 'unreadable', 'other'] as const;
+/** The kinds of failure to read the task source; `part` is a pull that read some of the chosen projects, not all. */
+export const PULL_FAILURES = ['signIn', 'access', 'missing', 'busy', 'silent', 'unreadable', 'part', 'other'] as const;
 
 /** A kind of failure to read the task source. */
 export type PullFailure = (typeof PULL_FAILURES)[number];

@@ -5,8 +5,18 @@
  * kept workspace fills what the environment leaves unset, a value set there winning.
  */
 import assert from 'node:assert/strict';
+import type { TrackerProjects } from '@vikha/domain';
 import { test } from 'vitest';
-import { DEFAULT_PLACES, draftOf, envFor, envWith, portOf, shapeFor, siteOf } from '../../src/environment.ts';
+import {
+  accountOf,
+  DEFAULT_PLACES,
+  draftOf,
+  envFor,
+  envWith,
+  portOf,
+  shapeFor,
+  siteOf,
+} from '../../src/environment.ts';
 import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
 import { makeEmail } from '../factories.ts';
 import { makeWorkspaceDraft, makeWorkspaceEnv, makeWorkspaceSettings } from '../workspaces.ts';
@@ -41,7 +51,7 @@ test('an environment that sets nothing drafts a workspace that connects to nothi
   assert.deepEqual(draftOf({}), {
     name: 'Workspace',
     settings: {
-      tracker: { site: '', project: '', email: '', prioritiesPage: '', ...USUAL_SHAPE },
+      tracker: { site: '', projects: [], email: '', prioritiesPage: '', ...USUAL_SHAPE },
       timeOff: { calendarId: '' },
     },
     secrets: { trackerToken: '', timeOffAddress: '' },
@@ -85,6 +95,24 @@ test('a site, a priorities page and a calendar the environment sets win over the
   );
 });
 
+test('JIRA_PROJECT takes several projects between commas: drafted, run on and read as a list', () => {
+  const given = makeWorkspaceEnv({ JIRA_PROJECT: 'Acme, lum' });
+  const kept = { id: 'w-1', address: 'acme', ...makeWorkspaceDraft() };
+  assert.deepEqual(
+    [draftOf(given).settings.tracker.projects, envWith(given, kept)['JIRA_PROJECT'], accountOf(given)?.projects],
+    [['ACME', 'LUM'], 'ACME,LUM', ['ACME', 'LUM']],
+  );
+});
+
+test('the projects a workspace keeps, every one too, are read where the environment names none', () => {
+  const read = (projects: TrackerProjects): TrackerProjects | undefined => {
+    const tracker = { ...makeWorkspaceSettings().tracker, projects };
+    const draft = makeWorkspaceDraft({ settings: makeWorkspaceSettings({ tracker }) });
+    return accountOf(envWith({ JIRA_PROJECT: ' , ' }, { id: 'w-1', address: 'acme', ...draft }))?.projects;
+  };
+  assert.deepEqual([read(['LUM', 'ACME']), read('all'), read([])], [['ACME', 'LUM'], 'all', undefined]);
+});
+
 test('the tracker site loses every slash at its end', () => {
   assert.deepEqual(
     [siteOf({ ATLASSIAN_SITE: 'https://acme.example//' }), siteOf({ ATLASSIAN_SITE: 'https://acme.example/x' })],
@@ -118,7 +146,7 @@ test("a workspace drafted from the environment, or one that does not say, runs w
 
 test("a demo runs with its own settings only: none of the environment's tracker, account or calendar", () => {
   const given = { ...makeWorkspaceEnv(), CONFLUENCE_EMAIL: makeEmail('ops'), CONFLUENCE_TOKEN: 't', PORT: '8080' };
-  const tracker = { site: '', project: '', email: '', prioritiesPage: '' };
+  const tracker = { site: '', projects: [], email: '', prioritiesPage: '' };
   const settings = makeWorkspaceSettings({ origin: 'demo', tracker, timeOff: { calendarId: '' } });
   const secrets = { trackerToken: '', timeOffAddress: '' };
   assert.deepEqual(

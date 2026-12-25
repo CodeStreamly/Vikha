@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspace's settings as GanttApp's props: the setup its page shows, the save that keeps it, and what its owner
- * alone does there: deleting the example it started from, and the workspace itself; and the team's calendar connected.
+ * alone does there: deleting the example it started from, and the workspace itself; the team's calendar connected, and
+ * the tracker's connection tested.
  */
 import type { OfferedCalendars, WorkspaceWhy } from '@vikha/domain';
 import type { GanttAppProps, WorkspaceSetup } from '../../../design-system/index.d.ts';
@@ -60,16 +61,33 @@ function calendarProps(keeper: WorkspaceSetupKeeper, letIn: SetupActs['letIn']):
   };
 }
 
+/** GanttApp's prop that tests the tracker's connection. */
+type TrackerProps = Pick<GanttAppProps, 'onTestJira'>;
+
+/** Testing the tracker's connection, the token kept tried when none is typed; not offered while no setup is shown. */
+function trackerProps(keeper: WorkspaceSetupKeeper): TrackerProps {
+  if (keeper.shown() === null) return {};
+  return {
+    onTestJira: async ({ site, email, token = '' }) => {
+      const { who, projects } = await keeper.checkTracker({ site, email, token: token === '' ? null : token });
+      return { who, projects: [...projects] };
+    },
+  };
+}
+
 /** What is done from the settings beside their save: the owner's acts (null for a member), an account let in to its calendars. */
 interface SetupActs {
   readonly owner?: OwnerActs | null;
   readonly letIn?: () => Promise<OfferedCalendars>;
 }
 
+/** GanttApp's props for what is done from the settings beside their save. */
+type ActProps = OwnerProps & CalendarProps & TrackerProps;
+
 /** The workspace's settings of an open page: when their first read is done, and their props at each draw. */
 interface SetupHere {
   readonly opened: Promise<void>;
-  readonly props: () => ReturnType<typeof workspaceSetupProps> & OwnerProps & CalendarProps;
+  readonly props: () => ReturnType<typeof workspaceSetupProps> & ActProps;
 }
 
 /** The workspace's settings for this page, as last read or saved, with what is done from them. */
@@ -80,6 +98,10 @@ export function openSetup(
 ): SetupHere {
   const opened = openWorkspaceSetup(keeper, reporter);
   const save = (next: WorkspaceSetup, why: WorkspaceWhy): Promise<WorkspaceSetup> => keeper.save(next, why);
-  const acts = (): OwnerProps & CalendarProps => ({ ...ownerProps(keeper, owner), ...calendarProps(keeper, letIn) });
+  const acts = (): ActProps => ({
+    ...ownerProps(keeper, owner),
+    ...calendarProps(keeper, letIn),
+    ...trackerProps(keeper),
+  });
   return { opened, props: () => ({ ...workspaceSetupProps(keeper.shown(), save), ...acts() }) };
 }

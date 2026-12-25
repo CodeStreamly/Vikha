@@ -9,7 +9,7 @@ import { PULL_FAILURES, ROLE_TEMPLATES, type PullFailure } from '@vikha/domain';
 import { test } from 'vitest';
 import type { PullState } from '../../src/application/ports.ts';
 import { PlanService } from '../../src/application/refresh.ts';
-import { pullFailureWords } from '../../src/domain/pullFailure.ts';
+import { partNotes, pullFailureWords } from '../../src/domain/pullFailure.ts';
 import { builtAsked } from '../../src/domain/planAsk.ts';
 import { builtSeen } from '../../src/domain/seen.ts';
 import { DemoTracker } from '../../src/infrastructure/demo/tracker.ts';
@@ -73,9 +73,16 @@ test('AC2: each kind of failure has its own fixed words', () => {
       'the tracker asked to wait: too many requests',
       'the tracker did not answer',
       'the tracker gave an answer Vikha could not read',
+      'some of the chosen projects could not be read; the others are up to date',
       'the tasks could not be read',
     ],
   );
+});
+
+test('of all the kinds only a reading of a part adds a note, which names no project', () => {
+  const notes = PULL_FAILURES.map((failure) => partNotes({ sync: { timezone: 'Europe/Kyiv', failure } }));
+  const part = 'Some of the chosen projects could not be read; the others are up to date';
+  assert.deepEqual(notes, [[], [], [], [], [], [], [part], []]);
 });
 
 test('AC2: whoever follows is told when the reason appears or changes, not at each failure for the same one', async () => {

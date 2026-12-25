@@ -66,3 +66,11 @@ export {
 } from './access.ts';
 export { askedOf, FIXED_PARTS, USUAL_AI, USUAL_PROBLEMS } from './workspace.ts';
 export type * from './workspace.ts';
+export {
+  oneProject,
+  projectsIn,
+  projectsText,
+  type TrackerAsked,
+  type TrackerProjects,
+  type TrackerSeen,
+} from './trackerProjects.ts';

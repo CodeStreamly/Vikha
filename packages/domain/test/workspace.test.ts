@@ -10,7 +10,12 @@ import { askedOf, FIXED_PARTS, USUAL_AI, USUAL_PROBLEMS, type WorkspaceChange } 
 
 /** A save of Lumen Works's settings, its token typed or left as set. */
 function makeChange(token: string | null): WorkspaceChange {
-  const tracker = { site: 'https://lumen.example', email: 'pm@lumen.example', project: 'LUMEN', prioritiesPage: '7' };
+  const tracker = {
+    site: 'https://lumen.example',
+    email: 'pm@lumen.example',
+    projects: ['LUM', 'ACME'],
+    prioritiesPage: '7',
+  };
   const calendars = { calendar: 'time-off@lumen.example', teamCalendar: null };
   const parts = { ...calendars, timezone: 'Europe/Warsaw', ai: null, automations: [] };
   const [problems, holidays] = [{ to: 'github' } as const, { country: 'PL', off: [], own: [] }];
@@ -21,7 +26,15 @@ function makeChange(token: string | null): WorkspaceChange {
 test('a save asks each part the environment may set for its own value, in the window’s order', () => {
   assert.deepEqual(
     FIXED_PARTS.map((part) => askedOf(makeChange('token-2'), part)),
-    ['https://lumen.example', 'LUMEN', 'pm@lumen.example', 'token-2', '7', 'time-off@lumen.example', 'Europe/Warsaw'],
+    [
+      'https://lumen.example',
+      'ACME,LUM',
+      'pm@lumen.example',
+      'token-2',
+      '7',
+      'time-off@lumen.example',
+      'Europe/Warsaw',
+    ],
   );
 });
 

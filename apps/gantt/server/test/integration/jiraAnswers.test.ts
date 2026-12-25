@@ -10,11 +10,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
-import { JiraApi, JiraMirror } from '../../src/infrastructure/atlassian/jira.ts';
+import { JiraApi } from '../../src/infrastructure/atlassian/jira.ts';
+import { JiraMirror } from '../../src/infrastructure/atlassian/mirror.ts';
 import type { Atlassian } from '../../src/infrastructure/atlassian/site.ts';
 import type { HttpAnswer, HttpRequest } from '../../src/infrastructure/http.ts';
-import { makeEmail } from '../factories.ts';
-import { answer, RecordedWaits } from '../http.ts';
+import { answer } from '../http.ts';
+import { makeOneProjectAccount } from '../jiraSite.ts';
 
 /** An account whose site answers each request with this; the paths asked are kept in `asked`. */
 function fakeAccount(answerOf: (url: URL, request: HttpRequest) => HttpAnswer, asked: string[] = []): Atlassian {
@@ -23,7 +24,7 @@ function fakeAccount(answerOf: (url: URL, request: HttpRequest) => HttpAnswer, a
     asked.push(url.pathname.split('/').at(-1) ?? '');
     return Promise.resolve(answerOf(url, request));
   };
-  return { site: 'https://x', email: makeEmail('me'), token: 'token', send, waiting: new RecordedWaits() };
+  return makeOneProjectAccount(send);
 }
 
 test('the index ends on a page without issues or a next page, and an item without its stamp has an empty one', async () => {
@@ -32,16 +33,32 @@ test('the index ends on a page without issues or a next page, and an item withou
       ? answer({})
       : answer({ issues: [{ key: 'AC-1', fields: {} }], nextPageToken: 'p2' }),
   );
-  const index = await new JiraApi(account, 'AC').index();
+  const index = await new JiraApi(account, ['AC']).index({
+    projects: [{ id: '1', key: 'AC', name: 'Acme' }],
+    telling: [],
+  });
   assert.deepEqual(Object.fromEntries(index.stamps), { 'AC-1': '' });
+});
+
+test('the index goes on after a page that says it is not the last, and ends on the one that says it is', async () => {
+  const pages = [
+    { issues: [{ key: 'AC-1', fields: { updated: 'a' } }], nextPageToken: 'p2', isLast: false },
+    { issues: [{ key: 'AC-2', fields: { updated: 'b' } }], nextPageToken: 'p3', isLast: true },
+    { issues: [{ key: 'AC-3', fields: { updated: 'c' } }] },
+  ];
+  const { stamps } = await new JiraApi(
+    fakeAccount(() => answer(pages.shift() ?? {})),
+    ['AC'],
+  ).index({ projects: [{ id: '1', key: 'AC', name: 'Acme' }], telling: [] });
+  assert.deepEqual(Object.fromEntries(stamps), { 'AC-1': 'a', 'AC-2': 'b' });
 });
 
 test('an item without fields or history is kept with empty ones and no worklogs', async () => {
   const asked: string[] = [];
   const item = await new JiraApi(
     fakeAccount(() => answer({ key: 'AC-3' }), asked),
-    'AC',
-  ).item('AC-3');
+    ['AC'],
+  ).item('AC-3', []);
   assert.deepEqual(item, { key: 'AC-3', fields: {}, changelog: { histories: [] }, worklogs: [] });
   assert.deepEqual(asked, ['AC-3']);
 });
@@ -56,7 +73,7 @@ test('a history page that says neither whether it is the last nor the total ends
         : answer({ key: 'AC-7', fields: { summary: 'S' }, changelog: { total: 3 } }),
     asked,
   );
-  const item = await new JiraApi(account, 'AC').item('AC-7');
+  const item = await new JiraApi(account, ['AC']).item('AC-7', []);
   assert.deepEqual([item.changelog?.histories, asked], [[history], ['AC-7', 'changelog']]);
 });
 
@@ -64,7 +81,7 @@ test('a history page without entries ends the history', async () => {
   const account = fakeAccount((url) =>
     url.pathname.endsWith('/changelog') ? answer({}) : answer({ key: 'AC-6', changelog: { histories: [], total: 1 } }),
   );
-  assert.deepEqual((await new JiraApi(account, 'AC').item('AC-6')).changelog, { histories: [] });
+  assert.deepEqual((await new JiraApi(account, ['AC']).item('AC-6', [])).changelog, { histories: [] });
 });
 
 test('a history page without the last-page flag ends once its total is held', async () => {
@@ -74,7 +91,7 @@ test('a history page without the last-page flag ends once its total is held', as
     const start = Number(url.searchParams.get('startAt'));
     return answer({ values: [{ created: `2026-11-0${String(start + 1)}T10:00:00.000+0200` }], total: 2 });
   }, asked);
-  const item = await new JiraApi(account, 'AC').item('AC-8');
+  const item = await new JiraApi(account, ['AC']).item('AC-8', []);
   assert.deepEqual(
     [item.changelog?.histories?.map((entry) => entry.created), asked],
     [
@@ -90,7 +107,7 @@ test('a worklog page without worklogs or a total ends the worklogs', async () =>
     (url) => (url.pathname.endsWith('/worklog') ? answer({}) : answer({ key: 'AC-9', fields: { timespent: 600 } })),
     asked,
   );
-  const item = await new JiraApi(account, 'AC').item('AC-9');
+  const item = await new JiraApi(account, ['AC']).item('AC-9', []);
   assert.deepEqual([item.worklogs, asked], [[], ['AC-9', 'worklog']]);
 });
 
@@ -101,7 +118,7 @@ test('a worklog page without a total ends the worklogs after its rows', async ()
       ? answer({ worklogs: [log] })
       : answer({ key: 'AC-9', fields: { timespent: 600 } }),
   );
-  assert.deepEqual((await new JiraApi(account, 'AC').item('AC-9')).worklogs, [log]);
+  assert.deepEqual((await new JiraApi(account, ['AC']).item('AC-9', [])).worklogs, [log]);
 });
 
 test('a cache of the current schema without stamps fetches every item again', async () => {
@@ -115,6 +132,19 @@ test('a cache of the current schema without stamps fetches every item again', as
   );
   const cache = new JiraCache(mkdtempSync(join(tmpdir(), 'vikha-cache-')));
   cache.writeState({ schema: 3 });
-  await new JiraMirror(new JiraApi(account, 'AC'), cache, () => '2026-12-03T19:40').pull();
+  await new JiraMirror(new JiraApi(account, ['AC']), cache, () => '2026-12-03T19:40').pull();
   assert.deepEqual([asked, cache.state().updated], [['jql', 'AC-1'], { 'AC-1': 'a' }]);
+});
+
+test('a history that says it goes on and answers an empty page ends there', async () => {
+  const asked: string[] = [];
+  const account = fakeAccount(
+    (url) =>
+      url.pathname.endsWith('/changelog')
+        ? answer({ isLast: asked.length > 5 })
+        : answer({ key: 'AC-6', changelog: { total: 1 } }),
+    asked,
+  );
+  await new JiraApi(account, ['AC']).item('AC-6', []);
+  assert.deepEqual(asked, ['AC-6', 'changelog']);
 });

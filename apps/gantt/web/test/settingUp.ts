@@ -1,7 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The page's test data for the workspace's settings window, invented: Acme's workspace as the server answers it. */
-import type { OfferedCalendars, TeamCalendar, WorkspaceChange, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
+import type {
+  OfferedCalendars,
+  TeamCalendar,
+  TrackerSeen,
+  WorkspaceChange,
+  WorkspaceProblems,
+  WorkspaceView,
+} from '@vikha/domain';
 import type { GanttAutomation } from '../../design-system/index.d.ts';
 import type { ProblemsSource } from '../src/application/problems.ts';
 import type { KeptSetup } from '../src/application/setupParts.ts';
@@ -28,7 +35,7 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
     tracker: {
       site: 'https://acme.example',
       email: 'pm@acme.example',
-      project: 'ACME',
+      projects: ['ACME'],
       prioritiesPage: '42',
       tokenSet: true,
       fields: null,
@@ -47,6 +54,15 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
     example: false,
     ...over,
   };
+}
+
+/** What a tracker says of Pat's account: Acme's website and Lumen Works's app are its projects. */
+export function makeTrackerSeen(over: Partial<TrackerSeen> = {}): TrackerSeen {
+  const projects = [
+    { key: 'ACME', name: 'Acme Website' },
+    { key: 'LUM', name: 'Lumen App' },
+  ];
+  return { who: 'Pat Lee', projects, ...over };
 }
 
 /** An icon as the settings page cuts it: a picture's address. */
@@ -77,8 +93,8 @@ export function makeAutomation(over: Partial<GanttAutomation> = {}): GanttAutoma
 /** A save that renames Acme's workspace to Lumen Works and moves it to Warsaw's time, the rest as it runs. */
 export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): WorkspaceChange {
   const { tracker: shown, holidays } = makeWorkspaceView();
-  const { site, email, project, prioritiesPage, fields, statuses } = shown;
-  const tracker = { site, email, project, prioritiesPage, fields, statuses };
+  const { site, email, projects, prioritiesPage, fields, statuses } = shown;
+  const tracker = { site, email, projects, prioritiesPage, fields, statuses };
   const calendars = { calendar: 'time-off@acme.example', teamCalendar: null };
   const kept = { ...calendars, ai: null, automations: [], problems: { to: 'github' } as const };
   return {

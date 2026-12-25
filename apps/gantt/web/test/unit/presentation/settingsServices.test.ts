@@ -18,7 +18,7 @@ import { makeTeamCalendar, makeWorkspaceView } from '../../settingUp.ts';
 const design = await openDesignSystem();
 
 /** A tracker with no part of its account kept, and one whose every question is answered. */
-const NONE = { site: '', email: '', project: '', tokenSet: false };
+const NONE = { site: '', email: '', projects: [], tokenSet: false };
 const ANSWERED = {
   fields: { project: 'customfield_1', start: 'customfield_2' },
   statuses: { Doing: 'In Progress' as const },

@@ -60,18 +60,36 @@ export function textIn(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
 }
 
-/** The chosen value of a single-choice field, else null. */
-export function optionIn(value: unknown): string | null {
-  if (typeof value !== 'object' || value === null || !('value' in value)) return null;
-  return textIn(value.value);
+/** The text under this key of a field's value, else null. */
+function textUnder(value: unknown, key: string): string | null {
+  return typeof value === 'object' && value !== null ? textIn(Reflect.get(value, key)) : null;
 }
 
-/** The chosen option of a single-choice field, by the id it keeps when it is renamed; null without one. */
-export function choiceIn(value: unknown): { readonly id: string; readonly name: string } | null {
-  const name = optionIn(value);
-  if (name === null || typeof value !== 'object' || value === null || !('id' in value)) return null;
-  const id = textIn(value.id);
-  return id === null ? null : { id, name };
+/** The chosen value of a single-choice field, else null. */
+export function optionIn(value: unknown): string | null {
+  return textUnder(value, 'value');
+}
+
+/** What a field names: its id, which stays when it is renamed, and its name when the item was read. */
+interface Named {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** What a field's value names, its name under this key; null without a name or an id. */
+function namedIn(value: unknown, key: string): Named | null {
+  const [id, name] = [textUnder(value, 'id'), textUnder(value, key)];
+  return id === null || name === null ? null : { id, name };
+}
+
+/** The chosen option of a single-choice field; null without one. */
+export function choiceIn(value: unknown): Named | null {
+  return namedIn(value, 'value');
+}
+
+/** Jira's own project of an item, from its field `project`; null in one read before it was asked for. */
+export function ownProjectIn(value: unknown): Named | null {
+  return namedIn(value, 'name');
 }
 
 /** One field change in an item's history. */
