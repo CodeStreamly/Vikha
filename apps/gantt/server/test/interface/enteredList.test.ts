@@ -14,12 +14,13 @@ import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { KeptSignIn } from '../../src/application/switcher.ts';
 import { signInLine, signInsIn } from '../../src/interface/signInCookies.ts';
-import { renewedLines, slotFor } from '../../src/interface/signIns.ts';
+import { slotFor } from '../../src/interface/signIns.ts';
 import { CountingSecrets } from '../access.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeSession, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 import { browserOn } from '../switcherApp.ts';
+import { holding, NET, waitingCopy } from '../waiting.ts';
 import { keptCookie, makeEntered, makeKeptSignIn, makeMembership } from '../switching.ts';
 
 /** The id of her workspace at this place, as long as a real one. */
@@ -70,10 +71,12 @@ test('with no room for any workspace the sign-in is kept with the open one alone
   assert.deepEqual(placesIn(signInLine(makeAccount(5, 3500), idOf(3))), [3]);
 });
 
-test('a session renewed with a longer token takes the room of the workspaces entered first, never of the open one', () => {
-  const renewed = makeSession({ access: 'access-2'.padEnd(3500, 'x') });
-  const [line = ''] = renewedLines(makeAccount(5, 1400), renewed, idOf(2));
-  assert.deepEqual(placesIn(line), [2]);
+test('a session renewed with a longer token takes the room of the workspaces entered first, never of the open one', async () => {
+  const copy = await waitingCopy({ on: 'alone', account: makeSignedIn() });
+  holding(copy, NET, [makeAccount(5, 1400)], idOf(2));
+  copy.identities.renewals.set('refresh-1', makeSession({ access: 'access-2'.padEnd(3500, 'x') }));
+  await copy.browser.ask(`${NET}/api/workspaces`);
+  assert.deepEqual(copy.browser.set.map(placesIn), [[2]]);
 });
 
 test('a switch past the room keeps the person signed in, and what was forgotten is still listed', async () => {

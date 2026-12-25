@@ -37,7 +37,7 @@ interface Entering {
 
 /** A workspace a person joined by an invitation, and the browser's sign-in that proves the address it was for. */
 interface Joined {
-  /** The sign-in, its session as renewed; null: the session kept before the browser kept several. */
+  /** The sign-in, its session as renewed; null: the lone session. */
   readonly by: KeptSignIn | null;
   readonly workspace: Entered;
 }
@@ -85,8 +85,8 @@ async function replacing(
  *
  * @remarks
  * `checked` are the browser's sign-ins as they were found while the request was answered: a session renewed on the way
- * is kept or ended as it now is, since the one the request brought opens nothing any more. The session kept before the
- * browser kept several has no list of workspaces entered: once no sign-in holds the workspace open, it is served under
+ * is kept or ended as it now is, since the one the request brought opens nothing any more. The lone
+ * session has no list of workspaces entered: once no sign-in holds the workspace open, it is served under
  * that session (`signIns.ts`).
  */
 export async function joining(

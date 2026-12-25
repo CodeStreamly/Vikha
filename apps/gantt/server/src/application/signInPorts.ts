@@ -15,6 +15,26 @@ export interface Session {
   readonly refresh: string;
 }
 
+/** What a request carries of a session: either token may be missing. */
+export interface Carried {
+  readonly access?: string | undefined;
+  readonly refresh?: string | undefined;
+}
+
+/** Told a session the moment the server renewed it, before anything after that may fail: only the new pair works now. */
+export type Renewing = (renewed: Session) => void;
+
+/** Who a request comes from, and the new session when the old one had to be renewed. */
+export interface Known {
+  readonly person: SignedIn;
+  readonly renewed: Session | null;
+}
+
+/** Who a live session's account is, and whether it is in a workspace of the copy. */
+export interface Standing extends Known {
+  readonly isIn: boolean;
+}
+
 /** A person as the sign-in server knows them. */
 export interface SignedIn {
   readonly id: string;

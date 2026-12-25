@@ -27,14 +27,16 @@ import type { KeptSignIn } from '../application/switcher.ts';
 import type { Place } from '../domain/copyHosts.ts';
 import type { Bound, Ctx } from './answering.ts';
 import { cookie, cookieIn, cookiesAfter, sentCookies } from './cookies.ts';
+import { LONE } from './loneSession.ts';
+import { lastPerName } from './passedOn.ts';
 import { droppedLine, LONGEST, nameOf, PREFIX, signInLine, signInsIn } from './signInCookies.ts';
-import { lastPerName, OPEN } from './signIns.ts';
+import { OPEN } from './signIns.ts';
 
 /** The start of the name of a sign-in's cookie sent to every address. */
 const WIDE = 'vikha_on_';
 
-/** The cookies that are only the copy's own address's: the workspace open there, and a session kept before several. */
-const HOME_ONLY: readonly string[] = [OPEN, 'vikha_access', 'vikha_refresh'];
+/** The cookies that are only the copy's own address's: the workspace open there, and the lone session. */
+const HOME_ONLY: readonly string[] = [OPEN, ...LONE];
 
 /** A cookie's name: what comes before its value in a header's pair or a Set-Cookie line. */
 function nameIn(pair: string): string {
@@ -109,7 +111,7 @@ function movedLines(c: Ctx, sent: string, written: readonly string[]): string[] 
 
 /** The answer's cookies, each sign-in's kept at every address and dropped where one host kept it. */
 function writtenHere(c: Ctx, sent: string, place: Place): string[] {
-  const written = lastPerName([...(c.get('passed') ?? []), ...c.res.headers.getSetCookie()]);
+  const written = lastPerName(c.res.headers.getSetCookie());
   const lines = [...movedLines(c, sent, written), ...written];
   const signIns = lines.filter((line) => line.startsWith(PREFIX));
   const others = lines.filter((line) => !line.startsWith(PREFIX));

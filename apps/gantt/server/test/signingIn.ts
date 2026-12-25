@@ -17,6 +17,9 @@ import type {
   SignInAsked,
   SignInProof,
 } from '../src/application/signInPorts.ts';
+import type { HttpAnswer } from '../src/infrastructure/http.ts';
+import { SupabaseIdentities } from '../src/infrastructure/supabase/identities.ts';
+import { answersInTurn } from './http.ts';
 
 /** The person the fake server knows. */
 export function makeSignedIn(overrides: Partial<SignedIn> = {}): SignedIn {
@@ -44,6 +47,9 @@ export function makeGoogleAccount(overrides: Readonly<Record<string, unknown>> =
     ...overrides,
   };
 }
+
+/** Hears of a renewed session and keeps nothing. */
+export const unheard = (): void => undefined;
 
 /** The first session Dana gets. */
 export function makeSession(overrides: Partial<Session> = {}): Session {
@@ -120,6 +126,14 @@ export class MemoryIdentities implements Identities {
     this.renewals.clear();
     return Promise.resolve();
   }
+}
+
+/** These identities asked of Supabase's own adapter from now on, its server giving these answers in turn. */
+export function answeredBy(identities: MemoryIdentities, ...given: HttpAnswer[]): void {
+  const auth = { browser: 'https://signin.acme.example', server: 'https://signin.acme.example', key: 'anon-key' };
+  const asked = new SupabaseIdentities({ ...auth, ways: ['google'] }, answersInTurn(...given)[0]);
+  identities.person = (access) => asked.person(access);
+  identities.renew = (refresh) => asked.renew(refresh);
 }
 
 /**

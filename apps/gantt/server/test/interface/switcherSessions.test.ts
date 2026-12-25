@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The switcher over HTTP with accounts signed in (#245): several accounts in one browser, a session renewed on the
- * way, and the session a browser kept before it kept several.
+ * way, and the lone session.
  *
  * @remarks
  * Called without a socket, as `test/interface/switcher.test.ts` is. The sign-in server is in memory: `access-1` is
@@ -14,12 +14,21 @@ import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { KeptSignIn } from '../../src/application/switcher.ts';
 import { signInLine } from '../../src/interface/signInCookies.ts';
-import { enteringLines, renewedLines } from '../../src/interface/signIns.ts';
+import { loneLines } from '../../src/interface/loneSession.ts';
+import { enteringLines } from '../../src/interface/signIns.ts';
 import type { Services } from '../../src/interface/services.ts';
 import { CountingSecrets } from '../access.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
-import { makeSession, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
+import { answer } from '../http.ts';
+import {
+  answeredBy,
+  makeAuthUser,
+  makeGoogleAccount,
+  makeSession,
+  makeSignedIn,
+  MemoryIdentities,
+} from '../signingIn.ts';
 import { browserOn, listed, makeListedRow } from '../switcherApp.ts';
 import {
   keptCookie,
@@ -118,7 +127,7 @@ test('AC2, AC4: an account whose session ran out is renewed on a switch or «Add
   );
 });
 
-test('AC1: the session a browser kept before it kept several lists its workspaces under the account, none open', async () => {
+test('AC1: the lone session lists its workspaces under the account, none open', async () => {
   const browser = await danaBrowser({ vikha_access: 'access-1' }, true);
   const under = { email: makeEmail(), person: null, lastIn: null, current: false };
   assert.deepEqual(await listed(browser), {
@@ -142,14 +151,14 @@ test('#388: a sign-in whose person has yet to choose serves the browser only whi
   assert.deepEqual(named, ['dana@acme.example', 'omar@acme.example']);
 });
 
-test('AC1: the session kept before, carried by its refresh token alone, is renewed where it was kept', async () => {
+test('AC1: the lone session, carried by its refresh token alone, is renewed where it was kept', async () => {
   const browser = await danaBrowser({ vikha_refresh: 'refresh-1' }, false);
   const [status, , cookies] = await browser({ path: '/api/workspaces' });
   const [again] = await browser({ path: '/api/session' });
   assert.deepEqual([status, cookies, again], [200, ['vikha_access', 'vikha_refresh'], 200]);
 });
 
-test('AC2, AC4: a switch or «Add» through the session kept before, still live, opens the workspace and keeps nothing else', async () => {
+test('AC2, AC4: a switch or «Add» through the lone session, still live, opens the workspace and keeps nothing else', async () => {
   const browser = await danaBrowser({ vikha_access: 'access-1' }, true);
   assert.deepEqual(
     [await browser(TO_QUILLBROOK), await browser(ADD_STUDIO)],
@@ -158,6 +167,19 @@ test('AC2, AC4: a switch or «Add» through the session kept before, still live,
       [201, { workspace: { id: 'made-1', name: 'Studio', address: 'made' } }, ['vikha_workspace']],
     ],
   );
+});
+
+test('a sign-in server that answers «not now» has said nothing: a kept sign-in stays, and is served once it answers', async () => {
+  const identities = new MemoryIdentities();
+  const ranOut = answer({ code: 403, error_code: 'bad_jwt', msg: 'invalid JWT' }, 403);
+  const busy = answer({ code: 409, error_code: 'conflict', msg: 'Too many concurrent token refresh requests' }, 409);
+  const renewed = answer({ access_token: 'access-2', refresh_token: 'refresh-2' });
+  answeredBy(identities, ranOut, busy, ranOut, renewed, answer(makeAuthUser(makeGoogleAccount())));
+  const [name, value] = keptCookie(makeAccount(DANA_SLOT, 'access-1'));
+  const browser = await signedInBrowser(identities, { [name]: value });
+  const [failed, , set] = await browser({ path: '/api/session' });
+  const [served, session] = await browser({ path: '/api/session' });
+  assert.deepEqual([failed, set, served, emailIn(session)], [500, [], 200, makeEmail()]);
 });
 
 test('a kept sign-in cookie that is not one, unreadable or of another shape, is no sign-in', async () => {
@@ -170,7 +192,7 @@ test('a kept sign-in cookie that is not one, unreadable or of another shape, is 
   assert.deepEqual([status, await listed(browser)], [401, { workspaces: [] }]);
 });
 
-test('AC4: «Add» through the session kept before, renewed on the way, keeps it renewed and opens the new workspace', async () => {
+test('AC4: «Add» through the lone session, renewed on the way, keeps it renewed and opens the new workspace', async () => {
   const browser = await danaBrowser({ vikha_refresh: 'refresh-1' }, false);
   const added = await browser(ADD_STUDIO);
   const [again] = await browser({ path: '/api/session' });
@@ -180,7 +202,7 @@ test('AC4: «Add» through the session kept before, renewed on the way, keeps it
       [
         201,
         { workspace: { id: 'made-1', name: 'Studio', address: 'made' } },
-        ['vikha_access', 'vikha_refresh', 'vikha_workspace'],
+        ['vikha_workspace', 'vikha_access', 'vikha_refresh'],
       ],
       200,
     ],
@@ -201,9 +223,9 @@ test('a person the workspace served cannot tell about is asked to sign in', asyn
   assert.deepEqual([status, emailIn(answer)], [401, null]);
 });
 
-test('AC1: the session kept before is renewed in the cookies it was kept in, for the whole site, thirty days', () => {
+test('AC1: the lone session is renewed in the cookies it was kept in, for the whole site, thirty days', () => {
   const kept = 'Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax';
-  assert.deepEqual(renewedLines(null, makeSession({ access: 'access-2', refresh: 'refresh-2' })), [
+  assert.deepEqual(loneLines(makeSession({ access: 'access-2', refresh: 'refresh-2' })), [
     `vikha_access=access-2; ${kept}`,
     `vikha_refresh=refresh-2; ${kept}`,
   ]);

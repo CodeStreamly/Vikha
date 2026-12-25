@@ -12,7 +12,7 @@
 import type { Access, AccessRole } from '@vikha/domain';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { SignInService } from '../application/signIn.ts';
-import type { Session, SignedIn } from '../application/signInPorts.ts';
+import type { Session, SignedIn, Standing } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
 import type { Addressed } from '../application/workspacePorts.ts';
 import type { CopyHosts, Place } from '../domain/copyHosts.ts';
@@ -23,18 +23,20 @@ import { logLine } from './log.ts';
 /**
  * What the routes keep about a request: its id, the second it came at, the copy's sign-in as it stood when the request came (null: none), the
  * person its session names once the guard checked it, the browser's
- * sign-in it came through (null: the session kept before) and the workspace it asks for, the services of the workspace
+ * sign-in it came through (null: the lone session, `loneSession.ts`) and the workspace it asks for, the services of the workspace
  * it is served from, the person's access and role there.
  *
  * @remarks
  * Where workspaces have host names (#385): where the request came (`places.ts`), the workspace at that address, the
- * cookies the copy reads (`wideCookies.ts`), the sign-in found for that workspace with whether its person is in it, and
- * the lines that keep the sessions renewed on the way to it (`addressedPerson.ts`).
+ * cookies the copy reads (`wideCookies.ts`), the sign-in found for that workspace with whether its person is in it
+ * (`addressedPerson.ts`).
  */
 export interface Bound {
   Variables: {
     requestId: string;
     now?: number;
+    /** Whose the lone session is, once the sign-in server was asked; null: nobody's. */
+    lone?: Standing | null;
     isLocalCopy?: boolean;
     signIn?: SignInService | null;
     signedIn?: SignedIn;
@@ -48,6 +50,7 @@ export interface Bound {
     at?: Addressed;
     cookies?: string;
     chosen?: { readonly by: KeptSignIn; readonly asked: string; readonly isIn: boolean };
+    /** The cookies' lines left for the answer (`passedOn.ts`). */
     passed?: readonly string[];
   };
 }

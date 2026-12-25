@@ -21,8 +21,8 @@ import type { CopyHosts } from '../domain/copyHosts.ts';
 import { START } from '../domain/returnPage.ts';
 import { hostOf, json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { wideLeft } from './leftSignIns.ts';
+import { hasLone } from './loneSession.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
-import { hasLegacy } from './signIns.ts';
 import { wideCookies } from './wideCookies.ts';
 
 /** What is answered from a workspace, or for one: all but the page's files and the copy's health. */
@@ -40,12 +40,12 @@ function originAt(c: Ctx, host: string): string {
 
 /**
  * The address a workspace opens at; null when it is not offered: the request came by a name with no workspaces' names
- * under it (the machine's own, a copy without the setting), or with a session no other address gets, the one a
- * browser kept before it kept several.
+ * under it (the machine's own, a copy without the setting), or with the lone session, which no other address gets,
+ * unless it is known to name nobody.
  */
 function workspaceUrl(c: Ctx, address: string): string | null {
   const place = c.get('place') ?? null;
-  return place === null || hasLegacy(c) ? null : originAt(c, `${address}.${place.base}`);
+  return place === null || hasLone(c) ? null : originAt(c, `${address}.${place.base}`);
 }
 
 /** The address as a field of an answer: none when it is not offered. */

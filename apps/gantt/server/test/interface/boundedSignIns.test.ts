@@ -25,11 +25,13 @@ import { keptCookie, makeEntered, makeKeptSignIn, makeMembership, type Browser }
 /** The sign-in server where each session is live, and every access token it was asked about, in order. */
 class AskedIdentities extends MemoryIdentities {
   readonly asked: string[] = [];
+  /** The access tokens that ran out. */
+  readonly ranOut = new Set<string>();
 
-  /** Whose token this is: Dana's, until it is ended. */
+  /** Whose token this is: Dana's, until it ran out or is ended. */
   override person(access: string): Promise<SignedIn | null> {
     this.asked.push(access);
-    return Promise.resolve(this.ended.includes(access) ? null : makeSignedIn());
+    return Promise.resolve(this.ranOut.has(access) || this.ended.includes(access) ? null : makeSignedIn());
   }
 }
 
@@ -174,4 +176,15 @@ test('an account signed in again while its sign-in before goes past the bound ke
   identities.asked.length = 0;
   await browser(LIST);
   assert.deepEqual([[...ended], identities.asked.includes('access-1')], [['access-0'], true]);
+});
+
+test('a sign-in whose renewed session takes the cookies past their room leaves with that answer, the new session ended', async () => {
+  const kept = [1, 2, 3].map((at) => makeAccount(at, slotFor('account', String(at)), 1610));
+  const { browser, identities } = await browserKeeping(kept, 'own-3');
+  identities.ranOut.add('access-1'.padEnd(1610, 'x'));
+  const renewed = makeSession({ access: 'access-new'.padEnd(2400, 'x'), refresh: 'refresh-new' });
+  identities.renewals.set('refresh-0', renewed);
+  const [status, , set] = await browser({ path: '/api/invitations' });
+  assert.deepEqual([status, new Set(secondsOf(set)), identities.ended], [200, new Set(['1']), [renewed.access]]);
+  assert.deepEqual((await browser({ path: '/api/invitations' }))[2], []);
 });

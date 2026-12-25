@@ -25,24 +25,15 @@ import type { KeptSignIn } from '../application/switcher.ts';
 import { InvitationRefused, type Invitation } from '../domain/invitation.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { read } from './bodies.ts';
-import { cookieOf } from './cookies.ts';
 import { orRefusedInvitation } from './invitations.ts';
 import { joining } from './leftSignIns.ts';
+import { loneStanding } from './loneSession.ts';
 import { whereSignedIn } from './members.ts';
 import { urlField } from './places.ts';
 import { bodyAnswered } from './refusals.ts';
+import { isOfDeadLone } from './requestPerson.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
-import {
-  carried,
-  doorsOf,
-  hasLegacy,
-  keptSignIns,
-  OPEN,
-  personBy,
-  renewedLines,
-  renewedWay,
-  type Doors,
-} from './signIns.ts';
+import { askedOfEach, doorsOf, keeping, personBy, renewedWay, type Doors } from './signIns.ts';
 import { withCookies } from './switcher.ts';
 import { cameInto } from './visits.ts';
 
@@ -52,40 +43,35 @@ const LIMIT = 1024;
 /** The invitation to accept: the workspace it leads into, and the address it is for. */
 const ACCEPT = z.object({ workspace: z.string().min(1).max(64), email: z.email().max(320) }).strict();
 
-/** One of the browser's sign-ins, live now: as kept (null: the session kept before), and the address it proves. */
+/** One of the browser's sign-ins, live now: as kept (null: the lone session), and the address it proves. */
 interface Live {
   readonly by: KeptSignIn | null;
   /** The address the account proves, in lower case; null for a name, which proves none. */
   readonly proves: string | null;
-  /** The Set-Cookie lines that keep its session when it was renewed on the way. */
-  readonly lines: readonly string[];
 }
 
 /** The sign-in when it is live, its account's address when it is an account's; none when it names nobody now. */
 async function liveBy(c: Ctx, doors: Doors, signIn: KeptSignIn): Promise<Live[]> {
   const { way } = signIn;
   if (way.kind === 'name') {
-    return (await personBy(c, way, doors)) === null ? [] : [{ by: signIn, proves: null, lines: [] }];
+    return (await personBy(c, signIn, doors)) === null ? [] : [{ by: signIn, proves: null }];
   }
-  const known = await doors.signIn?.account(way.session);
+  const known = await doors.signIn?.account(way.session, keeping(c, signIn));
   if (!known) return [];
   const { person, renewed } = known;
-  const lines = renewed === null ? [] : renewedLines(signIn, renewed, cookieOf(c, OPEN));
-  return [{ by: { ...signIn, way: renewedWay(way, renewed) }, proves: person.email.toLowerCase(), lines }];
+  return [{ by: { ...signIn, way: renewedWay(way, renewed) }, proves: person.email.toLowerCase() }];
 }
 
-/** The session the browser kept before it kept several, when it is live. */
-async function liveBefore(c: Ctx, { signIn }: Doors): Promise<Live[]> {
-  const known = hasLegacy(c) ? await signIn?.account(carried(c)) : null;
-  if (!known) return [];
-  const lines = known.renewed === null ? [] : renewedLines(null, known.renewed);
-  return [{ by: null, proves: known.person.email.toLowerCase(), lines }];
+/** The lone session, when it is live. */
+async function liveLone(c: Ctx): Promise<Live[]> {
+  const known = await loneStanding(c);
+  return known === null ? [] : [{ by: null, proves: known.person.email.toLowerCase() }];
 }
 
-/** Every sign-in of the browser that is live, the session it kept before last. */
+/** Every sign-in of the browser that is live, the lone session last. */
 async function liveIn(c: Ctx, doors: Doors): Promise<Live[]> {
-  const each = await Promise.all(keptSignIns(c).map((signIn) => liveBy(c, doors, signIn)));
-  return [...each.flat(), ...(await liveBefore(c, doors))];
+  const each = await askedOfEach(c, (signIn) => liveBy(c, doors, signIn));
+  return [...each.flat(), ...(await liveLone(c))];
 }
 
 /** `GET /api/invitations`: what waits for the addresses these sign-ins prove, each address asked about once. */
@@ -132,19 +118,10 @@ function accepted(c: Ctx, { invitations, reporter }: Services, { served, live }:
   });
 }
 
-/**
- * What the browser's live sign-ins are answered, 401 when none is live.
- *
- * @remarks
- * Every session renewed on the way is kept, whatever the answer; a line the answer writes for the same sign-in wins.
- */
+/** What the browser's live sign-ins are answered, 401 when none is live or an accept comes past a dead lone session. */
 async function forLive(c: Ctx, doors: Doors, answer: (live: readonly Live[]) => Promise<Response>): Promise<Response> {
-  const live = await liveIn(c, doors);
-  if (live.length === 0) return json(c, 401, { error: 'Sign in first' });
-  const answered = await answer(live);
-  const written = answered.headers.getSetCookie();
-  answered.headers.delete('Set-Cookie');
-  return withCookies(answered, [...live.flatMap(({ lines }) => lines), ...written]);
+  const live = (await isOfDeadLone(c)) ? [] : await liveIn(c, doors);
+  return live.length === 0 ? json(c, 401, { error: 'Sign in first' }) : answer(live);
 }
 
 /**

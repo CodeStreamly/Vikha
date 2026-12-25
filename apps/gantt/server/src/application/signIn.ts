@@ -10,14 +10,18 @@ import type { WorkspaceRole } from '../domain/workspace.ts';
 import type { Identities, Secrets } from './ports.ts';
 import type {
   Admission,
+  Carried,
   Door,
   Entrance,
   Finished,
+  Known,
   NotSignedIn,
+  Renewing,
   Session,
   SignedIn,
   SignInAnswer,
   SignInProof,
+  Standing,
 } from './signInPorts.ts';
 import { proving } from './signInProof.ts';
 import { notAdmitted, unproven } from './signInRefusals.ts';
@@ -26,23 +30,6 @@ import { notAdmitted, unproven } from './signInRefusals.ts';
 interface Begun {
   readonly url: string;
   readonly proof: SignInProof;
-}
-
-/** What a request carries of a session: either token may be missing. */
-export interface Carried {
-  readonly access?: string | undefined;
-  readonly refresh?: string | undefined;
-}
-
-/** Who a request comes from, and the new session when the old one had to be renewed. */
-interface Known {
-  readonly person: SignedIn;
-  readonly renewed: Session | null;
-}
-
-/** Who a live session's account is, and whether it is in a workspace of the copy. */
-interface Standing extends Known {
-  readonly isIn: boolean;
 }
 
 /**
@@ -160,42 +147,55 @@ export class SignInService {
     return this.#vouched(person) && this.#door.isInvited(person.email);
   }
 
-  /** The person a request comes from, its access token renewed when refused; null when nobody or a stranger. */
-  async who(carried: Carried): Promise<Known | null> {
-    const known = await this.#known(carried);
-    return known !== null && (await this.#admits(known.person)) ? known : null;
-  }
-
   /**
-   * The vouched-for account a live session is of, renewed as `who` renews it, in a workspace or in none (#388); null
-   * for a session that names nobody now, or an address nobody vouches for.
+   * The vouched-for account a live session is of, its access token renewed when refused, in a workspace or in none (#388);
+   * null for a session that names nobody now, or an address nobody vouches for.
    *
    * @security an account in no workspace - known only to be told so, to be shown the invitations sent to its address
-   * and accept one, and, on a copy on its own machine, to make a workspace; everything else asks `who`
+   * and accept one, and, on a copy on its own machine, to make a workspace; everything else asks `standing`
    */
-  async account(carried: Carried): Promise<Known | null> {
-    const known = await this.#known(carried);
+  async account(carried: Carried, renewing: Renewing): Promise<Known | null> {
+    const known = await this.#known(carried, renewing);
     return known !== null && this.#vouched(known.person) ? known : null;
   }
 
   /**
-   * The account as `account` knows it and whether it is in a workspace as `who` says it, the session's token checked
+   * The account as `account` knows it and whether it is in a workspace, the session's token checked
    * once for both; null as `account`.
    *
    * @security an account in no workspace - it is somebody only where `isIn` holds; the rest may only be told who it is
    */
-  async standing(carried: Carried): Promise<Standing | null> {
-    const known = await this.account(carried);
+  async standing(carried: Carried, renewing: Renewing): Promise<Standing | null> {
+    const known = await this.account(carried, renewing);
     return known === null ? null : { ...known, isIn: await this.#admits(known.person) };
   }
 
-  /** The person the session's tokens name, renewing an expired access token; null when neither opens it. */
-  async #known(carried: Carried): Promise<Known | null> {
+  /**
+   * `standing` of a session its browser keeps only while it names somebody: one of an address nobody vouches for is
+   * ended at the server before it is known to name nobody, so nothing of it is live once the browser drops it.
+   */
+  async standingOrEnded(carried: Carried, renewing: Renewing): Promise<Standing | null> {
+    const known = await this.#known(carried, renewing);
+    if (known === null) return null;
+    if (this.#vouched(known.person)) return { ...known, isIn: await this.#admits(known.person) };
+    await this.end(known.renewed ?? carried);
+    return null;
+  }
+
+  /**
+   * The person the session's tokens name, renewing an expired access token; null when neither opens it.
+   *
+   * @remarks
+   * A renewed session is told at once: the token it was renewed by is used up, whatever fails after.
+   */
+  async #known(carried: Carried, renewing: Renewing): Promise<Known | null> {
     const person = carried.access === undefined ? null : await this.#identities.person(carried.access);
     if (person !== null) return { person, renewed: null };
     if (carried.refresh === undefined) return null;
     const renewed = await this.#identities.renew(carried.refresh);
-    const again = renewed === null ? null : await this.#identities.person(renewed.access);
+    if (renewed === null) return null;
+    renewing(renewed);
+    const again = await this.#identities.person(renewed.access);
     return again === null ? null : { person: again, renewed };
   }
 

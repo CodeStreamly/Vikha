@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SupabaseIdentities, type SupabaseAuth } from '../../src/infrastructure/supabase/identities.ts';
+import type { HttpAnswer } from '../../src/infrastructure/http.ts';
 import { answer, sender } from '../http.ts';
 import { makeAnswer, makeAuthUser, makeGoogleAccount, makeProof } from '../signingIn.ts';
 
@@ -171,6 +172,54 @@ test('ending a session logs out this session only, and one already gone is ended
     name: 'HttpStatusError',
     message: 'HTTP 500 for /logout',
   });
+});
+
+/** What each call that judges a session says of this answer: `refused`, or the error it fails with. */
+function judged(given: HttpAnswer): Promise<string[]> {
+  const asked = new SupabaseIdentities(makeAuth(), sender(given)[0]);
+  const calls = [asked.person('access-1'), asked.renew('refresh-1'), asked.end('access-1')];
+  return Promise.all(calls.map((call) => call.then(() => 'refused').catch(String)));
+}
+
+/** The three calls failing with this status. */
+function failing(status: number): string[] {
+  return ['/user', '/token', '/logout'].map((path) => `HttpStatusError: HTTP ${String(status)} for ${path}`);
+}
+
+test('«not now» is a failure, never a refusal of the session: a timeout, a conflict, too many requests', async () => {
+  const [late, busy, limited] = [
+    await judged(answer({}, 408)),
+    await judged(answer({}, 409)),
+    await judged(answer('', 429)),
+  ];
+  assert.deepEqual([late, busy, limited], [failing(408), failing(409), failing(429)]);
+});
+
+test('a code that says «not now» is a failure whatever status it comes with', async () => {
+  const codes = ['over_request_rate_limit', 'request_timeout', 'conflict', 'unexpected_failure'];
+  const hooks = ['hook_timeout', 'hook_timeout_after_retry'];
+  const said = await Promise.all(
+    [...codes, ...hooks].map((code) => judged(answer({ code: 400, error_code: code }, 400))),
+  );
+  const failed = failing(400);
+  assert.deepEqual(said, [failed, failed, failed, failed, failed, failed]);
+});
+
+test('any other 4xx refuses the session, one that gives no code or no JSON too', async () => {
+  const given = [
+    answer({ code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' }, 400),
+    answer({ code: 403, error_code: 'bad_jwt', msg: 'invalid JWT' }, 403),
+    answer({ error: 'invalid_grant', error_description: 'Invalid Refresh Token' }, 400),
+    answer('Not Found', 404),
+  ];
+  const refused = ['refused', 'refused', 'refused'];
+  assert.deepEqual(await Promise.all(given.map(judged)), [refused, refused, refused, refused]);
+});
+
+test('a code refused with «not now» is told to the person with the server’s reason', async () => {
+  const send = sender(answer({ code: 429, error_code: 'over_request_rate_limit', msg: 'Rate limit reached' }, 429))[0];
+  const exchanged = await new SupabaseIdentities(makeAuth(), send).exchange(makeAnswer(), makeProof());
+  assert.deepEqual(exchanged, { ok: false, reason: 'Rate limit reached' });
 });
 
 test('a call carries the key, asks for JSON, and names the person and the JSON it sends only when it has them', async () => {

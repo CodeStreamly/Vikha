@@ -19,13 +19,13 @@ paths:
   open invitation names (`security/invitations.md`; in no workspace until they join, `security/account-in-none.md`),
   and, in a copy with no workspace, the first person in, who owns its new demo workspace (`application/workspace.ts`);
   both verified, by an offered way. Password sign-up is off in the Auth configuration (`auth.email.enabled`).
-- **The person comes from a verified token, never from input.** The token is checked on every request with the Auth
-  server (`getUser`) or, in a copy with its own Google client, against its kept session; a token that is merely
-  present proves nothing.
+- **The person comes from a verified token, never from input.** It is checked on every request with the Auth server
+  (`getUser`) or, in a copy with its own Google client, against its kept session; merely present, it proves nothing.
 - **Sessions end server side.** Supabase Auth keeps its own. A copy with its own client keeps them in
   `sign_in_sessions`: only the token's SHA-256, and signing out deletes the row. No other token table for people.
 - **A session that leaves the browser ends at the server too** (`interface/leftSignIns.ts`): replaced by signing in
   again, left with no workspace, past the bound, or kept for every name where the copy gives none; else only reported.
+  A dead lone one (`interface/loneSession.ts`) leaves only with `GET /api/session`; until then its page acts as nobody.
 - **Google's `sub` is the person** in a copy with its own client: an address known under another `sub` is refused,
   signed in or not (`sign_in_accounts`). It is bound to an address only once the person is admitted; nothing is kept
   of anyone refused. The address counts as theirs only where Google answers for it (`@gmail.com`, or a verified one

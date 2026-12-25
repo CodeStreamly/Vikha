@@ -22,7 +22,7 @@ import { makeKey } from '../workspaces.ts';
 import {
   heldAs,
   holding,
-  holdingBefore,
+  holdingLone,
   invited,
   madeMember,
   makeOmar,
@@ -186,7 +186,7 @@ test('AC3: reading the invitations, or an accept refused, sets no cookie while n
   const [entered, signedIn] = [await waitingCopy({ on: 'machine' }), await omarWaits()];
   await enterAt(entered.browser, HOME, 'Omar');
   const before = await waitingCopy();
-  holdingBefore(before, makeOmar());
+  holdingLone(before, makeOmar());
   const set = [entered, signedIn, before].map(({ browser }) => browser.set.length);
   const answers = [
     await waitingAt(entered.browser, HOME),
@@ -247,20 +247,20 @@ test('AC3: of three sign-ins the one the workspace is moved out of ends, and one
   assert.deepEqual(copy.identities.ended, ['access-person-1']);
 });
 
-test('AC3: the workspace opens for whoever accepted in the session a browser kept before it kept several', async () => {
+test('AC3: the workspace opens for whoever accepted in the lone session', async () => {
   const copy = await waitingCopy();
   await invited(copy);
   holding(copy, NET, [heldAs(copy, makeSignedIn())], 'quill-1');
-  holdingBefore(copy, makeOmar());
+  holdingLone(copy, makeOmar());
   const { status } = await acceptAt(copy.browser);
   const { person } = said(await copy.browser.ask(`${NET}/api/session`));
   assert.deepEqual([status, person?.name, copy.identities.ended], [200, 'Omar', ['access-person-1']]);
 });
 
-test('AC3: the session a browser kept before it kept several stays signed in when it is renewed on the way', async () => {
+test('AC3: a lone session stays signed in when it is renewed on the way', async () => {
   const copy = await waitingCopy();
   await invited(copy);
-  holdingBefore(copy, makeOmar());
+  holdingLone(copy, makeOmar());
   copy.browser.keep(new URL(NET).hostname, ['vikha_refresh=refresh-7; Path=/']);
   copy.identities.live.delete('access-person-2');
   copy.identities.renewals.set('refresh-7', makeSession({ access: 'access-8', refresh: 'refresh-8' }));

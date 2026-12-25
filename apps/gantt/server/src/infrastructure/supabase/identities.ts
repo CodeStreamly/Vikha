@@ -100,8 +100,24 @@ export interface SupabaseAuth {
   readonly ways: readonly string[];
 }
 
-/** An error as the server gives it: `msg` in its newer answers, `error_description` in the older ones. */
-const REFUSAL = z.object({ msg: z.string().optional(), error_description: z.string().optional() });
+/**
+ * An error as the server gives it: `msg` in its newer answers, `error_description` in the older ones; `error_code` says
+ * which it is, where the server is new enough to give one.
+ */
+const REFUSAL = z.object({ msg: z.string(), error_description: z.string(), error_code: z.string() }).partial();
+
+/** The statuses of «not now»: a timeout, a conflict of requests, too many of them. */
+const NOT_NOW = [408, 409, 429];
+
+/** The codes of «not now», whatever status they come with; an answer without a code is none of them. */
+const NOT_NOW_CODES: readonly (string | undefined)[] = [
+  'over_request_rate_limit',
+  'request_timeout',
+  'conflict',
+  'unexpected_failure',
+  'hook_timeout',
+  'hook_timeout_after_retry',
+];
 
 /** The JSON of an answer; one that is not JSON is an error that says so. */
 function jsonOf(answer: HttpAnswer): unknown {
@@ -112,10 +128,15 @@ function jsonOf(answer: HttpAnswer): unknown {
   }
 }
 
-/** The reason a refusal gives in its JSON; none when it says none or is not JSON at all. */
+/** What an error says in its JSON; nothing when it is not JSON at all. */
+function errorIn(answer: HttpAnswer): z.infer<typeof REFUSAL> {
+  return REFUSAL.safeParse(answer.text.startsWith('{') ? jsonOf(answer) : null).data ?? {};
+}
+
+/** The reason a refusal gives; none when it says none. */
 function reasonOf(answer: HttpAnswer): string | undefined {
-  const refusal = REFUSAL.safeParse(answer.text.startsWith('{') ? jsonOf(answer) : null);
-  return refusal.success ? (refusal.data.msg ?? refusal.data.error_description) : undefined;
+  const { msg, error_description: older } = errorIn(answer);
+  return msg ?? older;
 }
 
 /** The session in a 200 answer. */
@@ -127,6 +148,12 @@ function sessionOf(answer: HttpAnswer): Session {
 /** Is this the server refusing the request (4xx), not failing at it? */
 function isRefusal(answer: HttpAnswer): boolean {
   return answer.status >= 400 && answer.status < 500;
+}
+
+/** Is this the server's word that the session opens nothing? «Not now» is not: it counts as the server failing. */
+function isSessionRefused(answer: HttpAnswer): boolean {
+  if (!isRefusal(answer) || NOT_NOW.includes(answer.status)) return false;
+  return !NOT_NOW_CODES.includes(errorIn(answer).error_code);
 }
 
 /** Supabase Auth over plain HTTP. */
@@ -179,7 +206,7 @@ export class SupabaseIdentities implements Identities {
   /** The person whose access token this is; null when the server refuses it. */
   async person(access: string): Promise<SignedIn | null> {
     const answer = await this.#call({ method: 'GET', path: '/user', access });
-    if (isRefusal(answer)) return null;
+    if (isSessionRefused(answer)) return null;
     if (answer.status !== 200) throw new HttpStatusError(answer.status, '/user');
     return personOf(USER.parse(jsonOf(answer)));
   }
@@ -191,7 +218,7 @@ export class SupabaseIdentities implements Identities {
       path: '/token?grant_type=refresh_token',
       sent: { refresh_token: refresh },
     });
-    if (isRefusal(answer)) return null;
+    if (isSessionRefused(answer)) return null;
     if (answer.status !== 200) throw new HttpStatusError(answer.status, '/token');
     return sessionOf(answer);
   }
@@ -199,7 +226,7 @@ export class SupabaseIdentities implements Identities {
   /** End this session at the server; one it no longer knows is already ended. */
   async end(access: string): Promise<void> {
     const answer = await this.#call({ method: 'POST', path: '/logout?scope=local', access });
-    if (answer.status !== 204 && !isRefusal(answer)) throw new HttpStatusError(answer.status, '/logout');
+    if (answer.status !== 204 && !isSessionRefused(answer)) throw new HttpStatusError(answer.status, '/logout');
   }
 
   /** One call to the server, with its key and, when given, the person's access token. */

@@ -230,7 +230,7 @@ test('AC6: signing out at an address drops the sign-in whose session was renewed
   assert.deepEqual([status, browser.names('vikha.local')], [204, [`vikha_on_${OMAR}`]]);
 });
 
-test('AC6: a browser with only a session kept before it kept several is offered no address, and stays signed in', async () => {
+test('AC6: a browser with only a lone session is offered no address, and stays signed in', async () => {
   const browser = await accountsBrowser();
   browser.keep('vikha.local', ['vikha_access=access-1; Path=/', 'vikha_refresh=refresh-1; Path=/']);
   const rows = said(await browser.ask(`${HOME}/api/workspaces`)).workspaces;

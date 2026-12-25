@@ -31,9 +31,10 @@ import { makeEntered, makeKeptSignIn } from './switching.ts';
 /** The copy's own address where it is on the internet. */
 export const NET = 'https://vikha.acme.example';
 
-/** The host names a copy on the internet answers, and those of one on its own machine. */
+/** The host names a copy on the internet answers, those of one whose workspaces have none, and of one on its own machine. */
 const HOSTS = {
   net: ['vikha.acme.example', '*.vikha.acme.example'],
+  alone: ['vikha.acme.example'],
   machine: ['vikha.local', '*.vikha.local'],
 } as const;
 
@@ -50,6 +51,8 @@ interface WaitingCopy {
   readonly named: NamedMemoryCopy;
   readonly identities: MemoryIdentities;
   readonly store: MemoryInvitations;
+  /** What the copy reported. */
+  readonly reports: KeptReports['reports'];
 }
 
 /** The copy with Acme, Dana's, and Quillbrook, Nadia's: on the internet unless a test says; `account` signs in. */
@@ -72,10 +75,10 @@ export async function waitingCopy({
   const belongs = (email: string): Promise<boolean> => named.workspaces.belongs(email);
   const door = doorOf(named.first.copy, { belongs, isInvited: (email) => invitations.hasOpen(email) });
   const signIn = new SignInService(identities, new CountingSecrets(), door);
-  const root = folder();
-  const served = servedOver({ ...(await services(root, new KeptReports())), invitations, signIn }, named);
+  const [root, reporter] = [folder(), new KeptReports()];
+  const served = servedOver({ ...(await services(root, reporter)), invitations, signIn }, named);
   const app = makeApp(served.first(), { static: root, hosts: new Set(HOSTS[on]) }, served);
-  return { app, browser: new HostBrowser(app), named, identities, store };
+  return { app, browser: new HostBrowser(app), named, identities, store, reports: reporter.reports };
 }
 
 /** Omar invited into this workspace (Acme unless a test says) by Dana, as finance. */
@@ -112,8 +115,8 @@ export function holding({ browser }: WaitingCopy, origin: string, held: readonly
   browser.keep(new URL(origin).hostname, [...held.map((one) => signInLine(one)), ...opened]);
 }
 
-/** The copy's browser holding the session of this live account the way one was kept before a browser kept several. */
-export function holdingBefore({ browser, identities }: WaitingCopy, account: SignedIn): void {
+/** The copy's browser holding the session of this live account as its lone one. */
+export function holdingLone({ browser, identities }: WaitingCopy, account: SignedIn): void {
   const access = `access-${account.id}`;
   identities.live.set(access, account);
   browser.keep(new URL(NET).hostname, [`vikha_access=${access}; Path=/`]);

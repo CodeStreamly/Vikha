@@ -26,6 +26,7 @@ import { json, type Bound, type Ctx } from './answering.ts';
 import { read } from './bodies.ts';
 import { inviteKept, inviteLine, NO_INVITE } from './inviteCookie.ts';
 import { joining } from './leftSignIns.ts';
+import { loneStanding } from './loneSession.ts';
 import { whereSignedIn } from './members.ts';
 import { ownPage } from './pages.ts';
 import { originOf } from './places.ts';
@@ -95,9 +96,15 @@ function keptToken(c: Ctx): string {
   return token;
 }
 
-/** The person invited by the one signed in, and their link. */
+/**
+ * The person invited by the one signed in, and their link.
+ *
+ * @remarks
+ * A lone session beside is asked about first, as an add does (`switcher.ts`): it decides which address the link names.
+ */
 function invited(c: Ctx): Promise<Response> {
   return bodyAnswered(c, { limit: LIMIT, forbidding: NotAllowedError }, async (text) => {
+    await loneStanding(c);
     const sent = await servicesIn(c).invitations.invite(signedInPerson(c), read(INVITE, text));
     const link = invitationLink(originOf(c, sent.address), sent.token);
     return json(c, 201, { member: sent.member, person: null, link, expires: momentOf(sent.expiresAt) });
@@ -128,9 +135,8 @@ function accepted(c: Ctx, { invitations, reporter }: Services, served: ServedWor
     const { email } = signedInPerson(c);
     const { workspace } = await invitations.join(token, email);
     await cameInto(served, workspace, email);
-    const { by, lines } = cameThrough(c);
-    const opened = await joining(c, { checked: renewedBefore(c), reporter }, { by, workspace });
-    return withCookies(json(c, 200, { workspace }), [...lines, ...opened, NO_INVITE]);
+    const opened = await joining(c, { checked: renewedBefore(c), reporter }, { by: cameThrough(c), workspace });
+    return withCookies(json(c, 200, { workspace }), [...opened, NO_INVITE]);
   });
 }
 

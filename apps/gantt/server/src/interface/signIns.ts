@@ -7,7 +7,8 @@
  * Each holds its way (a name typed on a local copy, or an account's session) and the workspaces entered with it;
  * `vikha_workspace` names the workspace open. A request is served through the sign-in that entered the open
  * workspace, else, with none open, through the last one that entered none, whose person has yet to choose (#388), else
- * through the session a browser kept before (`vikha_access`, `vikha_refresh`), else through the first it keeps. A name holds only with the copy's mark of it, so a copy installed anew does not take another's (#371).
+ * through the lone session (`loneSession.ts`), else through the first it keeps; past a lone session that names nobody,
+ * only where it asks who is there. A name holds only with the copy's mark of it, so a copy installed anew does not take another's (#371).
  *
  * One slot per name and per account (a hash of it), so signing in with an account again replaces its session and two
  * cookies never hold one refresh token, which the sign-in server would take as stolen once one of them renews it. The
@@ -22,8 +23,8 @@
  */
 import { createHash } from 'node:crypto';
 import type { EntryService } from '../application/entry.ts';
-import type { Carried, SignInService } from '../application/signIn.ts';
-import type { NameMarks, Session, SignedIn } from '../application/signInPorts.ts';
+import type { SignInService } from '../application/signIn.ts';
+import type { Known, NameMarks, Renewing, Session } from '../application/signInPorts.ts';
 import { KEPT } from '../common/kept.ts';
 import { isSameMark } from '../common/sameMark.ts';
 import { enteredWith, type KeptSignIn, type Reentered, type SignInWay } from '../application/switcher.ts';
@@ -31,25 +32,14 @@ import type { Entered } from '../application/workspacePorts.ts';
 import { keptBy, type Ctx } from './answering.ts';
 import { cookie, cookieOf, sentCookies } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
+import { endsAtLone, hasLone } from './loneSession.ts';
+import { passOn } from './passedOn.ts';
 import type { Services } from './services.ts';
 import { byNewest, pastBound } from './signInBound.ts';
 import { droppedLine, nameOf, roomOf, signInLine, signInsIn } from './signInCookies.ts';
 
 /** The cookie that names the workspace a browser has open. */
 export const OPEN = 'vikha_workspace';
-
-/** The Set-Cookie lines that keep a session the way a browser kept it before it kept several. */
-function legacyLines(session: Session): string[] {
-  return [
-    cookie('vikha_access', session.access, { path: '/', seconds: KEPT }),
-    cookie('vikha_refresh', session.refresh, { path: '/', seconds: KEPT }),
-  ];
-}
-
-/** What the request carries of a session kept the way a browser kept it before it kept several. */
-export function carried(c: Ctx): Carried {
-  return { access: cookieOf(c, 'vikha_access'), refresh: cookieOf(c, 'vikha_refresh') };
-}
 
 /** The slot of a name, or of an account by its id at the sign-in server. */
 export function slotFor(kind: SignInWay['kind'], key: string): string {
@@ -82,8 +72,8 @@ export function openLine(id: string | null): string {
   return cookie(OPEN, id ?? '', { path: '/', seconds: id === null ? 0 : KEPT });
 }
 
-/** The sign-in a request goes through (null: the session kept before), and the workspace it asks for. */
-interface Chosen {
+/** The sign-in a request goes through (null: the lone session), and the workspace it asks for. */
+export interface Chosen {
   readonly by: KeptSignIn | null;
   readonly asked: string | null;
 }
@@ -91,11 +81,6 @@ interface Chosen {
 /** The workspace open where the request came: the one whose address it is, else the one the browser keeps as open. */
 function openIn(c: Ctx): string | null {
   return c.get('at')?.id ?? cookieOf(c, OPEN) ?? null;
-}
-
-/** Whether the browser sends a session kept the way it was before it kept several. */
-export function hasLegacy(c: Ctx): boolean {
-  return ['vikha_access', 'vikha_refresh'].some((name) => (cookieOf(c, name) ?? '') !== '');
 }
 
 /**
@@ -115,17 +100,21 @@ function choosingAmong(c: Ctx, kept: readonly KeptSignIn[]): KeptSignIn | undefi
   return byNewest(kept, nowOf(c)).find(({ entered }) => entered.length === 0);
 }
 
+/** The first of these sign-ins, and what is open or else it entered first; null when there is none. */
+function firstOf([first]: readonly KeptSignIn[], open: string | null): Chosen | null {
+  return first === undefined ? null : { by: first, asked: open ?? first.entered[0]?.id ?? null };
+}
+
 /**
- * The sign-in of these that entered the open workspace, else the one whose person has yet to choose, else the session
- * kept before, else the first.
+ * The sign-in of these that entered the open workspace, else the one whose person has yet to choose, else the lone
+ * session, else the first, which a request past a dead lone session is served through only where it asks who is there.
  */
 function chosenAmong(c: Ctx, kept: readonly KeptSignIn[]): Chosen | null {
   const open = openIn(c);
   const by = kept.find((signIn) => signIn.entered.some((entered) => entered.id === open)) ?? choosingAmong(c, kept);
   if (by !== undefined) return { by, asked: open };
-  if (hasLegacy(c)) return { by: null, asked: open };
-  const [first] = kept;
-  return first === undefined ? null : { by: first, asked: open ?? first.entered[0]?.id ?? null };
+  if (hasLone(c)) return { by: null, asked: open };
+  return endsAtLone(c) ? null : firstOf(kept, open);
 }
 
 /**
@@ -157,39 +146,48 @@ export function doorsOf(c: Ctx, { entry, names }: Pick<Services, 'entry' | 'name
   return { signIn: signInOf(c), entry, names };
 }
 
-/** The person a way names, and the session renewed on the way; null when it names nobody now. */
-export async function personBy(
-  c: Ctx,
-  way: SignInWay,
-  doors: Doors,
-): Promise<{ readonly person: SignedIn; readonly renewed: Session | null } | null> {
-  if (way.kind === 'name') {
-    const isMarkedHere = isSameMark(way.mark, doors.names.mark(way.name));
-    const person = isLocalCopy(c) && isMarkedHere ? await doors.entry.signedIn(way.name) : null;
-    return person === null ? null : { person, renewed: null };
-  }
-  return doors.signIn === null ? null : doors.signIn.who(way.session);
+/** Keeps this sign-in's session with the answer the moment it is renewed. */
+export function keeping(c: Ctx, by: KeptSignIn): Renewing {
+  return (renewed) => {
+    passOn(c, [signInLine({ ...by, way: renewedWay(by.way, renewed) }, openIn(c) ?? undefined)]);
+  };
 }
 
-/** The lines that keep a sign-in renewed on the way, this workspace open: its cookie, or the session kept before. */
-export function renewedLines(by: KeptSignIn | null, renewed: Session, open?: string): string[] {
-  if (by === null) return legacyLines(renewed);
-  return [signInLine({ ...by, way: renewedWay(by.way, renewed) }, open)];
+/**
+ * What asking about each sign-in the browser keeps gives.
+ *
+ * @remarks
+ * A failure is thrown once every one was answered, so a session renewed after it is kept too.
+ */
+export async function askedOfEach<T>(c: Ctx, ask: (signIn: KeptSignIn) => Promise<T>): Promise<T[]> {
+  const asked = keptSignIns(c).map(ask);
+  await Promise.allSettled(asked);
+  return Promise.all(asked);
+}
+
+/** The person a name kept names, on a copy on its own machine that marked it; null when nobody. */
+async function namedBy(c: Ctx, way: Extract<SignInWay, { kind: 'name' }>, doors: Doors): Promise<Known | null> {
+  const isMarkedHere = isSameMark(way.mark, doors.names.mark(way.name));
+  const person = isLocalCopy(c) && isMarkedHere ? await doors.entry.signedIn(way.name) : null;
+  return person === null ? null : { person, renewed: null };
+}
+
+/**
+ * The person a sign-in names, and the session renewed on the way; null when it names nobody in a workspace now.
+ *
+ * @remarks
+ * An account in no workspace is nobody here, but a session renewed to learn that is kept.
+ */
+export async function personBy(c: Ctx, by: KeptSignIn, doors: Doors): Promise<Known | null> {
+  const { way } = by;
+  if (way.kind === 'name') return namedBy(c, way, doors);
+  const standing = (await doors.signIn?.standing(way.session, keeping(c, by))) ?? null;
+  return standing?.isIn === true ? { person: standing.person, renewed: standing.renewed } : null;
 }
 
 /** The way with its session renewed, when it is an account's and one was. */
 export function renewedWay(way: SignInWay, renewed: Session | null): SignInWay {
   return renewed !== null && way.kind === 'account' ? { ...way, session: renewed } : way;
-}
-
-/** The cookie's name a Set-Cookie line sets. */
-function nameSet(line: string): string {
-  return line.slice(0, line.indexOf('='));
-}
-
-/** The Set-Cookie lines, the last one for each cookie only, in the order of each one's last. */
-export function lastPerName(lines: readonly string[]): string[] {
-  return lines.filter((line, at) => !lines.slice(at + 1).some((later) => nameSet(later) === nameSet(line)));
 }
 
 /** Those of these sign-ins that keep no workspace once one was entered. */
@@ -218,11 +216,9 @@ export function leavingLines(by: KeptSignIn | null): string[] {
 }
 
 /**
- * The sign-in the request came through (null: the session kept before) and the session the guard renewed on the way
- * in, taken over by the route, so the guard sends no renewal of its own after it.
+ * The sign-in the request came through (null: the lone session) and the session the guard renewed on the way
+ * in.
  */
 export function takenOver(c: Ctx): { readonly by: KeptSignIn | null; readonly renewed: Session | null } {
-  const renewed = c.get('renewed') ?? null;
-  c.set('renewed', null);
-  return { by: c.get('signedInBy') ?? null, renewed };
+  return { by: c.get('signedInBy') ?? null, renewed: c.get('renewed') ?? null };
 }

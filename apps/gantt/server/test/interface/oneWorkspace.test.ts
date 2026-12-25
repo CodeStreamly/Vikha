@@ -5,9 +5,9 @@
  *
  * @remarks
  * Called without a socket, by a browser that keeps its cookies. The copy runs on its own machine and holds Acme
- * (`workspace-1`) only; whoever enters by name is its owner. With sign-in set up, a live session `access-1` kept the
- * way a browser kept it before it kept several is let in as belonging to the copy; Acme's team has Dana, not Nadia. So
- * two people are in Acme once Ola entered, Dana alone before; an app of one workspace keeps no day anybody came in.
+ * (`workspace-1`) only; whoever enters by name is its owner. With sign-in set up, a live lone session `access-1`
+ * (`loneSession.ts`) is let in as belonging to the copy; Acme's team has Dana, not Nadia. So two people are in Acme
+ * once Ola entered, Dana alone before; an app of one workspace keeps no day anybody came in.
  */
 import assert from 'node:assert/strict';
 import { workspaceMember } from '@vikha/domain';
@@ -83,7 +83,7 @@ test('AC4: «Add» is refused where the app serves one workspace, no address is 
   );
 });
 
-/** What the one-workspace app over this copy lists for a browser holding the session kept before of this person. */
+/** What the one-workspace app over this copy lists for a browser holding the lone session of this person. */
 async function listedFor(over: { readonly empty: boolean; readonly email: string }): Promise<Answer> {
   const root = folder();
   const identities = new MemoryIdentities();
@@ -97,7 +97,7 @@ async function listedFor(over: { readonly empty: boolean; readonly email: string
   return browser({ path: '/api/workspaces' });
 }
 
-test('AC1: the session kept before, which entered nothing, is listed the one workspace when its person is in its team', async () => {
+test('AC1: the lone session, which entered nothing, is listed the one workspace when its person is in its team', async () => {
   assert.deepEqual(await listedFor({ empty: false, email: makeEmail() }), [
     200,
     { workspaces: [makeAcmeRow({ email: makeEmail(), person: null, role: 'member', members: 1, current: false })] },

@@ -18,14 +18,16 @@ import { photoOfEntered } from '../application/profiles.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { SignedIn } from '../application/signInPorts.ts';
 import { answeredInNone, isSaidEmpty } from './accountInNone.ts';
-import { firstOpened, openedLines } from './addressedPerson.ts';
+import { firstOpened, listedHere } from './addressedPerson.ts';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
-import { bare, cookie, cookieOf } from './cookies.ts';
+import { bare } from './cookies.ts';
 import { toldOfOwner } from './copyOwner.ts';
 import { keptWithinBound } from './leftSignIns.ts';
+import { carried, deadDropped, LONE_DROPPED } from './loneSession.ts';
+import { passedKept } from './passedOn.ts';
 import { personOrAccount, requestPerson, type Found } from './requestPerson.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
-import { carried, doorsOf, leavingLines, OPEN, renewedLines, signInOf, takenOver, type Doors } from './signIns.ts';
+import { doorsOf, leavingLines, signInOf, takenOver, type Doors } from './signIns.ts';
 import { isLocalCopy } from './hosts.ts';
 import { notMember } from './places.ts';
 import { startAndBack } from './startAndBack.ts';
@@ -34,12 +36,6 @@ import { FORGOTTEN, leftByName, toldOf, waysHere, whoRoutes } from './who.ts';
 
 /** The answer to a request without a session. */
 const SIGN_IN_FIRST = 'Sign in first';
-
-/** The Set-Cookie lines that drop a session kept the way a browser kept it before it kept several. */
-const DROPPED = [
-  cookie('vikha_access', '', { path: '/', seconds: 0 }),
-  cookie('vikha_refresh', '', { path: '/', seconds: 0 }),
-];
 
 /**
  * The routes answered with no session, besides the session's own: the switcher's list, what an invitation opens, and
@@ -96,7 +92,7 @@ async function closedFor(c: Ctx, doors: Doors, served: ServedWorkspaces): Promis
  * The person every closed route needs: 401 without one where sign-in is set up.
  *
  * @remarks
- * A renewed session goes back in the answer's cookies. On a copy without sign-in the person entered by name is found,
+ * On a copy without sign-in the person entered by name is found,
  * and nobody is still let through, but never at a workspace's address: what is served there is that workspace's.
  */
 function sessionGuard(services: Services, served: ServedWorkspaces): MiddlewareHandler<Bound> {
@@ -110,11 +106,7 @@ function sessionGuard(services: Services, served: ServedWorkspaces): MiddlewareH
     c.set('renewed', found.renewed);
     c.set('signedInBy', found.by);
     c.set('asked', found.asked);
-    await next();
-    const renewed = c.get('renewed') ?? null;
-    if (renewed !== null)
-      for (const line of renewedLines(found.by, renewed, cookieOf(c, OPEN))) c.res.headers.append('Set-Cookie', line);
-    return undefined;
+    return next();
   };
 }
 
@@ -135,8 +127,8 @@ export function askingPerson(c: Ctx, services: Services): SignedIn | null {
 }
 
 /**
- * End the sign-in the request came through and answer 204 with its cookies dropped; a session kept before the browser
- * kept several is ended with the cookies it was kept in, and who entered by name forgotten.
+ * End the sign-in the request came through and answer 204 with its cookies dropped; the lone session is ended with
+ * its own two, and who entered by name forgotten.
  *
  * @remarks
  * A session the guard renewed on the way in is the one ended, and its new cookies are not sent: the access token the
@@ -146,7 +138,7 @@ export async function signedOut(c: Ctx, signIn: SignInService): Promise<Response
   const { by, renewed } = takenOver(c);
   if (by === null) {
     await signIn.end(renewed ?? carried(c));
-    return bare(c, { status: 204, cookies: [...DROPPED, FORGOTTEN] });
+    return bare(c, { status: 204, cookies: [...LONE_DROPPED, FORGOTTEN] });
   }
   if (by.way.kind === 'account') await signIn.end(renewed ?? by.way.session);
   return bare(c, { status: 204, cookies: leavingLines(by) });
@@ -187,9 +179,9 @@ async function namesHere(c: Ctx, services: Services): Promise<{ names?: string[]
   return isLocalCopy(c) ? { names: await services.entry.known() } : {};
 }
 
-/** The answer about this person's session, with the cookies that keep it as renewed and list the workspace opened. */
+/** The answer about this person's session, with the cookie that lists the workspace opened. */
 function toldFor(c: Ctx, found: Found, answer: Response): Response {
-  for (const line of openedLines(c, found)) answer.headers.append('Set-Cookie', line);
+  for (const line of listedHere(c, found.renewed)) answer.headers.append('Set-Cookie', line);
   return answer;
 }
 
@@ -210,7 +202,7 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
     const nobody = { error, ...about };
     if (outside !== null) {
       const asking = { outside, offers: { ways, ...names }, nobody };
-      return toldFor(c, outside, await answeredInNone(c, served, asking));
+      return answeredInNone(c, served, asking);
     }
     const person = found === null ? null : await viewerIn(found, served);
     if (found === null || person === null) return json(c, 401, nobody);
@@ -231,6 +223,8 @@ export function signInRoutes(app: Hono<Bound>, services: Services, served: Serve
     return next();
   });
   app.use(keptWithinBound(services.reporter));
+  app.use(passedKept());
+  app.use(deadDropped(services.reporter));
   whoRoutes(app, services, served);
   sessionRoute(app, services, served);
   app.use(sessionGuard(services, served));

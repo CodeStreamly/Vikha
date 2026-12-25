@@ -10,7 +10,7 @@ import { SignInService } from '../../src/application/signIn.ts';
 import type { Exchanged, SignedIn } from '../../src/application/signInPorts.ts';
 import { CountingSecrets } from '../access.ts';
 import { openKeptCopy } from '../copying.ts';
-import { makeAnswer, makeProof, makeSignedIn, makeStrangerEmail, MemoryIdentities } from '../signingIn.ts';
+import { makeAnswer, makeProof, makeSignedIn, makeStrangerEmail, MemoryIdentities, unheard } from '../signingIn.ts';
 
 /** A sign-in server that exchanges the code and then names nobody for the token it gave. */
 class NamelessIdentities extends MemoryIdentities {
@@ -64,7 +64,10 @@ test('a team member signs in, and a session of someone off the team opens nothin
   const member = await (await service()).finish(makeAnswer(), makeProof());
   const stranger = new MemoryIdentities();
   stranger.live.set('access-9', makeSignedIn({ email: makeStrangerEmail() }));
-  assert.deepEqual([member.ok, await (await service(stranger)).who({ access: 'access-9' })], [true, null]);
+  assert.deepEqual(
+    [member.ok, (await (await service(stranger)).standing({ access: 'access-9' }, unheard))?.isIn],
+    [true, false],
+  );
 });
 
 test('an account the provider cannot name after the exchange is refused without a name and its session is ended', async () => {

@@ -23,14 +23,13 @@ import { ownersAccount } from '../domain/ownersAccount.ts';
 import { returnPage, START } from '../domain/returnPage.ts';
 import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { begunLine, NO_BEGUN, type BegunTrial, type TrialBegun } from './begunSignIn.ts';
-import { cookieOf } from './cookies.ts';
 import { isOwnerOfCopy } from './copyOwner.ts';
 import { isLocalCopy } from './hosts.ts';
 import { requestPerson, type Found } from './requestPerson.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import { backHere, sentTo } from './signInAnswers.ts';
-import { doorsOf, OPEN, renewedLines } from './signIns.ts';
+import { doorsOf } from './signIns.ts';
 import { forOwner, setupLine, unchanged } from './signInSetup.ts';
 
 /** The answer where no trial can begin. */
@@ -116,7 +115,5 @@ export async function trialAnswered(c: Ctx, served: ServedWorkspaces, begun: Tri
   const found = await requestPerson(c, doorsOf(c, served.first()), served);
   if (found === null) return sentTo(c, begun.page, [NO_BEGUN]);
   await finished(c, served, { found, begun });
-  const { by, renewed } = found;
-  const kept = renewed === null ? [] : renewedLines(by, renewed, cookieOf(c, OPEN));
-  return sentTo(c, begun.page, [...kept, NO_BEGUN]);
+  return sentTo(c, begun.page, [NO_BEGUN]);
 }

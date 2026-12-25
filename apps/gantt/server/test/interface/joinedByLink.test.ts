@@ -15,7 +15,7 @@ import { openAt, pickAt, said } from '../hostBrowser.ts';
 import { makeSentInvitation } from '../inviting.ts';
 import { makeSession, makeSignedIn } from '../signingIn.ts';
 import { makeEntered } from '../switching.ts';
-import { heldAs, holding, holdingBefore, invited, madeMember, makeOmar, NET, waitingCopy } from '../waiting.ts';
+import { heldAs, holding, holdingLone, invited, madeMember, makeOmar, NET, waitingCopy } from '../waiting.ts';
 
 /** The copy a browser joins on. */
 type Copy = Awaited<ReturnType<typeof waitingCopy>>;
@@ -101,7 +101,7 @@ test('the sign-in the workspace is moved out of stays signed in when its session
   assert.deepEqual([joined, waiting.map(({ workspace }) => workspace.name)], [200, ['Quillbrook']]);
 });
 
-test('the session kept before the browser kept several, renewed as its person joins, is kept', async () => {
+test('a lone session renewed as its person joins is kept', async () => {
   const copy = await omarHasLink();
   const [access, refresh] = ['vikha_access=access-0; Path=/', 'vikha_refresh=refresh-1; Path=/'];
   copy.browser.keep(new URL(NET).hostname, [access, refresh]);
@@ -109,24 +109,24 @@ test('the session kept before the browser kept several, renewed as its person jo
   assert.deepEqual([joined, await servedTo(copy), await openAt(copy.browser, NET)], [200, 'Omar', 'Acme']);
 });
 
-test('the workspace opens for whoever joined by the link in the session a browser kept before it kept several', async () => {
+test('the workspace opens for whoever joined by the link in the lone session', async () => {
   const copy = await omarHasLink();
   holding(copy, NET, [heldAs(copy, makeSignedIn())], 'quill-1');
-  holdingBefore(copy, makeOmar());
+  holdingLone(copy, makeOmar());
   assert.deepEqual(await servedAround(copy), ['Omar', 200, 'Omar', 'Acme']);
 });
 
-test('a sign-in keeps its other workspaces and its session when who joined is in the session kept before several', async () => {
+test('a sign-in keeps its other workspaces and its session when who joined is in the lone session', async () => {
   const copy = await omarHasLink();
   holding(copy, NET, [heldAs(copy, makeNadia(), { entered: [ACME, QUILLBROOK] })]);
-  holdingBefore(copy, makeOmar());
+  holdingLone(copy, makeOmar());
   assert.deepEqual(await joinedThenPicked(copy), [200, 'Omar', 200, 'Nadia', []]);
 });
 
-test('a sign-in left with no workspace is dropped and ended when who joined is in the session kept before several', async () => {
+test('a sign-in left with no workspace is dropped and ended when who joined is in the lone session', async () => {
   const copy = await omarHasLink();
   holding(copy, NET, [heldAs(copy, makeSignedIn())], 'quill-1');
-  holdingBefore(copy, makeOmar());
+  holdingLone(copy, makeOmar());
   const joined = await joinedAt(copy);
   assert.deepEqual(
     [joined, copy.browser.names(new URL(NET).hostname), copy.identities.ended],

@@ -12,7 +12,7 @@ import { SignInService } from '../../src/application/signIn.ts';
 import { CountingSecrets } from '../access.ts';
 import { makeEmail } from '../factories.ts';
 import { openCopy, openKeptCopy, type MemoryCopy } from '../copying.ts';
-import { makeAnswer, makeProof, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
+import { makeAnswer, makeProof, makeSignedIn, MemoryIdentities, unheard } from '../signingIn.ts';
 
 /** Pat's account: nobody in the seed, signed in through Google with a vouched-for email. */
 function makePatAccount(over: Parameters<typeof makeSignedIn>[0] = {}): ReturnType<typeof makeSignedIn> {
@@ -65,11 +65,8 @@ test('a member already signed in becomes the owner of a workspace nobody owns on
   const identities = new MemoryIdentities();
   identities.live.set('access-5', makeSignedIn());
   const service = new SignInService(identities, new CountingSecrets(), memory.door);
-  const known = await service.who({ access: 'access-5' });
-  assert.deepEqual(
-    [known?.person.email, memory.store.kept?.settings.owner],
-    ['dana@acme.example', 'dana@acme.example'],
-  );
+  const known = await service.standing({ access: 'access-5' }, unheard);
+  assert.deepEqual([known?.isIn, memory.store.kept?.settings.owner], [true, 'dana@acme.example']);
 });
 
 test('an account whose email the provider does not vouch for has no role but member', async () => {
@@ -96,7 +93,7 @@ test("a session of someone in another of the copy's workspaces is kept on every 
   const identities = new MemoryIdentities(makePatAccount());
   identities.live.set('access-9', makePatAccount());
   const service = new SignInService(identities, new CountingSecrets(), memory.door);
-  const kept = await service.who({ access: 'access-9' });
+  const kept = await service.standing({ access: 'access-9' }, unheard);
   memory.belonging.theirs.delete(makeEmail('pat'));
-  assert.deepEqual([kept?.person.email, await service.who({ access: 'access-9' })], [makePatAccount().email, null]);
+  assert.deepEqual([kept?.isIn, (await service.standing({ access: 'access-9' }, unheard))?.isIn], [true, false]);
 });

@@ -37,23 +37,21 @@ import type { HeldSignIn, KeptSignIn, SignInWay } from '../application/switcher.
 import type { Entered } from '../application/workspacePorts.ts';
 import type { ProfileChange } from '../domain/profile.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
-import { cookieOf } from './cookies.ts';
+import { loneStanding } from './loneSession.ts';
+import { lastPerName } from './passedOn.ts';
 import { urlField } from './places.ts';
 import { FACE, PROFILE_LIMIT } from './profileBodies.ts';
 import { bodyAnswered } from './refusals.ts';
-import { legacyPerson } from './requestPerson.ts';
+import { isOfDeadLone, lonePerson } from './requestPerson.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import {
+  askedOfEach,
   chosenSignIn,
   doorsOf,
   enteringLines,
-  hasLegacy,
   keptSignIns,
-  lastPerName,
-  OPEN,
   openLine,
   personBy,
-  renewedLines,
   renewedWay,
   takenOver,
   type Doors,
@@ -79,16 +77,10 @@ const ADD = z
   })
   .strict();
 
-/** A browser's sign-in checked now: as kept (null: the session kept before), and as the switcher meets it. */
+/** A browser's sign-in checked now: as kept (null: the lone session), and as the switcher meets it. */
 interface Checked {
   readonly kept: KeptSignIn | null;
   readonly held: HeldSignIn;
-}
-
-/** The browser's sign-ins, each checked now, and the Set-Cookie lines of the sessions renewed while they were. */
-interface Holding {
-  readonly checked: readonly Checked[];
-  readonly lines: readonly string[];
 }
 
 /** Whose the switcher shows a sign-in to be: the account's email, or the name entered, which has no address (#377). */
@@ -96,27 +88,21 @@ function whoseOf(way: SignInWay): Pick<HeldSignIn, 'email' | 'name'> {
   return way.kind === 'name' ? { email: null, name: way.name } : { email: way.email, name: null };
 }
 
-/** A kept sign-in checked now: who it names, as kept with its session renewed, and the lines that keep that. */
-async function checked(c: Ctx, doors: Doors, signIn: KeptSignIn): Promise<Holding> {
-  const known = await personBy(c, signIn.way, doors);
+/** A kept sign-in checked now: who it names, and it as kept with its session renewed. */
+async function checked(c: Ctx, doors: Doors, signIn: KeptSignIn): Promise<Checked> {
+  const known = await personBy(c, signIn, doors);
   const renewed = known?.renewed ?? null;
   const held = { person: known?.person ?? null, ...whoseOf(signIn.way), entered: signIn.entered };
-  const lines = renewed === null ? [] : renewedLines(signIn, renewed, cookieOf(c, OPEN));
-  return { checked: [{ kept: { ...signIn, way: renewedWay(signIn.way, renewed) }, held }], lines };
+  return { kept: { ...signIn, way: renewedWay(signIn.way, renewed) }, held };
 }
 
-/** Every sign-in the browser keeps, checked now, the session it kept before last. */
-async function holding(c: Ctx, doors: Doors): Promise<Holding> {
-  const each = await Promise.all(keptSignIns(c).map((signIn) => checked(c, doors, signIn)));
-  const before = hasLegacy(c) ? await legacyPerson(c, doors, null) : null;
-  const kept: Holding[] = [];
-  if (before !== null) {
-    const lines = before.renewed === null ? [] : renewedLines(null, before.renewed);
-    const held = { person: before.person, email: before.person.email, name: null, entered: [] };
-    kept.push({ checked: [{ kept: null, held }], lines });
-  }
-  const all = [...each, ...kept];
-  return { checked: all.flatMap((one) => one.checked), lines: all.flatMap((one) => one.lines) };
+/** Every sign-in the browser keeps, checked now, the lone session last. */
+async function holding(c: Ctx, doors: Doors): Promise<readonly Checked[]> {
+  const each = await askedOfEach(c, (signIn) => checked(c, doors, signIn));
+  const lone = await lonePerson(c, null);
+  if (lone === null) return each;
+  const { person } = lone;
+  return [...each, { kept: null, held: { person, email: person.email, name: null, entered: [] } }];
 }
 
 /** An answer with these cookies set, the last line for each cookie only. */
@@ -126,7 +112,7 @@ export function withCookies(answer: Response, lines: readonly string[]): Respons
 }
 
 /**
- * The lines that open this workspace through this sign-in (null: the session kept before, which keeps no list).
+ * The lines that open this workspace through this sign-in (null: the lone session, which keeps no list).
  *
  * @remarks
  * No other sign-in holds it: a switch goes through the sign-in that entered it, and a new workspace is no one's yet.
@@ -135,10 +121,14 @@ function openedLines(by: KeptSignIn | null, workspace: Entered): string[] {
   return by === null ? [openLine(workspace.id)] : enteringLines([], by, workspace);
 }
 
-/** `PUT /api/session`: the workspace opened through the sign-in that belongs to it, or 403 with nothing set. */
+/**
+ * `PUT /api/session`: the workspace opened through the sign-in that belongs to it, or 403 with nothing set; 401 past a
+ * dead lone session.
+ */
 async function switched(c: Ctx, at: { doors: Doors; served: ServedWorkspaces }, text: string): Promise<Response> {
   const { workspace: id } = SWITCH.parse(JSON.parse(text));
-  const { checked, lines } = await holding(c, at.doors);
+  if (await isOfDeadLone(c)) return json(c, 401, { error: 'Sign in first' });
+  const checked = await holding(c, at.doors);
   const found = await at.served.switcher.enteredBy(
     checked.map((one) => one.held),
     id,
@@ -148,23 +138,13 @@ async function switched(c: Ctx, at: { doors: Doors; served: ServedWorkspaces }, 
   const workspace = { id, name: found.workspace.name };
   await cameInto(at.served, workspace, email);
   const answer = json(c, 200, { workspace, ...urlField(c, found.workspace.address) });
-  return withCookies(answer, [...lines, ...openedLines(checked[place]?.kept ?? null, workspace)]);
+  return withCookies(answer, openedLines(checked[place]?.kept ?? null, workspace));
 }
 
-/**
- * The sign-in the request came through with the session the guard renewed, and the lines that keep that session when
- * it was kept before the browser kept several; the guard sends no renewal of its own after.
- */
-export function cameThrough(c: Ctx): { readonly by: KeptSignIn | null; readonly lines: string[] } {
-  const { by: came, renewed } = takenOver(c);
-  if (came === null) return { by: null, lines: renewed === null ? [] : renewedLines(null, renewed) };
-  return { by: { ...came, way: renewedWay(came.way, renewed) }, lines: [] };
-}
-
-/** The lines that open a workspace the person just made, through the sign-in the request came through. */
-function openedThrough(c: Ctx, workspace: Entered): string[] {
-  const { by, lines } = cameThrough(c);
-  return [...lines, ...openedLines(by, workspace)];
+/** The sign-in the request came through, with the session the guard renewed; null: the lone session. */
+export function cameThrough(c: Ctx): KeptSignIn | null {
+  const { by, renewed } = takenOver(c);
+  return by === null ? null : { ...by, way: renewedWay(by.way, renewed) };
 }
 
 /** `GET /api/workspaces/address`: whether a new workspace may have the address, never why not. */
@@ -193,31 +173,33 @@ async function seenAs({ profiles, reporter }: Services, email: string, face: Pro
 /**
  * `POST /api/workspaces`: a workspace made for the person as asked, opened through the sign-in they came through; 409
  * naming the field when its address is not available.
+ *
+ * @remarks
+ * A lone session beside is asked about first, as the list does, since it decides whether the answer says where the
+ * workspace opens; a server that fails to answer then leaves nothing made.
  */
 async function added(c: Ctx, served: ServedWorkspaces, text: string): Promise<Response> {
   const person = c.get('signedIn');
   if (person === undefined) return json(c, 401, { error: 'Enter first' });
   const { person: face, ...asked } = ADD.parse(JSON.parse(text));
+  await loneStanding(c);
   const workspace = await served.switcher.add(person, asked);
   if (face !== null) await seenAs(await served.forPerson(person.email, workspace.id), person.email, face);
   await cameInto(served, workspace, person.email);
-  const opened = openedThrough(c, { id: workspace.id, name: workspace.name });
+  const opened = openedLines(cameThrough(c), { id: workspace.id, name: workspace.name });
   return withCookies(json(c, 201, { workspace, ...urlField(c, workspace.address) }), opened);
 }
 
 /** The switcher's list, a switch, whether an address is free and an add. */
 export function switcherRoutes(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
   app.get('/api/workspaces', async (c) => {
-    const { checked, lines } = await holding(c, doorsOf(c, services));
+    const checked = await holding(c, doorsOf(c, services));
     const open = chosenSignIn(c, keptSignIns(c))?.asked ?? null;
     const rows = await served.switcher.rows(
       checked.map((one) => one.held),
       open,
     );
-    return withCookies(
-      json(c, 200, { workspaces: rows.map((row) => ({ ...row, ...urlField(c, row.address) })) }),
-      lines,
-    );
+    return json(c, 200, { workspaces: rows.map((row) => ({ ...row, ...urlField(c, row.address) })) });
   });
   app.get('/api/workspaces/address', (c) => addressAsked(c, served));
   app.put('/api/session', (c) =>
