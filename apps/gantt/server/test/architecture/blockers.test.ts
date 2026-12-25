@@ -31,9 +31,12 @@ test('AC2: the task window lists the very blockers the plan names, and the demo 
   const script = `const NS = {}; ${indexSource()} const plan = JSON.parse(given);
     JSON.stringify(plan.items.map((i) => [i.key, NS.GanttIndex.of(plan).blockersOf(i.key).map((b) => b.key)]))`;
   const listed: unknown = JSON.parse(String(runInNewContext(script, { given: JSON.stringify(plan) })));
+  const held = new Set(plan.items.map(({ key }) => key));
+  const outside = plan.items.flatMap(({ blockedBy = [] }) => blockedBy.filter((blocker) => !held.has(blocker)));
   assert.deepEqual(
-    plan.items.map(({ key, blockedBy = [] }) => [key, blockedBy]),
+    plan.items.map(({ key, blockedBy = [] }) => [key, blockedBy.filter((blocker) => held.has(blocker))]),
     listed,
   );
+  assert.deepEqual(outside, ['LEGAL-14']);
   assert.deepEqual(plan.items.find(({ key }) => key === 'DEMO-106')?.blockedBy, ['DEMO-101']);
 });

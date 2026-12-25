@@ -202,7 +202,7 @@ test.prop([makeDrawnPlans(), makeDrawnSettings()], { numRuns: 1500 })(
 test('AC3: on the demo’s plan the server finds as many problems as the page, and the same ones', () => {
   const plan = buildStudioPlan();
   assert.deepEqual(ourProblems(plan, {}), expectedProblems(plan, {}));
-  assert.deepEqual([ourProblems(plan, {}).length, designedProblems(plan, {}).length], [23, 30]);
+  assert.deepEqual([ourProblems(plan, {}).length, designedProblems(plan, {}).length], [24, 31]);
 });
 
 test('AC3: on the fixtures’ plan the server finds as many problems as the page, and the same ones', () => {

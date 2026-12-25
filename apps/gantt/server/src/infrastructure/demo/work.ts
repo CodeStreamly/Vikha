@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The demo studio's work as its tracker shows it on a day: every project that starts within six months of it, each
- * task done, under way or to do by that day, each milestone blocking the next, and the hours logged on the working days
- * before it.
+ * task done, under way or to do by that day, what blocks what, and the hours logged on the working days before it.
  *
  * @remarks
+ * A milestone blocks the next one, a task the ones that start after it ends; one task under way stands blocked by a
+ * task the plan does not hold, so both kinds of blocker show in a fresh copy. It moves on as the days do, so its hours
+ * are logged as any other's: a day already read never changes.
  * The week before someone's time off they hand their work over on the project under way, a week and a half of work
  * in one week, so the load shows the rush before a holiday. Hours are spread evenly over a task's working days,
  * skipping the person's time off.
@@ -20,6 +22,12 @@ import { studioFile } from './sources.ts';
 
 /** How many weeks of work the week before a holiday holds: half a week more than the person's norm. */
 const RUSH = 1.5;
+
+/** The task that holds another up from outside: of another of the tracker's projects, so only its key is known. */
+const OUTSIDE = 'LEGAL-14';
+
+/** How many days after its first day a task that waits for one outside is blocked. */
+const BLOCKED_AFTER = 2;
 
 /** Seconds in an hour. */
 const HOUR = 3600;
@@ -38,6 +46,24 @@ const CATEGORY: Readonly<Record<TaskStatus, StatusCat>> = {
 function statusOn(task: Pick<DemoTask, 'start' | 'due'>, today: string): TaskStatus {
   if (task.due < today) return 'Done';
   return task.start <= today ? 'In Progress' : 'To Do';
+}
+
+/** The day a task that waits for one outside is blocked since. */
+function blockedSince(task: DemoTask): string {
+  return addDays(task.start, BLOCKED_AFTER);
+}
+
+/** The task that waits on the day for one outside: of those open and begun long enough ago, the last of the last project. */
+function waitingOn(projects: readonly DemoProject[], today: string): DemoTask | undefined {
+  return projects
+    .flatMap((project) => project.milestones.flatMap(({ tasks }) => tasks))
+    .findLast((task) => !task.isInvoice && blockedSince(task) <= today && today <= task.due);
+}
+
+/** The keys of a milestone's tasks that wait for this one: each for the last before it that ends before it starts. */
+function heldBy(task: DemoTask, tasks: readonly DemoTask[]): string[] {
+  const awaited = (one: DemoTask): DemoTask | undefined => tasks.findLast((other) => other.due < one.start);
+  return tasks.filter((one) => awaited(one) === task).map(({ key }) => key);
 }
 
 /**
@@ -93,32 +119,39 @@ function itemOf(
   return { ...base, cat: CATEGORY[days.status], spent: null, ...more, labels: [] };
 }
 
-/** A task of the project as the tracker answers it on the day. */
-function taskOn(
-  task: DemoTask,
-  parent: string | null,
-  on: { readonly today: string; readonly aways: readonly DemoAway[] },
-): SourcedTask {
+/** The day the work is read on, who is away, and the task that waits for one outside. */
+interface OnDay {
+  readonly today: string;
+  readonly aways: readonly DemoAway[];
+  readonly waiting: DemoTask | undefined;
+}
+
+/** A task of the project as the tracker answers it on the day, under its epic and with the tasks it holds up. */
+function taskOn(task: DemoTask, at: Pick<GanttItem, 'parent' | 'blocks'>, on: OnDay): SourcedTask {
+  const isWaiting = task === on.waiting;
   const time = logged(task, on.aways, on.today);
-  const shape = { key: task.key, type: 'task' as const, title: task.title, parent, assignee: task.assignee };
-  const item = itemOf({ ...shape, estimate: task.estimate }, { ...task, status: statusOn(task, on.today) });
+  const shape = { key: task.key, type: 'task' as const, title: task.title, parent: at.parent, assignee: task.assignee };
+  const status = isWaiting ? 'Blocked' : statusOn(task, on.today);
+  const item = { ...itemOf({ ...shape, estimate: task.estimate }, { ...task, status }), blocks: at.blocks };
   const spent = Math.round(time.reduce((sum, one) => sum + one.seconds, 0) / 360) / 10;
   const marks = task.isInvoice ? { invoice: true, labels: ['invoice'] } : {};
+  const held = isWaiting ? { blockedBy: [OUTSIDE], blockedSince: blockedSince(task) } : {};
   const people = [{ id: task.assignee, name: task.assignee }];
-  return { item: { ...item, spent, ...marks }, project: null, people, logged: time };
+  return { item: { ...item, spent, ...marks, ...held }, project: null, people, logged: time };
 }
 
 /** A project's epics and tasks as the tracker answers them on the day, its hand-overs under no epic. */
-function projectOn(project: DemoProject, more: readonly DemoTask[], on: Parameters<typeof taskOn>[2]): SourcedTask[] {
+function projectOn(project: DemoProject, more: readonly DemoTask[], on: OnDay): SourcedTask[] {
   const seat = studioFile().seat;
   const epics = project.milestones.flatMap((milestone, at) => {
     const shape = { key: milestone.key, type: 'epic' as const, title: milestone.title, parent: null, assignee: seat };
     const item = itemOf({ ...shape, estimate: null }, { ...milestone, status: statusOn(milestone, on.today) });
     const blocks = project.milestones.slice(at + 1, at + 2).map(({ key }) => key);
     const epic = { item: { ...item, blocks }, project: project.name, people: [], logged: [] };
-    return [epic, ...milestone.tasks.map((task) => taskOn(task, milestone.key, on))];
+    const { key: parent, tasks } = milestone;
+    return [epic, ...tasks.map((task) => taskOn(task, { parent, blocks: heldBy(task, tasks) }, on))];
   });
-  const handed = more.map((task) => ({ ...taskOn(task, null, on), project: project.name }));
+  const handed = more.map((task) => ({ ...taskOn(task, { parent: null, blocks: [] }, on), project: project.name }));
   return [...epics, ...handed];
 }
 
@@ -128,7 +161,8 @@ export function workOn(today: string): SourcedTask[] {
   const projects = projectsUntil(until);
   const aways = timeOffUntil(until);
   const handed = handOvers(projects, aways);
-  return projects.flatMap((project) => projectOn(project, handed.get(project.number) ?? [], { today, aways }));
+  const on = { today, aways, waiting: waitingOn(projects, today) };
+  return projects.flatMap((project) => projectOn(project, handed.get(project.number) ?? [], on));
 }
 
 /** The projects shown on the day, ranked: the latest started first, ten points down by two, none below one. */

@@ -33,7 +33,7 @@ test('a done task as the tracker answers it: made a week before it starts, close
         status: 'Done',
         cat: 'done',
         spent: 24,
-        blocks: [],
+        blocks: ['DEMO-104'],
         created: '2026-01-05',
         closed: '2026-01-22',
         history: [],
@@ -56,6 +56,39 @@ test("each milestone blocks its project's next one, and the last none", () => {
       ['DEMO-118', []],
     ],
   );
+});
+
+test('a task waits for the last one before it in its milestone that ends before it starts', () => {
+  const holding = workOn(TODAY)
+    .map(({ item }) => item)
+    .filter((item) => item.type === 'task' && /^DEMO-1\d\d$/u.test(item.key) && item.blocks.length > 0);
+  assert.deepEqual(
+    holding.map((item) => [item.key, item.due, item.blocks]),
+    [
+      ['DEMO-102', '2026-01-22', ['DEMO-104']],
+      ['DEMO-103', '2026-01-29', ['DEMO-105']],
+      ['DEMO-109', '2026-03-09', ['DEMO-110']],
+      ['DEMO-112', '2026-04-03', ['DEMO-114', 'DEMO-115']],
+      ['DEMO-114', '2026-04-24', ['DEMO-116']],
+      ['DEMO-115', '2026-05-01', ['DEMO-117']],
+      ['DEMO-119', '2026-05-21', ['DEMO-121']],
+    ],
+  );
+});
+
+test('the open task begun last is blocked from its third day to its last by one outside the plan', () => {
+  const blocked = (day: string): unknown[] =>
+    workOn(day)
+      .filter(({ item }) => item.status === 'Blocked')
+      .map(({ item }) => [item.key, item.cat, item.blockedSince, item.blockedBy]);
+  assert.deepEqual(['2026-01-13', '2026-01-14', '2026-02-03', '2026-02-04', '2026-12-08', TODAY].map(blocked), [
+    [],
+    [['DEMO-102', 'progress', '2026-01-14', ['LEGAL-14']]],
+    [['DEMO-104', 'progress', '2026-01-28', ['LEGAL-14']]],
+    [],
+    [['DEMO-610', 'progress', '2026-12-02', ['LEGAL-14']]],
+    [['DEMO-702', 'progress', '2026-12-09', ['LEGAL-14']]],
+  ]);
 });
 
 test('a task is to do the day before its first day and under way on it', () => {

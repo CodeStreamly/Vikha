@@ -4,9 +4,9 @@
  * The demo's invented tracker: the studio's one timeline from 1 January 2026, laid out for the day it is read on.
  *
  * @remarks
- * It reaches six months ahead, its tasks done, under way or to do by that day, hours logged only before it, and the
- * rush before each holiday. The days are fixed (Friday 2026-12-18, and a year on); the names are Faker's, so the tests assert the
- * rules, never a name.
+ * It reaches six months ahead, its tasks done, under way, blocked or to do by that day, hours logged only before it, and
+ * the rush before each holiday. The days are fixed (Friday 2026-12-18, and a year on); the names are Faker's, so the
+ * tests assert the rules, never a name.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -44,7 +44,7 @@ test('the work reaches six months ahead: a project starts in the last two months
   assert.deepEqual([last > addMonths(TODAY, 4), last <= addMonths(TODAY, 6), starts[0]], [true, true, '2026-01-12']);
 });
 
-test('no hour is logged on or after today, and every task is done, under way or to do by its days', () => {
+test('no hour is logged on or after today, and every task but the one blocked is done, under way or to do by its days', () => {
   const work = workOn(TODAY);
   const late = work.flatMap((task) => task.logged.filter((time) => (time.date ?? '') >= TODAY));
   const wrong = work.filter(({ item }) => {
@@ -53,7 +53,7 @@ test('no hour is logged on or after today, and every task is done, under way or 
     if (due < TODAY) return item.status !== 'Done' || item.closed !== due;
     return item.status !== (start <= TODAY ? 'In Progress' : 'To Do') || item.closed !== null;
   });
-  assert.deepEqual([late, wrong.map(({ item }) => item.key)], [[], []]);
+  assert.deepEqual([late, wrong.map(({ item }) => [item.key, item.status])], [[], [['DEMO-702', 'Blocked']]]);
 });
 
 test('a later day keeps the earlier timeline: the same tasks on the same days, the same hours before the earlier day', () => {
