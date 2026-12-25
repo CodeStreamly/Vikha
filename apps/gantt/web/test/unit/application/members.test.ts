@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import type { WorkspaceMember as ServerMember } from '@vikha/domain';
 import { MembersKeeper, openMembers } from '../../../src/application/members.ts';
 import type { MembersStore } from '../../../src/application/ports.ts';
-import { reporter } from '../../fixtures.ts';
+import { makeEmail, reporter } from '../../fixtures.ts';
 
 /** A server member: Dana on the team as `dev-1`, a member, unless told otherwise. */
 function makeServerMember(over: Partial<ServerMember> = {}): ServerMember {
@@ -75,6 +75,21 @@ void test('a comment, when given, is the why; a person the server did not list i
     { message: 'dev-9 is not in the workspace’s list' },
   );
   assert.deepEqual(store.saved, [[makeServerMember({ state: 'left' }), 'moved on']]);
+});
+
+void test('a change of one invited since the last read is kept: the server lists them already', async () => {
+  const listed = [makeServerMember()];
+  const store = fakeMembers(listed);
+  const keeper = new MembersKeeper(store);
+  await keeper.read();
+  const invited = makeServerMember({ email: makeEmail('omar'), person: null, state: 'invited' });
+  listed.push(invited);
+  const row = { person: null, email: makeEmail('omar'), role: 'finance', state: 'invited' } as const;
+  const saved = await keeper.save(row, { action: 'member.edit', comment: '', summary: 'Omar: role — Finance' });
+  assert.deepEqual(
+    [store.saved, saved],
+    [[[{ ...invited, role: 'finance' }, 'Omar: role — Finance']], { ...row, access: {} }],
+  );
 });
 
 void test('a list the server cannot give is reported, and no «Team and access» is offered', async () => {

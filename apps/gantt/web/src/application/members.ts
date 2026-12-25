@@ -58,11 +58,9 @@ function seenBy(looking: Looking | null, kept: readonly ServerMember[]): readonl
     .map((one) => (one === own ? { ...own, person: member } : one));
 }
 
-/** The server's record of the member a change is of: by their place on the team, or by their email while they have none. */
-function keptOf(kept: readonly ServerMember[], { person, email }: WorkspaceMember): ServerMember {
-  const before = kept.find((one) => (person === null ? one.email === email?.toLowerCase() : one.person === person));
-  if (before === undefined) throw new Error(`${person ?? email ?? 'A member'} is not in the workspace’s list`);
-  return before;
+/** The record of the member a change is of: by their place on the team, or by their email while they have none. */
+function recordIn(listed: readonly ServerMember[], { person, email }: WorkspaceMember): ServerMember | undefined {
+  return listed.find((one) => (person === null ? one.email === email?.toLowerCase() : one.person === person));
 }
 
 /** The workspace's members, read and changed, the last list the server gave remembered. */
@@ -99,12 +97,21 @@ export class MembersKeeper {
    * it in that row's place, and would add a second one for another. Rejects when the server no longer lists them.
    */
   async save(member: WorkspaceMember, change: MemberChange): Promise<WorkspaceMember> {
-    const before = keptOf(this.#kept, member);
+    const before = recordIn(this.#kept, member) ?? (await this.#recordNow(member));
     const sent: ServerMember = { ...before, role: member.role, access: member.access ?? {}, state: member.state };
     this.#kept = await this.#store.save(sent, change.comment === '' ? change.summary : change.comment);
     const after = this.#kept.find((one) => one.email === sent.email);
     if (after === undefined) throw new Error(`The server no longer lists ${member.person ?? sent.email}`);
     return shown({ ...after, person: member.person });
+  }
+
+  /** The server's record now of one the last list has not: GanttApp lists a person it just invited, the keeper does not. */
+  async #recordNow(member: WorkspaceMember): Promise<ServerMember> {
+    const now = recordIn(await this.#store.list(), member);
+    if (now === undefined) {
+      throw new Error(`${member.person ?? member.email ?? 'A member'} is not in the workspace’s list`);
+    }
+    return now;
   }
 }
 
