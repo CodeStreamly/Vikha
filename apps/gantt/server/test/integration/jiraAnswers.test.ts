@@ -53,6 +53,15 @@ test('the index goes on after a page that says it is not the last, and ends on t
   assert.deepEqual(Object.fromEntries(stamps), { 'AC-1': 'a', 'AC-2': 'b' });
 });
 
+test('an index that names a task by no key of a Jira task is refused whole', async () => {
+  const issues = ['AC-1', '../AC-2'].map((key) => ({ key, fields: {} }));
+  const api = new JiraApi(
+    fakeAccount(() => answer({ issues })),
+    ['AC'],
+  );
+  await assert.rejects(api.index({ projects: [{ id: '1', key: 'AC', name: 'Acme' }], telling: [] }), /"key"/u);
+});
+
 test('an item without fields or history is kept with empty ones and no worklogs', async () => {
   const asked: string[] = [];
   const item = await new JiraApi(

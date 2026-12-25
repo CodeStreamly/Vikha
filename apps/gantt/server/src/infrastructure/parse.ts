@@ -112,9 +112,19 @@ const WORKLOG: z.ZodType<RawWorklog> = z.object({
   timeSpentSeconds: COUNT,
 });
 
+/**
+ * The key of a Jira task: its project's key, of capital letters, digits and underscores after a first letter, and its
+ * number.
+ *
+ * @remarks
+ * Those are the keys Jira supports (Atlassian's «Changing the project key format», read 2026-12-25). A kept task's file
+ * is named by its key, so nothing else is taken for one.
+ */
+const TASK_KEY = z.string().regex(/^[A-Z][A-Z0-9_]*-\d+$/u);
+
 /** A Jira item with its history and worklogs. */
 export const ITEM: z.ZodType<RawItem> = z.object({
-  key: z.string(),
+  key: TASK_KEY,
   fields: FIELDS.optional(),
   changelog: z.object({ histories: z.array(HISTORY).optional(), total: COUNT }).optional(),
   worklogs: z.array(WORKLOG).optional(),
@@ -123,7 +133,7 @@ export const ITEM: z.ZodType<RawItem> = z.object({
 /** A page of Jira's search: keys and their «updated» stamps. */
 export const SEARCH_PAGE = z.object({
   issues: z
-    .array(z.object({ key: z.string(), fields: z.object({ updated: z.string().optional() }).catchall(z.unknown()) }))
+    .array(z.object({ key: TASK_KEY, fields: z.object({ updated: z.string().optional() }).catchall(z.unknown()) }))
     .optional(),
   nextPageToken: z.string().nullable().optional(),
   isLast: LAST,
