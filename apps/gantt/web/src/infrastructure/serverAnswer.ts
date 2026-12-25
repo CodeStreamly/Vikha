@@ -89,32 +89,40 @@ function refusal(reason: string, body: unknown): Error {
   return named === 'not-connected' ? new NotConnectedError(reason) : new ConflictError(reason);
 }
 
-/** A failure's error: with the server's request code when the body names one as text, else a plain Error. */
+/** A failure's error: with the server's request code when the body names one as text, else with why the body was unreadable. */
 function failure(reason: string, body: unknown): Error {
-  const code = fieldOf(body, 'code');
-  return typeof code === 'string' ? new ServerFailureError(reason, code) : new Error(reason);
+  const code = textOf(body, 'code');
+  if (code !== null) return new ServerFailureError(reason, code);
+  return new Error(reason, { cause: fieldOf(body, 'unreadable') });
+}
+
+/** The answer's body, or why it could not be read, which holds none of an answer's fields. */
+export function bodyOf(reply: Reply): Promise<unknown> {
+  return reply.json().catch((unreadable: unknown) => ({ unreadable }));
 }
 
 /**
- * The answer, when the request succeeded and `complete` accepts it; otherwise rejects with the reason.
+ * Why a reply with this status and body is no answer: the server's reason, or the status when it gave none.
  *
  * @remarks
- * A 409 rejects with a {@link NotConnectedError} when no task source is connected, else with a
- * {@link ConflictError}: the record changed since the page read it; a 401 or a 403 with a {@link NoAccessError}. A failure whose body names its request code
- * rejects with a {@link ServerFailureError} holding it.
+ * A 409 is a {@link NotConnectedError} when no task source is connected, else a {@link ConflictError}: the record changed
+ * since the page read it; a 401 or a 403 is a {@link NoAccessError}. A failure whose body names its request code is a
+ * {@link ServerFailureError} holding it.
  */
+export function failureOf(status: number, body: unknown): Error {
+  const reason = textOf(body, 'error') ?? `HTTP ${String(status)}`;
+  if (status === CONFLICT) return refusal(reason, body);
+  return NO_ACCESS.has(status) ? new NoAccessError(reason) : failure(reason, body);
+}
+
+/** The answer, when the request succeeded and `complete` accepts it; otherwise rejects as {@link failureOf} says. */
 export async function answered<A extends { error?: string }>(
   reply: Reply,
   complete: (answer: Partial<A>) => answer is A,
 ): Promise<A> {
-  const body: unknown = await reply.json().catch((unreadable: unknown) => ({ unreadable }));
+  const body = await bodyOf(reply);
   const answer: Partial<A> = isObject<A>(body) ? body : {};
-  const reason = answer.error ?? `HTTP ${String(reply.status)}`;
-  if (reply.status === CONFLICT) throw refusal(reason, body);
-  if (NO_ACCESS.has(reply.status)) throw new NoAccessError(reason);
-  if (!reply.ok || !complete(answer)) {
-    throw failure(reason, body);
-  }
+  if (!reply.ok || !complete(answer)) throw failureOf(reply.status, body);
   return answer;
 }
 

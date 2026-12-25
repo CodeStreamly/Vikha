@@ -77,8 +77,8 @@ test('a trial replaced since is not taken into use, and the client in use stays 
   const own: OwnSignIn = await openOver(clients);
   const { attempt } = await clients.trials.keep(makeToTry(), 'Dana');
   const next = await clients.trials.keep(makeToTry({ id: 'client-3' }), 'Dana');
-  const isLateTaken = await own.keep(attempt, makePassing());
+  const late = await own.keep(attempt, makePassing());
   const held = [clientNow(own), own.inUse()?.id];
-  const isTaken = await own.keep(next.attempt, makePassing());
-  assert.deepEqual([isLateTaken, held, isTaken, own.inUse()?.id], [false, ['client-1', 'client-1'], true, 'client-3']);
+  const taken = await own.keep(next.attempt, makePassing());
+  assert.deepEqual([late, held, taken?.id, own.inUse()?.id], [null, ['client-1', 'client-1'], 'client-3', 'client-3']);
 });

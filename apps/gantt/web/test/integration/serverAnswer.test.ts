@@ -77,10 +77,13 @@ void test('AC7: a failure with no code, or a code that is not text, carries none
   );
 });
 
-void test('a body that is not JSON, or not an object, names the HTTP status', async () => {
-  await assert.rejects(answered(makeReply(502, new SyntaxError('Unexpected token <')), complete), {
-    message: 'HTTP 502',
-  });
+void test('a request that failed is no answer, whatever its body holds', async () => {
+  await assert.rejects(answered(makeReply(500, { count: 3 }), complete), { message: 'HTTP 500' });
+});
+
+void test('a body that is not JSON names the HTTP status and why it could not be read, one that is no object the status', async () => {
+  const unreadable = new SyntaxError('Unexpected token <');
+  await assert.rejects(answered(makeReply(502, unreadable), complete), { message: 'HTTP 502', cause: unreadable });
   await assert.rejects(answered(makeReply(200, 'ok'), complete), { message: 'HTTP 200' });
 });
 

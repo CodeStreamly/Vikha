@@ -13,7 +13,7 @@ import type { ClientInUse } from '../src/application/signInTrialPorts.ts';
 import { openChangingCopy } from './changingSignIn.ts';
 import { makeEmail } from './factories.ts';
 import { enterAt, HOME, HostBrowser, type AnswerAt } from './hostBrowser.ts';
-import { makePassing } from './signInClients.ts';
+import { AT, makePassing } from './signInClients.ts';
 
 /** The page of Settings a trial is begun from and ends on. */
 export const PAGE = '/#/settings?tab=sign-in';
@@ -38,10 +38,18 @@ export async function openOlas(client: ClientInUse | null = null): Promise<Olas>
   return { ...copy, browser };
 }
 
+/** The address a trial is begun at from this page, which shows this client, set when every one is. */
+export function trialOf(client = 'client-2', page = PAGE): string {
+  return `/auth/trial?${new URLSearchParams({ page, client, set: AT }).toString()}`;
+}
+
 /** The trial begun in this browser from Settings: the answer, and its query at the provider. */
-export async function begun(browser: HostBrowser, page = PAGE): Promise<{ answer: AnswerAt; query: URLSearchParams }> {
-  const answer = await browser.ask(`${HOME}/auth/trial?page=${encodeURIComponent(page)}`);
-  return { answer, query: new URL(answer.to ?? HOME).searchParams };
+export async function begun(
+  browser: HostBrowser,
+  trial = trialOf(),
+): Promise<{ answer: AnswerAt; query: URLSearchParams }> {
+  const answer = await browser.ask(`${HOME}${trial}`);
+  return { answer, query: new URL(answer.to ?? HOME, HOME).searchParams };
 }
 
 /** What the cookie set last keeps, as text. */

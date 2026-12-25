@@ -14,7 +14,7 @@ import { openTeam } from './presentation/members.ts';
 import { ChangesFollower } from './application/changes.ts';
 import { rereading, type PageState } from './application/rereading.ts';
 import { httpChanges } from './infrastructure/httpChanges.ts';
-import { presenceIn, pulseIn, windowsIn } from './presentation/watching.ts';
+import { watchedIn } from './presentation/watching.ts';
 import { openClients } from './presentation/connections.ts';
 import { open, refresh } from './application/loadPlan.ts';
 import { savingProps } from './presentation/savingProps.ts';
@@ -30,6 +30,8 @@ import { OwnNotes } from './application/notes.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
 import { httpTeamCalendar } from './infrastructure/httpTeamCalendar.ts';
 import { httpWorkspaceView } from './infrastructure/httpWorkspaceView.ts';
+import { httpCopySignIn } from './infrastructure/httpCopySignIn.ts';
+import { openGoogleSignIn } from './presentation/googleSignIn.ts';
 import { WorkspaceSetupKeeper } from './application/workspaceSetup.ts';
 import { withAddress } from './presentation/workspaceMove.ts';
 import { openSetup } from './presentation/workspaceSetup.ts';
@@ -154,7 +156,7 @@ function signedInHere(session: PageSession, entered: Entered): SignedInHere | nu
 }
 
 /** What only the page opened for a person has, and shows even over an open window; the rest is the page's own. */
-type OpenedParts = Pick<Parameters<typeof rereading>[0], 'team' | 'workspaces' | 'draw'> & {
+type OpenedParts = Pick<Parameters<typeof rereading>[0], 'team' | 'copySignIn' | 'workspaces' | 'draw'> & {
   readonly readOver: () => Promise<void>;
 };
 
@@ -162,9 +164,7 @@ type OpenedParts = Pick<Parameters<typeof rereading>[0], 'team' | 'workspaces' |
 function follow({ readOver, ...opened }: OpenedParts, started: PageState): void {
   new ChangesFollower({
     stream: httpChanges(window.EventSource),
-    presence: presenceIn(window),
-    pulse: pulseIn(window),
-    windows: windowsIn(window),
+    ...watchedIn(window),
     read: rereading({ plan: source, settings: keeper, setup: setups, problems, ...opened }, started),
     readOver,
     reload: reloadHere,
@@ -179,12 +179,14 @@ function openPlan(session: PageSession, entered: Entered): void {
   const people = openTeam(new MembersKeeper(members, session.person), reporter, readsMembers(session));
   const owner = session.person?.role === 'owner' ? ownerActsIn(window, entered.workspaces, deleting) : null;
   const setup = openSetup(setups, reporter, { owner, letIn });
+  const copySignIn = openGoogleSignIn(httpCopySignIn(fetchHere), { reporter, go: goTo, redraw: switcherWiring.redraw });
   const draw = mountPage({
     signedIn: signedInHere(session, entered),
     window,
     versionProps: () => versionProps(versions.shown(), VIKHA_PAGE, canManageCopy(session) ? versions.actions : null),
     connections: clients.props,
     workspace: () => withAddress(setup.props(), { ...workspaces, rows: entered.workspaces.rows(), window, go: goTo }),
+    copySignIn: copySignIn.props,
     problems: () => problems.shown(),
     notes: () => notes.props(),
     team: () => ({ ...people.state(), ...inviting(invitations, today) }),
@@ -195,7 +197,8 @@ function openPlan(session: PageSession, entered: Entered): void {
     onSettings: (reported) => keepSettings({ keeper, reporter }, reported),
     ...savingProps({ ...kept, reporter }),
   });
-  const ready = Promise.all([people.opened, setup.opened, problems.open(reporter), notes.open(reporter)]);
+  const parts = [people, setup, copySignIn].map(({ opened }) => opened);
+  const ready = Promise.all([...parts, problems.open(reporter), notes.open(reporter)]);
   const show = drawnAfter(ready, (...state: Parameters<typeof draw>) => {
     last = state;
     draw(...state);
@@ -204,15 +207,10 @@ function openPlan(session: PageSession, entered: Entered): void {
     };
   });
   void Promise.all([startPage({ keeper, reporter }, () => open(source, reporter), show), ready]).then(([state]) => {
-    follow({ team: people, workspaces: entered.workspaces, draw: show, readOver: clients.again }, state);
+    follow({ team: people, copySignIn, workspaces: entered.workspaces, draw: show, readOver: clients.again }, state);
   });
   void versions.read();
   setInterval(() => void versions.read(), VERSION_CHECK_MS);
-}
-
-/** Entering a copy on its own machine: a name of the copy's, another typed, or Google; then the chart opens again. */
-function sayWho(session: PageSession): void {
-  mountSignInHere(window, session, { enter });
 }
 
 /** Right after entering: what `asides.ts` opens in place of the plan, else «Which of these is you?», else the plan. */
@@ -235,7 +233,9 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
   const session = await readSession(sessions, reporter);
   arrive(window, session, {
     nowhere: mountNoWorkspace,
-    sayWho,
+    sayWho: (session) => {
+      mountSignInHere(window, session, { enter });
+    },
     signIn: mountSignIn,
     invite: (invited) => void mountInvitation(window, invited, { ...invitations, ...workspaces }),
     make: (making) => void asides.make(making),

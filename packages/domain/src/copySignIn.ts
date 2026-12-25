@@ -16,8 +16,10 @@ export type SignInAudience = 'company' | 'anyone';
  * How the client shown stands: the one on trial while there is one, else the one in use.
  *
  * @remarks
- * On trial: `saved`, kept and not tried, or its trial not answered; `failed`, its last trial failed. In use: `on`, or
- * `unreadable` when the copy's key no longer opens its secret, so nobody new gets in until it is entered again.
+ * On trial: `saved`, kept and not tried, or its trial not answered; `failed`, its last trial failed, or the copy's key
+ * does not open its secret while the one in use signs people in. In use: `on` when somebody passed its trial, which
+ * `tested` names, else `saved`. `unreadable`: the copy's key no longer opens the secret of the client shown, so it cannot
+ * be tried, and nobody new gets in, until the secret is entered again.
  */
 export type CopySignInState = 'none' | 'saved' | 'on' | 'failed' | 'unreadable';
 
@@ -33,6 +35,11 @@ export interface TrialFailure {
   readonly kind: TrialFailureKind;
   /** The provider's own sentence, or the copy's, in English; empty when there is none. */
   readonly reason: string;
+}
+
+/** How the last trial of the client shown failed, and when, ISO 8601 with its zone. */
+export interface FailedTrial extends TrialFailure {
+  readonly at: string;
 }
 
 /** Who passed the trial of the client in use. */
@@ -57,10 +64,10 @@ export interface CopySignIn {
   readonly setBy: string | null;
   /** When they did, ISO 8601 with its zone. */
   readonly setAt: string | null;
-  /** Who passed the trial of the client in use, beside another on trial too; null while none is in use. */
+  /** Who passed the trial of the client in use, beside another on trial too; null while none is, or nobody tried it. */
   readonly tested: PassedTrial | null;
-  /** Why the last trial of the client shown failed; null unless it did. */
-  readonly failure: TrialFailure | null;
+  /** Why the last trial of the client shown failed, and when; null unless it did. */
+  readonly failure: FailedTrial | null;
   /** The client that signs people in now; null while none does. */
   readonly inUse: { readonly clientId: string; readonly audience: SignInAudience } | null;
   /** Whether the account that passes the trial becomes the account of the owner of the workspace open. */

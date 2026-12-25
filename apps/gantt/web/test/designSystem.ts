@@ -83,6 +83,8 @@ interface DrawnWindow {
   readonly buttons: () => string[];
   /** Each named row of the page's menus in its order, `*` after the one open now. */
   readonly menu: () => string[];
+  /** Whether each option of the page's choices is the chosen one, in its order. */
+  readonly options: () => boolean[];
 }
 
 /** What a person reads of a piece of the page. */
@@ -111,6 +113,7 @@ export function makeDrawnWindow(vikha: DesignSystem, screen = '', lang = 'en'): 
         .flatMap(([nav]) => [...nav.matchAll(/<button.*?<\/button>/gsu)])
         .map(([row]) => `${textOf(row)}${row.includes('aria-current="page"') ? '*' : ''}`)
         .filter((row) => row !== ''),
+    options: () => [...drawn.matchAll(/role="radio" aria-checked="(true|false)"/gu)].map(([, is]) => is === 'true'),
   };
 }
 

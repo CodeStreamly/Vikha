@@ -139,6 +139,19 @@ test('a client whose trial failed is dropped as one still to be tried is', async
   assert.deepEqual([fieldsOf(failed, 'state'), dropped, copy.trials.trial], [['failed'], [200, makeView()], null]);
 });
 
+test('a client on trial whose secret does not open is dropped as any other; a client in use that nobody tried is no trial', async () => {
+  const copy = await openChangingCopy(makeCopyClient({ tested: null }));
+  const [ask, lines] = [await asOla(copy), copy.memory.store.log.length];
+  const [, untried] = await ask('DELETE', '/api/copy/sign-in/trial');
+  const unwritten = copy.memory.store.log.length - lines;
+  copy.trials.trial = { ...(await copy.trials.keep(makeToTry(), 'Ola')), secret: () => null };
+  const [, closed] = await ask('GET', '/api/copy/sign-in');
+  await ask('DELETE', '/api/copy/sign-in/trial');
+  assert.deepEqual([fieldsOf(untried, 'state', 'clientId'), unwritten], [['saved', 'client-1'], 0]);
+  assert.deepEqual([fieldsOf(closed, 'state', 'clientId'), copy.trials.trial], [['failed', 'client-2'], null]);
+  assert.equal(copy.memory.store.log.at(-1)?.summary, 'Google sign-in: trial dropped');
+});
+
 test('a body that is not a client is refused and puts nothing on trial', async () => {
   const copy = await openChangingCopy();
   const ask = await asOla(copy);
@@ -169,7 +182,7 @@ for (const [who, name, host, left] of [
   ['on its own machine a member', 'dana', MACHINE, 'this copy'],
   ['on its own machine an administrator', 'omar', MACHINE, 'this copy'],
 ] as const) {
-  test(`${who} neither reads nor changes the sign-in`, async () => {
+  test(`#430 AC1: ${who} neither reads nor changes the sign-in`, async () => {
     const refused = [403, { error: `Only the owner of ${left} sets up its Google sign-in` }];
     assert.deepEqual(await allFour(name, host), {
       answers: ROUTES.map(() => refused),
@@ -183,7 +196,7 @@ for (const [who, name, host] of [
   ['on its own machine the owner of the first workspace', 'nadia', MACHINE],
   ['on its own machine the owner of another workspace', 'lee', MACHINE],
 ] as const) {
-  test(`${who} sets the sign-in up`, async () => {
+  test(`#430 AC1: ${who} sets the sign-in up`, async () => {
     const { answers, left } = await allFour(name, host);
     const states = answers.map(([status, view]) => [status, ...fieldsOf(view, 'state', 'willLinkOwner')]);
     assert.deepEqual(

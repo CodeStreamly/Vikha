@@ -123,6 +123,19 @@ test('a sign-in the person cancelled goes back with its reason to the page it st
   );
 });
 
+test('a sign-in the provider gives no words for says that it was cancelled, or the provider’s own code', async () => {
+  const send = await serverCopy();
+  const cancelled = '/?signIn=The%20sign-in%20was%20cancelled';
+  assert.deepEqual(
+    [
+      await endedOn(send, undefined, 'error=access_denied'),
+      await endedOn(send, undefined, 'error=access_denied&error_description='),
+      await endedOn(send, undefined, 'error=server_error&error_description='),
+    ],
+    [cancelled, cancelled, '/?signIn=server_error'],
+  );
+});
+
 test('a code the server refuses goes back with its reason to the page the sign-in started from', async () => {
   assert.equal(await endedOn(await serverCopy(), PAGE, 'code=code-9'), `${PAGE}&signIn=The%20code%20is%20not%20valid`);
 });

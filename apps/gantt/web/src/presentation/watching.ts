@@ -30,7 +30,7 @@ export interface WatchedWindow {
 const WINDOW = '[role="dialog"][aria-modal="true"], .vk-setpage';
 
 /** Whether the page is shown; heard when that changes and when the network is back. */
-export function presenceIn(at: WatchedWindow): Presence {
+function presenceIn(at: WatchedWindow): Presence {
   return {
     isShown: () => at.document.visibilityState === 'visible',
     watch: (heard) => {
@@ -41,7 +41,7 @@ export function presenceIn(at: WatchedWindow): Presence {
 }
 
 /** The browser's clock and its timer. */
-export function pulseIn(at: WatchedWindow): Pulse {
+function pulseIn(at: WatchedWindow): Pulse {
   return {
     now: () => at.Date.now(),
     every: (ms, work) => {
@@ -59,7 +59,7 @@ export function pulseIn(at: WatchedWindow): Pulse {
  *
  * @knownIssue design - an open window is found by its markup until GanttApp tells the page of it (#428)
  */
-export function windowsIn(at: WatchedWindow): OpenWindows {
+function windowsIn(at: WatchedWindow): OpenWindows {
   const isOpen = (): boolean => at.document.querySelector(WINDOW) !== null;
   return {
     isOpen,
@@ -73,4 +73,13 @@ export function windowsIn(at: WatchedWindow): OpenWindows {
         observer.observe(at.document.body, { childList: true, subtree: true });
       }),
   };
+}
+
+/** All that is watched of the person in this window. */
+export function watchedIn(at: WatchedWindow): {
+  readonly presence: Presence;
+  readonly pulse: Pulse;
+  readonly windows: OpenWindows;
+} {
+  return { presence: presenceIn(at), pulse: pulseIn(at), windows: windowsIn(at) };
 }

@@ -13,14 +13,14 @@
 import { sql, type Selectable, type Transaction } from 'kysely';
 import type { CopyClients } from '../../application/ports.ts';
 import type { ClientInUse, PassingAccount } from '../../application/signInTrialPorts.ts';
-import { ClientStore, ONLY, SET_AT } from './clientStore.ts';
+import { ClientStore, momentIn, ONLY, SET_AT } from './clientStore.ts';
 import type { Database } from './schema.ts';
 
 /** What is read of the client's row beside when it was set. */
 const READ = ['client_id', 'sealed_secret', 'audience', 'set_by', 'tested_name', 'tested_email'] as const;
 
 /** When its trial passed, as ISO 8601 in UTC; null when none did. */
-const TESTED_AT = sql<string | null>`to_char(tested_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`.as('passed');
+const TESTED_AT = momentIn<string | null>('tested_at').as('passed');
 
 /** The client's row as it is read. */
 type ClientRow = Pick<Selectable<Database['copy_sign_in']>, (typeof READ)[number]> & {

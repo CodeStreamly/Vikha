@@ -9,8 +9,9 @@
  * answer on, as it came, to the one the sign-in began at, where the browser's cookie is. A sign-in ends on the page of
  * the copy it started from, which the start names (`?page=/workspace/delete`) and the cookie keeps; on the copy's start
  * when it names none, or one it may not end on (`domain/returnPage.ts`). A refused or cancelled one goes back there
- * with `signIn=<reason>` in the query, which the page shows on its sign-in screen. The tokens never reach the page, a
- * log line or an error report.
+ * with `signIn=<reason>` in the query, which the page shows on its sign-in screen. An answer to no sign-in the browser
+ * keeps ends so on the start, also before the copy's first client is in use, when only its trial is answered here. The
+ * tokens never reach the page, a log line or an error report.
  *
  * It opens the workspace at the address, else the one the browser had open, else the person's first. A person in more
  * than one, or whom an invitation waits for, whose sign-in ends on the start of the copy's own address, has none
@@ -46,6 +47,9 @@ import { trialAnswered } from './signInTrial.ts';
 
 /** Told to a person whose sign-in ran out, or is not one this copy or browser began. */
 const EXPIRED = 'The sign-in expired; start it again';
+
+/** Told to a person who cancelled at a provider that gives no words of its own. */
+const CANCELLED = 'The sign-in was cancelled';
 
 /** Told to a person whose invitation the browser keeps no more. */
 const OPEN_AGAIN = 'Open the invitation link again, then sign in';
@@ -161,11 +165,18 @@ async function cameIn(c: Ctx, served: ServedWorkspaces, finish: Finish): Promise
   return signedInto(c, served, { ...finished, asked, page: endOf(c), dropped: [NO_BEGUN] });
 }
 
+/** Why the provider signed nobody in: its words, else that the person cancelled (its `access_denied`), else its code. */
+function whyNobody(c: Ctx): string | undefined {
+  const [error, words] = [c.req.query('error'), c.req.query('error_description') ?? ''];
+  if (words !== '') return words;
+  return error === 'access_denied' ? CANCELLED : error;
+}
+
 /** The answer that came to this address, for the sign-in this browser began here: its session kept, or why not. */
 async function answered(c: Ctx, signIn: SignInService, served: ServedWorkspaces): Promise<Response> {
   const [code, begun] = [c.req.query('code'), begunSignIn(c)];
-  const error = c.req.query('error_description') ?? c.req.query('error');
-  if (error !== undefined) return refused(c, error);
+  const why = whyNobody(c);
+  if (why !== undefined) return refused(c, why);
   if (code === undefined || begun === null) return refused(c, EXPIRED);
   const answer = { code, state: c.req.query('state') ?? '', back: backHere(c) };
   const finish: Finish = (entrance) => signIn.finish(answer, begun.proof, entrance);
@@ -186,8 +197,8 @@ function belongsAt(c: Ctx, signIn: SignInService | null, served: ServedWorkspace
 }
 
 /**
- * The start and the answer of a sign-in, not found while the copy has none; the answer to the trial of a client is
- * finished apart (`signInTrial.ts`).
+ * The start and the answer of a sign-in: no start is found while the copy has none, and an answer then is one that
+ * expired; the answer to the trial of a client is finished apart (`signInTrial.ts`).
  *
  * @security the address the provider answers at, open to anyone - the copy says where an answer belongs, and one that
  * belongs nowhere of its own goes nowhere but to the page's refusal
@@ -204,7 +215,6 @@ export function startAndBack(app: Hono<Bound>, served: ServedWorkspaces): void {
     const to = belongsAt(c, signIn, served);
     if (to !== null && to !== backHere(c)) return sentOn(c, to);
     if (begun !== null && isTrial(begun)) return trialAnswered(c, served, begun);
-    if (signIn === null) return notFound(c);
-    return to === null ? refused(c, EXPIRED) : answered(c, signIn, served);
+    return signIn === null || to === null ? refused(c, EXPIRED) : answered(c, signIn, served);
   });
 }

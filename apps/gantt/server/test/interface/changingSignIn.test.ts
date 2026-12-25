@@ -37,7 +37,7 @@ test('a client kept closes the running copy at once and starts sign-ins with it;
   await takeIntoUse(own, trials);
   const during = await answersNobody(send);
   await own.remove();
-  const open = [200, 404, 404, 404, { error: 'Enter first', ways: ['name'], empty: false, names: [] }];
+  const open = [200, 404, 404, 302, { error: 'Enter first', ways: ['name'], empty: false, names: [] }];
   const closed = [401, 401, 302, 302, { error: 'Sign in first', ways: ['google', 'name'], empty: false, names: [] }];
   assert.deepEqual([before, during, await answersNobody(send)], [open, closed, open]);
 });

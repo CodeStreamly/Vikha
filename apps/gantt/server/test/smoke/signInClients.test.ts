@@ -24,7 +24,7 @@ test('each save is an attempt of its own, and only the last one fails', async ()
   await trials.fail(second.attempt, { kind: 'cancelled', reason: '' });
   assert.deepEqual(
     [first.attempt, second.attempt, late, trials.trial?.failure, trials.trial?.set],
-    ['attempt-1', 'attempt-2', null, { kind: 'cancelled', reason: '' }, { by: 'Omar', at: AT }],
+    ['attempt-1', 'attempt-2', null, { kind: 'cancelled', reason: '', at: AT }, { by: 'Omar', at: AT }],
   );
 });
 

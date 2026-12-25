@@ -44,29 +44,28 @@ const SAVE: z.ZodType<CopySignInSave> = z
 /** The answer to a save that brings no secret where none is kept for its client. */
 const NO_SECRET = 'Type the secret of this client: none is kept for it';
 
+/** Told to anybody who is not the copy's owner. */
+export const OWNERS_ONLY = copyOwnersOnly('sets up its Google sign-in');
+
 /** One who may set the sign-in up, and what it is set up with. */
-interface Setting {
+export interface Setting {
   readonly setup: SignInSetup;
   readonly person: SignedIn;
 }
 
 /** The person the request comes from, when they are the copy's owner; null otherwise. */
-async function ownerAsking(c: Ctx, first: Services): Promise<SignedIn | null> {
+export async function ownerAsking(c: Ctx, first: Services): Promise<SignedIn | null> {
   const person = c.get('signedIn') ?? null;
   const isAllowedHere = c.get('role') === 'owner';
   return (await isOwnerOfCopy(c, first, { email: person?.email ?? null, isAllowedHere })) ? person : null;
 }
 
 /** What `use` answers for the copy's owner; 404 where the copy keeps no client of its own, 403 to anybody else. */
-export async function forOwner(
-  c: Ctx,
-  first: Services,
-  use: (setting: Setting) => Promise<Response>,
-): Promise<Response> {
+async function forOwner(c: Ctx, first: Services, use: (setting: Setting) => Promise<Response>): Promise<Response> {
   const setup = first.signInSetup;
   if (setup === null) return json(c, 404, { error: 'Not Found' });
   const person = await ownerAsking(c, first);
-  if (person === null) return json(c, 403, { error: copyOwnersOnly('sets up its Google sign-in') });
+  if (person === null) return json(c, 403, { error: OWNERS_ONLY });
   return use({ setup, person });
 }
 
@@ -100,35 +99,23 @@ function saved(c: Ctx, first: Services, { setup, person }: Setting): Promise<Res
   });
 }
 
-/** What a delete forgets: how, whether there is anything to forget now, and its line in the history. */
+/** What a delete forgets: how, answering whether there was anything to forget, and its line in the history. */
 interface Forgetting {
-  readonly forget: (setup: SignInSetup) => Promise<void>;
-  readonly isKept: (now: CopySignIn) => boolean;
+  readonly forget: (setup: SignInSetup) => Promise<boolean>;
   readonly what: string;
 }
 
 /** The client on trial forgotten. */
-const DROP: Forgetting = {
-  forget: (setup) => setup.drop(),
-  isKept: ({ state }) => state === 'saved' || state === 'failed',
-  what: 'trial dropped',
-};
+const DROP: Forgetting = { forget: (setup) => setup.drop(), what: 'trial dropped' };
 
 /** The client in use forgotten, with the one on trial. */
-const REMOVE: Forgetting = {
-  forget: (setup) => setup.remove(),
-  isKept: ({ state }) => state !== 'none',
-  what: 'removed',
-};
+const REMOVE: Forgetting = { forget: (setup) => setup.remove(), what: 'removed' };
 
 /** A delete's answer: how the sign-in stands after it; nothing is written where there was nothing to forget. */
-function forgetting(first: Services, { forget, isKept, what }: Forgetting): (c: Ctx) => Promise<Response> {
+function forgetting(first: Services, { forget, what }: Forgetting): (c: Ctx) => Promise<Response> {
   return (c) =>
     forOwner(c, first, async ({ setup, person }) => {
-      if (isKept(await viewOf(c, setup))) {
-        await forget(setup);
-        await written(c, first, { by: person, what });
-      }
+      if (await forget(setup)) await written(c, first, { by: person, what });
       return json(c, 200, await viewOf(c, setup));
     });
 }

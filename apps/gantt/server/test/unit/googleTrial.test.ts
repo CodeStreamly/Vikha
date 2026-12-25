@@ -92,7 +92,7 @@ test('Google away is an error that holds no secret, and so is an answer that is 
   );
 });
 
-test('the browser goes to Google with the client on trial, the registered address and no company, never the secret', () => {
+test('#430 AC2: the browser goes to Google asking for no mail, with the client on trial, the registered address and no company, never the secret', () => {
   const asked = { challenge: 'challenge-1', state: 'state-1', nonce: 'nonce-1' };
   const url = new URL(trialOver(new MemoryProvider()).startUrl(asked));
   assert.deepEqual(

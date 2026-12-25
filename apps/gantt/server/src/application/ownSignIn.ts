@@ -54,13 +54,13 @@ export class OwnSignIn {
 
   /**
    * Take the client of this trial, passed by this account, into use in place of the one kept: the next sign-in is with
-   * it; false, and nothing changed, when that trial is no longer the one kept.
+   * it, and it is given; null, and nothing changed, when that trial is no longer the one kept.
    */
-  keep(attempt: string, by: PassingAccount): Promise<boolean> {
+  keep(attempt: string, by: PassingAccount): Promise<ClientInUse | null> {
     return this.#next(async () => {
       const client = await this.#clients.keep(attempt, by);
       if (client !== null) this.#held = { client, ...this.#usesOf(client) };
-      return client !== null;
+      return client;
     });
   }
 

@@ -11,9 +11,11 @@ import { SettingsKeeper } from '../../../src/application/settings.ts';
 import { WorkspaceSetupKeeper } from '../../../src/application/workspaceSetup.ts';
 import { EnteredWorkspaces } from '../../../src/application/enteredWorkspaces.ts';
 import { mountPage } from '../../../src/presentation/ganttPage.ts';
+import { openGoogleSignIn } from '../../../src/presentation/googleSignIn.ts';
 import { openTeam } from '../../../src/presentation/members.ts';
 import { MembersKeeper } from '../../../src/application/members.ts';
 import { workspaceSetupProps } from '../../../src/presentation/workspaceSetup.ts';
+import { FakeCopySignIn, makeInUse, makeSaved } from '../../copySignIn.ts';
 import { makeDrawn, makeHost, makePageDeps } from '../../drawing.ts';
 import { makePayment, makeShared, plan, reporter, source } from '../../fixtures.ts';
 import { makeSettingsServer } from '../../settingsServer.ts';
@@ -36,18 +38,22 @@ async function makeFollowing() {
   const team = openTeam(new MembersKeeper({ list: unused, save: unused }), reporter(), false);
   const started: PageState = [{ plan: plan(), strip: '', state: 'ready' }, await settings.read()];
   const problems = new ProblemsKeeper(fakeProblems({ to: 'github' }, { to: 'off' }, { to: 'github' }));
-  await Promise.all([setup.read(), problems.open(reporter())]);
+  const signIns = new FakeCopySignIn(makeSaved());
+  const copySignIn = openGoogleSignIn(signIns, { reporter: reporter(), go: () => undefined, redraw: () => undefined });
+  await Promise.all([setup.read(), problems.open(reporter()), copySignIn.opened]);
   const draw = mountPage({
     ...makePageDeps(makeHost(['root'], drawn)),
     team: team.state,
     problems: () => problems.shown(),
+    copySignIn: copySignIn.props,
     workspace: () => workspaceSetupProps(setup.shown(), unused),
   });
   draw(...started);
   const paid = { ...plan(), payments: [makePayment()] };
   const workspaces = new EnteredWorkspaces(fakeWorkspaceSource().source, null);
-  const parts = { plan: source(new Error('unused'), paid), settings, team, setup, problems, workspaces, draw };
-  return { drawn, draw, started, server, read: rereading(parts, started) };
+  const shown = { settings, team, setup, copySignIn, problems, workspaces };
+  const parts = { plan: source(new Error('unused'), paid), ...shown, draw };
+  return { drawn, draw, started, server, signIns, read: rereading(parts, started) };
 }
 
 void test('AC1: a payment, a setting and the workspace’s name someone saved reach GanttApp in one draw', async () => {
@@ -60,6 +66,16 @@ void test('AC1: a payment, a setting and the workspace’s name someone saved re
       [undefined, 3, 'Acme'],
       [1, 8, 'Acme Studio'],
     ],
+  );
+});
+
+void test('#430 AC4: the copy’s sign-in as it stands since someone else tested it reaches GanttApp with the rest', async () => {
+  const { drawn, signIns, read } = await makeFollowing();
+  signIns.kept = makeInUse();
+  (await read()).take();
+  assert.deepEqual(
+    drawn.props.map((p) => p.googleSignIn?.state),
+    ['saved', 'on'],
   );
 });
 

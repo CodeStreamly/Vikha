@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { presenceIn, pulseIn, windowsIn, type WatchedWindow } from '../../../src/presentation/watching.ts';
+import { watchedIn, type WatchedWindow } from '../../../src/presentation/watching.ts';
 import { settled } from '../../following.ts';
 
 /** A browser's window worked by hand: the listeners by event, the timers, the page's observers, what is on the page. */
@@ -52,7 +52,8 @@ function makeWatched() {
 
 void test('AC5: the page is shown or not, and is heard shown, hidden and back on the network', () => {
   const { at, page, listeners } = makeWatched();
-  const [presence, heard]: [ReturnType<typeof presenceIn>, boolean[]] = [presenceIn(at), []];
+  const { presence } = watchedIn(at);
+  const heard: boolean[] = [];
   presence.watch(() => heard.push(presence.isShown()));
   listeners.get('online')?.();
   page.visibilityState = 'hidden';
@@ -69,13 +70,15 @@ void test('AC5: the page is shown or not, and is heard shown, hidden and back on
 void test('the time is the browser’s clock, and work comes by its timer', () => {
   const { at, timers } = makeWatched();
   const work = (): void => undefined;
-  pulseIn(at).every(2000, work);
-  assert.deepEqual([pulseIn(at).now(), timers], [1234, [[work, 2000]]]);
+  const { pulse } = watchedIn(at);
+  pulse.every(2000, work);
+  assert.deepEqual([pulse.now(), timers], [1234, [[work, 2000]]]);
 });
 
 void test('AC6 and #432: a window, or the settings page, is open until it leaves the page; the page is observed only while that is waited for', async () => {
   const { at, page, observers, change } = makeWatched();
-  const [windows, steps]: [ReturnType<typeof windowsIn>, string[]] = [windowsIn(at), []];
+  const { windows } = watchedIn(at);
+  const steps: string[] = [];
   const waiting = windows.closed().then(() => steps.push('closed'));
   change();
   await settled();

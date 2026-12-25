@@ -16,7 +16,8 @@ import { makeEmail } from '../factories.ts';
 import { HostBrowser } from '../hostBrowser.ts';
 import { makeCopyClient, makeReturns, stopTheClock } from '../ownSignIn.ts';
 import { linesWritten, MACHINE, makeAcme, makeAdministrator, SERVER, sharedCopy } from '../sharedCopy.ts';
-import { makePassing, makeToTry, openSettingUp, type SettingUp } from '../signInClients.ts';
+import { AT, makePassing, makeToTry, openSettingUp, type SettingUp } from '../signInClients.ts';
+import { trialOf } from '../signInTrials.ts';
 
 stopTheClock();
 
@@ -47,7 +48,7 @@ async function tried(
   before?: () => unknown,
 ): Promise<string | null> {
   provider.back = { account: makePassing({ email, domain: null }), unvouched: null };
-  const { to } = await browser.ask(`${origin}/auth/trial?page=${encodeURIComponent('/#/settings')}`);
+  const { to } = await browser.ask(`${origin}${trialOf('client-2', '/#/settings')}`);
   await before?.();
   const state = new URL(to ?? origin).searchParams.get('state') ?? '';
   const back = new URLSearchParams({ code: 'code-1', state });
@@ -61,22 +62,31 @@ for (const [says, who, host] of [
   ['on its own machine a member', 'dana', MACHINE],
   ['on its own machine an administrator', 'omar', MACHINE],
 ] as const) {
-  test(`${says} begins no trial`, async () => {
+  test(`${says} begins no trial, and ends on the page they asked from with why`, async () => {
     const { browser, origin } = await openAs(who, host);
-    const { status, body, to } = await browser.ask(`${origin}/auth/trial`);
-    const refused = { error: 'Only the owner of this copy sets up its Google sign-in' };
-    assert.deepEqual([status, body, to], [403, refused, null]);
+    const cookies = browser.set.length;
+    const { status, to } = await browser.ask(`${origin}${trialOf('client-2', '/#/settings')}`);
+    const told = '/?signIn=Only%20the%20owner%20of%20this%20copy%20sets%20up%20its%20Google%20sign-in#/settings';
+    assert.deepEqual([status, to, browser.set.length], [302, told, cookies]);
   });
 }
 
-test('nobody signed in begins none, on a copy with sign-in or without; nor does anyone where the environment names a server', async () => {
+test('one who names nobody begins none, on a copy with sign-in or without; nor does anyone where the environment names a server', async () => {
   const [open, closed] = [await openChangingCopy(), await openChangingCopy(makeCopyClient())];
   const nobody = [open, closed].map(({ send }) => send({ url: 'https://vikha.local/auth/trial' }));
   const { app } = await sharedCopy(SERVER, { signInSetup: null });
   const nadias = new HostBrowser(app);
   nadias.keep(SERVER, ['vikha_access=nadia-1;']);
   const named = await nadias.ask(`https://${SERVER}/auth/trial`);
-  assert.deepEqual([...(await Promise.all(nobody)).map(({ status }) => status), named.status], [403, 401, 404]);
+  const answers = await Promise.all(nobody);
+  assert.deepEqual(
+    [...answers.map(({ status }) => status), named.status, named.body],
+    [302, 401, 404, { error: 'Not Found' }],
+  );
+  assert.deepEqual(
+    [answers[0]?.headers.get('location'), answers[0]?.headers.getSetCookie()],
+    ['/?signIn=Only%20the%20owner%20of%20this%20copy%20sets%20up%20its%20Google%20sign-in', []],
+  );
 });
 
 for (const [says, who, host, open, where] of [
@@ -104,7 +114,7 @@ for (const host of [SERVER, MACHINE]) {
     const reason = 'Sign in with the account you are signed in to Vikha with';
     assert.deepEqual(
       [ended, shared.own.inUse()?.id, shared.trials.trial?.failure],
-      ['/#/settings', 'client-1', { kind: 'otherAccount', reason }],
+      ['/#/settings', 'client-1', { kind: 'otherAccount', reason, at: AT }],
     );
     assert.deepEqual([shared.copy.store.kept?.settings.ownerAccount, shared.copy.store.log], [undefined, []]);
   });

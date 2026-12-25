@@ -85,6 +85,7 @@ export function makePageDeps(window: Host, heard: unknown[] = []): Parameters<ty
     versionProps: () => PAGE_VERSION,
     connections: () => ({}),
     workspace: () => ({}),
+    copySignIn: () => ({}),
     team: () => ({ members: null, onMemberSave: unused }),
     notes: () => ({}),
     signedIn: null,

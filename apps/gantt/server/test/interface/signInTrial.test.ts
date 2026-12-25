@@ -12,10 +12,23 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { NO_BEGUN } from '../../src/interface/begunSignIn.ts';
+import { makeEmail } from '../factories.ts';
 import { HOME, HostBrowser, said } from '../hostBrowser.ts';
 import { makeCopyClient, stopTheClock } from '../ownSignIn.ts';
 import { AT, makePassing } from '../signInClients.ts';
-import { backWith, begun, keptIn, OLAS, openOlas, PAGE, standing, tried } from '../signInTrials.ts';
+import {
+  backWith,
+  begun,
+  keptIn,
+  OLAS,
+  openOlas,
+  PAGE,
+  SAVE,
+  standing,
+  trialOf,
+  tried,
+  type Olas,
+} from '../signInTrials.ts';
 
 stopTheClock();
 
@@ -93,6 +106,48 @@ test('a pass is one line in the history of the workspace it began from, with the
     { by: nameEmail('Ola'), comment: '', summary: 'Google sign-in: switched on' },
   ]);
   assert.deepEqual([owner, ownerAccount], [nameEmail('Ola'), OLAS.email]);
+});
+
+/** The lines the history gained, and the owner's account kept, once the client in use is tried again and passes. */
+async function passedAgain(
+  { browser, memory, provider }: Olas,
+  account = OLAS,
+): Promise<[string[], string | undefined]> {
+  const lines = memory.store.log.length;
+  provider.back = { account, unvouched: null };
+  const { query } = await begun(browser, trialOf('client-1'));
+  await browser.ask(backWith(query));
+  const said = memory.store.log.slice(lines).map(({ summary }) => summary);
+  return [said, memory.store.kept?.settings.ownerAccount];
+}
+
+test('a pass that changes nothing of the client in use is no line, but for the owner’s account it is kept with first', async () => {
+  const olas = await openOlas(makeCopyClient({ audience: { kind: 'anyone' } }));
+  await olas.trials.drop();
+  const passes = [await passedAgain(olas), await passedAgain(olas), await passedAgain(olas, makePassing())];
+  const linked = "Google sign-in: the owner's account is the one that passed the test";
+  assert.deepEqual(passes, [
+    [[linked], OLAS.email],
+    [[], OLAS.email],
+    [[linked], makePassing().email],
+  ]);
+});
+
+test('a pass that moves the sign-in to another company names it, of the same client and of another', async () => {
+  const lees = makePassing({ name: 'Lee Park', email: makeEmail('lee'), domain: 'lumen.example' });
+  const olas = await openOlas(makeCopyClient());
+  await olas.trials.drop();
+  const [same] = await passedAgain(olas, lees);
+  await olas.browser.ask(`${HOME}/api/copy/sign-in`, { method: 'PUT', body: { ...SAVE, audience: 'company' } });
+  olas.provider.back = { account: makePassing(), unvouched: null };
+  await tried(olas.browser);
+  assert.deepEqual(
+    [same, olas.memory.store.log.at(-1)?.summary],
+    [
+      ['Google sign-in: now for the accounts of lumen.example'],
+      'Google sign-in: switched on, now for the accounts of acme.example',
+    ],
+  );
 });
 
 test('the client removed later leaves the owner’s account where it is', async () => {

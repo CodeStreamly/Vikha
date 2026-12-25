@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The open page read again after a change: the plan as last built, the settings, the members, the workspace's settings,
- * where problems go and the workspaces entered, all shown in one draw or none.
+ * the copy's sign-in, where problems go and the workspaces entered, all shown in one draw or none.
  */
 import type { ReadAgain } from './changes.ts';
 import { openedAgain, type Opened } from './loadPlan.ts';
@@ -21,6 +21,7 @@ interface PageParts {
   readonly settings: Pick<SettingsKeeper, 'again'>;
   readonly team: { again(): Promise<() => void> };
   readonly setup: Pick<WorkspaceSetupKeeper, 'again'>;
+  readonly copySignIn: { again(): Promise<() => void> };
   readonly problems: Pick<ProblemsKeeper, 'again'>;
   readonly workspaces: Pick<EnteredWorkspaces, 'again'>;
   readonly draw: (...state: PageState) => void;
@@ -37,11 +38,12 @@ interface PageParts {
 export function rereading(parts: PageParts, started: PageState): () => Promise<ReadAgain> {
   let [opened, settings] = started;
   return async () => {
-    const [plan, takeSettings, takeTeam, takeSetup, takeProblems] = await Promise.all([
+    const [plan, takeSettings, takeTeam, takeSetup, takeSignIn, takeProblems] = await Promise.all([
       parts.plan.last(),
       parts.settings.again(),
       parts.team.again(),
       parts.setup.again(),
+      parts.copySignIn.again(),
       parts.problems.again(),
     ]);
     const workspaces = await parts.workspaces.again();
@@ -51,6 +53,7 @@ export function rereading(parts: PageParts, started: PageState): () => Promise<R
       if (taken !== 'unchanged') settings = taken;
       takeTeam();
       takeSetup();
+      takeSignIn();
       takeProblems();
       workspaces.take();
       opened = openedAgain(opened, plan);

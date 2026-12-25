@@ -11,14 +11,23 @@ import { sql, type Selectable } from 'kysely';
 import type { TrialFailure } from '@vikha/domain';
 import type { SignInTrials } from '../../application/ports.ts';
 import type { ClientToTry, KeptTrial } from '../../application/signInTrialPorts.ts';
-import { ClientStore, ONLY, SET_AT } from './clientStore.ts';
+import { ClientStore, momentIn, ONLY, SET_AT } from './clientStore.ts';
 import type { Database } from './schema.ts';
 
 /** What is read of the row beside when it was set. */
 const READ = ['attempt', 'client_id', 'sealed_secret', 'audience', 'set_by', 'failure', 'reason'] as const;
 
+/** When the row last changed, as ISO 8601 in UTC: the moment of its failure once it has one. */
+const CHANGED_AT = momentIn<string>('updated_at').as('changed');
+
+/** What a client in use is tried again with: its row there, as one on trial. */
+const AGAIN = ['id', 'client_id', 'sealed_secret', 'set_by', 'set_at'] as const;
+
 /** The row as it is read. */
-type TrialRow = Pick<Selectable<Database['sign_in_trials']>, (typeof READ)[number]> & { readonly at: string };
+type TrialRow = Pick<Selectable<Database['sign_in_trials']>, (typeof READ)[number]> & {
+  readonly at: string;
+  readonly changed: string;
+};
 
 /** The copy's client on trial, in the database. */
 export class DbSignInTrials extends ClientStore implements SignInTrials {
@@ -27,7 +36,7 @@ export class DbSignInTrials extends ClientStore implements SignInTrials {
     return {
       ...{ attempt: row.attempt, id: row.client_id, audience: row.audience },
       set: { by: row.set_by, at: row.at },
-      failure: row.failure === null ? null : { kind: row.failure, reason: row.reason },
+      failure: row.failure === null ? null : { kind: row.failure, reason: row.reason, at: row.changed },
       secret: this.openerOf(row.sealed_secret),
     };
   }
@@ -41,7 +50,7 @@ export class DbSignInTrials extends ClientStore implements SignInTrials {
       .insertInto('sign_in_trials')
       .values({ id: ONLY, ...row })
       .onConflict((on) => on.column('id').doUpdateSet({ ...row, ...anew }))
-      .returning([...READ, SET_AT])
+      .returning([...READ, SET_AT, CHANGED_AT])
       .executeTakeFirstOrThrow();
     return this.#trialOf(kept);
   }
@@ -50,9 +59,26 @@ export class DbSignInTrials extends ClientStore implements SignInTrials {
   async kept(): Promise<KeptTrial | null> {
     const rows = await this.db
       .selectFrom('sign_in_trials')
-      .select([...READ, SET_AT])
+      .select([...READ, SET_AT, CHANGED_AT])
       .execute();
     return rows.map((row) => this.#trialOf(row))[0] ?? null;
+  }
+
+  /** The client in use copied beside itself in one statement, its seal as it is; null when it is not, or one is on trial. */
+  async again(id: string): Promise<KeptTrial | null> {
+    const kept = await this.db
+      .insertInto('sign_in_trials')
+      .columns([...AGAIN, 'audience'])
+      .expression((eb) =>
+        eb
+          .selectFrom('copy_sign_in')
+          .select([...AGAIN, sql`case when audience is null then 'anyone' else 'company' end`.as('audience')])
+          .where('client_id', '=', id),
+      )
+      .onConflict((on) => on.column('id').doNothing())
+      .returning([...READ, SET_AT, CHANGED_AT])
+      .executeTakeFirst();
+    return kept === undefined ? null : this.#trialOf(kept);
   }
 
   /** Keep how this attempt failed; nothing when another is on trial since. */

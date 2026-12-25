@@ -60,9 +60,9 @@ test('one client is on trial, the last saved, an attempt of its own, its secret 
     const { rows } = await sql<{ row: string }>`select sign_in_trials::text as row from sign_in_trials`.execute(db);
     const written = [JSON.stringify(kept), ...rows.map((row) => row.row)].join('\n');
     assert.deepEqual(
-      [none, failed?.failure, kept?.id, kept?.audience, kept?.set.by, kept?.failure, kept?.secret()],
+      [none, { ...failed?.failure, at: '' }, kept?.id, kept?.audience, kept?.set.by, kept?.failure, kept?.secret()],
       [
-        ...[null, { kind: 'wrongSecret', reason: 'The OAuth client was not found.' }, 'client-2', 'anyone'],
+        ...[null, { kind: 'wrongSecret', reason: 'The OAuth client was not found.', at: '' }, 'client-2', 'anyone'],
         ...['Dana Reyes', null, 'client-secret-2'],
       ],
     );
@@ -116,6 +116,58 @@ test('a client for a company is not taken into use by an account of none, and st
     const live = await sessions.live(DIGEST, NOW);
     const left = [(await over.clients.kept())?.id, (await over.trials.kept())?.attempt, live?.person.id];
     assert.deepEqual(left, ['client-1', attempt, 'sub-dana']);
+  });
+}, 60_000);
+
+test('#430 AC4: a trial that failed says how and at which moment, until its client is saved again', async () => {
+  await withMigrated(async (db) => {
+    const { trials } = clientsOver(db);
+    const { attempt } = await trials.keep(makeToTry(), 'Dana Reyes');
+    await sql`update sign_in_trials set set_at = '2026-12-22T10:30:00Z', updated_at = '2026-12-22T10:30:00Z'`.execute(
+      db,
+    );
+    await trials.fail(attempt, { kind: 'cancelled', reason: '' });
+    const failed = await trials.kept();
+    assert.deepEqual([failed?.failure?.kind, failed?.set.at], ['cancelled', '2026-12-22T10:30:00Z']);
+    assert.match(failed?.failure?.at ?? '', MOMENT);
+    assert.notEqual(failed?.failure?.at, '2026-12-22T10:30:00Z');
+    assert.equal((await trials.keep(makeToTry(), 'Dana Reyes')).failure, null);
+  });
+}, 60_000);
+
+test('#430 AC4: the client in use is put on trial again as it is kept, and signs people in all the while', async () => {
+  await withMigrated(async (db) => {
+    const over = clientsOver(db);
+    const none = await over.trials.again('client-1');
+    await takenIntoUse(over);
+    const sessions = await signedIn(db);
+    const [inUse, other, again] = [
+      await over.clients.kept(),
+      await over.trials.again('client-3'),
+      await over.trials.again('client-1'),
+    ];
+    assert.deepEqual([none, other], [null, null]);
+    assert.deepEqual(
+      [again?.id, again?.audience, again?.failure, again?.secret(), again?.set],
+      ['client-1', 'company', null, 'client-secret-1', inUse?.set],
+    );
+    const passed = await over.clients.keep(again?.attempt ?? '', makePassing({ name: 'Omar Reed' }));
+    const live = await sessions.live(DIGEST, NOW);
+    assert.deepEqual(
+      [passed?.tested?.name, passed?.secret(), live?.person.id],
+      ['Omar Reed', 'client-secret-1', 'sub-dana'],
+    );
+  });
+}, 60_000);
+
+test('#430 AC4: a client in use for anyone is tried again for anyone; none is while another is on trial', async () => {
+  await withMigrated(async (db) => {
+    const over = clientsOver(db);
+    await takenIntoUse(over, makeCopyClient({ audience: { kind: 'anyone' } }));
+    const again = await over.trials.again('client-1');
+    await over.trials.keep(makeToTry(), 'Dana Reyes');
+    const beside = await over.trials.again('client-1');
+    assert.deepEqual([again?.audience, beside, (await over.trials.kept())?.id], ['anyone', null, 'client-2']);
   });
 }, 60_000);
 

@@ -41,7 +41,9 @@ Only plain `X.Y.Z` tags count as releases; the server compares them by SemVer (`
 - With a Google client of the copy's own, Google answers at one address, registered with that client: on a copy on its
   own machine `http://127.0.0.1:<VIKHA_PORT>/auth/back` (Google takes no `.local` name), so another `VIKHA_PORT` means
   registering the new address; on a copy on the internet `https://<VIKHA_DOMAIN>/auth/back`. The sign-in ends at the
-  address it was started from.
+  address it was started from. The client is entered on the page, never in `.env`: in a workspace's settings → System →
+  «Sign in with Google», by whoever manages the copy. The page shows the address to register and the steps at Google; a
+  client is in use once a sign-in through it has succeeded, and until then the way in stays as it was.
 
 ## Install
 

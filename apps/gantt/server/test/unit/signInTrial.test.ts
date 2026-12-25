@@ -11,15 +11,15 @@
 import assert from 'node:assert/strict';
 import type { TrialFailure } from '@vikha/domain';
 import { test } from 'vitest';
-import type { PassingAccount } from '../../src/application/signInTrialPorts.ts';
+import type { TrialPass } from '../../src/application/signInTrial.ts';
 import { UnprovenAnswerError } from '../../src/application/signInTrialPorts.ts';
 import { StoppedMoment } from '../access.ts';
 import { makeEmail } from '../factories.ts';
 import { makeCopyClient, makeReturns } from '../ownSignIn.ts';
-import { AT, makePassing, makeToTry, openSettingUp, type SettingUp } from '../signInClients.ts';
+import { AT, BACK, beginTrial, makePassing, makeToTry, openSettingUp, type SettingUp } from '../signInClients.ts';
 
-/** Where the trial begins and its answer ends up. */
-const BACK = 'https://vikha.local/auth/back';
+/** Lee of Lumen Works, back from the provider with an address it vouches for. */
+const LUMENS = { account: makePassing({ email: makeEmail('lee'), domain: 'lumen.example' }), unvouched: null };
 
 /** What differs in a trial: what the provider sends back, who runs it, what happens before the answer is finished. */
 interface Trying {
@@ -31,12 +31,11 @@ interface Trying {
 
 /** A trial run from its start to its end: the copy after it, and the account it says passed. */
 async function tried({ came = { code: 'code-1' }, as = null, audience = 'company', before }: Trying = {}): Promise<
-  SettingUp & { readonly passed: PassingAccount | null }
+  SettingUp & { readonly passed: TrialPass | null }
 > {
   const copy = await openSettingUp(makeCopyClient());
   await copy.trials.keep(makeToTry({ audience }), 'Dana');
-  const begun = await copy.setup.trial.begin(BACK);
-  if (begun === null) throw new Error('No trial began');
+  const begun = await beginTrial(copy);
   await before?.(copy);
   const passed = await copy.setup.trial.finish(begun, { state: begun.proof.state, ...came }, as);
   return { ...copy, passed };
@@ -46,7 +45,7 @@ async function tried({ came = { code: 'code-1' }, as = null, audience = 'company
 function assertFailed(after: Awaited<ReturnType<typeof tried>>, failure: TrialFailure): void {
   assert.deepEqual(
     [after.passed, after.trials.trial?.failure, after.trials.trial?.id, after.own.inUse()?.id],
-    [null, failure, 'client-2', 'client-1'],
+    [null, { ...failure, at: AT }, 'client-2', 'client-1'],
   );
 }
 
@@ -61,37 +60,48 @@ function assertNothing(after: Awaited<ReturnType<typeof tried>>): void {
 test('a trial begins at the provider with the client on trial, a state that leads back here, a challenge and a nonce', async () => {
   const { setup, trials } = await openSettingUp(makeCopyClient());
   await trials.keep(makeToTry(), 'Dana');
-  const begun = await setup.trial.begin(BACK);
-  const { origin, searchParams } = new URL(begun?.url ?? '');
+  const { url, attempt, proof } = await beginTrial({ setup });
+  const { origin, searchParams } = new URL(url);
   assert.deepEqual(
-    [origin, Object.fromEntries(searchParams), begun?.attempt],
+    [origin, Object.fromEntries(searchParams), attempt],
     [
       'https://provider.example',
-      { client_id: 'client-2', challenge: 'secret-1', state: begun?.proof.state, nonce: 'secret-3' },
+      { client_id: 'client-2', challenge: 'secret-1', state: proof.state, nonce: 'secret-3' },
       'attempt-1',
     ],
   );
   assert.deepEqual(
-    [begun?.proof.verifier, setup.trial.belongsAt(begun?.proof.state), setup.trial.belongsAt(undefined)],
+    [proof.verifier, setup.trial.belongsAt(proof.state), setup.trial.belongsAt(undefined)],
     ['secret-1', BACK, null],
   );
 });
 
-test('no trial begins with no client on trial, nor with one whose secret does not open; a failed one is tried again', async () => {
-  const { setup, trials } = await openSettingUp(makeCopyClient());
-  const none = await setup.trial.begin(BACK);
+test('no trial begins with no client kept, nor with one whose secret does not open; a failed one is tried again', async () => {
+  const { setup, trials } = await openSettingUp();
+  const seen = { id: 'client-2', setAt: AT };
+  const none = await setup.trial.begin(BACK, seen);
   const kept = await trials.keep(makeToTry(), 'Dana');
   await trials.fail(kept.attempt, { kind: 'cancelled', reason: '' });
-  const again = await setup.trial.begin(BACK);
+  const { attempt } = await beginTrial({ setup });
   trials.trial = { ...kept, secret: () => null };
-  assert.deepEqual([none, again?.attempt, await setup.trial.begin(BACK)], [null, 'attempt-1', null]);
+  assert.deepEqual([none, attempt, await setup.trial.begin(BACK, seen)], ['none', 'attempt-1', 'none']);
+});
+
+test('no trial begins of another client than the one seen, nor of the same one saved again since', async () => {
+  const { setup, trials } = await openSettingUp(makeCopyClient());
+  const seenInUse = { id: 'client-1', setAt: AT };
+  const inUse = await setup.trial.begin(BACK, { ...seenInUse, setAt: '2027-01-15T07:59:59Z' });
+  await trials.keep(makeToTry(), 'Omar');
+  const another = await setup.trial.begin(BACK, seenInUse);
+  const older = await setup.trial.begin(BACK, { id: 'client-2', setAt: '2027-01-15T07:59:59Z' });
+  assert.deepEqual([inUse, another, older], ['another', 'another', 'another']);
 });
 
 test('a client whose trial passes is the one in use from then on, with who passed it, and none is on trial', async () => {
   const { passed, provider, own, trials } = await tried();
   const { id, audience, tested } = own.inUse() ?? {};
   assert.deepEqual(
-    [passed, provider.exchanged, trials.trial],
+    [passed?.account, provider.exchanged, trials.trial],
     [makePassing(), [['client-2', 'code-1', 'secret-1']], null],
   );
   assert.deepEqual(
@@ -100,9 +110,38 @@ test('a client whose trial passes is the one in use from then on, with who passe
   );
 });
 
+test('a pass of the client in use, saved again since, says that another came into use', async () => {
+  const copy = await openSettingUp(makeCopyClient({ set: { by: 'Dana', at: '2027-01-14T08:00:00Z' } }));
+  await copy.trials.keep(makeToTry({ id: 'client-1' }), 'Omar');
+  const begun = await beginTrial(copy, 'client-1');
+  const passed = await copy.setup.trial.finish(begun, { state: begun.proof.state, code: 'code-1' }, null);
+  assert.equal(passed?.isAnother, true);
+});
+
+test('a pass says that another client came into use, the first one too, and the company sign-in moved to', async () => {
+  const first = await openSettingUp();
+  await first.trials.keep(makeToTry(), 'Dana');
+  const begun = await beginTrial(first);
+  const passes = [
+    await first.setup.trial.finish(begun, { state: begun.proof.state, code: 'code-1' }, null),
+    (await tried()).passed,
+    (await tried({ before: ({ provider }) => (provider.back = LUMENS) })).passed,
+    (await tried({ audience: 'anyone', before: ({ provider }) => (provider.back = LUMENS) })).passed,
+  ];
+  assert.deepEqual(
+    passes.map((pass) => [pass?.isAnother, pass?.movedTo]),
+    [
+      [true, null],
+      [true, null],
+      [true, 'lumen.example'],
+      [true, null],
+    ],
+  );
+});
+
 test('a person signed in with an account passes with that same account, whatever its case', async () => {
   const { passed } = await tried({ as: makeEmail().toUpperCase() });
-  assert.equal(passed?.email, makeEmail());
+  assert.equal(passed?.account.email, makeEmail());
 });
 
 test('a client for anyone is passed by an account of no company', async () => {
@@ -183,10 +222,10 @@ test('an answer with another state than the browser keeps changes nothing, and t
 test('an answer to another trial of the same client than the browser keeps changes nothing', async () => {
   const { setup, trials, own, provider } = await openSettingUp(makeCopyClient());
   await trials.keep(makeToTry(), 'Dana');
-  const [first, second] = [await setup.trial.begin(BACK), await setup.trial.begin(BACK)];
-  const state = first?.proof.state ?? '';
-  const passed = second === null ? second : await setup.trial.finish(second, { state, code: 'code-1' }, null);
-  assert.deepEqual([setup.trial.belongsAt(state), state === second?.proof.state], [BACK, false]);
+  const [first, second] = [await beginTrial({ setup }), await beginTrial({ setup })];
+  const { state } = first.proof;
+  const passed = await setup.trial.finish(second, { state, code: 'code-1' }, null);
+  assert.deepEqual([setup.trial.belongsAt(state), state === second.proof.state], [BACK, false]);
   assert.deepEqual([passed, provider.exchanged, own.inUse()?.id], [null, [], 'client-1']);
 });
 
@@ -194,12 +233,11 @@ test('an answer that comes later than ten minutes after its trial began changes 
   const moment = new StoppedMoment();
   const { setup, trials, own, provider } = await openSettingUp(makeCopyClient(), makeReturns(moment));
   await trials.keep(makeToTry(), 'Dana');
-  const begun = await setup.trial.begin(BACK);
+  const begun = await beginTrial({ setup });
   moment.at += 601;
-  const answer = { state: begun?.proof.state ?? '', code: 'code-1' };
-  const passed = begun === null ? begun : await setup.trial.finish(begun, answer, null);
+  const passed = await setup.trial.finish(begun, { state: begun.proof.state, code: 'code-1' }, null);
   assert.deepEqual([passed, provider.exchanged, own.inUse()?.id], [null, [], 'client-1']);
-  assert.equal(begun?.attempt, trials.trial?.attempt);
+  assert.equal(begun.attempt, trials.trial?.attempt);
 });
 
 test('an answer that comes after its client was dropped, or saved again, changes nothing', async () => {

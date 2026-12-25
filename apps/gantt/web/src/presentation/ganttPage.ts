@@ -40,6 +40,8 @@ interface PageDeps extends HelpDeps, SavingProps {
   readonly connections: () => Pick<GanttAppProps, 'mcp' | 'onMcpSave'>;
   /** The workspace's settings and its owner's acts, as they stand at each draw (presentation/workspaceSetup.ts). */
   readonly workspace: () => ReturnType<ReturnType<typeof openSetup>['props']>;
+  /** The copy's own sign-in, as it stands at each draw, for whoever may set it up (presentation/googleSignIn.ts). */
+  readonly copySignIn: () => Pick<GanttAppProps, 'googleSignIn'>;
   /** «Team and access», as it stands at each draw (presentation/members.ts). */
   readonly team: () => TeamState;
   /** The viewer's own notes on people, read before the first draw (application/notes.ts). */
@@ -62,7 +64,7 @@ interface PageDeps extends HelpDeps, SavingProps {
 /** What GanttApp's props are made from: the page's needs without the window, and the design system's share. */
 export type PropDeps = Omit<
   PageDeps,
-  'window' | 'versionProps' | 'connections' | 'workspace' | 'team' | 'notes' | 'signedIn'
+  'window' | 'versionProps' | 'connections' | 'workspace' | 'copySignIn' | 'team' | 'notes' | 'signedIn'
 > & {
   /** The design system's GanttSettings.shared. */
   readonly share: (settings: GanttSettingsShape) => SharedSettings;
@@ -130,6 +132,7 @@ export function mountPage(
       ...freshness.props(opened),
       ...deps.versionProps(),
       ...deps.connections(),
+      ...deps.copySignIn(),
       ...deps.notes(),
       ...tracker.props(opened, deps.workspace(), redraw),
       ...whoProps(deps.signedIn),

@@ -34,6 +34,7 @@ async function makeOpenPage(rows = [makeWorkspaceRow({ name: 'Acme Studio' })]) 
     settings,
     team: part('team'),
     setup: part('setup'),
+    copySignIn: part('copySignIn'),
     problems: part('problems'),
     workspaces,
     draw,
@@ -48,7 +49,7 @@ void test('AC1: every part is shown in one draw, the last built plan asked for a
   const isShown = again.take();
   assert.deepEqual(
     [before, isShown, page.steps, page.plans.calls],
-    [[], true, ['team', 'setup', 'problems', 'draw'], ['last']],
+    [[], true, ['team', 'setup', 'copySignIn', 'problems', 'draw'], ['last']],
   );
   assert.deepEqual(
     [page.drawn[0]?.[0].plan?.items.length, page.workspaces.rows()?.[0]?.name, again.isElsewhere],

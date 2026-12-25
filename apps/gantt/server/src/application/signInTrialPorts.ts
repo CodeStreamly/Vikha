@@ -6,7 +6,7 @@
  *
  * @security the client's secret - kept sealed only, opened at each call, so a client written out or logged holds none
  */
-import type { SignInAudience, TrialFailure } from '@vikha/domain';
+import type { FailedTrial, SignInAudience, TrialFailure } from '@vikha/domain';
 import type { KeptClient, SignedIn, SignInAnswer, SignInAsked, SignInProof } from './signInPorts.ts';
 
 /** Who saved a client, by the name they are shown by, and when, ISO 8601 in UTC. */
@@ -62,8 +62,8 @@ export interface KeptTrial extends Omit<ClientToTry, 'secret'> {
   /** This save's own id, another one at every save, the same client's too. */
   readonly attempt: string;
   readonly set: ClientSet;
-  /** How its last trial failed; null when none did. */
-  readonly failure: TrialFailure | null;
+  /** How its last trial failed, and when; null when none did. */
+  readonly failure: FailedTrial | null;
   /** The client's secret, opened at each call; null when it cannot be. */
   secret(): string | null;
 }
@@ -74,6 +74,11 @@ export interface SignInTrials {
   kept(): Promise<KeptTrial | null>;
   /** Put this client on trial in place of any before it, saying who set it, and give it as kept. */
   keep(client: ClientToTry, by: string): Promise<KeptTrial>;
+  /**
+   * Put the client in use with this id on trial as it is kept, beside itself, and give it; null, and nothing changed,
+   * when it is in use no more or a client is on trial already.
+   */
+  again(id: string): Promise<KeptTrial | null>;
   /** Keep how this trial failed; nothing when it is no longer the one kept. */
   fail(attempt: string, failure: TrialFailure): Promise<void>;
   /** Keep none on trial; the client in use stays. */

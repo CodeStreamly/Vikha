@@ -27,23 +27,38 @@ function setOf({ by, at }: ClientSet): Pick<CopySignIn, 'setBy' | 'setAt'> {
   return { setBy: by, setAt: at };
 }
 
-/**
- * The client on trial, as it is shown.
- *
- * @knownIssue defect - a client on trial whose secret the copy's key no longer opens is shown as saved or failed,
- * and its test cannot run (#615)
- */
-function trialShown({ id, audience, failure, set }: KeptTrial): Shown {
-  return { state: failure === null ? 'saved' : 'failed', clientId: id, audience, failure, ...setOf(set) };
+/** Why a client on trial cannot be tried when the copy's key does not open its secret. */
+const CLOSED = "This copy's key does not open the client's secret: enter it again";
+
+/** How the client on trial stands and why, beside one that signs people in or not. */
+function trialState(trial: KeptTrial, isBesideWorking: boolean): Pick<Shown, 'state' | 'failure'> {
+  const { failure, set } = trial;
+  if (trial.secret() !== null) return { state: failure === null ? 'saved' : 'failed', failure };
+  if (!isBesideWorking) return { state: 'unreadable', failure };
+  return { state: 'failed', failure: { kind: 'failed', reason: CLOSED, at: failure?.at ?? set.at } };
 }
 
-/** The client in use, as it is shown while none is on trial. */
+/** The client on trial, as it is shown beside the one in use. */
+function trialShown(trial: KeptTrial, inUse: ClientInUse | null): Shown {
+  const { id, audience, set } = trial;
+  const isBesideWorking = inUse !== null && inUse.secret() !== null;
+  return { ...trialState(trial, isBesideWorking), clientId: id, audience, ...setOf(set) };
+}
+
+/** The client in use, as it is shown while none is on trial: `on` names who passed its trial, so one nobody tried is `saved`. */
 function inUseShown(client: ClientInUse): Shown {
-  const state = client.secret() === null ? 'unreadable' : 'on';
-  return { state, clientId: client.id, audience: client.audience.kind, failure: null, ...setOf(client.set) };
+  const state = client.tested === null ? 'saved' : 'on';
+  const audience = client.audience.kind;
+  const shown = { clientId: client.id, audience, failure: null, ...setOf(client.set) };
+  return { state: client.secret() === null ? 'unreadable' : state, ...shown };
 }
 
-/** What is read of the client in use beside whichever is shown: who passed its trial, its id and whom it lets in. */
+/**
+ * What is read of the client in use beside whichever is shown: who passed its trial, its id and whom it lets in.
+ *
+ * @knownIssue defect - while a client is on trial, nothing says that the secret of the one in use no longer opens, so
+ * the page says people sign in with it while nobody new can (#751)
+ */
 function used(client: ClientInUse | null): Pick<CopySignIn, 'tested' | 'inUse'> {
   if (client === null) return { tested: null, inUse: null };
   const { id, audience, tested } = client;
@@ -69,7 +84,7 @@ export class SignInSetup {
     const [inUse, trial] = [own.inUse(), await trials.kept()];
     const beside = inUse === null ? NONE : inUseShown(inUse);
     return {
-      ...(trial === null ? beside : trialShown(trial)),
+      ...(trial === null ? beside : trialShown(trial, inUse)),
       ...used(inUse),
       redirect: returns.registered(),
       willLinkOwner: isOnOwnMachine && isByName,
@@ -90,14 +105,19 @@ export class SignInSetup {
     return true;
   }
 
-  /** Keep no client on trial; the one in use stays. */
-  drop(): Promise<void> {
-    return this.#parts.trials.drop();
+  /** Keep no client on trial, the one in use stays; false when none was. */
+  async drop(): Promise<boolean> {
+    if ((await this.#parts.trials.kept()) === null) return false;
+    await this.#parts.trials.drop();
+    return true;
   }
 
-  /** Keep no client, in use or on trial: every session the one in use gave ends. */
-  remove(): Promise<void> {
-    return this.#parts.own.remove();
+  /** Keep no client, in use or on trial: every session the one in use gave ends; false when none was. */
+  async remove(): Promise<boolean> {
+    const { own, trials } = this.#parts;
+    if (own.inUse() === null && (await trials.kept()) === null) return false;
+    await own.remove();
+    return true;
   }
 
   /** The secret kept for this client: the one on trial's, else the one in use's; null when none opens. */

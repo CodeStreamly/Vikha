@@ -18,6 +18,7 @@ import { ownSignInOver, signInSetupOver } from '../../src/infrastructure/ownSign
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { KeptReports } from '../serving.ts';
 import { openDatabase } from '../servingEmpty.ts';
+import { beginTrial } from '../signInClients.ts';
 import { makeKey } from '../workspaces.ts';
 
 /** What a secret that cannot be opened is reported with. */
@@ -77,11 +78,9 @@ test('a client on trial that the key does not open is reported once for each tim
 });
 
 test('a trial begins at Google with the client kept on trial, to be answered at the one registered address', async () => {
-  const { setup } = await startedWith(makeKey(), makeKey());
-  const begun = await setup.trial.begin('https://vikha.local/auth/back');
-  const { origin, searchParams } = new URL(begun?.url ?? '');
+  const { origin, searchParams } = new URL((await beginTrial(await startedWith(makeKey(), makeKey()), 'client-1')).url);
   assert.deepEqual(
-    [begun?.attempt, origin, searchParams.get('client_id'), searchParams.get('redirect_uri')],
-    ['attempt-1', 'https://accounts.google.com', 'client-1', 'http://127.0.0.1:63300/auth/back'],
+    [origin, searchParams.get('client_id'), searchParams.get('redirect_uri')],
+    ['https://accounts.google.com', 'client-1', 'http://127.0.0.1:63300/auth/back'],
   );
 });

@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import type { ClientInUse } from '../../src/application/signInTrialPorts.ts';
 import { makeCopyClient } from '../ownSignIn.ts';
 import { AT, makeInUse, makeSavedView, makeToTry, makeView, openSettingUp as setting } from '../signInClients.ts';
 
@@ -35,14 +36,57 @@ test('the client in use is on, for whom, and by whom it was tried', async () => 
   assert.deepEqual(await setup.view(BY_NAME), on);
 });
 
-test('a client in use for anyone names no company, and one nobody tried names nobody', async () => {
+test('a client in use for anyone names no company', async () => {
   const { setup } = await setting(makeCopyClient({ audience: { kind: 'anyone' } }));
-  const untried = await setting(makeCopyClient({ tested: null }));
-  const [anyone, nobody] = [await setup.view(BY_NAME), await untried.setup.view(BY_NAME)];
+  const { audience, tested, inUse } = await setup.view(BY_NAME);
+  assert.deepEqual([audience, tested?.domain, inUse?.audience], ['anyone', null, 'anyone']);
+});
+
+test('a client in use that nobody tried is saved and not tried, with itself as the one people sign in with', async () => {
+  const { setup } = await setting(makeCopyClient({ tested: null }));
+  const inUse = { clientId: 'client-1', audience: 'company' } as const;
   assert.deepEqual(
-    [anyone.audience, anyone.tested?.domain, anyone.inUse?.audience, nobody.state, nobody.tested],
-    ['anyone', null, 'anyone', 'on', null],
+    await setup.view(BY_NAME),
+    makeView({ state: 'saved', clientId: 'client-1', audience: 'company', ...SET, inUse }),
   );
+});
+
+/** What is said of `client-2` on trial, its secret not opened, beside this client in use, tried before or not. */
+async function closedBeside(inUse: ClientInUse | null) {
+  const { setup, trials } = await setting(inUse);
+  const closed = { ...(await trials.keep(makeToTry(), 'Omar')), secret: () => null };
+  const failure = { kind: 'cancelled', reason: '', at: AT } as const;
+  const seen: Awaited<ReturnType<typeof setup.view>>[] = [];
+  for (const trial of [closed, { ...closed, failure }]) {
+    trials.trial = trial;
+    seen.push(await setup.view(BY_NAME));
+  }
+  return seen.map(({ state, clientId, failure: why, inUse: used }) => [state, clientId, why, used?.clientId]);
+}
+
+test("a client on trial whose secret the copy's key does not open has failed while another signs people in", async () => {
+  const reason = "This copy's key does not open the client's secret: enter it again";
+  const failed = ['failed', 'client-2', { kind: 'failed', reason, at: AT }, 'client-1'];
+  assert.deepEqual(await closedBeside(makeCopyClient()), [failed, failed]);
+});
+
+test('it is unreadable, tried before or not, while no other signs people in', async () => {
+  const cancelled = { kind: 'cancelled', reason: '', at: AT };
+  assert.deepEqual(await closedBeside(null), [
+    ['unreadable', 'client-2', null, undefined],
+    ['unreadable', 'client-2', cancelled, undefined],
+  ]);
+  const states = (await closedBeside(makeCopyClient({ secret: () => null }))).map(([state]) => state);
+  assert.deepEqual(states, ['unreadable', 'unreadable']);
+});
+
+test('dropping and removing say whether there was a client to forget', async () => {
+  const { setup } = await setting(makeCopyClient());
+  const said = [await setup.drop()];
+  await setup.save(SAVE, 'Dana');
+  said.push(await setup.drop(), await setup.remove(), await setup.remove(), await setup.drop());
+  await setup.save(SAVE, 'Dana');
+  assert.deepEqual([...said, await setup.remove()], [false, true, true, false, false, true]);
 });
 
 test("a client in use whose secret the copy's key does not open is unreadable, and still the one in use", async () => {
@@ -79,7 +123,11 @@ test('a client the provider does not know has failed, with its sentence, asked w
   const { state, failure } = await setup.view(BY_NAME);
   assert.deepEqual(
     [provider.asked, state, failure],
-    [[['client-2', 'client-secret-2']], 'failed', { kind: 'wrongSecret', reason: 'The OAuth client was not found.' }],
+    [
+      [['client-2', 'client-secret-2']],
+      'failed',
+      { kind: 'wrongSecret', reason: 'The OAuth client was not found.', at: AT },
+    ],
   );
 });
 

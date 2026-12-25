@@ -12,6 +12,7 @@ import type { CopySignIn, TrialFailure } from '@vikha/domain';
 import { OwnSignIn } from '../src/application/ownSignIn.ts';
 import type { SignInReturns } from '../src/application/signInReturns.ts';
 import { SignInSetup } from '../src/application/signInSetup.ts';
+import type { SignInTrial } from '../src/application/signInTrial.ts';
 import type { KeptClient, SignInAnswer, SignInAsked, SignInProof } from '../src/application/signInPorts.ts';
 import type {
   CameBack,
@@ -69,6 +70,8 @@ export class MemoryTrials implements SignInTrials {
   trial: KeptTrial | null = null;
   /** How many were ever put on trial. */
   saves = 0;
+  /** The client in use, which is tried again as it is kept. */
+  used: () => ClientInUse | null = () => null;
 
   /** The one on trial. */
   kept(): Promise<KeptTrial | null> {
@@ -84,9 +87,18 @@ export class MemoryTrials implements SignInTrials {
     return Promise.resolve(trial);
   }
 
+  /** The client in use put on trial beside itself, as the next attempt, unless another is on trial. */
+  async again(id: string): Promise<KeptTrial | null> {
+    const client = this.used();
+    if (this.trial !== null || client?.id !== id) return null;
+    const secret = client.secret() ?? '';
+    this.trial = { ...(await this.keep({ id, audience: client.audience.kind, secret }, '')), set: client.set };
+    return this.trial;
+  }
+
   /** Keep how it failed, while it is the one on trial. */
   fail(attempt: string, failure: TrialFailure): Promise<void> {
-    if (this.trial?.attempt === attempt) this.trial = { ...this.trial, failure };
+    if (this.trial?.attempt === attempt) this.trial = { ...this.trial, failure: { ...failure, at: AT } };
     return Promise.resolve();
   }
 
@@ -107,6 +119,7 @@ export class MemoryClients implements CopyClients {
   /** Keeping this client, or none. */
   constructor(client: ClientInUse | null = null) {
     this.client = client;
+    this.trials.used = () => this.client;
   }
 
   /** The client in use. */
@@ -219,6 +232,19 @@ export interface SettingUp {
   readonly trials: MemoryTrials;
   readonly provider: MemoryTrialProvider;
   readonly reports: KeptReports;
+}
+
+/** Where the trials begin and their answers end up. */
+export const BACK = 'https://vikha.local/auth/back';
+
+/** The trial of the client with this id begun, as a page that shows it set at `AT` asks for it; none begun is a throw. */
+export async function beginTrial(
+  { setup }: Pick<SettingUp, 'setup'>,
+  id = 'client-2',
+): Promise<Exclude<Awaited<ReturnType<SignInTrial['begin']>>, string>> {
+  const begun = await setup.trial.begin(BACK, { id, setAt: AT });
+  if (typeof begun === 'string') throw new Error(`No trial began: ${begun}`);
+  return begun;
 }
 
 /** A copy that uses this client (none by default), nothing on trial, its answers coming to these addresses. */
