@@ -14,7 +14,8 @@
  */
 import { dayNumber, isoDay } from '@vikha/domain';
 import { EXAMPLE_REASON } from './exampleReasons.ts';
-import type { DemoContent, WorkspaceEntry } from './workspacePorts.ts';
+import type { DemoContent } from './demoPorts.ts';
+import type { WorkspaceEntry } from './workspacePorts.ts';
 
 /** Who deletes the example, today and the day it was caught up to, when it was, `YYYY-MM-DD`. */
 interface Leaving {

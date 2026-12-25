@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rereading, type PageState } from '../../../src/application/rereading.ts';
 import { SettingsKeeper } from '../../../src/application/settings.ts';
-import { EnteredWorkspaces } from '../../../src/application/workspaces.ts';
+import { EnteredWorkspaces } from '../../../src/application/enteredWorkspaces.ts';
 import { makeShared, plan, source } from '../../fixtures.ts';
 import { makeSettingsServer } from '../../settingsServer.ts';
 import { fakeWorkspaceSource, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';

@@ -100,6 +100,12 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     return this.#inTurn((trx) => this.#keep(trx, draft, address));
   }
 
+  /** Whether there is no workspace but this one. */
+  async isOnly(id: string): Promise<boolean> {
+    const other = await this.db.selectFrom('workspaces').select('id').where('id', '<>', id).limit(1).executeTakeFirst();
+    return other === undefined;
+  }
+
   /** Whether no workspace has this address now. */
   isAddressFree(address: string): Promise<boolean> {
     return isAddressFree(this.db, address);

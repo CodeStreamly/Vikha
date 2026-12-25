@@ -3,8 +3,8 @@
 /**
  * The copy's workspace over HTTP: `POST /api/workspace/delete` with `{"name": "<its name>"}` deletes it and all its
  * data for good, for its owner only, and ends the session, as signing out does (a name entered by leaves the copy's
- * list with its last workspace, `EntryService.forget`); `GET /workspace/delete` is the page
- * where the owner does it, typing the name.
+ * list with its last workspace, `EntryService.forget`); `GET /workspace/delete` is the page where the owner does it,
+ * typing the name.
  *
  * @remarks
  * `GET /api/workspace` gives the workspace's settings as the copy runs on them, under `workspace` (null in an empty
@@ -24,9 +24,11 @@
  * else of the settings: `{"to": "github" | "link" | "email" | "off"}` with the chosen address (`link` or `email`).
  *
  * The owner is the person the session names, or on a copy without sign-in the one entered by name on its own machine.
- * An agent never deletes the workspace: MCP's `delete_workspace` opens or gives this page. Answers: 204 deleted, 400 a
- * malformed body, 401 nobody signed in or entered, 403 not the owner, 422 the name is another or there is no
- * workspace.
+ * An agent never deletes the workspace: MCP's `delete_workspace` opens or gives this page. With `"tell": "last"` beside
+ * the name the answer says whether the copy holds no other workspace then. Answers: 200 `{"last": true | false}`
+ * deleted, 204 deleted where `tell` was not sent, 400 a malformed body, 401 nobody signed in
+ * or entered, 403 not the owner, 422 the name is another or there is no workspace. The 204 is for a page open from
+ * before `tell`: it goes no sooner than two weeks after the release that brings `tell`.
  */
 import { oneProject } from '@vikha/domain';
 import type { Hono } from 'hono';
@@ -53,8 +55,8 @@ const LIMIT = 1024;
 /** The largest body a save takes: the icon, and 64 KB with the AI's guide and the automations in it. */
 const SAVE_LIMIT = MAX_ICON + 64 * 1024;
 
-/** What a delete sends: the workspace's name, as the confirmation. */
-const DELETE = z.object({ name: z.string().min(1).max(200) }).strict();
+/** What a delete sends: the workspace's name, as the confirmation, and that it is to be told what the copy holds then. */
+const DELETE = z.object({ name: z.string().min(1).max(200), tell: z.literal('last').optional() }).strict();
 
 /** The page that holds the workspace's delete, in the page's folder. */
 const DELETE_PAGE = { path: '/workspaceDelete.html', what: "workspace's delete page" };
@@ -62,6 +64,13 @@ const DELETE_PAGE = { path: '/workspaceDelete.html', what: "workspace's delete p
 /** The way out after the delete: the session ended, or the name forgotten. */
 async function leaving(c: Ctx, signIn: SignInService | null): Promise<Response> {
   return signIn === null ? bare(c, { status: 204, cookies: forgottenLines(c) }) : signedOut(c, signIn);
+}
+
+/** The way out with this told in it, its cookies as they are. */
+function telling(left: Response, told: { readonly last: boolean }): Response {
+  const headers = new Headers(left.headers);
+  headers.set('Content-Type', 'application/json; charset=utf-8');
+  return new Response(JSON.stringify(told), { status: 200, headers });
 }
 
 /**
@@ -110,11 +119,12 @@ function exampleDeleted(c: Ctx, services: Services): Promise<Response> {
 async function deleted(c: Ctx, services: Services, text: string): Promise<Response> {
   const person = askingPerson(c, services);
   if (person === null) return json(c, 401, { error: 'Enter first' });
-  const { name } = DELETE.parse(JSON.parse(text));
+  const { name, tell } = DELETE.parse(JSON.parse(text));
   const owner = knownAs(services.workspace.held()?.settings ?? {}, person.email);
-  await services.workspace.remove({ by: { email: person.email }, name });
+  const isLast = await services.workspace.remove({ by: { email: person.email }, name });
   await services.entry.forget(owner);
-  return leaving(c, services.signIn);
+  const left = await leaving(c, services.signIn);
+  return tell === undefined ? left : telling(left, { last: isLast });
 }
 
 /** The settings read and saved, where problems go, the example deleted, and the workspace's delete with its page. */

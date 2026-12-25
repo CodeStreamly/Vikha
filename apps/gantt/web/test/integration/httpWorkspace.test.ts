@@ -8,12 +8,21 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RequestRefusedError } from '../../src/application/ports.ts';
 import { httpWorkspace } from '../../src/infrastructure/httpWorkspace.ts';
+import { outcomesOf } from '../calls.ts';
 import { fakeServer } from '../fixtures.ts';
 
-void test('a delete is POST /api/workspace/delete with the name, done once the server answers 204', async () => {
-  const s = fakeServer(204, null);
-  await httpWorkspace(s.fetchFn).remove('Acme');
-  assert.deepEqual(s.calls, ['POST /api/workspace/delete {"name":"Acme"}']);
+void test('a delete is POST /api/workspace/delete with the name, asking to be told whether it was the copy’s last', async () => {
+  const s = fakeServer(200, { last: true });
+  const told = [await httpWorkspace(s.fetchFn).remove('Acme')];
+  told.push(await httpWorkspace(fakeServer(200, { last: false }).fetchFn).remove('Acme'));
+  assert.deepEqual([s.calls, told], [['POST /api/workspace/delete {"name":"Acme","tell":"last"}'], [true, false]]);
+});
+
+void test('an answer that does not say what the copy holds then is a failure, not taken for a yes or a no', async () => {
+  const outcomes = await outcomesOf([{}, { last: 'yes' }, null], (answer) =>
+    httpWorkspace(fakeServer(200, answer).fetchFn).remove('Acme'),
+  );
+  assert.deepEqual(outcomes, ['HTTP 200', 'HTTP 200', 'HTTP 200']);
 });
 
 void test("each refusal the server gives is a RequestRefusedError with the server's reason", async () => {

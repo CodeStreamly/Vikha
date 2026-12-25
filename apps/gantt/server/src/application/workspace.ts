@@ -120,10 +120,7 @@ export class CopyWorkspace implements EntryDoor {
     return this.#workspace === null ? 'member' : roleIn(this.#workspace.settings, email);
   }
 
-  /**
-   * A member came in: the first one into a workspace with no owner becomes it, unless another server made someone the
-   * owner first: that one stays, and the workspace is read again.
-   */
+  /** A member came in: the first where there is no owner becomes it, unless another server named one: it is read. */
   enter(email: string): Promise<void> {
     return this.#line.run(async () => {
       const workspace = this.#workspace;
@@ -187,17 +184,19 @@ export class CopyWorkspace implements EntryDoor {
   }
 
   /**
-   * Delete the workspace and all its data for good, when its owner asks and names it; the copy is empty after.
+   * Delete the workspace for good when its owner asks and names it, no other: whether it was the last, asked first.
    *
    * @throws NotOwnerError when someone else asks; RefusedError when the name is another or there is no workspace.
    */
-  remove(asked: { readonly by: Deleter; readonly name: string }): Promise<void> {
+  remove(asked: { readonly by: Deleter; readonly name: string }): Promise<boolean> {
     return this.#line.run(async () => {
       const workspace = this.#workspace;
       if (workspace === null) throw new RefusedError('This copy holds no workspace');
       deletable(workspace, asked);
+      const isLast = await this.#deps.store.isOnly(workspace.id);
       await this.#undone(workspace.id);
       this.#deps.say(`Workspace ${workspace.id} deleted by its owner`);
+      return isLast;
     });
   }
 

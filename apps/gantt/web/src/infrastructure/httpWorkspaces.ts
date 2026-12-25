@@ -7,11 +7,11 @@
  * @remarks
  * The list answers 200 `{"workspaces": [...]}`, refused whole when it holds a row the page cannot read; a row says
  * whose it is (`email`, or `person` for one entered by name), how many are in it (`members`) and the day the person
- * last signed in there (`lastIn`), each null when not known; a switch
- * answers 200 and an add 201 with `{"workspace": {"id", "name"}, "url"}`, the workspace opened and the address it opens
- * at, `url` only where the copy gives its workspaces addresses (#385), as in each row of the list; whether an address
- * is free answers 200 `{"ok": true}` or `{"ok": false}`. An add at an address not available answers 409; any other
- * refusal (400, 401, 403, 422) rejects with the server's `error`.
+ * last signed in there (`lastIn`), each null when not known, and in the open one's row, to its owner, whether it is the
+ * copy's last (`last`); a switch answers 200 and an add 201 with `{"workspace": {"id", "name"}, "url"}`, the workspace
+ * opened and the address it opens at, `url` only where the copy gives its workspaces addresses (#385), as in each row
+ * of the list; whether an address is free answers 200 `{"ok": true}` or `{"ok": false}`. An add at an address not
+ * available answers 409; any other refusal (400, 401, 403, 422) rejects with the server's `error`.
  */
 import {
   AddressTakenError,
@@ -46,12 +46,20 @@ function comingsOf(value: unknown): Pick<WorkspaceRow, 'members' | 'lastIn'> | n
   return { members, lastIn };
 }
 
+/** Whether a row's workspace is the copy's last, nothing when the row does not say; null when not a yes or a no. */
+function lastOf(value: unknown): Pick<WorkspaceRow, 'last'> | null {
+  const last = fieldOf(value, 'last');
+  if (last === undefined) return {};
+  return typeof last === 'boolean' ? { last } : null;
+}
+
 /**
  * What a row says of its workspace and the person in it, every part of it; null when one part is not as it should be.
  */
 function shownOf(value: unknown): Omit<WorkspaceRow, 'role' | 'url' | 'current' | 'expired'> | null {
-  const [mark, whose, comings] = [markOf(value), whoseOf(value), comingsOf(value)];
-  return mark === null || whose === null || comings === null ? null : { ...mark, ...whose, ...comings };
+  const [mark, whose, comings, last] = [markOf(value), whoseOf(value), comingsOf(value), lastOf(value)];
+  if (mark === null || whose === null || comings === null || last === null) return null;
+  return { ...mark, ...whose, ...comings, ...last };
 }
 
 /**

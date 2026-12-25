@@ -116,6 +116,11 @@ class OneWorkspace implements SwitcherWorkspaces {
     return Promise.resolve(held.map((one) => one.id));
   }
 
+  /** No other is ever held beside it. */
+  isOnly(): Promise<boolean> {
+    return Promise.resolve(true);
+  }
+
   /** No address is free for a workspace that is never made. */
   isFree(): Promise<boolean> {
     return Promise.resolve(false);

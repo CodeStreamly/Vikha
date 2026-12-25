@@ -46,7 +46,7 @@ test('AC1: the one workspace is listed under the name entered, with the role the
     [
       200,
       {
-        workspaces: [makeAcmeRow()],
+        workspaces: [makeAcmeRow({ last: true })],
       },
     ],
   );
@@ -57,7 +57,7 @@ test('#388 AC1: who is only invited is not among the people of the one workspace
   const zora = workspaceMember({ email: makeEmail('zora'), person: null, role: 'member', state: 'invited' });
   await members.keep('workspace-1', { member: zora, by: makeEmail(), note: '' });
   const [, answer] = await (await olaOnAcme(members))({ path: '/api/workspaces' });
-  assert.deepEqual(answer, { workspaces: [makeAcmeRow()] });
+  assert.deepEqual(answer, { workspaces: [makeAcmeRow({ last: true })] });
 });
 
 test('AC5: a switch to a workspace the app does not serve is 403', async () => {
@@ -77,7 +77,7 @@ test('AC4: «Add» is refused where the app serves one workspace, no address is 
       [200, { ok: false }, []],
       [422, { error: 'This copy serves one workspace' }, []],
       {
-        workspaces: [makeAcmeRow()],
+        workspaces: [makeAcmeRow({ last: true })],
       },
     ],
   );

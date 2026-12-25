@@ -151,7 +151,7 @@ export async function listedIn<T>(reply: Reply, key: string, read: (value: unkno
   return items;
 }
 
-/** POST a name to this path, as entering and the workspace's delete send it: the server's reply. */
+/** POST a name to this path, as entering sends it: the server's reply. */
 export function postName(fetchFn: Fetch<'POST'>, path: string, name: string): Promise<Reply> {
   return fetchFn(path, jsonRequest('POST', { name }));
 }

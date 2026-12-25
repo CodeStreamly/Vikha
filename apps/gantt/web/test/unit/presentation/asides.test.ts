@@ -67,6 +67,16 @@ void test('AC1: the start shows the list over the workspaces it has read, withou
   assert.deepEqual([isShown, picked[0]?.workspaces?.length, reports], [true, 2, []]);
 });
 
+void test('#469: the list at the start is told the reason the start took from its address, and none without one', async () => {
+  const { asides, picked } = makeAsides([]);
+  await asides.choose(makeDanas(), makeUnopened(), 'Cancelled');
+  await asides.choose(makeDanas(), makeUnopened(), null);
+  assert.deepEqual(
+    picked.map(({ error }) => error),
+    ['Cancelled', null],
+  );
+});
+
 void test('AC3: the start shows the list to a person with one workspace whom an invitation waits for', async () => {
   const { asides, picked } = makeAsides([], [makeWaitingInvitation()]);
   const isShown = await asides.choose(makeDanas(), makeUnopened().slice(0, 1), null);
@@ -176,6 +186,21 @@ void test('#386 AC1: a copy that holds no workspace shows the steps at once, and
     ],
   );
   assert.equal(start?.steps.at(-1), 'go /?pick=workspace');
+});
+
+void test('#469: somebody in no workspace whose sign-in with another account was refused gets the list, which says why, once', async () => {
+  const page = makeAsides([], [], '?signIn=Cancelled');
+  await page.asides.wait(makeInNone());
+  assert.deepEqual(
+    [page.made, page.picked.map((props) => [props.error, 'onNew' in props]), page.steps.at(-1)],
+    [[], [['Cancelled', true]], 'rewrite /'],
+  );
+});
+
+void test('#469: the steps asked for by their address are shown all the same, no reason left in it', async () => {
+  const page = makeAsides([], [], '?new=workspace&signIn=Cancelled');
+  await page.asides.wait(makeInNone());
+  assert.deepEqual([page.made.length, page.picked, page.steps.at(-1)], [1, [], 'rewrite /?new=workspace']);
 });
 
 void test('#386 AC1: with an invitation waiting the list comes first, and its own workspace opens the steps', async () => {

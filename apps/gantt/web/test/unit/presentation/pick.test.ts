@@ -248,6 +248,39 @@ void test('the reason another account’s sign-in was refused leaves the address
   assert.deepEqual([props?.workspaces?.length, steps], [2, ['rewrite /?pick=workspace']]);
 });
 
+/** Why another account's sign-in came to nothing: cancelled, ran out, or an account in no workspace of the copy. */
+const REFUSALS = [
+  'Cancelled',
+  'The sign-in expired; start it again',
+  `${makeEmail('lena')} may not sign in to this copy; ask its owner to add you`,
+];
+
+void test('#469: the list is told why another account’s sign-in came to nothing, beside its workspaces and account', async () => {
+  const drawn: unknown[] = [];
+  for (const why of REFUSALS) {
+    const search = `?pick=workspace&${new URLSearchParams({ signIn: why }).toString()}`;
+    const { props } = await makeList(makeUnopened(), { search });
+    drawn.push([props?.error, props?.workspaces?.length, props?.account?.name]);
+  }
+  assert.deepEqual(drawn, [
+    ['Cancelled', 2, 'Dana Reyes'],
+    ['The sign-in expired; start it again', 2, 'Dana Reyes'],
+    ['lena@acme.example may not sign in to this copy; ask its owner to add you', 2, 'Dana Reyes'],
+  ]);
+});
+
+void test('#469: with nothing refused the list is told no reason, and a pick after a refusal leads on with none', async () => {
+  const [quiet, refused] = [
+    await makeList(makeUnopened()),
+    await makeList(makeUnopened(), { search: '?pick=workspace&signIn=Cancelled' }),
+  ];
+  await refused.props?.onPick?.('ws-2', makePress());
+  assert.deepEqual(
+    [quiet.props?.error, refused.steps, refused.seen.props.length],
+    [null, ['rewrite /?pick=workspace', 'open ws-2', 'go /'], 1],
+  );
+});
+
 void test('the list has an address of its own', () => {
   assert.deepEqual([PICK_PAGE.slice(1), '?pick=team', '?new=workspace', ''].map(isPicking), [
     true,

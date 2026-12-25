@@ -26,12 +26,13 @@ const START = '/';
 /** What the page's form is told: who is signed in, the workspace open, and their role in it. */
 export interface Deleting {
   readonly person: SignedInPerson;
-  readonly workspace: { readonly id: string; readonly name: string };
+  /** `last`: the copy holds no other, so deleting it leaves the copy empty. */
+  readonly workspace: { readonly id: string; readonly name: string; readonly last: boolean };
   readonly role: AccessRole | null;
 }
 
 /** The server that deletes and says who is in, where its failures go, and how the browser goes on once it is deleted. */
-interface DeletePorts {
+export interface DeletePorts {
   readonly workspace: WorkspaceServer;
   readonly session: SessionSource;
   readonly reporter: ErrorReporter;
@@ -73,7 +74,7 @@ async function formFor(person: SignedInPerson, ports: OpeningPorts, asked: strin
   const found = await (asked === null || asked === '' ? openNow(ports) : namedNow(ports, asked));
   if (typeof found === 'string') return found;
   const { id, name, role } = found;
-  return ledAcross(found, ports.at) ?? { person, workspace: { id, name }, role };
+  return ledAcross(found, ports.at) ?? { person, workspace: { id, name, last: found.last === true }, role };
 }
 
 /**
@@ -115,6 +116,12 @@ export async function openDelete(ports: OpeningPorts, asked: string | null): Pro
   return null;
 }
 
+/** A workspace deleted, as the design's delete hears it, and whether it was the copy's last, as the server said. */
+export interface Deleted {
+  readonly ok: true;
+  readonly last: boolean;
+}
+
 /** The server's refusal is shown in the form; any other failure is also reported. */
 const REFUSED = { kind: RequestRefusedError, action: 'delete the workspace' };
 
@@ -126,9 +133,9 @@ const REFUSED = { kind: RequestRefusedError, action: 'delete the workspace' };
  * also reported. The address of a workspace deleted at its own is no workspace's any more, so the session read again
  * there says where the copy's own is.
  */
-export async function deleteWorkspace(ports: DeletePorts, { name }: { readonly name: string }): Promise<{ ok: true }> {
-  await reportedUnless(ports.reporter, REFUSED, () => ports.workspace.remove(name));
+export async function deleteWorkspace(ports: DeletePorts, { name }: { readonly name: string }): Promise<Deleted> {
+  const isLast = await reportedUnless(ports.reporter, REFUSED, () => ports.workspace.remove(name));
   const { home = '' } = await readSession(ports.session, ports.reporter);
   ports.go(`${home}${START}`);
-  return { ok: true };
+  return { ok: true, last: isLast };
 }

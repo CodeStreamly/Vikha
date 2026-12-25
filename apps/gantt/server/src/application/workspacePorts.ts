@@ -1,12 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What keeping the copy's workspace needs from outside: the database's workspaces and the files beside them; `ports.ts` hands them on. */
-import type { AccessRole, GanttCost, GanttReceipt, ProblemRule, WorkspaceMember } from '@vikha/domain';
+import type { AccessRole, WorkspaceMember } from '@vikha/domain';
 import type { Newcomer } from '../domain/demo.ts';
-import type { CardSent } from '../domain/keepingCards.ts';
-import type { TimeOffSent } from '../domain/keepingTimeOff.ts';
-import type { Picture } from '../domain/profile.ts';
-import type { RawPayment, RawPaymentsDoc } from '../domain/raw.ts';
 import type { TeamToml } from '../domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
 
@@ -20,6 +16,8 @@ export interface Workspaces {
   hadOne(): Promise<boolean>;
   /** Whether the copy holds any workspace now. */
   holdsAny(): Promise<boolean>;
+  /** Whether the copy holds no workspace but this one. */
+  isOnly(id: string): Promise<boolean>;
   /** Whether no workspace of the copy has this address. */
   isAddressFree(address: string): Promise<boolean>;
   /**
@@ -157,6 +155,8 @@ export interface SwitcherWorkspaces {
   cameIn(id: string, email: string): Promise<void>;
   /** The ids of every workspace the person belongs to: the ones they own first, each group the oldest first. */
   allOf(email: string): Promise<readonly string[]>;
+  /** Whether the copy holds no workspace but this one. */
+  isOnly(id: string): Promise<boolean>;
   /** Whether a new workspace may have this address: it may be one, is not kept for Vikha, and no workspace has it. */
   isFree(address: string): Promise<boolean>;
   /**
@@ -168,69 +168,6 @@ export interface SwitcherWorkspaces {
   make(maker: Newcomer, asked: AskedWorkspace): Promise<Addressed>;
   /** The same, only while the copy holds no workspace; null, and nothing made, when it holds any. */
   makeFirst(maker: Newcomer, asked: AskedWorkspace): Promise<Addressed | null>;
-}
-
-/** A procurement of the demo, its project named by name (the plan gives its id). */
-export type DemoCost = Omit<GanttCost, 'id' | 'log'>;
-
-/** Money received on one of the demo's payments, by the payment's id. */
-export type DemoReceipt = GanttReceipt & { readonly payment: string };
-
-/** A member of the demo besides its owner: their email, id on the team, role and the projects they see by name. */
-export interface DemoMember {
-  readonly email: string;
-  readonly person: string;
-  readonly role: AccessRole;
-  /** The projects they see by name; null: every one. */
-  readonly projects: readonly string[] | null;
-}
-
-/** The days a demo is caught up over: after the day it was last caught up to (null: a demo being made), up to today. */
-export interface DemoSpan {
-  readonly after: string | null;
-  readonly upTo: string;
-}
-
-/** What a span of days adds to a demo's books, each part through its use case. */
-export interface DemoEvents {
-  /** The payments that became known, as the PM's payments file holds them. */
-  readonly payments: RawPaymentsDoc & { readonly payments: RawPayment[] };
-  /** The money received on the demo's payments. */
-  readonly receipts: readonly DemoReceipt[];
-  /** What the studio booked to pay for. */
-  readonly costs: readonly DemoCost[];
-}
-
-/** Time off one of the studio's people asks for, and what the PM decides on it (null: it waits). */
-export interface DemoRequest {
-  readonly off: TimeOffSent;
-  readonly decided: 'approved' | 'declined' | null;
-}
-
-/** What the card of one of the studio's people says. */
-export interface DemoCard {
-  readonly person: string;
-  readonly card: CardSent;
-}
-
-/** The invented studio a demo is filled with: one timeline, of which a day (`YYYY-MM-DD`) shows up to six months ahead. */
-export interface DemoContent {
-  /** The id of the PM's seat: the newcomer takes it, and the demo's changes are theirs. */
-  readonly seat: string;
-  /** The team, with the time off known on the day. */
-  team(day: string): TeamToml;
-  /** What the span of days adds to the demo's books. */
-  events(span: DemoSpan): DemoEvents;
-  /** Who sees what besides the owner, the projects named as known on the day. */
-  members(day: string): readonly DemoMember[];
-  /** The time off its people ask for on the day the demo is made. */
-  requests(day: string): readonly DemoRequest[];
-  /** The cards its people have on that day. */
-  cards(day: string): readonly DemoCard[];
-  /** The rule of the check the studio switched off, and of the problem it said is not one. */
-  readonly decided: { readonly off: ProblemRule; readonly dismissed: ProblemRule };
-  /** The photos its people put in, each by their email. */
-  readonly photos: readonly { readonly email: string; readonly picture: Picture }[];
 }
 
 /** A member's role, rights or state as set, with who set them (their email) and why. */

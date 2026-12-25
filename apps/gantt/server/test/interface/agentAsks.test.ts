@@ -208,7 +208,8 @@ test('each tool says what it does: it asks the person, and deletes nothing itsel
         'database dumped first. Nothing changes unless the person says yes.',
       'Deletes nothing itself: gives the page where the owner, signed in, deletes the workspace with its plan, ' +
         'money, people, settings and connections for good by typing its name, and opens it for the person when the ' +
-        'client can. The copy is empty after; the next person to sign in makes a workspace.',
+        'client can. No other workspace is touched; after the last one the copy is empty, and the next person to ' +
+        'sign in makes a workspace.',
     ],
   );
 });

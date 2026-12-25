@@ -9,7 +9,7 @@ import { openedAgain, type Opened } from './loadPlan.ts';
 import type { PlanSource, SharedSettings } from './ports.ts';
 import type { ProblemsKeeper } from './problems.ts';
 import type { SettingsKeeper } from './settings.ts';
-import type { EnteredWorkspaces } from './workspaces.ts';
+import type { EnteredWorkspaces } from './enteredWorkspaces.ts';
 import type { WorkspaceSetupKeeper } from './workspaceSetup.ts';
 
 /** A state of the page: the plan as opened, and the settings GanttApp was last handed (null: this browser's own). */

@@ -32,7 +32,7 @@ import { httpTeamCalendar } from './infrastructure/httpTeamCalendar.ts';
 import { httpWorkspaceView } from './infrastructure/httpWorkspaceView.ts';
 import { WorkspaceSetupKeeper } from './application/workspaceSetup.ts';
 import { withAddress } from './presentation/workspaceMove.ts';
-import { openSetup, type OwnerActs } from './presentation/workspaceSetup.ts';
+import { openSetup } from './presentation/workspaceSetup.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { mountPage } from './presentation/ganttPage.ts';
 import { lettingIn } from './presentation/accountWindow.ts';
@@ -55,10 +55,11 @@ import type { SignedInHere } from './presentation/signedIn.ts';
 import { switcherOf } from './presentation/switcher.ts';
 import { httpWorkspaces } from './infrastructure/httpWorkspaces.ts';
 import { httpWaitingInvitations } from './infrastructure/httpWaitingInvitations.ts';
-import { EnteredWorkspaces, readWorkspaces } from './application/workspaces.ts';
+import { EnteredWorkspaces } from './application/enteredWorkspaces.ts';
+import { readWorkspaces } from './application/workspaces.ts';
 import { stepsAddress } from './presentation/workspaceSteps.ts';
 import { mountNoWorkspace } from './presentation/noWorkspace.ts';
-import { deleteWorkspace } from './application/workspaceDelete.ts';
+import { ownerActsIn } from './presentation/deleting.ts';
 import { httpWorkspace } from './infrastructure/httpWorkspace.ts';
 import { listenUncaught } from './presentation/uncaught.ts';
 
@@ -133,14 +134,9 @@ const switcherWiring = {
   },
 };
 
-/** The workspace at the server, to delete, and who is in once it is. */
-const toDelete = { workspace: httpWorkspace(fetchHere), session: sessions };
-
-/** What the workspace's owner alone does in its settings: delete it, then the copy's start; delete the example. */
-const ownerActs: OwnerActs = {
-  remove: (asked) => deleteWorkspace({ ...toDelete, reporter, go: goTo }, asked),
-  redraw: switcherWiring.redraw,
-};
+/** The workspace at the server, to delete, who is in once it is, where its owner goes then, and the page drawn again. */
+const { redraw: redrawn } = switcherWiring;
+const deleting = { workspace: httpWorkspace(fetchHere), session: sessions, reporter, go: goTo, redraw: redrawn };
 
 /** What the page shows of the person who entered: who they are in the tracker, their workspaces, a sign-in refused. */
 interface Entered extends Pick<SignedInHere, 'refusal'> {
@@ -181,7 +177,8 @@ function openPlan(session: PageSession, entered: Entered): void {
   const clients = openClients(connections, reporter, switcherWiring.redraw);
   const today = new Date().toISOString().slice(0, 10);
   const people = openTeam(new MembersKeeper(members, session.person), reporter, readsMembers(session));
-  const setup = openSetup(setups, reporter, { owner: session.person?.role === 'owner' ? ownerActs : null, letIn });
+  const owner = session.person?.role === 'owner' ? ownerActsIn(window, entered.workspaces, deleting) : null;
+  const setup = openSetup(setups, reporter, { owner, letIn });
   const draw = mountPage({
     signedIn: signedInHere(session, entered),
     window,

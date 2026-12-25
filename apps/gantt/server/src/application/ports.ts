@@ -31,11 +31,8 @@ export type {
   DemoReceipt,
   DemoRequest,
   DemoSpan,
-  MemberChange,
-  MembersStore,
-  WorkspaceFiles,
-  Workspaces,
-} from './workspacePorts.ts';
+} from './demoPorts.ts';
+export type { MemberChange, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
 /** A pull refused because the workspace has no task source connected yet: a state to show, not a failure. */
 export class NotConnectedError extends Error {}
 

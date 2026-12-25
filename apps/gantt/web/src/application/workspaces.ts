@@ -39,6 +39,8 @@ export interface WorkspaceRow {
   readonly current: boolean;
   /** Whether its sign-in ran out. */
   readonly expired: boolean;
+  /** Whether the copy holds no other; there only for the open one's owner. */
+  readonly last?: boolean;
 }
 
 /**
@@ -168,16 +170,8 @@ export async function askAddress(at: Asking, address: string): Promise<{ readonl
   return { ok: await reported(at.reporter, 'ask whether an address is free', () => at.source.isFree(address)) };
 }
 
-/** The workspaces the browser entered, or null once a failure to read them is reported. */
-export function readWorkspaces(
-  source: Pick<WorkspaceSource, 'list'>,
-  reporter: ErrorReporter,
-): Promise<readonly WorkspaceRow[] | null> {
-  return orReported(() => source.list(), reporter, { action: 'read the workspaces' });
-}
-
 /** The id of the workspace open among these; undefined when none is. */
-function openIn(rows: readonly WorkspaceRow[]): string | undefined {
+export function openIn(rows: readonly WorkspaceRow[]): string | undefined {
   return rows.find((row) => row.current)?.id;
 }
 
@@ -212,36 +206,10 @@ export function endingOf(rows: readonly WorkspaceRow[] | null): string | null {
   return host.slice(host.indexOf('.'));
 }
 
-/** The workspaces entered as the page shows them: as it opened, then as last read again. */
-export class EnteredWorkspaces {
-  readonly #source: Pick<WorkspaceSource, 'list'>;
-  #rows: readonly WorkspaceRow[] | null;
-
-  /** Over the rows the page opened with; null when they were not read. */
-  constructor(source: Pick<WorkspaceSource, 'list'>, rows: readonly WorkspaceRow[] | null) {
-    this.#source = source;
-    this.#rows = rows;
-  }
-
-  /** The rows to show; null when they were not read. */
-  rows(): readonly WorkspaceRow[] | null {
-    return this.#rows;
-  }
-
-  /**
-   * Read the workspaces again: whether another is open than the page's, and what takes the rows up.
-   *
-   * @remarks
-   * A page opened without them asks nothing and stays where it is.
-   */
-  async again(): Promise<{ readonly isElsewhere: boolean; readonly take: () => void }> {
-    if (this.#rows === null) return { isElsewhere: false, take: () => undefined };
-    const rows = await this.#source.list();
-    return {
-      isElsewhere: openIn(rows) !== openIn(this.#rows),
-      take: () => {
-        this.#rows = rows;
-      },
-    };
-  }
+/** The workspaces the browser entered, or null once a failure to read them is reported. */
+export function readWorkspaces(
+  source: Pick<WorkspaceSource, 'list'>,
+  reporter: ErrorReporter,
+): Promise<readonly WorkspaceRow[] | null> {
+  return orReported(() => source.list(), reporter, { action: 'read the workspaces' });
 }

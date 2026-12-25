@@ -11,7 +11,6 @@ import {
   addWorkspace,
   AddressTakenError,
   askAddress,
-  EnteredWorkspaces,
   mustPick,
   ownIn,
   pickWorkspace,
@@ -133,24 +132,6 @@ void test('#386 AC2: an address is free or not as the server says; a question th
     [said, answering.reports, failing.reports],
     [[{ ok: true }, { ok: false }], [], [['HTTP 502', { action: 'ask whether an address is free' }]]],
   );
-});
-
-void test('the workspaces read again show once taken up; another open at the server is seen before', async () => {
-  const [rows, renamed] = [makeTwoWorkspaceRows(), makeWorkspaceRow({ name: 'Acme Studio' })];
-  const entered = new EnteredWorkspaces(fakeWorkspaceSource([renamed]).source, rows);
-  const again = await entered.again();
-  const before = entered.rows();
-  again.take();
-  const elsewhere = new EnteredWorkspaces(fakeWorkspaceSource(rows).source, [makeWorkspaceRow({ id: 'ws-2' })]);
-  assert.deepEqual([again.isElsewhere, before, entered.rows()], [false, rows, [renamed]]);
-  assert.equal((await elsewhere.again()).isElsewhere, true);
-});
-
-void test('a page opened without the workspaces asks for none again and stays where it is', async () => {
-  const entered = new EnteredWorkspaces(fakeWorkspaceSource(new Error('unused')).source, null);
-  const again = await entered.again();
-  again.take();
-  assert.deepEqual([again.isElsewhere, entered.rows()], [false, null]);
 });
 
 void test('#461 AC4: the workspace to go back to is the one open, else one with an address, never signed out', () => {

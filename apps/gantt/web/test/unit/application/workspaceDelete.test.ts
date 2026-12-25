@@ -11,12 +11,18 @@ import type { PageSession } from '../../../src/application/session.ts';
 import { deleteWorkspace, openDelete } from '../../../src/application/workspaceDelete.ts';
 import { fakeNamedCall } from '../../calls.ts';
 import { reporter } from '../../fixtures.ts';
-import { fakeSession, fakeWorkspaceSource, makeSignedInPerson, makeTwoWorkspaceRows } from '../../signingIn.ts';
+import {
+  fakeSession,
+  fakeWorkspaceSource,
+  makeSignedInPerson,
+  makeTwoWorkspaceRows,
+  makeWorkspaceRow,
+} from '../../signingIn.ts';
 
-/** A workspace server that deletes, or refuses or fails with this error; the names it was given. */
+/** A workspace server that deletes the copy's last, or refuses or fails with this error; the names it was given. */
 function fakeWorkspace(failure: Error | null = null): WorkspaceServer & { readonly names: string[] } {
   const { names, call } = fakeNamedCall(failure);
-  return { names, remove: call };
+  return { names, remove: (name) => call(name).then(() => true) };
 }
 
 /** What opening the page did: where it sent the browser, whom it asked to sign in, what it reported. */
@@ -57,7 +63,7 @@ void test('a person signed in deletes the workspace the link names, opened first
   const { source, steps } = fakeWorkspaceSource(makeTwoWorkspaceRows());
   const { ports, went, asked } = makeOpening(SIGNED_IN, source);
   const shown = [await openDelete(ports, 'ws-1'), await openDelete(ports, ''), await openDelete(ports, null)];
-  const acme = { person: SIGNED_IN.person, workspace: { id: 'ws-1', name: 'Acme' }, role: 'owner' };
+  const acme = { person: SIGNED_IN.person, workspace: { id: 'ws-1', name: 'Acme', last: false }, role: 'owner' };
   assert.deepEqual([shown, steps, went, asked], [[acme, acme, acme], ['open ws-1'], [], []]);
 });
 
@@ -65,7 +71,17 @@ void test('#266: the role is the one in the workspace open now, not the one the 
   const rows = makeTwoWorkspaceRows().map((row) => ({ ...row, current: row.id === 'ws-2' }));
   const { ports } = makeOpening(SIGNED_IN, fakeWorkspaceSource(rows).source);
   const lumen = await openDelete(ports, 'ws-2');
-  assert.deepEqual([lumen?.workspace, lumen?.role], [{ id: 'ws-2', name: 'Lumen Works' }, 'member']);
+  assert.deepEqual([lumen?.workspace, lumen?.role], [{ id: 'ws-2', name: 'Lumen Works', last: false }, 'member']);
+});
+
+void test('#464: the form is told the workspace is the copy’s last one only when the server says so', async () => {
+  const [acme, lumen] = makeTwoWorkspaceRows().map((row) => ({ ...row, last: row.id === 'ws-1' }));
+  const told: unknown[] = [];
+  for (const row of [acme, { ...acme, last: false }, makeWorkspaceRow(), { ...lumen, current: true }]) {
+    const { ports } = makeOpening(SIGNED_IN, fakeWorkspaceSource([makeWorkspaceRow(row)]).source);
+    told.push((await openDelete(ports, null))?.workspace.last);
+  }
+  assert.deepEqual(told, [true, false, false, false]);
 });
 
 void test('with no workspace open, or none that could be read, there is nothing to delete: the start, a failure reported', async () => {
@@ -111,15 +127,16 @@ function makeDeleting(failure: Error | null, session: PageSession | Error = SIGN
   return { remove: () => deleteWorkspace(ports, { name: 'Acme' }), names: workspace.names, went, seen };
 }
 
-void test('the workspace named is deleted, then the browser goes to the copy’s start', async () => {
+void test('the workspace named is deleted, then the browser goes to the copy’s start, told whether it was the last', async () => {
   const { remove, names, went } = makeDeleting(null);
-  assert.deepEqual([await remove(), names, went], [{ ok: true }, ['Acme'], ['/']]);
+  assert.deepEqual([await remove(), names, went], [{ ok: true, last: true }, ['Acme'], ['/']]);
 });
 
 void test('#709: deleted at its own address, which is nobody’s then, it leaves the browser at the copy’s own', async () => {
   const gone = makeDeleting(null, { person: null, ways: [], names: [], home: 'https://vikha.local' });
   const unread = makeDeleting(null, new Error('HTTP 502'));
-  assert.deepEqual([await gone.remove(), await unread.remove()], [{ ok: true }, { ok: true }]);
+  const done = { ok: true, last: true };
+  assert.deepEqual([await gone.remove(), await unread.remove()], [done, done]);
   assert.deepEqual(
     [gone.went, unread.went, unread.seen.reports],
     [['https://vikha.local/'], ['/'], [['HTTP 502', { action: 'read the session' }]]],

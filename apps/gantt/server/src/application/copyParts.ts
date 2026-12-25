@@ -5,12 +5,13 @@ import type { Fixed } from '../domain/settingsRunning.ts';
 import type { Workspace } from '../domain/workspace.ts';
 import type { AuthoredCopy } from './author.ts';
 import type { CostsService } from './costs.ts';
+import type { DemoContent } from './demoPorts.ts';
 import type { PaymentsService } from './money.ts';
 import type { CalendarAccounts, Clock, DecisionsStore, PeopleStores, TakenEventsStore, TeamSource } from './ports.ts';
 import type { ProfilesService } from './profiles.ts';
 import type { ProjectsService } from './projectChanges.ts';
 import type { PlanService } from './refresh.ts';
-import type { Belonging, DemoContent, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
+import type { Belonging, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
 
 /** What the team's calendar is connected with: the service asked now, and what was taken in from each calendar. */
 export interface CalendarParts {

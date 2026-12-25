@@ -6,7 +6,8 @@
  * (`logo`; null: none, or the sign-in ran out), the email it is entered with (null: by name) or the name (`person`;
  * null: an account), the person's role there, how many people are in it (`members`) and the day the person last came
  * into it (`lastIn`; null: never), the `url` it opens at where the copy offers one (`places.ts`), whether it is the one
- * open and whether its sign-in ran out; `PUT /api/session` with
+ * open and whether its sign-in ran out, and in the open one's row, to its owner alone, whether it is the copy's last
+ * (`last`); `PUT /api/session` with
  * `{"workspace": "<id>"}` opens another; `GET /api/workspaces/address?address=acme` answers whether a new workspace may
  * have the address; `POST /api/workspaces` with `{"name": "...", "address": "acme", "start": "example"}` makes a
  * workspace owned by the person and opens it, without signing out; `"person": {"name", "picture"}` beside them is how

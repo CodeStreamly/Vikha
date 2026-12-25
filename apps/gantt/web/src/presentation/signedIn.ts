@@ -58,10 +58,10 @@ export function workspaceOf(row: WorkspaceRow): Workspace {
 }
 
 /**
- * The switcher's list, the current one and the company it is: the rows read, the open one's name as the company;
- * else the workspace here alone, and no company.
+ * The switcher's list, the current one, the company it is and, to its owner, whether it is the copy's last: the rows
+ * read, the open one's name as the company; else the workspace here alone, and no company.
  */
-function listed(signedIn: SignedInHere): Pick<GanttAppProps, 'workspaces' | 'workspace' | 'company'> {
+function listed(signedIn: SignedInHere): Pick<GanttAppProps, 'workspaces' | 'workspace' | 'company' | 'workspaceLast'> {
   const { rows } = signedIn.switcher;
   if (rows === null || rows.length === 0) {
     const here = { id: HERE, name: signedIn.place, logo: null, email: signedIn.email, role: signedIn.role };
@@ -69,7 +69,8 @@ function listed(signedIn: SignedInHere): Pick<GanttAppProps, 'workspaces' | 'wor
   }
   const open = rows.find((row) => row.current);
   const company = open === undefined ? {} : { company: { name: open.name, logo: open.logo, accent: null } };
-  return { workspaces: rows.map(workspaceOf), workspace: open?.id ?? '', ...company };
+  const last = open?.last === undefined ? {} : { workspaceLast: open.last };
+  return { workspaces: rows.map(workspaceOf), workspace: open?.id ?? '', ...company, ...last };
 }
 
 /**
@@ -94,6 +95,7 @@ export function whoProps(
   | 'workspaces'
   | 'workspace'
   | 'company'
+  | 'workspaceLast'
   | 'switching'
   | 'onWorkspace'
   | 'onAddWorkspace'

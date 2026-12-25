@@ -11,7 +11,8 @@
  * workspace its person no longer belongs to is not shown. A live sign-in also lists the copy's other workspaces its
  * person belongs to, under it, so one invited since is reached without signing in again. Who a sign-in names is found
  * by the caller from its tokens or its name, never from what the browser says. The day a person last came into a
- * workspace is kept as they enter it (#388), never as an open page is read again.
+ * workspace is kept as they enter it (#388), never as an open page is read again. Whether the open workspace is the
+ * copy's last (#464), which its delete says, is told to its owner alone.
  *
  * @perf A row is read per workspace a browser holds, a handful: each one's role comes from its own team and members.
  *
@@ -103,6 +104,8 @@ interface SwitcherRow {
   readonly lastIn: string | null;
   readonly current: boolean;
   readonly expired: boolean;
+  /** Whether the copy holds no other workspace; only in the row of the open one, to its owner, who may delete it. */
+  readonly last?: boolean;
 }
 
 /** The rows found so far and the workspaces they hold, the open one, and the sign-in being listed. */
@@ -210,7 +213,7 @@ export class WorkspaceSwitcher {
         const under = { email: signIn.email, person: signIn.name };
         listing.rows.push({ id, name, ...unknown, ...under, current: id === listing.open, expired: true });
       } else {
-        this.#listed(listing, signIn, await this.#workspaces.listedFor(entered.id, email));
+        await this.#listed(listing, signIn, await this.#workspaces.listedFor(entered.id, email));
       }
     }
   }
@@ -222,13 +225,15 @@ export class WorkspaceSwitcher {
     for (const id of await this.#workspaces.allOf(email)) {
       if (listing.seen.has(id)) continue;
       listing.seen.add(id);
-      this.#listed(listing, signIn, await this.#workspaces.listedFor(id, email));
+      await this.#listed(listing, signIn, await this.#workspaces.listedFor(id, email));
     }
   }
 
   /** The row of a workspace the live sign-in's person is in, under its email or name; none when they are not. */
-  #listed(listing: Listing, { email, name }: HeldSignIn, listed: ListedWorkspace | null): void {
+  async #listed(listing: Listing, { email, name }: HeldSignIn, listed: ListedWorkspace | null): Promise<void> {
     if (listed === null) return;
-    listing.rows.push({ ...listed, email, person: name, current: listed.id === listing.open, expired: false });
+    const isCurrent = listed.id === listing.open;
+    const last = isCurrent && listed.role === 'owner' ? { last: await this.#workspaces.isOnly(listed.id) } : {};
+    listing.rows.push({ ...listed, email, person: name, current: isCurrent, expired: false, ...last });
   }
 }

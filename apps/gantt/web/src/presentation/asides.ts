@@ -37,6 +37,7 @@ import {
 import { mountFirstVisit } from './firstVisit.ts';
 import { isLed, landingAt, type LeadHost } from './leading.ts';
 import { isPicking, mountPick } from './pick.ts';
+import { takeRefusal } from './signIn.ts';
 import { isMakingWorkspace, mountSteps } from './workspaceSteps.ts';
 
 /** The window each of the pages mounts into. */
@@ -60,11 +61,15 @@ interface Asides {
   readonly make: (session: OwnSession) => Promise<void>;
   readonly join: (person: SignedInPerson) => Promise<void>;
   readonly pick: (session: OwnSession) => Promise<void>;
-  /** Somebody in no workspace: the steps of making theirs at once, or the list of the invitations that wait for them. */
+  /**
+   * Somebody in no workspace: the steps of making theirs at once, or the list of the invitations that wait for them,
+   * with why their sign-in with another account was refused.
+   */
   readonly wait: (session: WaitingSession) => Promise<void>;
   /**
-   * In place of the plan, over workspaces the page has read already: the list when the person is to pick, or the only
-   * one at its own address, told why the sign-in that ended here was refused; whether either was.
+   * In place of the plan, over workspaces the page has read already: the list when the person is to pick, or the
+   * only one at its own address, either told why the sign-in that ended here was refused (null: it was not);
+   * whether either was.
    */
   readonly choose: (
     session: OwnSession,
@@ -73,24 +78,25 @@ interface Asides {
   ) => Promise<boolean>;
 }
 
-/** What the list shows: whose it is, their workspaces and invitations. */
-type Listed = Pick<Parameters<typeof mountPick>[1], 'whose' | 'rows' | 'invitations' | 'land'>;
+/** What the list shows: whose it is, their workspaces and invitations, why another account's sign-in was refused. */
+type Listed = Pick<Parameters<typeof mountPick>[1], 'whose' | 'rows' | 'invitations' | 'refusal' | 'land'>;
 
 /**
  * Whether somebody in no workspace is shown the steps in place of the list.
  *
  * @remarks
  * They are when they may make one and nothing waits for them, until they leave the steps for the list, and when they
- * choose their own workspace there; the same in a copy that holds none.
+ * choose their own workspace there; the same in a copy that holds none. Back from a sign-in with another account that
+ * was refused, they get the list, which says why; the steps have no place for it.
  */
 function isMakingFirst(
   { waiting }: WaitingSession,
   search: string,
-  invitations: readonly WaitingInvitation[],
+  { invitations, refusal }: Pick<Listed, 'invitations' | 'refusal'>,
 ): boolean {
   if (!waiting.canAdd) return false;
   if (isMakingWorkspace(search)) return true;
-  return invitations.length === 0 && !isPicking(search);
+  return invitations.length === 0 && refusal === null && !isPicking(search);
 }
 
 /** Whose list it is, for a person who is in. */
@@ -127,15 +133,16 @@ export function asidesOf(window: AsidesHost, { workspaces, invited, store, enter
     },
     wait: async (session) => {
       const [{ waiting: whose }, invitations] = [session, await waiting(session)];
-      if (isMakingFirst(session, window.location.search, invitations)) {
+      const refusal = takeRefusal(window);
+      if (isMakingFirst(session, window.location.search, { invitations, refusal })) {
         mountSteps(window, { ...workspaces, person: { ...whose, picture: null }, rows: [], leavesTo: PICK_PAGE });
-      } else await list(session, { whose, rows: [], invitations });
+      } else await list(session, { whose, rows: [], invitations, refusal });
     },
     choose: async (session, read, refusal) => {
       const rows = openHere(read, window.location);
       const invitations = isNoneOpen(rows) ? await waiting(session) : [];
       if (!mustPick(rows, invitations)) return isLed(window, onlyHere(rows, window.location), refusal);
-      await list(session, { whose: ownOf(session), rows, invitations, land: landingAt(window) });
+      await list(session, { whose: ownOf(session), rows, invitations, refusal, land: landingAt(window) });
       return true;
     },
   };

@@ -90,6 +90,11 @@ export class MemoryWorkspaces implements Workspaces {
     return Promise.resolve(this.kept !== null || this.beside.length > 0);
   }
 
+  /** Whether none is held but this one. */
+  isOnly(id: string): Promise<boolean> {
+    return Promise.resolve([this.kept, ...this.beside].every((held) => held === null || held.id === id));
+  }
+
   /** Whether the copy is marked. */
   hadOne(): Promise<boolean> {
     return Promise.resolve(this.isMarked);

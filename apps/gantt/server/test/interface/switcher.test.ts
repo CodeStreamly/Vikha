@@ -62,6 +62,7 @@ test('AC1: two names entered list both workspaces, each under its name, with the
         lastIn: '2026-12-07',
         current: true,
         expired: false,
+        last: false,
       },
       makeListedRow({ id: 'quill-1', name: 'Quillbrook', address: 'quillbrook', role: 'member' }),
     ],
@@ -135,7 +136,7 @@ test('AC4: «Add» makes an empty workspace owned by the person and opens it, st
       {
         workspaces: [
           makeListedRow(),
-          makeListedRow({ id: 'made-1', name: 'Studio', address: 'made', current: true }),
+          makeListedRow({ id: 'made-1', name: 'Studio', address: 'made', current: true, last: false }),
           makeListedRow({ id: 'quill-1', name: 'Quillbrook', address: 'quillbrook', role: 'member', lastIn: null }),
         ],
       },

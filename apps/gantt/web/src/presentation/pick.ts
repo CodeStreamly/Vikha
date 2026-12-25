@@ -36,6 +36,8 @@ interface PickDeps {
   readonly invitations: readonly WaitingInvitation[];
   /** Go to the workspace picked, at the address it opens at; to its start unless given. */
   readonly land?: Go;
+  /** Why another account's sign-in came to nothing, when the start took it from the address already. */
+  readonly refusal?: string | null;
   readonly source: Pick<WorkspaceSource, 'open'>;
   readonly invited: Pick<WaitingInvitationSource, 'accept'>;
   readonly reporter: ErrorReporter;
@@ -122,10 +124,9 @@ async function hasOpenedOnly(deps: PickDeps, rows: readonly WorkspaceRow[], go: 
  * Mount the list into `#root`, in the viewer's language and theme; the only workspace there is opens with no list.
  *
  * @remarks
- * Workspaces that could not be read leave the start to say what is wrong, in the plan's own request. The reason a
- * sign-in with another account was refused leaves the address, so it is not said later over something else.
+ * Workspaces that could not be read leave the start to say what is wrong, in the plan's own request. The list says why
+ * a sign-in with another account was refused; the reason leaves the address, so it is said once.
  *
- * @knownIssue design - the list has no place to say why signing in with another account came to nothing (#469)
  * @knownIssue defect - one whose only workspace opens with no list is told that reason nowhere (#614)
  */
 export async function mountPick(window: PickHost, deps: PickDeps): Promise<void> {
@@ -138,6 +139,6 @@ export async function mountPick(window: PickHost, deps: PickDeps): Promise<void>
     return;
   }
   if (await hasOpenedOnly(deps, rows, go)) return;
-  takeRefusal(window);
-  drawingSignIn(window)(listProps(window, { deps, rows, go }));
+  const error = takeRefusal(window) ?? deps.refusal ?? null;
+  drawingSignIn(window)({ ...listProps(window, { deps, rows, go }), error });
 }

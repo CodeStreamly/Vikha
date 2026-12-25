@@ -118,9 +118,19 @@ export class MemorySwitcherWorkspaces implements SwitcherWorkspaces {
     return Promise.resolve((this.memberships.get(email) ?? []).map((membership) => membership.id));
   }
 
+  /** Every membership of the copy, whoever holds it. */
+  #everyones(): Membership[] {
+    return [...this.memberships.values()].flat();
+  }
+
+  /** Whether nobody belongs to a workspace but this one. */
+  isOnly(id: string): Promise<boolean> {
+    return Promise.resolve(this.#everyones().every((held) => held.id === id));
+  }
+
   /** Whether nobody's workspace has this address. */
   isFree(address: string): Promise<boolean> {
-    return Promise.resolve([...this.memberships.values()].flat().every((membership) => membership.address !== address));
+    return Promise.resolve(this.#everyones().every((held) => held.address !== address));
   }
 
   /** A new workspace with the next id, its maker its owner, at the address asked for or `made`. */

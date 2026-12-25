@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { makeApp } from '../../src/interface/http.ts';
 import { makeEmail } from '../factories.ts';
-import { openCopy, type MemoryCopy } from '../copying.ts';
+import { makeKeptWorkspace, openCopy, type MemoryCopy } from '../copying.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import type { MemoryIdentities } from '../signingIn.ts';
 import { makeSignedInApp } from '../signedIn.ts';
@@ -54,6 +54,22 @@ test('its owner, naming it, deletes the workspace: 204, the session ended and it
     [204, 3, ['access-1']],
   );
   assert.deepEqual([memory.copy.isEmpty(), memory.store.wipes], [true, 1]);
+});
+
+test('#464: asked to tell, the delete says whether the workspace was the copy’s last, its person signed out all the same', async () => {
+  const answers: unknown[] = [];
+  for (const beside of [[], [{ ...makeKeptWorkspace(), id: 'workspace-9', address: 'lumen' }]]) {
+    const { memory, identities, send } = await deleting();
+    memory.store.beside.push(...beside);
+    const answer = await send('access-1', JSON.stringify({ name: 'Acme', tell: 'last' }));
+    const dropped = cookiesSet(answer.headers.get('set-cookie') ?? undefined).length;
+    answers.push([answer.headers.get('content-type'), await read(answer), dropped, identities.ended]);
+  }
+  const type = 'application/json; charset=utf-8';
+  assert.deepEqual(answers, [
+    [type, [200, { last: true }], 3, ['access-1']],
+    [type, [200, { last: false }], 3, ['access-1']],
+  ]);
 });
 
 test('a member who is not its owner is refused with 403, and nothing is deleted', async () => {

@@ -269,3 +269,16 @@ test("deleting a workspace beside the copy's first leaves the first as it was", 
     assert.deepEqual([await store.first(), await store.byId(id)], [first, null]);
   });
 });
+
+test('a workspace is the only one until another is kept beside it, and again once that one is deleted', async () => {
+  await withMigrated(async (db) => {
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    const first = await keptFirst(store);
+    const said = [await store.isOnly(first.id)];
+    const studio = await store.keepBeside(makeWorkspaceDraft({ name: 'Studio' }), null);
+    said.push(await store.isOnly(first.id), await store.isOnly(studio.id));
+    await store.wipe(studio.id);
+    said.push(await store.isOnly(first.id));
+    assert.deepEqual(said, [true, false, false, true]);
+  });
+});

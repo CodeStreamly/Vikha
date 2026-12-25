@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** Why the changes of the example a workspace starts from were made, as its history says: what tells its records. */
 import type { KeptTimeOff } from '@vikha/domain';
-import type { DemoSpan } from './workspacePorts.ts';
+import type { DemoSpan } from './demoPorts.ts';
 
 /** Why the example's first changes were made. */
 export const SET_UP = 'Set up with the demo';

@@ -81,6 +81,14 @@ void test('a list where no workspace is open marks none as current', () => {
   assert.equal(props.workspace, '');
 });
 
+void test('#464: GanttApp is told the open workspace is the copy’s last one, and no longer once another is beside it', () => {
+  const lasts = [true, false, undefined].map((last) => {
+    const rows = [makeWorkspaceRow(last === undefined ? {} : { last })];
+    return whoProps(makeSignedInHere({ switcher: makeSwitcherHere({ rows }) })).workspaceLast;
+  });
+  assert.deepEqual(lasts, [true, false, undefined]);
+});
+
 void test('AC2 and AC4: picking a workspace, «Add» and signing in again go to the switcher the page was given', () => {
   const heard: string[] = [];
   const switcher = makeSwitcherHere({

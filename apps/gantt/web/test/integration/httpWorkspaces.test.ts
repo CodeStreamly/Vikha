@@ -62,6 +62,19 @@ void test('#388 AC1: a row says whose it is, how many are in it and when they la
   );
 });
 
+void test('#464: the open one’s row says whether it is the copy’s last, another says nothing, any other shape is refused', async () => {
+  const [acme, lumen] = makeTwoWorkspaceRows();
+  const answers = [[{ ...acme, last: true }], [{ ...acme, last: false }, lumen]];
+  const read: unknown[] = [];
+  for (const rows of answers) {
+    const body = { workspaces: rows.flatMap((row) => (row === undefined ? [] : [sent(makeWorkspaceRow(row))])) };
+    read.push((await httpWorkspaces(server(200, body).fetchFn).list()).map((row) => row.last));
+  }
+  const wrong = { workspaces: [{ ...sent(makeWorkspaceRow()), last: 'yes' }] };
+  assert.deepEqual(read, [[true], [false, undefined]]);
+  await assert.rejects(httpWorkspaces(server(200, wrong).fetchFn).list(), /^Error: HTTP 200$/u);
+});
+
 void test('#388: a list whose row says whose it is, its members or its last day in another shape is refused whole', async () => {
   const wrong = [
     { person: 7 },

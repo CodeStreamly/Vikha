@@ -36,7 +36,7 @@ import type {
  * held.
  */
 interface Opening {
-  readonly store: Pick<Workspaces, 'byId' | 'holdsAny' | 'isAddressFree' | 'keepBeside'>;
+  readonly store: Pick<Workspaces, 'byId' | 'holdsAny' | 'isAddressFree' | 'isOnly' | 'keepBeside'>;
   readonly belonging: Belonging;
   readonly visits: Visits;
   /** The workspace held (none: one a demo is made in), its parts made as a workspace beside the copy's first. */
@@ -155,6 +155,11 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
   /** The ids of every workspace the person belongs to: the ones they own first, each group the oldest first. */
   allOf(email: string): Promise<readonly string[]> {
     return this.#opening.belonging.allOf(email);
+  }
+
+  /** Whether the copy holds no workspace but this one, whoever the others are of. */
+  isOnly(id: string): Promise<boolean> {
+    return this.#opening.store.isOnly(id);
   }
 
   /** Whether a new workspace may have this address; why not is never told. */

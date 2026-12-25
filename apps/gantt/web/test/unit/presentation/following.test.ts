@@ -9,7 +9,7 @@ import { rereading, type PageState } from '../../../src/application/rereading.ts
 import { ProblemsKeeper } from '../../../src/application/problems.ts';
 import { SettingsKeeper } from '../../../src/application/settings.ts';
 import { WorkspaceSetupKeeper } from '../../../src/application/workspaceSetup.ts';
-import { EnteredWorkspaces } from '../../../src/application/workspaces.ts';
+import { EnteredWorkspaces } from '../../../src/application/enteredWorkspaces.ts';
 import { mountPage } from '../../../src/presentation/ganttPage.ts';
 import { openTeam } from '../../../src/presentation/members.ts';
 import { MembersKeeper } from '../../../src/application/members.ts';
