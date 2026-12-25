@@ -6,8 +6,11 @@ release-please keeps one release pull request open on the branch `release-please
 `autorelease: pending`; merging it makes the `release` workflow tag the release, publish it and build its image
 (`.github/workflows/release.yml`). This merges that pull request and nothing else: the branch, the label and the bot as
 author must all match, a squash merge as release-please advises, at the head commit that was read
-(`--match-head-commit`), so a commit pushed onto it meanwhile stops the merge. Runs outside Claude Code's sandbox
-(`.claude/settings.json` → `sandbox.excludedCommands`), in this exact form, from the repository's root:
+(`--match-head-commit`), so a commit pushed onto it meanwhile stops the merge. Before that it rewrites the pull
+request's text when the text would close issues (`referring`), and waits for the required checks: an edit starts them
+again, and GitHub refuses a merge while one runs. A red check, or one not green at the last read, stops it. Runs outside
+Claude Code's sandbox (`.claude/settings.json` → `sandbox.excludedCommands`), in this exact form, from the repository's
+root:
 
     .venv/bin/python scripts/checks/release_merge.py
 """
@@ -16,6 +19,9 @@ from __future__ import annotations
 
 import re
 import sys
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from parsing import Json, Unparsed, parse_json
 from tasks_board import Runner, command
@@ -26,6 +32,23 @@ LABEL = "autorelease: pending"
 BOTS = ("app/vikha-releases", "app/github-actions")
 LIST = ["pr", "list", "--state", "open", "--head", BRANCH, "--json", "number,headRefName,headRefOid,author,labels,body"]
 CLOSING_WORD = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b(\s+\[?#\d)", re.IGNORECASE)
+GREEN = ("pass", "skipping")
+RED = ("fail", "cancel")
+# The required checks an edit of the pull request's text starts again: jobs of .github/workflows/commits.yml, whose
+# pull_request types list `edited`.
+RESTARTED = ("messages",)
+NONE_LISTED = re.compile(r"\bno (?:required )?checks reported\b")
+READS = 60  # of the checks, at most
+SECONDS = 10  # the pause between two reads
+
+
+@dataclass(frozen=True)
+class Check:
+    """A required check as `gh pr checks` lists it; its link leads into the workflow run that reported it."""
+
+    name: str
+    bucket: str
+    link: str
 
 
 def referring(text: str) -> str:
@@ -55,8 +78,92 @@ def is_release(pull: Json) -> bool:
     )
 
 
-def release(gh: Runner) -> int:
-    """Merge the one release pull request, if one waits; exit 1 when the list cannot be read or the merge fails."""
+def required_checks(gh: Runner, number: str) -> list[Check] | Unparsed:
+    """The required checks of the pull request's head commit, none when gh says so, or why they cannot be read.
+
+    The JSON is read, the exit code of this call is not.
+    """
+    done = gh(["pr", "checks", number, "--required", "--json", "name,bucket,link"])
+    if NONE_LISTED.search(done.stderr):
+        return []
+    rows = parse_json(done.stdout)
+    if isinstance(rows, Unparsed) or not isinstance(rows, list):
+        return Unparsed(done.stderr.strip() or "gh gave no list")
+    return [
+        Check(str(row.get("name")), str(row.get("bucket")), str(row.get("link")))
+        for row in rows
+        if isinstance(row, dict)
+    ]
+
+
+def unfinished(checks: list[Check], restarted: set[str]) -> list[str]:
+    """What is still waited for: each check not green yet, and each restarted one whose new run is not listed yet."""
+    running = {check.name for check in checks if check.bucket not in GREEN}
+    missing = restarted - {check.name for check in checks}
+    return sorted(running | missing) or ([] if checks else ["a required check to be listed"])
+
+
+def held_by(read: Callable[[], list[Check] | Unparsed], wait: Callable[[float], None], old: dict[str, set[str]]) -> str:
+    """Wait for the required checks to end; what holds the merge back, or an empty string once all are green.
+
+    `old` names each check the edit restarted, with the links it had just before (empty when nothing was edited). It
+    relies on one fact: an edit starts a new workflow run, and a run has an id of its own, so its check has another
+    link. A restarted check under an old link counts for nothing, green or red; any other check counts as it is listed.
+    When no run was listed before the edit, or the text needs no edit, the listed result is trusted, though it may be
+    an older run's: GitHub's own refusal is what holds the merge then, while the new run is pending.
+    """
+    waiting = ""
+    for done in range(READS):
+        if done:
+            wait(SECONDS)
+        listed = read()
+        if isinstance(listed, Unparsed):
+            waiting = f"an answer about the checks ({listed.reason})"
+            continue
+        checks = [check for check in listed if check.link not in old.get(check.name, set())]
+        red = [check.name for check in checks if check.bucket in RED]
+        if red:
+            return f"the required check {', '.join(red)} ended red"
+        names = unfinished(checks, set(old))
+        if not names:
+            return ""
+        waiting = ", ".join(names)
+    return f"gave up after {READS} reads of the checks, {SECONDS} s apart, still waiting for {waiting}"
+
+
+def edit(gh: Runner, number: str, body: str) -> dict[str, set[str]] | Unparsed:
+    """Rewrite the pull request's text; the links each check this restarts had just before, or why it was not done."""
+    before = required_checks(gh, number)
+    if isinstance(before, Unparsed):
+        return Unparsed(f"could not read the checks of #{number}: {before.reason}")
+    edited = gh(["pr", "edit", number, "--body", body])
+    if edited.returncode != 0:
+        return Unparsed(f"gh could not edit #{number}: {edited.stderr.strip()}")
+    return {name: {check.link for check in before if check.name == name} for name in RESTARTED}
+
+
+def merge(gh: Runner, wait: Callable[[float], None], pull: dict[str, Json]) -> int:
+    """Merge this release pull request once its text closes no issue and its required checks are green."""
+    number, head = str(pull["number"]), str(pull["headRefOid"])
+    body = referring(str(pull.get("body") or ""))
+    old = edit(gh, number, body) if body != pull.get("body") else {}
+    if isinstance(old, Unparsed):
+        print(f"release: {old.reason}", file=sys.stderr)
+        return 1
+    held = held_by(lambda: required_checks(gh, number), wait, old)
+    if held:
+        print(f"release: not merging #{number}: {held}", file=sys.stderr)
+        return 1
+    merged = gh(["pr", "merge", number, "--squash", "--delete-branch", "--match-head-commit", head, "--body", body])
+    if merged.returncode != 0:
+        print(f"release: gh refused to merge #{number}: {merged.stderr.strip()}", file=sys.stderr)
+        return 1
+    print(f"Merged release pull request #{number}; the release workflow now tags, publishes and builds it.")
+    return 0
+
+
+def release(gh: Runner, wait: Callable[[float], None]) -> int:
+    """Merge the one release pull request, if one waits; exit 1 when the list cannot be read or the merge is held."""
     listed = parse_json(gh(LIST).stdout)
     if isinstance(listed, Unparsed) or not isinstance(listed, list):
         print("release: could not read the open pull requests from gh", file=sys.stderr)
@@ -68,24 +175,11 @@ def release(gh: Runner) -> int:
     if len(found) > 1:
         print(f"release: {len(found)} release pull requests are open; merge the right one by hand", file=sys.stderr)
         return 1
-    pull = found[0]
-    number, head = str(pull["number"]), str(pull["headRefOid"])
-    body = referring(str(pull.get("body") or ""))
-    if body != pull.get("body"):
-        edited = gh(["pr", "edit", number, "--body", body])
-        if edited.returncode != 0:
-            print(f"release: gh could not edit #{number}: {edited.stderr.strip()}", file=sys.stderr)
-            return 1
-    merged = gh(["pr", "merge", number, "--squash", "--delete-branch", "--match-head-commit", head, "--body", body])
-    if merged.returncode != 0:
-        print(f"release: gh refused to merge #{number}: {merged.stderr.strip()}", file=sys.stderr)
-        return 1
-    print(f"Merged release pull request #{number}; the release workflow now tags, publishes and builds it.")
-    return 0
+    return merge(gh, wait, found[0])
 
 
 def main() -> int:
-    return release(lambda args: command(["gh", *args]))
+    return release(lambda args: command(["gh", *args]), time.sleep)
 
 
 if __name__ == "__main__":

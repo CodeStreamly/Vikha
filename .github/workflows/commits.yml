@@ -2,12 +2,12 @@
 # locally, but a local hook can be skipped, so every pushed commit and every pull request's title is checked here
 # too. The check is the standard library only: the runner's own python3 runs it.
 #
-# On release-please's pull request this run waits for a person's approval ("action_required") and ends as failed
-# once the pull request is merged: GitHub holds every run that a pull request made with GITHUB_TOKEN starts
-# (docs.github.com → Triggering a workflow → Triggering a workflow from a workflow), and no `if` stops that, since
-# the hold comes before any job. It is left so: that pull request holds only generated files, and its squash commit
-# is checked by the run on main after the merge. A token of its own for release-please (a PAT or a GitHub App) would
-# let the run start, at the cost of a long-lived write secret; not worth it for generated files.
+# release-please's pull request is opened with the release app's token (release.yml), so this run starts on it as on
+# any other; opened with GITHUB_TOKEN, when the app is not set, GitHub holds the run for a person's approval
+# (docs.github.com → Triggering a workflow → Triggering a workflow from a workflow). An edit of a pull request's
+# text starts the job `messages` again, and scripts/checks/release_merge.py waits for that run before it merges: it
+# names the job, and scripts/checks/tests/test_release_merge_workflow.py pins the lines here it relies on (the event
+# types, the jobs' names, nothing that renames, multiplies, skips or delays `messages`).
 name: commits
 
 on:
