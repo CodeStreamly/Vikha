@@ -75,6 +75,9 @@ interface OpeningPorts extends Pick<ConsentPorts, 'server' | 'reporter'> {
   readonly askToSignIn: (session: PageSession, page: string) => void;
 }
 
+/** Why a client cannot be let in by somebody who has no workspace to let it into. */
+const IN_NONE = 'You are in no workspace yet. Open Vikha and make one, then connect this app again.';
+
 /** Report a failure unless it is the server's refusal; a refusal that names where the client waits sends the browser there. */
 function handOn(ports: Pick<ConsentPorts, 'reporter' | 'go'>, error: unknown, action: string): void {
   if (!(error instanceof RequestRefusedError)) ports.reporter.report(error, { action });
@@ -92,6 +95,11 @@ function withoutAccounts(session: PageSession): PageSession {
   return { ...session, ways: session.ways.filter((way) => !accounts.includes(way)) };
 }
 
+/** The window that cannot ask, and why. */
+function failedFor(why: string): ConsentOpened {
+  return { client: null, workspaces: [], state: 'failed', why };
+}
+
 /**
  * What the window shows for the request: the client by the name it registered with, or failed with the reason; null
  * once the person is asked to sign in instead.
@@ -99,13 +107,15 @@ function withoutAccounts(session: PageSession): PageSession {
  * @remarks
  * The kind is always `other`: the name is the client's own word, never checked, and ClientConsent shows Vikha's own
  * label in place of the name for a known kind, which would vouch for a name anyone can give. A copy without sign-in
- * asks nobody to sign in: its server takes the answer of whoever is on its machine.
+ * asks nobody to sign in: its server takes the answer of whoever is on its machine. Somebody in no workspace who may
+ * make one is told to: a client is let into a workspace, and entering again would lead back here.
  */
 export async function openConsent(
   { server, reporter, session: sessions, askToSignIn }: OpeningPorts,
   request: string,
 ): Promise<ConsentOpened | null> {
   const session = await readSession(sessions, reporter);
+  if (session.waiting?.canAdd === true) return failedFor(IN_NONE);
   const page = pageAt(CONSENT_PAGE, request);
   const offered = isPageKept(page) ? session : withoutAccounts(session);
   if (signsIn(session) && mustSignIn(offered)) {
@@ -122,7 +132,7 @@ export async function openConsent(
     };
   } catch (error: unknown) {
     if (!(error instanceof RequestRefusedError)) reporter.report(error, { action: 'open the consent window' });
-    return { client: null, workspaces: [], state: 'failed', why: reasonOf(error) };
+    return failedFor(reasonOf(error));
   }
 }
 

@@ -14,13 +14,12 @@ for scripts and checks. It is never deployed: the plan holds the PM's money. A t
 
 ## Start it
 
-Development, on the demo studio every new copy opens on (invented; "The demo workspace" below), from the repository
-root:
+Development, on the demo studio a workspace started from the example holds (invented), from the repository root:
 
 ```
 cp apps/gantt/.env.example apps/gantt/.env   # once: development's .env points at .workspace/, no company folder
 bash scripts/seed.sh                         # the steps below, on an empty database
-open https://vikha-dev.local                 # sign in: the first person in gets the demo and owns it
+open https://vikha-dev.local                 # sign in, name the workspace, «Start from the example»
 ```
 
 `scripts/seed.sh` runs only where `.env` is development's (`VIKHA_TEAM=./.workspace/team`) and Docker is this
@@ -36,10 +35,10 @@ docker compose up -d --build
 **Starting the demo over.** When the database already holds the app's tables, `scripts/seed.sh` shows how many rows
 each has and deletes nothing until `replace` is typed. Then it stops the app, writes a dump
 (`$VIKHA_BACKUPS/gantt-<date>-<time>-before-seed.dump`), drops everything the role `vikha` owns and the task copies in
-the app's volume, and starts the app empty for the next first sign-in. To start the app with its data as it is, use
-`docker compose up -d` instead. The dump goes back in four steps from the repository's root: `docker compose -f
-apps/gantt/compose.yaml stop`, `supabase db reset --workdir apps/gantt`, `touch` that dump, so it is the newest, and
-`bash scripts/restore.sh`.
+the app's volume, and starts the app empty: the next to sign in is asked to make its first workspace. To start the app
+with its data as it is, use `docker compose up -d` instead. The dump goes back in four steps from the repository's
+root: `docker compose -f apps/gantt/compose.yaml stop`, `supabase db reset --workdir apps/gantt`, `touch` that dump, so
+it is the newest, and `bash scripts/restore.sh`.
 
 **A checkout from before the demo** (its `.env` says `VIKHA_TEAM=./seed/team`) still starts with `docker compose up -d`
 and keeps its workspace: the database holds the team, the payments and its settings, and the task copy is in the app's
@@ -48,8 +47,8 @@ volume. `scripts/seed.sh` and the stage `dev-env` name the lines to change: `VIK
 
 **Signing in.** «Sign in with Google» goes through the local Supabase stack's Auth (`supabase/config.jsonc` →
 `auth.external.google`; the client's secret is `VIKHA_GOOGLE_SIGN_IN_SECRET` in `supabase/.env.local`, which git
-ignores). The first Google account to sign in after `scripts/seed.sh` owns the demo, in its PM's seat. The server's
-settings for sign-in are set in `compose.yaml`.
+ignores). The first Google account to sign in after `scripts/seed.sh` makes the workspace, and owns it in the
+example's PM's seat. The server's settings for sign-in are set in `compose.yaml`.
 
 **An agent** (Claude Code, or any MCP client) works in the copy through `/mcp`. The client is added with the address
 alone and the person allows it in the copy's consent window. A client that cannot sign in with OAuth uses the copy's

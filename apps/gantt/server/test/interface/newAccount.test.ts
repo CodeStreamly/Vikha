@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * An account new to a copy on its own machine (#379): signing in with it gives it a workspace of its own, as entering
- * by a new name does.
+ * An account new to a copy on its own machine (#379): it comes in, as a new name does, and makes its workspace itself
+ * (#386).
  *
  * @remarks
  * A copy that answers a public name, and a workspace's own address, let nobody new in.
@@ -19,7 +19,7 @@ import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { CountingSecrets } from '../access.ts';
 import { makeEmail } from '../factories.ts';
 import { HOME, hostBrowser, QUILLBROOK } from '../hostBrowser.ts';
-import { openNamedCopy } from '../naming.ts';
+import { demoMadeFor, enteredOwning, openNamedCopy } from '../naming.ts';
 import { makeSignedIn, MemoryIdentities, NOBODY } from '../signingIn.ts';
 
 /**
@@ -47,8 +47,8 @@ const OMAR = makeEmail('omar');
 async function omarComes({ account = {}, origin = HOME, hosts, isKnown = false }: Coming = {}): Promise<Came> {
   const named = await openNamedCopy();
   const entry = named.entryIn(named.first.copy);
-  await entry.enter('Ola');
-  if (isKnown) await named.workspaces.welcome({ id: 'person-1', email: OMAR, name: 'Omar' });
+  await enteredOwning(named, 'Ola');
+  if (isKnown) await demoMadeFor(named, { id: 'person-1', email: OMAR, name: 'Omar' });
   const identities = new MemoryIdentities(makeSignedIn({ email: OMAR, name: 'Omar', ...account }));
   const belongs = (email: string): Promise<boolean> => named.workspaces.belongs(email);
   const door = doorOf(named.first.copy, { ...NOBODY, belongs });
@@ -63,8 +63,8 @@ async function omarComes({ account = {}, origin = HOME, hosts, isKnown = false }
 /** The page told that Omar may not come in. */
 const REFUSED = `/?signIn=${encodeURIComponent(`${OMAR} may not sign in to this copy; ask its owner to add you`)}`;
 
-test('an account new to a copy on its own machine comes in, owning a new workspace beside the others', async () => {
-  assert.deepEqual(await omarComes(), { to: '/', owners: [nameEmail('Ola'), OMAR], ended: [] });
+test('an account new to a copy on its own machine comes in, and no workspace is made for it', async () => {
+  assert.deepEqual(await omarComes(), { to: '/', owners: [nameEmail('Ola')], ended: [] });
 });
 
 test('an account that has a workspace already comes into it, and no other is made', async () => {

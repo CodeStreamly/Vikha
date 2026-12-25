@@ -7,7 +7,7 @@
  * @remarks
  * The start shows it too, when none of their workspaces is open and there are several or an invitation waits
  * (`mustPick`): the server leaves them all closed at a sign-in that ends there. A pick opens the workspace at the
- * server, then its address. An account in no workspace gets the same list, with its invitations or with nothing.
+ * server, then its address. Somebody in no workspace gets the same list, with their invitations or with nothing.
  */
 import type { SignInProps } from '../../../design-system/index.d.ts';
 import type { ErrorReporter } from '../application/ports.ts';
@@ -28,14 +28,10 @@ export const PICK_PAGE = '/?pick=workspace';
 /** The window the list mounts into, and the first visit's screen after it. */
 type PickHost = Parameters<typeof mountSignInHere>[0];
 
-/** Whose the list is: their name, their address (none when entered by name), whether they may make a workspace. */
-interface Whose extends Pick<WaitingAccount, 'name' | 'canAdd'> {
-  readonly email: string | null;
-}
-
 /** What the list needs: whose it is, what is theirs, the server that opens it, entering under another name. */
 interface PickDeps {
-  readonly whose: Whose;
+  /** Their name, their address (none when entered by name), whether they may make a workspace. */
+  readonly whose: WaitingAccount;
   /** The ways into the copy and its names, for another account. */
   readonly session: Pick<PageSession, 'ways' | 'names'>;
   /** Null when they could not be read. */

@@ -25,7 +25,7 @@ import { authorizeQuery, CONSENT_HTML, posted, toCopy } from '../authorizing.ts'
 import { makeKeptWorkspace, makeNewcomer, MemoryMembers, openKeptCopy } from '../copying.ts';
 import { CALLBACK, makeEmail } from '../factories.ts';
 import { MemoryWorkspaces } from '../memoryWorkspaces.ts';
-import { openNamedCopy } from '../naming.ts';
+import { demoMadeFor, openNamedCopy } from '../naming.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { SERVER } from '../sharedCopy.ts';
 import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
@@ -111,7 +111,7 @@ async function firstDeleted(): Promise<Services> {
   const { settings } = makeKeptWorkspace();
   const nadias = makeKeptWorkspace({ settings: { ...settings, team: {}, owner: makeEmail('nadia') } });
   const { workspaces, first } = await openNamedCopy(new MemoryWorkspaces(nadias));
-  await workspaces.welcome(makeNewcomer({ id: 'dev-1', email: makeEmail() }));
+  await demoMadeFor({ workspaces }, makeNewcomer({ id: 'dev-1', email: makeEmail() }));
   await workspaces.first().remove({ by: 'copy key', name: 'Acme' });
   assert.deepEqual(
     first.store.beside.map((one) => [one.name, one.settings.owner]),

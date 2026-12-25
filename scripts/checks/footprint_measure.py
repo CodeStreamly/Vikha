@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The numbers of a running copy at rest with its demo workspace open (footprint.sh starts the copy; #261).
 
-It enters the copy by an invented name, which makes the demo workspace, reads the plan and follows the stream of changes
-as an open page does. After REST seconds (the demo's writes, the first dump and the first garbage collections are over)
-it reads each container READINGS times, STEP seconds apart. Both numbers come from the container's own cgroup (v2):
+It enters the copy by an invented name, makes a workspace from the example, reads the plan and follows the stream of
+changes as an open page does. After REST seconds (the demo's writes, the first dump and the first garbage collections
+are over) it reads each container READINGS times, STEP seconds apart. Both numbers come from the container's own cgroup
+(v2):
 
 - memory: `memory.current` less `inactive_file`, what `docker stats` shows; the median of the readings;
 - CPU: `usage_usec` at the last reading less the first, as a share of one core over that time. A running total, so
@@ -38,7 +39,7 @@ from parsing import Json, Unparsed, group, parse_json
 
 type Runner = Callable[[list[str]], subprocess.CompletedProcess[str]]
 
-NAME = "Nadia"
+NAME, WORKSPACE = "Nadia", "Acme"
 REST, READINGS, STEP = 180, 6, 60
 DOCKER_SECONDS = 60  # for one call
 SERVICES = {"gantt": "server", "db": "database"}
@@ -161,6 +162,7 @@ def opened(door: Door) -> Thread:
     """The demo workspace made, read and followed as an open page has it."""
     browser = Browser(door)
     browser.enter(NAME)
+    browser.make(WORKSPACE, "example")
     browser.ask("GET /api/plan")
     cookie = "; ".join(f"{name}={value}" for name, value in browser.cookies.items())
     page = Thread(target=follow, args=(door, cookie), daemon=True)

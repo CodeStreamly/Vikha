@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The demo workspace for the first person into an empty copy: the seed's team with them in it, as its owner,
+ * The demo workspace for whoever starts from the example: the seed's team with them in it, as its owner,
  * connected to nothing; whether it is behind today; its team's time off moved on with the studio's.
  */
 import assert from 'node:assert/strict';

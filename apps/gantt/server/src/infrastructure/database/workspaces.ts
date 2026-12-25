@@ -77,12 +77,17 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     return (await this.db.selectFrom('copy_marks').select('id').executeTakeFirst()) !== undefined;
   }
 
+  /** Whether any workspace is kept. */
+  async holdsAny(): Promise<boolean> {
+    return (await this.db.selectFrom('workspaces').select('id').limit(1).executeTakeFirst()) !== undefined;
+  }
+
   /** Keep the draft as the first workspace and name it in the copy's mark; null when the copy holds any already. */
-  keepFirst(draft: WorkspaceDraft): Promise<Workspace | null> {
+  keepFirst(draft: WorkspaceDraft, address: string | null = null): Promise<Workspace | null> {
     return this.#inTurn(async (trx) => {
       const held = await trx.selectFrom('workspaces').select('id').executeTakeFirst();
       if (held !== undefined) return null;
-      const kept = await this.#keep(trx, draft, null);
+      const kept = await this.#keep(trx, draft, address);
       const named = { first_workspace_id: kept.id };
       const mark = trx.insertInto('copy_marks').values(named);
       await mark.onConflict((on) => on.column('id').doUpdateSet(named)).execute();

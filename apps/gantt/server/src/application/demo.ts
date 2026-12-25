@@ -11,6 +11,8 @@
  * already put in is changed or deleted, a later day only adds.
  */
 import { workspaceMember, type GanttReceipt, type WorkspaceMember } from '@vikha/domain';
+import { behindDay } from '../domain/demo.ts';
+import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
 import { problemsChosen, type WorkspaceEdit } from '../domain/workspaceChange.ts';
 import type { DemoContent, DemoCost, DemoReceipt, DemoSpan } from './ports.ts';
 import type { ServedParts } from './copyParts.ts';
@@ -42,6 +44,38 @@ interface DemoFilling {
   readonly team: TeamAccess;
   readonly owner: string;
   readonly made: string;
+}
+
+/** A workspace about to be made: its draft, and how the copy holds it once kept. */
+export interface Made {
+  readonly draft: WorkspaceDraft;
+  readonly hold: (kept: Workspace) => Promise<void>;
+}
+
+/** The demo held and the day it was caught up to, when it is behind the day; null for any other workspace. */
+export function demoBehind(
+  workspace: Workspace | null,
+  upTo: string,
+): { readonly workspace: Workspace; readonly after: string } | null {
+  if (workspace === null) return null;
+  const after = behindDay(workspace.settings, upTo);
+  return after === null ? null : { workspace, after };
+}
+
+/**
+ * Wait for a workspace being held, a demo's filling with it, undoing it when that fails.
+ *
+ * @throws what the holding threw; AggregateError of both when undoing fails too.
+ */
+export async function undoneIfFailed(holding: Promise<void>, undo: () => Promise<void>): Promise<void> {
+  try {
+    await holding;
+  } catch (error) {
+    await undo().catch((undoing: unknown) => {
+      throw new AggregateError([error, undoing], 'Making the workspace failed and could not be undone');
+    });
+    throw error;
+  }
 }
 
 /**

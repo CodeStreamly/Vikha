@@ -2,19 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Who a request comes from: the person of the sign-in it is served through, who is in a workspace of the copy; and,
- * where the copy asks for the account alone, one that is in none (#388).
+ * where the copy asks for the account or the name alone, one that is in none (#388, #386).
  *
- * @security an account in no workspace - it is told so, may sign out, and may make a workspace on a copy on its own
- * machine; every other route is asked for with `requestPerson`, to which it is nobody
+ * @security an account or a name in no workspace - it is told so, may sign out, and may make a workspace where the copy
+ * lets it; to every other route it is nobody
  */
-import type { SignInService } from '../application/signIn.ts';
-import type { Session, SignedIn, Standing } from '../application/signInPorts.ts';
-import type { KeptSignIn, SignInWay } from '../application/switcher.ts';
+import type { Session, SignedIn } from '../application/signInPorts.ts';
+import type { KeptSignIn } from '../application/switcher.ts';
 import { personAt } from './addressedPerson.ts';
 import type { Ctx } from './answering.ts';
 import { loneStanding } from './loneSession.ts';
 import type { ServedWorkspaces } from './services.ts';
-import { chosenSignIn, keeping, keptSignIns, personBy, type Chosen, type Doors } from './signIns.ts';
+import { chosenSignIn, keptSignIns, personBy, standingBy, type Chosen, type Doors } from './signIns.ts';
 
 /** Who a request comes from, through which of the browser's sign-ins, the name they entered by, what it asks for. */
 export interface Found {
@@ -27,11 +26,11 @@ export interface Found {
 }
 
 /**
- * Who a request comes from where an account alone is enough: somebody in a workspace, an account in none, or nobody.
+ * Who a request comes from where an account or a name alone is enough: somebody in a workspace, one in none, or nobody.
  */
-interface Met {
+export interface Met {
   readonly found: Found | null;
-  /** The account in no workspace; null when the request comes from somebody in one, or from nobody. */
+  /** The account or the name in no workspace; null when the request comes from somebody in one, or from nobody. */
   readonly outside: Found | null;
 }
 
@@ -83,38 +82,20 @@ export async function requestPerson(c: Ctx, doors: Doors, served: ServedWorkspac
   return known === null ? null : { ...known, by, asked, name: nameIn(by) };
 }
 
-/** The account's sign-in the request is served through, and its way; none for the lone session. */
-interface Through extends Chosen {
-  readonly way: Extract<SignInWay, { kind: 'account' }> | undefined;
-}
-
-/** The account's sign-in a request at the copy's own address is served through; null for a name, none, or elsewhere. */
-async function accountThrough(c: Ctx): Promise<Through | null> {
-  const chosen = c.get('at') === undefined ? await chosenNow(c) : null;
-  const way = chosen?.by?.way;
-  return chosen === null || way?.kind === 'name' ? null : { ...chosen, way };
-}
-
-/** Whose session this sign-in holds, and whether they are in a workspace; the lone session's where there is none. */
-function standingBy(c: Ctx, signIn: SignInService, { by, way }: Through): Promise<Standing | null> {
-  return by === null || way === undefined ? loneStanding(c) : signIn.standing(way.session, keeping(c, by));
-}
-
 /**
- * Who the request comes from, an account in no workspace met as well: at the copy's own address only.
+ * Who the request comes from, an account or a name in no workspace met as well: at the copy's own address only.
  *
  * @remarks
- * The account's token is checked once, for who it is and for whether it is in a workspace, so a session renewed by the
+ * An account's token is checked once, for who it is and for whether it is in a workspace, so a session renewed by the
  * check is kept for an account in none too.
  */
 export async function personOrAccount(c: Ctx, doors: Doors, served: ServedWorkspaces): Promise<Met> {
-  const { signIn } = doors;
-  const through = await accountThrough(c);
-  if (signIn === null || through === null) return { found: await requestPerson(c, doors, served), outside: null };
-  const { by, asked } = through;
-  const standing = await standingBy(c, signIn, through);
+  const chosen = c.get('at') === undefined ? await chosenNow(c) : null;
+  if (chosen === null) return { found: await requestPerson(c, doors, served), outside: null };
+  const { by } = chosen;
+  const standing = await (by === null ? loneStanding(c) : standingBy(c, by, doors));
   if (standing === null) return { found: null, outside: null };
   const { isIn, ...known } = standing;
-  const account = { ...known, by, asked, name: null };
-  return isIn ? { found: account, outside: null } : { found: null, outside: account };
+  const met = { ...known, ...chosen, name: by === null ? null : nameIn(by) };
+  return isIn ? { found: met, outside: null } : { found: null, outside: met };
 }

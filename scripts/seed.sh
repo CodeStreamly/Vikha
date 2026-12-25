@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
 # Development on the demo studio (VK-40, #256), in one command: starts the local Supabase, gives the app its role,
-# starts apps/gantt/compose.yaml on an empty database, and leaves the demo to the first person who signs in, who gets
-# it as every newcomer to a copy does: the invented studio put in through the use cases, that person its owner.
+# starts apps/gantt/compose.yaml on an empty database, and leaves the demo to the first person who signs in, who makes
+# it by the steps, «Start from the example»: the invented studio put in through the use cases, that person its owner.
 #
 # A database that already holds the app's tables is emptied first, and never silently: the script shows the rows of
 # each table, waits for the word `replace` on its input, and keeps a dump in .workspace/backups before it deletes
@@ -107,13 +107,13 @@ wait_for_app() {
   return 1
 }
 
-# Fails when the app made a workspace of its settings at the start: the first sign-in would then get no demo.
+# Fails when the app made a workspace of its settings at the start: nobody would then meet the steps that make the demo.
 check_empty() {
   local held
   held="$(docker exec "${CONTAINER}" psql -X -q -At -U supabase_admin -d postgres \
     -c 'SELECT count(*) FROM public.workspaces')"
   if [[ "${held}" == "0" ]]; then return 0; fi
-  echo "seed: the app made a workspace of its settings, so nobody gets the demo: take the tracker's and the" \
+  echo "seed: the app made a workspace of its settings, so nobody makes the demo: take the tracker's and the" \
     "calendar's values out of apps/gantt/.env and apps/gantt/.workspace/secrets/confluence.env, move" \
     "apps/gantt/.workspace/team/config.toml away if it is there, then run this again" >&2
   return 1
@@ -137,4 +137,4 @@ VIKHA_SUPABASE_DB="${CONTAINER}" bash "${GANTT}/supabase/app-role.sh"
 compose up -d --build
 wait_for_app
 check_empty
-echo "seed: open https://vikha-dev.local: the first person to sign in gets the demo studio and owns it"
+echo "seed: open https://vikha-dev.local: the first person to sign in makes the demo studio from the example and owns it"

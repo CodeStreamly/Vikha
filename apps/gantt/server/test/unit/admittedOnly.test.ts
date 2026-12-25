@@ -13,7 +13,7 @@ import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { Finished } from '../../src/application/signInPorts.ts';
 import { CountingSecrets } from '../access.ts';
-import { openCopy, openKeptCopy, type MemoryCopy } from '../copying.ts';
+import { makeNewcomer, openCopy, openKeptCopy, type MemoryCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeClaims, makeGoogle, MemoryProvider, MemorySessions, stopTheClock } from '../ownSignIn.ts';
 import { makeAnswer, makeProof, makeStrangerEmail } from '../signingIn.ts';
@@ -56,14 +56,12 @@ test('of two accounts that come with one address at once, one gets in and the ot
   assert.deepEqual([finished.filter((one) => one.ok).length, sessions.accounts.size, sessions.begun], [1, 1, 1]);
 });
 
-test('the first person into an empty copy gets its demo and their session; the next, off its team, neither', async () => {
+test('the first person into an empty copy gets their session; the next, off the team of the one they made, none', async () => {
   const [copy, sessions] = [await openCopy(), new MemorySessions()];
   const first = await finishedAs({}, copy, sessions);
+  const isMade = await copy.copy.welcome(makeNewcomer({ email: makeEmail() }));
   const next = await finishedAs({ sub: 'sub-omar', email: makeStrangerEmail() }, copy, sessions);
-  assert.deepEqual(
-    [first.ok, copy.store.kept?.settings.owner, next.ok, [...sessions.accounts.values()]],
-    [true, 'dana@acme.example', false, ['sub-dana']],
-  );
+  assert.deepEqual([first.ok, isMade, next.ok, [...sessions.accounts.values()]], [true, true, false, ['sub-dana']]);
 });
 
 test('an address known as another account’s makes no workspace in an empty copy', async () => {

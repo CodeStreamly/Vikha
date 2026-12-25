@@ -2,21 +2,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * One of the copy's workspaces as the running server holds it: its plan, money and team, made again whenever the
- * workspace changes; the demo made for the first person into an empty copy, and caught up each later day it is read
+ * workspace changes; the demo made for whoever asked to start from the example, and caught up each later day it is read
  * on; the owner kept; the workspace deleted.
  *
  * @remarks
  * The copy holds each of its workspaces in one of these (`copyWorkspaces.ts`), its first one or none. A save is kept
- * with who made it and why, and the parts are made again over it. One change at a time: two first sign-ins make one demo.
+ * with who made it and why, and the parts are made again over it. One change at a time: two who ask at once make one.
  */
-import { behindDay, DEMO_NAME, demoDraft, withTimeOff, type Newcomer } from '../domain/demo.ts';
+import { DEMO_NAME, demoDraft, withTimeOff, type Newcomer } from '../domain/demo.ts';
 import { exampleCleared } from '../domain/example.ts';
-import { catchUpDemo, demoProblems, fillDemo } from './demo.ts';
+import { catchUpDemo, demoBehind, demoProblems, fillDemo, undoneIfFailed, type Made } from './demo.ts';
 import { exampleLeaving } from './example.ts';
 import { TeamAccess } from './teamAccess.ts';
 import type { Team } from '../domain/team.ts';
 import { RefusedError } from '../domain/recording.ts';
-import { deletable, roleIn, type Deleter, type Workspace, type WorkspaceRole } from '../domain/workspace.ts';
+import { deletable, roleIn } from '../domain/workspace.ts';
+import type { Deleter, Workspace, WorkspaceDraft, WorkspaceRole } from '../domain/workspace.ts';
 import { settingsSaved, type SettingsSaver, type WorkspaceEdit } from '../domain/workspaceChange.ts';
 import type { CopyDeps, Parts, Watcher } from './copyParts.ts';
 import type { EntryDoor } from './entry.ts';
@@ -49,7 +50,7 @@ export class CopyWorkspace implements EntryDoor {
   /** A demo read on a later day than it was caught up to gets the studio's days between; anything else stays as it is. */
   async caughtUp(): Promise<void> {
     const upTo = this.#parts.clock.today();
-    if (this.#catchings > 0 || this.#behind(upTo) === null) return;
+    if (this.#catchings > 0 || demoBehind(this.#workspace, upTo) === null) return;
     await this.#catching(() => this.#line.run(() => this.#caughtUpTo(upTo)));
   }
 
@@ -63,17 +64,9 @@ export class CopyWorkspace implements EntryDoor {
     }
   }
 
-  /** The demo held and the day it was caught up to, when it is behind the day; null for any other workspace. */
-  #behind(upTo: string): { readonly workspace: Workspace; readonly after: string } | null {
-    const workspace = this.#workspace;
-    if (workspace === null) return null;
-    const after = behindDay(workspace.settings, upTo);
-    return after === null ? null : { workspace, after };
-  }
-
   /** The held demo, if still behind (the line may have deleted it), caught up: its books, time off, the day kept. */
   async #caughtUpTo(upTo: string): Promise<void> {
-    const behind = this.#behind(upTo);
+    const behind = demoBehind(this.#workspace, upTo);
     if (behind === null) return;
     const { workspace, after } = behind;
     const { store, demo } = this.#deps;
@@ -142,36 +135,41 @@ export class CopyWorkspace implements EntryDoor {
   }
 
   /**
-   * The newcomer into an empty copy gets the demo workspace as its owner: false when the copy holds one already.
+   * The demo workspace made here for the newcomer who asked for it, its owner: false when one is held already.
    *
    * @remarks
    * Made today, in the PM's seat of the invented studio, as the copy's first, or beside its others where this holds
-   * one of them (#379), then by the name and the address its maker asked for (#385); then filled over its parts.
+   * one of them (#379), by the name and the address its maker asked for (#385); then filled over its parts.
    */
   welcome(newcomer: Newcomer, asked: AskedName = { name: DEMO_NAME, address: null }): Promise<boolean> {
-    return this.#line.run(async () => {
-      if (this.#workspace !== null) return false;
-      const { store, demo, isBeside } = this.#deps;
+    const { demo } = this.#deps;
+    return this.#made(asked.address, () => {
       const made = this.#parts.clock.today();
       const draft = demoDraft(demo.team(made), newcomer, { name: asked.name, made, seat: demo.seat });
-      const kept = isBeside === true ? await store.keepBeside(draft, asked.address) : await store.keepFirst(draft);
-      if (kept === null) {
-        await this.#become(await store.first());
-        return false;
-      }
-      try {
-        await this.#filled(kept, { made, owner: newcomer.email });
-      } catch (error) {
-        await this.#undone(kept.id).catch((undoing: unknown) => {
-          throw new AggregateError([error, undoing], 'The demo failed and could not be undone');
-        });
-        throw error;
-      }
-      return true;
+      return { draft, hold: (kept) => this.#filled(kept, { made, owner: newcomer.email }) };
     });
   }
 
-  /** The kept demo held once its owner chose where problems go, then filled; a plan read meanwhile waits on no catch-up. */
+  /** An empty copy's first workspace kept as this draft at this address, and held; false when the copy holds one. */
+  start(draft: WorkspaceDraft, address: string | null): Promise<boolean> {
+    return this.#made(address, () => ({ draft, hold: (kept) => this.#become(kept) }));
+  }
+
+  /** What is made, told at its turn, kept where no workspace is held, then held, undone when that fails; false when one is. */
+  #made(address: string | null, asMade: () => Made): Promise<boolean> {
+    return this.#line.run(async () => {
+      if (this.#workspace !== null) return false;
+      const { store, isBeside } = this.#deps;
+      const { draft, hold } = asMade();
+      const kept = await (isBeside === true ? store.keepBeside(draft, address) : store.keepFirst(draft, address));
+      await (kept === null
+        ? this.#become(await store.first())
+        : undoneIfFailed(hold(kept), () => this.#undone(kept.id)));
+      return kept !== null;
+    });
+  }
+
+  /** The kept demo held once its owner chose where problems go, then filled. */
   async #filled(kept: Workspace, by: { readonly made: string; readonly owner: string }): Promise<void> {
     const { demo, members } = this.#deps;
     await this.#catching(async () => {

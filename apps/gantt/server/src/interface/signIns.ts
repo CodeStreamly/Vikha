@@ -24,7 +24,7 @@
 import { createHash } from 'node:crypto';
 import type { EntryService } from '../application/entry.ts';
 import type { SignInService } from '../application/signIn.ts';
-import type { Known, NameMarks, Renewing, Session } from '../application/signInPorts.ts';
+import type { Known, NameMarks, Renewing, Session, Standing } from '../application/signInPorts.ts';
 import { KEPT } from '../common/kept.ts';
 import { isSameMark } from '../common/sameMark.ts';
 import { enteredWith, type KeptSignIn, type Reentered, type SignInWay } from '../application/switcher.ts';
@@ -165,23 +165,27 @@ export async function askedOfEach<T>(c: Ctx, ask: (signIn: KeptSignIn) => Promis
   return Promise.all(asked);
 }
 
-/** The person a name kept names, on a copy on its own machine that marked it; null when nobody. */
-async function namedBy(c: Ctx, way: Extract<SignInWay, { kind: 'name' }>, doors: Doors): Promise<Known | null> {
+/**
+ * Whom a sign-in names now, in a workspace of the copy or in none, and the session renewed on the way; null for nobody.
+ *
+ * @security a name typed on the copy's own machine - only one this copy marked and still keeps, and only there
+ */
+export async function standingBy(c: Ctx, by: KeptSignIn, doors: Doors): Promise<Standing | null> {
+  const { way } = by;
+  if (way.kind === 'account') return doors.signIn === null ? null : doors.signIn.standing(way.session, keeping(c, by));
   const isMarkedHere = isSameMark(way.mark, doors.names.mark(way.name));
-  const person = isLocalCopy(c) && isMarkedHere ? await doors.entry.signedIn(way.name) : null;
-  return person === null ? null : { person, renewed: null };
+  const standing = isLocalCopy(c) && isMarkedHere ? await doors.entry.standing(way.name) : null;
+  return standing === null ? null : { ...standing, renewed: null };
 }
 
 /**
  * The person a sign-in names, and the session renewed on the way; null when it names nobody in a workspace now.
  *
  * @remarks
- * An account in no workspace is nobody here, but a session renewed to learn that is kept.
+ * Whoever is in no workspace is nobody here, but a session renewed to learn that is kept.
  */
 export async function personBy(c: Ctx, by: KeptSignIn, doors: Doors): Promise<Known | null> {
-  const { way } = by;
-  if (way.kind === 'name') return namedBy(c, way, doors);
-  const standing = (await doors.signIn?.standing(way.session, keeping(c, by))) ?? null;
+  const standing = await standingBy(c, by, doors);
   return standing?.isIn === true ? { person: standing.person, renewed: standing.renewed } : null;
 }
 

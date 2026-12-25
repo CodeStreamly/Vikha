@@ -119,11 +119,13 @@ test('the way back stops where the version before would take another workspace f
   });
 }, 120_000);
 
-/** The copy entered as Ola, its first's owner, and as Dana, with a demo beside it; then the first deleted. */
+/** The copy entered as Ola, its first's owner, and as Dana, who makes a demo beside it; then the first deleted. */
 async function withFirstDeleted(url: string): Promise<void> {
   const { services, app, db } = await wiredCopy(url);
   await new AcmeBrowser(app).send('POST /api/who', posted('/api/who', { name: 'Ola' }));
-  await new AcmeBrowser(app).send('POST /api/who', posted('/api/who', { name: 'Dana' }));
+  const dana = new AcmeBrowser(app);
+  await dana.send('POST /api/who', posted('/api/who', { name: 'Dana' }));
+  await dana.send('POST /api/workspaces', posted('/api/workspaces', { name: 'Demo', start: 'example' }));
   await services.workspace.remove({ by: 'copy key', name: services.workspace.held()?.name ?? '' });
   await db.destroy();
 }

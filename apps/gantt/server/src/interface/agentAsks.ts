@@ -199,7 +199,7 @@ function deleteWorkspace(server: McpServer, services: Services, caller: Caller):
     description:
       'Deletes nothing itself: gives the page where the owner, signed in, deletes the workspace with its plan, ' +
       'money, people, settings and connections for good by typing its name, and opens it for the person when the ' +
-      'client can. The copy is empty after; the next person to sign in gets a demo workspace.',
+      'client can. The copy is empty after; the next person to sign in makes a workspace.',
     inputSchema: z.object({}),
     annotations: hints,
   };

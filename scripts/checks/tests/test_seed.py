@@ -84,7 +84,7 @@ def test_a_new_checkout_starts_empty_for_the_first_sign_in_and_is_asked_nothing(
     done = seed(root)
     gantt = root / "apps/gantt"
     assert (done.returncode, done.stderr) == (0, "")
-    assert "the first person to sign in gets the demo studio" in done.stdout
+    assert "the first person to sign in makes the demo studio" in done.stdout
     assert calls(tmp_path) == [LOCAL, f"supabase start --workdir {gantt}", "the rows counted", STOP, *STARTED]
     folders = sorted(path.name for path in (gantt / ".workspace").iterdir())
     assert folders == ["backups", "finance", "secrets", "team"]
@@ -143,7 +143,7 @@ def test_a_workspace_the_settings_made_instead_of_the_demo_fails_saying_what_to_
     done = seed(checkout(tmp_path), STUB_HELD="1")
     assert done.returncode == 1
     assert "apps/gantt/.workspace/team/config.toml" in done.stderr
-    assert "gets the demo studio" not in done.stdout
+    assert "makes the demo studio" not in done.stdout
 
 
 def test_a_checkout_running_another_workspace_is_never_touched(tmp_path: Path) -> None:

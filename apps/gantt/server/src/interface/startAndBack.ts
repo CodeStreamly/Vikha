@@ -14,10 +14,11 @@
  *
  * It opens the workspace at the address, else the one the browser had open, else the person's first. A person in more
  * than one, or whom an invitation waits for, whose sign-in ends on the start of the copy's own address, has none
- * opened: the page lists theirs to pick from (#388, `arriving.ts`). Nor has a person who is in none, whom an
- * invitation alone let in: their sign-in ends on that start, whatever page it began on.
+ * opened: the page lists theirs to pick from (#388, `arriving.ts`). Nor has a person who is in none, new to the copy or
+ * let in by an invitation alone: their sign-in ends on that start, whatever page it began on.
  *
- * On a copy on its own machine anyone's account comes in and has a workspace of its own, as by a name (`who.ts`).
+ * On a copy on its own machine anyone's account comes in, as by a name (`who.ts`), and on a server anyone's while the
+ * copy holds no workspace; nothing is made for either before they ask for it (#386).
  *
  * One begun on an invitation's page lets its person in by the invitation the browser keeps (`invitations.ts`), and ends
  * where its workspace asks them for their name and photo; a refused one goes back to that page, beside the sentence
@@ -112,7 +113,7 @@ async function signedInto(c: Ctx, served: ServedWorkspaces, coming: Coming): Pro
     workspace === null
       ? { entered: null, isInNone: (await served.switcher.memberships(person.email)).length === 0 }
       : { entered: { id: workspace.id, name: workspace.name }, isInNone: false };
-  const arrival = { email: person.email, signIn, workspace: entered, isAtStart: page === START };
+  const arrival = { email: person.email, signIn, workspace: entered, isAtStart: isInNone || page === START };
   const cookies = [...(await arriving(c, { served, reporter }, arrival)), ...dropped];
   return sentTo(c, isInNone ? homeStart(c) : page, cookies);
 }

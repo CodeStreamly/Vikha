@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """What a copy of Vikha holds, put in and read back through its own API as a browser does (copy_back.sh, #375).
 
-`fill` enters a new copy by name as two invented people, records a procurement, makes a second workspace and keeps an
-invented tracker token there; its tracker's address is under `.invalid`, a name that never resolves, so no tracker is
-ever asked. `read` prints every workspace the two belong to with its settings, people and money, as JSON with sorted
-keys: the same text from the copy brought back is the proof. It fails when something put in is not there, so two
-empty copies never pass for equal. Standard library only: GitHub Actions runs it on the runner's own python3.
+`fill` enters a new copy by name as two invented people, records a procurement, makes a second workspace and one of the
+second person's own, and keeps an invented tracker token in the second; its tracker's address is under `.invalid`, a
+name that never resolves, so no tracker is ever asked. `read` prints every workspace the two belong to with its
+settings, people and money, as JSON with sorted keys: the same text from the copy brought back is the proof. It fails
+when something put in is not there, so two empty copies never pass for equal. Standard library only: GitHub Actions runs
+it on the runner's own python3.
 
     python3 scripts/checks/copy_state.py fill http://127.0.0.1:<port> <token>
     python3 scripts/checks/copy_state.py read http://127.0.0.1:<port>
@@ -26,6 +27,7 @@ from parsing import Json, Unparsed, parse_json
 
 OWNER, COLLEAGUE = "Nadia", "Omar"
 SECOND_WORKSPACE = "Lumen Works"
+COLLEAGUES_WORKSPACE = "Quillbrook Studio"
 PAYMENT, PROCUREMENT = "PAY-1", "Design tool"
 BODIES = Path(__file__).with_name("copy_state_bodies.json")
 MONEY = ("payments", "unplaced", "finance", "paymentsAsOf", "costs")
@@ -95,6 +97,10 @@ class Browser:
         """Enter the copy by this name."""
         self.ask("POST /api/who", {**kept_body("entry"), "name": name})
 
+    def make(self, name: str, start: str = "empty") -> None:
+        """Make a workspace of this name, from the example or empty, and have it open."""
+        self.ask("POST /api/workspaces", {**kept_body("making"), "name": name, "start": start})
+
 
 def objects(value: Json) -> list[dict[str, Json]]:
     """The objects of a JSON list; none for anything else."""
@@ -141,9 +147,11 @@ def fill(door: Door, token: str) -> None:
         message = f"the first workspace's team does not hold {OWNER} once: {json.dumps(team)}"
         raise CopyError(message)
     owner.ask("POST /api/costs", procurement(ids[0]))
-    owner.ask("POST /api/workspaces", {"name": SECOND_WORKSPACE})
+    owner.make(SECOND_WORKSPACE)
     owner.ask("PUT /api/workspace", tracker_settings(token))
-    Browser(door).enter(COLLEAGUE)
+    colleague = Browser(door)
+    colleague.enter(COLLEAGUE)
+    colleague.make(COLLEAGUES_WORKSPACE)
 
 
 def workspaces_of(door: Door, name: str) -> list[Json]:

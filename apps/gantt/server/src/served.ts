@@ -6,7 +6,7 @@
  *
  * @remarks
  * Built by the composition root (`wiring.ts`). Each workspace's settings, agent key and agents' access are its own
- * stores, over the workspace it holds at each moment, so the copy's first follows a demo made after a delete. The
+ * stores, over the workspace it holds at each moment, so the copy's first follows one made after a delete. The
  * copy's task copies sit one folder per workspace; the one a copy kept before that is moved into its first's at the
  * start.
  */
@@ -88,7 +88,8 @@ export function namedOver(db: Kysely<Database>, workspaces: CopyWorkspaces): Nam
   return {
     names: new DbEnteredNames(db),
     belongs: (email) => workspaces.belongs(email),
-    welcome: (newcomer) => workspaces.welcome(newcomer),
+    claim: (email) => workspaces.claim(email),
+    holdsNone: () => workspaces.holdsNone(),
   };
 }
 
@@ -178,7 +179,11 @@ export function servicesOf(around: Around, workspace: CopyWorkspace): Services {
     ...parts(),
     ...access(),
     get signIn() {
-      return signInFor(env, doorOf(workspace, { belongs: named.belongs, isInvited }), ownIn.identities());
+      return signInFor(
+        env,
+        doorOf(workspace, { holdsNone: named.holdsNone, belongs: named.belongs, isInvited }),
+        ownIn.identities(),
+      );
     },
   };
   return Object.defineProperties(services, { ...gettersOf(parts), ...gettersOf(access) });

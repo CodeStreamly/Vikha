@@ -120,6 +120,11 @@ test('on a server the first workspace’s owner makes another, and the session s
   assert.equal(await ownerToldTo(copy, 'dana'), 'not said');
 });
 
+test('on a server whoever may make none is told so before what they ask for is read', async () => {
+  const omar = browserOf(await sharedBy(), 'omar', NET);
+  assert.equal((await omar.ask(`${NET}/api/workspaces`, { method: 'POST', body: { name: '' } })).status, 403);
+});
+
 test('once the first workspace has another owner, they make workspaces and the one before does not', async () => {
   const copy = await sharedBy();
   const { store } = copy.named.first;

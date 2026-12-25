@@ -85,17 +85,23 @@ export class MemoryWorkspaces implements Workspaces {
     return Promise.resolve(!this.#addresses().has(address));
   }
 
+  /** Whether any is held, the first or one beside it. */
+  holdsAny(): Promise<boolean> {
+    return Promise.resolve(this.kept !== null || this.beside.length > 0);
+  }
+
   /** Whether the copy is marked. */
   hadOne(): Promise<boolean> {
     return Promise.resolve(this.isMarked);
   }
 
   /** The draft kept as the first, with the next id, unless any workspace is held, the first or one beside it. */
-  keepFirst(draft: WorkspaceDraft): Promise<Workspace | null> {
-    if (this.kept !== null || this.beside.length > 0) return Promise.resolve(null);
-    this.kept = { id: 'workspace-2', address: freeAddress(addressChoice(draft.name), new Set()), ...draft };
+  async keepFirst(draft: WorkspaceDraft, given: string | null = null): Promise<Workspace | null> {
+    if (await this.holdsAny()) return null;
+    const address = given ?? freeAddress(addressChoice(draft.name), new Set());
+    this.kept = { id: 'workspace-2', address, ...draft };
     this.isMarked = true;
-    return Promise.resolve(this.kept);
+    return this.kept;
   }
 
   /** The team kept in place of the one held. */

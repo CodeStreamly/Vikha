@@ -97,12 +97,12 @@ void test('#388 AC1: a person who is in gets the list of their workspaces at its
   assert.deepEqual(eachArrivedAt('?pick=workspace'), steps);
 });
 
-void test('#388 AC4: an account in no workspace gets the list at the start, before any screen to sign in', () => {
+void test('#388 AC4: somebody in no workspace gets the page of those in none, before any screen to sign in', () => {
   const waiting = { name: 'Omar', email: makeEmail('omar'), canAdd: true };
   const inNone: PageSession = { person: null, ways: ['google', 'name'], names: ['Ola'], waiting };
   assert.deepEqual(
-    [arrivedAt(inNone), arrivedAt(inNone, '?pick=workspace'), arrivedAt(inNone, '', '/invite')],
-    [['invitations of Omar'], ['invitations of Omar'], ['invitation for nobody']],
+    [arrivedAt(inNone), arrivedAt(inNone, '?new=workspace'), arrivedAt(inNone, '', '/invite')],
+    [['in no workspace: Omar'], ['in no workspace: Omar'], ['invitation for nobody']],
   );
 });
 

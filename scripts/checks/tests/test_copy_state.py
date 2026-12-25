@@ -46,14 +46,16 @@ class FakeCopy:
         return Answer(201, "{}", (f"open={made}; Path=/; Secure",))
 
     def enter(self, name: str) -> Answer:
-        """Entered by name: the first person owns the first workspace, any other gets one of their own."""
+        """Entered by name: the first person owns the first workspace, any other is in none until they make one."""
         self.owners.setdefault("w0", name)
         own = [one for one, owner in self.owners.items() if owner == name]
-        opened = Answer(200, "{}", (f"open={own[0]}; Path=/",)) if own else self.make("Studio", name, [])
-        return Answer(200, "{}", (*opened.cookies, f"who={name}; Path=/; Secure"))
+        opened = (f"open={own[0]}; Path=/",) if own else ()
+        return Answer(200, "{}", (*opened, f"who={name}; Path=/; Secure"))
 
     def write(self, call: str, sent: dict[str, Json], cookies: dict[str, str]) -> Answer:
         """A change to the open workspace, a switch or a new workspace."""
+        if call == "POST /api/workspaces":
+            return self.make(str(sent["name"]), cookies["who"], [])
         held = self.kept[cookies["open"]]
         match call:
             case "POST /api/costs":
@@ -65,10 +67,8 @@ class FakeCopy:
                 tracker = {**copy_state.part(settings, "tracker"), "tokenSet": settings["token"] is not None}
                 held["settings"] = {"name": settings["name"], "tracker": tracker, "team": []}
                 held["name"] = settings["name"]
-            case "PUT /api/session":
-                return Answer(200, "{}", (f"open={sent['workspace']}",))
             case _:
-                return self.make(str(sent["name"]), cookies["who"], [])
+                return Answer(200, "{}", (f"open={sent['workspace']}",))
         return Answer(200, "{}")
 
     def ask(self, call: str, body: str, cookie: str) -> Answer:
@@ -83,15 +83,17 @@ class FakeCopy:
             return Answer(401, '{"error": "Enter first"}')
         if not call.startswith("GET "):
             return self.write(call, sent, cookies)
-        held = self.kept[cookies["open"]]
         rows: Json = [
-            {"id": one, "name": self.kept[one]["name"], "role": "owner", "current": one == cookies["open"]}
+            {"id": one, "name": self.kept[one]["name"], "role": "owner", "current": one == cookies.get("open")}
             for one, owner in self.owners.items()
             if owner == cookies["who"]
         ]
+        if call == "GET /api/workspaces":
+            listed: Json = {"workspaces": rows}
+            return Answer(200, json.dumps(listed))
+        held = self.kept[cookies["open"]]
         plan: Json = {"people": [], "payments": held["payments"], "costs": held["costs"], "asOf": "now"}
         answers: dict[str, Json] = {
-            "GET /api/workspaces": {"workspaces": rows},
             "GET /api/workspace": {"workspace": held["settings"]},
             "GET /api/plan": {"plan": plan},
         }
@@ -110,7 +112,7 @@ def test_ac1_the_data_put_in_is_read_back_for_every_workspace_of_both_people(fil
     state = parse_json(copy_state.read(filled))
     assert isinstance(state, dict)
     named = {person: [row["name"] for row in copy_state.objects(rows)] for person, rows in state.items()}
-    assert named == {"Nadia": ["Acme", "Lumen Works"], "Omar": ["Studio"]}
+    assert named == {"Nadia": ["Acme", "Lumen Works"], "Omar": ["Quillbrook Studio"]}
     acme = copy_state.objects(state["Nadia"])[0]
     costs = copy_state.objects(copy_state.part(acme, "money")["costs"])
     assert [cost["title"] for cost in costs] == ["Design tool"]

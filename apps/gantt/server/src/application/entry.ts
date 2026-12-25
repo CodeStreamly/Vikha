@@ -1,23 +1,21 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Entering a copy on its own machine by name (#379): each name a person of its own, with a workspace of its own.
+ * Entering a copy on its own machine by name (#379): each name a person of its own, in the workspaces that are its own.
  *
  * @remarks
  * A local copy runs on the person's own machine, which is its lock (it answers only its own host names); a name needs
  * no password and no invite. The copy keeps every name entered, once whatever its case or spacing, as first spelt,
  * and lists them at sign-in; a name leaves the list with its last workspace, and only entering by it brings it back.
  * A name is known by an address of its own (`domain/enteredNames.ts`), so the copy's
- * workspaces keep each name's data apart as they keep two accounts': a name that belongs nowhere gets a workspace,
- * the copy's first when nobody owns it yet or the copy is empty, else a demo of its own beside the others, that name
- * its owner. An older version knew a local copy's one person by `owner@vikha.localhost`: the first name entered into
+ * workspaces keep each name's data apart as they keep two accounts'. A name new to the copy is in no workspace until it
+ * makes one (#386): entering makes none, and only hands it the copy's first when nobody owns that yet. An older version knew a local copy's one person by `owner@vikha.localhost`: the first name entered into
  * a copy whose workspace that address holds takes the address, so its workspace stays reachable. On the chart a name
  * is the tracker person it said it is (`trackerMatch.ts`), else whom the team names by its address.
  *
- * An account that signs in on the copy's own machine is met as a name is: one that belongs nowhere gets a workspace.
+ * An account that signs in on the copy's own machine is met as a name is: anyone's comes in, and nothing is made for it.
  */
 import { nameEmail, nameKey } from '../domain/enteredNames.ts';
-import type { Newcomer } from '../domain/demo.ts';
 import { personOnChart } from '../domain/trackerMatch.ts';
 import type { WorkspaceRole } from '../domain/workspace.ts';
 import type { Door, EnteredNames, Entrance, KeptName, SignedIn } from './signInPorts.ts';
@@ -40,13 +38,21 @@ interface Entered {
 /** The workspace a request is served from, as entering meets it: the door signing in meets, and what it holds. */
 export type EntryDoor = Pick<Door, 'team' | 'roleOf' | 'held'>;
 
-/** The copy as entering by name meets it: the names it keeps, who belongs, a workspace for a newcomer. */
+/** The copy as entering by name meets it: the names it keeps, who belongs, the workspace nobody owns yet. */
 export interface NamedCopy {
   readonly names: EnteredNames;
   /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
   readonly belongs: (email: string) => Promise<boolean>;
-  /** The newcomer, when they belong to no workspace, gets one as its owner: the copy's first, else a demo beside. */
-  welcome(newcomer: Newcomer): Promise<void>;
+  /** Whether the copy holds no workspace at all. */
+  readonly holdsNone: () => Promise<boolean>;
+  /** The person owns the copy's first workspace from now on, when it has no owner yet. */
+  readonly claim: (email: string) => Promise<void>;
+}
+
+/** A name the copy keeps, as the routes know a signed-in person, and whether it is in a workspace of the copy. */
+interface NamedStanding {
+  readonly person: SignedIn;
+  readonly isIn: boolean;
 }
 
 /** Entering a local copy by name, served from one of its workspaces. */
@@ -60,19 +66,19 @@ export class EntryService {
     this.#copy = copy;
   }
 
-  /** The person entering by this name, kept, with a workspace of their own when they belong to none. */
+  /** The person entering by this name, kept, the owner of the copy's first workspace when it had none. */
   async enter(name: string): Promise<KeptName> {
     const kept = await this.#kept(name);
-    await this.#copy.welcome({ id: kept.email, email: kept.email, name: kept.name });
+    await this.#copy.claim(kept.email);
     return kept;
   }
 
-  /** The way into a copy on its own machine for an account that signs in: anyone, as by a name, with a workspace. */
+  /** The way into a copy on its own machine for an account that signs in: anyone, as by a name. */
   entrance(): Entrance {
     return {
       admits: () => Promise.resolve(null),
-      enters: async ({ id, email, name }) => {
-        await this.#copy.welcome({ id, email, name });
+      enters: async ({ email }) => {
+        await this.#copy.claim(email);
         return null;
       },
     };
@@ -80,16 +86,27 @@ export class EntryService {
 
   /** The person by this name, as the page is told; null when they belong to no workspace (any more). */
   async viewer(name: string): Promise<Entered | null> {
-    const kept = (await this.#copy.names.byKey(nameKey(name))) ?? (await this.#keptAsMember(name));
+    const kept = await this.#known(name);
     return kept !== null && (await this.#copy.belongs(kept.email)) ? this.#named(kept) : null;
   }
 
   /** The person by this name as the routes know a signed-in person; null when they belong to no workspace. */
   async signedIn(name: string): Promise<SignedIn | null> {
-    const person = await this.viewer(name);
-    if (person === null) return null;
-    const { email } = person;
-    return { id: email, email, name: person.name, picture: null, emailVerified: true, domain: null, ways: [NAME_WAY] };
+    const standing = await this.standing(name);
+    return standing?.isIn === true ? standing.person : null;
+  }
+
+  /**
+   * The person by this name, in a workspace or in none; null for a name the copy does not keep.
+   *
+   * @security a name in no workspace - somebody only where `isIn` holds; the rest may only be told so and make one
+   */
+  async standing(name: string): Promise<NamedStanding | null> {
+    const kept = await this.#known(name);
+    if (kept === null) return null;
+    const { email } = kept;
+    const from = { picture: null, emailVerified: true, domain: null, ways: [NAME_WAY] };
+    return { person: { id: email, email, name: kept.name, ...from }, isIn: await this.#copy.belongs(email) };
   }
 
   /** The person's workspace was deleted: their name is kept no more, unless they belong to another workspace. */
@@ -109,16 +126,18 @@ export class EntryService {
     return { name, email, picture: null, member, role: this.#door.roleOf(email) };
   }
 
+  /** The name as kept, or kept now as a member's; null for a name that is neither. */
+  async #known(name: string): Promise<KeptName | null> {
+    return (await this.#copy.names.byKey(nameKey(name))) ?? (await this.#keptAsMember(name));
+  }
+
   /**
    * The name as kept; kept now when it is not: as a member's, else with its own address.
    *
    * @throws Error when its own address is another name's, which a 64-bit hash makes all but impossible.
    */
   async #kept(name: string): Promise<KeptName> {
-    const kept =
-      (await this.#copy.names.byKey(nameKey(name))) ??
-      (await this.#keptAsMember(name)) ??
-      (await this.#keptWith(name, nameEmail(name)));
+    const kept = (await this.#known(name)) ?? (await this.#keptWith(name, nameEmail(name)));
     if (kept === null) throw new Error(`The address of the name ${name} is another name's`);
     return kept;
   }

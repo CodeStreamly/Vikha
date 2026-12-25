@@ -5,9 +5,9 @@
  * where they are to choose one.
  *
  * @remarks
- * A person in more than one workspace, or whom an invitation waits for, chooses when the sign-in ends on the start of
- * the copy's own address: no workspace is entered or open then and no day is kept, so the page shows the list of
- * theirs. A workspace's own address and any other page have chosen already.
+ * A person in no workspace or in more than one, or whom an invitation waits for, chooses when the sign-in ends on the
+ * start of the copy's own address: no workspace is entered or open then and no day is kept, so the page shows the list
+ * of theirs, or the steps of making one. A workspace's own address and any other page have chosen already.
  */
 import type { ErrorReporter } from '../application/ports.ts';
 import type { KeptSignIn } from '../application/switcher.ts';

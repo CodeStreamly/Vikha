@@ -14,6 +14,8 @@ import type { EnteredNames, KeptName } from '../src/application/signInPorts.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
 import { CopyWorkspace } from '../src/application/workspace.ts';
 import { WorkspaceSwitcher } from '../src/application/switcher.ts';
+import type { Addressed } from '../src/application/workspacePorts.ts';
+import type { Newcomer } from '../src/domain/demo.ts';
 import { memberByEmail, teamFrom } from '../src/domain/team.ts';
 import { roleIn, type Workspace } from '../src/domain/workspace.ts';
 import { oneWorkspace } from '../src/interface/requestWorkspace.ts';
@@ -52,7 +54,7 @@ export class MemoryEnteredNames implements EnteredNames {
 
 /**
  * A copy that holds this one workspace, as entering by name meets it: a person belongs when they are an active member
- * of it; a newcomer owns it when nobody does, or gets the demo in it when it is empty.
+ * of it; a newcomer owns it when nobody does.
  */
 function oneCopy(copy: CopyWorkspace, names: EnteredNames = new MemoryEnteredNames()): NamedCopy {
   const team = new TeamAccess(copy, new MemoryMembers());
@@ -60,16 +62,20 @@ function oneCopy(copy: CopyWorkspace, names: EnteredNames = new MemoryEnteredNam
   return {
     names,
     belongs,
-    welcome: async (newcomer) => {
-      await copy.enter(newcomer.email);
-      if (!(await belongs(newcomer.email))) await copy.welcome(newcomer);
-    },
+    holdsNone: () => Promise.resolve(copy.isEmpty()),
+    claim: (email) => copy.enter(email),
   };
 }
 
 /** Entering by name the copy that holds this one workspace. */
 export function makeEntry(copy: CopyWorkspace, names?: EnteredNames): EntryService {
   return new EntryService(copy, oneCopy(copy, names));
+}
+
+/** This name entered into the copy of one workspace, and the example started there as its owner. */
+export async function enteredStarting({ copy }: MemoryCopy, name: string): Promise<void> {
+  const kept = await makeEntry(copy).enter(name);
+  await copy.welcome({ id: kept.email, ...kept });
 }
 
 /** Who belongs where, read from every workspace of the store and its members' rows, the owned ones first. */
@@ -126,9 +132,22 @@ export async function openNamedCopy(store = new MemoryWorkspaces()): Promise<Nam
   const named: NamedCopy = {
     names,
     belongs: (email) => workspaces.belongs(email),
-    welcome: (newcomer) => workspaces.welcome(newcomer),
+    holdsNone: () => workspaces.holdsNone(),
+    claim: (email) => workspaces.claim(email),
   };
   return { workspaces, names, visits, first, entryIn: (held) => new EntryService(held, named) };
+}
+
+/** The demo made for this person, their own, as the steps make it from the example: the workspace. */
+export function demoMadeFor({ workspaces }: Pick<NamedMemoryCopy, 'workspaces'>, maker: Newcomer): Promise<Addressed> {
+  return workspaces.make(maker, { name: 'Demo', address: null, start: 'example' });
+}
+
+/** This name entered into the copy, with a demo of its own made through the steps: the name as kept. */
+export async function enteredOwning(named: NamedMemoryCopy, name: string): Promise<KeptName> {
+  const kept = await named.entryIn(named.first.copy).enter(name);
+  await demoMadeFor(named, { id: kept.email, ...kept });
+  return kept;
 }
 
 /** The copy's workspaces as a server over these services serves them, each with its plan, money, team and entry. */

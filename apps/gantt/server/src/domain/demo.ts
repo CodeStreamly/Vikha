@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The demo workspace a copy with none makes for the first person who signs in: the invented studio's team, with that
- * person in the PM's seat as the owner, connected to nothing but the invented tracker.
+ * The demo workspace made for whoever starts a workspace from the example: the invented studio's team, with that person
+ * in the PM's seat as the owner, connected to nothing but the invented tracker.
  *
  * @remarks
  * Its money, procurements and members are put in through their use cases (`application/demo.ts`): the invented
@@ -15,7 +15,7 @@ import { originOf, type WorkspaceDraft, type WorkspaceSettings } from './workspa
 /** The name of a demo nobody named. */
 export const DEMO_NAME = 'Demo';
 
-/** The first person to come into an empty copy: their id at the sign-in server, email and name. */
+/** The person a demo is made for: their id at the sign-in server, email and name. */
 export interface Newcomer {
   readonly id: string;
   readonly email: string;

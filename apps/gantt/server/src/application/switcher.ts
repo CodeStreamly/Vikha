@@ -172,11 +172,11 @@ export class WorkspaceSwitcher {
   }
 
   /**
-   * Whether the person chooses where to go once signed in: an invitation waits for them, or several workspaces are
+   * Whether the person chooses where to go once signed in: an invitation waits for them, or other than one workspace is
    * theirs.
    */
   async shouldChoose(email: string, isInvited: boolean): Promise<boolean> {
-    return isInvited || (await this.memberships(email)).length > 1;
+    return isInvited || (await this.memberships(email)).length !== 1;
   }
 
   /** Whether a new workspace may have this address; why not is never told. */
@@ -187,11 +187,15 @@ export class WorkspaceSwitcher {
   /**
    * A new workspace as asked, owned by the person.
    *
-   * @throws RefusedError when the name or the address is not one, or the copy holds no workspace yet;
-   * AddressTakenError when the address is not available.
+   * @throws RefusedError when the name or the address is not one; AddressTakenError when the address is not available.
    */
   add({ id, email, name }: SignedIn, asked: AskedWorkspace): Promise<Addressed> {
     return this.#workspaces.make({ id, email, name }, asked);
+  }
+
+  /** The copy's first workspace as asked, owned by the person; null, and nothing made, when the copy holds any. */
+  addFirst({ id, email, name }: SignedIn, asked: AskedWorkspace): Promise<Addressed | null> {
+    return this.#workspaces.makeFirst({ id, email, name }, asked);
   }
 
   /** The rows of the workspaces the sign-in entered, not listed yet: by their names then once it ran out. */

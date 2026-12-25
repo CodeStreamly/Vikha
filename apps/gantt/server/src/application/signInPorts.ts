@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What signing a person in needs: the sign-in server (`ports.ts` hands it on), and the copy's door. */
 import type { SignInReturns } from './signInReturns.ts';
-import type { Newcomer } from '../domain/demo.ts';
 import type { Team } from '../domain/team.ts';
 import type { InvitationRefusal } from '../domain/invitation.ts';
 import type { Workspace, WorkspaceRole } from '../domain/workspace.ts';
@@ -190,7 +189,7 @@ export interface SignInSessions {
 }
 
 /**
- * The copy as signing in meets it: its first workspace's team, whether it is empty, who belongs or is invited, and who
+ * The copy as signing in meets it: its first workspace's team, whether it holds no workspace, who belongs or is invited, and who
  * comes in.
  */
 export interface Door {
@@ -198,10 +197,8 @@ export interface Door {
   held(): Workspace | null;
   /** The team people are admitted by. */
   team(): Promise<Team>;
-  /** Whether the copy holds no workspace, so the first person in makes one. */
-  isEmpty(): boolean;
-  /** The newcomer into an empty copy gets a workspace as its owner; false when the copy holds one already. */
-  welcome(newcomer: Newcomer): Promise<boolean>;
+  /** Whether the copy holds no workspace at all, so whoever comes in first makes its first one. */
+  holdsNone(): Promise<boolean>;
   /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
   belongs(email: string): Promise<boolean>;
   /** Whether an open invitation into any of the copy's workspaces waits for the person. */

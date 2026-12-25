@@ -191,8 +191,8 @@ export function makeProof(overrides: Partial<SignInProof> = {}): SignInProof {
 /** No. */
 const no = (): Promise<boolean> => Promise.resolve(false);
 
-/** A copy where nobody belongs beside its workspace's own people, and nobody is invited. */
-export const NOBODY = { belongs: no, isInvited: no };
+/** A copy that holds a workspace, where nobody belongs beside its own people, and nobody is invited. */
+export const NOBODY = { holdsNone: no, belongs: no, isInvited: no };
 
 /** A copy's door that admits anyone. */
 export function anyone(): Promise<null> {

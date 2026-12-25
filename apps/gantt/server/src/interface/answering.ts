@@ -50,6 +50,8 @@ export interface Bound {
     at?: Addressed;
     cookies?: string;
     chosen?: { readonly by: KeptSignIn; readonly asked: string; readonly isIn: boolean };
+    /** Whether the person may make the copy's first workspace and no other (`makingWorkspaces.ts`). */
+    makesFirst?: boolean;
     /** The cookies' lines left for the answer (`passedOn.ts`). */
     passed?: readonly string[];
   };

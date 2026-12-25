@@ -10,6 +10,7 @@ import { makeApp } from '../../src/interface/http.ts';
 import { wire } from '../../src/wiring.ts';
 import { HostBrowser } from '../hostBrowser.ts';
 import { folder, KeptReports } from '../serving.ts';
+import { makeSignedIn } from '../signingIn.ts';
 import { FIXTURES } from '../support.ts';
 import { withDatabase } from './databases.ts';
 
@@ -24,7 +25,8 @@ test('AC1, AC4, AC5: each person’s workspace opens at its address, another’s
     const env = { TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: root, STATIC_DIR: root, DATABASE_URL: url };
     const { services, served, db } = await wire(env, new KeptReports());
     await services.entry.enter('Ola');
-    await services.entry.enter('Dana');
+    const dana = await services.entry.enter('Dana');
+    await served.switcher.add(makeSignedIn(dana), { name: 'Lumen Works', address: 'lumen', start: 'empty' });
     const kept = await db.selectFrom('workspaces').select(['id', 'name', 'address']).orderBy('created_at').execute();
     const [first = { id: '', name: '', address: '' }, second = { id: '', name: '', address: '' }] = kept;
     const found = [await served.at(first.address), await served.at(second.address), await served.at('nobody')];

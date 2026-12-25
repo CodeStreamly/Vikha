@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { allowClient, cancelClient, openConsent } from '../../../src/application/consent.ts';
 import { RequestRefusedError } from '../../../src/application/ports.ts';
 import type { PageSession } from '../../../src/application/session.ts';
-import { reporter } from '../../fixtures.ts';
+import { makeEmail, reporter } from '../../fixtures.ts';
 import { fakeConsent, makeConsentAsk, makeWorkspaces } from '../../connecting.ts';
 import { fakeSession, makeSignedInPerson } from '../../signingIn.ts';
 
@@ -98,6 +98,24 @@ void test('a refusal on opening is shown, never followed, even when it names whe
   };
   const opened = await openConsent(ports, REQUEST);
   assert.deepEqual([opened?.state, opened?.why, went], ['failed', 'A PKCE challenge is required', []]);
+});
+
+void test('#386 AC1: a name in no workspace is told to make one first, not asked for its name again', async () => {
+  const waiting = { name: 'Ola', email: null, canAdd: true };
+  const session = fakeSession({ person: null, ways: ['google', 'name'], names: ['Ola'], waiting });
+  const asked: string[] = [];
+  const askToSignIn = (_offered: PageSession, page: string): void => {
+    asked.push(page);
+  };
+  const opened = await openConsent({ ...opening(makeConsentAsk()), session, askToSignIn }, REQUEST);
+  const why = 'You are in no workspace yet. Open Vikha and make one, then connect this app again.';
+  assert.deepEqual([opened?.state, opened?.why, asked], ['failed', why, []]);
+});
+
+void test('#386: an account in none that may make no workspace is still asked to sign in, by another account', async () => {
+  const waiting = { name: 'Omar', email: makeEmail('omar'), canAdd: false };
+  const session = { person: null, ways: ['google'], names: [], waiting };
+  assert.deepEqual(await openedOn(session), [null, [[session, PAGE]], []]);
 });
 
 void test('a session that cannot be read is reported, and the server is still asked about the request', async () => {

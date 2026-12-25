@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The copy's workspace: an empty copy welcomes its first person with a demo, the invented studio filled in through
- * the use cases, which they own;
+ * The copy's workspace: whoever starts an empty copy from the example gets a demo, the invented studio filled in
+ * through the use cases, which they own;
  * the first member into a workspace with no owner becomes it; the owner deletes it by name, which empties the copy;
  * the plan follows each change without a restart.
  */
@@ -22,7 +22,7 @@ async function refusalOf(promise: Promise<unknown>): Promise<string> {
   );
 }
 
-test('the first person into an empty copy gets the demo: named Demo, their own, its plan and payments from the seed', async () => {
+test('whoever starts an empty copy from the example gets the demo: named Demo, their own, its plan and payments from the seed', async () => {
   const { copy, store } = await openCopy();
   const before = [copy.isEmpty(), (await copy.parts().plans.last()).plan.items.length];
   const isMade = await copy.welcome(makeNewcomer());
@@ -129,7 +129,7 @@ test('a copy that holds a workspace welcomes nobody: no demo is made and nothing
   );
 });
 
-test('two first sign-ins at once make one demo; the second is not welcomed', async () => {
+test('two who start an empty copy from the example at once make one demo; the second is not welcomed', async () => {
   const { copy, store } = await openCopy();
   const both = await Promise.all([copy.welcome(makeNewcomer()), copy.welcome(makeNewcomer({ email: makeEmail() }))]);
   assert.deepEqual([both, store.kept?.settings.owner], [[true, false], 'pat@acme.example']);
@@ -190,7 +190,7 @@ test("once the copy's first is deleted it holds none, and the workspaces beside 
   assert.deepEqual([copy.held(), store.beside, said], [null, [studio], ['Workspace workspace-2 deleted by its owner']]);
 });
 
-test('after a delete the next person in gets a fresh demo and owns it', async () => {
+test('after a delete the next who starts from the example gets a fresh demo and owns it', async () => {
   const { copy, store } = await openCopy();
   await copy.welcome(makeNewcomer());
   await copy.remove({ by: 'copy key', name: 'Demo' });
@@ -261,7 +261,7 @@ test("the plan refreshed and the last pull are the held workspace's: none, then 
   assert.deepEqual([before, await held.pulledAt()], ['', '2026-12-03T19:40']);
 });
 
-test('a demo that fails half-made is undone: the copy stays empty, and the next sign-in makes it whole', async () => {
+test('a demo that fails half-made is undone: the copy stays empty, and the next try makes it whole', async () => {
   const { copy, store, studio } = await openCopy();
   studio.failure = new Error('EACCES, Permission denied');
   await assert.rejects(copy.welcome(makeNewcomer()), { message: 'EACCES, Permission denied' });
@@ -282,6 +282,6 @@ test('a demo that fails and then fails to be undone reports both failures, the f
   const { message, errors }: { readonly message: string; readonly errors: readonly unknown[] } = failure;
   assert.deepEqual(
     [message, errors.map((error) => (error instanceof Error ? error.message : ''))],
-    ['The demo failed and could not be undone', ['EACCES, Permission denied', 'The database is gone']],
+    ['Making the workspace failed and could not be undone', ['EACCES, Permission denied', 'The database is gone']],
   );
 });

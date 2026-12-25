@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Signing in to an empty copy: the first person in, by an offered way and a vouched-for email, owns its new demo.
+ * Signing in to an empty copy: the first person in, by an offered way and a vouched-for email, comes in, and
+ * owns the workspace they then make (#386).
  *
  * @remarks
  * Anyone else is refused as before. The first member into a workspace with no owner becomes it.
@@ -26,22 +27,23 @@ async function signedInto(memory: MemoryCopy, account = makePatAccount()): Promi
   return [finished.ok, memory.store.kept?.name ?? null];
 }
 
-test("the first person into an empty copy gets in, owns its new demo and sits in its PM's seat", async () => {
+test("the first person into an empty copy gets in, and owns the demo they make, in its PM's seat", async () => {
   const memory = await openCopy();
   const service = new SignInService(new MemoryIdentities(makePatAccount()), new CountingSecrets(), memory.door);
-  const isEmptyBefore = service.isEmpty();
   const finished = await service.finish(makeAnswer(), makeProof());
+  const isNew = memory.copy.isEmpty();
+  await memory.copy.welcome(makePatAccount());
   assert.deepEqual(
-    [isEmptyBefore, finished.ok, service.isEmpty(), await service.viewer(makePatAccount())],
-    [true, true, false, { name: 'Pat Lee', email: 'pat@acme.example', picture: null, member: 'pm-1', role: 'owner' }],
+    [finished.ok, isNew, await service.viewer(makePatAccount())],
+    [true, true, { name: 'Pat Lee', email: 'pat@acme.example', picture: null, member: 'pm-1', role: 'owner' }],
   );
 });
 
-test('an account the provider does not vouch for makes no demo and does not get in', async () => {
+test('an account the provider does not vouch for does not get into an empty copy', async () => {
   assert.deepEqual(await signedInto(await openCopy(), makePatAccount({ emailVerified: false })), [false, null]);
 });
 
-test('an account made with a password makes no demo and does not get in', async () => {
+test('an account made with a password does not get into an empty copy', async () => {
   assert.deepEqual(await signedInto(await openCopy(), makePatAccount({ ways: ['email'] })), [false, null]);
 });
 

@@ -36,10 +36,13 @@ export interface Outsider {
   readonly why: string;
 }
 
-/** An account signed in that is in no workspace of the copy (#388), and whether it may make one here. */
+/**
+ * Somebody in no workspace of the copy, an account signed in (#388) or a name entered (no email, #386), and whether they
+ * may make one here.
+ */
 export interface WaitingAccount {
   readonly name: string;
-  readonly email: string;
+  readonly email: string | null;
   readonly canAdd: boolean;
 }
 
@@ -49,9 +52,9 @@ export interface WaitingAccount {
  *
  * @remarks
  * `home` is there only when no workspace has the address opened: the copy's own address, where the start page is;
- * `isEmpty` only when the copy has no workspace yet, so whoever enters first owns it; `outsider` only when whoever
- * asks is signed in but not in the workspace at the address; `waiting` only when they are in no workspace at all, asked
- * at the copy's own address; `isCopyOwner` only on a copy on a server, to whoever is not its owner.
+ * `isEmpty` only to somebody signed out of a copy with no workspace yet, whose maker will own it; `outsider` only
+ * when whoever asks is signed in but not in the workspace at the address; `waiting` only when they are in no workspace
+ * at all, asked at the copy's own address; `isCopyOwner` only on a copy on a server, to whoever is not its owner.
  */
 export interface PageSession {
   readonly person: SignedInPerson | null;
@@ -69,7 +72,7 @@ export interface OwnSession extends PageSession {
   readonly person: SignedInPerson;
 }
 
-/** The session of an account that is in no workspace. */
+/** The session of somebody who is in no workspace. */
 export interface WaitingSession extends PageSession {
   readonly waiting: WaitingAccount;
 }

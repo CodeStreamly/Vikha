@@ -18,13 +18,15 @@ export interface Workspaces {
   byId(id: string): Promise<Workspace | null>;
   /** Whether the copy has ever held a workspace, the deleted ones included. */
   hadOne(): Promise<boolean>;
+  /** Whether the copy holds any workspace now. */
+  holdsAny(): Promise<boolean>;
   /** Whether no workspace of the copy has this address. */
   isAddressFree(address: string): Promise<boolean>;
   /**
-   * Keep the draft as the copy's first workspace, its address made from its name, and mark the copy as having had one;
-   * null when it holds any workspace already.
+   * Keep the draft as the copy's first workspace, at this address (none: one made from its name), and mark the copy as
+   * having had one; null when it holds any workspace already.
    */
-  keepFirst(draft: WorkspaceDraft): Promise<Workspace | null>;
+  keepFirst(draft: WorkspaceDraft, address?: string | null): Promise<Workspace | null>;
   /**
    * Keep the draft as another workspace beside the copy's, which has had one already, at this address (null: one made
    * from its name): the workspace kept.
@@ -158,12 +160,14 @@ export interface SwitcherWorkspaces {
   /** Whether a new workspace may have this address: it may be one, is not kept for Vikha, and no workspace has it. */
   isFree(address: string): Promise<boolean>;
   /**
-   * A new workspace as asked, owned by its maker, beside the copy's others.
+   * A new workspace as asked, owned by its maker: the copy's first while it holds none, else beside its others.
    *
-   * @throws RefusedError when the name or the address is not one, or the copy holds no workspace yet;
-   * AddressTakenError when the address is another workspace's or kept for Vikha.
+   * @throws RefusedError when the name or the address is not one; AddressTakenError when the address is another
+   * workspace's or kept for Vikha.
    */
   make(maker: Newcomer, asked: AskedWorkspace): Promise<Addressed>;
+  /** The same, only while the copy holds no workspace; null, and nothing made, when it holds any. */
+  makeFirst(maker: Newcomer, asked: AskedWorkspace): Promise<Addressed | null>;
 }
 
 /** A procurement of the demo, its project named by name (the plan gives its id). */

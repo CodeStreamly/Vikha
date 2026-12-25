@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * An account in no workspace of the copy, over HTTP (#388): told so by its name and address, let past nothing that
- * belongs to a workspace, and given one it makes on a copy on its own machine alone.
+ * belongs to a workspace, and given one it makes on a copy on its own machine, or on an empty server, whose first it is.
  *
  * @remarks
  * Called without a socket, as the router answers, over the copy in memory of `test/waiting.ts`, where Omar is in
@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { makeEmail } from '../factories.ts';
 import { HOME, openAt, said, type AnswerAt } from '../hostBrowser.ts';
+import { demoMadeFor } from '../naming.ts';
 import { makeSession, makeSignedIn } from '../signingIn.ts';
 import { signInAt } from '../visiting.ts';
 import { heldAs, holding, invited, makeOmar, NET, waitingCopy } from '../waiting.ts';
@@ -168,6 +169,7 @@ test('AC4: an account in no workspace that nobody invited is refused at sign-in,
 
 test('AC4: on its own machine an account whose last workspace was deleted makes one and owns it', async () => {
   const copy = await waitingCopy({ on: 'machine' });
+  await demoMadeFor(copy.named, makeOmar());
   await signInAt(copy.browser, HOME);
   const own = await copy.named.workspaces.forPerson(makeEmail('omar'), null);
   await own.remove({ by: { email: makeEmail('omar') }, name: own.held()?.name ?? '' });
@@ -210,22 +212,23 @@ test('AC4: at a workspace’s own address an account in none is nobody to sign o
   assert.deepEqual([status, copy.identities.ended, said(await sessionAt(copy)).reason], [401, [], 'no-workspace']);
 });
 
-test('on the internet a copy with no workspace asks an account to sign in, which makes the first', async () => {
+test('on the internet a copy whose every workspace was deleted lets an account make the first, its own', async () => {
   const copy = await waitingCopy();
   await deleted(copy, 'both');
   omarHeld(copy);
   const { status, body } = await sessionAt(copy);
-  assert.deepEqual([status, body], [401, { error: 'Sign in first', ways: ['google'], empty: true }]);
-  await signInAt(copy.browser, NET);
+  assert.equal(status, 403);
+  assert.partialDeepStrictEqual(body, { reason: 'no-workspace', add: true });
+  await copy.browser.ask(`${NET}/api/workspaces`, { method: 'POST', body: { name: 'Studio' } });
   const owner = { person: { email: makeEmail('omar'), rights: { role: 'owner' } }, empty: false };
   assert.partialDeepStrictEqual((await sessionAt(copy)).body, owner);
 });
 
-test('a session renewed on the way is kept where a copy with no workspace at all asks to sign in', async () => {
+test('a session renewed on the way is kept where a copy holds no workspace at all', async () => {
   const copy = await waitingCopy();
   await deleted(copy, 'both');
   omarsRunOut(copy);
-  assert.equal((await sessionAt(copy)).status, 401);
+  assert.equal((await sessionAt(copy)).status, 403);
   assert.deepEqual([await signedOutAt(copy), copy.identities.ended], [204, ['access-2']]);
 });
 

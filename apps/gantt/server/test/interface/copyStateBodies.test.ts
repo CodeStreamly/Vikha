@@ -10,15 +10,20 @@ import { test } from 'vitest';
 import { z } from 'zod';
 import { foundUp } from '../../src/infrastructure/files.ts';
 import { costSave, whoEnters } from '../../src/interface/bodies.ts';
-import { workspaceSave } from '../../src/interface/workspaceBodies.ts';
+import { workspaceAdd, workspaceSave } from '../../src/interface/workspaceBodies.ts';
 
 /** The bodies by what they send; the script puts its own names, title, id and token in place of the texts there. */
 const SENT = z
-  .strictObject({ entry: z.json(), procurement: z.json(), settings: z.json() })
+  .strictObject({ entry: z.json(), making: z.json(), procurement: z.json(), settings: z.json() })
   .parse(JSON.parse(readFileSync(foundUp('scripts/checks/copy_state_bodies.json', import.meta.dirname), 'utf8')));
 
 test('the entry by name the copy-back check sends is taken', () => {
   assert.deepEqual({ name: whoEnters(JSON.stringify(SENT.entry)) }, SENT.entry);
+});
+
+test('a workspace as the check makes it, by its name and what it starts from, is taken as sent', () => {
+  const { name, start } = workspaceAdd(JSON.stringify(SENT.making));
+  assert.deepEqual({ name, start }, SENT.making);
 });
 
 test('the procurement and the settings the check sends are taken as sent: no part missing, dropped or filled in', () => {

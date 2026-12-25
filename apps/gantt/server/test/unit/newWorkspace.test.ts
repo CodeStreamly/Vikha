@@ -14,7 +14,7 @@ import type { CopyWorkspace } from '../../src/application/workspace.ts';
 import { makeKeptWorkspace, makeNewcomer, openCopy, openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeOpening, MemoryWorkspaces } from '../memoryWorkspaces.ts';
-import { openNamedCopy, type NamedMemoryCopy } from '../naming.ts';
+import { demoMadeFor, openNamedCopy, type NamedMemoryCopy } from '../naming.ts';
 import { makeAsked } from '../switching.ts';
 
 /** The copy's workspaces over Acme, already owned. */
@@ -99,16 +99,33 @@ test('the example with no address given gets one from its name', async () => {
   assert.equal(made.address, 'lumen-works');
 });
 
-test('a newcomer welcomed beside the others gets a demo at an address of its own', async () => {
+test('each demo made beside the others gets an address of its own', async () => {
   const { workspaces, first } = await openAcme();
-  await workspaces.welcome(makeNewcomer());
-  await workspaces.welcome(makeNewcomer({ id: 'person-8', email: makeEmail('omar') }));
+  await demoMadeFor({ workspaces }, makeNewcomer());
+  await demoMadeFor({ workspaces }, makeNewcomer({ id: 'person-8', email: makeEmail('omar') }));
   assert.deepEqual(
     first.store.beside.map((one) => [one.name, one.address]),
     [
       ['Demo', 'demo'],
       ['Demo', 'demo-2'],
     ],
+  );
+});
+
+test('#386: an empty first workspace that fails halfway leaves nothing, and asked for again is made as the first', async () => {
+  const { workspaces, first } = await openNamedCopy();
+  const failures = [new Error('The database is gone')];
+  first.copy.watch(() => {
+    const failure = failures.pop();
+    return failure === undefined ? Promise.resolve() : Promise.reject(failure);
+  });
+  const asked = makeAsked({ name: 'Lumen Works', address: 'lumen' });
+  await assert.rejects(workspaces.make(makeNewcomer(), asked), { message: 'The database is gone' });
+  const left = [first.copy.held(), await first.store.first()];
+  const made = await workspaces.make(makeNewcomer(), asked);
+  assert.deepEqual(
+    [left, made, first.copy.held()?.address, first.store.beside],
+    [[null, null], { id: 'workspace-2', name: 'Lumen Works', address: 'lumen' }, 'lumen', []],
   );
 });
 

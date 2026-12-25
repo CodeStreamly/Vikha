@@ -33,7 +33,7 @@ import { urlField } from './places.ts';
 import { bodyAnswered } from './refusals.ts';
 import { isOfDeadLone } from './requestPerson.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
-import { askedOfEach, doorsOf, keeping, personBy, renewedWay, type Doors } from './signIns.ts';
+import { askedOfEach, doorsOf, keeping, renewedWay, standingBy, type Doors } from './signIns.ts';
 import { withCookies } from './switcher.ts';
 import { cameInto } from './visits.ts';
 
@@ -54,7 +54,7 @@ interface Live {
 async function liveBy(c: Ctx, doors: Doors, signIn: KeptSignIn): Promise<Live[]> {
   const { way } = signIn;
   if (way.kind === 'name') {
-    return (await personBy(c, signIn, doors)) === null ? [] : [{ by: signIn, proves: null }];
+    return (await standingBy(c, signIn, doors)) === null ? [] : [{ by: signIn, proves: null }];
   }
   const known = await doors.signIn?.account(way.session, keeping(c, signIn));
   if (!known) return [];

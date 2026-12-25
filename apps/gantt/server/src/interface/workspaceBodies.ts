@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A save of the workspace's settings as the window sends it (`PUT /api/workspace`), validated strictly at the
- * boundary: `{"workspace": WorkspaceChange, "why": {"comment", "summary"}}`.
+ * boundary: `{"workspace": WorkspaceChange, "why": {"comment", "summary"}}`; and a new workspace as its maker asks for it
+ * (`POST /api/workspaces`).
  */
 import type { WorkspaceChange, WorkspaceWhy } from '@vikha/domain';
 import { z } from 'zod';
@@ -15,6 +16,7 @@ import {
   TRACKER_FIELDS,
   TRACKER_STATUSES,
 } from '../common/workspaceSettings.ts';
+import { FACE } from './profileBodies.ts';
 
 /** A setting's text: at most 500 characters, its spaces around trimmed. */
 const TEXT = z.string().trim().max(500);
@@ -89,4 +91,19 @@ export function workspaceSave(text: string): readonly [WorkspaceChange, Workspac
   const value: unknown = JSON.parse(text);
   const sent = SAVE.parse(value);
   return [sent.workspace, sent.why];
+}
+
+/** What an add sends: the new workspace's name, its address when the person chose one, what it starts from, and how they are seen in it. */
+const ADD = z
+  .object({
+    name: z.string().min(1).max(200),
+    address: z.string().nullable().default(null),
+    start: z.enum(['example', 'empty']).default('empty'),
+    person: FACE.nullable().default(null),
+  })
+  .strict();
+
+/** The workspace an add asks for, and how its maker is seen in it; zod's error or a SyntaxError when the body is not one. */
+export function workspaceAdd(text: string): z.infer<typeof ADD> {
+  return ADD.parse(JSON.parse(text));
 }

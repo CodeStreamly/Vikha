@@ -19,6 +19,7 @@ import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { openCopy, openKeptCopy } from '../copying.ts';
 import { makeNameCookie } from '../switching.ts';
 import { makeKey } from '../workspaces.ts';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services, signedInCopy } from '../serving.ts';
 import { cookieHeader, cookiesSet, makePersonNamed } from '../signingIn.ts';
@@ -180,19 +181,22 @@ test('signing out forgets the person, and the session asks again', async () => {
   );
 });
 
-test('the one person of an empty local copy owns its new demo, in its PM seat', async () => {
+test('the one person of a local copy with a demo of their own is in its PM seat', async () => {
   const { copy, members } = await openCopy();
   const send = await appOver({ workspace: copy, entry: makeEntry(copy), team: new TeamAccess(copy, members) });
+  await copy.welcome({ id: nameEmail('Ola Berg'), email: nameEmail('Ola Berg'), name: 'Ola Berg' });
   const [status, body] = await send({ path: '/api/who', body: { name: 'Ola Berg' } });
-  assert.deepEqual([status, body, copy.isEmpty()], [200, { person: makeLocalOwner('Ola Berg', 'pm-1') }, false]);
+  assert.deepEqual([status, body], [200, { person: makeLocalOwner('Ola Berg', 'pm-1') }]);
 });
 
-test('a name entered into a copy whose one workspace is someone else’s is refused 403, with no cookie', async () => {
+test('a name entered into a copy whose one workspace is someone else’s is kept, and in no workspace', async () => {
   const { copy } = await openKeptCopy();
   await copy.enter(makeEmail());
   const send = await appOver({ workspace: copy, entry: makeEntry(copy) });
   const [status, body, cookie] = await send({ path: '/api/who', body: { name: 'Ola' } });
-  assert.deepEqual([status, body, cookie], [403, { error: 'This copy has no workspace for this name' }, '']);
+  const [told, session] = await send({ path: '/api/session', cookie });
+  assert.deepEqual([status, body, told], [200, { person: { name: 'Ola', email: null } }, 403]);
+  assert.partialDeepStrictEqual(session, { reason: 'no-workspace', account: { name: 'Ola', email: null } });
 });
 
 test('a body that is not a name is refused 400 and sets no cookie', async () => {

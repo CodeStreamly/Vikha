@@ -14,11 +14,11 @@ paths:
 - **The session lives in `HttpOnly; Secure; SameSite=Lax` cookies** set by the server; the page never holds a token.
   They reach the copy's host, and its workspaces' where it has them (`interface/wideCookies.ts`), never a wider domain.
 - **Only the team gets in.** A session is kept only for an account signed in through a way the copy offers whose
-  verified email is in the copy's team; anyone else's is ended at once (`application/signIn.ts`), and the guard
-  re-checks it on every request, on the path as the router matches it (`c.req.path`). Two come in besides: whoever an
-  open invitation names (`security/invitations.md`; in no workspace until they join, `security/account-in-none.md`),
-  and, in a copy with no workspace, the first person in, who owns its new demo workspace (`application/workspace.ts`);
-  both verified, by an offered way. Password sign-up is off in the Auth configuration (`auth.email.enabled`).
+  verified email is in the copy's team; anyone else is refused, their session ended (`application/signIn.ts`), and the
+  guard re-checks it on every request, on the path as the router matches it (`c.req.path`). Two come in besides, both
+  verified, by an offered way: whoever an open invitation names (`security/invitations.md`), and whoever comes while the
+  copy holds no workspace. Until they join or make one, also when another made the first, theirs is a session in none,
+  told only their own name and address (`security/account-in-none.md`). Password sign-up is off (`auth.email.enabled`).
 - **The person comes from a verified token, never from input.** It is checked on every request with the Auth server
   (`getUser`) or, in a copy with its own Google client, against its kept session; merely present, it proves nothing.
 - **Sessions end server side.** Supabase Auth keeps its own. A copy with its own client keeps them in

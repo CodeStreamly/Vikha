@@ -26,8 +26,8 @@
  * `{"ok": true}` or `{"ok": false}` (one that may not be an address, taken or kept for Vikha: never which), 400 with no
  * address asked about, 401 nobody signed in or entered; an add 201 `{"workspace": {"id", "name", "address"}}`, 400 a
  * malformed body, 401 nobody signed in or entered, 409 `{"error", "field": "address"}` an address that is not
- * available, also when it was taken since it was asked about, 422 a name or an address that is not one, or a copy that
- * holds none.
+ * available, also when it was taken since it was asked about, 422 a name or an address that is not one, 403 one who may
+ * make none (`makingWorkspaces.ts`).
  *
  * @security every switch - a workspace opens only through a sign-in, checked now, whose person is an active member of it
  */
@@ -38,9 +38,10 @@ import type { Entered } from '../application/workspacePorts.ts';
 import type { ProfileChange } from '../domain/profile.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { loneStanding } from './loneSession.ts';
+import { notMade } from './makingWorkspaces.ts';
 import { lastPerName } from './passedOn.ts';
 import { urlField } from './places.ts';
-import { FACE, PROFILE_LIMIT } from './profileBodies.ts';
+import { PROFILE_LIMIT } from './profileBodies.ts';
 import { bodyAnswered } from './refusals.ts';
 import { isOfDeadLone, lonePerson } from './requestPerson.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
@@ -57,6 +58,7 @@ import {
   type Doors,
 } from './signIns.ts';
 import { cameInto } from './visits.ts';
+import { workspaceAdd } from './workspaceBodies.ts';
 
 /** The largest body a switch takes: 1 KB. */
 const LIMIT = 1024;
@@ -66,16 +68,6 @@ const ADD_LIMIT = LIMIT + PROFILE_LIMIT;
 
 /** What a switch sends: the workspace to open. */
 const SWITCH = z.object({ workspace: z.string().min(1).max(64) }).strict();
-
-/** What an add sends: the new workspace's name, its address when the person chose one, what it starts from, and how they are seen in it. */
-const ADD = z
-  .object({
-    name: z.string().min(1).max(200),
-    address: z.string().nullable().default(null),
-    start: z.enum(['example', 'empty']).default('empty'),
-    person: FACE.nullable().default(null),
-  })
-  .strict();
 
 /** A browser's sign-in checked now: as kept (null: the lone session), and as the switcher meets it. */
 interface Checked {
@@ -181,9 +173,13 @@ async function seenAs({ profiles, reporter }: Services, email: string, face: Pro
 async function added(c: Ctx, served: ServedWorkspaces, text: string): Promise<Response> {
   const person = c.get('signedIn');
   if (person === undefined) return json(c, 401, { error: 'Enter first' });
-  const { person: face, ...asked } = ADD.parse(JSON.parse(text));
+  const { person: face, ...asked } = workspaceAdd(text);
   await loneStanding(c);
-  const workspace = await served.switcher.add(person, asked);
+  const { switcher } = served;
+  const workspace = await (c.get('makesFirst') === true
+    ? switcher.addFirst(person, asked)
+    : switcher.add(person, asked));
+  if (workspace === null) return notMade(c);
   if (face !== null) await seenAs(await served.forPerson(person.email, workspace.id), person.email, face);
   await cameInto(served, workspace, person.email);
   const opened = openedLines(cameThrough(c), { id: workspace.id, name: workspace.name });

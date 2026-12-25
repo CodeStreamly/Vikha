@@ -90,6 +90,12 @@ void test('a browser that dropped the sign-in, as over http, is told why enterin
   );
 });
 
+void test('#386 AC1: a name entered into no workspace is entered, not told the browser dropped it', async () => {
+  const waiting = { name: 'Ola', email: null, canAdd: true };
+  const sessions = { read: () => Promise.resolve({ person: null, ways: ['name'], names: ['Ola'], waiting }) };
+  assert.equal(await enterAs({ who: whoSource(), sessions, reporter: reporter() }, 'Ola'), null);
+});
+
 void test('a refusal gives its reason and is not reported', async () => {
   const heard = reporter();
   const who = whoSource(new EntryRefusedError('Too small: expected string to have >=1 characters'));

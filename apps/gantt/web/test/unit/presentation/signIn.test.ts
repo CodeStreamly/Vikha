@@ -131,7 +131,7 @@ void test('a fragment that names no view of the plan is not sent with a sign-in'
   assert.deepEqual(seen.went, ['/auth/start/google']);
 });
 
-void test('#266: on a copy with no workspace yet the screen says whoever signs in first owns it, and nowhere else', () => {
+void test('#266: on a copy with no workspace yet the screen says who will own it, and nowhere else', () => {
   const [empty, held] = [makeSeen(), makeSeen()];
   mountSignIn(makeWindow('/', empty), { isEmpty: true });
   mountSignIn(makeWindow('/', held), {});

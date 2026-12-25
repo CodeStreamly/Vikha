@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Each name entered on a copy on its own machine is a person of its own, over HTTP (#379): a new name gets a
- * workspace of its own that starts from the demo and opens; a name never reaches another name's workspace, even when
+ * Each name entered on a copy on its own machine is a person of its own, over HTTP (#379): a name owns the workspace it
+ * makes, which opens; a name never reaches another name's workspace, even when
  * its browser asks for it; the session lists the copy's names to any browser, on a local copy only; a name leaves that
  * list with its workspace, and with nothing less.
  *
  * @remarks
  * Called without a socket, as the router answers. The copy is empty, its workspaces in memory as the server holds them
  * (`test/naming.ts`), each served with its own plan, money, team and entry; the rest is the fixtures' (`serving.ts`).
- * Ola enters first and gets the demo as the copy's first (`workspace-2`), Dana the next one beside it (`made-1`).
+ * Ola makes the demo that is the copy's first (`workspace-2`), Dana the one beside it (`made-1`).
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -55,10 +55,21 @@ async function entering(browser: () => Browser, name: string): Promise<readonly 
   return [own, status, body];
 }
 
-test('AC2: a name the copy does not have owns a workspace of its own made from the demo, and it opens', async () => {
+/** Enter by this name, then make its workspace from the example, as the steps do: the browser, and that answer. */
+async function owning(browser: () => Browser, name: string): Promise<readonly [Browser, number, unknown]> {
+  const [own] = await entering(browser, name);
+  const [status, body] = await own({
+    method: 'POST',
+    path: '/api/workspaces',
+    body: { name: 'Demo', start: 'example' },
+  });
+  return [own, status, body];
+}
+
+test('AC2: a name owns the workspace it makes from the example, and it opens', async () => {
   const browser = await copyOnHosts();
-  await entering(browser, 'Ola');
-  const [dana, status, body] = await entering(browser, 'Dana');
+  await owning(browser, 'Ola');
+  const [dana, status, body] = await owning(browser, 'Dana');
   const [, workspace] = await dana({ path: '/api/workspace' });
   const danaAsOwner = { ...makePersonNamed({ name: 'Dana', member: 'pm-1' }), email: null };
   assert.deepEqual(
@@ -70,8 +81,8 @@ test('AC2: a name the copy does not have owns a workspace of its own made from t
       at(workspace, 'workspace', 'team', '1'),
     ],
     [
-      200,
-      { person: danaAsOwner },
+      201,
+      { workspace: { id: 'made-1', name: 'Demo', address: 'demo-2' } },
       { person: danaAsOwner, ways: ['name'], empty: false, names: ['Ola', 'Dana'] },
       'Demo',
       { id: 'pm-1', name: 'Dana', email: nameEmail('Dana') },
@@ -81,8 +92,8 @@ test('AC2: a name the copy does not have owns a workspace of its own made from t
 
 test("AC3: a name asking for another name's workspace never reaches its plan, money, people or settings", async () => {
   const browser = await copyOnHosts();
-  await entering(browser, 'Ola');
-  await entering(browser, 'Dana');
+  await owning(browser, 'Ola');
+  await owning(browser, 'Dana');
   const asking = browser(cookiesOf('Dana', 'workspace-2'));
   const paths = ['/api/plan', '/api/rates', '/api/members', '/api/workspace', '/api/settings'];
   const answers = await Promise.all(paths.map((path) => asking({ path })));
@@ -100,7 +111,7 @@ test("the session lists the copy's names, as first spelt, to a browser not signe
   for (const name of ['Ola', 'Dana', 'OLA']) await entering(browser, name);
   assert.deepEqual(await browser()({ path: '/api/session' }), [
     401,
-    { error: 'Enter first', ways: ['name'], empty: false, names: ['Ola', 'Dana'] },
+    { error: 'Enter first', ways: ['name'], empty: true, names: ['Ola', 'Dana'] },
     [],
   ]);
 });
@@ -110,24 +121,24 @@ async function listedTo(browser: () => Browser): Promise<unknown> {
   return at((await browser()({ path: '/api/session' }))[1], 'names');
 }
 
-test('a name whose owner deletes its workspace leaves the sign-in list; typed again it gets a new demo', async () => {
+test('a name whose owner deletes its workspace leaves the sign-in list; typed again it is in no workspace', async () => {
   const browser = await copyOnHosts();
-  const [ola] = await entering(browser, 'Ola');
-  await entering(browser, 'Dana');
+  const [ola] = await owning(browser, 'Ola');
+  await owning(browser, 'Dana');
   const [status] = await ola({ method: 'POST', path: '/api/workspace/delete', body: { name: 'Demo' } });
   const left = await listedTo(browser);
   const [again] = await entering(browser, 'Ola');
-  const [, workspace] = await again({ path: '/api/workspace' });
+  const [, session] = await again({ path: '/api/session' });
   assert.deepEqual(
-    [status, left, await listedTo(browser), at(workspace, 'workspace', 'name')],
-    [204, ['Dana'], ['Dana', 'Ola'], 'Demo'],
+    [status, left, await listedTo(browser), at(session, 'reason')],
+    [204, ['Dana'], ['Dana', 'Ola'], 'no-workspace'],
   );
 });
 
 test('a browser still holding a deleted name is asked to enter and puts no name back on the list', async () => {
   const browser = await copyOnHosts();
-  const [ola] = await entering(browser, 'Ola');
-  await entering(browser, 'Dana');
+  const [ola] = await owning(browser, 'Ola');
+  await owning(browser, 'Dana');
   await ola({ method: 'POST', path: '/api/workspace/delete', body: { name: 'Demo' } });
   const [status] = await browser(cookiesOf('Ola', 'workspace-2'))({ path: '/api/session' });
   assert.deepEqual([status, await listedTo(browser)], [401, ['Dana']]);
@@ -135,7 +146,7 @@ test('a browser still holding a deleted name is asked to enter and puts no name 
 
 test('a delete refused for another name keeps the workspace and the name on the list', async () => {
   const browser = await copyOnHosts();
-  const [ola] = await entering(browser, 'Ola');
+  const [ola] = await owning(browser, 'Ola');
   const [refused] = await ola({ method: 'POST', path: '/api/workspace/delete', body: { name: 'Other' } });
   const [opened] = await ola({ path: '/api/workspace' });
   assert.deepEqual([refused, opened, await listedTo(browser)], [422, 200, ['Ola']]);
@@ -143,7 +154,7 @@ test('a delete refused for another name keeps the workspace and the name on the 
 
 test('a delete that fails in the store keeps the workspace and the name on the list', async () => {
   const browser = await copyOnHosts(new Error('the database is gone'));
-  const [ola] = await entering(browser, 'Ola');
+  const [ola] = await owning(browser, 'Ola');
   const [failed] = await ola({ method: 'POST', path: '/api/workspace/delete', body: { name: 'Demo' } });
   const [opened] = await ola({ path: '/api/workspace' });
   assert.deepEqual([failed, opened, await listedTo(browser)], [500, 200, ['Ola']]);

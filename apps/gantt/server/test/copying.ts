@@ -261,7 +261,8 @@ export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}
   const deps = { store, belonging, files: folders, demo: studio, members, partsOf, say };
   const copy = await CopyWorkspace.open(deps, await store.first());
   const belongs = async (email: string): Promise<boolean> => (await belonging.firstOf(email)) !== null;
-  const door = doorOf(copy, { ...NOBODY, belongs });
+  const holdsNone = async (): Promise<boolean> => !(await store.holdsAny());
+  const door = doorOf(copy, { ...NOBODY, holdsNone, belongs });
   return { copy, calendar, store, folders, studio, members, belonging, ...records, said, connecting, deps, door };
 }
 

@@ -5,13 +5,13 @@
  * as the page's SessionSource.
  *
  * @remarks
- * `GET /api/session` answers 200 with the person and the ways, or 401 with the ways alone: both are a session. A copy
- * with no workspace yet adds `empty: true`; one on its own machine `names`, the names entered in it, the first entered
- * first; a missing field is none. At an address no workspace has it answers 404 with `reason: "no-workspace"` and
- * `home`, the copy's own address; to a person not in the workspace at the address, 403 with `reason: "not-a-member"`,
- * the ways and `email`, their account's; to an account in no workspace, 403 with `reason: "no-workspace"`, the ways,
- * `account` (`name` and `email`) and `add`, whether it may make a workspace. On a copy on a server whoever is not its
- * owner is also told `copyOwner: false`, in a workspace or in none.
+ * `GET /api/session` answers 200 with the person and the ways, or 401 with the ways alone: both are a session. To
+ * somebody signed out a copy with no workspace yet adds `empty: true`; one on its own machine `names`, the names entered
+ * in it, the first entered first; a missing field is none. At an address no workspace has it answers 404 with
+ * `reason: "no-workspace"` and `home`, the copy's own address; to a person not in the workspace at the address, 403 with
+ * `reason: "not-a-member"`, the ways and `email`, their account's; to an account or a name in no workspace, 403 with
+ * `reason: "no-workspace"`, the ways, `account` (`name`, and `email`, null for a name) and `add`, whether they may make a
+ * workspace. On a copy on a server whoever is not its owner is also told `copyOwner: false`, in a workspace or in none.
  */
 import type {
   Outsider,
@@ -28,7 +28,7 @@ import type { Fetch, Reply } from './serverAnswer.ts';
 /** The status of a request from nobody signed in. */
 const UNAUTHORIZED = 401;
 
-/** The status to a person not in the workspace at the address, and to an account in none. */
+/** The status to a person not in the workspace at the address, and to somebody in none. */
 const FORBIDDEN = 403;
 
 /** The status at an address no workspace has. */
@@ -94,21 +94,21 @@ function outsiderOf(reply: Reply, body: unknown): Outsider | null {
   return { email: typeof email === 'string' ? email : null, why };
 }
 
-/** Whether the answer is to an account that is in no workspace. */
+/** Whether the answer is to somebody who is in no workspace. */
 function isInNone(reply: Reply, body: unknown): boolean {
   return reply.status === FORBIDDEN && fieldOf(body, 'reason') === 'no-workspace';
 }
 
-/** The account the answer names, and whether it may make a workspace; null when it does not say so in full. */
+/** Who in no workspace the answer names, and whether they may make one; null when it does not say so in full. */
 function accountOf(body: unknown): WaitingAccount | null {
   const [account, canAdd] = [fieldOf(body, 'account'), fieldOf(body, 'add')];
-  const [name, email] = [textOf(account, 'name'), textOf(account, 'email')];
-  return name === null || email === null || typeof canAdd !== 'boolean' ? null : { name, email, canAdd };
+  const [name, email] = [textOf(account, 'name'), fieldOf(account, 'email')];
+  return name === null || !isTextOrNull(email) || typeof canAdd !== 'boolean' ? null : { name, email, canAdd };
 }
 
 /**
  * What the answer adds to the person and the ways: that the copy is empty, that who asks is not in the workspace, or
- * the account in none.
+ * who is in none.
  */
 function asideOf(reply: Reply, body: unknown): Pick<PageSession, 'isEmpty' | 'outsider' | 'waiting'> {
   const [outsider, waiting] = [outsiderOf(reply, body), isInNone(reply, body) ? accountOf(body) : null];

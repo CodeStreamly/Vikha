@@ -68,12 +68,12 @@ async function deletingNow(
  * is shown.
  *
  * @remarks
- * One not signed in is asked to, here. A person who cannot open the workspace, and anyone while the session or the
+ * One not signed in is asked to, here. A person who cannot open the workspace, somebody in none, and anyone while the session or the
  * workspaces cannot be read, is sent to the start.
  */
 export async function openDelete(ports: OpeningPorts, asked: string | null): Promise<Deleting | null> {
   const session = await readSession(ports.session, ports.reporter);
-  if (mustSignIn(session)) {
+  if (session.waiting === undefined && mustSignIn(session)) {
     ports.askToSignIn(session);
     return null;
   }

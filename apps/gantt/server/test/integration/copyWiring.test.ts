@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The wired server follows its workspace: the plan, money and procurements it serves are the parts of the workspace
- * held now, a delete is logged, and a fresh demo, the invented studio put in through the use cases, is served at
- * once, on a throwaway database.
+ * held now, a delete is logged, and a demo made after it, the invented studio put in through the use cases, is served
+ * at once, on a throwaway database.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -18,6 +18,7 @@ import { wire } from '../../src/wiring.ts';
 import { makeNewcomer } from '../copying.ts';
 import { makeKnown } from '../projects.ts';
 import { folder, KeptReports } from '../serving.ts';
+import { makeSignedIn } from '../signingIn.ts';
 import { join } from 'node:path';
 import { FIXTURES, rawItems } from '../support.ts';
 import { withDatabase } from './databases.ts';
@@ -143,10 +144,11 @@ test('the demo an empty copy makes is the invented studio up to its day, put in 
   });
 }, 120_000);
 
-test('#379: a second name entered gets a workspace beside the first, which stays the copy’s and the first name’s', async () => {
+test('#379, #386: a second name’s workspace is made beside the first, which stays the copy’s and the first name’s', async () => {
   await withDatabase(async (url) => {
-    const { services, db } = await wiredOver(url);
+    const { services, served, db } = await wiredOver(url);
     const [ola, dana] = [await services.entry.enter('Ola'), await services.entry.enter('Dana')];
+    await served.switcher.add(makeSignedIn(dana), { name: 'Lumen Works', address: null, start: 'empty' });
     const rows = await db.selectFrom('workspaces').select('settings').orderBy('created_at').execute();
     const first = services.workspace.held()?.settings.owner;
     await db.destroy();

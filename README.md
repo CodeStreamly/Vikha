@@ -68,7 +68,8 @@ bash scripts/seed.sh                  # the database, its role, the server and t
 open https://vikha-dev.local
 ```
 
-Development runs only on invented data: the demo studio every new copy opens on, made for the first person to sign in.
+Development runs only on invented data: the demo studio, which the first person to sign in makes by starting their
+workspace from the example.
 `scripts/seed.sh` run again starts it over, after asking. A team that uses Vikha
 runs its own copy from a released image, with its own database, secrets and dumps, in a folder of its own:
 [`deploy/README.md`](deploy/README.md). [`apps/gantt/README.md`](apps/gantt/README.md) says how the app is run in

@@ -57,11 +57,6 @@ export class SignInService {
     this.#door = door;
   }
 
-  /** Whether the copy holds no workspace yet, so the first person to sign in makes one. */
-  isEmpty(): boolean {
-    return this.#door.isEmpty();
-  }
-
   /**
    * The person as the page is told, on the chart as they matched themselves, else as the team names their email.
    *
@@ -106,8 +101,7 @@ export class SignInService {
 
   /**
    * The session for the code the provider sent back, and whose it is, only for someone who belongs to a workspace of
-   * the copy or has an open invitation into one, or for the first person into an empty copy, who gets a workspace as
-   * its owner.
+   * the copy or has an open invitation into one, or for anyone while the copy holds none, whose first they may make.
    *
    * @remarks
    * Anyone with an account at the provider can come back with a code; a person whose verified email belongs nowhere
@@ -138,7 +132,7 @@ export class SignInService {
 
   /** Why this person may not come in; null when they are the first into an empty copy, belong to it, or are invited. */
   async #refusal(person: SignedIn): Promise<NotSignedIn | null> {
-    const isIn = (await this.#welcomed(person)) || (await this.#admits(person)) || (await this.#invited(person));
+    const isIn = (await this.#admits(person)) || (await this.#invited(person)) || (await this.#isFirst(person));
     return isIn ? null : notAdmitted(person.email);
   }
 
@@ -152,7 +146,8 @@ export class SignInService {
    * null for a session that names nobody now, or an address nobody vouches for.
    *
    * @security an account in no workspace - known only to be told so, to be shown the invitations sent to its address
-   * and accept one, and, on a copy on its own machine, to make a workspace; everything else asks `standing`
+   * and accept one, and, on a copy on its own machine or one that holds none, to make a workspace; everything else asks
+   * `standing`
    */
   async account(carried: Carried, renewing: Renewing): Promise<Known | null> {
     const known = await this.#known(carried, renewing);
@@ -224,9 +219,9 @@ export class SignInService {
     return true;
   }
 
-  /** Is this vouched-for person the first into an empty copy, given its workspace now? */
-  async #welcomed(person: SignedIn): Promise<boolean> {
-    return this.#vouched(person) && this.#door.welcome({ id: person.id, email: person.email, name: person.name });
+  /** Whether this vouched-for person comes into a copy that holds no workspace: nothing is made for them (#386). */
+  async #isFirst(person: SignedIn): Promise<boolean> {
+    return this.#vouched(person) && this.#door.holdsNone();
   }
 
   /**

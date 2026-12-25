@@ -8,8 +8,8 @@
  * priorities page, the time off calendar) are moved into the first workspace on the first start and read from it
  * after that; a value set here still wins (`environment.ts`). Its tokens are sealed with the copy's key, made on the
  * first start at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default) and never put in the database. A copy whose
- * environment and team file give nothing starts empty: the first person to sign in gets a demo workspace, an invented
- * studio, and none of these settings apply to it. A copy whose workspace was deleted stays empty after a restart.
+ * environment and team file give nothing starts empty: the first person to come in makes its first workspace, and none of
+ * these settings apply to it. A copy whose workspace was deleted stays empty after a restart.
  *
  * - `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` (or `CONFLUENCE_EMAIL`, `CONFLUENCE_TOKEN`): the Atlassian account,
  *   read only. Without it the chart serves the cache and «Refresh» says why it failed.

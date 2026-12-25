@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Making a workspace step by step (`/?new=workspace`): the design system's WorkspaceSteps, opened from «Add» in the
- * switcher.
+ * Making a workspace step by step: the design system's WorkspaceSteps, opened from «Add» in the switcher
+ * (`/?new=workspace`), and at once for somebody in no workspace (`asides.ts`).
  *
  * @remarks
  * What is typed is WorkspaceSteps' to keep; nothing is made before the last step's choice, so leaving makes nothing.
@@ -42,6 +42,8 @@ interface StepsDeps {
   readonly person: Pick<SignedInPerson, 'name' | 'email' | 'picture'>;
   /** Null when they could not be read. */
   readonly rows: readonly WorkspaceRow[] | null;
+  /** The page leaving the steps leads to, the view they were opened from unless given. */
+  readonly leavesTo?: string;
   readonly source: WorkspaceSource;
   readonly reporter: ErrorReporter;
 }
@@ -63,7 +65,7 @@ export function stepsAddress(hash: string): string {
  * What follows the new address is as in the addresses the copy gives, since the steps may be opened at a workspace's own
  * (`acme.vikha.local`), whose first part is not the new one's; where it gives none, the host opened.
  */
-export function mountSteps(window: StepsHost, { person, rows, source, reporter }: StepsDeps): void {
+export function mountSteps(window: StepsHost, { person, rows, leavesTo, source, reporter }: StepsDeps): void {
   const { host, hash } = window.location;
   const go = (url: string): void => {
     window.location.assign(url);
@@ -78,7 +80,7 @@ export function mountSteps(window: StepsHost, { person, rows, source, reporter }
       return addWorkspace({ source, reporter, go }, { name, address, start, person: seen });
     },
     onCancel: () => {
-      go(`/${hash}`);
+      go(leavesTo ?? `/${hash}`);
     },
   };
   mountInLook(window, () => window.React.createElement(window.Vikha.WorkspaceSteps, props));

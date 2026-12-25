@@ -132,7 +132,8 @@ def test_the_demo_is_entered_read_and_followed_as_an_open_page_does(monkeypatch:
 
     monkeypatch.setattr(footprint_measure, "follow", follow)
     opened(page).join()
-    assert [page.asked, followed] == [[("POST /api/who", ""), ("GET /api/plan", "who=Nadia")], ["who=Nadia"]]
+    asked = [("POST /api/who", ""), ("POST /api/workspaces", "who=Nadia"), ("GET /api/plan", "who=Nadia")]
+    assert [page.asked, followed] == [asked, ["who=Nadia"]]
 
 
 def test_a_stream_the_copy_refuses_ends_the_page() -> None:

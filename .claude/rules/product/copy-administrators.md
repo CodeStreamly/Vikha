@@ -11,9 +11,9 @@ paths:
 
 # Product decision: a copy on a server is run by its administrators
 
-- **A copy on a company's server is the company's.** It has administrators: the person who registered on it first is
-  the first, an administrator names others and takes the role back, and the last one cannot leave before naming
-  another. Deleting or handing over a workspace ends nobody's role.
+- **A copy on a company's server is the company's.** It has administrators: the person who made its first
+  workspace is the first, an administrator names others and takes the role back, and the last one cannot leave before
+  naming another. Deleting or handing over a workspace ends nobody's role.
 - **Only an administrator manages what the whole copy shares**: the set-up of its Google sign-in, its updates and
   their channel, who else administers it. Everybody else sees the version and the channel, and is told that an
   administrator of this copy does it.
@@ -22,7 +22,7 @@ paths:
 - **The role opens no workspace.** An administrator enters one as anybody does, by an invitation. A workspace keeps
   one owner, who leaves only after handing it over (#398); when that owner is gone, an administrator hands the
   workspace to another person, and its history says who did it.
-- **A copy on its own machine stays as it is**: every name or account has a workspace of its own and manages the copy
+- **A copy on its own machine stays as it is**: every name or account makes a workspace of its own and manages the copy
   (`product/own-copy.md`). On CodeStreamly's hosted Vikha anyone makes a workspace, and what the copy shares is
   CodeStreamly's.
 - The server refuses everybody else, whatever the page shows (#472). Until #472 is built the copy's one administrator

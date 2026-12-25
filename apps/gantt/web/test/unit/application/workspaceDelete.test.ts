@@ -133,3 +133,9 @@ void test('a failure of the server rejects for the form to say and is reported',
   await assert.rejects(deleteWorkspace(ports, { name: 'Acme' }), /HTTP 500/u);
   assert.deepEqual([went, seen.reports], [[], [['HTTP 500', { action: 'delete the workspace' }]]]);
 });
+
+void test('#386 AC1: somebody in no workspace has nothing to delete: sent to the start, not asked to sign in again', async () => {
+  const waiting = { name: 'Ola', email: null, canAdd: true };
+  const { ports, went, asked } = makeOpening({ person: null, ways: ['google', 'name'], names: ['Ola'], waiting });
+  assert.deepEqual([await openDelete(ports, 'lumen-1'), went, asked], [null, ['/'], []]);
+});

@@ -55,16 +55,32 @@ interface WaitingCopy {
   readonly reports: KeptReports['reports'];
 }
 
-/** The copy with Acme, Dana's, and Quillbrook, Nadia's: on the internet unless a test says; `account` signs in. */
-export async function waitingCopy({
-  on = 'net',
-  account = makeOmar(),
-}: { readonly on?: keyof typeof HOSTS; readonly account?: SignedIn } = {}): Promise<WaitingCopy> {
+/** Acme, nobody's yet, and Quillbrook, Nadia's, beside it. */
+function makeTwo(): MemoryWorkspaces {
   const kept = new MemoryWorkspaces(makeKeptWorkspace());
   const quillbrook = makeKeptWorkspace({ name: 'Quillbrook' });
   const settings = { ...quillbrook.settings, owner: makeEmail('nadia') };
   kept.beside.push({ ...quillbrook, id: 'quill-1', address: 'quillbrook', settings });
-  const named = await openNamedCopy(kept);
+  return kept;
+}
+
+/** Where the copy is, whose account signs in, and whether it never held a workspace. */
+interface Waiting {
+  readonly on?: keyof typeof HOSTS;
+  readonly account?: SignedIn;
+  readonly isEmpty?: boolean;
+}
+
+/**
+ * The copy with Acme, Dana's, and Quillbrook, Nadia's, or with no workspace: on the internet unless a test says;
+ * `account` signs in.
+ */
+export async function waitingCopy({
+  on = 'net',
+  account = makeOmar(),
+  isEmpty = false,
+}: Waiting = {}): Promise<WaitingCopy> {
+  const named = await openNamedCopy(isEmpty ? new MemoryWorkspaces() : makeTwo());
   await named.first.copy.enter(makeEmail());
   const store = new MemoryInvitations(named.first.members);
   store.shown.set('quill-1', { name: 'Quillbrook', logo: 'data:image/png;base64,QQ==' });
@@ -73,7 +89,9 @@ export async function waitingCopy({
   const invitations = new InvitationService(parts);
   const identities = new MemoryIdentities(account);
   const belongs = (email: string): Promise<boolean> => named.workspaces.belongs(email);
-  const door = doorOf(named.first.copy, { belongs, isInvited: (email) => invitations.hasOpen(email) });
+  const isInvited = (email: string): Promise<boolean> => invitations.hasOpen(email);
+  const holdsNone = (): Promise<boolean> => named.workspaces.holdsNone();
+  const door = doorOf(named.first.copy, { holdsNone, belongs, isInvited });
   const signIn = new SignInService(identities, new CountingSecrets(), door);
   const [root, reporter] = [folder(), new KeptReports()];
   const served = servedOver({ ...(await services(root, reporter)), invitations, signIn }, named);

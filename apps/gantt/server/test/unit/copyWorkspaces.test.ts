@@ -15,7 +15,7 @@ import type { Workspace } from '../../src/domain/workspace.ts';
 import { makeEmail } from '../factories.ts';
 import { makeKeptWorkspace, makeNewcomer, MemoryMembers, openCopy, openKeptCopy } from '../copying.ts';
 import { makeOpening, MemoryWorkspaces } from '../memoryWorkspaces.ts';
-import { openNamedCopy } from '../naming.ts';
+import { demoMadeFor, openNamedCopy } from '../naming.ts';
 import { makeAsked } from '../switching.ts';
 
 /** Quillbrook, kept beside the copy's first, owned by Nadia, with the fixtures' team (Dana on it, by her email). */
@@ -212,31 +212,14 @@ test('AC4: «Add» keeps an empty workspace beside the others, its maker the own
   );
 });
 
-test('AC4: «Add» with a name that is not one, or in a copy with no workspace yet, keeps nothing, refused', async () => {
+test('AC4: «Add» with a name that is not one keeps nothing, refused, in a copy with no workspace too', async () => {
   const { workspaces, store } = await makeCopy();
   const empty = await openNamedCopy();
-  const refusals = await Promise.all([
-    workspaces
-      .make(makeNewcomer(), makeAsked({ name: '   ' }))
-      .catch((error: unknown) => (error instanceof Error ? error.message : null)),
-    workspaces
-      .make(makeNewcomer(), makeAsked({ name: 'x'.repeat(201) }))
-      .catch((error: unknown) => (error instanceof Error ? error.message : null)),
-    empty.workspaces
-      .make(makeNewcomer(), makeAsked())
-      .catch((error: unknown) => (error instanceof Error ? error.message : null)),
-  ]);
-  assert.deepEqual(
-    [refusals, store.beside.length + empty.first.store.beside.length],
-    [
-      [
-        "A workspace's name is 1 to 200 characters",
-        "A workspace's name is 1 to 200 characters",
-        'This copy holds no workspace yet: sign in to make one',
-      ],
-      0,
-    ],
-  );
+  const refusal = { name: 'RefusedError', message: "A workspace's name is 1 to 200 characters" };
+  await assert.rejects(workspaces.make(makeNewcomer(), makeAsked({ name: '   ' })), refusal);
+  await assert.rejects(workspaces.make(makeNewcomer(), makeAsked({ name: 'x'.repeat(201) })), refusal);
+  await assert.rejects(empty.workspaces.make(makeNewcomer(), makeAsked({ name: '   ' })), refusal);
+  assert.deepEqual([store.beside, empty.first.store.kept, empty.first.store.beside], [[], null, []]);
 });
 
 /**
@@ -246,7 +229,7 @@ test('AC4: «Add» with a name that is not one, or in a copy with no workspace y
 async function openWithoutFirst() {
   const store = new MemoryWorkspaces(makeQuillbrook());
   const { workspaces } = await openNamedCopy(store);
-  await workspaces.welcome(makeNewcomer({ id: 'person-8', email: makeEmail('omar') }));
+  await demoMadeFor({ workspaces }, makeNewcomer({ id: 'person-8', email: makeEmail('omar') }));
   await workspaces.first().remove({ by: 'copy key', name: 'Quillbrook' });
   return { store, reopened: (await openNamedCopy(store)).workspaces };
 }
@@ -260,19 +243,19 @@ test('a copy whose first was deleted has no first when opened again, and serves 
   );
 });
 
-test('a newcomer to a copy whose first was deleted gets a demo beside the others, never the first', async () => {
+test('a demo made in a copy whose first was deleted is beside the others, never the first', async () => {
   const { store, reopened } = await openWithoutFirst();
-  await reopened.welcome(makeNewcomer({ id: 'person-9', email: makeEmail('zora') }));
+  await demoMadeFor({ workspaces: reopened }, makeNewcomer({ id: 'person-9', email: makeEmail('zora') }));
   assert.deepEqual(
     [reopened.first().held(), store.kept, store.beside.map((one) => one.settings.owner)],
     [null, null, ['omar@acme.example', 'zora@acme.example']],
   );
 });
 
-test("once every workspace was deleted the next newcomer's demo is the copy's first", async () => {
+test('once every workspace was deleted the next one made is the first of the copy', async () => {
   const { store, reopened } = await openWithoutFirst();
   await (await reopened.of('made-1'))?.remove({ by: { email: makeEmail('omar') }, name: 'Demo' });
-  await reopened.welcome(makeNewcomer({ id: 'person-9', email: makeEmail('zora') }));
+  await demoMadeFor({ workspaces: reopened }, makeNewcomer({ id: 'person-9', email: makeEmail('zora') }));
   assert.deepEqual([reopened.first().held()?.settings.owner, store.beside], ['zora@acme.example', []]);
 });
 

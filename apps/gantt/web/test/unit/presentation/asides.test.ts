@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The pages opened in place of the copy (#388): each drawn over the workspaces of a person who is in, as read, and the
- * list over the invitations that wait for an account in none.
+ * list over the invitations that wait for somebody in none, or the steps of their first workspace.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { JoinPageProps, SignInProps, WorkspaceStepsProps } from '../../../../design-system/index.d.ts';
-import type { OwnSession } from '../../../src/application/session.ts';
+import type { OwnSession, WaitingSession } from '../../../src/application/session.ts';
 import type { WaitingInvitation } from '../../../src/application/waitingInvitations.ts';
 import type { WorkspaceRow } from '../../../src/application/workspaces.ts';
 import { asidesOf } from '../../../src/presentation/asides.ts';
@@ -20,7 +20,7 @@ import { fakeWorkspaceSource, makeSignedInPerson, makeTwoWorkspaceRows } from '.
  * The asides of Dana's page, the server listing these workspaces and invitations; what each drew, the steps, the
  * reports.
  */
-function makeAsides(listed: WorkspaceRow[] | Error, waiting: WaitingInvitation[] = []) {
+function makeAsides(listed: WorkspaceRow[] | Error, waiting: WaitingInvitation[] = [], search = '') {
   const [{ source, steps }, heard] = [fakeWorkspaceSource(listed), reporter()];
   const [made, joined, picked] = [[] as WorkspaceStepsProps[], [] as JoinPageProps[], [] as SignInProps[]];
   const drawn = {
@@ -28,7 +28,7 @@ function makeAsides(listed: WorkspaceRow[] | Error, waiting: WaitingInvitation[]
     JoinPage: keptProps('JoinPage', joined),
     SignIn: keptProps('SignIn', picked),
   };
-  const address = makeAddress(steps, { pathname: '/', search: '' });
+  const address = makeAddress(steps, { pathname: '/', search });
   const window = {
     ...mountedWith(makeSeen<object>(), drawn),
     ...address,
@@ -149,4 +149,79 @@ void test('AC3: an account in no workspace is shown its invitations, its workspa
     [picked.map(({ workspaces, invitations, account }) => [workspaces, invitations?.length, account]), reports],
     [[[[], 1, { name: 'Omar', email: makeEmail('omar') }]], []],
   );
+});
+
+/** Ola's session, a name in no workspace of a copy on its own machine; `over` changes some of it. */
+function makeInNone(over: Partial<WaitingSession> = {}): WaitingSession {
+  const waiting = { name: 'Ola', email: null, canAdd: true };
+  return { person: null, ways: ['google', 'name'], names: ['Ola'], waiting, ...over };
+}
+
+void test('#386 AC1, AC3: a name in no workspace is shown the steps at once, and is not asked for its name again', async () => {
+  const { asides, made, picked } = makeAsides(new Error('HTTP 401'));
+  await asides.wait(makeInNone());
+  assert.deepEqual(
+    [made.map(({ steps, person, ending }) => [steps, person, ending]), picked],
+    [[[['company', 'start'], { name: 'Ola', picture: null }, '.vikha.local']], []],
+  );
+});
+
+void test('#386 AC1: an account in none is asked how it is seen too', async () => {
+  const { asides, made } = makeAsides([]);
+  await asides.wait(makeInNone({ waiting: { name: 'Omar', email: makeEmail('omar'), canAdd: true } }));
+  assert.deepEqual(
+    made.map(({ steps }) => steps),
+    [['company', 'you', 'start']],
+  );
+});
+
+void test('#386 AC4: leaving the steps leads to the start page, which shows the list and not the steps again', async () => {
+  const [first, left] = [makeAsides([]), makeAsides([], [], '?pick=workspace')];
+  await first.asides.wait(makeInNone());
+  first.made[0]?.onCancel?.();
+  await left.asides.wait(makeInNone());
+  assert.deepEqual(
+    [first.steps.at(-1), left.made, left.picked.map((props) => 'onNew' in props)],
+    ['go /?pick=workspace', [], [true]],
+  );
+});
+
+void test('#386 AC1: a copy that holds no workspace shows the steps at once, and leaving them leads to the list there too', async () => {
+  const empty = makeInNone({ isEmpty: true });
+  const [start, list, again] = ['', '?pick=workspace', '?new=workspace'].map((search) => makeAsides([], [], search));
+  await start?.asides.wait(empty);
+  start?.made[0]?.onCancel?.();
+  await list?.asides.wait(empty);
+  await again?.asides.wait(empty);
+  assert.deepEqual(
+    [start, list, again].map((page) => [page?.made.length, page?.picked.map((props) => 'onNew' in props)]),
+    [
+      [1, []],
+      [0, [true]],
+      [1, []],
+    ],
+  );
+  assert.equal(start?.steps.at(-1), 'go /?pick=workspace');
+});
+
+void test('#386 AC1: with an invitation waiting the list comes first, and its own workspace opens the steps', async () => {
+  const [start, asked] = [
+    makeAsides([], [makeWaitingInvitation()]),
+    makeAsides([], [makeWaitingInvitation()], '?new=workspace'),
+  ];
+  await start.asides.wait(makeInNone());
+  await asked.asides.wait(makeInNone());
+  assert.deepEqual(
+    [start, asked].map(({ made, picked }) => [made.length, picked.length]),
+    [
+      [0, 1],
+      [1, 0],
+    ],
+  );
+});
+
+void test('#386 AC1: whoever may make no workspace gets the list, at the steps’ address too', async () => {
+  const { asides, made, picked } = makeAsides([], [], '?new=workspace');
+  await asides.wait(makeInNone({ waiting: { name: 'Omar', email: makeEmail('omar'), canAdd: false } }));
+  assert.deepEqual([made, picked.map((props) => 'onNew' in props)], [[], [false]]);
 });

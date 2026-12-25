@@ -184,14 +184,16 @@ void test('#388 AC4: an account in no workspace is nobody, told who it is and wh
 });
 
 void test('#388 AC4: an account in no workspace the server does not name in full is plainly nobody', async () => {
-  const odd = [
-    { account: null },
-    { account: { name: 'Omar', email: null } },
-    { account: { email: 'x' } },
-    { add: 'yes' },
-  ];
+  const odd = [{ account: null }, { account: { name: 'Omar', email: 7 } }, { account: { email: 'x' } }, { add: 'yes' }];
   const read = await Promise.all(odd.map((part) => httpSession(fakeServer(403, makeInNone(part)).fetchFn).read()));
   assert.deepEqual(read, Array<object>(4).fill({ person: null, ways: ['google'], names: [] }));
+});
+
+void test('#386 AC1: a name in no workspace has no address', async () => {
+  const name = { account: { name: 'Ola', email: null }, ways: ['name'], names: ['Ola'], add: true };
+  const read = await httpSession(fakeServer(403, makeInNone(name)).fetchFn).read();
+  const waiting = { name: 'Ola', email: null, canAdd: true };
+  assert.deepEqual(read, { person: null, ways: ['name'], names: ['Ola'], waiting });
 });
 
 void test('#388 AC4: an account in none is told so by a 403 alone, never at an address no workspace has', async () => {

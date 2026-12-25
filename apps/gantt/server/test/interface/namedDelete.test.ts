@@ -6,14 +6,14 @@
  *
  * @remarks
  * Called without a socket, as the router answers, on `localhost`. The copy's workspace is in memory
- * (`test/copying.ts`): an empty copy gets the demo, named Demo, as its owner enters.
+ * (`test/copying.ts`): its owner enters and starts from the example, named Demo.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { openCopy, openKeptCopy, type MemoryCopy } from '../copying.ts';
 import { namedCopyApp } from '../serving.ts';
 import { makeNameCookie } from '../switching.ts';
-import { makeEntry } from '../naming.ts';
+import { enteredStarting } from '../naming.ts';
 
 /** The cookie the browser holds once Ola entered. */
 const ENTERED = makeNameCookie();
@@ -36,7 +36,7 @@ async function deleted(memory: MemoryCopy, name: string, cookie: string): Promis
 
 test('the owner entered by name deletes the workspace by its name, and the browser drops the name after', async () => {
   const memory = await openCopy();
-  await makeEntry(memory.copy).enter('Ola');
+  await enteredStarting(memory, 'Ola');
   const wrong = await deleted(memory, 'Other', ENTERED);
   const right = await deleted(memory, 'Demo', ENTERED);
   assert.deepEqual(

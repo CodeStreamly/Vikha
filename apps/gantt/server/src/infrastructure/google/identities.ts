@@ -91,8 +91,8 @@ export class GoogleIdentities implements Identities {
    * A session for whoever Google says came back; the reason when it, a check or the copy refuses them.
    *
    * @remarks
-   * The copy's admission is asked last and before anything is kept: it may give an empty copy its first workspace, and
-   * an address kept for someone refused would lock out the member whose it is.
+   * The copy's admission is asked last and before anything is kept: an address kept for someone refused would lock out
+   * the member whose it is.
    */
   async exchange(answer: SignInAnswer, proof: SignInProof, admission: Admission): Promise<Exchanged> {
     if (!this.#isReadable) return { ok: false, reason: UNREADABLE };

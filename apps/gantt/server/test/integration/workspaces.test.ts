@@ -47,6 +47,20 @@ test('the first workspace is kept once; a later start reads it back over a new c
   });
 });
 
+test('AC1: a copy’s first is kept at the address asked for; a copy holds any while one is kept, also beside a deleted first', async () => {
+  await withMigrated(async (db) => {
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    const isHeld = await store.holdsAny();
+    const first = await store.keepFirst(makeWorkspaceDraft(), 'lumen');
+    await store.keepBeside(makeWorkspaceDraft({ name: 'Lumen Works' }), null);
+    await store.wipe(first?.id ?? '');
+    assert.deepEqual(
+      [isHeld, first?.address, await store.first(), await store.holdsAny()],
+      [false, 'lumen', null, true],
+    );
+  });
+});
+
 test('a copy that never held a workspace has none and no mark; keeping its first marks it', async () => {
   await withMigrated(async (db) => {
     const store = new DbWorkspaces(db, new Sealer(makeKey()));

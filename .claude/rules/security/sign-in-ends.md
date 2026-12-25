@@ -16,7 +16,7 @@ paths:
 - **An account that lets Vikha in to its calendars answers the same way**, at the sign-in's registered address, and
   signs nobody in: what it gave is kept only for the person who began it in that browser (`interface/teamCalendar.ts`).
 - **An account in no workspace ends on the start of the copy's own address**, wherever its sign-in began, a
-  workspace's address too: the list there is all it has. That address is the copy's own setting
+  workspace's address too: what is its own is all there. That address is the copy's own setting
   (`interface/places.ts` → `homeStart`), never the request's (`security/account-in-none.md`).
 - A page is listed there only when opening it does nothing but show it: never one that sends the browser on or changes
   something on a GET.

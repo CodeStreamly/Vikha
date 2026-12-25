@@ -70,7 +70,8 @@ export async function switcherApp(over: Partial<Services> = {}, around: Around =
   const named = {
     names: new MemoryEnteredNames(),
     belongs: async (email: string) => (await workspaces.allOf(email)).length > 0,
-    welcome: () => Promise.resolve(),
+    holdsNone: () => Promise.resolve(false),
+    claim: () => Promise.resolve(),
   };
   const first = { ...base, entry: new EntryService(base.workspace, named), ...over };
   const acme = { ...first, ...around.served };

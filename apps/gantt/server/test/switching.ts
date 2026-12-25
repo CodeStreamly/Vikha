@@ -131,6 +131,11 @@ export class MemorySwitcherWorkspaces implements SwitcherWorkspaces {
     this.memberships.set(email, [...(this.memberships.get(email) ?? []), { ...made, logo: null, role: 'owner' }]);
     return Promise.resolve(made);
   }
+
+  /** None is a first: the copy holds workspaces. */
+  makeFirst(): Promise<null> {
+    return Promise.resolve(null);
+  }
 }
 
 /** What a browser sends: the method, the path, a JSON body. */

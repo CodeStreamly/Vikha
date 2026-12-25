@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Entering a copy on its own machine: on the first visit its one person types a name and is in, as its owner.
+ * Entering a copy on its own machine: on the first visit its one person types a name, and makes the workspace they own
+ * (`arriving.ts`).
  *
  * @remarks
  * The server offers the way `name` only on a local host name (`localhost`, `*.local`...), whether Google sign-in is
@@ -69,7 +70,8 @@ interface Entering {
 export async function enterAs({ who, sessions, reporter }: Entering, name: string): Promise<string | null> {
   try {
     await who.enter(name);
-    return (await sessions.read()).person === null ? NOT_KEPT : null;
+    const { person, waiting } = await sessions.read();
+    return person === null && waiting === undefined ? NOT_KEPT : null;
   } catch (error: unknown) {
     if (error instanceof EntryRefusedError) return error.message;
     reporter.report(error, { action: 'enter' });

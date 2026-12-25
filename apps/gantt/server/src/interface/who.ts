@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Entering a copy on its own machine by name over HTTP: `POST /api/who` with `{"name": "..."}` enters as the person
- * by that name, who owns a workspace of their own (#379, `application/entry.ts`), and opens it; none is opened for one in
- * more than one workspace, who picks from the page's list (#388, `arriving.ts`).
+ * by that name (#379, `application/entry.ts`), and opens their workspace; none is opened for one in more than one, who
+ * picks from the page's list (#388, `arriving.ts`), nor for a name in none, which the session then tells so (#386).
  *
  * @remarks
  * The session names the person entered, and signing out forgets them. Entering by another name adds the workspace it
@@ -14,8 +14,8 @@
  * internet signs in with Google only. The name is kept in a cookie the page cannot read: no password and no secret,
  * the machine is the lock. The name is kept with the copy's mark of it (`NameMarks`), so it holds only in the copy that
  * took it: a copy installed anew at the address asks again (#371). A name kept in `vikha_who` before a browser kept several
- * sign-ins carries no mark and is no sign-in; signing out still drops it. Answers of `POST /api/who`: 200 with the person, 400 a body that is not a name, 403 a copy with no
- * workspace for the name, 404 not local.
+ * sign-ins carries no mark and is no sign-in; signing out still drops it. Answers of `POST /api/who`: 200 with the person (their name alone, in no workspace), 400 a body that is not
+ * a name, 404 not local.
  *
  * At a workspace's own address (`places.ts`) only a name already in that workspace enters, into it: any other gets
  * 403, and nothing is kept or made for it.
@@ -24,6 +24,7 @@ import type { MemberRights } from '@vikha/domain';
 import type { Hono, MiddlewareHandler } from 'hono';
 import { NAME_WAY } from '../application/entry.ts';
 import type { KeptName } from '../application/signInPorts.ts';
+import type { Entered } from '../application/workspacePorts.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { arriving } from './arriving.ts';
 import { mailboxOf } from '../domain/enteredNames.ts';
@@ -85,22 +86,31 @@ async function enteredAs(
   return known;
 }
 
+/** What the answer tells of whoever entered, and the workspace it opens for them: none to a name that is not in it. */
+async function opening(
+  own: Services,
+  { name, email }: KeptName,
+): Promise<{ readonly told: unknown; readonly workspace: Entered | null }> {
+  const person = await own.entry.viewer(name);
+  if (person === null) return { told: { name, email: mailboxOf(email) }, workspace: null };
+  const held = own.workspace.held();
+  const workspace = held === null ? null : { id: held.id, name: held.name };
+  return { told: await toldOf(own, person), workspace };
+}
+
 /**
- * The person entered, kept, with a workspace of their own (#379), the one they are served from kept under their name
- * and opened, unless they are to choose one; 400 for a body that is not a name, 403 when the copy has no workspace for
- * them.
+ * The person entered, kept, the workspace they are served from kept under their name and opened, unless they are in
+ * none or are to choose one; 400 for a body that is not a name.
  */
 async function entered(c: Ctx, at: { services: Services; served: ServedWorkspaces }, text: string): Promise<Response> {
-  const { name, email } = await enteredAs(c, at, whoEnters(text));
+  const known = await enteredAs(c, at, whoEnters(text));
+  const { name, email } = known;
   const own = await at.served.forPerson(email, c.get('at')?.id ?? null);
-  const person = await own.entry.viewer(name);
-  if (person === null) throw new NotAllowedError('This copy has no workspace for this name');
-  const workspace = own.workspace.held();
   const way = { kind: 'name', name, mark: at.services.names.mark(name) } as const;
   const signIn = { slot: slotFor('name', name), at: nowOf(c), way, entered: [] };
-  const opened = workspace === null ? null : { id: workspace.id, name: workspace.name };
-  const answer = json(c, 200, { person: await toldOf(own, person) });
-  const arrival = { email, signIn, workspace: opened, isAtStart: true };
+  const { told, workspace } = await opening(own, known);
+  const answer = json(c, 200, { person: told });
+  const arrival = { email, signIn, workspace, isAtStart: true };
   const lines = await arriving(c, { served: at.served, reporter: own.reporter }, arrival);
   for (const line of lines) answer.headers.append('Set-Cookie', line);
   return answer;

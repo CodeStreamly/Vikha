@@ -129,6 +129,15 @@ class OneWorkspace implements SwitcherWorkspaces {
   make(): Promise<never> {
     return Promise.reject(new RefusedError('This copy serves one workspace'));
   }
+
+  /**
+   * Nor is one made while it holds none.
+   *
+   * @throws RefusedError always.
+   */
+  makeFirst(): Promise<never> {
+    return this.make();
+  }
 }
 
 /** The copy as one workspace: what serves a copy that holds only these services. */

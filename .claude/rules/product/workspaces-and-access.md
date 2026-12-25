@@ -20,11 +20,11 @@ paths:
   leads to the new until another workspace takes it (#385, #387).
 - **Making a workspace** asks step by step for the company's name, its address, the person and the first teammates,
   and ends with a choice: start from the example (the invented seed data, deleted in one action) or empty (#386).
-  Until #386 ships, a new install opens on a **demo workspace** (#54).
+  Whoever is new to a copy and may make one meets these steps at once; nothing is made before the last.
 - **A person's own settings are apart from the workspace's**: each has its own menu and its own window (#397).
-- **Who owns a copy:** a copy with no workspace (new, or after its workspace was deleted) is claimed by the first person
-  who signs in, as the owner of a fresh demo; a workspace with no owner yet (a copy from before owners) is owned by the
-  first of its team who signs in. The owner deletes the whole workspace for good, by its name; nothing brings it back.
+- **Who owns a copy:** whoever makes the first workspace of a copy that holds none. A workspace with no owner yet (from
+  before owners) goes, on a server, to the first of its team who signs in; on its own machine, to the first who enters,
+  by name or account. The owner deletes the whole workspace for good, by its name; nothing brings it back.
 - One account can belong to several workspaces: its own (owner) and others' (invited), and moves between them in the
   switcher, never by looking for an address. The owner sees everything.
 - **The switcher lists every workspace this browser has entered**, each under its own sign-in (a name on a local

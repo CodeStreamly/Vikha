@@ -153,7 +153,7 @@ export function makeScreens(steps: string[]): Parameters<typeof arrive>[2] {
     make: ({ name }) => steps.push(`new workspace for ${name}`),
     join: ({ name }) => steps.push(`first visit of ${name}`),
     pick: ({ person }) => steps.push(`workspaces of ${person.name}`),
-    wait: ({ waiting }) => steps.push(`invitations of ${waiting.name}`),
+    wait: ({ waiting }) => steps.push(`in no workspace: ${waiting.name}`),
     open: ({ person }, refusal) =>
       steps.push(`open for ${person?.name ?? 'nobody'}${refusal === null ? '' : `, saying ${refusal}`}`),
   };

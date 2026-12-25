@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Where a person who opens the copy's page arrives: at an address no workspace has, the page that says so; an
- * invitation at its own address; the list of their invitations when their account is in no workspace; at the start,
+ * invitation at its own address; the steps of their first workspace, or their invitations, when they are in none; at the start,
  * entering by name on the copy's own machine, the account's sign-in on the internet; once they are in, the list of
  * their workspaces, the steps of making one and the first visit to one joined, each at its address, or the copy itself.
  *
@@ -39,7 +39,7 @@ interface Screens<W> {
   readonly join: (person: SignedInPerson) => void;
   /** The list of the person's workspaces, to pick one. */
   readonly pick: (session: OwnSession) => void;
-  /** The list of an account in no workspace: the invitations that wait for it. */
+  /** Somebody in no workspace: the steps of making theirs, or the list of the invitations that wait for them. */
   readonly wait: (session: WaitingSession) => void;
   /** The copy itself, saying why the sign-in that ended here was refused; null when none was. */
   readonly open: (session: PageSession, refusal: string | null) => void;

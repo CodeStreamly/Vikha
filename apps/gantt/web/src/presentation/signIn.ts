@@ -22,7 +22,7 @@ export type DrawSignIn = (props: SignInProps) => void;
  * SignIn's drawing into `#root`, in the viewer's language and theme, with its language switch; refused without `#root`.
  *
  * @remarks
- * On a copy with no workspace yet (`isEmpty`) it says that whoever signs in first owns it.
+ * On a copy with no workspace yet (`isEmpty`) it says who will own it.
  */
 export function drawingSignIn(window: SignInHost, isEmpty = false): DrawSignIn {
   const [root, copy] = [pageRoot(window), isEmpty ? { emptyCopy: true } : {}];

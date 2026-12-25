@@ -1,5 +1,6 @@
 {
   "entry": { "name": "the person's name, from the script" },
+  "making": { "name": "the workspace's name, from the script", "start": "empty" },
   "procurement": {
     "cost": {
       "id": null,
