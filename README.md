@@ -6,7 +6,7 @@ problems and the money, in one view, over your task tracker or Vikha's own tasks
 [//]: # 'x-release-please-start-version'
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.15.0)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.16.0)](CHANGELOG.md)
 ![Status: early](https://img.shields.io/badge/status-early-orange.svg)
 [![Docs](https://img.shields.io/badge/docs-docs.vikha.codestreamly.com-c8102e.svg)](https://docs.vikha.codestreamly.com)
 [![Downloads](https://img.shields.io/github/downloads/CodeStreamly/Vikha/total.svg)](https://github.com/CodeStreamly/Vikha/releases)
@@ -40,13 +40,13 @@ in a spreadsheet, and joins them by hand every week. Vikha joins them for you:
 
 [//]: # 'footprint-start'
 
-Measured on release **0.15.0** (2026-12-25) on a GitHub-hosted `ubuntu-24.04` runner (4 CPUs, AMD EPYC 9V45 96-Core Processor, 16 GiB, Ubuntu 24.04.5 LTS, x86_64), on a new copy with the demo workspace open. The image takes **310 MB** unpacked.
+Measured on release **0.16.0** (2026-12-25) on a GitHub-hosted `ubuntu-24.04` runner (4 CPUs, AMD EPYC 7763 64-Core Processor, 16 GiB, Ubuntu 24.04.5 LTS, x86_64), on a new copy with the demo workspace open. The image takes **311 MB** unpacked.
 
 | At rest            | Memory  | CPU, of one core |
 | ------------------ | ------- | ---------------- |
-| The server         | 108 MiB | 0.3 %            |
-| The database       | 43 MiB  | 0.9 %            |
-| The other services | 100 MiB | 0.5 %            |
+| The server         | 110 MiB | 0.8 %            |
+| The database       | 43 MiB  | 1.4 %            |
+| The other services | 101 MiB | 0.8 %            |
 
 [//]: # 'footprint-end'
 

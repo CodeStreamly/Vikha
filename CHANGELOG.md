@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.16.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.15.0...vikha-v0.16.0) (2026-12-25)
+
+
+### Features
+
+* **#417:** the owner of any workspace issues, replaces and removes its agent key on the page ([86131b9](https://github.com/CodeStreamly/Vikha/commit/86131b92a356970855fe9d44085bf422fed95584)), closes [#417](https://github.com/CodeStreamly/Vikha/issues/417)
+* **#430:** the copy's Google sign-in is set up in Settings, step by step ([ce75ee8](https://github.com/CodeStreamly/Vikha/commit/ce75ee8541a31679481d6799b4c8c04efd040962)), closes [#430](https://github.com/CodeStreamly/Vikha/issues/430) [#615](https://github.com/CodeStreamly/Vikha/issues/615) [#751](https://github.com/CodeStreamly/Vikha/issues/751) [#237](https://github.com/CodeStreamly/Vikha/issues/237)
+* **#474:** a new card has its kind and stage at once, and one without its criteria stops the gate ([84f8897](https://github.com/CodeStreamly/Vikha/commit/84f88978082ac4609da1fe69e9f1144ad62959f2)), closes [#474](https://github.com/CodeStreamly/Vikha/issues/474)
+* **#715:** the design v2026.12.25, and problems counted as it draws them ([a225608](https://github.com/CodeStreamly/Vikha/commit/a225608385f62259e2ee3c3aaef4b481f43bc728)), closes [#715](https://github.com/CodeStreamly/Vikha/issues/715) [#610](https://github.com/CodeStreamly/Vikha/issues/610) [#465](https://github.com/CodeStreamly/Vikha/issues/465) [#307](https://github.com/CodeStreamly/Vikha/issues/307) [#466](https://github.com/CodeStreamly/Vikha/issues/466) [#265](https://github.com/CodeStreamly/Vikha/issues/265) [#553](https://github.com/CodeStreamly/Vikha/issues/553) [#748](https://github.com/CodeStreamly/Vikha/issues/748)
+
+
+### Bug Fixes
+
+* **#464:** deleting one of several workspaces speaks of that workspace alone ([244cd31](https://github.com/CodeStreamly/Vikha/commit/244cd315c202d7a3018dddb5dac698b27e722e40)), closes [#464](https://github.com/CodeStreamly/Vikha/issues/464) [#469](https://github.com/CodeStreamly/Vikha/issues/469)
+* **#544:** the night updates are switched once for the whole copy, from any workspace of it ([cdbb3e7](https://github.com/CodeStreamly/Vikha/commit/cdbb3e775a38015b68e4ae4b47375910c3f3196a)), closes [#544](https://github.com/CodeStreamly/Vikha/issues/544)
+* **#757:** a task read from Jira is kept only under the key of a Jira task ([6e6b235](https://github.com/CodeStreamly/Vikha/commit/6e6b235db9270cb431fcb13a5717797c83c0222b)), closes [#757](https://github.com/CodeStreamly/Vikha/issues/757)
+
 ## [0.15.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.14.0...vikha-v0.15.0) (2026-12-25)
 
 
