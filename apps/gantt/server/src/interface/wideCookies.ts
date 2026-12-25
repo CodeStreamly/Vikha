@@ -12,17 +12,22 @@
  *
  * A sign-in kept before the copy's workspaces had host names is still read at the copy's own address, and moved with
  * the switcher's list or a switch, which check every sign-in now, so no value moved is staler than the one checked.
+ * At a name of the copy's own that gives no names under it, a sign-in of every address is not read, and leaves the
+ * browser (`leftSignIns.ts`).
+ *
  * Which workspace is open stays with the copy's own address alone: at a workspace's address it is the address that
  * says so, and nothing there changes what the copy's own shows.
  *
  * @security the browser's sign-ins - they reach only names under the copy's own, all of them the copy's by its
- * settings; a workspace's address reads none that was written for one host
+ * settings; a workspace's address reads none that was written for one host, and a name that gives none under it reads
+ * none that was written for every name
  */
 import type { MiddlewareHandler } from 'hono';
+import type { KeptSignIn } from '../application/switcher.ts';
 import type { Place } from '../domain/copyHosts.ts';
 import type { Bound, Ctx } from './answering.ts';
 import { cookie, cookieIn, cookiesAfter, sentCookies } from './cookies.ts';
-import { LONGEST, nameOf, PREFIX, signInLine, signInsIn } from './signInCookies.ts';
+import { droppedLine, LONGEST, nameOf, PREFIX, signInLine, signInsIn } from './signInCookies.ts';
 import { lastPerName, OPEN } from './signIns.ts';
 
 /** The start of the name of a sign-in's cookie sent to every address. */
@@ -46,6 +51,33 @@ function wideIn(pairs: readonly string[]): string[] {
   return pairs.filter((pair) => pair.startsWith(WIDE)).map((pair) => PREFIX + pair.slice(WIDE.length));
 }
 
+/**
+ * The sign-ins of every address in this Cookie header, those under one name together; a cookie that is not one is no
+ * sign-in.
+ *
+ * @remarks
+ * A browser sends two cookies under one name where two names of the copy's, one under the other, each kept its own.
+ */
+export function wideSignInsIn(sent: string): KeptSignIn[] {
+  const all = wideIn(pairsIn(sent)).flatMap((pair) => signInsIn(pair));
+  return [...Map.groupBy(all, nameOf).values()].flat();
+}
+
+/** What makes a Set-Cookie line's cookie go to this name and all under it. */
+function reachOf(base: string): string {
+  return `; Domain=${base}`;
+}
+
+/** A sign-in's Set-Cookie line, under its name of every address and sent to this name and all under it. */
+function widenedLine(line: string, base: string): string {
+  return WIDE + line.slice(PREFIX.length) + reachOf(base);
+}
+
+/** The Set-Cookie line that drops this sign-in of every address from this name and all under it. */
+export function droppedWideLine(signIn: KeptSignIn, base: string): string {
+  return widenedLine(droppedLine(signIn), base);
+}
+
 /** The Cookie header as the server reads it: the sign-ins of every address, then what this address may read beside. */
 function readHere(sent: string, { address }: Place): string {
   const pairs = pairsIn(sent);
@@ -55,11 +87,10 @@ function readHere(sent: string, { address }: Place): string {
 
 /** The line that keeps this sign-in's cookie at every address, the workspace open here the last it forgets. */
 function widened(c: Ctx, line: string, { base }: Place): string {
-  const reach = `; Domain=${base}`;
   const [signIn] = signInsIn(line);
   const open = c.get('at')?.id ?? cookieIn(cookiesAfter(c), OPEN);
-  const fitted = signIn === undefined ? line : signInLine(signIn, open, LONGEST - reach.length);
-  return WIDE + fitted.slice(PREFIX.length) + reach;
+  const fitted = signIn === undefined ? line : signInLine(signIn, open, LONGEST - reachOf(base).length);
+  return widenedLine(fitted, base);
 }
 
 /** Whether the answer comes once every sign-in was checked now: the switcher's list, a switch. */

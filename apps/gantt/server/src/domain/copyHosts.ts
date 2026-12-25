@@ -48,6 +48,19 @@ export class CopyHosts {
     return base === undefined || !isAddress(address) ? null : { base, address };
   }
 
+  /**
+   * Whether this host name is the copy's own and gives no workspaces' names: it has none under it, and lies under no
+   * name of the copy's that has.
+   */
+  givesNone(host: string): boolean {
+    return this.names.includes(host) && !this.#bases.some((base) => host === base || host.endsWith(`.${base}`));
+  }
+
+  /** The names the copy lists that this host name is or lies under: those an answer from it may write a cookie for. */
+  namesOver(host: string): string[] {
+    return this.names.filter((name) => host === name || host.endsWith(`.${name}`));
+  }
+
   /** Whether the copy answers this host name. */
   has(host: string): boolean {
     return this.names.includes(host) || this.placeOf(host) !== null;

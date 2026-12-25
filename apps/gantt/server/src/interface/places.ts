@@ -20,6 +20,7 @@ import type { Hono, MiddlewareHandler } from 'hono';
 import type { CopyHosts } from '../domain/copyHosts.ts';
 import { START } from '../domain/returnPage.ts';
 import { hostOf, json, siteOrigin, type Bound, type Ctx } from './answering.ts';
+import { wideLeft } from './leftSignIns.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import { hasLegacy } from './signIns.ts';
 import { wideCookies } from './wideCookies.ts';
@@ -135,4 +136,5 @@ export function placeRoutes(app: Hono<Bound>, hosts: CopyHosts, served: ServedWo
   app.use(placed(hosts));
   app.use(addressed(served));
   app.use(wideCookies());
+  app.use(wideLeft(hosts, served.first().reporter));
 }

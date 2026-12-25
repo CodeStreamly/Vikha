@@ -62,6 +62,43 @@ test('AC6: without the pattern, or with one for a name the copy does not answer 
   );
 });
 
+test('a name of the copy’s own gives none where no pattern does, unless it lies under a name whose pattern is listed', () => {
+  const beside = ['old.vikha.local', '42.vikha.local', 'a.b.vikha.local', 'myvikha.local'];
+  const copies = [
+    ['localhost', 'vikha.local', 'old.vikha.local'],
+    ['localhost', 'vikha.local', '*.vikha.local', ...beside],
+    ['localhost', '*.localhost', 'plan.acme.example', '*.lumen.example'],
+  ];
+  const asked = [
+    ...['localhost', 'vikha.local', 'acme.vikha.local', 'old.vikha.local', '42.vikha.local', 'a.b.vikha.local'],
+    ...['c.d.vikha.local', 'myvikha.local', 'plan.acme.example', 'acme.plan.acme.example', 'evil.example', ''],
+  ];
+  assert.deepEqual(
+    copies.map((listed) => asked.filter((host) => new CopyHosts(listed).givesNone(host))),
+    [
+      ['localhost', 'vikha.local', 'old.vikha.local'],
+      ['localhost', 'myvikha.local'],
+      ['localhost', 'plan.acme.example'],
+    ],
+  );
+});
+
+test('the listed names a host is or lies under are those it may write a cookie for, whatever else it ends with', () => {
+  const hosts = new CopyHosts(['localhost', 'acme.example', 'plan.acme.example', 'x.plan.acme.example', 'n.example']);
+  const asked = ['x.plan.acme.example', 'plan.acme.example', 'acme.example', 'plan.example', 'localhost', ''];
+  assert.deepEqual(
+    asked.map((host) => hosts.namesOver(host)),
+    [
+      ['acme.example', 'plan.acme.example', 'x.plan.acme.example'],
+      ['acme.example', 'plan.acme.example'],
+      ['acme.example'],
+      [],
+      ['localhost'],
+      [],
+    ],
+  );
+});
+
 test('AC3: a sign-in’s answer may go on to a workspace’s address, over https at its usual port, and nowhere else', () => {
   const addresses = returnAddresses(['*.vikha.local', 'vikha.local'], '63300');
   const asked = [

@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The sign-ins that leave a browser: one signed in again, one left with no workspace when another enters, and those
- * past the bound (`signInBound.ts`), each account's session ended at the server too.
+ * The sign-ins that leave a browser: one signed in again, one left with no workspace when another enters, those past
+ * the bound (`signInBound.ts`), and those kept for every name where the copy gives none, each account's session ended
+ * at the server too.
  *
  * @security every session replaced or dropped - it opens nothing once the browser keeps it no more
  */
@@ -10,10 +11,11 @@ import type { MiddlewareHandler } from 'hono';
 import type { ErrorReporter } from '../application/ports.ts';
 import { enteredWith, movedOut, type KeptSignIn } from '../application/switcher.ts';
 import type { Entered } from '../application/workspacePorts.ts';
-import { requestFields, type Bound, type Ctx } from './answering.ts';
+import type { CopyHosts } from '../domain/copyHosts.ts';
+import { hostOf, requestFields, type Bound, type Ctx } from './answering.ts';
 import { cookieIn, cookieOf, cookiesAfter, sentCookies } from './cookies.ts';
 import { MOST, pastBound } from './signInBound.ts';
-import { droppedLine, nameOf, roomOf, signInLine, signInsIn } from './signInCookies.ts';
+import { droppedLine, nameOf, PREFIX, roomOf, signInLine, signInsIn } from './signInCookies.ts';
 import {
   chosenSignIn,
   keptSignIns,
@@ -25,6 +27,7 @@ import {
   reenteredLines,
   signInOf,
 } from './signIns.ts';
+import { droppedWideLine, wideSignInsIn } from './wideCookies.ts';
 
 /** A sign-in just made, and the workspace it entered; null when it entered none. */
 interface Entering {
@@ -156,6 +159,35 @@ export function keptWithinBound(reporter: ErrorReporter): MiddlewareHandler<Boun
     await next();
     const left = leaving(c);
     for (const one of left) c.res.headers.append('Set-Cookie', droppedLine(one));
+    await endSessions(c, reporter, left);
+  };
+}
+
+/** How many of the host's own sign-ins this answer drops. */
+function droppedWith(c: Ctx): number {
+  return c.res.headers.getSetCookie().filter((line) => line.startsWith(PREFIX) && line.includes('=;')).length;
+}
+
+/**
+ * At a name of the copy's own that gives no names under it, every answer drops the sign-ins the browser keeps for all
+ * of them, their sessions ended.
+ *
+ * @remarks
+ * Each is dropped for every listed name this one is or lies under, since the browser does not tell which of them it was
+ * kept for. With the host's own that leave, no more go with one answer than a browser may keep; the rest goes with the
+ * next, and a cookie's name is dropped once no sign-in under it is left to end.
+ */
+export function wideLeft(hosts: CopyHosts, reporter: ErrorReporter): MiddlewareHandler<Bound> {
+  return async (c, next) => {
+    await next();
+    const host = hostOf(c.req.header('Host'));
+    if (!hosts.givesNone(host)) return;
+    const kept = wideSignInsIn(sentCookies(c));
+    const room = Math.max(MOST - droppedWith(c), 0);
+    const [left, waiting] = [kept.slice(0, room), new Set(kept.slice(room).map((one) => nameOf(one)))];
+    const gone = left.filter((one) => !waiting.has(nameOf(one)));
+    const lines = gone.flatMap((one) => hosts.namesOver(host).map((name) => droppedWideLine(one, name)));
+    for (const line of new Set(lines)) c.res.headers.append('Set-Cookie', line);
     await endSessions(c, reporter, left);
   };
 }
