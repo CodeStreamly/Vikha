@@ -222,10 +222,10 @@ export function roleIn(settings: WorkspaceSettings, email: string): WorkspaceRol
   return isOwnedBy(settings, email) ? 'owner' : 'member';
 }
 
-/** Who asks to delete a workspace: a person by their email, or whoever holds the copy's own agent key. */
+/** Who asks to delete a workspace: a person by their email, or whoever holds the workspace's agent key. */
 export type Deleter = { readonly email: string } | 'copy key';
 
-/** Whether the deleter is the workspace's owner: the copy's own key is, since only its owner can issue it. */
+/** Whether the deleter is the workspace's owner: its agent key is, since only its owner can issue it. */
 function ownsIt(settings: WorkspaceSettings, by: Deleter): boolean {
   return by === 'copy key' || isOwnedBy(settings, by.email);
 }

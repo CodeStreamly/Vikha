@@ -36,8 +36,8 @@ interface PageDeps extends HelpDeps, SavingProps {
   readonly window: Host;
   /** The version, the update button and the reload offer, as they stand at each draw. */
   readonly versionProps: () => VersionProps;
-  /** Settings → Connections, as it stands at each draw (presentation/connections.ts). */
-  readonly connections: () => Pick<GanttAppProps, 'mcp' | 'onMcpSave'>;
+  /** The AI clients and the workspace's agent key, as they stand at each draw (presentation/connections.ts). */
+  readonly connections: () => Pick<GanttAppProps, 'mcp' | 'onMcpSave' | 'agentKey'>;
   /** The workspace's settings and its owner's acts, as they stand at each draw (presentation/workspaceSetup.ts). */
   readonly workspace: () => ReturnType<ReturnType<typeof openSetup>['props']>;
   /** The copy's own sign-in, as it stands at each draw, for whoever may set it up (presentation/googleSignIn.ts). */

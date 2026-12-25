@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The agent's entry at `/mcp`: refused without the copy's key or with another, and with it the tools over the same
+ * The agent's entry at `/mcp`: refused without the workspace's key or with another, and with it the tools over the same
  * use cases as the page, each with its hints; what an agent records the page then shows.
  *
  * @remarks
  * Calls are JSON-RPC posts as an MCP client sends them, answered by the server over the fixtures; the key `k3y` is the
- * one the copy keeps (as its SHA-256 only).
+ * one the workspace keeps (as its SHA-256 only).
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -50,7 +50,8 @@ test('a call without the key, or with another, is refused with a challenge namin
       ['Bearer other', `Bearer ${KEY}${KEY}`, `Basic ${KEY}`, `xBearer ${KEY}`, `Bearer ${KEY} more`].map(refused),
     )),
   ];
-  const why = "An agent connects through the copy's sign-in, or with its key (the command agent-key on the copy)";
+  const why =
+    "An agent connects through the copy's sign-in, or with the workspace's key, which its owner issues in Settings";
   const challenge = [
     401,
     `Bearer error="invalid_token", error_description="${why}", ` +

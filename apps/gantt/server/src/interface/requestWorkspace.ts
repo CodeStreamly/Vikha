@@ -153,5 +153,7 @@ export function oneWorkspace(services: Services): ServedWorkspaces {
     const held = services.workspace.held();
     return Promise.resolve(held?.address === address ? { id: held.id, name: held.name, address } : null);
   };
-  return { first: () => services, forPerson: only, at, forCredential: only, registry: only, switcher };
+  const of = (id: string): Promise<Services | null> =>
+    Promise.resolve(services.workspace.held()?.id === id ? services : null);
+  return { first: () => services, forPerson: only, at, of, forCredential: only, registry: only, switcher };
 }

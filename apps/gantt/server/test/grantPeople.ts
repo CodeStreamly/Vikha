@@ -6,7 +6,7 @@
  *
  * @remarks
  * As in `test/authorizing.ts`, the client is `client-1`, its grant `client-2` and its access token `secret-2`. The
- * copy keeps the agent key `k3y` too, so a test can act as its owner beside the client.
+ * workspace keeps the agent key `k3y` too, so a test can act as its owner beside the client.
  */
 import { workspaceMember, type GanttPlan, type WorkspaceMember } from '@vikha/domain';
 import { z } from 'zod';
@@ -31,7 +31,8 @@ import { MemoryMembers } from './copying.ts';
 import { CALLBACK, makeEmail } from './factories.ts';
 import type { MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { makeEmptyPlan, makePeopleAway } from './planning.ts';
-import { folder, KeptReports, MemoryAgentKeys, services } from './serving.ts';
+import { MemoryAgentKeys } from './agentKeys.ts';
+import { folder, KeptReports, services } from './serving.ts';
 import type { SignedIn } from '../src/application/signInPorts.ts';
 import { makeSignedInApp } from './signedIn.ts';
 import { makeSignedIn } from './signingIn.ts';

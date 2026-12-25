@@ -14,7 +14,7 @@ import { GoogleCalendar } from '../../src/infrastructure/calendar/google.ts';
 import { IcsCalendar } from '../../src/infrastructure/calendar/ics.ts';
 import { connect, migrate } from '../../src/infrastructure/database/connection.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
-import { DbAgentKeys } from '../../src/infrastructure/database/stores.ts';
+import { DbAgentKeys } from '../../src/infrastructure/database/agentKeys.ts';
 import { hasAgentKey } from '../../src/interface/agentKey.ts';
 import { ConfluencePriorities } from '../../src/infrastructure/atlassian/confluence.ts';
 import { JiraMirror } from '../../src/infrastructure/atlassian/mirror.ts';

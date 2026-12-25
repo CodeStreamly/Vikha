@@ -52,19 +52,24 @@ export class ServedCopy implements ServedWorkspaces {
     return held === null ? null : { id: held.id, name: held.name, address: held.address };
   }
 
+  /** The services of the workspace with this id; null when there is none by it. */
+  of(id: string): Promise<Services | null> {
+    return this.#held(id);
+  }
+
   /** The services of the workspace the agent's credential is of; null when no workspace keeps it. */
   async forCredential(kind: CredentialKind, digest: string): Promise<Services | null> {
-    return this.#of(await this.#agents.of(kind, digest));
+    return this.#held(await this.#agents.of(kind, digest));
   }
 
   /** The services of the workspace AI clients register in: the copy's first, else its oldest. */
   async registry(): Promise<Services> {
     const first = this.first();
-    return first.workspace.isEmpty() ? ((await this.#of(await this.#agents.oldest())) ?? first) : first;
+    return first.workspace.isEmpty() ? ((await this.#held(await this.#agents.oldest())) ?? first) : first;
   }
 
   /** The services of the workspace with this id; null for none. */
-  async #of(id: string | null): Promise<Services | null> {
+  async #held(id: string | null): Promise<Services | null> {
     const held = id === null ? null : await this.#workspaces.of(id);
     return held === null ? null : this.#make(held);
   }

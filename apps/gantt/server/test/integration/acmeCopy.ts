@@ -25,6 +25,7 @@ import type { Bound } from '../../src/interface/answering.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import type { Services } from '../../src/interface/services.ts';
 import { wire } from '../../src/wiring.ts';
+import { makeKeySet } from '../agentKeys.ts';
 import { EventReader } from '../changing.ts';
 import { CONSENT_HTML } from '../authorizing.ts';
 import { folder, KeptReports } from '../serving.ts';
@@ -94,7 +95,7 @@ export async function wiredCopy(url: string): Promise<WiredCopy> {
  */
 export async function seedAcme(db: Kysely<Database>, id: string): Promise<void> {
   await new DbPayments(db, scopeFor(id)).load(importedDoc(), '2026-12-01T10:00');
-  await workspaceStores(db, scopeFor(id)).agentKeys.keep(keyDigest(ACME_KEY));
+  await workspaceStores(db, scopeFor(id)).agentKeys.add(keyDigest(ACME_KEY), makeKeySet());
   const rates = new DbRates(db);
   const days = ['2026-12-02', '2026-12-03'];
   await Promise.all(days.flatMap((day) => [rates.put(day, 'EUR', 48.12), rates.put(day, 'USD', 41.5)]));

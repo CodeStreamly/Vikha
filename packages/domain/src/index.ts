@@ -19,6 +19,7 @@ export type { PublicHoliday, PublicHolidays, WorkspaceHolidays } from './holiday
 export { isOverdue, overdueSince } from './overdue.ts';
 export { expectedDue, lateSince, type DueBasis, type ExpectedDue } from './paymentDue.ts';
 export { authorsIn, peopleHolding, withAuthors } from './peopleNamed.ts';
+export type * from './agentKey.ts';
 export type * from './charter.ts';
 export type * from './copySignIn.ts';
 export { ITEM_MARKS } from './decisions.ts';

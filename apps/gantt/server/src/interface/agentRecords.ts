@@ -6,8 +6,8 @@
  * @remarks
  * The page asks who enters a change and an agent names the same: `by`, a person of the plan. The summary starts
  * `Agent on behalf of <person>:`, the person who allowed the client, so the history tells the agent's change from the
- * person's and says whose agent it was; `Agent:` alone for the copy's key and a grant that names nobody. A receipt
- * goes only on a payment that person sees.
+ * person's and says whose agent it was; `Agent:` alone for the workspace's key and a grant that names nobody. A
+ * receipt goes only on a payment that person sees.
  */
 import { authorOf } from '../application/author.ts';
 import type { CostBilling, CostKind, GanttCost, GanttReceipt } from '@vikha/domain';
@@ -31,7 +31,7 @@ export const AUTHOR = {
     .min(1)
     .max(64)
     .describe(
-      "The id (read_people) of the person of the plan on whose behalf the agent acts; kept only for the copy's own key, else the person who allowed this client",
+      "The id (read_people) of the person of the plan on whose behalf the agent acts; kept only for the workspace's agent key, else the person who allowed this client",
     ),
   comment: z.string().min(1).max(2000).describe('Why the change is made, as the history shows it'),
 };

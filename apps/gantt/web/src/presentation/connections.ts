@@ -1,9 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** Settings → Connections as GanttApp's props: the copy's MCP address, the clients connected to it, and their save. */
+/**
+ * How agents reach the copy, as GanttApp's props: Settings → Connections, with the copy's MCP address, the clients
+ * connected to it and their save, and the workspace's agent key on its owner's page (`agentKey.ts`).
+ */
 import type { GanttAppProps, McpState } from '../../../design-system/index.d.ts';
 import { openConnections, type ConnectionsKeeper } from '../application/connections.ts';
 import type { ErrorReporter } from '../application/ports.ts';
+import { openAgentKey, type KeyDeps } from './agentKey.ts';
 
 /** Settings → Connections of an open page: when the clients are first in, its props at each draw, reading them again. */
 interface ClientsHere {
@@ -43,4 +47,21 @@ export function openClients(keeper: ConnectionsKeeper, reporter: ErrorReporter, 
     if (mcp !== null) show(await keeper.read());
   };
   return { opened, props: () => (mcp === null ? {} : { mcp, onMcpSave }), again };
+}
+
+/** The clients and the agent key together: their props at each draw, and reading both again. */
+interface ConnectionsHere {
+  readonly props: () => Pick<GanttAppProps, 'mcp' | 'onMcpSave' | 'agentKey'>;
+  readonly again: () => Promise<void>;
+}
+
+/** What agents reach the copy with, for this page: the clients, and the agent key of the workspace its owner has open. */
+export function openConnectionsPart(keeper: ConnectionsKeeper, key: KeyDeps): ConnectionsHere {
+  const [clients, agentKey] = [openClients(keeper, key.reporter, key.redraw), openAgentKey(key)];
+  return {
+    props: () => ({ ...clients.props(), ...agentKey.props() }),
+    again: async () => {
+      await Promise.all([clients.again(), agentKey.again()]);
+    },
+  };
 }

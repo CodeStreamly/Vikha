@@ -13,7 +13,7 @@ import { workspaceMember, type Access } from '@vikha/domain';
 import { afterEach, test, vi } from 'vitest';
 import { makeApp } from '../../src/interface/http.ts';
 import type { Services } from '../../src/interface/services.ts';
-import { EventReader, followedOver, type MemoryFeed } from '../changing.ts';
+import { EventReader, followedOver, halves, type MemoryFeed } from '../changing.ts';
 import { MemoryMembers } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
@@ -77,11 +77,6 @@ async function standing({ connect }: Followed): Promise<Readonly<Record<string, 
   const first = await events.next();
   await events.leave();
   return first;
-}
-
-/** The two halves of a mark: the access and what is seen. */
-function halves(event: Readonly<Record<string, string>> | null): string[] {
-  return (event?.['id'] ?? '').split('.');
 }
 
 /** The rights of finance over these projects. */

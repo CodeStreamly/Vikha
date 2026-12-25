@@ -5,7 +5,7 @@
  * kept with history by `Agent`, read back, and refused for someone the tracker does not bring.
  *
  * @remarks
- * The agent holds the copy's key, the owner's. The copy's workspace is in memory (`test/copying.ts`): it pulls
+ * The agent holds the workspace's key, the owner's. The copy's workspace is in memory (`test/copying.ts`): it pulls
  * Trackly, whose people are Dana (dev-1) and Pat (pm-1); its owner entered by name.
  */
 import assert from 'node:assert/strict';

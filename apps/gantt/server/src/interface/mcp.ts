@@ -11,8 +11,8 @@
  * challenge naming the protected-resource metadata, so a client finds the copy's sign-in by itself, and no tool runs.
  * Any token that works is let in while the person who allowed its grant is in the workspace; the tools then follow its
  * scopes and that person's access now ({@link agentServer}, `agentReach.ts`): a client allowed to read only is refused
- * every tool that records, and one allowed by a person without the money right reads no money. The copy's agent key
- * stays the owner's access.
+ * every tool that records, and one allowed by a person without the money right reads no money. The workspace's agent
+ * key stays the owner's access.
  *
  * Every call is served from the workspace its credential is of (`agentReach.ts`): the one a person allowed the client
  * in, or the one the key was issued for. Neither the workspace open on the page nor anything else in the request
@@ -45,7 +45,7 @@ import { resourceOf } from './oauth.ts';
 import { isOfAnother } from './places.ts';
 import type { ServedWorkspaces, Services } from './services.ts';
 
-/** The client the copy's key stands for. */
+/** The client a workspace's key stands for. */
 const KEY_CLIENT = 'agent-key';
 
 /** The scopes of a grant of these rights, as the SDK lists them. */
@@ -54,7 +54,8 @@ function scopesOf(rights: AgentRights): string[] {
 }
 
 /** Why a call without a credential that works is refused. */
-const WHY = "An agent connects through the copy's sign-in, or with its key (the command agent-key on the copy)";
+const WHY =
+  "An agent connects through the copy's sign-in, or with the workspace's key, which its owner issues in Settings";
 
 /** Why a token of a grant whose person is no longer in the workspace is refused. */
 const LEFT =

@@ -51,8 +51,10 @@ ignores). The first Google account to sign in after `scripts/seed.sh` makes the 
 example's PM's seat. The server's settings for sign-in are set in `compose.yaml`.
 
 **An agent** (Claude Code, or any MCP client) works in the copy through `/mcp`. The client is added with the address
-alone and the person allows it in the copy's consent window. A client that cannot sign in with OAuth uses the copy's
-key instead, which the command `agent-key` issues and says once (a new one replaces the last):
+alone and the person allows it in the copy's consent window. A client that cannot sign in with OAuth uses the
+workspace's key instead, which its owner issues in Settings → AI and agents → Agent key. The command `agent-key` issues
+one too, for the copy's first workspace or for the one named after it by the first part of its address (`agent-key
+acme`), and says it once (a new one replaces the last):
 
 ```
 docker compose exec gantt node src/main.ts agent-key

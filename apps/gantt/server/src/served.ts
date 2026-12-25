@@ -11,6 +11,8 @@
  * start.
  */
 import type { Kysely } from 'kysely';
+import { AgentKeyService } from './application/agentKey.ts';
+import type { AgentKeys } from './application/agentKeyPorts.ts';
 import type { CalendarConnecting } from './application/calendarConnecting.ts';
 import { agentAccessOver } from './application/connections.ts';
 import { ChangesService } from './application/changes.ts';
@@ -95,11 +97,12 @@ export function namedOver(db: Kysely<Database>, workspaces: CopyWorkspaces): Nam
   };
 }
 
-/** A workspace as following it needs it: held, with its settings and its team, and where its changes are told. */
+/** A workspace as following it needs it: held, its settings, team and agent key, and where its changes are told. */
 interface Followed {
   readonly workspace: CopyWorkspace;
   readonly settings: SettingsStore;
   readonly team: TeamAccess;
+  readonly agentKeys: AgentKeys;
   readonly feed: ChangeFeed;
 }
 
@@ -122,6 +125,7 @@ type Following = Pick<
   | 'changes'
   | 'settings'
   | 'agentKeys'
+  | 'agentKey'
   | 'team'
   | 'invitations'
   | 'entry'
@@ -132,15 +136,28 @@ type Following = Pick<
 > &
   PeopleStores;
 
+/** The agent key of the workspace held at each call. */
+function keysOf(own: () => Own): AgentKeys {
+  return {
+    digest: () => own().agentKeys.digest(),
+    kept: () => own().agentKeys.kept(),
+    add: (digest, set) => own().agentKeys.add(digest, set),
+    replace: (digest, set, seen) => own().agentKeys.replace(digest, set, seen),
+    drop: (line, seen) => own().agentKeys.drop(line, seen),
+  };
+}
+
 /** The services over the workspace and its own stores, each the same one whatever the workspace holds later. */
 function followingOf({ db, named, feed, connecting }: Around, workspace: CopyWorkspace): Following {
   const [own, settings] = [heldOwn(db, workspace), settingsOf(db, workspace)];
+  const keys = keysOf(own);
   const team = new TeamAccess(workspace, new DbMembers(db));
   return {
     planEvents: planEventsOver(workspace, settings),
-    changes: followedOver(own, { workspace, settings, team, feed }),
+    changes: followedOver(own, { workspace, settings, team, agentKeys: keys, feed }),
     settings,
-    agentKeys: { digest: () => own().agentKeys.digest(), keep: (digest) => own().agentKeys.keep(digest) },
+    agentKeys: keys,
+    agentKey: new AgentKeyService({ keys, workspace, secrets: new NodeSecrets() }),
     team,
     invitations: invitationsOver(db, team),
     entry: new EntryService(workspace, named),

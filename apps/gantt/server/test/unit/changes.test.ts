@@ -12,9 +12,11 @@ import type { Built } from '../../src/domain/seen.ts';
 import { followedOver, MemoryFeed } from '../changing.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeAccess } from '../access.ts';
+import { makeKeySet, MemoryAgentKeys } from '../agentKeys.ts';
 import { makeAuthorizationAsk, makeEmail, makeRegistration, makeTokenAsk, RESOURCE } from '../factories.ts';
 import { makeEmptyPlan } from '../planning.ts';
 import { folder, KeptReports, services } from '../serving.ts';
+import { makeWorkspaceSettings } from '../workspaces.ts';
 
 /** One who holds no mark and sees everything. */
 const OWNER = { access: (): Promise<Access> => Promise.resolve(ROLE_TEMPLATES.owner), email: null, held: null };
@@ -87,6 +89,46 @@ test('AC3: a client let in, given other rights and disconnected each give anothe
   stop.abort();
   const [none, letIn, called, proposing, gone] = marks;
   assert.deepEqual([letIn === called, gone === none, new Set([none, letIn, proposing]).size], [true, true, 3]);
+});
+
+/** Marks of the copy Nadia owns over these keys, for whoever has this email and every right the owner has. */
+async function makeKeyFollowed(keys: MemoryAgentKeys, email: string) {
+  const { copy } = await openKeptCopy({ settings: makeWorkspaceSettings({ owner: makeEmail('nadia') }) });
+  const over = { ...(await services(folder(), new KeptReports())), workspace: copy, agentKeys: keys };
+  const [stop, { changes, feed }] = [new AbortController(), followedOver(over)];
+  return { marks: changes.marks({ ...OWNER, email }, stop.signal), feed, stop };
+}
+
+test('the owner’s open page is told of a key issued, replaced and removed, each time once', async () => {
+  const keys = new MemoryAgentKeys();
+  const { marks, feed, stop } = await makeKeyFollowed(keys, makeEmail('nadia'));
+  const told = [(await marks.next()).value];
+  const acts = [
+    () => keys.add('sha:1', makeKeySet()),
+    () => keys.replace('sha:2', makeKeySet(), 'mark-1'),
+    () => keys.drop(makeKeySet().line, 'mark-2'),
+  ];
+  for (const act of acts) {
+    await act();
+    feed.tell('workspace-1');
+    told.push((await marks.next()).value);
+  }
+  stop.abort();
+  const [none, issued, replaced, removed] = told;
+  assert.deepEqual([new Set([none, issued, replaced]).size, removed === none], [3, true]);
+});
+
+test('for anybody but the owner the key is not read, whatever rights they have, so its changes tell them nothing', async () => {
+  const keys = new MemoryAgentKeys();
+  keys.kept = () => Promise.reject(new Error('the key was read'));
+  const { marks, feed, stop } = await makeKeyFollowed(keys, makeEmail('omar'));
+  const first = await marks.next();
+  await keys.add('sha:1', makeKeySet());
+  feed.tell('workspace-1');
+  const next = marks.next();
+  await new Promise(setImmediate);
+  stop.abort();
+  assert.deepEqual([first.done, await next], [false, { done: true, value: undefined }]);
 });
 
 test('one who stopped before the first mark is told nothing and hears no more', async () => {

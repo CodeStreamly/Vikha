@@ -10,6 +10,8 @@
  */
 import type { Access } from '@vikha/domain';
 import { seenMark } from '../domain/seenMark.ts';
+import { roleIn, type WorkspaceSettings } from '../domain/workspace.ts';
+import type { AgentKeys } from './agentKeyPorts.ts';
 import { viewerOf } from './author.ts';
 import type { Connections } from './connections.ts';
 import type { ChangeFeed, Secrets, SettingsStore } from './ports.ts';
@@ -25,6 +27,7 @@ interface ChangeSources {
   readonly settings: Pick<SettingsStore, 'read'>;
   readonly team: Pick<TeamAccess, 'members'>;
   readonly connections: Pick<Connections, 'list'>;
+  readonly agentKeys: Pick<AgentKeys, 'kept'>;
   readonly feed: ChangeFeed;
   readonly secrets: Pick<Secrets, 'digest'>;
 }
@@ -103,7 +106,14 @@ export class ChangesService {
       problems: problemsIn(workspace),
       members: await team.members(),
       connections: await connections.list(),
+      agentKey: await this.#keyMark(held.settings, email),
     };
     return seenMark(shown, await viewerOf(workspace, { access: allowed, email }), (text) => secrets.digest(text));
+  }
+
+  /** The mark of the agent key kept, read for the workspace's owner alone: nobody else is shown the key's part. */
+  async #keyMark(settings: WorkspaceSettings, email: string | null): Promise<string | null> {
+    if (email === null || roleIn(settings, email) !== 'owner') return null;
+    return (await this.#sources.agentKeys.kept())?.mark ?? null;
   }
 }

@@ -16,7 +16,7 @@ import { makeKey } from './workspaces.ts';
 import { Sealer } from '../src/infrastructure/sealing.ts';
 import { CostsService } from '../src/application/costs.ts';
 import { PaymentsService, type Books } from '../src/application/money.ts';
-import type { AgentKeys, Clock, ErrorReporter } from '../src/application/ports.ts';
+import type { Clock, ErrorReporter } from '../src/application/ports.ts';
 import { RateService } from '../src/application/rates.ts';
 import { ProjectsService } from '../src/application/projectChanges.ts';
 import { PlanEventsService } from '../src/application/planEvents.ts';
@@ -29,6 +29,7 @@ import { makeApp } from '../src/interface/http.ts';
 import type { Services } from '../src/interface/services.ts';
 import { main, type Hooked } from '../src/commands.ts';
 import { LOG } from '../src/interface/log.ts';
+import { keyServed, MemoryAgentKeys } from './agentKeys.ts';
 import { makeEntry } from './naming.ts';
 import { MemorySettings } from './memorySettings.ts';
 import { makeRecords } from './memoryRecords.ts';
@@ -56,27 +57,6 @@ export class KeptReports implements ErrorReporter {
   /** Keep the report. */
   report(error: unknown, context: Readonly<Record<string, string>>): void {
     this.reports.push([error, context]);
-  }
-}
-
-/** The agent key's SHA-256 in memory; none issued unless given. */
-export class MemoryAgentKeys implements AgentKeys {
-  kept: string | null;
-
-  /** Keep this digest, or none. */
-  constructor(kept: string | null = null) {
-    this.kept = kept;
-  }
-
-  /** The kept digest. */
-  digest(): Promise<string | null> {
-    return Promise.resolve(this.kept);
-  }
-
-  /** Keep the new digest. */
-  keep(digest: string): Promise<void> {
-    this.kept = digest;
-    return Promise.resolve();
   }
 }
 
@@ -108,7 +88,8 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   const books: Books = { payments, plans, clock: CLOCK };
   const { copy: workspace } = await openKeptCopy();
   const [store, agents] = [new MemoryMembers(), accessOver()];
-  const members = new TeamAccess(workspace, store);
+  const [members, keys] = [new TeamAccess(workspace, store), keyServed(workspace, new MemoryAgentKeys())];
+  const followed = { workspace, plan: plans, settings, team: members, ...agents, ...keys };
   return {
     plan: plans,
     planEvents: new PlanEventsService({ plans, copy: workspace, clock: CLOCK, settings }),
@@ -123,13 +104,12 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     version: '1.4.0',
     build: 'abc1234',
     reporter,
-    agentKeys: new MemoryAgentKeys(),
-    ...agents,
+    ...{ ...keys, ...agents },
     ...{ signIn: null, signInSetup: null },
     workspace,
     team: members,
     invitations: invitationsIn(members, store),
-    changes: followedOver({ workspace, plan: plans, settings, team: members, connections: agents.connections }).changes,
+    changes: followedOver(followed).changes,
     entry: makeEntry(workspace),
     names: new Sealer(makeKey()),
     moment: new StoppedMoment(),

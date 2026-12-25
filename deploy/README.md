@@ -233,8 +233,8 @@ consent, given once:
 
 ## Connect an agent
 
-An AI agent works in the copy at `https://<VIKHA_DOMAIN>/mcp` with the copy's key: the steps are in
-[`INSTALL.md` → Connect an AI agent](INSTALL.md#connect-an-ai-agent).
+An AI agent works in the copy at `https://<VIKHA_DOMAIN>/mcp`, let in by a person on the copy's own window or with a
+workspace's key: the steps are in [`INSTALL.md` → Connect an AI agent](INSTALL.md#connect-an-ai-agent).
 
 ## Restore it after the volumes were lost
 

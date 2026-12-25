@@ -9,10 +9,10 @@
  * now, as the page narrows it for them (`rights.ts`); one who is no longer in the workspace stops it. A grant that
  * names nobody works with the owner's access on a copy without sign-in, whose one person is its owner; on a copy with
  * sign-in it was made before grants carried a person, so nobody vouches for it and it stops until allowed again. The
- * copy's agent key works with the owner's access. A push stream is checked by its principal: `key:` and the key's SHA-256, or `token:` and the
- * access token's digest, so the check reads the key or the token again, never a copy kept from the request. The
- * credential alone says which workspace its agent works in: the one that keeps it, which a grant's person allowed and
- * a key was issued for, whichever workspace is open on the page.
+ * workspace's agent key works with the owner's access. A push stream is checked by its principal: `key:` and the key's
+ * SHA-256, or `token:` and the access token's digest, so the check reads the key or the token again, never a copy kept
+ * from the request. The credential alone says which workspace its agent works in: the one that keeps it, which a
+ * grant's person allowed and a key was issued for, whichever workspace is open on the page.
  *
  * @security every call of an agent - it reaches the workspace its credential is of, and no other
  */
@@ -46,16 +46,16 @@ export interface OpenedWorkspace {
   readonly reach: Reach;
 }
 
-/** The owner's reach: the copy's key, and a grant that names nobody. */
+/** The owner's reach: the workspace's key, and a grant that names nobody. */
 export const OWNERS: Reach = { access: ROLE_TEMPLATES.owner, person: null };
 
-/** The start of a principal that holds the copy's key. */
+/** The start of a principal that holds a workspace's key. */
 const KEY = 'key:';
 
 /** The start of a principal that holds an access token of a grant. */
 const TOKEN = 'token:';
 
-/** The principal of a client holding the copy's key. */
+/** The principal of a client holding a workspace's key. */
 export function keyPrincipal(key: string): string {
   return `${KEY}${keyDigest(key)}`;
 }

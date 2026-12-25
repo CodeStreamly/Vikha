@@ -81,11 +81,10 @@ test('two workspaces each keep their own PL-1, CO-001 and settings, and neither 
 
 test('a write in a copy that holds no workspace is refused with its reason, and nothing is kept', async () => {
   await withMigrated(async (db) => {
-    const { settings, agentKeys, access } = workspaceStores(db, COPY_WORKSPACE);
+    const { settings, access } = workspaceStores(db, COPY_WORKSPACE);
     const none = scopeFor(null);
     const writes: (() => Promise<unknown>)[] = [
       () => settings.keep('{"currency":"EUR"}', null),
-      () => agentKeys.keep('d'.repeat(64)),
       () => access.addClient({ id: randomUUID(), ...makeRegistration() }),
       () => new DbPayments(db, none).load(importedDoc(), '2026-12-01T10:00'),
       () => new DbCosts(db, none).keep(makeStoredTool({ id: 'CO-001' }), ADDED, 0),
@@ -103,7 +102,7 @@ test('a write in a copy that holds no workspace is refused with its reason, and 
         (select count(*) from payments), (select count(*) from costs), (select count(*) from cost_log)) as kept`.execute(
       db,
     );
-    assert.deepEqual([refusals, rows], [Array.from({ length: 5 }, () => REFUSED), [{ kept: '0,0,0,0,0,0,0' }]]);
+    assert.deepEqual([refusals, rows], [Array.from({ length: 4 }, () => REFUSED), [{ kept: '0,0,0,0,0,0,0' }]]);
   });
 });
 

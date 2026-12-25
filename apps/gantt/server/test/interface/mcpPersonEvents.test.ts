@@ -6,7 +6,7 @@
  *
  * @remarks
  * Dana's client (`test/grantPeople.ts`, access token `secret-2`) resumes `payment.received` by push from the moment
- * before the owner, holding the copy's key, records a receipt. A push stream reads what happened since its cursor
+ * before the owner, holding the workspace's key, records a receipt. A push stream reads what happened since its cursor
  * before it says it is active, and sends it right after; the grant is then revoked, so a stream that heard nothing
  * ends at its next check instead of waiting.
  */

@@ -5,7 +5,7 @@
  * asks its person (or not at all), answers every question one way, and keeps the questions it was asked.
  *
  * @remarks
- * It calls with the copy's key (`k3y`), so it is the copy's owner; the copy is reached as `http://127.0.0.1`.
+ * It calls with the workspace's key (`k3y`), so it is its owner; the copy is reached as `http://127.0.0.1`.
  */
 import {
   Client,
@@ -57,7 +57,7 @@ function bearerTransport(fetch: Fetch, token: string): StreamableHTTPClientTrans
   });
 }
 
-/** The events side of a client of the app at `/mcp` on MCP 2026-07-28, holding this token (the copy's key unless given). */
+/** The events side of a client at `/mcp` on MCP 2026-07-28, holding this token (the workspace's key unless given). */
 export async function eventsClient(fetch: Fetch, token = KEY): Promise<EventsClientExtension> {
   const events = new EventsClientExtension();
   const client = new Client(

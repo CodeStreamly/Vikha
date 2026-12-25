@@ -143,14 +143,6 @@ export interface SettingsStore {
   keep(document: string, seen: number | null): Promise<KeptSettings>;
 }
 
-/** The copy's agent key, kept as its SHA-256 only, so the key itself is never stored. */
-export interface AgentKeys {
-  /** The kept key's SHA-256 in hex; null before any key was issued. */
-  digest(): Promise<string | null>;
-  /** Keep a new key's SHA-256 in place of the last, so the last key stops working. */
-  keep(digest: string): Promise<void>;
-}
-
 /** The product's published releases: the image's tags in its public registry. */
 export interface ReleaseFeed {
   /** Every tag published; rejects with a readable reason when the registry cannot be read. */

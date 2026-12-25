@@ -31,6 +31,7 @@ function makeShown(over: Partial<Shown> = {}): Shown {
     problems: { to: 'github' },
     members: [],
     connections: [],
+    agentKey: null,
     ...over,
   };
 }
@@ -210,6 +211,11 @@ test('AC3: a client’s rights and name move the mark; each call it makes, and w
     },
     { rights: true, name: true, used: false, person: false },
   );
+});
+
+test('the agent key read for its owner moves what they see: a first one, the next one and none again', () => {
+  const marks = [null, 'mark-1', 'mark-2'].map((agentKey) => markOf({ agentKey }));
+  assert.deepEqual([new Set(marks).size, markOf({ agentKey: null })], [3, marks[0]]);
 });
 
 test('the same things read back with their keys in another order make the same mark; a list in another order does not', () => {

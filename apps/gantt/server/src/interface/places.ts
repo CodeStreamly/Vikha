@@ -65,6 +65,11 @@ function homeOf(c: Ctx): string | null {
   return place === null || c.get('at') === undefined ? null : originAt(c, place.base);
 }
 
+/** The copy's own origin, whichever of its addresses the request came at: agents of every workspace connect there. */
+export function copyOrigin(c: Ctx): string {
+  return homeOf(c) ?? siteOrigin(c);
+}
+
 /** The copy's own address as a field of an answer at a workspace's: none elsewhere. */
 export function homeField(c: Ctx): { readonly home?: string } {
   const home = homeOf(c);

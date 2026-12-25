@@ -11,7 +11,7 @@ import { decimal, type LogEntry, type Money } from '@vikha/domain';
 import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
 import type { Opened } from '../../application/ports.ts';
 import { unchangedSince } from '../../domain/conflict.ts';
-import { RefusedError } from '../../domain/recording.ts';
+import { NO_WORKSPACE, RefusedError } from '../../domain/recording.ts';
 import { entryOf, entryRow, type LogRow } from './rows.ts';
 import type { Database } from './schema.ts';
 
@@ -44,9 +44,6 @@ export function isWorkspaceId(text: string): boolean {
 export function scopeFor(id: string | null): Scope {
   return sql<string>`${id}::uuid`;
 }
-
-/** Why a write is refused in a copy that holds no workspace. */
-const NO_WORKSPACE = 'This copy holds no workspace yet: sign in to make one, then do this again';
 
 /** Whether the database refused a row for naming no workspace: `workspace_id` is required on every workspace table. */
 function namesNoWorkspace(error: unknown): boolean {

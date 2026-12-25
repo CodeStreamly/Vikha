@@ -20,10 +20,11 @@ import { DbProfiles } from '../../src/infrastructure/database/profiles.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
-import { DbAgentKeys } from '../../src/infrastructure/database/stores.ts';
+import { DbAgentKeys } from '../../src/infrastructure/database/agentKeys.ts';
 import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
 import { DbVisits } from '../../src/infrastructure/database/visits.ts';
+import { makeKeySet } from '../agentKeys.ts';
 import { makeCardFields, makeCardStep } from '../cards.ts';
 import { makeCheckDecision, makeDismissed } from '../decisions.ts';
 import { CALLBACK, makeEmail, makeGrant, makeIssuedCode, makeLogEntry } from '../factories.ts';
@@ -76,6 +77,17 @@ export function clientsConnected(db: Kysely<Database>, id: string): Write[] {
   ];
 }
 
+/** The writes of the workspace's agent key: issued, replaced, removed. */
+export function keyChanged(db: Kysely<Database>, id: string): Write[] {
+  const [keys, set] = [new DbAgentKeys(db, scopeFor(id)), makeKeySet()];
+  const seen = async (): Promise<string> => (await keys.kept())?.mark ?? '';
+  return [
+    ['agent key issued', () => keys.add(digestOf('key'), set)],
+    ['agent key replaced', async () => keys.replace(digestOf('next'), set, await seen())],
+    ['agent key removed', async () => keys.drop(set.line, await seen())],
+  ];
+}
+
 /** The writes of the workspace's projects, and an invitation into it. */
 export function namesAndInvitations(db: Kysely<Database>, id: string): Write[] {
   const projects = new DbProjects(db, scopeFor(id));
@@ -117,7 +129,6 @@ export function peopleKept(db: Kysely<Database>, id: string): Write[] {
 export function untold(db: Kysely<Database>, id: string): Write[] {
   const scope = scopeFor(id);
   return [
-    ['agent key', () => new DbAgentKeys(db, scope).keep(digestOf('key'))],
     ['note on a person', () => new DbNotes(db, scope).keep(makeEmail(), 'dev-1', { text: 'Likes mornings', at: AT })],
     ['visit', () => new DbVisits(db).keep(id, makeEmail(), '2026-12-07')],
   ];

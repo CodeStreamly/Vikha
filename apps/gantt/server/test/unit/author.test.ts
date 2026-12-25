@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Who a change is recorded by: the person the chart names for the caller; the author asked only for an owner the chart
- * does not name, or the copy's own key; nobody for anyone else.
+ * does not name, or the workspace's agent key; nobody for anyone else.
  */
 import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES } from '@vikha/domain';

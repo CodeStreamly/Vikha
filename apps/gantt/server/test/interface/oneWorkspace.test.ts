@@ -15,6 +15,7 @@ import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
 import { TeamAccess } from '../../src/application/teamAccess.ts';
 import { makeApp } from '../../src/interface/http.ts';
+import { oneWorkspace } from '../../src/interface/requestWorkspace.ts';
 import { CountingSecrets } from '../access.ts';
 import { MemoryMembers, openCopy, openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
@@ -58,6 +59,12 @@ test('#388 AC1: who is only invited is not among the people of the one workspace
   await members.keep('workspace-1', { member: zora, by: makeEmail(), note: '' });
   const [, answer] = await (await olaOnAcme(members))({ path: '/api/workspaces' });
   assert.deepEqual(answer, { workspaces: [makeAcmeRow({ last: true })] });
+});
+
+test('the one workspace is served by its own id, and nothing by another', async () => {
+  const acme = await services(folder(), new KeptReports());
+  const served = oneWorkspace(acme);
+  assert.deepEqual([(await served.of('workspace-1')) === acme, await served.of('quill-1')], [true, null]);
 });
 
 test('AC5: a switch to a workspace the app does not serve is 403', async () => {

@@ -28,6 +28,7 @@ const ROUTES = [
   'DELETE /api/copy/sign-in',
   'DELETE /api/copy/sign-in/trial',
   'DELETE /api/workspace/example',
+  'DELETE /api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key',
   'GET /*',
   'GET /.well-known/oauth-authorization-server',
   'GET /.well-known/oauth-protected-resource',
@@ -50,6 +51,7 @@ const ROUTES = [
   'GET /api/workspace/calendar',
   'GET /api/workspace/problems',
   'GET /api/workspaces',
+  'GET /api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key',
   'GET /api/workspaces/address',
   'GET /auth/back',
   'GET /auth/calendar',
@@ -83,6 +85,7 @@ const ROUTES = [
   'POST /api/workspace/delete',
   'POST /api/workspace/tracker',
   'POST /api/workspaces',
+  'POST /api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key',
   'POST /mcp/consent',
   'POST /mcp/register',
   'POST /mcp/token',
@@ -96,6 +99,7 @@ const ROUTES = [
   'PUT /api/settings',
   'PUT /api/updates/channel',
   'PUT /api/workspace',
+  'PUT /api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key',
 ];
 
 /** Every tool an agent is offered, by name. */
@@ -179,6 +183,11 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'POST /api/workspace/calendar': 409, 'GET /api/workspace/calendar': 404, 'POST /api/workspace/tracker': 422 },
     ...{ 'GET /api/copy/sign-in': 404, 'GET /auth/trial': 404, 'PUT /api/copy/sign-in': 404 },
     ...{ 'DELETE /api/copy/sign-in/trial': 404, 'DELETE /api/copy/sign-in': 404 },
+    ...{ 'POST /api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key': 409 },
+    ...{ 'PUT /api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key': 200 },
+    ...{ 'DELETE /api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key': 200 },
+    ...{ "GET Quillbrook's key": 403, "POST Quillbrook's key": 403, "PUT Quillbrook's key": 403 },
+    ...{ "DELETE Quillbrook's key": 403 },
     ...{ 'POST /api/workspaces': 201, 'PUT /api/session to Quillbrook': 403 },
   };
 }

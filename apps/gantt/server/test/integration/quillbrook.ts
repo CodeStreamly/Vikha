@@ -155,7 +155,8 @@ async function quillbrookDecisions(db: Kysely<Database>, scope: Scope): Promise<
 async function quillbrookAgents(db: Kysely<Database>, scope: Scope): Promise<Omit<Planted, 'id'>> {
   const stores = workspaceStores(db, scope);
   await stores.settings.keep('{"motto": "Quillbrook motto"}', null);
-  await stores.agentKeys.keep(keyDigest(QUILLBROOK_KEY));
+  const line = { by: makeEmail('zora'), comment: '', summary: 'Quillbrook key issued' };
+  await stores.agentKeys.add(keyDigest(QUILLBROOK_KEY), { by: 'Zora Quillbrook', line });
   const parts = { store: stores.access, secrets: new NodeSecrets(), moment: new SystemMoment() };
   const access = new AgentAccess(parts);
   const client = (await access.register(makeRegistration({ name: 'Quillbrook Agent' }))).id;

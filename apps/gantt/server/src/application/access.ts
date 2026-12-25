@@ -8,7 +8,7 @@
  * (RFC 7591), S256 only, and the copy's MCP entry as the one resource (RFC 8707). The code names the person who
  * allowed the client, and its grant carries them, so the client's agent works with their access; on a copy without
  * sign-in it names nobody, and whoever can open the copy's page allows a client with the owner's access, the same
- * trust as the copy's agent key.
+ * trust as the workspace's agent key.
  */
 import {
   AccessRefused,

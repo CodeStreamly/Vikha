@@ -31,7 +31,8 @@ import { makeKeptWorkspace, makeSeedTeam, type MemoryMembers } from './copying.t
 import { makeEmail } from './factories.ts';
 import { MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { openNamedCopy } from './naming.ts';
-import { folder, KeptReports, MemoryAgentKeys, services } from './serving.ts';
+import { keyServed, MemoryAgentKeys } from './agentKeys.ts';
+import { folder, KeptReports, services } from './serving.ts';
 import { makeSignedIn, MemoryIdentities, NOBODY } from './signingIn.ts';
 import { buttonOf, FakeReleases, FakeUpdater, RUNNING } from './updating.ts';
 import { makeWorkspaceSettings } from './workspaces.ts';
@@ -64,6 +65,10 @@ interface SharedCopy extends TouchedByUpdates {
   readonly send: SendAs;
   /** The calls of an agent that holds this workspace's key. */
   readonly agentOf: (workspace: 'acme' | 'lumen') => Fetch;
+  /** The calls of an agent that holds this key. */
+  readonly agentWith: (key: string) => Fetch;
+  /** The lines the changes of the agent keys left in the histories, each with its workspace's id and by whom. */
+  readonly keyLines: () => string[];
   readonly store: MemoryWorkspaces;
   readonly members: MemoryMembers;
   readonly settings: SettingsStore;
@@ -130,6 +135,27 @@ function holdingKey(app: ReturnType<typeof makeApp>, key: string): Fetch {
   };
 }
 
+/** Each workspace's agent key, `<address>-k3y` at first. */
+interface KeysOfAll {
+  readonly of: (workspace: CopyWorkspace) => MemoryAgentKeys;
+  /** The id of the workspace that keeps the digest. */
+  readonly keeping: (digest: string) => string | null;
+  readonly lines: SharedCopy['keyLines'];
+}
+
+/** The agent keys of the workspaces the copy starts with. */
+function keysOfAll(): KeysOfAll {
+  const all = new Map([
+    ['workspace-1', new MemoryAgentKeys(keyDigest('acme-k3y'))],
+    ['lumen-1', new MemoryAgentKeys(keyDigest('lumen-k3y'))],
+  ]);
+  return {
+    of: (workspace) => all.get(workspace.held()?.id ?? '') ?? new MemoryAgentKeys(),
+    keeping: (digest) => [...all].find(([, keys]) => keys.digestKept === digest)?.[0] ?? null,
+    lines: () => [...all].flatMap(([id, { log }]) => log.map(({ by, summary }) => `${id}, ${by}: ${summary}`)),
+  };
+}
+
 /** The copy answering this host, every workspace with these services: on a server unless the host is local. */
 export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}): Promise<SharedCopy> {
   const store = new MemoryWorkspaces(makeAcme());
@@ -143,10 +169,11 @@ export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}):
   const [updater, releases, channels] = [new FakeUpdater(), new FakeReleases(), new KeptChannel()];
   const updates = new UpdateService(RUNNING, releases, buttonOf(updater, { channels }));
   const [root, reports] = [folder(), new KeptReports()];
+  const keys = keysOfAll();
   const over = async (workspace: CopyWorkspace): Promise<Services> => {
     const own = {
       workspace,
-      agentKeys: new MemoryAgentKeys(keyDigest(`${workspace.held()?.address ?? 'no'}-k3y`)),
+      ...keyServed(workspace, keys.of(workspace)),
       team: new TeamAccess(workspace, first.members),
       calendar: calendarOver(workspace, reports),
     };
@@ -157,11 +184,16 @@ export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}):
     const held = await workspaces.forPerson(email, asked);
     return held === workspaces.first() ? acme : over(held);
   };
+  const of = async (id: string): Promise<Services | null> => {
+    const held = await workspaces.of(id);
+    return held === null ? null : over(held);
+  };
   const forCredential = async (_kind: unknown, digest: string): Promise<Services | null> =>
-    digest === keyDigest('lumen-k3y') ? forPerson(makeEmail('lee'), 'lumen-1') : acme;
-  const served = { ...oneWorkspace(acme), forPerson, forCredential, switcher: new WorkspaceSwitcher(workspaces) };
+    of(keys.keeping(digest) ?? '');
+  const served = { ...oneWorkspace(acme), forPerson, of, forCredential, switcher: new WorkspaceSwitcher(workspaces) };
   const app = makeApp(acme, { static: root, hosts: new Set([host]) }, served);
-  const agentOf = (workspace: 'acme' | 'lumen'): Fetch => holdingKey(app, `${workspace}-k3y`);
-  const touched = { updater, releases, channels, identities, first: first.copy };
-  return { app, send: sendingTo(app, host), agentOf, store, members, settings: acme.settings, ...touched };
+  const agentWith = (key: string): Fetch => holdingKey(app, key);
+  const agentOf = (workspace: 'acme' | 'lumen'): Fetch => agentWith(`${workspace}-k3y`);
+  const touched = { updater, releases, channels, identities, first: first.copy, keyLines: keys.lines };
+  return { app, send: sendingTo(app, host), agentOf, agentWith, store, members, settings: acme.settings, ...touched };
 }

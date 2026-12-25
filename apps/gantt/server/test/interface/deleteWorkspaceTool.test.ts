@@ -12,7 +12,7 @@ import { app, CALLED, tool } from '../agent.ts';
 import { allowedOver, authorizingApp, callWith, exchangeFields, readCall, tokenRequest } from '../authorizing.ts';
 import { openCopy, openKeptCopy } from '../copying.ts';
 
-test("an agent never deletes the workspace, even with the copy's key and its name", async () => {
+test("an agent never deletes the workspace, even with the workspace's key and its name", async () => {
   const { copy, store } = await openKeptCopy();
   const answer = await tool(await app(undefined, { workspace: copy }), 'delete_workspace', { name: 'Acme' });
   assert.deepEqual(
@@ -51,7 +51,7 @@ async function calledOver(
 test('a client let in by a grant, even one that may propose, may not delete the workspace', async () => {
   assert.deepEqual(await calledOver('propose', 'delete_workspace', { name: 'Acme' }), [
     200,
-    "Only the copy's owner may do this: connect with the copy's agent key",
+    "Only the workspace's owner may do this: connect with the workspace's agent key",
     true,
   ]);
 });

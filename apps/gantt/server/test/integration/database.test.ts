@@ -11,7 +11,9 @@ import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
 import { connect, migrate, MIGRATIONS, waitFor } from '../../src/infrastructure/database/connection.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
-import { DbAgentKeys, DbNightLog, DbRates } from '../../src/infrastructure/database/stores.ts';
+import { DbAgentKeys } from '../../src/infrastructure/database/agentKeys.ts';
+import { DbNightLog, DbRates } from '../../src/infrastructure/database/stores.ts';
+import { makeKeySet } from '../agentKeys.ts';
 import { makeInvoicedReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { importedDoc } from '../support.ts';
 import { COPY_WORKSPACE, folderWith, withDatabase, withMigrated, withWorkspace } from './databases.ts';
@@ -62,8 +64,8 @@ test('the agent key’s digest survives a new connection, and the next one repla
   await withWorkspace(async (db, url) => {
     const keys = new DbAgentKeys(db, COPY_WORKSPACE);
     const before = await keys.digest();
-    await keys.keep('a'.repeat(64));
-    await keys.keep('b'.repeat(64));
+    await keys.add('a'.repeat(64), makeKeySet());
+    await keys.replace('b'.repeat(64), makeKeySet(), (await keys.kept())?.mark ?? '');
     const again = connect(url);
     const after = await new DbAgentKeys(again, COPY_WORKSPACE).digest();
     await again.destroy();
@@ -73,7 +75,7 @@ test('the agent key’s digest survives a new connection, and the next one repla
 
 test('the schema refuses an agent key kept as anything but a SHA-256 in hex', async () => {
   await withWorkspace(async (db) => {
-    await assert.rejects(new DbAgentKeys(db, COPY_WORKSPACE).keep('k3y'), /agent_key_digest_check/);
+    await assert.rejects(new DbAgentKeys(db, COPY_WORKSPACE).add('k3y', makeKeySet()), /agent_key_digest_check/);
   });
 });
 

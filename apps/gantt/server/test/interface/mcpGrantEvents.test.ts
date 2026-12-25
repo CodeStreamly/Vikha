@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A push stream of the plan's events outlives no credential: every check of a client's stream reads its grant and its
- * token again, and a revoked grant or an expired token ends the stream with the SDK's `forbidden`, as a replaced key
- * ends one that holds the copy's key.
+ * token again, and a revoked grant or an expired token ends the stream with the SDK's `forbidden`, as a key replaced or
+ * removed ends one that holds the workspace's key.
  *
  * @remarks
  * Through the SDK's own client over the app without a socket. The client is let in as the tests of the authorization
@@ -20,7 +20,7 @@ import { app, CALLED, type Fetch } from '../agent.ts';
 import { eventsClient } from '../asking.ts';
 import { allowedOver, authorizingApp, callWith, exchangeFields, readCall, tokenRequest } from '../authorizing.ts';
 import { endOf } from '../following.ts';
-import { MemoryAgentKeys } from '../serving.ts';
+import { makeKeySet, MemoryAgentKeys } from '../agentKeys.ts';
 
 /** The refusal a stream ends with once its credential no longer holds. */
 const ENDED = {
@@ -70,10 +70,13 @@ test('an access token that expires while its push stream is open ends the stream
   assert.deepEqual(told(ended), [ENDED.kind, ENDED.message]);
 });
 
-test('a key replaced while its push stream is open ends the stream', { timeout: 20_000 }, async () => {
+test.for<[string, (keys: MemoryAgentKeys) => Promise<unknown>]>([
+  ['replaced', (keys) => keys.replace(keyDigest('another'), makeKeySet(), 'mark-1')],
+  ['removed', (keys) => keys.drop(makeKeySet().line, 'mark-1')],
+])('a key %s while its push stream is open ends the stream', { timeout: 20_000 }, async ([, change]) => {
   const keys = new MemoryAgentKeys(keyDigest('k3y'));
   const fetch = await app(undefined, { agentKeys: keys });
-  const ended = await streamEndedBy(fetch, 'k3y', () => keys.keep(keyDigest('another')));
+  const ended = await streamEndedBy(fetch, 'k3y', () => change(keys));
   assert.deepEqual(told(ended), [ENDED.kind, ENDED.message]);
 });
 

@@ -5,7 +5,7 @@
  * told only of what is left to act on, and refused where the page would refuse the person.
  *
  * @remarks
- * The agent holds the copy's key, so it decides with the owner's rights over the fixtures' plan.
+ * The agent holds the workspace's key, so it decides with the owner's rights over the fixtures' plan.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';

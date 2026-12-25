@@ -36,6 +36,7 @@ import { heldBy, workspaceTables } from './quillbrook.ts';
 import {
   clientsConnected,
   decisionsMade,
+  keyChanged,
   letIn,
   namesAndInvitations,
   peopleKept,
@@ -47,11 +48,11 @@ import {
  * The workspace tables no open page follows, by name: a write in them tells nothing.
  *
  * @remarks
- * The mark a page follows (`src/domain/seenMark.ts`) is read from none of them: the agent key is on no page, a note on
- * a person is its author's alone, who is given their notes as the page opens (#12), and the day a person came in is
- * as of the last read of their list of workspaces (#388).
+ * The mark a page follows (`src/domain/seenMark.ts`) is read from none of them: a note on a person is its author's
+ * alone, who is given their notes as the page opens (#12), and the day a person came in is as of the last read of their
+ * list of workspaces (#388).
  */
-const SILENT = ['agent_key', 'person_notes', 'workspace_visits'];
+const SILENT = ['person_notes', 'workspace_visits'];
 
 /** Every write the stores make of what a page shows of the workspace, in an order in which each one can be made. */
 function writesIn(db: Kysely<Database>, id: string): Write[] {
@@ -78,6 +79,7 @@ function writesIn(db: Kysely<Database>, id: string): Write[] {
     ['cost deleted', () => costs.remove({ id: 'CO-001', seen: 1 }, step('cost.delete'))],
     ['cost restored', () => costs.restore({ id: 'CO-001', seen: 2 }, step('cost.restore'))],
     ...clientsConnected(db, id),
+    ...keyChanged(db, id),
     ...namesAndInvitations(db, id),
     ...decisionsMade(db, id),
     ...peopleKept(db, id),
@@ -164,7 +166,6 @@ test('a write in a table no open page follows tells nothing, and each such table
       const ids = await twoWorkspaces(db);
       const [told, touched] = await made({ db, changes }, ids, untold(db, ids[0]));
       const none = [
-        ['agent key', 0],
         ['note on a person', 0],
         ['visit', 0],
       ];

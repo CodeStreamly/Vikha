@@ -7,9 +7,10 @@
  * @remarks
  * What is digested is narrowed as each route narrows its answer: the plan to what the person may see (`seen.ts`), the
  * workspace's settings to the settings area, the members to the people area, the connected AI clients to those who may
- * edit the settings; the shared settings are everyone's but for the entries of what they do not see (`settingsSeen.ts`), and where
- * problems go is everyone's. The keys are put in one
- * order, so the same things read back from the database in another order make the same mark.
+ * edit the settings; the agent key is given for the workspace's owner alone (`application/changes.ts`); the shared
+ * settings are everyone's but for the entries of what they do not see (`settingsSeen.ts`), and where problems go is
+ * everyone's. The keys are put in one order, so the same things read back from the database in another order make the
+ * same mark.
  *
  * @security every follower - what a person may not see never changes their mark, so it cannot tell them of it
  */
@@ -34,6 +35,8 @@ export interface Shown {
   readonly members: readonly WorkspaceMember[];
   /** The AI clients let in, as the store lists them. */
   readonly connections: readonly Connection[];
+  /** The mark of the agent key kept (`AgentKeyState` of `@vikha/domain`); null while none is, and for all but the owner. */
+  readonly agentKey: string | null;
 }
 
 /** What of a client moves the mark: not its last call, or every call would read each open page again, nor who allowed it. */
@@ -57,13 +60,13 @@ function inOrder(_key: string, value: unknown): unknown {
 
 /** The mark of what the viewer sees of the workspace: `<their access>.<what they see>`, each digested. */
 export function seenMark(shown: Shown, viewer: Viewer, digest: (text: string) => string): string {
-  const { name, logo, built, settings, workspace, problems, members, connections } = shown;
+  const { name, logo, built, settings, workspace, problems, members, connections, agentKey } = shown;
   const { access } = viewer;
   const plan = builtSeen(built, viewer);
   const sight = sightOf(viewer, peopleReached(built.plan, viewer));
   const shared = settings && { ...settings, settings: settingsSeen(settings.settings, sight) };
   const seen = {
-    ...{ name, logo, settings: shared, problems, built: plan },
+    ...{ name, logo, settings: shared, problems, built: plan, agentKey },
     workspace: access.areas.settings === 'none' ? null : settingsMarked(workspace),
     members: access.areas.people === 'none' ? null : members,
     connections: access.areas.settings === 'edit' ? connections.map(clientSeen) : null,

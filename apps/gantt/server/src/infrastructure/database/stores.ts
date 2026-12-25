@@ -6,12 +6,13 @@
  */
 import type { NightRun } from '@vikha/domain';
 import { sql, type Kysely } from 'kysely';
-import type { AgentKeys, ChannelStore, NightLog, RatesCache, SettingsStore } from '../../application/ports.ts';
+import type { ChannelStore, NightLog, RatesCache, SettingsStore } from '../../application/ports.ts';
 import type { ChosenChannel } from '../../application/updatePorts.ts';
 import type { Channel } from '../../domain/channels.ts';
 import { settingsUnchanged, type KeptSettings } from '../../domain/conflict.ts';
 import { settingsOf, settingsText } from '../settings.ts';
 import { DbAgentAccess } from './access.ts';
+import { DbAgentKeys } from './agentKeys.ts';
 import { changing } from './changes.ts';
 import { DbStore, withinWorkspace, WorkspaceStore, type In, type Scope } from './queries.ts';
 import type { Database } from './schema.ts';
@@ -113,27 +114,6 @@ export class DbChannel extends DbStore implements ChannelStore {
       .onConflict((c) => c.column('id').doUpdateSet({ channel, chosen_by: by, updated_at: sql`now()` }))
       .returning(['channel', 'chosen_by as by', CHOSEN_AT])
       .executeTakeFirstOrThrow();
-  }
-}
-
-/** The agent key's SHA-256 in the database: one row, replaced by the next key's. */
-export class DbAgentKeys extends WorkspaceStore implements AgentKeys {
-  /** The kept one; null before any key was issued. */
-  async digest(): Promise<string | null> {
-    const { rows } = await sql<{ digest: string }>`SELECT digest FROM agent_key
-      WHERE workspace_id = ${this.scope}`.execute(this.db);
-    return rows[0]?.digest ?? null;
-  }
-
-  /**
-   * Keep the new key's in place of the last.
-   *
-   * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
-   */
-  async keep(digest: string): Promise<void> {
-    const kept = sql`INSERT INTO agent_key (id, digest, workspace_id) VALUES (1, ${digest}, ${this.scope})
-      ON CONFLICT (workspace_id, id) DO UPDATE SET digest = EXCLUDED.digest, updated_at = now()`;
-    await withinWorkspace(kept.execute(this.db));
   }
 }
 

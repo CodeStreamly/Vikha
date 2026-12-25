@@ -12,7 +12,6 @@ import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
-import { DbAgentKeys } from '../../src/infrastructure/database/stores.ts';
 import { COPY_WORKSPACE, newerThan, rollBack, runFile, withMigrated } from './databases.ts';
 
 /** The migration under test. */
@@ -59,7 +58,7 @@ test('a copy that held no workspace keeps its rows unnamed by this migration', a
 test('the way back keeps the rows of one workspace, and stops while the copy holds two', async () => {
   await withMigrated(async (db) => {
     await sql`insert into workspaces (name, address) values ('Acme', 'acme')`.execute(db);
-    await new DbAgentKeys(db, COPY_WORKSPACE).keep(DIGEST);
+    await sql`insert into agent_key (id, digest, workspace_id) values (1, ${DIGEST}, ${COPY_WORKSPACE})`.execute(db);
     for (const file of newerThan(NAMED)) await rollBack(db, file);
     await rollBack(db, NAMED);
     const kept = await sql<{ digest: string }>`select digest from agent_key`.execute(db);

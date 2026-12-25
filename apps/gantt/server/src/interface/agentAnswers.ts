@@ -89,7 +89,7 @@ export interface Caller extends Reach {
 export type Registering = (server: McpServer, services: Services, caller: Caller) => void;
 
 /** What a caller other than the owner is told when it calls a tool only the owner may. */
-const OWNERS_ONLY = "Only the copy's owner may do this: connect with the copy's agent key";
+const OWNERS_ONLY = "Only the workspace's owner may do this: connect with the workspace's agent key";
 
 /** What a caller of another workspace is told on a server when it calls a tool of the copy's updates. */
 const FIRSTS_ONLY =
@@ -113,7 +113,7 @@ export interface Need {
  */
 interface Allowed {
   readonly hints: Pick<Hints, 'readOnlyHint'>;
-  /** Only for the copy's owner: whoever holds the copy's own agent key. */
+  /** Only for the workspace's owner: whoever holds its agent key. */
   readonly isOwnersOnly?: boolean;
   /** Only from where the whole copy is reached: it acts on all of it, as the page's updates do. */
   readonly isCopyWide?: boolean;

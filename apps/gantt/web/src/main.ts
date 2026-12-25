@@ -15,7 +15,9 @@ import { ChangesFollower } from './application/changes.ts';
 import { rereading, type PageState } from './application/rereading.ts';
 import { httpChanges } from './infrastructure/httpChanges.ts';
 import { watchedIn } from './presentation/watching.ts';
-import { openClients } from './presentation/connections.ts';
+import { openConnectionsPart } from './presentation/connections.ts';
+import { ownedWorkspace } from './application/agentKey.ts';
+import { httpAgentKey } from './infrastructure/httpAgentKey.ts';
 import { open, refresh } from './application/loadPlan.ts';
 import { savingProps } from './presentation/savingProps.ts';
 import { keepSettings, SettingsKeeper, startPage } from './application/settings.ts';
@@ -69,15 +71,12 @@ import { listenUncaught } from './presentation/uncaught.ts';
 const fetchHere = (input: string, init: RequestInit): Promise<Response> => window.fetch(input, init);
 const reporter = serverReporter(fetchHere, consoleLine);
 listenUncaught(window, reporter);
-const source = httpPlanSource(fetchHere);
-const settings = httpSettings(fetchHere);
+const [source, settings] = [httpPlanSource(fetchHere), httpSettings(fetchHere)];
 const keeper = new SettingsKeeper(settings);
 const setups = new WorkspaceSetupKeeper(httpWorkspaceView(fetchHere), { settings: keeper, reporter });
-const letIn = lettingIn(window, httpTeamCalendar(fetchHere));
-const kept = httpKept(fetchHere);
+const [letIn, kept] = [lettingIn(window, httpTeamCalendar(fetchHere)), httpKept(fetchHere)];
 const problems = new ProblemsKeeper(httpProblems(fetchHere));
-const notes = new OwnNotes(kept.notes);
-const members = httpMembers(fetchHere);
+const [notes, members] = [new OwnNotes(kept.notes), httpMembers(fetchHere)];
 const connections = new ConnectionsKeeper(httpConnections(fetchHere), window.location.origin);
 /** How often an open page asks about versions: every five minutes, as long as the server keeps the release list. */
 const VERSION_CHECK_MS = 300_000;
@@ -104,8 +103,7 @@ const versions = new VersionWatch({
   reporter,
 });
 const { session: sessions, enter } = httpEntry(fetchHere, reporter);
-const matches = httpMatch(fetchHere);
-const invitations = { server: httpInvitations(fetchHere), reporter };
+const [matches, invitations] = [httpMatch(fetchHere), { server: httpInvitations(fetchHere), reporter }];
 
 /** Keep a match (null: nobody), then reload; a refusal goes back to TrackerMatch, which shows it. */
 const keepMatch = (person: string | null): Promise<void> => matches.keep(person).then(reloadHere);
@@ -174,7 +172,9 @@ function follow({ readOver, ...opened }: OpenedParts, started: PageState): void 
 
 /** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */
 function openPlan(session: PageSession, entered: Entered): void {
-  const clients = openClients(connections, reporter, switcherWiring.redraw);
+  const workspace = ownedWorkspace(session, entered.workspaces.rows());
+  const key = { source: httpAgentKey(fetchHere), workspace, reporter, redraw: switcherWiring.redraw };
+  const clients = openConnectionsPart(connections, key);
   const today = new Date().toISOString().slice(0, 10);
   const people = openTeam(new MembersKeeper(members, session.person), reporter, readsMembers(session));
   const owner = session.person?.role === 'owner' ? ownerActsIn(window, entered.workspaces, deleting) : null;
@@ -233,8 +233,8 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
   const session = await readSession(sessions, reporter);
   arrive(window, session, {
     nowhere: mountNoWorkspace,
-    sayWho: (session) => {
-      mountSignInHere(window, session, { enter });
+    sayWho: (who) => {
+      mountSignInHere(window, who, { enter });
     },
     signIn: mountSignIn,
     invite: (invited) => void mountInvitation(window, invited, { ...invitations, ...workspaces }),

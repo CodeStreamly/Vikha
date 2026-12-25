@@ -25,6 +25,9 @@ import { ACME_KEY, type AcmeBrowser } from './acmeCopy.ts';
 import { ANSWERS, PAIR } from './agentGrants.ts';
 import type { Planted } from './quillbrook.ts';
 
+/** The path of a workspace's agent key. */
+const KEY = '/api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key';
+
 /** The route of a payment's receipts. */
 const PAYMENT = 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}';
 
@@ -269,6 +272,23 @@ export async function callEveryTool(browser: AcmeBrowser): Promise<string[]> {
   return LISTED.parse(messageOf(listed))
     .result.tools.map((tool) => tool.name)
     .sort();
+}
+
+/** How a key stands, as far as the next act on it needs: its mark, as the act's query names it. */
+const SEEN = z.object({ mark: z.string() }).transform(({ mark }) => `?seen=${encodeURIComponent(mark)}`);
+
+/**
+ * Every act on Acme's agent key, kept so far, and the same on Quillbrook's; after them Acme keeps none.
+ */
+export async function manageAgentKey(browser: AcmeBrowser, acme: string, quillbrook: string): Promise<void> {
+  const ask = async (method: string, seen = ''): Promise<string> => {
+    const asked = (id: string): Request => toCopy(`/api/workspaces/${id}/agent-key${seen}`, { method });
+    await browser.send(`${method} ${KEY}`, asked(quillbrook), `${method} Quillbrook's key`);
+    return browser.send(`${method} ${KEY}`, asked(acme));
+  };
+  const kept = SEEN.parse(JSON.parse(await ask('GET')));
+  await ask('POST');
+  await ask('DELETE', SEEN.parse(JSON.parse(await ask('PUT', kept))));
 }
 
 /** Sign out, then delete Acme's workspace by its name, as its owner does on its page. */

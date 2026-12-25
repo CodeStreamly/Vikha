@@ -178,15 +178,16 @@ rights and «Disconnect».
    subscribe to the plan's events (`milestone.moved`, `milestone.late`, `payment.received`, `payment.due`,
    `procurement.added`, `person.over_capacity`) by poll or push instead of reading the plan again.
 
-**The copy's key** (a client that cannot sign in with OAuth, only send a header). The key stands for the copy's
-owner: its agent works with the owner's access, whoever signs in, where a client allowed on the consent page works
-with the access of the person who allowed it. The key is a secret: the person
-runs both commands below in their own terminal; the agent tells them the commands and never sees, prints or types the
-key.
+**A workspace's key** (a client that cannot sign in with OAuth, only send a header). The key stands for the workspace's
+owner: its agent works in that workspace with the owner's access, whoever signs in, where a client allowed on the
+consent page works with the access of the person who allowed it. The key is a secret: the person issues it and runs the
+command below in their own terminal; the agent tells them how and never sees, prints or types the key.
 
-1. **The key** (the person, in the copy's folder): `docker compose exec gantt node src/main.ts agent-key`.
-   Expected: a line `Agent key: <43 letters, digits, - and _>`. It is shown once; running the command again makes a
-   new key and the old one stops working.
+1. **The key** (the workspace's owner, in the browser): Settings → AI and agents → Agent key, «Issue a key». Expected:
+   the key, 43 letters, digits, `-` and `_`, shown once. «Replace the key» makes a new one and «Remove the key» leaves
+   none; the old one stops working at once. With no page at hand, in the copy's folder:
+   `docker compose exec gantt node src/main.ts agent-key` makes a new key for the copy's first workspace, and
+   `agent-key acme` for the one at `acme.<VIKHA_DOMAIN>`: only the first part of its address is typed.
 
 2. **Connect Claude Code** (the person, anywhere):
 

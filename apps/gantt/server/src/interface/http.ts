@@ -16,6 +16,7 @@ import { planSources, refreshPlan, wholePlan } from '../application/planReading.
 import { NotConnectedError } from '../application/ports.ts';
 import { answering, failed, json, pathOf, sent, type Ctx, type Bound } from './answering.ts';
 import { firstLine } from './bodies.ts';
+import { agentKeyRoutes } from './agentKeys.ts';
 import { changeRoutes } from './changes.ts';
 import { connectionRoutes } from './connections.ts';
 import { consentRoutes } from './consent.ts';
@@ -102,6 +103,7 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   requestWorkspaceRoutes(app, served);
   makingGuard(app, served);
   switcherRoutes(app, services, served);
+  agentKeyRoutes(app, served);
   const reads = [rightsRoutes, memberRoutes, invitationRoutes, matchRoutes, planRoutes, changeRoutes, exportRoutes];
   const own = [decisionRoutes, timeOffRoutes, cardRoutes, profileRoutes];
   const routes = [...reads, moneyRoutes, ...own, updateRoutes, connectionRoutes, signInSetupRoutes, signInTrialRoutes];

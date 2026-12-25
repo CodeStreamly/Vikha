@@ -12,7 +12,8 @@ import { keyDigest } from '../src/interface/agentKey.ts';
 import { OWNERS } from '../src/interface/agentReach.ts';
 import { makeApp } from '../src/interface/http.ts';
 import type { Services } from '../src/interface/services.ts';
-import { folder, KeptReports, MemoryAgentKeys, services } from './serving.ts';
+import { MemoryAgentKeys } from './agentKeys.ts';
+import { folder, KeptReports, services } from './serving.ts';
 import type { MemoryPayments } from './support.ts';
 
 /** The key the copy keeps in these tests. */
@@ -102,14 +103,14 @@ export function authorized(
   });
 }
 
-/** The result of a call made with the copy's key, from its JSON or its one event. */
+/** The result of a call made with the workspace's key, from its JSON or its one event. */
 export async function result(url: Fetch, method: string, params: object = {}): Promise<Record<string, unknown>> {
   const [, body] = await call(url, KEY, method, params);
   const sent = body.startsWith('{') ? body : (/^data: (.+)$/mu.exec(body)?.[1] ?? '');
   return RESULT.parse(JSON.parse(sent)).result;
 }
 
-/** A tool's text answer, called with the copy's key. */
+/** A tool's text answer, called with the workspace's key. */
 export async function tool(url: Fetch, name: string, args: object = {}): Promise<string> {
   const called = CALLED.parse(await result(url, 'tools/call', { name, arguments: args }));
   return called.content.map((part) => part.text).join('');

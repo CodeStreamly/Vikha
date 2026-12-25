@@ -5,9 +5,9 @@
  *
  * @remarks
  * `updater` serves the copy's updater (deploy/compose.yaml) instead of the chart.
- * `import-payments` fills the empty database from the PM's payments file; `agent-key` issues the key an agent
- * connects to `/mcp` with; `upgrade-plan <from> <to>` answers `deploy/upgrade.sh` the steps a copy takes
- * (`interface/upgradePlan.ts`); `authorize-calendar` asks the PM's
+ * `import-payments` fills the empty database from the PM's payments file; `agent-key [address]` issues the key an agent
+ * connects to `/mcp` with (`interface/agentKeyCommand.ts`); `upgrade-plan <from> <to>` answers `deploy/upgrade.sh` the
+ * steps a copy takes (`interface/upgradePlan.ts`); `authorize-calendar` asks the PM's
  * consent to read the team's calendars and saves it (compose service `calendar-auth`, which publishes the port).
  */
 import type { ErrorReporter, PaymentsFile } from './application/ports.ts';
@@ -15,14 +15,13 @@ import { authorize, localServerFlow, STANDARD_OUTPUT, type Flow } from './infras
 import { fetchSend } from './infrastructure/http.ts';
 import { closeWithin, servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
 import { reporterFrom } from './infrastructure/telemetry/reporters.ts';
-import { issueAgentKey } from './interface/agentKey.ts';
+import { agentKeyCommand } from './interface/agentKeyCommand.ts';
 import { logLine } from './interface/log.ts';
 import type { Services } from './interface/services.ts';
 import { upgradePlanCommand } from './interface/upgradePlan.ts';
 import type { Server } from 'node:http';
 import { UpdateRunner } from './application/updating.ts';
 import type { Build } from './domain/channels.ts';
-import { RefusedError } from './domain/recording.ts';
 import { CachedBuilds } from './infrastructure/imageBuilds.ts';
 import { CachedReleases, RegistryReleases } from './infrastructure/registry.ts';
 import { EnvFileVersion, ScriptUpgrade, type Script } from './infrastructure/upgradeScript.ts';
@@ -107,21 +106,11 @@ export async function importPayments(env: Env, say: Say): Promise<number> {
   }
 }
 
-/**
- * `agent-key`: a new key for agents, said once, the last key stopping; in a copy with no workspace, why there is none.
- *
- * @knownIssue scope - it issues the key of the copy's first workspace only, and no page issues one (#417)
- */
-async function agentKey(env: Env, say: Say): Promise<number> {
-  const { services, db } = await wire(env, reporterFrom(env));
+/** `agent-key [address]`: a new key for a workspace's agents (`interface/agentKeyCommand.ts`). */
+async function agentKey(args: readonly string[], { env, say }: World): Promise<number> {
+  const { served, db } = await wire(env, reporterFrom(env));
   try {
-    say(`Agent key: ${await issueAgentKey(services.agentKeys)}`);
-    say('Shown once: connect an agent to /mcp with the header Authorization: Bearer <key>.');
-    return 0;
-  } catch (error: unknown) {
-    if (!(error instanceof RefusedError)) throw error;
-    say(error.message);
-    return 1;
+    return await agentKeyCommand(args, served, say);
   } finally {
     await db.destroy();
   }
@@ -228,7 +217,7 @@ export async function main(argv: readonly string[], world: World): Promise<numbe
   const command = argv.join(' ');
   if (argv[0] === 'upgrade-plan') return upgradePlan(argv.slice(1), world);
   if (command === 'import-payments') return importPayments(world.env, world.say);
-  if (command === 'agent-key') return agentKey(world.env, world.say);
+  if (argv[0] === 'agent-key') return agentKey(argv.slice(1), world);
   if (command === 'authorize-calendar') return authorizeCalendar(world.env, world.say, world.flow ?? CONSENT);
   if (command === 'updater') return serveUntilStopped(world, updaterUntilClosed);
   return serveUntilStopped(world);

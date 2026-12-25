@@ -13,7 +13,7 @@ import { KEY } from '../agent.ts';
 import { authorizeQuery } from '../authorizing.ts';
 import { CALLBACK } from '../factories.ts';
 import { ACME, enterAt, HOME, hostBrowser, HostBrowser, QUILLBROOK, said } from '../hostBrowser.ts';
-import { MemoryAgentKeys } from '../serving.ts';
+import { MemoryAgentKeys } from '../agentKeys.ts';
 import { switcherApp } from '../switcherApp.ts';
 
 /** The hosts of a copy that gives its workspaces addresses. */
@@ -34,8 +34,7 @@ async function listedAt(
 }
 
 test('AC4, AC6: a workspace’s key works at its address and the copy’s own, and is refused at another workspace’s', async () => {
-  const agentKeys = new MemoryAgentKeys();
-  await agentKeys.keep(keyDigest(KEY));
+  const agentKeys = new MemoryAgentKeys(keyDigest(KEY));
   const { app } = await switcherApp({ agentKeys }, { hosts: HOSTS });
   const answers: (readonly [number, boolean])[] = [];
   for (const origin of [HOME, ACME, QUILLBROOK]) answers.push(await listedAt(app, origin));

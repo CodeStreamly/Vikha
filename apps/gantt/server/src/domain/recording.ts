@@ -49,6 +49,9 @@ export class RefusedError extends Error {
   override readonly name = 'RefusedError';
 }
 
+/** Why a write is refused in a copy that holds no workspace. */
+export const NO_WORKSPACE = 'This copy holds no workspace yet: sign in to make one, then do this again';
+
 /** A change refused for one field of its form, which the page marks. */
 export class FieldRefusedError extends RefusedError {
   /** The field's name as the page sent it. */

@@ -17,6 +17,8 @@ import { isWorkspaceId, overTables, scopeFor } from './queries.ts';
 import type { Database } from './schema.ts';
 import { SealedStore } from './sealedStore.ts';
 import { addressTurn, isAddressFree, madeAddress, moveAddress, takeFormer } from './workspaceAddresses.ts';
+import { keepLine } from './workspaceLog.ts';
+import { holdToDelete } from './workspaceRow.ts';
 
 /**
  * Every table of a workspace's data but the workspaces themselves; the copy's own tables (the migrations, the NBU's
@@ -126,13 +128,16 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
 
   /**
    * Delete the workspace and all its rows, and nothing else: in one statement, so the keys pointing at the workspace are
-   * checked once they are gone.
+   * checked once they are gone, and once whoever holds the workspace's row is done.
    */
   async wipe(id: string): Promise<void> {
     const wipeRows = (table: keyof Database): RawBuilder<unknown> =>
       sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${id}::uuid`;
     const wiped = overTables(WORKSPACE_TABLES, wipeRows, sql`DELETE FROM workspaces WHERE id = ${id}::uuid`);
-    await this.#changing(id, (trx) => wiped.execute(trx));
+    await this.#changing(id, async (trx) => {
+      await holdToDelete({ db: trx, scope: scopeFor(id) });
+      await wiped.execute(trx);
+    });
   }
 
   /** Keep this team in the workspace, in place of the one it holds. */
@@ -159,12 +164,9 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
         .set({ name, settings: settingsText(settings), secrets: this.#sealed(secrets), updated_at: sql`now()` })
         .where('id', '=', id)
         .executeTakeFirstOrThrow();
-      const { by, comment, summary, gone } = entry;
-      if (gone !== undefined) await deleteExample({ db: trx, scope: scopeFor(id) }, gone);
-      await trx
-        .insertInto('workspace_log')
-        .values({ workspace_id: id, by_person: by, action: 'workspace.edit', summary, comment })
-        .execute();
+      const at = { db: trx, scope: scopeFor(id) };
+      if (entry.gone !== undefined) await deleteExample(at, entry.gone);
+      await keepLine(at, entry);
     });
   }
 

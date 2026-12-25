@@ -5,9 +5,11 @@
  */
 import type { AgentAccess } from '../application/access.ts';
 import type { CredentialKind } from '../application/accessPorts.ts';
+import type { AgentKeyService } from '../application/agentKey.ts';
+import type { AgentKeys } from '../application/agentKeyPorts.ts';
 import type { ChangesService } from '../application/changes.ts';
 import type { ServedParts } from '../application/copyParts.ts';
-import type { AgentKeys, ErrorReporter, Moment, SettingsStore } from '../application/ports.ts';
+import type { ErrorReporter, Moment, SettingsStore } from '../application/ports.ts';
 import type { RateService } from '../application/rates.ts';
 import type { PlanEventsService } from '../application/planEvents.ts';
 import type { PlanService } from '../application/refresh.ts';
@@ -48,6 +50,8 @@ export interface Services extends ServedParts {
   readonly reporter: ErrorReporter;
   /** The workspace's agent key, which `/mcp` asks for. */
   readonly agentKeys: AgentKeys;
+  /** The agent key in its owner's hands: issued, replaced, removed. */
+  readonly agentKey: AgentKeyService;
   /** Outside AI clients: registration, the request a person allows or cancels. */
   readonly access: AgentAccess;
   /** Outside AI clients' tokens: issued, refreshed, checked. */
@@ -95,6 +99,8 @@ export interface ServedWorkspaces {
   forPerson(email: string, asked: string | null): Promise<Services>;
   /** The workspace at this address, one label of a host name; null when no workspace has it. */
   at(address: string): Promise<Addressed | null>;
+  /** The services of the workspace with this id, whoever asks; null when there is none by it. */
+  of(id: string): Promise<Services | null>;
   /**
    * The services of the workspace an agent's credential is of, by the SHA-256 it is kept as; null when none keeps it.
    *

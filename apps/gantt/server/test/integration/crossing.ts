@@ -14,6 +14,7 @@ import {
   callEveryTool,
   connectEverything,
   leaveForGood,
+  manageAgentKey,
   manageConnections,
   inviteEverything,
   readEverything,
@@ -76,6 +77,7 @@ async function crossing(db: Kysely<Database>, copy: WiredCopy): Promise<Crossing
   await connectEverything(browser, quillbrook);
   await manageConnections(browser, quillbrook);
   const tools = await callEveryTool(browser);
+  await manageAgentKey(browser, acme, quillbrook.id);
   const held = await acmeHeld(db, acme);
   await leaveForGood(browser);
   return {
