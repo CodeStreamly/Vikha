@@ -13,7 +13,8 @@ paths:
 - **It is told who it is, and nothing of any workspace.** It gets past `GET /api/session` at the copy's own address
   (403 `no-workspace`), the invitations sent to the address it proves and the accept of one, and signing out
   (`interface/openInvitations.ts`, `interface/signIn.ts`), and, on a copy on its own machine alone, the two routes that
-  make a workspace. Every other route asks `who`, to which it is nobody: 401, at a workspace's own address too.
+  make a workspace. To every other route it is nobody: 401, at a workspace's own address
+  too. A session renewed to learn that is kept, whatever the answer (`interface/passedOn.ts`).
 - **A route opened to it is one more line of `test/interface/noWorkspace.test.ts`**, which walks every route the app
   registers; a route that is not there stays closed.
 - Its sign-in ends on the start of the copy's own address (`security/sign-in-ends.md`); how it joins:
