@@ -5,6 +5,7 @@
  * photo by its address, whose choice counts, and nobody's photo for who reads the people as text.
  */
 import assert from 'node:assert/strict';
+import type { GanttPerson } from '@vikha/domain';
 import { test } from 'vitest';
 import { profilesOnChart, shownAddress, withoutPicture, withProfiles, type Profile } from '../../src/domain/profile.ts';
 import type { Team } from '../../src/domain/team.ts';
@@ -22,8 +23,14 @@ function danaAs(over: Partial<Profile>): unknown {
   return withProfiles([DANA], new Map([['dev-1', makeProfile(over)]]))[0];
 }
 
-test('AC4: the chosen name stands in place of the tracker’s, with its own first letters', () => {
-  assert.deepEqual(danaAs({ name: 'Dana Rivers' }), { ...DANA, name: 'Dana Rivers', short: 'DR' });
+test('AC4, #265 AC6: the name they chose stands in place of the tracker’s, with its own first letters, said to be theirs', () => {
+  const chosen = { ...DANA, name: 'Dana Rivers', short: 'DR', named: 'person' };
+  assert.deepEqual(danaAs({ name: 'Dana Rivers' }), chosen);
+});
+
+test('#265 AC6: the tracker’s name is not said to be theirs, one who chose only a photo too', () => {
+  const seen = [danaAs({}), danaAs({ picture: { version: 'v1' } })];
+  assert.deepEqual(seen, [DANA, { ...DANA, picture: '/api/people/dev-1/picture?v=v1' }]);
 });
 
 test('AC4: a photo is shown by its address with its version, one taken away as none, one never chosen not at all', () => {
@@ -88,7 +95,11 @@ test('the choice of the address the team gives counts over one who only said the
   assert.deepEqual(names, ['Dana R', 'Dana R']);
 });
 
-test('who reads the people as text gets nobody’s photo', () => {
-  const people = [{ ...DANA, picture: '/x' }, { ...DANA, picture: null }, DANA];
+test('who reads the people as text gets nobody’s photo, and not who chose a name', () => {
+  const people: GanttPerson[] = [
+    { ...DANA, picture: '/x' },
+    { ...DANA, picture: null },
+    { ...DANA, named: 'person' },
+  ];
   assert.deepEqual(people.map(withoutPicture), [DANA, DANA, DANA]);
 });

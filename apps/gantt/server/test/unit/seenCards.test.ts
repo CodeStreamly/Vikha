@@ -135,6 +135,30 @@ test('#424 AC2, #425: the weeks and the countries of somebody go to whoever sees
   assert.deepEqual(days, [set, set, set, set, set, unset, unset]);
 });
 
+test('#265 AC6: that a name is the person’s own choice goes to them alone, whatever the others may see', () => {
+  const people = makePeopleAway(['dev-1', 'pm-1']).people.map((one) => ({ ...one, named: 'person' as const }));
+  const seen = ['dev-1', 'pm-1', null].map((person) =>
+    planSeen(makeEmptyPlan({ people }), { ...makeViewer(ROLE_TEMPLATES.owner), person }).people.map((one) => [
+      one.id,
+      'named' in one,
+    ]),
+  );
+  assert.deepEqual(seen, [
+    [
+      ['dev-1', true],
+      ['pm-1', false],
+    ],
+    [
+      ['dev-1', false],
+      ['pm-1', true],
+    ],
+    [
+      ['dev-1', false],
+      ['pm-1', false],
+    ],
+  ]);
+});
+
 test('#426 AC6: the days of leave go to the person and to one who edits time off, with the days they are counted from', () => {
   const { areas } = ROLE_TEMPLATES.client;
   const kept = (dana: GanttPerson | undefined): unknown => [dana?.leave, dana?.weeks, dana?.countries];

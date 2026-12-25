@@ -29,7 +29,7 @@ test('AC4: a name and a photo kept are on the next plan, whatever case the addre
   const before = await dana();
   await profiles.keep(makeEmail().toUpperCase(), { name: 'Dana Rivers' });
   await profiles.keep(makeEmail(), { picture: makePicture('a') });
-  const shown = { name: 'Dana Rivers', short: 'DR', picture: '/api/people/dev-1/picture?v=a' };
+  const shown = { name: 'Dana Rivers', short: 'DR', named: 'person', picture: '/api/people/dev-1/picture?v=a' };
   assert.deepEqual([before?.name, await dana()], ['Dana Developer', { ...before, ...shown }]);
 });
 

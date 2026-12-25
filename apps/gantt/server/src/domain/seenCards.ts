@@ -9,7 +9,8 @@
  * and when. The line itself stays, since a card's version is the length of its history. The weeks somebody works and the
  * countries whose public holidays are theirs go to whoever sees people, to one who sees the load or edits time off, which
  * are counted from them, and to the person. How many days of leave they have a year goes only to them and to one who
- * edits time off.
+ * edits time off. That a name is the person's own choice goes to them alone: it tells their page whether to show it or
+ * their account's.
  *
  * @security every plan and list of people sent - what a person agreed to leaves only to them and to those who see money,
  *   and their days of leave only to them and to those who decide on time off
@@ -63,9 +64,17 @@ function withoutLeave(person: GanttPerson): GanttPerson {
   return known;
 }
 
+/** The person without whether they chose their name. */
+function withoutNamer(person: GanttPerson): GanttPerson {
+  const known = { ...person };
+  delete known.named;
+  return known;
+}
+
 /** The person with their card, their weeks, countries and days of leave as far as the one who looks may see them. */
 export function withCardSeen({ card, ...rest }: GanttPerson, looking: Looking): GanttPerson {
-  const known = isTimeOffWhole(looking, rest.id) ? rest : withoutLeave(rest);
+  const told = looking.person === rest.id ? rest : withoutNamer(rest);
+  const known = isTimeOffWhole(looking, told.id) ? told : withoutLeave(told);
   const person = areDaysSeen(looking, known.id) ? known : withoutDays(known);
   if (card === undefined || !isCardSeen(looking, person.id)) return person;
   return { ...person, card: isAgreementSeen(looking, person.id) ? card : openCard(card) };

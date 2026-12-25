@@ -79,11 +79,14 @@ function pictureAddress(person: string, version: string): string {
   return `/api/people/${encodeURIComponent(person)}/picture?v=${version}`;
 }
 
-/** The person as they chose to be known: the photo is their account's until they chose, null once they took it away. */
+/**
+ * The person as they chose to be known: a name of their choice says it is theirs; the photo is their account's until
+ * they chose, null once they took it away.
+ */
 function known(person: GanttPerson, { name, picture, account }: Profile): GanttPerson {
-  const named = name === null ? person : { ...person, name, short: initialsOf(name) };
-  if (picture === 'account') return account === null ? named : { ...named, picture: account };
-  return { ...named, picture: picture === 'none' ? null : pictureAddress(person.id, picture.version) };
+  const shown: GanttPerson = name === null ? person : { ...person, name, short: initialsOf(name), named: 'person' };
+  if (picture === 'account') return account === null ? shown : { ...shown, picture: account };
+  return { ...shown, picture: picture === 'none' ? null : pictureAddress(person.id, picture.version) };
 }
 
 /** The people of the chart, each as they chose to be known. */

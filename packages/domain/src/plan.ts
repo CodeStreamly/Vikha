@@ -75,6 +75,8 @@ export interface GanttPerson extends PersonSet {
   norm: number;
   /** The address of the photo they chose for this workspace; null once they took it away, absent until they chose. */
   picture?: string | null;
+  /** Set on the row sent to the person themselves once they chose their name in this workspace; absent otherwise. */
+  named?: 'person';
   /** Their card; absent until something is said of them, and for one who may not see it. */
   card?: PersonCard;
   /** Set on one only a history names, nothing of theirs sent or to be changed; absent for whoever's records are sent. */
