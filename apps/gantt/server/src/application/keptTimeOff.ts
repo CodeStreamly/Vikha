@@ -5,12 +5,12 @@
  * waits (`domain/keepingTimeOff.ts`).
  *
  * @remarks
- * It is judged on the plan as the one asking sees it: time off of a person that plan does not name, or not shown to
- * them, is not found.
+ * It is judged on the plan as the one asking sees it: time off of a person whose records they are not sent, or
+ * not shown to them, is not found.
  */
 import type { AccessRole, KeptTimeOff, TimeOffChange } from '@vikha/domain';
 import { movedTimeOff, type MovedTimeOff, type TimeOffSent } from '../domain/keepingTimeOff.ts';
-import { planSeen } from '../domain/seen.ts';
+import { peopleReached, planSeen } from '../domain/seen.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
 import { workspaceSources, type WorkspaceGiven } from './copyParts.ts';
 import { NotFoundError } from './money.ts';
@@ -63,14 +63,14 @@ async function changed(
   { asker, role, change }: TimeOffBy,
 ): Promise<KeptTimeOff> {
   const { plan } = await sources.plans.last();
-  const shown = planSeen(plan, await viewerOf(sources.copy, asker));
+  const viewer = await viewerOf(sources.copy, asker);
   const people = new Set(plan.people.map((person) => person.id));
   const making = { change, access: asker.access, role, people, at: sources.clock.minute() };
   const moved = (held: KeptTimeOff | null): MovedTimeOff => movedTimeOff(held, off, making);
   if (id === null) {
-    if (!shown.people.some((person) => person.id === off.person)) throw new NotFoundError(off.person);
+    if (!peopleReached(plan, viewer).some((person) => person.id === off.person)) throw new NotFoundError(off.person);
     return sources.timeOff.add(moved(null));
   }
-  if (!shown.timeOff.some((away) => away.id === id)) throw new NotFoundError(id);
+  if (!planSeen(plan, viewer).timeOff.some((away) => away.id === id)) throw new NotFoundError(id);
   return sources.timeOff.move({ id, seen }, moved);
 }

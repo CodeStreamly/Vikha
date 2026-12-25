@@ -16,8 +16,8 @@ import { makeEmail } from '../factories.ts';
 import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 
-/** What the workspace keeps: the order of two projects, and Omar's hours. */
-const KEPT = { blockedLimit: 3, priorities: { website: 100, app: 90 }, people: { omar: { hours: 80 } } };
+/** What the workspace keeps: the order of two projects, and the hours of Pat (`pm-1`), of the workspace's own people. */
+const KEPT = { blockedLimit: 3, priorities: { website: 100, app: 90 }, people: { 'pm-1': { hours: 80 } } };
 
 /** What is kept after a save that sets the website's place in the order and nothing else. */
 const MOVED = { settings: { ...KEPT, priorities: { website: 80, app: 90 } }, version: 2 };

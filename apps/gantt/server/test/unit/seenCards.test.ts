@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import {
+  authorsIn,
   ROLE_TEMPLATES,
   type Access,
   type AccessLevel,
@@ -19,7 +20,7 @@ import {
 import { test } from 'vitest';
 import { withCard } from '../../src/domain/keepingCards.ts';
 import { planSeen } from '../../src/domain/seen.ts';
-import { cardAuthorsOf, isAgreementSeen } from '../../src/domain/seenCards.ts';
+import { isAgreementSeen, withCardSeen } from '../../src/domain/seenCards.ts';
 import { makeCardChange, makeCardSent, makeCardStep, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
 import { makeEmptyPlan, makePeopleAway, makeViewer } from '../planning.ts';
 
@@ -102,8 +103,10 @@ test('AC1: one limited to a project is told the names of who changed the card th
 });
 
 test('who changed a card is named only where that card is seen; a person with no card names nobody', () => {
-  const { people } = makeCardedPlan();
-  const authors = (access: Access, person: string | null): string[] => cardAuthorsOf(people, { access, person });
+  const plan = makeCardedPlan();
+  const authors = (access: Access, person: string | null): (string | null)[] => [
+    ...authorsIn({ ...plan, people: plan.people.map((one) => withCardSeen(one, { access, person })) }),
+  ];
   assert.deepEqual(
     [
       authors(makeLooking('view', 'none'), null),

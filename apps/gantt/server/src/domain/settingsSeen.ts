@@ -5,9 +5,9 @@
  *
  * @remarks
  * The shared settings name projects (their order, the ones switched off, their deadlines' mode) and people (their
- * order, the ones switched off, their hours a month). One limited to some projects gets the entries of the projects
- * they see and of the people the plan shows them; a person's hours are the load area's, and their own. Every other
- * setting is everyone's. An automation for a project is seen with that project, one for every project by all. What is
+ * order, the ones switched off, their hours a month). One gets the entries of the projects they see and of the people
+ * whose records they are sent, whatever projects they see; a person's hours are the load area's, and their own. Every
+ * other setting is everyone's. An automation for a project is seen with that project, one for every project by all. What is
  * everyone's or for every project is read by all and changed only by a person who sees every project.
  *
  * @security everyone in the workspace - what is left out is never lost or set by a save: it stays as it was kept
@@ -15,7 +15,7 @@
 import {
   canonical,
   type Access,
-  type GanttPlan,
+  type GanttPerson,
   type Settings,
   type SettingValue,
   type WorkspaceAutomation,
@@ -39,10 +39,10 @@ const OWNED: ReadonlyMap<string, Owned> = new Map([
 /** Whether the entry of this id is seen. */
 type Sight = (owned: Owned, id: string) => boolean;
 
-/** What this person sees of the settings, on the plan already narrowed to them. */
-export function sightOf({ access, person }: Viewer, plan: Pick<GanttPlan, 'people'>): Sight {
-  const people = new Set(plan.people.map(({ id }) => id));
-  const isPersonSeen = (id: string): boolean => access.projects === 'all' || people.has(id) || id === person;
+/** What this person sees of the settings, these being the people whose records they are sent. */
+export function sightOf({ access, person }: Viewer, reached: readonly Pick<GanttPerson, 'id'>[]): Sight {
+  const people = new Set(reached.map(({ id }) => id));
+  const isPersonSeen = (id: string): boolean => people.has(id) || id === person;
   return (owned, id) => {
     if (owned === 'project') return isProjectReached(access.projects, id);
     return isPersonSeen(id) && (owned === 'person' || access.areas.load !== 'none' || id === person);

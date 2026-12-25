@@ -8,9 +8,10 @@
  * and procurements (and the procurements of no project), and no receivable the chart could not place; the hours of an
  * item not seen go with it. What stays names only what the person sees: a parent, epic or invoice task not seen is
  * null, a blocked task, a blocker or a fee's payment not seen is left out of its list, a payment's history names no
- * project not seen, and of the people only those the seen records name, and the person themselves, are there, with their days away.
+ * project not seen, and of the people only those the seen records are of, and the person themselves, are there, with their days away;
+ * whoever only a history sent names, by name alone (`seenPeople.ts`).
  * Without the money area no payment, procurement, rate or receivable leaves, and no invoice task: its hours, its key on
- * another task and whoever the tasks name on invoice ones alone go with it, the workspace's own people stay. Whose days
+ * another task and whoever is named on invoice ones and holds nothing else sent go with it, the workspace's own people stay. Whose days
  * away leave, and how much of them: `seenTimeOff.ts`; whose card: `seenCards.ts`; how much of the public holidays: `seenHolidays.ts`; nobody's hours without the load area (`seenHours.ts`). The notes about payments name them, so they go only with the money of every
  * project, and a note about time off only with the time off area. Who renamed a project and why goes only with the
  * settings area, and to one who may rename it. The history starts with the tasks seen (today when
@@ -25,22 +26,25 @@
  */
 import {
   mayNameProjects,
-  peopleNamed,
+  peopleHolding,
   type Access,
   type GanttCost,
   type GanttPayment,
+  type GanttPerson,
   type GanttPlan,
   type LogEntry,
   type PaymentLogEntry,
 } from '@vikha/domain';
 import { PAYMENTS_NOTE } from './placing.ts';
 import { historyStartOf, paymentsChanged } from './planDates.ts';
-import { cardAuthorsOf, withCardSeen } from './seenCards.ts';
+import { withCardSeen } from './seenCards.ts';
 import { withDecisionsSeen } from './seenDecisions.ts';
 import { withRuledParts } from './seenFields.ts';
 import { withHolidaysSeen } from './seenHolidays.ts';
 import { hoursUntold } from './seenHours.ts';
-import { decidersOf, timeOffSeen } from './seenTimeOff.ts';
+import { namedOnInvoiceTasks, withoutMoney } from './seenMoney.ts';
+import { withPeopleReached } from './seenPeople.ts';
+import { keyAmong, withTasks } from './seenTasks.ts';
 import { TIME_OFF_NOTE } from './timeOff.ts';
 
 /** A plan, and what could not be read or placed while building it. */
@@ -54,32 +58,6 @@ export interface Viewer {
   readonly access: Access;
   readonly person: string | null;
   readonly team: ReadonlySet<string>;
-}
-
-/** The plan's tasks as they name one another among these keys alone. */
-function linkedAmong(items: GanttPlan['items'], keys: ReadonlySet<string>): GanttPlan['items'] {
-  return items.map(({ blockedBy, ...item }) => {
-    const blockers = blockedBy?.filter((key) => keys.has(key)) ?? [];
-    return {
-      ...item,
-      parent: keyAmong(keys, item.parent),
-      epic: keyAmong(keys, item.epic),
-      blocks: item.blocks.filter((key) => keys.has(key)),
-      ...(blockers.length === 0 ? {} : { blockedBy: blockers }),
-    };
-  });
-}
-
-/** The task's key when it is among these; null when it is not, or there is none. */
-function keyAmong(keys: ReadonlySet<string>, key: string | null): string | null {
-  return key !== null && keys.has(key) ? key : null;
-}
-
-/** The plan with these of its tasks alone: the hours on them, and only one another's keys on them. */
-function withTasks(plan: GanttPlan, items: GanttPlan['items']): GanttPlan {
-  const keys = new Set(items.map((item) => item.key));
-  const worklogs = plan.worklogs.filter((worklog) => keys.has(worklog.key));
-  return { ...plan, items: linkedAmong(items, keys), worklogs };
 }
 
 /** The plan narrowed to the projects the access gives. */
@@ -152,53 +130,6 @@ export function costAmong(cost: GanttCost, projects: Access['projects'], payment
   return cost.payments === undefined ? named : { ...named, payments: cost.payments.filter((id) => payments.has(id)) };
 }
 
-/** The plan with only these of its people, each with their days away. */
-function withPeople(plan: GanttPlan, isKept: (id: string) => boolean): GanttPlan {
-  return {
-    ...plan,
-    people: plan.people.filter(({ id }) => isKept(id)),
-    timeOff: plan.timeOff.filter((away) => isKept(away.person)),
-  };
-}
-
-/** The plan with only the people its records name, the viewer, whoever decided on their time off or changed a card seen. */
-function withPeopleNamed(plan: GanttPlan, viewer: Viewer): GanttPlan {
-  const { person } = viewer;
-  const named = new Set([...peopleNamed(plan), person, ...decidersOf(plan.timeOff, person)]);
-  const authors = new Set(
-    cardAuthorsOf(
-      plan.people.filter(({ id }) => named.has(id)),
-      viewer,
-    ),
-  );
-  return withPeople(plan, (id) => named.has(id) || authors.has(id));
-}
-
-/** The plan without its invoice tasks, each project's team those its other tasks are assigned to. */
-function withoutInvoiceTasks(plan: GanttPlan, { person, team }: Viewer): GanttPlan {
-  const items = plan.items.filter((item) => item.invoice !== true);
-  const isAssigned = (project: string, id: string): boolean =>
-    items.some((item) => item.project === project && item.assignee === id);
-  const projects = plan.projects.map((project) => ({
-    ...project,
-    team: project.team.filter((id) => isAssigned(project.id, id)),
-  }));
-  const left = { ...withTasks(plan, items), projects };
-  const [before, after] = [peopleNamed(plan), peopleNamed(left).add(person)];
-  return withPeople(left, (id) => team.has(id) || after.has(id) || !before.has(id));
-}
-
-/** The plan without its money, the invoice tasks included. */
-function withoutMoney(plan: GanttPlan, viewer: Viewer): GanttPlan {
-  const seen = { ...plan };
-  delete seen.payments;
-  delete seen.costs;
-  delete seen.unplaced;
-  delete seen.finance;
-  delete seen.paymentsAsOf;
-  return withoutInvoiceTasks(seen, viewer);
-}
-
 /** The plan without who changed what its projects are called. */
 function withoutNamings(plan: GanttPlan): GanttPlan {
   const projects = plan.projects.map((project) => {
@@ -209,20 +140,47 @@ function withoutNamings(plan: GanttPlan): GanttPlan {
   return { ...plan, projects };
 }
 
+/** The plan in the projects the viewer sees, with who named them told only to one who may know. */
+function placedFor(plan: GanttPlan, { access }: Viewer): GanttPlan {
+  const isNamingSeen = access.areas.settings !== 'none' || mayNameProjects(access);
+  const told = isNamingSeen ? plan : withoutNamings(plan);
+  return access.projects === 'all' ? told : inProjects(told, access.projects);
+}
+
+/** The plan of these projects with only the records the viewer is sent, everybody still on it. */
+function recordsSeen(placed: GanttPlan, { access, person }: Viewer): GanttPlan {
+  const paid = access.areas.money === 'none' ? withoutMoney(placed) : placed;
+  const logged = access.areas.load === 'none' ? { ...paid, worklogs: hoursUntold(paid.worklogs, person) } : paid;
+  return withDecisionsSeen(logged, access);
+}
+
+/**
+ * Tells whether the viewer is sent the records of the person with an id; their own they always are.
+ *
+ * @remarks
+ * One who sees every project reaches everybody; without the money area, not somebody outside the workspace's own people
+ * whom an invoice task names and no record sent is of. Whoever only a history names is not reached by it.
+ */
+function reacherOf(records: GanttPlan, placed: GanttPlan, { access, person, team }: Viewer): (id: string) => boolean {
+  const holders = peopleHolding(records).add(person);
+  const untold = access.areas.money === 'none' ? namedOnInvoiceTasks(placed) : new Set<string | null>();
+  return (id) => holders.has(id) || (access.projects === 'all' && (team.has(id) || !untold.has(id)));
+}
+
+/** The plan's people whose records the viewer is sent: those they may read and change, as they may see them. */
+export function peopleReached(plan: GanttPlan, viewer: Viewer): GanttPerson[] {
+  const placed = placedFor(plan, viewer);
+  const isReached = reacherOf(recordsSeen(placed, viewer), placed, viewer);
+  return plan.people.filter(({ id }) => isReached(id)).map((one) => withCardSeen(one, viewer));
+}
+
 /** The plan as the viewer may see it. */
 export function planSeen(plan: GanttPlan, viewer: Viewer): GanttPlan {
-  const { projects, areas } = viewer.access;
-  const isNamingSeen = areas.settings !== 'none' || mayNameProjects(viewer.access);
-  const told = isNamingSeen ? plan : withoutNamings(plan);
-  const placed = projects === 'all' ? told : inProjects(told, projects);
-  const paid = areas.money === 'none' ? withoutMoney(placed, viewer) : placed;
-  const logged = areas.load === 'none' ? { ...paid, worklogs: hoursUntold(paid.worklogs, viewer.person) } : paid;
-  const decided = withDecisionsSeen(logged, viewer.access);
-  const peopled = projects === 'all' ? decided : withPeopleNamed(decided, viewer);
+  const placed = placedFor(plan, viewer);
+  const records = recordsSeen(placed, viewer);
+  const peopled = withPeopleReached(records, reacherOf(records, placed, viewer), viewer);
   const historyStart = historyStartOf(peopled.items, plan.today);
-  const people = peopled.people.map((one) => withCardSeen(one, viewer));
-  const dated = { ...peopled, people, historyStart, timeOff: timeOffSeen(peopled.timeOff, viewer) };
-  return withRuledParts(withHolidaysSeen(dated, viewer));
+  return withRuledParts(withHolidaysSeen({ ...peopled, historyStart }, viewer));
 }
 
 /** The built plan and its notes as the viewer may see them. */

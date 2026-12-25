@@ -70,8 +70,3 @@ export function withCardSeen({ card, ...rest }: GanttPerson, looking: Looking): 
   if (card === undefined || !isCardSeen(looking, person.id)) return person;
   return { ...person, card: isAgreementSeen(looking, person.id) ? card : openCard(card) };
 }
-
-/** Who changed the cards the one who looks is sent, of these people. */
-export function cardAuthorsOf(people: readonly GanttPerson[], looking: Looking): string[] {
-  return people.flatMap(({ id, card }) => (isCardSeen(looking, id) ? (card?.log ?? []).map(({ by }) => by) : []));
-}

@@ -13,7 +13,7 @@
 import type { Settings } from '@vikha/domain';
 import { settingsUnchanged, type KeptSettings } from '../domain/conflict.ts';
 import { copyOwnersOnly } from '../domain/copyOwner.ts';
-import { isProjectReached, OutOfReachError, planSeen } from '../domain/seen.ts';
+import { isProjectReached, OutOfReachError, peopleReached } from '../domain/seen.ts';
 import { everyonesAsked, isEveryonesLeft, settingsAsked, settingsSeen, sightOf } from '../domain/settingsSeen.ts';
 import { turnsNight } from '../domain/updates.ts';
 import { NotOwnerError } from '../domain/workspace.ts';
@@ -31,7 +31,7 @@ export interface SettingsSources {
 /** What the asker sees of the settings, by the plan as last built. */
 async function sightFor({ plans, copy }: SettingsSources, asker: Asker): Promise<ReturnType<typeof sightOf>> {
   const viewer = await viewerOf(copy, asker);
-  return sightOf(viewer, planSeen((await plans.last()).plan, viewer));
+  return sightOf(viewer, peopleReached((await plans.last()).plan, viewer));
 }
 
 /** The settings kept as the asker sees them; null before anyone saved any. */

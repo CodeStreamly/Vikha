@@ -17,7 +17,7 @@ import type { WorkspaceMember, WorkspaceProblems, WorkspaceView } from '@vikha/d
 import type { Connection } from './access.ts';
 import type { KeptSettings } from './conflict.ts';
 import { byText } from './days.ts';
-import { builtSeen, type Built, type Viewer } from './seen.ts';
+import { builtSeen, peopleReached, type Built, type Viewer } from './seen.ts';
 import { settingsSeen, sightOf } from './settingsSeen.ts';
 
 /** What the workspace holds that a page shows. */
@@ -60,7 +60,8 @@ export function seenMark(shown: Shown, viewer: Viewer, digest: (text: string) =>
   const { name, logo, built, settings, workspace, problems, members, connections } = shown;
   const { access } = viewer;
   const plan = builtSeen(built, viewer);
-  const shared = settings && { ...settings, settings: settingsSeen(settings.settings, sightOf(viewer, plan.plan)) };
+  const sight = sightOf(viewer, peopleReached(built.plan, viewer));
+  const shared = settings && { ...settings, settings: settingsSeen(settings.settings, sight) };
   const seen = {
     ...{ name, logo, settings: shared, problems, built: plan },
     workspace: access.areas.settings === 'none' ? null : settingsMarked(workspace),

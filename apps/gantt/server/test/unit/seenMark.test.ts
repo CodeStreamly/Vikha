@@ -5,10 +5,11 @@
  * changes it, and the order the same things are read back in does not.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, workspaceMember, type Access, type SettingValue } from '@vikha/domain';
+import { ROLE_TEMPLATES, workspaceMember, type Access, type Settings, type SettingValue } from '@vikha/domain';
 import { test } from 'vitest';
 import { seenMark, type Shown } from '../../src/domain/seenMark.ts';
 import { makeConnection, makeEmail, makeLogEntry } from '../factories.ts';
+import { DECIDING, makeApproved, makeDecidedPlan, makeMemberAccess, makePeoplePlan } from '../namedPeople.ts';
 import { makeIcon, makeWorkspaceHolidays } from '../workspaces.ts';
 import {
   makeDayAway,
@@ -117,6 +118,42 @@ test('a change of an invoice task moves the mark of those with the money area al
     roles.filter((role) => markOf(titled('One'), ROLE_TEMPLATES[role]) !== markOf(titled('Two'), ROLE_TEMPLATES[role])),
     ['owner', 'manager', 'finance'],
   );
+});
+
+test('the hours of one there by name alone move the mark of nobody but who is sent their records', () => {
+  const plan = makePeoplePlan({ ...makeDecidedPlan(), timeOff: [makeApproved('dev-1', 'dev-9')] });
+  const hoursOf = (person: string, hours: number): Partial<Shown> => ({
+    built: { plan, notes: [] },
+    settings: { settings: { people: { [person]: { hours } } }, version: 1 },
+  });
+  const moved = [DECIDING, makeMemberAccess('all'), ROLE_TEMPLATES.owner].map((access) =>
+    ['pm-1', 'dev-9'].map(
+      (person) => markOf(hoursOf(person, 90), access, 'dev-1') !== markOf(hoursOf(person, 80), access, 'dev-1'),
+    ),
+  );
+  assert.deepEqual(moved, [
+    [true, false],
+    [true, false],
+    [true, true],
+  ]);
+});
+
+test('the settings’ entries of one known from an invoice task alone move the mark of those with the money area', () => {
+  const none: Settings = { people: {}, peopleOrder: [], hiddenPeople: [] };
+  const entries: Settings[] = [
+    { people: { 'dev-9': { hours: 80 } } },
+    { peopleOrder: ['dev-9'] },
+    { hiddenPeople: ['dev-9'] },
+  ];
+  const markWith = (settings: Settings, access: Access): string =>
+    markOf({ built: { plan: makePeoplePlan(), notes: [] }, settings: { settings, version: 1 } }, access);
+  const moved = [makeMemberAccess('all'), ROLE_TEMPLATES.owner].map((access) =>
+    entries.map((entry) => markWith({ ...none, ...entry }, access) !== markWith(none, access)),
+  );
+  assert.deepEqual(moved, [
+    [false, false, false],
+    [true, true, true],
+  ]);
 });
 
 test('a change in another project leaves the mark of one limited to the site as it was', () => {

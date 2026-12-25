@@ -9,12 +9,14 @@ import { test } from 'vitest';
 import type { GanttPlan } from '../src/plan.ts';
 import { filterPlan } from '../src/planFilter.ts';
 import {
+  makeCardBy,
   makeCost,
   makeLogged,
   makePayment,
   makePerson,
   makePlan,
   makeTimeOff,
+  makeUnplaced,
   makeWork,
   makeWorklog,
 } from './plans.ts';
@@ -142,6 +144,37 @@ test('a project comes with what was decided about it and the whole workspace, by
     ofApp.dismissed?.map(({ id }) => id),
     ['overdue:AC-2'],
   );
+});
+
+/** Dana's task on the site, their time off decided by Pat and their card changed by Kim, whose own card Lee changed. */
+function makeChangedPlan(): GanttPlan {
+  const people = [
+    makePerson({ card: makeCardBy('kim') }),
+    makePerson({ id: 'kim', norm: 30, card: makeCardBy('lee') }),
+    ...['pat', 'lee'].map((id) => makePerson({ id })),
+  ];
+  const timeOff = [makeTimeOff({ log: [makeLogged('timeOff.approve', 'pat')] })];
+  return makePlan({ people, timeOff, items: [makeWork(), makeWork({ key: 'AC-2', assignee: 'kim' })] });
+}
+
+test('whoever changed a kept time off or card is named without their own card, so that nobody it names is missing', () => {
+  const whole = makeChangedPlan();
+  const asked = [{ people: ['dana'] }, { task: 'AC-1' }].map((filter) => filterPlan(whole, filter, TODAY).plan);
+  const kept = [whole.people[0], makePerson({ id: 'kim', norm: 30 }), makePerson({ id: 'pat' })];
+  assert.deepEqual(
+    asked.map(({ people, timeOff }) => [people, timeOff]),
+    Array(2).fill([kept, whole.timeOff]),
+  );
+  assert.deepEqual(filterPlan(whole, { task: 'AC-2' }, TODAY).plan.people, [
+    whole.people[1],
+    makePerson({ id: 'lee' }),
+  ]);
+});
+
+test('whoever changed a kept receivable off the chart is named', () => {
+  const lost = makeUnplaced({ log: [makeLogged('receipt.add', 'pat')] });
+  const plan = makePlan({ people: [makePerson(), makePerson({ id: 'pat' })], unplaced: [lost] });
+  assert.deepEqual(filterPlan(plan, { to: '2027-12-31' }, TODAY).plan.people, [makePerson({ id: 'pat' })]);
 });
 
 test('a plan nobody decided about gets no decisions from a filter', () => {

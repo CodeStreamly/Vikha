@@ -147,9 +147,9 @@ test('AC1: the settings carry how the tracker is read, never its account, its to
   });
 });
 
-test('AC2: a project’s file holds that project’s work, money and people alone, and no settings', () => {
+test('AC2: a project’s file holds that project’s work, money and people alone, whoever changed them named, and no settings', () => {
   const file = fileOf(makeRights(), 'site');
-  assert.deepEqual(workIn(file), [['site'], ['AC-1'], ['AC-1'], ['dev-1'], ['dev-1']]);
+  assert.deepEqual(workIn(file), [['site'], ['AC-1'], ['AC-1'], ['dev-1', 'pm-1'], ['dev-1']]);
   assert.deepEqual([moneyIn(file), file.project, file.settings], [[['P-1'], ['P-8'], ['C-1']], 'site', null]);
   const [task] = file.plan.items;
   assert.deepEqual([task?.parent, task?.blockedBy], [null, undefined]);

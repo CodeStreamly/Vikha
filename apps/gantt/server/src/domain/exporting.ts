@@ -15,13 +15,15 @@ import {
   ROLE_TEMPLATES,
   type ExportedMoney,
   type ExportedSettings,
+  type GanttPerson,
   type GanttPlan,
   type WorkspaceExport,
   type WorkspaceView,
 } from '@vikha/domain';
 import { withoutPicture } from './profile.ts';
-import { RefusedError } from './recording.ts';
-import { historyAmong, planSeen, type Viewer } from './seen.ts';
+import { RefusedError, without } from './recording.ts';
+import { historyAmong, peopleReached, planSeen, type Viewer } from './seen.ts';
+import { withAuthorsNamed } from './seenPeople.ts';
 import { filled } from './values.ts';
 
 /** What a file is written from: the plan as built, the settings as this person sees them, Vikha's version, the time. */
@@ -40,28 +42,42 @@ export class UnknownProjectError extends RefusedError {
   }
 }
 
+/** The plan without what was decided about its problems: a file does not hold it, so it names nobody for it. */
+function withoutDecisions(plan: GanttPlan): GanttPlan {
+  return without(plan, ['checks', 'dismissed']);
+}
+
+/** A plan a file is written from, and the people whose records it holds: the others are there by name alone. */
+interface Held {
+  readonly plan: GanttPlan;
+  readonly reached: readonly GanttPerson[];
+}
+
 /**
  * The plan already seen by a person, with this project alone.
  *
  * @throws UnknownProjectError when the project is not among those seen.
  */
-function ofProject(seen: GanttPlan, project: string): GanttPlan {
+function ofProject(seen: GanttPlan, project: string): Held {
   if (!seen.projects.some(({ id }) => id === project)) throw new UnknownProjectError(project);
   const { costs = [], unplaced = [] } = seen;
   const access = { ...ROLE_TEMPLATES.owner, projects: [project] };
   const own = { ...seen, costs: costs.filter((cost) => cost.project === project) };
-  return {
-    ...planSeen(own, { access, person: null, team: new Set() }),
+  const viewer = { access, person: null, team: new Set<string>() };
+  const plan = {
+    ...planSeen(own, viewer),
     unplaced: unplaced
       .filter((payment) => payment.project === project)
       .map((payment) => ({ ...payment, log: historyAmong({ ...payment, project }, access.projects) })),
   };
+  return { plan: withAuthorsNamed(plan, seen.people), reached: peopleReached(own, viewer) };
 }
 
-/** The plan's work as the file holds it, each person with their card, their weeks, countries and days of leave, and their email when the settings show it. */
-function workOf(plan: GanttPlan, team: WorkspaceView['team']): WorkspaceExport['plan'] {
+/** The plan's work as the file holds it, each person whose records it holds with their card, their weeks, countries and days of leave, and their email when the settings show it. */
+function workOf({ plan, reached }: Held, team: WorkspaceView['team']): WorkspaceExport['plan'] {
   const { asOf, taskUrlBase, timeOff, items, worklogs } = plan;
-  const emails = new Map(team.map(({ id, email }) => [id, email]));
+  const whole = new Set(reached.map(({ id }) => id));
+  const emails = new Map(team.filter(({ id }) => whole.has(id)).map(({ id, email }) => [id, email]));
   const people = plan.people.map((person) => ({
     ...withoutPicture(person),
     ...(person.card === undefined ? {} : { card: person.card }),
@@ -95,10 +111,11 @@ function settingsOf({ tracker, ai, automations, holidays }: WorkspaceView): Expo
  * @throws UnknownProjectError when the project is not among those the person sees.
  */
 export function exported(from: Exporting, viewer: Viewer, project: string | null): WorkspaceExport {
-  const { plan, view, madeBy, madeAt } = from;
+  const { view, madeBy, madeAt } = from;
+  const plan = withoutDecisions(from.plan);
   const { areas, projects } = viewer.access;
   const seen = planSeen(plan, viewer);
-  const held = project === null ? seen : ofProject(seen, project);
+  const held = project === null ? { plan: seen, reached: peopleReached(plan, viewer) } : ofProject(seen, project);
   const isWhole = project === null && projects === 'all';
   return {
     format: 'vikha-export',
@@ -108,7 +125,7 @@ export function exported(from: Exporting, viewer: Viewer, project: string | null
     project,
     workspace: { name: view.name, timezone: view.timezone },
     plan: workOf(held, view.team),
-    money: areas.money === 'none' ? null : moneyOf(held),
+    money: areas.money === 'none' ? null : moneyOf(held.plan),
     settings: isWhole && areas.settings !== 'none' ? settingsOf(view) : null,
   };
 }

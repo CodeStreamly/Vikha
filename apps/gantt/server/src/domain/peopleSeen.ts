@@ -80,17 +80,19 @@ function keptOn(
   };
 }
 
-/** What the people are read with beside the plan: the team, and the hours a month Settings gives some of them. */
+/** What the people are read with beside the plan: the team, the hours a month Settings gives some of them, and whose records the viewer is sent. */
 interface PeopleKnown extends Pick<LoadRules, 'hoursMonth'> {
   readonly team: Team;
+  readonly reached: ReadonlySet<string>;
 }
 
-/** The people of the plan in its order, each as the viewer may see them. */
-export function peopleSeen(plan: GanttPlan, { team, hoursMonth }: PeopleKnown, viewer: Viewer): PersonSeen[] {
+/** The people of the plan in its order, each as the viewer may see them; one there by name alone with nothing else. */
+export function peopleSeen(plan: GanttPlan, { team, hoursMonth, reached }: PeopleKnown, viewer: Viewer): PersonSeen[] {
   const { people, timeOff } = viewer.access.areas;
   const members = byId(team);
   return plan.people.map((person) => {
     const { id, name, norm } = person;
+    if (!reached.has(id)) return { id, name, weekHours: norm };
     return {
       ...{ id, name, weekHours: norm },
       ...(people === 'none' ? {} : { email: filled(members.get(id)?.email) }),

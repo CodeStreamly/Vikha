@@ -16,14 +16,24 @@
  *
  * What only describes the records follows them: the projects asked for or holding a kept record, the hours logged on
  * the kept tasks (all of them, whatever the period), what was said of those tasks, what was decided about the problems of
- * those projects or of the whole workspace, the people the answer names, and the days away, in the period, of those
- * asked for or holding a kept task. It reads only the plan it is given, so over a plan already narrowed to a
- * person's rights neither the records nor the counts tell of anything beyond them.
+ * those projects or of the whole workspace, the days away, in the period, of those asked for or holding a kept task,
+ * and everybody the answer names; whoever only a history in it names comes without their own card. It reads only the
+ * plan it is given, so over a plan already narrowed to a person's rights neither the records nor the counts tell of
+ * anything beyond them.
  */
 import { isOverdue } from './overdue.ts';
 import { expectedDue } from './paymentDue.ts';
-import { peopleNamed } from './peopleNamed.ts';
-import type { GanttCost, GanttItem, GanttPayment, GanttPlan, IsoDate, TaskStatus, UnplacedPayment } from './plan.ts';
+import { peopleHolding, withAuthors } from './peopleNamed.ts';
+import type {
+  GanttCost,
+  GanttItem,
+  GanttPayment,
+  GanttPerson,
+  GanttPlan,
+  IsoDate,
+  TaskStatus,
+  UnplacedPayment,
+} from './plan.ts';
 
 /** What to keep of a plan: projects and people by id, a task by key; a filter left out, or `overdue` false, keeps all. */
 export interface PlanFilter {
@@ -147,6 +157,13 @@ function decidedIn({ checks, dismissed, projects }: GanttPlan): Pick<GanttPlan, 
   };
 }
 
+/** The person as the author of a history: without their card, whose own history names others. */
+function asAuthor(person: GanttPerson): GanttPerson {
+  const author = { ...person };
+  delete author.card;
+  return author;
+}
+
 /** The kept records with the projects, their decisions, the people and the days away that describe them. */
 function described(plan: GanttPlan, filter: PlanFilter): GanttPlan {
   const records = [...plan.items, ...(plan.payments ?? []), ...(plan.costs ?? [])];
@@ -154,18 +171,15 @@ function described(plan: GanttPlan, filter: PlanFilter): GanttPlan {
   const isAsked = (asked: readonly string[] | undefined, id: string): boolean => asked?.includes(id) === true;
   const projects = plan.projects.filter(({ id }) => isAsked(filter.projects, id) || holding.has(id));
   const decided = decidedIn({ ...plan, projects });
-  const named = peopleNamed({ ...plan, ...decided, projects });
   const working = new Set(plan.items.map(({ assignee }) => assignee));
-  return {
-    ...plan,
-    ...decided,
-    projects,
-    people: plan.people.filter(({ id }) => isAsked(filter.people, id) || named.has(id)),
-    timeOff: plan.timeOff.filter(
-      ({ person, from, to }) =>
-        (isAsked(filter.people, person) || working.has(person)) && isInPeriod(filter, [[from, to]]),
-    ),
-  };
+  const timeOff = plan.timeOff.filter(
+    ({ person, from, to }) =>
+      (isAsked(filter.people, person) || working.has(person)) && isInPeriod(filter, [[from, to]]),
+  );
+  const kept = { ...plan, ...decided, projects, timeOff };
+  const holders = peopleHolding(kept);
+  const people = plan.people.filter(({ id }) => isAsked(filter.people, id) || holders.has(id));
+  return withAuthors({ ...kept, people }, plan.people, asAuthor);
 }
 
 /** How many records are gone from each part the plan holds. */

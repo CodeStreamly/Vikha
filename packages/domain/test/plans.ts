@@ -10,6 +10,7 @@
 import type { LoadRules } from '../src/load.ts';
 import type { CheckDecision, Dismissal } from '../src/decisions.ts';
 import type { LogEntry } from '../src/history.ts';
+import type { PersonCard } from '../src/personCard.ts';
 import type { Problem, ProblemRule } from '../src/problem.ts';
 import type { ProblemSettings } from '../src/problemSettings.ts';
 import type {
@@ -142,6 +143,11 @@ export function makeUnplaced(over: Partial<UnplacedPayment> = {}): UnplacedPayme
 /** A change this person made on 3 Dec 2026, with no words. */
 export function makeLogged<A extends string>(action: A, by: string): LogEntry<A> {
   return { at: '2026-12-03T10:00', by, action, summary: '', comment: '' };
+}
+
+/** A card with nothing said on it but one change, made by this person. */
+export function makeCardBy(by: string): PersonCard {
+  return { role: '', email: '', chat: '', tz: '', log: [makeLogged('person.edit', by)] };
 }
 
 /** This person's move of a due day to 11 Dec 2026, made on 1 Dec. */

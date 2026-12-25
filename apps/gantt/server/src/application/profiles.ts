@@ -4,10 +4,10 @@
  * What people chose to be known by in the workspace: kept by the person themselves, read by whoever sees them.
  *
  * @security a person's name and photo - only the person themselves changes them, the owner included in the refusal, and a
- *   photo is given only to one whose plan names that person
+ *   photo is given only to one who is sent the records that name that person
  */
 import type { GanttPlan } from '@vikha/domain';
-import { planSeen } from '../domain/seen.ts';
+import { peopleReached } from '../domain/seen.ts';
 import {
   profilesOnChart,
   shownAddress,
@@ -110,12 +110,12 @@ interface LastPlan {
   last(): Promise<{ readonly plan: GanttPlan }>;
 }
 
-/** The photo this person put in, for one asking whose plan names them; null for anyone else and where there is none. */
+/** The photo this person put in, for one who is sent the records that name them; null for anyone else and where there is none. */
 export async function pictureSeen(
   { copy, profiles, plans }: ProfileKeeping & { readonly plans: LastPlan },
   asker: Asker,
   person: string,
 ): Promise<KeptPicture | null> {
-  const { people } = planSeen((await plans.last()).plan, await viewerOf(copy, asker));
+  const people = peopleReached((await plans.last()).plan, await viewerOf(copy, asker));
   return people.some(({ id }) => id === person) ? profiles.pictureOf(person) : null;
 }

@@ -6,7 +6,7 @@
  * @security a note - read and written only by the address its author signs in with: it is on no plan, in no file and in
  *   no agent's answer, and neither the person it is on nor the workspace's owner is told of it
  */
-import { planSeen } from '../domain/seen.ts';
+import { peopleReached } from '../domain/seen.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
 import { NotFoundError } from './money.ts';
@@ -41,14 +41,14 @@ export async function ownNotes(
 /**
  * Keep the one asking's note on this person; returns it as kept, null for an empty one, which is no note any more.
  *
- * @throws NotFoundError for a person they do not see; RefusedError for a note too long, or when nobody knows who asks.
+ * @throws NotFoundError for a person whose records they are not sent; RefusedError for a note too long, or when nobody knows who asks.
  */
 export async function keepNote(
   { plans, copy, clock, notes }: NoteSources,
   { person, text }: { readonly person: string; readonly text: string },
   asker: Asker,
 ): Promise<PersonNote | null> {
-  const { people } = planSeen((await plans.last()).plan, await viewerOf(copy, asker));
+  const people = peopleReached((await plans.last()).plan, await viewerOf(copy, asker));
   if (!people.some(({ id }) => id === person)) throw new NotFoundError(person);
   const author = accountOf(copy, asker);
   if (author === null) throw new RefusedError('sign in to keep a note');

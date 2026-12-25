@@ -19,11 +19,6 @@ export function isTimeOffWhole({ access, person }: Looking, away: string): boole
   return access.areas.timeOff === 'edit' || person === away;
 }
 
-/** The people the history of this person's own time off names: whoever entered it or decided on it. */
-export function decidersOf(days: readonly TimeOffEntry[], person: string | null): string[] {
-  return days.filter((away) => away.person === person).flatMap(({ log = [] }) => log.map((line) => line.by));
-}
-
 /** That somebody is away, and no more. */
 function awayOnly({ id, person, from, to, hours }: TimeOffEntry): TimeOffEntry {
   return { ...(id === undefined ? {} : { id }), person, from, to, hours, note: '' };

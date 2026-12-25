@@ -46,11 +46,22 @@ function makeAsked(): Settings {
   };
 }
 
-/** The sight of one with these projects and this load, the plan showing Dana alone. */
+/** The sight of one with these projects and this load, sent the records of Dana, and of Omar too when they see every project. */
 function sight(projects: Access['projects'], load: Access['areas']['load'], person: string | null = null) {
   const access = { projects, areas: { ...ROLE_TEMPLATES.owner.areas, load } };
-  return sightOf(makeViewer(access, person), { people: [{ id: 'dana', name: 'Dana', short: 'D', norm: 40 }] });
+  return sightOf(makeViewer(access, person), projects === 'all' ? [{ id: 'dana' }, { id: 'omar' }] : [{ id: 'dana' }]);
 }
+
+test('one who sees every project sees no entry of a person whose records they are not sent', () => {
+  const { people, peopleOrder, hiddenPeople, hiddenProjects } = settingsSeen(
+    makeShared(),
+    sightOf(makeViewer(ROLE_TEMPLATES.owner), [{ id: 'dana' }]),
+  );
+  assert.deepEqual(
+    [people, peopleOrder, hiddenPeople, hiddenProjects],
+    [{ dana: { hours: 160 } }, ['dana'], [], ['app', 'site']],
+  );
+});
 
 test('one who sees every project and the load area sees the settings whole', () => {
   assert.deepEqual(settingsSeen(makeShared(), sight('all', 'view')), makeShared());

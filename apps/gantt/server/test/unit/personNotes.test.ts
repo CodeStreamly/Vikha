@@ -80,6 +80,14 @@ test('a note on nobody of the plan, one too long and one nobody is known to writ
   assert.deepEqual(await ownNotes(unowned, OWNER), {});
 });
 
+test('the author reads their note on one who is not on the plan, and it is not found for a change', async () => {
+  const [sources, dana] = [makeSources(), makeAsker(makeEmail())];
+  const note = await keepNote(sources, { person: 'pm-1', text: 'Mine' }, dana);
+  const gone = { ...sources, plans: { last: () => Promise.resolve({ plan: makeEmptyPlan(), notes: [] }) } };
+  await assert.rejects(keepNote(gone, { person: 'pm-1', text: '' }, dana), new NotFoundError('pm-1'));
+  assert.deepEqual(await ownNotes(gone, dana), { 'pm-1': note });
+});
+
 test('a note of exactly the longest length is kept whole', async () => {
   const text = 'x'.repeat(5000);
   const kept = await keepNote(makeSources(), { person: 'pm-1', text }, makeAsker(makeEmail()));

@@ -5,12 +5,12 @@
  * (`domain/keepingCards.ts`).
  *
  * @remarks
- * It is judged on the plan as the one asking sees it: a person that plan does not name is not found. What comes back is
+ * It is judged on the plan as the one asking sees it: a person whose records they are not sent is not found. What comes back is
  * the person as the one asking sees them, since the page puts them in place of its own.
  */
 import type { CardChange, GanttPerson } from '@vikha/domain';
 import { changedCard, withCard, type CardSent } from '../domain/keepingCards.ts';
-import { planSeen } from '../domain/seen.ts';
+import { peopleReached } from '../domain/seen.ts';
 import { isAgreementSeen, withCardSeen } from '../domain/seenCards.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
 import { NotFoundError } from './money.ts';
@@ -45,7 +45,7 @@ export async function keepCard(
 ): Promise<GanttPerson> {
   const { plan } = await plans.last();
   const viewer = await viewerOf(copy, asker);
-  const person = planSeen(plan, viewer).people.find((one) => one.id === id);
+  const person = peopleReached(plan, viewer).find((one) => one.id === id);
   if (person === undefined) throw new NotFoundError(id);
   const people = new Set(plan.people.map((one) => one.id));
   const may = { isAgreementSeen: isAgreementSeen(viewer, id), canSetLeave: viewer.access.areas.timeOff === 'edit' };

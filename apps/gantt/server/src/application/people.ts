@@ -3,7 +3,7 @@
 /** Reading the team: the people of the plan as last built, each as the one asking may see them. */
 import { loadRulesOf } from '@vikha/domain';
 import { peopleSeen, type PersonSeen } from '../domain/peopleSeen.ts';
-import { planSeen } from '../domain/seen.ts';
+import { peopleReached, planSeen } from '../domain/seen.ts';
 import { viewerOf, type Asker } from './author.ts';
 import type { ReadingSources } from './planReading.ts';
 
@@ -14,5 +14,7 @@ type PeopleSources = Pick<ReadingSources, 'plans' | 'copy' | 'settings'>;
 export async function readPeople({ plans, copy, settings }: PeopleSources, asker: Asker): Promise<PersonSeen[]> {
   const viewer = await viewerOf(copy, asker);
   const { hoursMonth } = loadRulesOf((await settings.read())?.settings ?? null);
-  return peopleSeen(planSeen((await plans.last()).plan, viewer), { team: await copy.team(), hoursMonth }, viewer);
+  const { plan } = await plans.last();
+  const reached = new Set(peopleReached(plan, viewer).map(({ id }) => id));
+  return peopleSeen(planSeen(plan, viewer), { team: await copy.team(), hoursMonth, reached }, viewer);
 }

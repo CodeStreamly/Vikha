@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** Who a plan names: each place a record of it holds a person, and nobody only the list of people or a day away does. */
+/** Who a plan names: whose its records are, and whoever its histories say changed or decided something. */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import type { GanttPlan } from '../src/plan.ts';
 import type { GanttProject } from '../src/project.ts';
-import { peopleNamed } from '../src/peopleNamed.ts';
+import { authorsIn, peopleHolding, withAuthors } from '../src/peopleNamed.ts';
 import {
+  makeCardBy,
   makeCost,
   makeLogged,
   makeMoved,
@@ -13,6 +15,7 @@ import {
   makePerson,
   makePlan,
   makeTimeOff,
+  makeUnplaced,
   makeWork,
   makeWorklog,
 } from './plans.ts';
@@ -24,27 +27,56 @@ function makeSite(): GanttProject {
   return { ...{ id: 'site', name: 'Site', priority: 1 }, team: ['member'], log };
 }
 
-test('a plan names its projects’ teams, assignees, owners and whoever logged hours or changed anything', () => {
-  const plan = makePlan({
-    people: [makePerson({ id: 'idle' })],
-    timeOff: [makeTimeOff({ person: 'away' })],
+/** A plan where each place that may hold a person holds another one. */
+function makeNamingPlan(): GanttPlan {
+  const said = { rule: 'overdue', project: null, at: '2026-12-03T14:05', comment: 'agreed' };
+  return makePlan({
+    people: [makePerson({ id: 'idle' }), makePerson({ id: 'carded', card: makeCardBy('carder') })],
+    timeOff: [makeTimeOff({ person: 'away' }), makeTimeOff({ log: [makeLogged('timeOff.approve', 'decider')] })],
     projects: [makeSite()],
     items: [makeWork({ assignee: 'assignee', history: [makeMoved('mover')] })],
     worklogs: [makeWorklog({ person: 'logger' })],
     payments: [makePayment({ log: [makeLogged('receipt.add', 'receiver')] }), makePayment()],
+    unplaced: [makeUnplaced({ log: [makeLogged('receipt.add', 'finder')] }), makeUnplaced()],
     costs: [makeCost({ owner: 'owner', log: [makeLogged('cost.add', 'buyer')] })],
+    checks: [{ ...said, on: false, by: 'switcher' }],
+    dismissed: [{ ...said, id: 'overdue:AC-1', facts: '', returned: false, by: 'dismisser' }],
   });
-  const named = ['member', 'assignee', 'mover', 'logger', 'owner', 'receiver', 'buyer', 'renamer'];
-  assert.deepEqual([...peopleNamed(plan)], named);
+}
+
+test('a plan’s records are of its projects’ teams, assignees, owners and whoever logged hours', () => {
+  assert.deepEqual([...peopleHolding(makeNamingPlan())], ['member', 'assignee', 'logger', 'owner']);
 });
 
-test('a plan names whoever decided about its problems', () => {
-  const said = { rule: 'overdue', project: null, at: '2026-12-03T14:05', comment: 'agreed' };
-  const dismissed = [{ ...said, id: 'overdue:AC-1', facts: '', returned: false, by: 'dismisser' }];
-  const plan = makePlan({ checks: [{ ...said, on: false, by: 'switcher' }], dismissed });
-  assert.deepEqual([...peopleNamed(plan)], ['switcher', 'dismisser']);
+test('a plan’s histories name whoever changed or decided anything it holds, a card and a time off too', () => {
+  const authors = ['mover', 'receiver', 'finder', 'buyer', 'renamer', 'decider', 'carder', 'switcher', 'dismisser'];
+  assert.deepEqual([...authorsIn(makeNamingPlan())], authors);
 });
 
 test('a plan without money names the people of its work, and an empty one nobody', () => {
-  assert.deepEqual([[...peopleNamed(makePlan({ items: [makeWork()] }))], [...peopleNamed(makePlan())]], [['dana'], []]);
+  const plans = [makePlan({ items: [makeWork()] }), makePlan()];
+  assert.deepEqual(
+    plans.map((plan) => [[...peopleHolding(plan)], [...authorsIn(plan)]]),
+    [
+      [['dana'], []],
+      [[], []],
+    ],
+  );
+});
+
+test('one already on the plan whom a history names too stays as they are', () => {
+  const own = makePerson({ id: 'mover', norm: 30, card: makeCardBy('carder') });
+  const plan = makePlan({ people: [own], items: [makeWork({ history: [makeMoved('mover')] })] });
+  const { people } = withAuthors(plan, [makePerson({ id: 'mover', norm: 20 })], ({ id }) => makePerson({ id }));
+  assert.deepEqual(people, [own]);
+});
+
+test('whoever a history names joins the people a plan has, as an author is shown, in the order everybody is in', () => {
+  const everybody = ['finder', 'idle', 'carded', 'stranger'].map((id) => makePerson({ id, norm: 30 }));
+  const { people } = withAuthors(makeNamingPlan(), everybody, ({ id }) => makePerson({ id, norm: 40 }));
+  assert.deepEqual(people, [
+    makePerson({ id: 'finder', norm: 40 }),
+    makePerson({ id: 'idle' }),
+    makePerson({ id: 'carded', card: makeCardBy('carder') }),
+  ]);
 });
