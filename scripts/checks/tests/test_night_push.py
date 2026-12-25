@@ -6,41 +6,20 @@ Every push here goes to a bare repository beside the main copy, through git's ow
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
 
 import commit_gate
 import night_push
 import pytest
 from gitrepo import run_git, write_file
-from nights import DAY, OUTSIDE, TOKEN, branch_of, committed, make_machine, old_history, own_home
+from nights import DAY, OUTSIDE, TOKEN, Machine, branch_of, committed, machine_in, old_history
 
 UNLISTED = "The private word list was not checked: VIKHA_PRIVATE_WORDS names no file."
 
 
-@dataclass
-class Machine:
-    """The main copy, the agent's worktree and the bare repository standing for GitHub."""
-
-    root: Path
-    place: Path
-    origin: Path
-
-    def on_github(self) -> dict[str, str]:
-        """Every night branch the origin holds, without `night/`, with its commit."""
-        shown = run_git(self.origin, "for-each-ref", "--format=%(refname:lstrip=3) %(objectname)", "refs/heads/night")
-        return dict(line.split(" ") for line in shown.splitlines())
-
-    def file(self, branch: str, name: str) -> str:
-        """A file as today's night branch holds it on the origin."""
-        return run_git(self.origin, "show", f"night/{DAY}/{branch}:{name}")
-
-
 @pytest.fixture(name="machine")
 def machine_with_an_origin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Machine:
-    own_home(tmp_path, monkeypatch)
-    root, place = make_machine(tmp_path)
-    return Machine(root, place, tmp_path / "origin.git")
+    return machine_in(tmp_path, monkeypatch)
 
 
 def sent(machine: Machine, capsys: pytest.CaptureFixture[str]) -> tuple[int, list[str]]:
@@ -170,23 +149,23 @@ def test_a_piece_with_many_findings_names_the_first_and_counts_the_rest(
     assert sent(machine, capsys)[1][1] == f"kept   wip: {shown}; and 3 more"
 
 
-def test_ac5_a_push_the_origin_refuses_is_named_with_git_s_last_line_and_the_other_pieces_still_go(
+def test_ac5_a_push_the_origin_refuses_is_named_with_all_git_said_and_the_other_pieces_still_go(
     machine: Machine, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    hook = '#!/bin/sh\ncase "$1" in */agent-1) echo no >&2; exit 1;; esac\n'
+    hook = '#!/bin/sh\ncase "$1" in */agent-1) echo quota exceeded >&2; exit 1;; esac\n'
     write_file(machine.origin, "hooks/update", hook).chmod(0o755)
     write_file(machine.place, "notes.txt", "one\n")
     branch_of(machine.root, "wip", {"half.txt": "half\n"})
     code, lines = sent(machine, capsys)
-    assert (code, lines) == (
+    counted, kept, *rest = lines
+    assert (code, counted, rest) == (
         1,
-        [
-            f"Night push {DAY}: 1 sent, 0 already on GitHub, 1 kept on this machine only.",
-            f"kept   agent-1: error: failed to push some refs to '{machine.origin}'",
-            f"sent   night/{DAY}/wip",
-            UNLISTED,
-        ],
+        f"Night push {DAY}: 1 sent, 0 already on GitHub, 1 kept on this machine only.",
+        [f"sent   night/{DAY}/wip", UNLISTED],
     )
+    assert kept.startswith("kept   agent-1: remote: quota exceeded ")
+    assert f"-> night/{DAY}/agent-1 (hook declined) error: failed to push some refs to '{machine.origin}'" in kept
+    assert "! [remote rejected] " in kept
 
 
 def test_ac5_a_branch_github_does_not_show_after_its_push_counts_as_not_sent(
@@ -199,12 +178,26 @@ def test_ac5_a_branch_github_does_not_show_after_its_push_counts_as_not_sent(
     assert (code, lines[1]) == (1, "kept   agent-1: GitHub does not show it after the push")
 
 
+def test_ac5_a_piece_whose_push_went_through_is_not_called_missing_when_github_is_not_read_after_it(
+    machine: Machine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    hook = "#!/bin/sh\nmv HEAD HEAD-away\n"
+    write_file(machine.origin, "hooks/post-receive", hook).chmod(0o755)
+    write_file(machine.place, "notes.txt", "one\n")
+    code, lines = sent(machine, capsys)
+    said = f"fatal: '{machine.origin}' does not appear to be a git repository"
+    assert (code, lines[0]) == (1, f"Night push {DAY}: 0 sent, 0 already on GitHub, 1 kept on this machine only.")
+    assert lines[1].startswith(f"kept   agent-1: pushed, but GitHub could not be read after it: {said} ")
+
+
 def test_ac5_nothing_is_done_when_github_does_not_answer(machine: Machine, capsys: pytest.CaptureFixture[str]) -> None:
     write_file(machine.place, "notes.txt", "one\n")
     run_git(machine.root, "remote", "set-url", "origin", str(machine.origin / "nowhere"))
     assert night_push.send(machine.root, DAY) == 2
     out = capsys.readouterr()
-    assert (out.out, out.err.splitlines()) == ("", ["night push: GitHub did not answer, nothing was sent"])
+    said = f"fatal: '{machine.origin / 'nowhere'}' does not appear to be a git repository"
+    assert (out.out, out.err.count("\n")) == ("", 1)
+    assert out.err.startswith(f"night push: GitHub did not answer, nothing was sent: {said} ")
     assert machine.on_github() == {}
 
 

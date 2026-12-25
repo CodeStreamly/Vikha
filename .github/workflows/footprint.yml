@@ -75,7 +75,8 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
-      # Never forced: a branch release-please made again meanwhile refuses this commit, and the run ends red.
+      # Never forced, and pushed also with nothing to commit: a branch that has left the measured commit behind (made
+      # again by release-please, or moved on) refuses the push, so the run ends red and never green for that branch.
       - name: Commit them onto the release's pull request
         env:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
@@ -84,8 +85,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add Docs/footprint.json README.md
-          if git diff --cached --quiet; then echo "the same numbers as recorded"; exit 0; fi
-          git commit --message "${SUBJECT}"
+          git diff --cached --quiet || git commit --message "${SUBJECT}"
           gh auth setup-git
           git push origin "HEAD:refs/heads/${RELEASE_BRANCH}"
       # Against the growths accepted on main now: the release's branch may be older.

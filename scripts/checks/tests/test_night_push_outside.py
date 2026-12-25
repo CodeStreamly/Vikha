@@ -5,9 +5,12 @@
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
+import commit_gate
 import night_push
+import night_scan
 import pytest
 from gitrepo import new_repo, run_git, write_file
 from nights import DAY, branch_of, make_machine, own_home
@@ -87,12 +90,47 @@ def test_a_piece_git_fails_on_is_named_and_does_not_stop_the_others(
     assert night_push.send(root, DAY) == 1
     lines = capsys.readouterr().out.splitlines()
     assert lines[1].startswith("kept   agent-1: git failed on it: Command ")
+    assert "fatal: no email was given and auto-detection is disabled" in lines[1]
     assert lines[2] == f"sent   night/{DAY}/wip"
+
+
+def test_a_copy_on_a_branch_with_no_commit_yet_is_kept_with_git_s_words(
+    copies: tuple[Path, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, place = copies
+    run_git(place, "checkout", "-q", "--orphan", "alone")
+    line = second_line(root, capsys)
+    assert line.startswith("kept   agent-1: its files could not be read: Command ")
+    assert " exit status 128. fatal: " in line
 
 
 def test_a_call_to_github_that_hangs_is_given_up(copies: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(night_push, "WAIT", 0)
     assert night_push.called(copies[0], "fetch", "origin") == (False, "GitHub did not answer within 0 s")
+
+
+# An address git is given, and the same as it may be printed.
+ADDRESSES = {
+    "user:secret@": "***@",
+    "token@": "***@",
+    "user:se@cret@": "***@",
+    "": "",
+}
+
+
+@pytest.mark.parametrize(("credential", "shown"), ADDRESSES.items())
+def test_a_credential_in_an_address_git_names_is_not_told(
+    copies: tuple[Path, Path], credential: str, shown: str
+) -> None:
+    root, _ = copies
+    named = "https://{}host.invalid/a@b"
+    helper = f"!echo no way into {named.format(credential)} >&2; exit 1"
+    run_git(root, "config", "alias.refused", helper)
+    assert night_push.called(root, "refused") == (False, f"no way into {named.format(shown)}")
+    with pytest.raises(subprocess.CalledProcessError) as failed:
+        commit_gate.git(root, "refused")
+    told = night_scan.failure(failed.value)
+    assert told.endswith(f"exit status 1. no way into {named.format(shown)}")
 
 
 @pytest.mark.parametrize("argv", [["--force"], ["main"], [""]])

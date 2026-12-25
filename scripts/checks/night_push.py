@@ -36,7 +36,8 @@ from typing import Literal
 
 from commit_gate import git, worktree_tree
 from git_copies import CopyError
-from night_scan import is_ancestor, is_private_list_in_use, unfit
+from night_scan import failure, is_ancestor, is_private_list_in_use, masked, unfit
+from parsing import Unparsed
 from repo import ROOT
 
 HELD = "refs/remotes/origin"
@@ -88,25 +89,30 @@ def safe(text: str, commit: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or commit[:7]
 
 
-def copies(root: Path) -> list[tuple[Path, str]]:
-    """Every working copy git lists whose folder is there, `root` (the main copy) first, with the commit it is on."""
-    found: list[tuple[Path, str]] = []
-    for block in git(root, "worktree", "list", "--porcelain").split("\n\n"):
-        fields = dict(line.split(" ", 1) for line in block.splitlines() if " " in line)
-        if Path(fields["worktree"]).is_dir():
-            found.append((Path(fields["worktree"]), fields["HEAD"]))
-    return found
+def listed(root: Path) -> list[tuple[Path, str]]:
+    """Every working copy git lists, `root` (the main copy) first, with the commit it is on; its folder may be away."""
+    blocks = git(root, "worktree", "list", "--porcelain").split("\n\n")
+    copies = [dict(line.split(" ", 1) for line in block.splitlines() if " " in line) for block in blocks]
+    return [(Path(fields["worktree"]), fields["HEAD"]) for fields in copies]
+
+
+def changed_files(root: Path, place: Path, head: str) -> str | Unparsed:
+    """The tree of a working copy's files when they differ from its commit, "" when they do not, or why it cannot be
+    read."""
+    try:
+        files = worktree_tree(place, root)
+        return "" if files == git(root, "rev-parse", f"{head}^{{tree}}") else files
+    except (CopyError, OSError, subprocess.CalledProcessError) as error:
+        return Unparsed(failure(error))
 
 
 def work_in(root: Path, place: Path, head: str) -> Work | Outcome | None:
     """What a working copy has that GitHub does not: None when nothing, an outcome when that is known already."""
     name = "main-copy" if place == root else safe(place.name, head)
-    try:
-        files = worktree_tree(place, root)
-        committed = git(root, "rev-parse", f"{head}^{{tree}}")
-    except (CopyError, OSError, subprocess.CalledProcessError) as error:
-        return Outcome("kept", name, f"its files could not be read: {error}")
-    if files == committed:
+    files = changed_files(root, place, head)
+    if isinstance(files, Unparsed):
+        return Outcome("kept", name, f"its files could not be read: {files.reason}")
+    if not files:
         return None if is_held(root, head) else Work(name, head)
     shown = git(root, "for-each-ref", "--format=%(tree) %(refname:lstrip=3)", f"{HELD}/night")
     nights = dict(line.split(" ") for line in shown.splitlines())
@@ -115,7 +121,7 @@ def work_in(root: Path, place: Path, head: str) -> Work | Outcome | None:
 
 def pieces(root: Path) -> Iterator[Work | Outcome]:
     """Every piece of unfinished work, looked for one at a time: what an earlier one brought is not sent twice."""
-    places = copies(root)
+    places = [(place, head) for place, head in listed(root) if place.is_dir()]
     for place, head in places:
         found = work_in(root, place, head)
         if found is not None:
@@ -149,8 +155,9 @@ def called(root: Path, *args: str) -> tuple[bool, str]:
         done = subprocess.run(["git", *args], cwd=root, capture_output=True, check=False, timeout=WAIT)  # noqa: S603,S607
     except subprocess.TimeoutExpired as error:
         return False, f"GitHub did not answer within {error.timeout:.0f} s"
-    text = done.stdout if done.returncode == 0 else done.stderr
-    return done.returncode == 0, text.decode("utf-8", "replace").strip()
+    if done.returncode == 0:
+        return True, done.stdout.decode("utf-8", "replace").strip()
+    return False, masked(done.stderr.decode("utf-8", "replace").strip())
 
 
 def delivered(night: Night, work: Work) -> Outcome:
@@ -159,21 +166,23 @@ def delivered(night: Night, work: Work) -> Outcome:
         commit = on_top(night, work)
         reasons = unfit(night.root, commit, night.tip(work.name))
     except subprocess.CalledProcessError as error:
-        return Outcome("kept", work.name, f"git failed on it: {error}")
+        return Outcome("kept", work.name, f"git failed on it: {failure(error)}")
     if reasons:
         more = [f"and {len(reasons) - SHOWN} more"] if len(reasons) > SHOWN else []
         return Outcome("kept", work.name, "; ".join(reasons[:SHOWN] + more))
     done, said = called(night.root, "push", "origin", f"{commit}:refs/heads/{night.branch(work.name)}")
     if not done:
-        return Outcome("kept", work.name, said.splitlines()[-1] if said else "git refused the push and said nothing")
+        return Outcome("kept", work.name, " ".join(said.split()) or "git refused the push and said nothing")
     return Outcome("sent", work.name, night.branch(work.name), commit)
 
 
 def confirmed(night: Night, outcomes: list[Outcome]) -> list[Outcome]:
-    """The outcomes, with every piece GitHub does not show at the commit sent counted as kept."""
-    lines = called(night.root, "ls-remote", "origin", f"refs/heads/{night.branch('*')}")[1].splitlines()
+    """The outcomes, with every piece GitHub does not show at the commit sent, or was not read for, counted as kept."""
+    done, said = called(night.root, "ls-remote", "origin", f"refs/heads/{night.branch('*')}")
+    lines = said.splitlines() if done else []
+    unread = f"pushed, but GitHub could not be read after it: {' '.join(said.split())}"
     return [
-        replace(one, state="kept", said="GitHub does not show it after the push")
+        replace(one, state="kept", said="GitHub does not show it after the push" if done else unread)
         if one.state == "sent" and f"{one.commit}\trefs/heads/{one.said}" not in lines
         else one
         for one in outcomes
@@ -192,8 +201,9 @@ def report(night: Night, outcomes: list[Outcome]) -> None:
 
 def send(root: Path, day: str) -> int:
     """Send every piece of unfinished work to its branch of the day, and say what became of each."""
-    if not called(root, "fetch", "--no-recurse-submodules", "--prune", "origin")[0]:
-        print("night push: GitHub did not answer, nothing was sent", file=sys.stderr)
+    done, said = called(root, "fetch", "--no-recurse-submodules", "--prune", "origin")
+    if not done:
+        print(f"night push: GitHub did not answer, nothing was sent: {' '.join(said.split())}", file=sys.stderr)
         return 2
     night = Night(root, day)
     outcomes: list[Outcome] = []
@@ -214,13 +224,18 @@ def today() -> str:
     return datetime.now(UTC).astimezone().date().isoformat()
 
 
+def without_callers_git() -> None:
+    """Drop every GIT_* variable of the caller, so that none reaches git, and let git ask nobody anything."""
+    for name in [name for name in os.environ if name.startswith("GIT_")]:
+        del os.environ[name]
+    os.environ["GIT_TERMINAL_PROMPT"] = "0"  # nobody is there to type a password: git fails instead of waiting
+
+
 def main(argv: list[str]) -> int:
     if argv:
         print("usage: .venv/bin/python scripts/checks/night_push.py (no arguments)", file=sys.stderr)
         return 2
-    for name in [name for name in os.environ if name.startswith("GIT_")]:
-        del os.environ[name]
-    os.environ["GIT_TERMINAL_PROMPT"] = "0"  # nobody is there to type a password: git fails instead of waiting
+    without_callers_git()
     return send(ROOT, today())
 
 

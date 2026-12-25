@@ -37,6 +37,9 @@ ADDRESS = re.compile(r"(?<![\w.%+-])[\w.%+-]+@(?:[\w-]+\.)+[^\W\d_]{2,}")
 EXAMPLES = (".example", ".test", ".invalid", ".localhost", "@example.com", "@example.org", "@example.net")
 NOBODYS = (*EXAMPLES, "noreply.github.com")  # how an address nobody reads mail at may end
 DESIGN_DROP = "apps/gantt/design-system/"
+# A credential runs up to the last @ before the address's path. One with a `/` of its own not encoded is left as it is:
+# such an address cannot work, and `https://host/a@b`, which carries none, has to stay whole.
+CREDENTIAL = re.compile(r"(?<=://)[^/\s]+(?=@)")
 STRANGER = "an e-mail address the public main does not hold"
 # Attributes are read from the empty tree, so a `-diff` in a `.gitattributes` hides nothing.
 DIFF = ("-c", "core.quotePath=false", f"--attr-source={EMPTY_TREE}", "diff", "--diff-filter=d")
@@ -49,6 +52,21 @@ def answer(repo: Path, *args: str) -> str:
     """What git printed, as UTF-8 with anything else replaced; raises when git fails."""
     done = subprocess.run(["git", *args], cwd=repo, capture_output=True, check=True)  # noqa: S603,S607
     return done.stdout.decode("utf-8", "replace")
+
+
+def masked(text: str) -> str:
+    """What git or gh said, as it may be printed: `***` for the credential an address in it carries. git leaves one out
+    of some of its errors only."""
+    return CREDENTIAL.sub("***", text)
+
+
+def failure(error: Exception) -> str:
+    """What failed, and beside a call of git what git said, on one line."""
+    if not isinstance(error, subprocess.CalledProcessError):
+        return str(error)
+    said: str | bytes | None = error.stderr
+    text = said.decode("utf-8", "replace") if isinstance(said, bytes) else said or ""
+    return masked(" ".join(f"{error} {text}".split()))
 
 
 def agrees(repo: Path, *args: str) -> bool:
