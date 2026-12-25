@@ -115,7 +115,12 @@ export function mustSignIn(session: PageSession): boolean {
   return session.person === null && session.ways.length > 0;
 }
 
-/** Sign out, then reload, so the page asks to sign in again; a refusal is reported and the page stays. */
+/**
+ * Sign out, then reload, so the page asks to sign in again; a refusal is reported and the page stays.
+ *
+ * @knownIssue defect - at a workspace's address, while another account is entered in the browser, the page then says
+ * that one is not in the workspace, as if signing out had failed (#735)
+ */
 export async function signOut(source: SessionSource, reporter: ErrorReporter, reload: () => void): Promise<void> {
   try {
     await source.signOut();
