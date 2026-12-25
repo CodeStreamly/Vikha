@@ -132,7 +132,6 @@ def test_git_settings_of_the_caller_s_environment_never_reach_git(
     head = push_commit(origin, "main", "taken in spite of GIT_DIR")
     monkeypatch.setenv("GIT_DIR", str(tmp_path / "elsewhere"))
     assert design_pull.pull(clone) == 0
-    monkeypatch.delenv("GIT_DIR")
     assert run_git(clone, "rev-parse", "HEAD") == head
 
 

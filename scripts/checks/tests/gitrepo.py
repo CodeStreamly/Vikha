@@ -4,17 +4,24 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
+LISTED = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, check=True, text=True)
+# The GIT_* variables that name a repository, its files or its config, as git itself lists them.
+LOCAL_TO_A_REPOSITORY = frozenset(LISTED.stdout.split())
+
 
 def run_git(repo: Path, *args: str) -> str:
+    """What git printed, run in `repo` whatever repository the caller's own git variables name."""
     done = subprocess.run(
         ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", *args],
         cwd=repo,
         capture_output=True,
         check=True,
         text=True,
+        env={name: value for name, value in os.environ.items() if name not in LOCAL_TO_A_REPOSITORY},
     )
     return done.stdout.strip()
 
