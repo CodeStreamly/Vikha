@@ -53,3 +53,26 @@ Copy this checklist and tick it off:
    code: its shapes in `packages/` (`architecture/surfaces-and-packages.md`) and a test of the server's answer against
    them; then the stages run in parallel, one worker each, split where they touch no common file (the server and the
    page), never by the layers of one app.
+
+## Filed from the design repository
+
+Design loads this skill as a plugin of this repository and files with it. What differs there:
+
+- **Skipped**: a step that names this repository's own scripts or files (pulling the tasks, a known-issue mark, a
+  commit here) is Dev's.
+- **Where a requirement comes from**: the owner's own words, with the day, or a behaviour already drawn. A product
+  choice neither answers is asked of him; when the issue can wait for the answer, it goes under "Open questions" and
+  the issue stays Elicited.
+- **Behaviour only**: no part or component name, no file path, no link to the design repository, its prototype, its
+  pull requests or its pictures; invented names only.
+- **Criteria from the drawing**: the states a screen has are the criteria - what is shown, the way back, what a
+  person without the right gets, the empty and the failed state. One left out on purpose is named under "Not doing".
+- **"Design"**: `To be drawn: designed on this issue (Design view).` until its drawing is merged, then
+  `Drawn in the design system.`; `None needed: no page change.` when nothing is drawn.
+- **A record** (something saved and shown by role): the two tables of `.claude/rules/design/who-does-what.md` go
+  into a comment on the issue once it is drawn, not into the body.
+- **An issue In Progress** is Dev's: what it lacks goes into a comment, its body is not edited.
+- **Status**: Elicited when filed, Design Definition while it is drawn, Validation once the drawing is merged and the
+  owner can open it, Todo by the design version's hand-off. A technical task starts in Todo.
+- **After filing**: every part that draws the issue names it in its doc comment, and the design's pull request names
+  it in its first line.

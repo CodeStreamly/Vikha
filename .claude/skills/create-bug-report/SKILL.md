@@ -70,3 +70,21 @@ Copy this checklist and tick it off:
    red on the defect, then the code, the commit `fix(#n): ...` with `Closes #n` and the skill `check-a-fix`.
 6. **Report it** in the answer's **Noticed along the way**: `#n` and its links, and "fixed" with its test or
    "marked" at `file:line`.
+
+## Filed from the design repository
+
+Design loads this skill as a plugin of this repository and files with it. What differs there:
+
+- **Skipped**: the known-issue mark and the commit in this repository are Dev's.
+- **A security hole** seen from the design side is told to the owner, who passes it to Dev; Design writes it in no
+  issue, comment or pull request.
+- **A defect of the product** (seen on the owner's stand of Dev's build, or in what the server sends): "Where in
+  Vikha" names the screen and the steps. Design names no file of the product; Dev adds the place when taking it.
+- **A defect of the drawing a person sees**: type Bug under the epic "Design system", labels `bug` and `product`. It
+  may name the design system's part and file.
+- **A defect of Design's own checks, hooks or rules**: type Bug under the epic "Process and guards", labels `bug` and
+  `guard`.
+- **When**: a defect fixed in the same stretch of work gets no card, its commit is the record; one that stays until
+  the next stretch is filed the same minute, even when it is not yet clear that it is a defect - the card then says
+  what is not established.
+- **Status**: a defect starts in Todo; a defect of the drawing stands on the board's Design view.

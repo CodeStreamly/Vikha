@@ -1,0 +1,13 @@
+{
+  "name": "vikha",
+  "owner": { "name": "CodeStreamly" },
+  "description": "The skills that file Vikha's issues, shared by its product and design repositories.",
+  "plugins": [
+    {
+      "name": "vikha-issues",
+      "source": "./.claude/skills",
+      "description": "How a business requirement and a defect report are written for Vikha's board: the one shape its product and design repositories share.",
+      "skills": ["./create-bug-report", "./create-business-requirements"]
+    }
+  ]
+}
