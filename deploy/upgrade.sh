@@ -64,7 +64,7 @@ HEALTH_URL="${VIKHA_HEALTH_URL:-}"
 ROLLED_BACK=4
 # The release's bundle (scripts/bundle.sh) and the files of it a copy's folder holds.
 BUNDLE_URL="${VIKHA_BUNDLE_URL:-https://github.com/codestreamly/vikha/releases/download/vikha-v${VERSION}/vikha-deploy-${VERSION}.tar.gz}"
-BUNDLE_FILES=(compose.yaml upgrade.sh install.sh backups.sh .env.example INSTALL.md)
+BUNDLE_FILES=(compose.yaml upgrade.sh install-vikha.sh install-checks.sh install-from.sh install.sh backups.sh .env.example INSTALL.md)
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/vikha-upgrade.XXXXXX")"
 trap 'rm -rf "${STAGE}"' EXIT
 # The name an edited compose.yaml is kept under (empty: it was not edited), and why it is kept (`check_edited`).

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
 # How light a copy of this tree is (#261): builds the app's and the updater's image, installs a new copy from the
-# bundle as a team does (deploy/INSTALL.md: unpack, install.sh, docker compose up), then measures it at rest with its
+# bundle as deploy/install-vikha.sh does (unpack, install.sh, docker compose up), then measures it at rest with its
 # demo workspace open (footprint_measure.py says how). Prints the numbers as one line of JSON on stdout, everything
 # else on stderr. .github/workflows/footprint.yml runs it on the release's pull request. Eight minutes after the build.
 #
@@ -49,7 +49,7 @@ mkdir -p "${COPY}"
 tar -xzf "${WORK}/bundle/vikha-deploy-${VERSION}.tar.gz" -C "${COPY}"
 cd "${COPY}"
 bash install.sh >&2
-# A project and a port of its own, as INSTALL.md's step 5 names them. No update may start while it is measured.
+# A project and a port of its own, as install-vikha.sh gives them. No update may start while it is measured.
 grep -v -E '^(VIKHA_PORT|VIKHA_DOMAIN)=' .env > .env.named
 printf '%s\n' "COMPOSE_PROJECT_NAME=vikha-footprint-$$" "VIKHA_PORT=${port}" VIKHA_DOMAIN=footprint.local \
   VIKHA_AUTO_UPDATE=off >> .env.named

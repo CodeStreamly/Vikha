@@ -12,6 +12,7 @@ The secrets stay the person's, made with no root; who reads them inside Docker i
 from __future__ import annotations
 
 import os
+import re
 import stat
 import subprocess
 import tarfile
@@ -23,6 +24,7 @@ from shellstubs import install
 from upgrade_files import read_manifest, read_upgrade
 
 BUNDLE = ROOT / "scripts/bundle.sh"
+RELEASE = ROOT / ".github/workflows/release.yml"
 # sudo logs what it was asked: the test is not root and cannot give files to other ids.
 SUDO = '#!/bin/sh\nprintf "sudo %s\\n" "$*" >> "$STUB_LOG"\n'
 FILES = [
@@ -30,6 +32,9 @@ FILES = [
     "INSTALL.md",
     "backups.sh",
     "compose.yaml",
+    "install-checks.sh",
+    "install-from.sh",
+    "install-vikha.sh",
     "install.sh",
     "upgrade-manifest.json",
     "upgrade.sh",
@@ -75,10 +80,52 @@ def test_the_bundled_upgrade_reads_backups_beside_it_not_the_repository(tmp_path
     ]
 
 
-def test_the_notes_open_with_the_install_and_update_commands(tmp_path: Path) -> None:
+def test_ac1_the_install_command_is_an_asset_of_its_own_beside_the_bundle(tmp_path: Path) -> None:
+    folder = bundled(tmp_path)
+    asset = (tmp_path / "out/install-vikha.sh").read_text()
+    source = (ROOT / "deploy/install-vikha.sh").read_text()
+    assert asset == (folder / "install-vikha.sh").read_text() == source.replace("@VERSION@", "1.5.0")
+    assert "\nRELEASED=1.5.0\n" in asset
+    upload = next(line for line in RELEASE.read_text().splitlines() if "gh release upload" in line)
+    assert 0 < upload.index("vikha-deploy-") < upload.index(" out/install-vikha.sh ")
+
+
+def jobs() -> dict[str, str]:
+    """The text of every job of the release workflow, by its name."""
+    parts = re.split(r"^  ([a-z-]+):\n", RELEASE.read_text().split("\njobs:\n")[1], flags=re.MULTILINE)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def test_the_product_s_newest_release_is_marked_latest_with_the_manifest_s_version() -> None:
+    run = next(line.split("run: ", 1)[1] for line in jobs()["latest"].splitlines() if "--latest" in line)
+    stub = 'gh() { echo "gh $*"; }\n'
+    said = subprocess.run(["bash", "-c", stub + run], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    version = (ROOT / "version.txt").read_text().split()[0]
+    assert said == f"gh release edit vikha-v{version} --latest\n"
+
+
+def test_the_latest_mark_waits_for_the_bundle_and_is_made_after_the_plugin_s_release_too() -> None:
+    latest = jobs()["latest"]
+    assert "    needs: [release-please, bundle]\n" in latest
+    # `!cancelled()`: without it a job whose need was skipped (the bundle, when only the plugin came out) is skipped too.
+    condition = next(line for line in latest.splitlines() if line.startswith("    if: "))
+    assert "!cancelled()" in condition
+    assert "needs.release-please.outputs.released == 'true'" in condition
+    assert 'contains(fromJSON(\'["success", "skipped"]\'), needs.bundle.result)' in condition
+    assert "released: ${{ steps.release.outputs.releases_created }}" in jobs()["release-please"]
+
+
+def test_a_failed_latest_mark_stops_neither_the_bundle_nor_the_image() -> None:
+    needs = {name: line for name, text in jobs().items() for line in text.splitlines() if line.startswith("    needs:")}
+    assert [name for name, line in needs.items() if "latest" in line] == []
+    assert [name for name, text in jobs().items() if "--latest" in text] == ["latest"]
+    assert set(jobs()) == {"release-please", "image", "bundle", "latest"}
+
+
+def test_the_notes_open_with_the_guide_s_install_line_and_the_update_command(tmp_path: Path) -> None:
     bundled(tmp_path)
     notes = (tmp_path / "out/notes-head-1.5.0.md").read_text()
-    assert "releases/download/vikha-v1.5.0/vikha-deploy-1.5.0.tar.gz | tar -xz && bash install.sh" in notes
+    assert "[INSTALL.md](https://github.com/codestreamly/vikha/blob/main/deploy/INSTALL.md#install)" in notes
     assert "bash upgrade.sh 1.5.0" in notes
 
 

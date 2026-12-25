@@ -1,88 +1,118 @@
 # Install Vikha
 
 Written for an AI agent (Claude Code, Codex, Cursor...) that installs Vikha for a person; a person who installs by
-hand follows the same steps. Vikha is a planning tool for a project manager and the team: milestones, the work
+hand runs the same line. Vikha is a planning tool for a project manager and the team: milestones, the work
 under them, each person's load, problems and payments, over the team's Jira.
 
-What you end with: a copy of Vikha running in Docker on this machine, in a folder of its own, at its own address.
+What you end with: a copy of Vikha running in Docker on this machine, in a folder of its own, open in the browser.
 
 ## Rules for the agent
 
+- **Run the one line under [Install](#install), and ask nothing first.** It asks nothing either. When it stops, it says
+  why and names the option that settles it: ask the person that one thing, then run the line again with the option.
+- **Take nothing else.** Clone no repository, and look into no folder but the copy's own. An old copy is brought back
+  only when the person says so and names its folder; never search for one.
+- **Leave the company to the page.** Its name and its address are typed by the person in the browser: ask for neither.
+- **Install only.** Ask nothing about the tracker, its account or the team: the person sets them on the page. The
+  sections under [Only when the person asks](#only-when-the-person-asks) are for a person who asks for them here.
 - **Never type a secret.** The person enters every token and password themselves: the Atlassian API token, the
   password of any account. You tell them which file or prompt and wait. Never print a secret, never put one
   in a command line or in a chat message.
-- **Ask first, in one message**, each question with its default so a «yes» takes them all, and nothing else before
-  the copy runs:
-  1. Where: the copy's folder (default `~/vikha`).
-  2. New, or brought back from an old copy's folder (then: which folder).
-     Look for old copies first and offer each found as its own answer, with its full path:
-     `find ~ -maxdepth 4 -name compose.yaml -exec grep -l '^name: vikha$' {} + 2>/dev/null`, each parent folder
-     that also holds `.env` and `secrets/`. Recommend one found over «New»; a path is an answer, never «type it in».
-  3. The address (default `vikha.local`).
-  4. The port (default `63300`; if it is taken, say so and offer the next free one).
-- **Decide alone** the rest that needs no person, such as the compose project name.
-- **Install only.** Ask nothing about the tracker, its account or the team: the person sets them on the page
-  (Settings → the workspace's settings). Steps 6 to 8 run only when the person asks for them here.
-- **Check every step** against its expected result before the next one. When a result differs, read
-  [When a step fails](#when-a-step-fails); if it is not there, stop and show the person the output.
-
-## Before you start
-
-| Need                                                     | Check                                       | Expected                       |
-| -------------------------------------------------------- | ------------------------------------------- | ------------------------------ |
-| Docker with compose (OrbStack, Docker Desktop or Engine) | `docker compose version`                    | `Docker Compose version v2...` |
-| Docker running                                           | `docker info --format '{{.ServerVersion}}'` | a version number, no error     |
-| `openssl`, `tar`, `curl`                                 | `command -v openssl tar curl`               | three paths                    |
-
-OrbStack gives the copy an `https://<name>.local` address; with another Docker the address is
-`http://127.0.0.1:<port>`.
 
 ## Install
 
-0. **Ask the person, and wait for the answers.** Nothing on the disk or in Docker changes before them. Look for
-   old copies first (the command under «Ask first, in one message» above), then ask its four questions in one
-   message, each with its default, an old copy found offered as an answer with its full path. Expected: the four
-   answers. Never pick them yourself, even when a default looks obvious.
+The machine needs Docker with compose, running (OrbStack, Docker Desktop or Docker Engine), and `curl`, `tar` and
+`openssl`; the line says which one is missing. macOS or Linux, no root:
 
-1. **Pick the release:**
-   `curl -fsSL "https://api.github.com/repos/CodeStreamly/Vikha/releases?per_page=20" | grep -o '"tag_name": *"vikha-v[^"]*"' | head -1`.
-   Expected: a tag like `vikha-v0.4.1`; the version is what follows `vikha-v`. Set `VERSION` to it.
+```sh
+curl -fsSL -o install-vikha.sh https://github.com/codestreamly/vikha/releases/latest/download/install-vikha.sh && bash install-vikha.sh
+```
 
-2. **Make the copy's folder**, the one the person named (one folder per copy):
-   `mkdir -p <folder> && cd <folder>`. Expected: an empty folder. A folder that already has `.env` is a copy already:
-   stop and ask the person.
+It downloads the newest release's installer into the folder it is run in (`install-vikha.sh`), then runs it: the copy
+goes into `~/vikha`, is started and opened in the browser. The first start downloads the images and takes a few minutes. Expected: exit code 0
+and the last line `Vikha is running. Open <address>`. Tell the person that address and end there: the page asks for the
+company's name and address, and everything else (signing in, the tracker, the team, connecting an agent) is done there
+too.
 
-3. **Download and unpack the bundle:**
-   `curl -fsSL "https://github.com/codestreamly/vikha/releases/download/vikha-v${VERSION}/vikha-deploy-${VERSION}.tar.gz" | tar -xz`.
-   Expected: `compose.yaml`, `install.sh`, `upgrade.sh`, `backups.sh`, `.env.example`, `INSTALL.md` and
-   `upgrade-manifest.json` in the folder.
+Run again, the line installs nothing a second time: it starts the copy if it is stopped and opens it. Another company
+needs no second install: «Create a workspace» on the page makes it.
 
-4. **Prepare the folder:** run `bash install.sh` in it; it needs no password and no root. Expected: its last line
-   `install: ... is ready`, and `.env`, `secrets/`, `team/`, `finance/`, `backups/` exist. It never overwrites a copy.
-   **Brought back from an old copy:** if the old copy still runs, stop it first, in its folder: `docker compose stop`.
-   It writes a last dump as it stops; without it, what was entered since the day's dump does not come. Then run
-   `bash install.sh --from <the old copy's folder>` in the new folder instead. It takes the old copy's secrets
-   (`workspace.key`, which opens the tokens kept in the data, among them), team, finance, dumps, settings and
-   `compose.override.yaml`, and prints the newest dump and three commands. If it says that `workspace.key` is missing,
-   run the command it prints before anything else. Do step 5, skip steps 6 to 8 (they came with it), run the three
-   commands one by one instead of step 9, then step 10. Expected: each exits 0; when the second fails, stop: nothing
-   was loaded, and starting the copy would open it empty. For an old copy of an earlier release the third is
-   `bash upgrade.sh <VERSION>`, which moves its data to this release and goes back to the old one if that fails. The volumes are named by the project, `vikha`
-   (`name:` in `compose.yaml`) unless `.env` sets `COMPOSE_PROJECT_NAME`, whatever the folder: if
-   `docker volume ls` already shows `<that name>_db` (the old copy's data still in Docker), stop and ask the person.
+**Options**, written at the end of the line, after `install-vikha.sh`, each only when the person asked for it or the installer stopped for it:
 
-5. **Name the address** the person chose (a second copy on this machine needs its own). In `.env`, change the lines
-   that are there, never add a second one: `VIKHA_DOMAIN=<name>.local` (`vikha.local` already in a new copy; one
-   brought back holds the old copy's), `VIKHA_PORT` and, for a second copy, `COMPOSE_PROJECT_NAME=vikha-<name>`.
-   Expected: `grep -cE '^ *(export +)?VIKHA_DOMAIN *[=:]' .env` → `1`, and no other copy uses the
-   same three (`docker compose ls`, `docker ps --format '{{.Ports}}'`).
+| Option              | What it sets                                         | Default                                       |
+| ------------------- | ---------------------------------------------------- | --------------------------------------------- |
+| `--folder <folder>` | the copy's folder                                    | `~/vikha`                                     |
+| `--port <port>`     | the port on this machine                             | `63300`, or the next free one, which it names |
+| `--address <name>`  | the copy's own address, a `.local` name              | `vikha.local`                                 |
+| `--name <name>`     | the name Docker keeps the copy's data under          | `vikha`                                       |
+| `--from <folder>`   | an [old copy](#bring-back-an-old-copy) to bring back | none: a new copy                              |
 
-6. **Point it at the team's Jira** (only when the person asks for it here; else they do it on the page). Ask the
-   person for their Atlassian site and Jira project key, then set in
+**The copy's own address is not a company's.** The copy's own is where this installation of Vikha answers:
+`https://vikha.local` with OrbStack, `http://127.0.0.1:<port>` with another Docker. A company's address is a name under
+it, such as `https://acme.vikha.local`, which the person chooses on the page.
+
+**A copy's settings and secrets are never replaced.** When the installer says a copy was started and lacks a part, that
+part is the person's to put back. When it says it kept an `.env` or a `secrets` folder under another name, tell the
+person that name.
+
+**When it stops** because the name or the address already belongs to something, ask the person which they want: to open
+the copy that is there (the installer names its folder when Docker knows it), to bring back an old copy, or to
+install beside it with the options the installer names (such as `--name vikha-2 --address vikha-2.local`, and a
+`--folder` of its own).
+
+## Only when the person asks
+
+### Bring back an old copy
+
+The person names the old copy's folder: run the line with `--from <that folder>`, and `--folder <another folder>` when
+the old copy lies in `~/vikha`. It needs nothing else: it takes the old copy's secrets (`workspace.key`, which opens the
+tokens kept in the data, among them), team, finance, dumps, settings and `compose.override.yaml`, loads the newest dump
+before the first start, and moves the data of an earlier release to this one. The old folder, and its data in Docker,
+stay as they are.
+
+If the old copy runs in this Docker, the installer stops it (`docker compose stop`) once nothing else is in the way, and
+the old copy writes its last dump as it stops. When it writes none, or `backups/` holds one of a later day or time that
+would be loaded instead, nothing is brought back: the installer starts the old copy again and says why. An old copy that
+runs on another machine is stopped there by the person before its folder is brought over; one with no dump in `backups/`
+is refused before anything is made.
+
+The newest dump is the one of the latest day in its name, and of that day the last `-stop` dump when there is one. A
+copied file's own time says nothing. A dump an update made (`-before-` in its name) is never loaded by itself:
+
+- when it is of a later day than the one loaded, the installer names it: tell the person;
+- when the old copy has no other dump, nothing is made. If the copy is stopped, the installer gives the command that
+  brings the newest of them back: ask the person whether they want that data, which ends where that update began.
+
+The lines before the last name the dump that was loaded and its day, and any copy of that name that was not stopped.
+Tell the person both: what was entered after that dump is not in the new copy.
+
+When the installer says that Docker started the old copy from another folder, ask the person whether its folder was
+moved. If it was, they start it once where it is now, as the installer says; if that is another copy, add the `--name`
+it offers. When that folder still holds a copy, the installer offers only the `--name`: do not start the old copy.
+
+If loading fails, the copy is not started, since it would open empty: put right what the output says and run the same
+line again; it goes on from there.
+
+### A second copy on this machine
+
+A copy of its own, with its own data, for a team that must not share one: the line with a folder, a name and an address
+of its own, `--folder ~/vikha-<name> --name vikha-<name> --address <name>.local`. The port is found by itself.
+
+### Change a copy's address or port
+
+In the copy's `.env`, change the lines that are there, never add a second one: `VIKHA_DOMAIN=<name>.local` and
+`VIKHA_PORT`. Expected: `grep -cE '^ *(export +)?VIKHA_DOMAIN *[=:]' .env` → `1`. Then `docker compose up -d --wait`.
+Never change `COMPOSE_PROJECT_NAME` of a copy that has data: Docker keeps the data under the name it had.
+
+### Set the tracker by file
+
+The page does the same in Settings → the workspace's settings; what is set here wins over the page.
+
+1. **The team's Jira.** Ask the person for their Atlassian site and Jira project key, then set in the copy's
    `.env`: `ATLASSIAN_SITE=https://<site>.atlassian.net`, `JIRA_PROJECT=<KEY>`. Optional, if the person uses them:
    `PRIORITIES_PAGE_ID` (a Confluence page that ranks the projects), `TIME_OFF_CALENDAR_ID` or `TIME_OFF_ICS_URL`.
 
-7. **The Atlassian account.** The person creates an API token at
+2. **The Atlassian account.** The person creates an API token at
    https://id.atlassian.com/manage-profile/security/api-tokens and writes `secrets/confluence.env` themselves:
 
    ```
@@ -93,35 +123,30 @@ OrbStack gives the copy an `https://<name>.local` address; with another Docker t
    Expected: the file exists with both names (check with `grep -c '^CONFLUENCE_' secrets/confluence.env` → `2`,
    never by reading it).
 
-8. **The team.** Ask the person who is on the team, then write `team/config.toml`, one block per person (`account`
-   is the person's id in the task source; for Jira, the Atlassian account id that ends the profile page's address;
-   an older file's `jira` key is read the same):
+3. **Restart the copy** so that it reads them: `docker compose up -d --wait` in its folder.
 
-   ```toml
-   timezone = "Europe/Lisbon"
+### Set the team by file
 
-   [[person]]
-   name = "Nadia"
-   account = "<account id>"
-   week_hours = 40
-   email = "nadia@example.com"
-   away = ["2026-12-24..2026-12-31"]  # optional: days off
-   ```
+Ask the person who is on the team, then write `team/config.toml`, one block per person (`account`
+is the person's id in the task source; for Jira, the Atlassian account id that ends the profile page's address;
+an older file's `jira` key is read the same):
 
-9. **Start it:** `docker compose up -d --wait`. Expected: every service `Healthy` or `Running`, the command exits 0.
+```toml
+timezone = "Europe/Lisbon"
 
-10. **Check it works:**
-    - `curl -sk https://<VIKHA_DOMAIN>/health` (without OrbStack: `curl -s http://127.0.0.1:<VIKHA_PORT>/health`).
-      Expected: `{"status":"ok","version":"<VERSION>",...}`.
-    - Open the address in a browser. Expected: Vikha's page. Until the tracker is set (on the page, or by steps 6
-      and 7) the chart has no projects and its bar at the top says what is missing.
+[[person]]
+name = "Nadia"
+account = "<account id>"
+week_hours = 40
+email = "nadia@example.com"
+away = ["2026-12-24..2026-12-31"]  # optional: days off
+```
 
-11. **Payments** (only if the person has a payments file): put it at `finance/payments.json`, wait five seconds (the
-    copy hands it to the app), then `docker compose exec gantt node src/main.ts import-payments`. Expected: it exits
-    0; it fills an empty database only, once.
+### Import payments
 
-Then open the address for the person (macOS: `open https://<VIKHA_DOMAIN>`; Linux: `xdg-open`) and end there:
-everything else (signing in, the tracker, the team, connecting an agent) the person does on the page.
+Only if the person has a payments file: put it at `finance/payments.json`, wait five seconds (the
+copy hands it to the app), then `docker compose exec gantt node src/main.ts import-payments`. Expected: it exits
+0; it fills an empty database only, once.
 
 ## Connect an AI agent
 
@@ -199,8 +224,8 @@ it in force. An edited `compose.yaml` is replaced by the release's, and the edit
 `upgrade: compose.yaml was edited in this copy: it is kept as ...` says; move its changes into `compose.override.yaml`.
 
 A copy whose Settings says «Updated by command» has no updater (`README.md` → Which kind of copy this is says how
-to tell the kinds apart). To give it the button, in its folder: unpack the bundle of the version it runs, as in
-Install, and run `bash install.sh`; expected: `install: restart the copy to start what was added: docker compose up -d`.
+to tell the kinds apart, and gives the command). To give it the button, in its folder: unpack the bundle of the
+version it runs and run `bash install.sh`; expected: `install: restart the copy to start what was added: docker compose up -d`.
 Run that, then Settings → Updates shows the updater, and «Update to …» once a newer release is out. A copy that was
 run from a checkout (its folder held no `compose.yaml`) runs from its own folder from then on.
 
@@ -215,13 +240,39 @@ bash -c 'source backups.sh; restore_into "$(docker compose ps -q db)" "$1" postg
 docker compose up -d
 ```
 
+## Remove a copy
+
+**Only on the person's own yes**, asked for this alone: it deletes the copy's data in Docker for good. Say which folder
+the copy is in and what goes before you ask. In the copy's folder:
+
+1. **Stop it:** `docker compose stop`. It writes a last dump into `backups/` as it stops; without it, what was entered
+   since the day's dump does not come back. Expected: `ls -t backups | head -n 1` names a `gantt-<date>-<time>-stop.dump`
+   of this minute, and `secrets/workspace.key` is there. If not, stop and tell the person: the data would have no copy.
+2. **Remove its containers and its data in Docker:** `docker compose down --volumes`. Expected: exit code 0, and
+   `docker volume ls` shows no `<name>_db` any more, `<name>` being `vikha` or the `COMPOSE_PROJECT_NAME` of its `.env`.
+3. **Leave the folder.** Its settings, secrets and dumps are the person's, to keep or to move away; never delete it.
+
+**To bring it back**, install again with `--from <the kept folder>` and a `--folder` of its own
+([Bring back an old copy](#bring-back-an-old-copy)). Do not run the line on the kept folder itself: with its data gone
+from Docker, that copy would open empty.
+
+**The data of a copy whose folder is gone** stays in Docker. `docker volume ls` shows it: the names start with the
+copy's name (`vikha_db`, `vikha_data`, `vikha_secrets`, `vikha_team`, `vikha_finance`; `vikha-acme_db` is another
+copy's). Removing it is the same decision, and with no folder there is no dump to come back to: only after the
+person's yes, `docker volume rm` with those exact names. Docker refuses one that a container still uses: stop there and
+show the person.
+
 ## When a step fails
 
-| Symptom                                                         | Fix                                                                                         |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `denied` or `unauthorized` pulling `ghcr.io/codestreamly/vikha` | An old login to ghcr.io is in the way: `docker logout ghcr.io`, then try again.             |
-| `install: this copy has everything` in a folder meant to be new | The folder is a copy already, left as it was: use another folder, or update this one.       |
-| `install: ... runs <version>, newer than this bundle's`         | The old copy's data is newer than this bundle: do step 3 again with that version or later.  |
-| `port is already allocated`                                     | Another copy or program holds `VIKHA_PORT`: pick another port in `.env` (step 5).           |
-| The address does not answer, `/health` on `127.0.0.1` does      | No OrbStack, or `VIKHA_DOMAIN` is not a `.local` name: use `http://127.0.0.1:<VIKHA_PORT>`. |
-| The red bar says «No Atlassian settings»                        | Step 6 or 7 is missing; after fixing, `docker compose up -d` and reload the page.           |
+| Symptom                                                                    | Fix                                                                                                |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| The line ends with `curl: (22)` and `404`, or `curl: (6)`, `(7)` or `(28)` | A release is being published, or there is no network: run the same line again in a few minutes.    |
+| `Vikha could not be downloaded`                                            | The same: run the same line again in a few minutes.                                                |
+| `this script is not a release's`                                           | It was run from a clone: run the line of [Install](#install) instead.                              |
+| `holds something else already`                                             | The folder is not Vikha's (no `VIKHA_VERSION` in its `.env`): `--folder <another folder>`.         |
+| `denied` or `unauthorized` pulling `ghcr.io/codestreamly/vikha`            | An old login to ghcr.io is in the way: `docker logout ghcr.io`, then run the line again.           |
+| `manifest unknown` pulling it                                              | A release this new is still being built: run the line again in some minutes.                       |
+| `install: ... runs <version>, newer than this bundle's`                    | The old copy runs a newer build than the newest release: bring it back once that release is out.   |
+| `port is already allocated`                                                | Another program took the port meanwhile: [change the port](#change-a-copys-address-or-port).       |
+| The address does not answer, `/health` on `127.0.0.1` does                 | No OrbStack, or `VIKHA_DOMAIN` is not a `.local` name: use `http://127.0.0.1:<VIKHA_PORT>`.        |
+| The red bar says «No Atlassian settings»                                   | The tracker is not set: on the page, or [by file](#set-the-tracker-by-file), then reload the page. |

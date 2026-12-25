@@ -11,12 +11,12 @@ Each product release (`vikha-vX.Y.Z` on GitHub, `.github/workflows/release.yml`)
 - the image `ghcr.io/codestreamly/vikha:<version>` (and `:latest`): the app;
 - the image `ghcr.io/codestreamly/vikha:<version>-updater`: the copy's updater (below), the same server with the
   Docker CLI and `upgrade.sh`;
-- the bundle `vikha-deploy-<version>.tar.gz` (`scripts/bundle.sh`): `compose.yaml`, `upgrade.sh`, `install.sh`,
-  `backups.sh`, `.env.example`, `INSTALL.md` and `upgrade-manifest.json`, everything a copy's folder needs, with the
-  version written in;
+- the install command `install-vikha.sh`, which `INSTALL.md`'s one line downloads and runs;
+- the bundle `vikha-deploy-<version>.tar.gz` (`scripts/bundle.sh`), everything a copy's folder needs, with the version
+  written in;
 - `upgrade-manifest.json` on its own: every breaking release's upgrade steps (`deploy/upgrades/`, joined);
 - notes that open with the «Upgrade» section (from the upgrade files: by the version a copy runs, what to install
-  first and which steps apply), then the two commands to install or update, then the changelog.
+  first and which steps apply), then how to install or update, then the changelog.
 
 Only plain `X.Y.Z` tags count as releases; the server compares them by SemVer (`@vikha/domain` → `semver.ts`).
 
@@ -45,19 +45,13 @@ Only plain `X.Y.Z` tags count as releases; the server compares them by SemVer (`
 
 ## Install
 
-In a new folder, from the release's link (the commands are at the top of every release's notes, and in
-`INSTALL.md` inside the bundle):
-
-```sh
-mkdir -p ~/vikha-acme && cd ~/vikha-acme
-curl -fsSL https://github.com/codestreamly/vikha/releases/download/vikha-v0.5.0/vikha-deploy-0.5.0.tar.gz | tar -xz
-bash install.sh
-```
+With one line, which is in [`INSTALL.md` → Install](INSTALL.md#install) with its options. It runs `install-vikha.sh`: the
+bundle of the release it came with goes into the copy's folder, `install.sh` makes the folder ready, and the copy is started and
+opened.
 
 `install.sh` (`deploy/install.sh`) needs no root. In a new folder it writes `.env` from `.env.example` with the
 folder's absolute path, the three secrets, and the folders below; in a copy's folder it only adds what is missing
-(Which kind of copy this is, below). The team then fills in `.env`,
-`team/config.toml` and `secrets/confluence.env`, and runs `docker compose up -d`.
+(Which kind of copy this is, below).
 
 The secrets are yours (`secrets/` 0700, the files 0600), never readable by the machine's other people, and no step
 needs root, on macOS or Linux. At every start the one-shot service `secret-copy` reads `secrets/` as root inside
@@ -76,7 +70,7 @@ it cannot copy is said in `docker compose logs folder-copy`, and the app keeps t
 
 | Path                    | What                                                                                                       |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
-| the bundle's files      | `compose.yaml`, `upgrade.sh`, `install.sh`, `backups.sh`, `.env.example`, `INSTALL.md`, the manifest       |
+| the bundle's files      | `compose.yaml`, the scripts, `.env.example`, `INSTALL.md`, the manifest                                    |
 | `compose.override.yaml` | the team's own settings of the containers, when it has any (Update, below); no update changes it           |
 | `.env`                  | the release the copy runs, the updater's three lines, and the workspace's settings (`.env.example`)        |
 | `secrets/`              | `db_password`, `db_admin_password`, `updater_secret`, `confluence.env`, `workspace.key` (seals the tokens) |
@@ -143,7 +137,7 @@ copy runs the updater) and fetches the release's bundle, and asks the new image 
 must install first, which stops it before anything changes (`.claude/rules/versioning/upgrade-files.md`). Then it
 stops the app and dumps its schema into `backups/` (`gantt-<time>-before-0.5.0.dump`), runs each step whose
 read-only check holds on the copy, then its verify, and prints `not needed` for the rest. It puts the bundle's files into the folder
-(`compose.yaml`, `upgrade.sh`, `install.sh`, `backups.sh`, `.env.example`, `INSTALL.md`; never `.env`, `secrets/`
+(`compose.yaml`, the scripts, `.env.example`, `INSTALL.md`; never `.env`, `secrets/`
 or the data), runs the new `install.sh` for what the copy lacks, starts the new image and waits for `/health` to
 answer `ok` with `0.5.0`, then runs the release's checks after the start. Then it writes `VIKHA_VERSION=0.5.0` into `.env`, and a one-off container moves the
 updater to `0.5.0-updater` a few seconds later. If a step, the new version or a check fails, it puts the old files back,
@@ -243,12 +237,11 @@ An AI agent works in the copy at `https://<VIKHA_DOMAIN>/mcp` with the copy's ke
 ## Restore it after the volumes were lost
 
 The tokens a workspace keeps in the database are sealed with `secrets/workspace.key`, which every start puts back
-into the volume, so a dump comes back whole only beside the folder's key: restore in the same folder, or install a
-new folder with `bash install.sh --from <the old folder>`, which takes the key, the other secrets, the settings and
-the dumps, and prints these commands for the newest dump, the last one `upgrade.sh` when the old copy ran an earlier
-release (`INSTALL.md`, step 4). The newest dump of `backups/` loads into the
-copy's empty database as the app's role, in one transaction, the way `scripts/restore.sh` loads one in development
-(`restore_into` in `backups.sh`):
+into the volume, so a dump comes back whole only beside the folder's key: restore in the same folder, or
+bring the old folder back into a new one ([`INSTALL.md` → Bring back an old copy](INSTALL.md#bring-back-an-old-copy)),
+which takes the key, the other secrets, the settings and the dumps, and loads the newest. In the same folder, the
+newest dump of `backups/` loads into the copy's empty database as the app's role, in one transaction, the way
+`scripts/restore.sh` loads one in development (`restore_into` in `backups.sh`):
 
 ```sh
 docker compose up -d --wait db

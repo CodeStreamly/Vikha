@@ -5,9 +5,9 @@
 # workflow tags the release and publishes it on GitHub.
 # A release of the product (the root component, path ".") also publishes its image, the one a team's copy runs
 # (deploy/; built by .github/workflows/image.yml); the release gets the install bundle vikha-deploy-<version>.tar.gz,
-# the upgrade manifest upgrade-manifest.json (deploy/upgrades/ joined) and notes that open with an «Upgrade» section
-# written from the upgrade files, never from commit footers (scripts/checks/upgrade_notes.py), then the commands to
-# install or update. The plugin's releases make no image.
+# the install command install-vikha.sh, the upgrade manifest upgrade-manifest.json (deploy/upgrades/ joined) and notes
+# that open with an «Upgrade» section written from the upgrade files, never from commit footers
+# (scripts/checks/upgrade_notes.py), then how to install or update. The plugin's releases make no image.
 name: release
 
 on:
@@ -30,6 +30,7 @@ jobs:
       issues: write
     outputs:
       created: ${{ steps.release.outputs.release_created }}
+      released: ${{ steps.release.outputs.releases_created }}
       version: ${{ steps.release.outputs.version }}
       sha: ${{ steps.release.outputs.sha }}
     steps:
@@ -66,8 +67,8 @@ jobs:
       version: ${{ needs.release-please.outputs.version }}
       sha: ${{ needs.release-please.outputs.sha }}
 
-  # The install bundle and the upgrade manifest (scripts/bundle.sh) attached to the release, the upgrade files checked
-  # first, and its notes headed by the «Upgrade» section and the two commands that install or update a copy.
+  # The install bundle, the install command and the upgrade manifest (scripts/bundle.sh) attached to the release, the
+  # upgrade files checked first, and its notes headed by the «Upgrade» section and how to install or update a copy.
   bundle:
     needs: release-please
     if: ${{ needs.release-please.outputs.created == 'true' }}
@@ -84,9 +85,28 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/checks/upgrade_check.py
       - run: bash scripts/bundle.sh "${VERSION}" out
-      - run: gh release upload "vikha-v${VERSION}" "out/vikha-deploy-${VERSION}.tar.gz" out/upgrade-manifest.json --clobber
+      # The bundle first: the script downloads it, so the script is never there without it.
+      - run: gh release upload "vikha-v${VERSION}" "out/vikha-deploy-${VERSION}.tar.gz" out/install-vikha.sh out/upgrade-manifest.json --clobber
       - run: |
           python3 scripts/checks/upgrade_notes.py notes out/upgrade-manifest.json "${VERSION}" > out/upgrade.md
           gh release view "vikha-v${VERSION}" --json body --jq .body > out/changelog.md
           cat out/upgrade.md "out/notes-head-${VERSION}.md" out/changelog.md > out/notes.md
           gh release edit "vikha-v${VERSION}" --notes-file out/notes.md
+
+  # GitHub marks each release published as the latest, the plugin's too, and INSTALL.md's one line downloads from
+  # releases/latest: after every release the product's newest one is marked again, a new one once its bundle and its
+  # install command are there. The bundle is skipped when only the plugin came out. No job needs this one: a mark that
+  # fails takes nothing with it.
+  latest:
+    needs: [release-please, bundle]
+    if: ${{ !cancelled() && needs.release-please.outputs.released == 'true' && contains(fromJSON('["success", "skipped"]'), needs.bundle.result) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to mark the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "vikha-v$(jq -er '.["."]' .release-please-manifest.json)" --latest

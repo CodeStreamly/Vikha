@@ -64,13 +64,13 @@ tag_as() {
   done
 }
 
-# A version's bundle unpacked into a new folder, as INSTALL.md's step 3 does it from the release.
+# A version's bundle unpacked into a new folder, as deploy/install-vikha.sh does it from the release.
 unpack() {
   mkdir -p "$1"
   tar -xzf "${WORK}/bundles/vikha-deploy-$2.tar.gz" -C "$1"
 }
 
-# The address the person chose, INSTALL.md's step 5: the copy's own project name, its port and its domain.
+# The names install-vikha.sh gives a copy: its own project name, its port and its domain.
 name_address() {
   local folder="$1"
   grep -v -E '^(COMPOSE_PROJECT_NAME|VIKHA_PORT|VIKHA_DOMAIN|VIKHA_AUTO_UPDATE)=' "${folder}/.env" > "${folder}/.env.named"

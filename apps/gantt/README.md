@@ -36,9 +36,9 @@ docker compose up -d --build
 each has and deletes nothing until `replace` is typed. Then it stops the app, writes a dump
 (`$VIKHA_BACKUPS/gantt-<date>-<time>-before-seed.dump`), drops everything the role `vikha` owns and the task copies in
 the app's volume, and starts the app empty: the next to sign in is asked to make its first workspace. To start the app
-with its data as it is, use `docker compose up -d` instead. The dump goes back in four steps from the repository's
-root: `docker compose -f apps/gantt/compose.yaml stop`, `supabase db reset --workdir apps/gantt`, `touch` that dump, so
-it is the newest, and `bash scripts/restore.sh`.
+with its data as it is, use `docker compose up -d` instead. The dump goes back in three steps from the repository's
+root: `docker compose -f apps/gantt/compose.yaml stop`, `supabase db reset --workdir apps/gantt` and
+`bash scripts/restore.sh <that dump>`.
 
 **A checkout from before the demo** (its `.env` says `VIKHA_TEAM=./seed/team`) still starts with `docker compose up -d`
 and keeps its workspace: the database holds the team, the payments and its settings, and the task copy is in the app's

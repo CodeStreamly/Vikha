@@ -6,12 +6,12 @@
 
 ## Install
 
-Before any command that changes something, ask the person where, new or from an old copy's folder, the address
-and the port, in one message, and wait (INSTALL.md → Install, step 0). Install only, then open the address: the
-tracker and the team are set on the page.
+Run the one line of INSTALL.md → Install and ask nothing first: it installs the newest release into `~/vikha`, starts it
+and opens it, and the page asks the person for the company. When it stops, ask the person the one thing it names. Clone
+nothing, search for no old copy: one is brought back only when the person names its folder.
 
-- [INSTALL.md](https://github.com/codestreamly/vikha/blob/main/deploy/INSTALL.md): install a copy step by step, each
-  step with what to expect; the same file is in every release's bundle.
+- [INSTALL.md](https://github.com/codestreamly/vikha/blob/main/deploy/INSTALL.md): the line, its options, and what is
+  done only when the person asks; the same file is in every release's bundle.
 - [README.md](https://github.com/codestreamly/vikha/blob/main/deploy/README.md): what a copy is, its folder, the
   three kinds of copy and how each is updated.
 

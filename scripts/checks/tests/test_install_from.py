@@ -4,13 +4,14 @@
 
 install.sh runs for real in a temporary folder that holds what it reads from a bundle (`.env.example` with the
 version written in, `compose.yaml`); the old copy is a folder made here with invented settings. No container,
-image or network is touched: loading the dump into the database is INSTALL.md's step, run by the agent, and proven
+image or network is touched: loading the dump into the database is install-vikha.sh's step, and proven
 with real containers by scripts/checks/copy_back.sh (#375).
 """
 
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -71,16 +72,6 @@ def test_a_new_copy_sets_no_tracker_so_the_page_can_set_it(tmp_path: Path) -> No
     assert set_here == ["ATLASSIAN_SITE=", "JIRA_PROJECT="]
 
 
-def test_ac1_the_agent_asks_the_four_questions_first_each_with_its_default() -> None:
-    guide = (ROOT / "deploy/INSTALL.md").read_text(encoding="utf-8")
-    first = guide[guide.index("- **Ask first, in one message**") : guide.index("- **Decide alone**")]
-    assert "1. Where: the copy's folder (default `~/vikha`)." in first
-    assert "2. New, or brought back from an old copy's folder (then: which folder)." in first
-    assert "3. The address (default `vikha.local`)." in first
-    assert "4. The port (default `63300`;" in first
-    assert "bash install.sh --from <the old copy's folder>" in guide
-
-
 def test_ac2_a_copy_from_an_old_folder_takes_its_secrets_team_finance_and_dumps(tmp_path: Path) -> None:
     folder, old = new_copy(tmp_path), old_copy(tmp_path)
     assert run(folder, "--from", str(old)).returncode == 0
@@ -122,7 +113,7 @@ def test_ac1_an_old_copy_that_names_no_address_is_brought_back_at_the_default_on
 @pytest.mark.parametrize("line", ["", "VIKHA_DOMAIN=", "export VIKHA_DOMAIN=a.local", "VIKHA_DOMAIN : a.local"])
 def test_the_guide_s_check_counts_one_address_in_every_form(tmp_path: Path, line: str) -> None:
     guide = (ROOT / "deploy/INSTALL.md").read_text(encoding="utf-8")
-    check = guide[guide.index("`grep -c", guide.index("5. **Name the address**")) :].split("`")[1]
+    check = guide[guide.index("`grep -c", guide.index("### Change a copy's address or port")) :].split("`")[1]
     folder, old = new_copy(tmp_path), old_copy(tmp_path)
     (old / ".env").write_text((old / ".env").read_text().replace("VIKHA_DOMAIN=acme.local", line))
     run(folder, "--from", str(old))
@@ -277,3 +268,17 @@ def test_ac4_a_folder_that_is_a_copy_already_takes_nothing_from_the_old_one(tmp_
         f"install: {folder.resolve()} is a copy already; --from needs a new folder\n",
     )
     assert (folder / ".env").read_text() == "VIKHA_DOMAIN=kept.local\n"
+
+
+def test_a_dump_s_name_is_one_word_of_the_command_whatever_is_in_it(tmp_path: Path) -> None:
+    folder, old = new_copy(tmp_path), old_copy(tmp_path)
+    (old / "backups/a copy; $(b).dump").write_text("newest")
+    beside = tmp_path / "bundle"
+    beside.mkdir()
+    (beside / "install.sh").write_text(INSTALL.read_text())
+    named = 'newest_dump() { echo "$1/a copy; \\$(b).dump"; }\n'
+    (beside / "backups.sh").write_text((ROOT / "scripts/backups.sh").read_text() + named)
+    call = ["bash", str(beside / "install.sh"), "--from", str(old)]
+    said = subprocess.run(call, cwd=folder, capture_output=True, text=True, check=True).stdout
+    words = shlex.split(next(line for line in said.splitlines() if "restore_into" in line))
+    assert words[3:] == ["_", "backups/a copy; $(b).dump"]

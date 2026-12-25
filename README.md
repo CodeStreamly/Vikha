@@ -13,9 +13,9 @@ problems and the money, in one view, over your task tracker or Vikha's own tasks
 
 [//]: # 'x-release-please-end'
 
-> **Installing Vikha, or asked to by a person? AI agents start at [`deploy/INSTALL.md`](deploy/INSTALL.md)**: every
-> step with its command and expected result, what to ask the person, and how to prove the copy works. People can
-> follow it by hand. To work on Vikha's code instead, read [`AGENTS.md`](AGENTS.md).
+> **Installing Vikha, or asked to by a person? AI agents start at [`deploy/INSTALL.md`](deploy/INSTALL.md)**: one
+> line installs Vikha, asks nothing and opens it in the browser. People run the same line. To work on Vikha's code
+> instead, read [`AGENTS.md`](AGENTS.md).
 
 ## Why Vikha
 

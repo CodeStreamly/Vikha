@@ -8,6 +8,9 @@
 !apps/gantt/
 !deploy/upgrade.sh
 !deploy/compose.yaml
+!deploy/install-vikha.sh
+!deploy/install-checks.sh
+!deploy/install-from.sh
 !deploy/install.sh
 !deploy/INSTALL.md
 !deploy/.env.example

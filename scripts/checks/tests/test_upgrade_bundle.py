@@ -21,7 +21,17 @@ from shellstubs import calls
 from test_upgrade import ENV, copy_folder, upgrade
 
 # The files of a release's bundle (scripts/bundle.sh), as the folder holds them before the upgrade.
-BUNDLE_FILES = ("compose.yaml", "upgrade.sh", "install.sh", "backups.sh", ".env.example", "INSTALL.md")
+BUNDLE_FILES = (
+    "compose.yaml",
+    "upgrade.sh",
+    "install-vikha.sh",
+    "install-checks.sh",
+    "install-from.sh",
+    "install.sh",
+    "backups.sh",
+    ".env.example",
+    "INSTALL.md",
+)
 # The new release's install.sh: it logs that it ran, on which folder.
 INSTALL = '#!/usr/bin/env bash\nprintf "install %s\\n" "$1" >> "$STUB_LOG"\n'
 # curl: the bundle copied to where --output says (0.4.0's is STUB_ORIGIN, any other STUB_BUNDLE; empty: not found),

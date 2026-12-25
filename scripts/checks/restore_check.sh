@@ -60,8 +60,8 @@ if [[ ${ready} -eq 0 ]]; then
 fi
 
 # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
-written="$(dump_time "${dump}")"
-echo "restore: loading ${dump##*/} (written ${written}) into a throwaway PostgreSQL 17"
+day="$(dump_day "${dump}")"
+echo "restore: loading ${dump##*/} (of ${day}) into a throwaway PostgreSQL 17"
 docker exec "${NAME}" psql -X -q -U postgres -d postgres -c \
   "CREATE ROLE vikha NOLOGIN NOSUPERUSER NOINHERIT; GRANT USAGE, CREATE ON SCHEMA public TO vikha;
    CREATE ROLE anon NOLOGIN; GRANT USAGE ON SCHEMA public TO anon;" >/dev/null

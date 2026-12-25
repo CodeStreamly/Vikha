@@ -76,8 +76,10 @@ COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr
 COPY deploy/upgrade.sh /app/deploy/upgrade.sh
 COPY scripts/backups.sh /app/deploy/backups.sh
 # The bundle a release attaches to its GitHub release (scripts/bundle.sh), for an edge build that has none (#374):
-# upgrade.sh takes it out of the new updater's image. Its .env.example keeps @VERSION@, which upgrade.sh fills.
-COPY deploy/compose.yaml deploy/upgrade.sh deploy/install.sh deploy/INSTALL.md deploy/.env.example /app/deploy/bundle/
+# upgrade.sh takes it out of the new updater's image. Its .env.example keeps @VERSION@, which upgrade.sh fills; its
+# install-vikha.sh keeps it too, and so installs nothing: there is no release of that version.
+COPY deploy/compose.yaml deploy/upgrade.sh deploy/install-vikha.sh deploy/install-checks.sh \
+  deploy/install-from.sh deploy/install.sh deploy/INSTALL.md deploy/.env.example /app/deploy/bundle/
 COPY scripts/backups.sh /app/deploy/bundle/backups.sh
 COPY deploy/upgrades /app/deploy/upgrades
 RUN { printf '{"releases":['; sep=''; for file in /app/deploy/upgrades/*.json; do \

@@ -17,6 +17,7 @@
 # What stands before and after a key in an env file's line, as Compose reads it (for sed -E and grep -E), and what a
 # release's tag looks like: for upgrade.sh and install.sh too.
 ENV_KEY='^[[:space:]]*(export[[:space:]]+)?' ENV_IS='[[:space:]]*[=:]'
+DAY='[0-9]{4}-[0-9]{2}-[0-9]{2}' # in a dump's name
 # shellcheck disable=SC2034 # read by the two scripts that source this file
 RELEASE='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
 
@@ -43,30 +44,29 @@ backups_folder() {
 
 # Fails, saying why, when the folder is missing.
 check_folder() {
-  local folder="$1"
-  if [[ ! -d "${folder}" ]]; then
-    printf 'No dump folder at %s (VIKHA_BACKUPS in apps/gantt/.env)\n' "${folder}" >&2
-    return 1
-  fi
+  [[ -d "$1" ]] || { printf 'No dump folder at %s (VIKHA_BACKUPS in apps/gantt/.env)\n' "$1" >&2 && return 1; }
 }
 
-# The newest gantt-*.dump in the folder by modification time; fails when there is none.
+# The newest of the backup service's dumps, or with a second argument `before` of those upgrade.sh made; fails when there
+# is none. The name decides alone: a copied folder has every file's time from the moment of the copy. Within a day the last
+# stop's wins over the daily one: it is the last data of its run, and a daily dump written after a stop of its day is
+# written right after the next start (`last=` in deploy/compose.yaml is empty there), with practically the same data.
 newest_dump() {
-  local folder="$1" newest="" file
-  for file in "${folder}"/gantt-*.dump; do
-    [[ -f "${file}" ]] || continue
-    if [[ -z "${newest}" || "${file}" -nt "${newest}" ]]; then newest="${file}"; fi
+  local newest="" its="" file kind='(-[0-9]{6}-stop)?'
+  [[ "${2:-}" != before ]] || kind='-[0-9]{6}-before-.+'
+  for file in "$1"/gantt-*.dump; do
+    if [[ -f "${file}" && "${file##*/}" =~ ^gantt-(${DAY}${kind})\.dump$ && "${BASH_REMATCH[1]}" > "${its}" ]]; then
+      newest="${file}" its="${BASH_REMATCH[1]}"
+    fi
   done
-  if [[ -z "${newest}" ]]; then
-    printf 'No gantt-*.dump in %s: the backup service has not written one yet\n' "${folder}" >&2
-    return 1
-  fi
+  [[ -n "${newest}" ]] ||
+    { printf 'No gantt-*.dump in %s: the backup service has not written one yet\n' "$1" >&2 && return 1; }
   printf '%s\n' "${newest}"
 }
 
-# When the dump was written, as local time (GNU and BSD date both read a file's time with -r).
-dump_time() {
-  date -r "$1" '+%Y-%m-%d %H:%M'
+# The day in a dump's name, whoever wrote it: what a person is told, for the file's time may be that of a copy.
+dump_day() {
+  if [[ "${1##*/}" =~ ^gantt-(${DAY}) ]]; then echo "${BASH_REMATCH[1]}"; else echo "a day its name does not say"; fi
 }
 
 # Fails, saying when it was written, when the dump is more than two days old at the given time (seconds since the
@@ -75,8 +75,7 @@ check_fresh() {
   local dump="$1" now="$2" written shown
   written="$(date -r "${dump}" '+%s')"
   if (( now - written > 2 * 86400 )); then
-    # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
-    shown="$(dump_time "${dump}")"
+    shown="$(date -r "${dump}" '+%Y-%m-%d %H:%M')"
     printf 'The newest dump %s was written %s, more than two days ago: %s\n' "${dump##*/}" "${shown}" \
       'the backup service is not writing dumps (docker compose ps, then its logs)' >&2
     return 1

@@ -107,12 +107,6 @@ def test_a_missing_folder_is_refused_and_an_outside_one_taken(tmp_path: Path) ->
     assert bash(f'check_folder "{tmp_path}"', plain_env()).returncode == 0
 
 
-def test_the_newest_dump_is_the_last_written_not_the_last_by_name(tmp_path: Path) -> None:
-    _, newest = make_dumps(tmp_path, "gantt-2026-12-11.dump", "gantt-2026-12-11-090000-stop.dump")
-    (tmp_path / "notes.txt").write_text("not a dump\n")
-    assert bash(f'newest_dump "{tmp_path}"', plain_env()).stdout.strip() == str(newest)
-
-
 def test_a_folder_without_a_dump_has_no_newest(tmp_path: Path) -> None:
     done = bash(f'newest_dump "{tmp_path}"', plain_env())
     assert done.returncode == 1
@@ -169,11 +163,10 @@ def copy_of_restore(tmp_path: Path) -> Path:
     return root
 
 
-def restore(root: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    """Run the copy's scripts/restore.sh."""
-    return subprocess.run(
-        ["bash", str(root / "scripts/restore.sh")], capture_output=True, text=True, env=env, check=False
-    )
+def restore(root: Path, env: dict[str, str], *dump: str) -> subprocess.CompletedProcess[str]:
+    """Run the copy's scripts/restore.sh, with the dump a person names when one does."""
+    call = ["bash", str(root / "scripts/restore.sh"), *dump]
+    return subprocess.run(call, capture_output=True, text=True, env=env, check=False)
 
 
 def test_restore_loads_the_newest_dump_into_an_empty_database_then_starts_the_app(tmp_path: Path) -> None:

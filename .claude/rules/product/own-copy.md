@@ -18,10 +18,10 @@ paths:
 - **A copy whose team changed Vikha's code waits for its team**: nothing is installed by itself; Settings says that a
   new version is out, the team's agent merges it into their changes, or a person replaces the build with the official
   one after a warning (#402).
-- **Installed by an agent from the repository's link**, which first asks, all at once and each with its default: where
-  (the folder), a new copy or one brought back from an old copy's folder (its data, key and settings), the address
-  and the port; then installs with no other question and opens the address. Install only: the tracker, its
-  account and the team are set by the person on the page.
+- **Installed with one command**, by an agent from the repository's link or by the person, with no question: it takes its
+  defaults, stops only for what it cannot settle (it names the option), and opens the copy's own address, where the
+  page asks for the company's name and address. An old copy is brought back only when the person names its folder.
+  Install only: the tracker, its account and the team are set by the person on the page.
 - **Signing in to a copy:** a copy on its own machine (every host name it answers is local) is entered by a name, no password and no
   invites: the copy keeps every name entered and lists them at sign-in in any browser, beside «Another name», and
   each name has a workspace of its own, its data apart, that name its owner; a new one makes it by the steps (#379,

@@ -22,6 +22,7 @@
 # the same with team/config.toml and finance/payments.json, again each time the person changes one.
 #
 #   bash install.sh [<the copy's folder>, the current one by default] [--from <an old copy's folder>]
+#     with --from: --check says what it would refuse and makes nothing; --commands <file> writes the commands there too
 #   bash install.sh --keep-address <the copy's folder>
 set -euo pipefail
 umask 077
@@ -34,21 +35,20 @@ source "${BACKUPS}"
 
 TARGET=.
 FROM=
-ADDRESS_ONLY=false
+ADDRESS_ONLY=false CHECK_ONLY=false COMMANDS=/dev/null
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --from)
       FROM="${2:?install: --from needs the folder of an old copy}"
       shift 2
       ;;
+    --commands) COMMANDS="${2:?install: --commands needs a file}" && shift 2 ;;
+    --check) CHECK_ONLY=true && shift ;;
     --keep-address)
       ADDRESS_ONLY=true
       shift
       ;;
-    *)
-      TARGET="$1"
-      shift
-      ;;
+    *) TARGET="$1" && shift ;;
   esac
 done
 FOLDER="$(cd "${TARGET}" && pwd)"
@@ -73,6 +73,9 @@ check_plain() {
   fi
 }
 
+# A command for the person to run, printed, and kept in the file --commands names.
+tell_command() { echo "$*" | tee -a "${COMMANDS}"; }
+
 # The version the new copy starts on, into `starts_on`, and the command that starts it, into `start`. A dump is data of
 # the version the old copy ran: a release older than this bundle's starts through upgrade.sh, a newer one is refused, a
 # build that is no release (edge, local) starts as it is. With no dump there is no data: this bundle's version.
@@ -84,7 +87,8 @@ choose_start() {
   bundled="$(env_value VIKHA_VERSION "${FOLDER}/.env.example")"
   newest="$(printf '%s\n' "${runs%%-*}" "${bundled%%-*}" | sort -t . -k 1,1n -k 2,2n -k 3,3n | tail -n 1)"
   starts_on="${bundled}" start="docker compose up -d"
-  compgen -G "${old}/backups/gantt-*.dump" > /dev/null || return 0
+  # shellcheck disable=SC2310 # with no dump there is no data
+  newest_dump "${old}/backups" > /dev/null 2>&1 || return 0
   if [[ "${runs}" =~ ${RELEASE} && "${bundled}" =~ ${RELEASE} && "${runs%%-*}" != "${bundled%%-*}" && "${newest}" == "${runs%%-*}" ]]; then
     echo "install: ${old} runs ${runs}, newer than this bundle's ${bundled}: unpack the bundle of ${runs} or a newer one" >&2
     exit 1
@@ -157,6 +161,7 @@ bring_from() {
   # folder), never copied with the old copy's modes, so none is readable by others even if the run stops halfway.
   for found in "${old}/secrets/"* "${old}/compose.override.yaml"; do check_plain "${found}"; done
   choose_start "${old}"
+  [[ "${CHECK_ONLY}" != true ]] || exit 0
   mkdir -p "${FOLDER}/secrets" "${FOLDER}/team" "${FOLDER}/finance" "${FOLDER}/backups"
   chmod 0700 "${FOLDER}/secrets"
   for found in "${old}/secrets/"*; do
@@ -184,19 +189,9 @@ warn_of_lost_key() {
   {
     echo "install: ${old}/secrets/ holds no workspace.key, the key that opens the tokens kept in the data (the tracker's)."
     echo "install: before the first start take it out of the old copy's container, or the tokens are to be set again:"
-    echo "(cd ${quoted} && docker compose cp gantt:/data/workspace.key secrets/workspace.key) &&" \
+    tell_command "(cd ${quoted} && docker compose cp gantt:/data/workspace.key secrets/workspace.key) &&" \
       "cat ${quoted}/secrets/workspace.key > secrets/workspace.key && chmod 600 secrets/workspace.key"
   } >&2
-}
-
-# The newest dump in backups/, by when it was written, into `dump`; empty when there is none.
-find_dump() {
-  local newest=
-  for found in "${FOLDER}"/backups/gantt-*.dump; do
-    [[ -e "${found}" ]] || continue
-    if [[ -z "${newest}" || "${found}" -nt "${newest}" ]]; then newest="${found}"; fi
-  done
-  dump="${newest#"${FOLDER}/"}"
 }
 
 if [[ "${ADDRESS_ONLY}" == true ]]; then
@@ -210,17 +205,22 @@ if [[ -n "${FROM}" ]]; then
     exit 1
   fi
   bring_from
-  find_dump
+  # shellcheck disable=SC2310,SC2311 # with no dump the answer is empty
+  dump="$(newest_dump "${FOLDER}/backups" 2> /dev/null || true)"
   if [[ -z "${dump}" ]]; then
+    # shellcheck disable=SC2310,SC2311 # with none the answer is empty
+    dump="$(newest_dump "${FOLDER}/backups" before 2> /dev/null || true)"
+    [[ -z "${dump}" ]] || echo "install: ${dump##*/}, made before an update, is not loaded by itself"
     echo "install: the old copy left no dump in backups/; start it as a new one: docker compose up -d"
     exit 0
   fi
+  dump="$(printf '%q' "${dump#"${FOLDER}/"}")"
   warn_of_lost_key
   echo "install: load its newest data before the first start, in this folder:"
-  echo "docker compose up -d --wait db"
+  tell_command "docker compose up -d --wait db"
   # shellcheck disable=SC2016 # printed for the person to run: the $ stay as written
-  printf 'bash -c %s _ %s\n' "'source backups.sh; restore_into \"\$(docker compose ps -q db)\" \"\$1\" postgres --role=vikha'" "${dump}"
-  echo "${start}"
+  tell_command "bash -c 'source backups.sh; restore_into \"\$(docker compose ps -q db)\" \"\$1\" postgres --role=vikha' _ ${dump}"
+  tell_command "${start}"
   exit 0
 fi
 
