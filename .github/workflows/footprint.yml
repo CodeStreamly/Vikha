@@ -1,14 +1,14 @@
-# How light a copy is, measured for the release and shown in its README (#261). Started by hand, once, as the last
-# step before a release is merged: Actions → footprint → Run workflow, on the release's branch
-# (`gh workflow run footprint.yml --ref release-please--branches--main`). It builds the images of that tree, starts a
-# real copy from deploy/ and measures it at rest with the demo workspace open (scripts/checks/footprint.sh), then
-# commits Docs/footprint.json and the README's table onto the release's pull request, so the numbers reach main inside
-# the release's own squash commit: nothing pushes to main. A number that grew by too much since the last release fails
-# this run and the stage `footprint`, with the old and the new value (scripts/checks/footprint.py says how much, and
-# how a growth that is meant is accepted).
+# How light a copy is, measured for the release and shown in its README (#261). The release command
+# (scripts/checks/release_merge.py) starts it on the release's branch, waits for it and merges only once it is green.
+# It builds the images of that tree, starts a real copy from deploy/ and measures it at rest with the demo workspace
+# open (scripts/checks/footprint.sh), then commits Docs/footprint.json and the README's table onto the release's pull
+# request, so the numbers reach main inside the release's own squash commit: nothing pushes to main. A number that
+# grew by too much since the last release fails this run and the stage `footprint`, with the old and the new value
+# (scripts/checks/footprint.py says how much, and how a growth that is meant is accepted).
 #
-# It never starts by itself: a run takes ten minutes, and release-please makes its branch again at every push to main,
-# which drops the commit made here. On any other branch the run only prints the numbers.
+# No event starts it: a run takes ten minutes, and release-please makes its branch again at every push to main, which
+# drops the commit made here. On any other branch it is started by hand (Actions → footprint → Run workflow) and only
+# prints the numbers.
 name: footprint
 
 on:
@@ -75,7 +75,7 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
-      # Never forced: a branch release-please made again meanwhile refuses this commit, and is measured again by hand.
+      # Never forced: a branch release-please made again meanwhile refuses this commit, and the run ends red.
       - name: Commit them onto the release's pull request
         env:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}

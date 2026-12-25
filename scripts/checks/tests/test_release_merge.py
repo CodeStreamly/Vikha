@@ -16,7 +16,8 @@ CLOSING = "* a fix, closes [#51](https://example.invalid/i/51)"
 
 
 def pull(**changes: object) -> dict[str, object]:
-    """One open pull request as `gh pr list --json` gives it: release-please's, unless a field says otherwise."""
+    """One open pull request as `gh pr list --json` gives it: release-please's, this release's numbers measured onto
+    it, unless a field says otherwise."""
     return {
         "number": 103,
         "headRefName": "release-please--branches--main",
@@ -24,6 +25,10 @@ def pull(**changes: object) -> dict[str, object]:
         "author": {"login": "app/github-actions"},
         "labels": [{"name": "autorelease: pending"}],
         "body": PLAIN,
+        "commits": [
+            {"messageHeadline": "chore: release main"},
+            {"messageHeadline": "chore: the README shows how light the release is"},
+        ],
         **changes,
     }
 
@@ -36,14 +41,25 @@ def check(bucket: str, run: int, name: str = "messages") -> dict[str, object]:
 GREEN = [check("pass", 1)]
 GREEN_AGAIN = [check("pass", 2)]
 NONE_LISTED = "no required checks reported on the 'release-please--branches--main' branch"
+# The newest run of the measure as `gh run list` lists it, ended green: the numbers on the pull request count.
+MEASURE = "https://example.invalid/actions/runs/9"
+MEASURED = [{"databaseId": 9, "headSha": HEAD, "status": "completed", "conclusion": "success", "url": MEASURE}]
 
 type Read = list[dict[str, object]] | str
 """One read of the checks: what `gh pr checks` lists, or the words it fails with."""
 
 
+def answered(args: list[str], reads: list[Read]) -> subprocess.CompletedProcess[str]:
+    """gh's answer from the next scripted read, the last one repeating: its list, or the words it fails with."""
+    read = reads.pop(0) if len(reads) > 1 else reads[0]
+    if isinstance(read, str):
+        return subprocess.CompletedProcess(args, 1, "", read)
+    return subprocess.CompletedProcess(args, 0, json.dumps(read), "")
+
+
 class FakeGh:
-    """`gh` that lists the given pull requests, reads the checks as scripted (the last read repeats) and records every
-    call, each wait between two reads among them."""
+    """`gh` that lists the given pull requests and a green measure of the release, reads the checks as scripted (the
+    last read repeats) and records every call, each wait between two reads among them."""
 
     def __init__(self, listed: list[dict[str, object]], *checks: Read, refuse: str = "") -> None:
         self.listed = listed
@@ -55,19 +71,20 @@ class FakeGh:
         self.calls.append(args)
         if args[:2] == ["pr", "list"]:
             return subprocess.CompletedProcess(args, 0, json.dumps(self.listed), "")
+        if args[:2] == ["run", "list"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps(MEASURED), "")
         if args[:2] == ["pr", "checks"]:
-            read = self.checks.pop(0) if len(self.checks) > 1 else self.checks[0]
-            if isinstance(read, str):
-                return subprocess.CompletedProcess(args, 1, "", read)
-            return subprocess.CompletedProcess(args, 0, json.dumps(read), "")
+            return answered(args, self.checks)
         return subprocess.CompletedProcess(args, 1 if self.refuse else 0, "", self.refuse)
 
     def wait(self, seconds: float) -> None:
         self.calls.append(["wait", str(seconds)])
 
     def steps(self) -> list[str]:
-        """What was done after the pull request was found, in order: `checks`, `edit`, `wait`, `merge`."""
-        return [call[0] if call[0] == "wait" else call[1] for call in self.calls[1:]]
+        """What was done after the pull request was found and its measure read, in order: `checks`, `edit`, `wait`,
+        `merge`."""
+        done = [call for call in self.calls[1:] if call[:2] != ["run", "list"]]
+        return [call[0] if call[0] == "wait" else call[1] for call in done]
 
 
 def test_the_release_pull_request_is_merged_squashed_at_the_commit_that_was_checked(
@@ -93,7 +110,7 @@ def test_a_release_closes_no_issue_its_commits_only_refer_to() -> None:
     gh = FakeGh([pull(body=listed)], GREEN, GREEN_AGAIN)
     assert release_merge.release(gh, gh.wait) == 0
     told = "* night ([6d2c967](https://x.invalid/c/6d2c967)), refs [#51](https://x.invalid/i/51)\nrefs #7, refs #8"
-    assert gh.calls[2] == ["pr", "edit", "103", "--body", told]
+    assert ["pr", "edit", "103", "--body", told] in gh.calls
     assert gh.calls[-1][-2:] == ["--body", told]
 
 

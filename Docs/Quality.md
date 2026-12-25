@@ -68,14 +68,14 @@ refuses, and what it reads in the diff, is its docstring.
 
 The gate is the local run on the owner's Mac: GitHub repeats no stage and no test by itself, and starts by itself
 only what takes a minute or two (`.claude/rules/workflow/github-runs-only-short-work.md`; each workflow's header in
-`.github/workflows/` says what it is for). These start by hand only (Actions → the workflow → Run workflow):
+`.github/workflows/` says what it is for). No event starts these two:
 
-- `quality.yml`, the gate on Linux: the stages its header names, the server's database tests on a throwaway
-  PostgreSQL, and `image` in a job of its own. Linux has no Seatbelt, so the stages run unsandboxed there and the run
-  records no green tree. A pull request is not gated there: its branch is brought into the Mac's copy and gated
-  (`.claude/rules/agents/cloud-sessions.md`).
-- `footprint.yml`, how light a copy is, which only Docker can measure: started on the release's branch as the last
-  step before the release is merged, it measures a new copy (`scripts/checks/footprint.sh`) and commits the numbers
+- `quality.yml`, the gate on Linux, by hand (Actions → quality → Run workflow): the stages its header names,
+  the server's database tests on a throwaway PostgreSQL, and `image` in a job of its own. Linux has no Seatbelt, so
+  the stages run unsandboxed there and the run records no green tree. A pull request is not gated there: its branch is
+  brought into the Mac's copy and gated (`.claude/rules/agents/cloud-sessions.md`).
+- `footprint.yml`, how light a copy is, which only Docker can measure: started by the release command on the release's
+  branch before it merges the release, it measures a new copy (`scripts/checks/footprint.sh`) and commits the numbers
   onto the release's pull request. On any other branch it only prints them.
 
 One check runs only on GitHub, since it needs Docker, and by itself, since it takes two minutes:

@@ -23,9 +23,9 @@ paths:
   owner asked for is pushed and its workflows are green: `.venv/bin/python scripts/checks/release_merge.py` (outside
   the sandbox, in that exact form) squash-merges release-please's pull request and no other; nothing merges it on a
   schedule.
-- The release's pull request is ready once the workflow `footprint`, started by hand on its branch as the last step
-  (Actions → footprint → Run workflow), has put this release's numbers on it (how light a copy is, for the README)
-  and its checks are green on that commit; a push to `main` after it drops them, and the measure is started again.
+- That command first starts the workflow `footprint` on the release's branch when this release's numbers (how light a
+  copy is, for the README) are not on it, and merges only after a green measure. A push to `main` meanwhile drops the
+  numbers: the command is run again. The workflow is started by hand only on another branch, to see its numbers.
 - release-please works as the GitHub App «Vikha releases» (installed on this repository only; its client ID in the
   variable `RELEASE_APP_CLIENT_ID`, its key in the secret `RELEASE_APP_PRIVATE_KEY`; `.github/workflows/release.yml`),
   so the release pull request's checks run with no person's approval (#363). Checks that wait for approval there mean

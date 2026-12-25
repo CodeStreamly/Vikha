@@ -8,9 +8,10 @@ release-please keeps one release pull request open on the branch `release-please
 author must all match, a squash merge as release-please advises, at the head commit that was read
 (`--match-head-commit`), so a commit pushed onto it meanwhile stops the merge. Before that it rewrites the pull
 request's text when the text would close issues (`referring`), and waits for the required checks: an edit starts them
-again, and GitHub refuses a merge while one runs. A red check, or one not green at the last read, stops it. Runs outside
-Claude Code's sandbox (`.claude/settings.json` → `sandbox.excludedCommands`), in this exact form, from the repository's
-root:
+again, and GitHub refuses a merge while one runs. A red check, or one not green at the last read, stops it. Before all
+of that, a branch that does not hold the numbers of a green measure of this release is measured, and a measure that is
+not green stops the release (`release_measure.py`). Runs outside Claude Code's sandbox (`.claude/settings.json` →
+`sandbox.excludedCommands`), in this exact form, from the repository's root:
 
     .venv/bin/python scripts/checks/release_merge.py
 """
@@ -24,13 +25,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from parsing import Json, Unparsed, parse_json
+from release_measure import measure, refusal
 from tasks_board import Runner, command
 
 BRANCH = "release-please--branches--main"
 LABEL = "autorelease: pending"
 # release-please opens its pull request as the release app (release.yml), or as GitHub Actions when the app is not set.
 BOTS = ("app/vikha-releases", "app/github-actions")
-LIST = ["pr", "list", "--state", "open", "--head", BRANCH, "--json", "number,headRefName,headRefOid,author,labels,body"]
+FIELDS = "number,headRefName,headRefOid,author,labels,body,commits"
+LIST = ["pr", "list", "--state", "open", "--head", BRANCH, "--json", FIELDS]
 CLOSING_WORD = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b(\s+\[?#\d)", re.IGNORECASE)
 GREEN = ("pass", "skipping")
 RED = ("fail", "cancel")
@@ -162,8 +165,8 @@ def merge(gh: Runner, wait: Callable[[float], None], pull: dict[str, Json]) -> i
     return 0
 
 
-def release(gh: Runner, wait: Callable[[float], None]) -> int:
-    """Merge the one release pull request, if one waits; exit 1 when the list cannot be read or the merge is held."""
+def open_release(gh: Runner) -> dict[str, Json] | int:
+    """The one release pull request, or the exit code once it is said why there is not exactly one."""
     listed = parse_json(gh(LIST).stdout)
     if isinstance(listed, Unparsed) or not isinstance(listed, list):
         print("release: could not read the open pull requests from gh", file=sys.stderr)
@@ -175,7 +178,29 @@ def release(gh: Runner, wait: Callable[[float], None]) -> int:
     if len(found) > 1:
         print(f"release: {len(found)} release pull requests are open; merge the right one by hand", file=sys.stderr)
         return 1
-    return merge(gh, wait, found[0])
+    return found[0]
+
+
+def release(gh: Runner, wait: Callable[[float], None]) -> int:
+    """Merge the one release pull request, if one waits, measured first unless a green measure's numbers are on it;
+    exit 1 when the list cannot be read or the merge is held."""
+    pull = open_release(gh)
+    if isinstance(pull, int):
+        return pull
+    run = measure(gh, wait, pull)
+    if isinstance(run, Unparsed):
+        print(f"release: not merging #{pull['number']}: {run.reason}", file=sys.stderr)
+        return 1
+    if run is None:
+        return merge(gh, wait, pull)
+    measured = open_release(gh)  # read again: the measure's commit moved the head, or the branch was made again
+    if isinstance(measured, int):
+        return measured
+    held = refusal(measured, run)
+    if held:
+        print(f"release: not merging #{measured['number']}: {held}", file=sys.stderr)
+        return 1
+    return merge(gh, wait, measured)
 
 
 def main() -> int:
