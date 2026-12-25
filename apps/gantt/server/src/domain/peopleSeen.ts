@@ -36,6 +36,8 @@ export interface PersonSeen {
   readonly id: string;
   readonly name: string;
   readonly weekHours: number;
+  /** Set on one only a history names, as the plan says it (`GanttPerson`). */
+  readonly nameOnly?: true;
   readonly email?: string | null;
   readonly card?: PersonCard;
   readonly weeks?: readonly PersonWeek[];
@@ -86,13 +88,13 @@ interface PeopleKnown extends Pick<LoadRules, 'hoursMonth'> {
   readonly reached: ReadonlySet<string>;
 }
 
-/** The people of the plan in its order, each as the viewer may see them; one there by name alone with nothing else. */
+/** The people of the plan in its order, each as the viewer may see them; one there by name alone with that said and nothing else. */
 export function peopleSeen(plan: GanttPlan, { team, hoursMonth, reached }: PeopleKnown, viewer: Viewer): PersonSeen[] {
   const { people, timeOff } = viewer.access.areas;
   const members = byId(team);
   return plan.people.map((person) => {
     const { id, name, norm } = person;
-    if (!reached.has(id)) return { id, name, weekHours: norm };
+    if (!reached.has(id)) return { id, name, weekHours: norm, nameOnly: true };
     return {
       ...{ id, name, weekHours: norm },
       ...(people === 'none' ? {} : { email: filled(members.get(id)?.email) }),

@@ -20,7 +20,6 @@ import {
   type WorkspaceExport,
   type WorkspaceView,
 } from '@vikha/domain';
-import { withoutPicture } from './profile.ts';
 import { RefusedError, without } from './recording.ts';
 import { historyAmong, peopleReached, planSeen, type Viewer } from './seen.ts';
 import { withAuthorsNamed } from './seenPeople.ts';
@@ -79,7 +78,7 @@ function workOf({ plan, reached }: Held, team: WorkspaceView['team']): Workspace
   const whole = new Set(reached.map(({ id }) => id));
   const emails = new Map(team.filter(({ id }) => whole.has(id)).map(({ id, email }) => [id, email]));
   const people = plan.people.map((person) => ({
-    ...withoutPicture(person),
+    ...{ id: person.id, name: person.name, short: person.short, norm: person.norm },
     ...(person.card === undefined ? {} : { card: person.card }),
     ...(person.weeks === undefined ? {} : { weeks: person.weeks }),
     ...(person.countries === undefined ? {} : { countries: person.countries }),

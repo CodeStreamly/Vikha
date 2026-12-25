@@ -94,7 +94,7 @@ export function withProfiles(people: readonly GanttPerson[], chosen: ReadonlyMap
   });
 }
 
-/** Who the person is and their norm alone, without their photo or card, for who reads the plan as text: an agent, the export. */
-export function withoutPicture({ id, name, short, norm }: GanttPerson): GanttPerson {
-  return { id, name, short, norm };
+/** Who the person is, their norm and whether they came by name alone, and nothing else, for an agent, which reads the plan as text. */
+export function withoutPicture({ id, name, short, norm, nameOnly }: GanttPerson): GanttPerson {
+  return { id, name, short, norm, ...(nameOnly === undefined ? {} : { nameOnly }) };
 }

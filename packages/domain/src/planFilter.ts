@@ -157,7 +157,13 @@ function decidedIn({ checks, dismissed, projects }: GanttPlan): Pick<GanttPlan, 
   };
 }
 
-/** The person as the author of a history: without their card, whose own history names others. */
+/**
+ * The person as the author of a history: without their card, whose own history names others.
+ *
+ * @remarks
+ * Not marked `nameOnly`: a filter leaves out what was not asked for, and the one asking may still read and change it.
+ * Whoever the plan already marks stays marked.
+ */
 function asAuthor(person: GanttPerson): GanttPerson {
   const author = { ...person };
   delete author.card;

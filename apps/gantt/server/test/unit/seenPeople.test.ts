@@ -17,7 +17,15 @@ import { makeCardStep, makeKeptCard } from '../cards.ts';
 import { makeEmptyPlan, makeMilestone, makeMove, makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
 import { makeCheckDecision, makeDismissed } from '../decisions.ts';
 import { makeLogEntry } from '../factories.ts';
-import { DECIDING, makeApproved, makeDecidedPlan, makeMemberAccess, makePeoplePlan, TEAM } from '../namedPeople.ts';
+import {
+  DECIDING,
+  makeApproved,
+  makeDecidedPlan,
+  makeLeeByName,
+  makeMemberAccess,
+  makePeoplePlan,
+  TEAM,
+} from '../namedPeople.ts';
 
 /** The sets of projects open to a person. */
 const OPENED: readonly Access['projects'][] = [['site', 'app'], ['site'], ['app'], [], 'all'];
@@ -90,15 +98,24 @@ test('a plan with nobody on it is sent with nobody', () => {
   );
 });
 
-/** Lee as a history's author is sent: who they are, with the weekly hours of anyone nothing is known of. */
-const LEE_BY_NAME = { id: 'dev-9', name: 'Person dev-9', short: 'P', norm: 40 };
-
 test('one there by name alone brings who they are and nothing else, and nobody they name is sent', () => {
   const { people, timeOff } = planSeen(makeDecidedPlan(), makeViewer(DECIDING, 'dev-1', TEAM));
   assert.deepEqual(
     [people.map(({ id }) => id), people[2], timeOff.map(({ person }) => person)],
-    [[...TEAM, 'dev-9'], LEE_BY_NAME, ['pm-1']],
+    [[...TEAM, 'dev-9'], makeLeeByName(), ['pm-1']],
   );
+});
+
+test('one there by name alone is said to be, and whoever’s records are sent is not, the same person too', () => {
+  const [plan, whole] = [makeDecidedPlan(), makeMemberAccess('all', { money: 'view', timeOff: 'edit' })];
+  const said = [DECIDING, whole].map((access) =>
+    planSeen(plan, makeViewer(access, 'dev-1', TEAM)).people.map((one) => [one.id, 'nameOnly' in one]),
+  );
+  const team = TEAM.map((id) => [id, false]);
+  assert.deepEqual(said, [
+    [...team, ['dev-9', true]],
+    [...team, ['dev-9', false], ['dev-8', false]],
+  ]);
 });
 
 test('whoever decided on a person’s own time off or changed their card comes by name alone', () => {
@@ -112,7 +129,7 @@ test('whoever decided on a person’s own time off or changed their card comes b
   const sent = plans.flatMap((plan) =>
     OPENED.map((projects) => planSeen(plan, makeViewer(makeMemberAccess(projects), 'dev-1', TEAM)).people.at(-1)),
   );
-  assert.deepEqual(sent, Array(10).fill(LEE_BY_NAME));
+  assert.deepEqual(sent, Array(10).fill(makeLeeByName()));
 });
 
 test('whoever decided on the time off of one who changed a card is not sent to one who edits time off', () => {
@@ -175,7 +192,7 @@ test.each(Object.entries(makeChangedByLee()))(
     const { people, timeOff } = planSeen(plan, makeViewer(access, 'dev-1', TEAM));
     assert.deepEqual(
       [people.map(({ id }) => id), people[2], timeOff.filter(({ person }) => person === 'dev-9')],
-      [[...TEAM, 'dev-9'], LEE_BY_NAME, []],
+      [[...TEAM, 'dev-9'], makeLeeByName(), []],
     );
   },
 );
@@ -187,7 +204,7 @@ test('whoever moved a due day comes by name alone to one who edits time off, of 
   );
   assert.deepEqual(
     seen.map(({ people, timeOff }) => [people.map(({ id }) => id), people[2], timeOff]),
-    Array(2).fill([[...TEAM, 'dev-9'], LEE_BY_NAME, []]),
+    Array(2).fill([[...TEAM, 'dev-9'], makeLeeByName(), []]),
   );
 });
 

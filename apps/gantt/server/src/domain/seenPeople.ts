@@ -17,9 +17,9 @@ import { withCardSeen } from './seenCards.ts';
 import { timeOffSeen } from './seenTimeOff.ts';
 import { DEFAULT_WEEK_HOURS } from './team.ts';
 
-/** Who the person is and nothing else of theirs, with the weekly hours of anyone nothing is known of. */
+/** Who the person is and that it is all that is sent of them, with the weekly hours of anyone nothing is known of. */
 function byName({ id, name, short }: GanttPerson): GanttPerson {
-  return { id, name, short, norm: DEFAULT_WEEK_HOURS };
+  return { id, name, short, norm: DEFAULT_WEEK_HOURS, nameOnly: true };
 }
 
 /** The plan with its own people and, by name alone, whoever else of everybody its histories name. */

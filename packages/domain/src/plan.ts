@@ -77,6 +77,8 @@ export interface GanttPerson extends PersonSet {
   picture?: string | null;
   /** Their card; absent until something is said of them, and for one who may not see it. */
   card?: PersonCard;
+  /** Set on one only a history names, nothing of theirs sent or to be changed; absent for whoever's records are sent. */
+  nameOnly?: true;
 }
 
 /** An invoice of a payment. */

@@ -16,6 +16,7 @@ import { NotFoundError } from '../../src/application/money.ts';
 import { readPeople } from '../../src/application/people.ts';
 import { keepCard } from '../../src/application/personCards.ts';
 import { keepNote } from '../../src/application/personNotes.ts';
+import { readPlan } from '../../src/application/planReading.ts';
 import { pictureSeen } from '../../src/application/profiles.ts';
 import { keepSettings, readSettings } from '../../src/application/sharedSettings.ts';
 import { exported } from '../../src/domain/exporting.ts';
@@ -28,8 +29,16 @@ import { makeCheckDecision, makeDismissed } from '../decisions.ts';
 import { makeUnplaced, makeWorkspaceView } from '../exporting.ts';
 import { makeEmail, makeLogEntry } from '../factories.ts';
 import { MemorySettings } from '../memorySettings.ts';
-import { DECIDING, makeApproved, makeDecidedPlan, makeMemberAccess, makePeoplePlan, TEAM } from '../namedPeople.ts';
-import { makeMilestone, makeViewer } from '../planning.ts';
+import {
+  DECIDING,
+  makeApproved,
+  makeDecidedPlan,
+  makeLeeByName,
+  makeMemberAccess,
+  makePeoplePlan,
+  TEAM,
+} from '../namedPeople.ts';
+import { makeMilestone, makeMove, makeViewer } from '../planning.ts';
 import { makePicture, MemoryProfiles, profilesOver } from '../profiles.ts';
 import { makeKeptTimeOff, makeSentTimeOff, makeTimeOffChange, MemoryTimeOff } from '../timeOff.ts';
 
@@ -146,7 +155,48 @@ test('the team read tells of one there by name who they are, and neither their e
       ['dev-9', undefined],
     ],
   );
-  assert.deepEqual(people[2], { id: 'dev-9', name: 'Person dev-9', weekHours: 40 });
+  assert.deepEqual(
+    people.map((one) => 'nameOnly' in one),
+    [false, false, true],
+  );
+  assert.deepEqual(people[2], { id: 'dev-9', name: 'Person dev-9', weekHours: 40, nameOnly: true });
+});
+
+test.each([{}, { projects: ['app'] }, { people: ['dev-9'] }])(
+  'the plan an agent reads with %j says who is there by name alone, and of nobody else',
+  async (ask) => {
+    const sources = {
+      ...makeSources(),
+      clock: { today: () => '2026-12-09' },
+      settings: { read: () => Promise.resolve(null) },
+    };
+    const { people } = (await readPlan(sources, ask, DANA)).plan;
+    assert.deepEqual(
+      people.filter((one) => 'nameOnly' in one),
+      [makeLeeByName()],
+    );
+  },
+);
+
+test('a plan filtered down to where only a history names one whose records are sent does not say they are there by name alone', async () => {
+  const items = [
+    makeMilestone({ assignee: 'dev-1', history: [makeMove({ by: 'pm-1' })] }),
+    makeMilestone({ key: 'AC-2', assignee: 'pm-1' }),
+  ];
+  const plans = { last: () => Promise.resolve({ plan: makePeoplePlan({ items }), notes: [] }) };
+  const sources = {
+    ...{ ...makeSources(), plans },
+    clock: { today: () => '2026-12-09' },
+    settings: { read: () => Promise.resolve(null) },
+  };
+  const { people } = (await readPlan(sources, { task: 'AC-1' }, { ...DANA, access: ROLE_TEMPLATES.owner })).plan;
+  assert.deepEqual(
+    people.map((one) => [one.id, 'nameOnly' in one]),
+    [
+      ['dev-1', false],
+      ['pm-1', false],
+    ],
+  );
 });
 
 test('a file names who decided without their email, of all a person sees and of one project', () => {

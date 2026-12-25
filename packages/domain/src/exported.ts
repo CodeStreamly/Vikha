@@ -25,8 +25,13 @@ import type { GanttProject } from './project.ts';
 import type { TimeOffEntry } from './timeOff.ts';
 import type { WorkspaceAi, WorkspaceAutomation, WorkspaceTracker } from './workspace.ts';
 
-/** A person of the plan; the email is null when none is known or the person exporting may not see the people. */
-interface ExportedPerson extends Omit<GanttPerson, 'picture'> {
+/**
+ * A person of the plan; the email is null when none is known or the person exporting may not see the people.
+ *
+ * @remarks
+ * That somebody came by name alone is told in one answer to one viewer, so no file says it.
+ */
+interface ExportedPerson extends Omit<GanttPerson, 'picture' | 'nameOnly'> {
   email: string | null;
 }
 

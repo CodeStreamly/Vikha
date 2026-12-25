@@ -4,7 +4,7 @@
  * Factories of a plan whose histories name people no other record names: Lee (`dev-9`) and Kim (`dev-8`), off the
  * workspace's team of Dana (`dev-1`) and Pat (`pm-1`), who each hold only an invoice task of the site.
  */
-import { ROLE_TEMPLATES, type Access, type GanttPlan } from '@vikha/domain';
+import { ROLE_TEMPLATES, type Access, type GanttPerson, type GanttPlan } from '@vikha/domain';
 import { withCard } from '../src/domain/keepingCards.ts';
 import { makeCountry, makeKeptCard, makeWeek } from './cards.ts';
 import { makeEmptyPlan, makeMilestone, makePeopleAway } from './planning.ts';
@@ -32,6 +32,11 @@ export function makeApproved(person: string, by: string): GanttPlan['timeOff'][n
 /** A member with these projects open and these areas changed. */
 export function makeMemberAccess(projects: Access['projects'], areas: Partial<Access['areas']> = {}): Access {
   return { projects, areas: { ...ROLE_TEMPLATES.member.areas, ...areas } };
+}
+
+/** Lee as a history's author is sent: who they are, with the weekly hours of anyone nothing is known of, and that it is all. */
+export function makeLeeByName(): GanttPerson {
+  return { id: 'dev-9', name: 'Person dev-9', short: 'P', norm: 40, nameOnly: true };
 }
 
 /** The app's rights over time off, with no money. */
