@@ -5,8 +5,9 @@ What Vikha is for a person: the root `README.md`. How it behaves is the code: ea
 TSDoc, a product decision is a rule in `.claude/rules/product/`, and this file retells neither
 (`.claude/rules/agents/one-source.md`). It says only how the app is run in development.
 
-**Where it runs:** only on the PM's Mac, in OrbStack, at **https://vikha.local**, the one address to open. The app
-answers no other host name: OrbStack's automatic `<service>.vikha-dev.orb.local` names are not addresses of the app
+**Where it runs:** only on the PM's Mac, in OrbStack, at **https://vikha-dev.local**, the address to open; each
+workspace then opens at its own under it (`https://acme.vikha-dev.local`). The app answers no other host name:
+OrbStack's automatic `<service>.vikha-dev.orb.local` names are not addresses of the app
 (`web.vikha-dev.orb.local` is the page builder and serves nothing). `127.0.0.1:63200`, bound to this Mac only, is
 for scripts and checks. It is never deployed: the plan holds the PM's money. A team's own copy has its own address
 (`deploy/README.md`).
@@ -19,7 +20,7 @@ root:
 ```
 cp apps/gantt/.env.example apps/gantt/.env   # once: development's .env points at .workspace/, no company folder
 bash scripts/seed.sh                         # the steps below, on an empty database
-open https://vikha.local                     # sign in: the first person in gets the demo and owns it
+open https://vikha-dev.local                 # sign in: the first person in gets the demo and owns it
 ```
 
 `scripts/seed.sh` runs only where `.env` is development's (`VIKHA_TEAM=./.workspace/team`) and Docker is this
@@ -56,7 +57,7 @@ key instead, which the command `agent-key` issues and says once (a new one repla
 
 ```
 docker compose exec gantt node src/main.ts agent-key
-claude mcp add --transport http vikha https://vikha.local/mcp --header "Authorization: Bearer <key>"
+claude mcp add --transport http vikha https://vikha-dev.local/mcp --header "Authorization: Bearer <key>"
 ```
 
 A team's own data never goes through this checkout: its copy runs a released image from `deploy/`

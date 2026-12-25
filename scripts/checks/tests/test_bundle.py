@@ -124,6 +124,7 @@ def test_a_second_run_on_a_complete_copy_changes_nothing_and_needs_no_root(tmp_p
 
 HAND_ENV = (
     "VIKHA_VERSION=0.5.0\nVIKHA_PORT=63300\nATLASSIAN_SITE=https://acme.atlassian.net\nCOMPOSE_PROJECT_NAME=vikha\n"
+    "VIKHA_DOMAIN=acme.local\n"
 )
 
 
@@ -171,15 +172,18 @@ def test_a_setting_the_copy_already_has_is_never_overwritten_or_doubled(tmp_path
     assert "COMPOSE_PROFILES=updater\n" in env
 
 
-def test_install_names_the_one_address_to_open(tmp_path: Path) -> None:
+def test_ac1_a_new_copy_names_the_default_address_in_its_env_and_says_to_open_it(tmp_path: Path) -> None:
     folder = bundled(tmp_path)
     stubs = install(tmp_path, {"sudo": SUDO})
     run = subprocess.run(
         ["bash", "install.sh"], cwd=folder, check=True, capture_output=True, text=True, env=os.environ | stubs
     )
     last = run.stdout.splitlines()[-1]
-    assert last == "install: then start it: docker compose up -d, and open https://vikha-team.local"
-    assert "\n# VIKHA_DOMAIN=vikha-team.local\n" in (folder / ".env").read_text()
+    assert last == "install: then start it: docker compose up -d, and open https://vikha.local"
+    env = (folder / ".env").read_text().splitlines()
+    assert [line for line in env if "VIKHA_DOMAIN=" in line and not line.startswith("#")] == [
+        "VIKHA_DOMAIN=vikha.local"
+    ]
 
 
 def test_the_secrets_belong_to_the_person_and_no_one_else_on_the_machine_reads_them(tmp_path: Path) -> None:

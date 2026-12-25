@@ -65,7 +65,7 @@ git clone https://github.com/CodeStreamly/Vikha.git && cd Vikha
 bash scripts/setup.sh                 # once: dependencies and the git hooks
 cp apps/gantt/.env.example apps/gantt/.env   # once: development's settings
 bash scripts/seed.sh                  # the database, its role, the server and the page
-open https://vikha.local
+open https://vikha-dev.local
 ```
 
 Development runs only on invented data: the demo studio every new copy opens on, made for the first person to sign in.

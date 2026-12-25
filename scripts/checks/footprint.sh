@@ -50,7 +50,7 @@ tar -xzf "${WORK}/bundle/vikha-deploy-${VERSION}.tar.gz" -C "${COPY}"
 cd "${COPY}"
 bash install.sh >&2
 # A project and a port of its own, as INSTALL.md's step 5 names them. No update may start while it is measured.
-grep -v '^VIKHA_PORT=' .env > .env.named
+grep -v -E '^(VIKHA_PORT|VIKHA_DOMAIN)=' .env > .env.named
 printf '%s\n' "COMPOSE_PROJECT_NAME=vikha-footprint-$$" "VIKHA_PORT=${port}" VIKHA_DOMAIN=footprint.local \
   VIKHA_AUTO_UPDATE=off >> .env.named
 mv .env.named .env

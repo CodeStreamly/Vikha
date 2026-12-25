@@ -52,4 +52,4 @@ printf '%s\n' "${counts}" | sed 's/^/  /'
 cd "${ROOT}/apps/gantt"
 build="$(git rev-parse --short HEAD)"
 VIKHA_BUILD="${build}" docker compose up -d --build
-echo "restore: the app is starting at https://vikha.local"
+echo "restore: the app is starting at https://vikha-dev.local"

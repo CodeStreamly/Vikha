@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Each running copy of Vikha has one address a person opens (issue #99).
+"""Each running copy of Vikha has one address of its own (issue #99), and each workspace one under it (issues #385, #683).
 
-Development (apps/gantt/compose.yaml) answers at https://vikha.local; a team's copy (deploy/compose.yaml) at
-https://<VIKHA_DOMAIN>, `vikha-team.local` unless its .env names another. The OrbStack domain label and the app's
-ALLOWED_HOSTS name the same host, so the address OrbStack routes is the one the app answers and no other name
+Development (apps/gantt/compose.yaml) answers at https://vikha-dev.local; a team's copy (deploy/compose.yaml) at
+https://<VIKHA_DOMAIN>, `vikha.local` unless its .env names another. Each also answers every name one label
+under its own, which is where a workspace opens (`acme.vikha.local`). The OrbStack domain label and the app's
+ALLOWED_HOSTS name the same hosts, so the addresses OrbStack routes are the ones the app answers and no other name
 (such as OrbStack's automatic `<service>.<project>.orb.local`) is served. The compose files are read as text: the
 lines below are the ones that decide it.
 """
@@ -27,25 +28,27 @@ def setting(lines: list[str], prefix: str) -> list[str]:
     return [line.removeprefix(prefix) for line in lines if line.startswith(prefix)]
 
 
-def test_development_answers_only_at_vikha_local() -> None:
+def test_ac5_development_answers_at_vikha_dev_local_and_at_each_workspace_name_under_it() -> None:
     gantt = gantt_lines("apps/gantt/compose.yaml")
-    assert setting(gantt, "ALLOWED_HOSTS: ") == ["vikha.local"]
-    assert setting(gantt, "- dev.orbstack.domains=") == ["vikha.local"]
+    hosts = "vikha-dev.local,*.vikha-dev.local"
+    assert setting(gantt, "ALLOWED_HOSTS: ") == [hosts]
+    assert setting(gantt, "- dev.orbstack.domains=") == [hosts]
     assert setting(gantt, "- dev.orbstack.http-port=") == ["8080"]
 
 
-def test_a_team_copy_answers_at_its_vikha_domain() -> None:
+def test_ac2_a_team_copy_answers_at_its_vikha_domain_and_at_each_workspace_name_under_it() -> None:
     gantt = gantt_lines("deploy/compose.yaml")
-    domain = "${VIKHA_DOMAIN:-vikha-team.local}"
-    assert setting(gantt, "ALLOWED_HOSTS: ") == [domain]
-    assert setting(gantt, "- dev.orbstack.domains=") == [domain]
+    domain = "${VIKHA_DOMAIN:-vikha.local}"
+    hosts = f"{domain},*.{domain}"
+    assert setting(gantt, "ALLOWED_HOSTS: ") == [hosts]
+    assert setting(gantt, "- dev.orbstack.domains=") == [hosts]
     assert setting(gantt, "- dev.orbstack.http-port=") == ["8080"]
     assert setting(gantt, '- "127.0.0.1:') == ['${VIKHA_PORT:-63300}:8080"']
 
 
-def test_the_copy_example_shows_the_default_domain_as_an_optional_setting() -> None:
+def test_the_copy_example_shows_the_default_address_and_asks_no_copy_to_set_it() -> None:
     lines = (ROOT / "deploy/.env.example").read_text(encoding="utf-8").splitlines()
-    assert setting(lines, "# VIKHA_DOMAIN=") == ["vikha-team.local"]
+    assert setting(lines, "# VIKHA_DOMAIN=") == ["vikha.local"]
     assert setting(lines, "VIKHA_DOMAIN=") == []
 
 

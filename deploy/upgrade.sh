@@ -18,7 +18,8 @@
 #   bash <vikha>/deploy/upgrade.sh <version> [<folder>]                             from a checkout
 # VIKHA_COMPOSE_FILE names the compose file (the one beside this script by default); VIKHA_HEALTH_URL where /health
 # answers (this machine's VIKHA_PORT by default); VIKHA_BUNDLE_URL where the release's bundle is (its GitHub release).
-# A copy run from a checkout (its compose file outside the folder) takes no bundle: the checkout is its files.
+# A copy run from a checkout (its compose file outside the folder) takes no bundle: the checkout is its files,
+# and its install.sh only names the address the copy keeps (#683).
 # A copy run from its folder is started with the files Compose takes there by itself, the team's compose.override.yaml
 # over compose.yaml (#401); a compose.yaml the team edited is kept beside the new one and named.
 # An edge build (#374), `edge-<short commit>`, has no GitHub release: its bundle comes from its own updater image
@@ -40,7 +41,6 @@ IMAGE="ghcr.io/codestreamly/vikha"
 RELEASES="https://github.com/codestreamly/vikha/releases/tag/vikha-v"
 COMMITS="https://github.com/codestreamly/vikha/commit/"
 EDGE='^edge-([0-9a-f]{7,40})$'
-RELEASE='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
 PSQL=(psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres)
 
 if [[ $# -lt 1 || ! ("$1" =~ ${RELEASE} || "$1" =~ ${EDGE}) ]]; then
@@ -51,7 +51,7 @@ VERSION="$1"
 FOLDER="$(cd "${2:-.}" && pwd)"
 # The copy's compose file: VIKHA_COMPOSE_FILE (the updater names the folder's), else the one beside this script.
 OWN_COMPOSE="${VIKHA_COMPOSE_FILE:-${DEPLOY}/compose.yaml}"
-[[ "${OWN_COMPOSE}" == /* ]] || OWN_COMPOSE="${PWD}/${OWN_COMPOSE}"
+OWN_COMPOSE="$(cd "$(dirname "${OWN_COMPOSE}")" && pwd)/${OWN_COMPOSE##*/}"
 # Compose over the copy, its folder the project directory. The folder's own files are not named: a `--file` would make
 # Compose skip the team's compose.override.yaml (and the COMPOSE_FILE its .env may set).
 COMPOSE=(docker compose --project-directory "${FOLDER}")
@@ -185,7 +185,7 @@ recreate_updater() {
 
 # VIKHA_VERSION in the copy's .env set to the new version, every other line kept.
 record_version() {
-  sed "s/^VIKHA_VERSION=.*/VIKHA_VERSION=${VERSION}/" "${FOLDER}/.env" > "${FOLDER}/.env.upgrade"
+  LC_ALL=C sed -E "s/${ENV_KEY}VIKHA_VERSION${ENV_IS}.*/VIKHA_VERSION=${VERSION}/" "${FOLDER}/.env" > "${FOLDER}/.env.upgrade"
   mv "${FOLDER}/.env.upgrade" "${FOLDER}/.env"
 }
 
@@ -195,10 +195,6 @@ PREVIOUS="$(env_value VIKHA_VERSION "${FOLDER}/.env")"
 PORT="$(env_value VIKHA_PORT "${FOLDER}/.env")"
 PORT="${PORT:-63300}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:${PORT}/health}"
-# The one address a person opens: https://<VIKHA_DOMAIN>, the domain compose gives OrbStack (deploy/compose.yaml).
-# shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
-DOMAIN="$(env_value VIKHA_DOMAIN "${FOLDER}/.env")"
-DOMAIN="${DOMAIN:-vikha-team.local}"
 if [[ -z "${PREVIOUS}" ]]; then
   echo "upgrade: ${FOLDER}/.env names no VIKHA_VERSION: is this a copy's folder? (deploy/README.md)" >&2
   exit 1
@@ -225,6 +221,8 @@ if [[ "${IS_BUNDLED}" == true ]]; then
   check_edited
 fi
 plan
+# Named before anything can lead to the way back, which starts the checkout's own compose file again.
+[[ "${IS_BUNDLED}" == true ]] || bash "${DEPLOY}/install.sh" --keep-address "${FOLDER}"
 step backup
 compose up -d --wait db backup
 compose stop gantt
@@ -237,7 +235,10 @@ if run_plan step && { [[ "${IS_BUNDLED}" != true ]] || take_bundle; } &&
   VIKHA_VERSION="${VERSION}" compose up -d gantt && healthy "${VERSION}" && run_plan check; then
   record_version
   if [[ "${SERVICES[*]}" == *updater* ]]; then recreate_updater; fi
-  echo "upgrade: the copy runs ${VERSION}; open https://${DOMAIN}"
+  # The copy's own address, read after install.sh may have named it; the default is compose.yaml's.
+  # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
+  DOMAIN="$(env_value VIKHA_DOMAIN "${FOLDER}/.env")"
+  echo "upgrade: the copy runs ${VERSION}; open https://${DOMAIN:-vikha.local}"
   exit 0
 fi
 if [[ "${IS_BUNDLED}" == true ]]; then

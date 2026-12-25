@@ -1,9 +1,12 @@
-# Vikha on this Mac only (OrbStack). The one address a person opens: https://vikha.local (the label on `gantt`, and
-# the app's only ALLOWED_HOSTS name). 127.0.0.1:63200 is for scripts and checks only (scripts/seed.sh waits on it):
+# Vikha on this Mac only (OrbStack). The copy's own address: https://vikha-dev.local; each workspace opens at its
+# address under it, https://acme.vikha-dev.local (#385). Both are the label on `gantt` and the app's ALLOWED_HOSTS:
+# the name and every name one label under it. Not a name under vikha.local, which is an installed copy's (#683): a
+# browser sends a copy's sign-ins to every name under its own.
+# 127.0.0.1:63200 is for scripts and checks only (scripts/seed.sh waits on it):
 # an unusual block, so it meets no other local project, bound to 127.0.0.1 only, as the plan holds the PM's money and
 # is never reachable from the network. OrbStack's automatic `<service>.vikha-dev.orb.local` names are not addresses
 # of the app: `web.vikha-dev.orb.local` is the page builder and serves nothing, and the app refuses any host but
-# vikha.local, 127.0.0.1 and localhost.
+# vikha-dev.local, a name one label under it, 127.0.0.1 and localhost.
 #   cd apps/gantt && VIKHA_BUILD=$(git rev-parse --short HEAD) docker compose up -d --build
 #       once; again only when pnpm-lock.yaml changes (VIKHA_BUILD: the commit /health answers as `build`)
 # Nothing has to stay open: the app reads its code from this checkout (mounted read-only) and picks up changes by
@@ -149,7 +152,7 @@ services:
       PAYMENTS_FILE: /finance/payments.json
       TEAM_FILE: /team/config.toml
       CACHE_DIR: /data
-      ALLOWED_HOSTS: vikha.local
+      ALLOWED_HOSTS: vikha-dev.local,*.vikha-dev.local
       DATABASE_URL: postgresql://vikha@host.docker.internal:63222/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
       GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
@@ -177,7 +180,7 @@ services:
     ports:
       - "127.0.0.1:63200:8080"
     labels:
-      - dev.orbstack.domains=vikha.local
+      - dev.orbstack.domains=vikha-dev.local,*.vikha-dev.local
       - dev.orbstack.http-port=8080
 
   # Once, and again only if the consent is revoked: the PM's consent to read the time off calendar. Prints an

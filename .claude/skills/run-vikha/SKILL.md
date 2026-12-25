@@ -1,12 +1,12 @@
 ---
 name: run-vikha
-description: Start Vikha locally (local Supabase, then docker compose) and open it at https://vikha.local, on the invented demo studio. Use to run, open, screenshot or check the app.
+description: Start Vikha locally (local Supabase, then docker compose) and open it at https://vikha-dev.local, on the invented demo studio. Use to run, open, screenshot or check the app.
 ---
 
 # Running Vikha locally
 
 - From the root: `supabase start --workdir apps/gantt`, then
-  `docker compose -f apps/gantt/compose.yaml up -d --build`, and open https://vikha.local. Its addresses, the first
+  `docker compose -f apps/gantt/compose.yaml up -d --build`, and open https://vikha-dev.local. Its addresses, the first
   start, the database and how a change reloads: `apps/gantt/README.md`. A server that imports a package its image
   lacks stops with a log line naming `up -d --build`; a change to `compose.yaml` reaches the running containers only
   after `docker compose up -d` (a container keeps the config it was created with). A team's copy opens at

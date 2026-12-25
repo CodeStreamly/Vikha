@@ -14,23 +14,26 @@
 # the target database has its own `public`, owned by someone else, so `restore_list` leaves those out of what
 # pg_restore loads, whether the dump holds them or not.
 
-# The value of one key in an env file, quotes taken off; empty when the key or the file is missing.
+# What stands before and after a key in an env file's line, as Compose reads it (for sed -E and grep -E), and what a
+# release's tag looks like: for upgrade.sh and install.sh too.
+ENV_KEY='^[[:space:]]*(export[[:space:]]+)?' ENV_IS='[[:space:]]*[=:]'
+# shellcheck disable=SC2034 # read by the two scripts that source this file
+RELEASE='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
+
+# The value of one key in an env file as Compose reads it: the last line's, no quotes, spaces or CR around it, no comment
+# after a space; empty with no such key or file, and, by this reader's own choice, for a comment alone after the sign.
 env_value() {
-  local line value
-  line="$(grep -s -E "^[[:space:]]*$1=" "$2" | tail -n 1 || true)"
-  value="${line#*=}"
-  value="${value%\"}" value="${value#\"}" value="${value%\'}" value="${value#\'}"
-  printf '%s\n' "${value}"
+  [[ -f "$2" ]] || return 0
+  LC_ALL=C sed -n -E -e "s/${ENV_KEY}$1${ENV_IS}//; t value" -e d -e ':value' \
+    -e 's/^[[:space:]]*"([^"]*)".*/\1/; t shown' -e "s/^[[:space:]]*'([^']*)'.*/\1/; t shown" \
+    -e 's/[[:space:]]+#.*//; s/^[[:space:]]+//; s/[[:space:]]+$//' -e ':shown' -e p "$2" | tail -n 1 || true
 }
 
 # The dump folder: VIKHA_BACKUPS from the environment when set, else the line in <root>/apps/gantt/.env (a relative
 # one from apps/gantt); "" if none.
 backups_folder() {
   local root="$1" value
-  if [[ -n "${VIKHA_BACKUPS+set}" ]]; then
-    printf '%s\n' "${VIKHA_BACKUPS}"
-    return 0
-  fi
+  if [[ -n "${VIKHA_BACKUPS+set}" ]]; then printf '%s\n' "${VIKHA_BACKUPS}" && return; fi
   # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function cannot fail
   value="$(env_value VIKHA_BACKUPS "${root}/apps/gantt/.env")"
   # A relative folder is read from apps/gantt, as compose.yaml there reads it (development's ./.workspace).

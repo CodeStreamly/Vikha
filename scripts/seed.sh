@@ -139,4 +139,4 @@ VIKHA_SUPABASE_DB="${CONTAINER}" bash "${GANTT}/supabase/app-role.sh"
 compose up -d --build
 wait_for_app
 check_empty
-echo "seed: open https://vikha.local: the first person to sign in gets the demo studio and owns it"
+echo "seed: open https://vikha-dev.local: the first person to sign in gets the demo studio and owns it"

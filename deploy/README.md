@@ -28,12 +28,14 @@ Only plain `X.Y.Z` tags count as releases; the server compares them by SemVer (`
 - The compose project is `vikha`; development's is `vikha-dev`, so their containers and volumes never share a name.
   A second install on the same machine sets its own `COMPOSE_PROJECT_NAME`, `VIKHA_DOMAIN` and `VIKHA_PORT` in its
   `.env`.
-- The one address to open is `https://<VIKHA_DOMAIN>`: `https://vikha-team.local` unless `.env` sets another
-  `.local` name. Compose gives it to OrbStack as the app's domain (over https, with OrbStack's own certificate) and
-  to the app as its only host name (`ALLOWED_HOSTS`); a request for any other host is refused. `install.sh` and
-  `upgrade.sh` print it. On a machine without OrbStack the app is at `http://127.0.0.1:63300` (`VIKHA_PORT`), bound
-  to this machine only. OrbStack's automatic `<service>.vikha.orb.local` names are not addresses of the app.
-  Development's address is `https://vikha.local` (`apps/gantt/README.md`).
+- The copy's own address is `https://<VIKHA_DOMAIN>`: `https://vikha.local` unless `.env` sets another
+  `.local` name; each workspace opens at its address under it, `https://acme.<VIKHA_DOMAIN>`. Compose gives the name
+  and every name one label under it to OrbStack as the app's domains (over https, with OrbStack's own certificate)
+  and to the app as its host names (`ALLOWED_HOSTS`); a request for any other host is refused. `install.sh` and
+  `upgrade.sh` print the copy's own. On a machine without OrbStack the app is at `http://127.0.0.1:63300`
+  (`VIKHA_PORT`), bound to this machine only, and every workspace opens at that one address. OrbStack's automatic
+  `<service>.vikha.orb.local` names are not addresses of the app.
+  Development's address is `https://vikha-dev.local` (`apps/gantt/README.md`).
 - With a Google client of the copy's own, Google answers at one address, registered with that client: on a copy on its
   own machine `http://127.0.0.1:<VIKHA_PORT>/auth/back` (Google takes no `.local` name), so another `VIKHA_PORT` means
   registering the new address; on a copy on the internet `https://<VIKHA_DOMAIN>/auth/back`. The sign-in ends at the
@@ -144,8 +146,10 @@ or the data), runs the new `install.sh` for what the copy lacks, starts the new 
 answer `ok` with `0.5.0`, then runs the release's checks after the start. Then it writes `VIKHA_VERSION=0.5.0` into `.env`, and a one-off container moves the
 updater to `0.5.0-updater` a few seconds later. If a step, the new version or a check fails, it puts the old files back,
 loads that dump back, starts the previous image again and ends with exit code 4; the updater stays as it was. A
-copy run from a checkout takes no bundle: the checkout is its files. It prints `upgrade: step
-download|backup|restart` as it goes; the updater reads those lines.
+copy run from a checkout takes no bundle: the checkout is its files. Once the checkout is on a newer
+version, run its `upgrade.sh` before the copy is started again. A copy made before 0.13.1 that names no
+`VIKHA_DOMAIN` gets the line `VIKHA_DOMAIN=vikha-team.local` on the way, so it keeps the address it has. It prints
+`upgrade: step download|backup|restart` as it goes; the updater reads those lines.
 
 **A copy on an image built on its own machine** (`VIKHA_VERSION=local`, which a developer's
 `scripts/checks/try_in_copy.py` sets) goes back to a published build by the button or by command. Its image says what
@@ -175,8 +179,9 @@ A copy is one of three kinds; the folder and the line under «Updates» in Setti
 
 **Give a copy of the second or third kind the button.** In its folder, unpack the bundle of the version it runs (its
 `VIKHA_VERSION`) and run the installer; in a folder that already has a `.env` it adds only what the updater needs (the
-three updater lines in `.env`, `secrets/updater_secret`) and never changes a setting, a secret or the data; run again,
-it says there is nothing to add. Then restart the copy from its folder, which starts the updater beside it:
+three updater lines in `.env`, `secrets/updater_secret`) and an older copy's address (Update, above), in place of a
+line that names none, and never changes another setting, a secret or the data; run again, it says there is nothing
+to add. Then restart the copy from its folder, which starts the updater beside it:
 
 ```sh
 curl -fsSL https://github.com/codestreamly/vikha/releases/download/vikha-v<version>/vikha-deploy-<version>.tar.gz | tar -xz && bash install.sh

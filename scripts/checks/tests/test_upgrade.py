@@ -20,7 +20,8 @@ from shellstubs import install
 SCRIPT = ROOT / "deploy/upgrade.sh"
 # Answers, by what the call holds: a failed pull when asked, the database's container, the dump pg_dump writes into
 # the copy's backups/, pg_restore's table of contents, an edge build's bundle out of its updater image (STUB_EDGE_TAR,
-# else a failure), an image's version label (STUB_LABEL) and an app whose version STUB_BREAKS does not start. A compose
+# else a failure), an image's version label (STUB_LABEL), the plan (the file STUB_PLAN) and an app whose version
+# STUB_BREAKS does not start; the app's start keeps the .env it was started with, beside the log (`.env`). A compose
 # call also logs, beside the log (`.files`), the files Compose takes: those `--file` names, else the working folder's
 # compose.yaml and its compose.override.yaml (docs.docker.com/compose/how-tos/multiple-compose-files/merge).
 DOCKER = """#!/bin/sh
@@ -39,14 +40,15 @@ case "$*" in
   *--list*) printf '217; 1259 16390 TABLE public payments vikha\\n' ;;
   *"--entrypoint tar"*) [ -n "${STUB_EDGE_TAR:-}" ] && exec cat "$STUB_EDGE_TAR"; exit 1 ;;
   *"image inspect"*) echo "${STUB_LABEL:-0.4.0+abc1234}" ;;
-  *upgrade-plan*) [ -z "${STUB_SERVER:-}" ] && { cat > /dev/null; exit 0; }
+  *upgrade-plan*) [ -n "${STUB_PLAN:-}" ] && { cat > /dev/null; exec cat "$STUB_PLAN"; }
+                  [ -z "${STUB_SERVER:-}" ] && { cat > /dev/null; exit 0; }
                   for a in "$@"; do from="${to:-}"; to="$a"; done
                   cd "$STUB_SERVER" && exec node src/main.ts upgrade-plan "$from" "$to" ;;
-  *" up -d gantt") [ "${VIKHA_VERSION:-}" = "${STUB_BREAKS:-none}" ] && exit 1 ;;
+  *" up -d gantt") cat .env > "$STUB_LOG.env"; [ "${VIKHA_VERSION:-}" = "${STUB_BREAKS:-none}" ] && exit 1 ;;
 esac
 exit 0
 """
-ENV = "COMPOSE_PROJECT_NAME=vikha-acme\nVIKHA_VERSION=0.4.0\nVIKHA_PORT=63310\nJIRA_PROJECT=DEMO\n"
+ENV = "COMPOSE_PROJECT_NAME=vikha-acme\nVIKHA_VERSION=0.4.0\nVIKHA_PORT=63310\nJIRA_PROJECT=DEMO\nVIKHA_DOMAIN=acme.local\n"
 
 
 def copy_folder(tmp_path: Path, env: str = ENV) -> Path:
@@ -96,11 +98,11 @@ def test_an_upgrade_dumps_then_starts_the_new_image_and_records_its_version(tmp_
     assert calls(tmp_path)[4].startswith(f"{project} exec -T backup pg_dump --format=custom --schema=public --file=")
     assert [path.name.endswith("-before-0.5.0.dump") for path in (folder / "backups").iterdir()] == [True]
     assert (folder / ".env").read_text() == ENV.replace("VIKHA_VERSION=0.4.0", "VIKHA_VERSION=0.5.0")
-    assert done.stdout.splitlines()[-1] == "upgrade: the copy runs 0.5.0; open https://vikha-team.local"
+    assert done.stdout.splitlines()[-1] == "upgrade: the copy runs 0.5.0; open https://acme.local"
 
 
 def test_an_upgrade_names_the_address_the_copy_s_env_gives_it(tmp_path: Path) -> None:
-    folder = copy_folder(tmp_path, env=ENV + "VIKHA_DOMAIN='acme-vikha.local'\n")
+    folder = copy_folder(tmp_path, env=ENV.replace("=acme.local", "='acme-vikha.local'"))
     done = upgrade(tmp_path, "0.5.0", str(folder))
     assert done.returncode == 0, done.stderr
     assert done.stdout.splitlines()[-1] == "upgrade: the copy runs 0.5.0; open https://acme-vikha.local"

@@ -18,7 +18,7 @@ What you end with: a copy of Vikha running in Docker on this machine, in a folde
      Look for old copies first and offer each found as its own answer, with its full path:
      `find ~ -maxdepth 4 -name compose.yaml -exec grep -l '^name: vikha$' {} + 2>/dev/null`, each parent folder
      that also holds `.env` and `secrets/`. Recommend one found over «New»; a path is an answer, never «type it in».
-  3. The address (default `vikha-team.local`).
+  3. The address (default `vikha.local`).
   4. The port (default `63300`; if it is taken, say so and offer the next free one).
 - **Decide alone** the rest that needs no person, such as the compose project name.
 - **Install only.** Ask nothing about the tracker, its account or the team: the person sets them on the page
@@ -71,9 +71,11 @@ OrbStack gives the copy an `https://<name>.local` address; with another Docker t
    (`name:` in `compose.yaml`) unless `.env` sets `COMPOSE_PROJECT_NAME`, whatever the folder: if
    `docker volume ls` already shows `<that name>_db` (the old copy's data still in Docker), stop and ask the person.
 
-5. **Name the address** the person chose (a second copy on this machine needs its own). In `.env`:
-   `VIKHA_DOMAIN=<name>.local`, `VIKHA_PORT` and, for a second copy, `COMPOSE_PROJECT_NAME=vikha-<name>`. Expected:
-   no other copy uses the same three (`docker compose ls`, `docker ps --format '{{.Ports}}'`).
+5. **Name the address** the person chose (a second copy on this machine needs its own). In `.env`, change the lines
+   that are there, never add a second one: `VIKHA_DOMAIN=<name>.local` (`vikha.local` already in a new copy; one
+   brought back holds the old copy's), `VIKHA_PORT` and, for a second copy, `COMPOSE_PROJECT_NAME=vikha-<name>`.
+   Expected: `grep -cE '^ *(export +)?VIKHA_DOMAIN *[=:]' .env` → `1`, and no other copy uses the
+   same three (`docker compose ls`, `docker ps --format '{{.Ports}}'`).
 
 6. **Point it at the team's Jira** (only when the person asks for it here; else they do it on the page). Ask the
    person for their Atlassian site and Jira project key, then set in

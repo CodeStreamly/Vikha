@@ -195,7 +195,7 @@ def test_restore_loads_the_newest_dump_into_an_empty_database_then_starts_the_ap
         "supabase_admin --dbname=postgres --single-transaction --file=/tmp/vikha-restore.sql --file=-"
     ]
     assert calls(tmp_path)[-1].startswith("compose up -d --build")
-    assert done.stdout.splitlines()[-1] == "restore: the app is starting at https://vikha.local"
+    assert done.stdout.splitlines()[-1] == "restore: the app is starting at https://vikha-dev.local"
 
 
 def test_restore_refuses_a_database_that_already_holds_tables(tmp_path: Path) -> None:

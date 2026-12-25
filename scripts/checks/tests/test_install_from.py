@@ -14,6 +14,7 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
 from repo import ROOT
 
 INSTALL = ROOT / "deploy/install.sh"
@@ -75,7 +76,7 @@ def test_ac1_the_agent_asks_the_four_questions_first_each_with_its_default() -> 
     first = guide[guide.index("- **Ask first, in one message**") : guide.index("- **Decide alone**")]
     assert "1. Where: the copy's folder (default `~/vikha`)." in first
     assert "2. New, or brought back from an old copy's folder (then: which folder)." in first
-    assert "3. The address (default `vikha-team.local`)." in first
+    assert "3. The address (default `vikha.local`)." in first
     assert "4. The port (default `63300`;" in first
     assert "bash install.sh --from <the old copy's folder>" in guide
 
@@ -101,7 +102,47 @@ def test_ac2_the_old_settings_come_with_this_folder(tmp_path: Path) -> None:
     env = (folder / ".env").read_text()
     assert f"VIKHA_FOLDER={folder.resolve()}\n" in env
     assert "VIKHA_DOMAIN=acme.local\nJIRA_PROJECT=ACME\n" in env
+    assert [line for line in env.splitlines() if "VIKHA_DOMAIN" in line] == ["VIKHA_DOMAIN=acme.local"]
     assert "VIKHA_UPDATER_URL=http://updater:8090\n" in env
+
+
+@pytest.mark.parametrize("named", ["", "VIKHA_DOMAIN=\n"], ids=["no line", "an empty line"])
+def test_ac1_an_old_copy_that_names_no_address_is_brought_back_at_the_default_one(tmp_path: Path, named: str) -> None:
+    folder, old = new_copy(tmp_path), old_copy(tmp_path, "0.13.0")
+    env = (old / ".env").read_text().replace("VIKHA_DOMAIN=acme.local\n", named)
+    (old / ".env").write_text(env)
+    run(folder, "--from", str(old))
+    brought = [line for line in (folder / ".env").read_text().splitlines() if line.startswith("VIKHA_DOMAIN")]
+    assert brought == ["VIKHA_DOMAIN=vikha.local"]
+    # The upgrade that then moves its data runs install.sh on it once more: the address stays.
+    said = run(folder)
+    assert "vikha-team.local" not in said.stdout + (folder / ".env").read_text()
+
+
+@pytest.mark.parametrize("line", ["", "VIKHA_DOMAIN=", "export VIKHA_DOMAIN=a.local", "VIKHA_DOMAIN : a.local"])
+def test_the_guide_s_check_counts_one_address_in_every_form(tmp_path: Path, line: str) -> None:
+    guide = (ROOT / "deploy/INSTALL.md").read_text(encoding="utf-8")
+    check = guide[guide.index("`grep -c", guide.index("5. **Name the address**")) :].split("`")[1]
+    folder, old = new_copy(tmp_path), old_copy(tmp_path)
+    (old / ".env").write_text((old / ".env").read_text().replace("VIKHA_DOMAIN=acme.local", line))
+    run(folder, "--from", str(old))
+    counted = subprocess.run(["bash", "-c", check], cwd=folder, capture_output=True, text=True, check=False)
+    assert counted.stdout == "1\n"
+
+
+@pytest.mark.parametrize("line", ["export VIKHA_VERSION=1.5.0", "VIKHA_VERSION: 1.5.0", "VIKHA_VERSION=1.5.0 # ours"])
+def test_an_old_version_is_read_and_written_in_every_form_compose_takes(tmp_path: Path, line: str) -> None:
+    folder, old = new_copy(tmp_path), old_copy(tmp_path)
+    env = (old / ".env").read_text().replace("VIKHA_VERSION=1.5.0", line).replace("VIKHA_FOLDER=", "VIKHA_FOLDER: ")
+    (old / ".env").write_text(env)
+    assert last_command_and_version(folder, old) == ("bash upgrade.sh 1.6.0", "VIKHA_VERSION=1.5.0")
+    folders = [text for text in (folder / ".env").read_text().splitlines() if text.startswith("VIKHA_FOLDER")]
+    assert folders == [f"VIKHA_FOLDER={folder.resolve()}"]
+
+
+def test_a_pre_release_is_moved_to_the_release_of_its_number(tmp_path: Path) -> None:
+    answer = last_command_and_version(new_copy(tmp_path), old_copy(tmp_path, "1.6.0-rc.1"))
+    assert answer == ("bash upgrade.sh 1.6.0", "VIKHA_VERSION=1.6.0-rc.1")
 
 
 def last_command_and_version(folder: Path, old: Path) -> tuple[str, str]:
