@@ -69,6 +69,8 @@ export function memberByEmail(team: Team, email: string): string | null {
  * The people of config.toml, already validated.
  *
  * @throws RangeError naming the person when a day is wrong.
+ *
+ * @knownIssue defect - a workspace that sets no time zone counts its days on Kyiv time (#731)
  */
 export function teamFrom(raw: TeamToml): Team {
   const members = (raw.person ?? []).map((person): Member => ({
