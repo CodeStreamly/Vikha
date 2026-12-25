@@ -100,6 +100,8 @@ interface Arrival extends Pick<PageSession, 'isEmpty' | 'outsider'> {
 /**
  * Why the person is asked to sign in, as SignIn says it: their account is not in the workspace's team, with the reason
  * the last sign-in failed under it, or that reason alone.
+ *
+ * @knownIssue defect - each reason is the server's English sentence, whatever the page's language (#689)
  */
 function reasonProps(refusal: string | null, email: string | null): Pick<SignInProps, 'refused' | 'error'> {
   return email === null ? { error: refusal } : { refused: { email, why: refusal }, error: null };
