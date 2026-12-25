@@ -52,6 +52,14 @@ def test_the_copy_example_shows_the_default_address_and_asks_no_copy_to_set_it()
     assert setting(lines, "VIKHA_DOMAIN=") == []
 
 
+def test_a_team_copy_gives_workspaces_addresses_under_a_local_name_only_unless_its_env_says_otherwise() -> None:
+    gantt = gantt_lines("deploy/compose.yaml")
+    assert setting(gantt, "WORKSPACE_ADDRESSES: ") == ["${VIKHA_WORKSPACE_ADDRESSES:-local}"]
+    lines = (ROOT / "deploy/.env.example").read_text(encoding="utf-8").splitlines()
+    named = [line for line in lines if "VIKHA_WORKSPACE_ADDRESSES" in line]
+    assert named == ["# VIKHA_WORKSPACE_ADDRESSES=all"]
+
+
 def test_no_compose_file_serves_an_orbstack_container_name() -> None:
     for compose in ("apps/gantt/compose.yaml", "deploy/compose.yaml"):
         assert "orb.local" not in "\n".join(setting(gantt_lines(compose), "ALLOWED_HOSTS: ")), compose

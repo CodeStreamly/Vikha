@@ -25,8 +25,11 @@
  * - `CACHE_DIR`: the Jira cache (/data). `STATIC_DIR`: the built page. `PORT`: 8080.
  * - `ALLOWED_HOSTS`: host names answered besides 127.0.0.1 and localhost, comma-separated; the first public one is the
  *   copy's main address. `*.` before one of them (`vikha.local,*.vikha.local`) opens each workspace at its own
- *   address under it (`domain/copyHosts.ts`), where every such name reaches this copy. `VIKHA_PORT`: the port a person opens the copy at on its own machine, `PORT` by default. From
- *   the two comes the one address registered at Google with the copy's own client (`domain/copyAddress.ts`).
+ *   address under it (`domain/copyHosts.ts`), where every such name reaches this copy.
+ * - `WORKSPACE_ADDRESSES`: `local` leaves out such a pattern under a public name (`domain/hostPatterns.ts`); `all`, the
+ *   default, takes every one listed.
+ * - `VIKHA_PORT`: the port a person opens the copy at on its own machine, `PORT` by default. From it and
+ *   `ALLOWED_HOSTS` comes the one address registered at Google with the copy's own client (`domain/copyAddress.ts`).
  * - `VIKHA_BUILD`: the short commit the image was built from, answered at /health with the version (version.txt);
  *   `VIKHA_BUILT_AT`: when the image was built, shown in Settings.
  * - `VIKHA_TELEMETRY_ENDPOINT` or the standard `OTEL_EXPORTER_OTLP_*` variables: error reports also go there.

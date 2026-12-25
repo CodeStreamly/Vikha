@@ -27,8 +27,11 @@ export async function visiting(over: Partial<Services> = {}, around: Around = {}
   return { browser: new HostBrowser(app), workspaces };
 }
 
-/** The same, where Omar's account signs in with `code-1` and is in these workspaces. */
-export async function visitingAsOmar(memberships: readonly Membership[]): Promise<Visit> {
+/** The same, where Omar's account signs in with `code-1` and is in these workspaces, on a copy of these hosts if named. */
+export async function visitingAsOmar(
+  memberships: readonly Membership[],
+  around: Pick<Around, 'hosts'> = {},
+): Promise<Visit> {
   const memory = await openKeptCopy();
   const email = makeEmail('omar');
   memory.belonging.theirs.set(
@@ -37,7 +40,7 @@ export async function visitingAsOmar(memberships: readonly Membership[]): Promis
   );
   const omar = makeSignedIn({ id: 'person-2', email, name: 'Omar' });
   const signIn = new SignInService(new MemoryIdentities(omar), new CountingSecrets(), memory.door);
-  return visiting({ signIn }, { others: { [email]: memberships } });
+  return visiting({ signIn }, { others: { [email]: memberships }, ...around });
 }
 
 /** The browser's account signed in at this address, from this page of it (the start when none is said): its last answer. */

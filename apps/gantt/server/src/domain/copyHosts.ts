@@ -8,14 +8,15 @@
  * The setting is `*.` before a name the copy also answers by itself: `vikha.local,*.vikha.local`. Without it no
  * workspace has a host name, and the copy is as before. The pattern takes one label that may be a workspace's
  * address, nothing deeper; a name the copy lists itself is the copy's own, never a workspace's. A name of one label
- * (`localhost`) takes no pattern: a browser keeps no cookie for every name under it.
+ * (`localhost`) takes no pattern: a browser keeps no cookie for every name under it. Which of the patterns a setting
+ * lists come here is `hostPatterns.ts`'s to say.
  *
  * @security every request - a host name neither listed nor under a listed pattern stays refused (DNS rebinding)
  */
 import { isAddress } from './workspaceAddress.ts';
 
 /** What a setting puts before a name whose every one-label name is the copy's. */
-const EVERY = '*.';
+export const EVERY = '*.';
 
 /** Where a request came, on a copy whose workspaces have host names: the name they are under, and which one's it is. */
 export interface Place {

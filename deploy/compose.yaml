@@ -16,10 +16,11 @@
 # Nothing here builds, and no file of a working tree is mounted: the code is the image's.
 # The copy's own address: https://<VIKHA_DOMAIN> (a `.local` name; vikha.local unless .env names another); each
 # workspace opens at its address under it, https://acme.<VIKHA_DOMAIN> (#385). Both are OrbStack's domains for `gantt`
-# and the app's ALLOWED_HOSTS: the name and every name one label under it. 127.0.0.1:<VIKHA_PORT> stays for a machine
-# without OrbStack, where every workspace opens at that one address. OrbStack's automatic
-# `<service>.vikha.orb.local` names are not addresses of the app: it refuses any host but VIKHA_DOMAIN, a name one
-# label under it, 127.0.0.1 and localhost.
+# and the app's ALLOWED_HOSTS: the name and every name one label under it. Under a public name the app leaves the
+# names under it out, unless .env sets VIKHA_WORKSPACE_ADDRESSES (.env.example says what that means).
+# 127.0.0.1:<VIKHA_PORT> stays for a machine without OrbStack, where every workspace opens at that one address.
+# OrbStack's automatic `<service>.vikha.orb.local` names are not addresses of the app: it refuses any host but
+# VIKHA_DOMAIN, the workspaces' names under it, 127.0.0.1 and localhost.
 name: vikha
 
 services:
@@ -219,6 +220,7 @@ services:
       TEAM_FILE: /team/config.toml
       CACHE_DIR: /data
       ALLOWED_HOSTS: ${VIKHA_DOMAIN:-vikha.local},*.${VIKHA_DOMAIN:-vikha.local}
+      WORKSPACE_ADDRESSES: ${VIKHA_WORKSPACE_ADDRESSES:-local}
       # The port below as a person opens it: a copy on its own machine is answered there by Google (/auth/back).
       VIKHA_PORT: ${VIKHA_PORT:-63300}
       DATABASE_URL: postgresql://vikha@db:5432/postgres

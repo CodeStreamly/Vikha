@@ -9,6 +9,7 @@ import { test } from 'vitest';
 import { z } from 'zod';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { KeptSignIn } from '../../src/application/switcher.ts';
+import { hostsOf } from '../../src/copySignIn.ts';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { signInLine } from '../../src/interface/signInCookies.ts';
 import { openLine } from '../../src/interface/signIns.ts';
@@ -29,6 +30,7 @@ import {
 } from '../hostBrowser.ts';
 import { makeSession, makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 import { makeEntered, makeKeptSignIn, makeMembership } from '../switching.ts';
+import { signInAt, visitingAsOmar } from '../visiting.ts';
 
 /** The slot Dana's account is kept in, and Omar's, which comes first. */
 const [DANA, OMAR] = ['a5123456789abcdef0123', 'a0123456789abcdef0123'];
@@ -257,4 +259,22 @@ test('AC6: signing out at one address leaves that sign-in at every address', asy
   await enterAt(browser, HOME);
   const out = await browser.ask(`${QUILLBROOK}/api/sign-out`, { method: 'POST' });
   assert.deepEqual([out.status, await statusesOf(browser)], [204, [401, 401]]);
+});
+
+test('a copy at a public name answers no name under it and sends its sign-ins to none, unless its operator says all', async () => {
+  const seen: unknown[] = [];
+  for (const mode of ['local', 'all']) {
+    const hosts = hostsOf({ ALLOWED_HOSTS: 'plan.acme.example,*.plan.acme.example', WORKSPACE_ADDRESSES: mode });
+    const { browser } = await visitingAsOmar([makeMembership({ id: 'workspace-1' })], { hosts });
+    const under = await browser.ask('https://acme.plan.acme.example/api/session');
+    const unknown = await browser.ask('https://evil.example/api/session');
+    await signInAt(browser, 'https://plan.acme.example');
+    const signIns = browser.set.filter((line) => /^vikha_(?:in|on)_/u.test(line));
+    const reach = signIns.map((line) => [line.slice(0, 9), /; Domain=.*/u.exec(line)?.[0] ?? '']);
+    seen.push([under.status, unknown.status, reach]);
+  }
+  assert.deepEqual(seen, [
+    [403, 403, [['vikha_in_', '']]],
+    [401, 403, [['vikha_on_', '; Domain=plan.acme.example']]],
+  ]);
 });

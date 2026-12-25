@@ -11,6 +11,7 @@ import { SignInService } from './application/signIn.ts';
 import type { Door } from './application/signInPorts.ts';
 import type { SignInSetup } from './application/signInSetup.ts';
 import { returnAddresses } from './domain/copyAddress.ts';
+import { hostsWithin, type PatternScope } from './domain/hostPatterns.ts';
 import { portOf, sealerOf, value, type Env } from './environment.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { ownSignInOver, signInSetupOver } from './infrastructure/ownSignIn.ts';
@@ -28,10 +29,21 @@ export function signInAuth(env: Env): SupabaseAuth | null {
   return { browser, server, key: value(env, 'VIKHA_SIGN_IN_KEY'), ways: ways.filter((way) => way !== '') };
 }
 
-/** The host names and patterns the copy answers besides its own machine's (`ALLOWED_HOSTS`), in lower case. */
+/** The patterns that count (`WORKSPACE_ADDRESSES`), all when unset; a RangeError for a word that is neither. */
+function patternScopeOf(env: Env): PatternScope {
+  const given = value(env, 'WORKSPACE_ADDRESSES', 'all');
+  if (given !== 'local' && given !== 'all') throw new RangeError(`WORKSPACE_ADDRESSES is local or all, not ${given}`);
+  return given;
+}
+
+/**
+ * The host names the copy answers besides its own machine's (`ALLOWED_HOSTS`), in lower case, and the patterns among
+ * them that count.
+ */
 export function hostsOf(env: Env): string[] {
   const hosts = value(env, 'ALLOWED_HOSTS').split(',');
-  return hosts.map((host) => host.trim().toLowerCase()).filter((host) => host !== '');
+  const listed = hosts.map((host) => host.trim().toLowerCase()).filter((host) => host !== '');
+  return hostsWithin(listed, patternScopeOf(env));
 }
 
 /** What the copy brings to a client of its own: on its machine it is answered at `VIKHA_PORT` (its port by default). */
