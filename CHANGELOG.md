@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.13.1](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.13.0...vikha-v0.13.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **#626:** the copy-back proof sends the bodies the server takes ([d37664c](https://github.com/CodeStreamly/Vikha/commit/d37664cf5af2b490e52902722e113d3c665ff29d)), closes [#626](https://github.com/CodeStreamly/Vikha/issues/626)
+* **#627:** the release merge waits for the check its own edit of the pull request starts again ([0310eea](https://github.com/CodeStreamly/Vikha/commit/0310eea2d4c68aceae8b62fc8f8760f446b19f87)), closes [#627](https://github.com/CodeStreamly/Vikha/issues/627)
+* **#683:** a copy at a public name gives workspaces their addresses only when its operator asks ([5801aa7](https://github.com/CodeStreamly/Vikha/commit/5801aa7db37152d6337eba926c5fa9fc1671f6fd)), closes [#683](https://github.com/CodeStreamly/Vikha/issues/683)
+* **#683:** a copy on its own machine answers at vikha.local, each workspace at its address under it ([f59e3d8](https://github.com/CodeStreamly/Vikha/commit/f59e3d89925a8b4001fd7a566ec0507c4f2ac96e)), closes [#683](https://github.com/CodeStreamly/Vikha/issues/683)
+* a workspace may take the address codestreamly ([6ac602c](https://github.com/CodeStreamly/Vikha/commit/6ac602ce9f112d68ac7b70adf56415a54a9734f9))
+
 ## [0.13.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.12.2...vikha-v0.13.0) (2026-12-24)
 
 
