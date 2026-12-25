@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-# Every quality stage of the repository, each run to the end, then one summary. Exit 1 if any stage failed. The
-# stages run a few at a time (VIKHA_GATE_JOBS), those that cannot share the checkout one by one after them.
+# Every quality stage of the repository, each run to the end, then one summary. Exit 1 if any stage failed.
 # This is the gate: run it before every push. GitHub Actions runs it on Linux only when started by hand
 # (.github/workflows/quality.yml), and only a local run records the green tree a commit needs.
 #
@@ -44,6 +43,7 @@ STAGES=(
   "unicode|.|uv run python scripts/checks/unicode.py"
   "english|.|uv run python scripts/checks/english.py"
   "known-issues|.|uv run python scripts/checks/known_issues.py"
+  "named-tasks|.|uv run python scripts/checks/named_tasks.py"
   "rules|.|uv run python scripts/checks/rules_graph.py"
   "assertions|.|uv run python scripts/checks/assertions.py"
   "size|.|uv run python scripts/checks/size.py"
@@ -92,8 +92,8 @@ STAGES=(
   "restore|.|bash scripts/checks/restore_check.sh"
 )
 # The stages that read text: what a change of documents only can turn red (scripts/checks/docs_run.py).
-DOCS=(catalog unicode english known-issues rules assertions size swallowed content dev-env vendor-names hooks docs-site
-  open-core licence-headers footprint format:prettier test:scripts)
+DOCS=(catalog unicode english known-issues named-tasks rules assertions size swallowed content dev-env vendor-names hooks
+  docs-site open-core licence-headers footprint format:prettier test:scripts)
 SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json && uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:semantic && exit \${files}"
 # Before the repository goes public (Docs/Going-public.md); needs VIKHA_PRIVATE_WORDS. Run by name only.
 PUBLIC="public-ready|.|uv run python scripts/checks/public_ready.py"

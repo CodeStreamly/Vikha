@@ -15,7 +15,7 @@ Copy this checklist and tick it off:
 ```
 - [ ] 1. A defect; searched three ways: not filed already, neighbours noted
 - [ ] 2. Body written from template.md, neighbours under Related issues
-- [ ] 3. Epic picked
+- [ ] 3. Epic, label and milestone picked (a hole: the epic only)
 - [ ] 4. Issue created (a hole: its advisory first), #n noted, links set
 - [ ] 5. Marked with (#n) (a hole: no mark, fixed test first)
 - [ ] 6. Reported with #n and its links
@@ -28,12 +28,16 @@ Copy this checklist and tick it off:
    stays, in its order, as the bug form (`.github/ISSUE_TEMPLATE/bug.yml`) writes it; [examples.md](examples.md)
    shows three done well. English, invented names only, no secret, token or person's real data: the board is public,
    so the file is searched for a key's shape, an e-mail or web address and a private word before step 4.
-3. **Epic**: the epic of the neighbours found in step 1; else the open epic of its area, from
-   `gh issue list --repo CodeStreamly/Vikha --state open --search "type:Epic" --limit 50`.
+3. **Epic, label, milestone**: the epic of the neighbours found in step 1; else the open epic of its area, from
+   `gh issue list --repo CodeStreamly/Vikha --state open --search "type:Epic" --limit 50`. Beside `bug`, the label of
+   its kind, by what the fix changes (`workflow/tasks.md`, the order): `guard` when it guards the work itself (hooks,
+   gates, the rules agents follow), `infrastructure`, or `product`. The milestone is the roadmap stage, read from the
+   epic or its neighbours (`gh issue view <epic> --repo CodeStreamly/Vikha` prints `milestone:`); the stages are the
+   repository's milestones on GitHub (`workflow/task-copy.md`).
 4. **Create it**, the command alone in its call, from the repository's root (it runs outside the sandbox only so):
 
    ```
-   gh issue create --repo CodeStreamly/Vikha --type Bug --parent <epic> --title "<the defect, in plain words>" --body-file <file>
+   gh issue create --repo CodeStreamly/Vikha --type Bug --parent <epic> --label bug --label <product|infrastructure|guard> --milestone "<stage>" --title "<the defect, in plain words>" --body-file <file>
    ```
 
    The title says what is wrong, never the fix. Then set the links [related.md](related.md) names (`blocked by`,
@@ -58,7 +62,8 @@ Copy this checklist and tick it off:
    2. The board's issue is created after it, under `Epic: Security` (its number from
       `gh issue list --repo CodeStreamly/Vikha --search "Epic in:title Security"`), titled
       `Security hole, details in private advisory <GHSA id>`, its body that sentence and the severity only: no
-      place, no cause, no steps, no link to a neighbour.
+      place, no cause, no steps, no link to a neighbour, no label of a kind and no milestone (they would say where
+      it is).
    3. The code gets no mark, and no comment or public issue says where it is. It goes ahead of every other task,
       guards too; its test and its commit say what the code does now, never the word hole or how it was used:
       `fix(#n): a receipt's file is served only to its own workspace`.

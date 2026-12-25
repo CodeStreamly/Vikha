@@ -107,10 +107,15 @@ def lacks(task: Task, known: Forms) -> list[str]:
     return [*unshaped(task, known), *unmarked(task), *epic]
 
 
+def lacking(tasks: list[Task], known: Forms) -> dict[int, list[str]]:
+    """The open tasks that lack something, by issue number in its order, each with its reasons."""
+    board = sorted((task for task in tasks if task.folder != CLOSED), key=by_number)
+    return {task.number: why for task in board for why in [lacks(task, known)] if why}
+
+
 def named(tasks: list[Task], known: Forms) -> list[str]:
     """The lines a pull says: each reason with the open tasks it holds for, in the order of `REASONS` and of the
     issues' numbers; one line when no open task lacks anything."""
-    board = sorted((task for task in tasks if task.folder != CLOSED), key=by_number)
-    found = [(reason, task.number) for task in board for reason in lacks(task, known)]
-    numbers = {reason: [f"#{number}" for why, number in found if why == reason] for reason in REASONS}
+    found = lacking(tasks, known)
+    numbers = {reason: [f"#{number}" for number, why in found.items() if reason in why] for reason in REASONS}
     return [f"{reason}: {', '.join(held)}" for reason, held in numbers.items() if held] or [COMPLETE]

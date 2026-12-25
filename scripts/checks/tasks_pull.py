@@ -11,7 +11,8 @@ issues): GraphQL answers have no ETag, and GitHub's reference does not say that 
 card does, so nothing cheaper can tell that the board did not change. A file is written only when its text changed.
 A failed request leaves the copy as it was and says why. A pull ends by naming what came since the last one: the
 cards the design made ready and the issues with a new comment (`pull_news.py`), then the open tasks that are not in
-the shape of their kind or lack a label, a milestone or an epic (`task_shape.py`).
+the shape of their kind or lack a label, a milestone or an epic (`task_shape.py`); it keeps those for the gate's stage
+`named-tasks` (`named_tasks.py`).
 
     .venv/bin/python scripts/checks/tasks_pull.py             pull the board
     .venv/bin/python scripts/checks/tasks_pull.py start <n>   move issue <n>'s card to In Progress, then pull
@@ -31,6 +32,7 @@ import board_blocked
 import board_cards
 import board_closed
 import board_move
+import named_tasks
 import pull_news
 import released
 import task_shape
@@ -103,10 +105,13 @@ def same(path: Path, content: str) -> bool:
 
 def told(root: Path, tasks: list[Task]) -> list[str]:
     """What came since the last pull (`pull_news.py`), as the lines to say; then what this pull saw is kept for the
-    next one. The record is read only as a file of its own and written the way the copy's files are."""
+    next one, with the tasks it names for the gate (`named_tasks.py`). The record is read only as a file of its own and
+    written the way the copy's files are."""
     place = root / pull_news.SEEN
-    before = pull_news.seen(place.read_bytes()) if own(place) else Unparsed(pull_news.FIRST)
-    replace(place, pull_news.kept(tasks))
+    last = place.read_bytes() if own(place) else None
+    before = Unparsed(pull_news.FIRST) if last is None else pull_news.seen(last)
+    lacking = task_shape.lacking(tasks, task_shape.forms())
+    replace(place, pull_news.kept(tasks, named_tasks.kept(lacking, last)))
     return pull_news.news(tasks, before)
 
 

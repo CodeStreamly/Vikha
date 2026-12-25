@@ -4,8 +4,9 @@
 a comment, so a session that starts sees what the design session left while it was closed.
 
 A pull keeps, beside the task copy (`SEEN`, not in git), each issue's folder, how many comments of the team it has
-and a mark of the last one; the next pull compares the board with that. Nothing here reaches GitHub or a file: the
-pull (`tasks_pull.py`) reads and writes the record.
+and a mark of the last one; the next pull compares the board with that. The same record carries, under `NAMED`, the
+tasks the pull named (`named_tasks.py`), which nothing here reads. Nothing here reaches GitHub or a file: the pull
+(`tasks_pull.py`) reads and writes the record.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
     from tasks_board import Task
 
 SEEN = Path("Docs/Tasks/last-pull.json")
+NAMED = "named"  # the record's one key that is no issue's number
 DESIGN = "Design"
 # where a card the design made ready lands: Todo, or Blocked while one of its blockers is open (`board_blocked.py`)
 READY = ("Backlog", "Blocked")
@@ -49,10 +51,13 @@ def mark(task: Task) -> Mark:
     return Mark(task.folder, len(task.said), stamp)
 
 
-def kept(tasks: list[Task]) -> str:
-    """The board as a pull keeps it for the next one to compare with."""
-    marks = {str(task.number): [found.folder, found.comments, found.last] for task in tasks for found in [mark(task)]}
-    return json.dumps(marks, sort_keys=True) + "\n"
+def kept(tasks: list[Task], named: Json = None) -> str:
+    """The board as a pull keeps it for the next one to compare with, and the tasks it `named`, when given."""
+    marks: dict[str, Json] = {
+        str(task.number): [found.folder, found.comments, found.last] for task in tasks for found in [mark(task)]
+    }
+    record = marks if named is None else {**marks, NAMED: named}
+    return json.dumps(record, sort_keys=True) + "\n"
 
 
 def entry(value: Json) -> Mark | None:
@@ -64,15 +69,21 @@ def entry(value: Json) -> Mark | None:
             return None
 
 
-def seen(data: bytes) -> dict[int, Mark] | Unparsed:
-    """What an earlier pull kept, read back by issue number, or why `data` is not that."""
+def recorded(data: bytes) -> dict[str, Json] | Unparsed:
+    """The record an earlier pull left, its entries not yet read, or why `data` is not one."""
     text = decode(data)
     document = text if isinstance(text, Unparsed) else parse_json(text)
     if isinstance(document, Unparsed):
         return Unparsed(f"{UNREADABLE}: {document.reason}")
-    if not isinstance(document, dict):
-        return Unparsed(f"{UNREADABLE}: not a map of issues")
-    found = {number: entry(value) for number, value in document.items()}
+    return document if isinstance(document, dict) else Unparsed(f"{UNREADABLE}: not a map of issues")
+
+
+def seen(data: bytes) -> dict[int, Mark] | Unparsed:
+    """What an earlier pull kept, read back by issue number, or why `data` is not that."""
+    document = recorded(data)
+    if isinstance(document, Unparsed):
+        return document
+    found = {number: entry(value) for number, value in document.items() if number != NAMED}
     marks = {int(number): one for number, one in found.items() if number.isdecimal() and one is not None}
     if len(marks) != len(found):
         return Unparsed(f"{UNREADABLE}: an entry is not an issue's number with its folder, comments and last comment")

@@ -188,6 +188,7 @@
       "Edit(/scripts/checks/parsing.py)",
       "Edit(/scripts/checks/repo.py)",
       "Edit(/scripts/checks/git_copies.py)",
+      "Edit(/scripts/checks/named_tasks.py)",
       "Edit(/scripts/checks/night_push.py)",
       "Edit(/scripts/checks/night_scan.py)",
       "Edit(/scripts/checks/public_ready.py)",

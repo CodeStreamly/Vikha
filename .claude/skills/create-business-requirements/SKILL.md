@@ -18,14 +18,16 @@ Copy this checklist and tick it off:
 - [ ] 3. Business facts asked, if missing
 - [ ] 4. Body written from template.md
 - [ ] 5. Every criterion is testable
-- [ ] 6. Issue created under its epic, #n noted, links set
+- [ ] 6. Issue created with its epic, label and milestone, #n noted, links set
 - [ ] 7. A big feature: its plan in the issue
 ```
 
 1. **Agreed**: a new task comes only from the owner's decision or a design record (`workflow/tasks.md`); anything
    else is a question to him first, a business question only, in his language, through AskUserQuestion.
-2. **Not filed already**: search all issues, open and closed, three ways, as
-   [the bug skill's related.md](../create-bug-report/related.md) says. An issue already there is rewritten into this
+2. **Not filed already**: search all issues, open and closed, at least three ways: the words a person would use, the
+   screen or tool it is on, and the file or the rule it touches
+   (`gh issue list --repo CodeStreamly/Vikha --state all --limit 20 --search "<words> in:title,body"`). GitHub's
+   search matches words, not meaning, so a synonym is a new search. An issue already there is rewritten into this
    shape (`gh issue edit <n> --repo CodeStreamly/Vikha --body-file <file>`), never filed twice; the neighbours go
    under the body's last line `Related: #<m> (<why>)`.
 3. **Missing business facts** are asked of the owner before writing; technical choices are decided, not asked (the
@@ -40,13 +42,18 @@ Copy this checklist and tick it off:
 6. **Create it**, the command alone in its call, from the repository's root (it runs outside the sandbox only so):
 
    ```
-   gh issue create --repo CodeStreamly/Vikha --type Task --parent <epic> --title "<what a person can do, in plain words>" --body-file <file>
+   gh issue create --repo CodeStreamly/Vikha --type Task --parent <epic> --label <product|infrastructure|guard> --milestone "<stage>" --title "<what a person can do, in plain words>" --body-file <file>
    ```
 
    The epic: that of the neighbours from step 2, else the open `Epic: <area>`
    (`gh issue list --repo CodeStreamly/Vikha --state open --search "type:Epic" --limit 50`). The title says what a
    person gets, never how it is built. A feature that waits on another gets its `blocked by`
    (`gh issue edit <n> --add-blocked-by <m>`, the skill `move-a-task`).
+
+   The label is the task's kind, by what it changes (`workflow/tasks.md`, the order): `guard` when it guards the work
+   itself (hooks, gates, the rules agents follow), `infrastructure`, or `product`. The milestone is the roadmap stage,
+   read from the epic or its neighbours (`gh issue view <epic> --repo CodeStreamly/Vikha` prints `milestone:`); the
+   stages are the repository's milestones on GitHub (`workflow/task-copy.md`).
 
 7. **A big feature** (several layers or screens, or more than one stage): its plan goes into the issue as a comment
    before code: the stages (`workflow/staged-pull-requests.md`), each with the criteria it closes, and the contract

@@ -24,7 +24,7 @@ the copy.
 - AC3. When the owner confirms with the right name, Vikha deletes every row of that workspace and signs everyone out
   of it.
 - AC4. When a member who is not the owner opens the delete page, Vikha refuses with 403 and deletes nothing.
-- AC5. When the copy has no workspace left, Vikha opens on a fresh demo for the next person who signs in.
+- AC5. When the copy has no workspace left, Vikha shows the next person who signs in the steps that make one.
 
 ### Not doing
 

@@ -19,6 +19,7 @@ from test_tasks_pull import Board, issue, repo
 FORMS = task_shape.forms()
 SKILLS = Path(__file__).resolve().parents[3] / ".claude/skills"
 HEADING = re.compile(r"(?m)^### (.+)$")
+CREATE = re.compile(r"(?m)^ *(gh issue create .+)$")  # the command a skill files its issue with
 NOTHING = ["every open task has its shape, label, milestone and epic"]
 UNSAID = ['neither in the feature form nor with a "Done when": #7']
 
@@ -146,6 +147,33 @@ def test_ac2_a_bug_needs_the_label_bug_beside_the_label_of_its_kind() -> None:
     bug = replace(SPRINT, is_bug=True, body=body(FORMS.bug))
     assert named(bug) == ["a bug without the label bug: #7"]
     assert named(replace(bug, labels=("bug",))) == ["no label of its kind (product, infrastructure, guard): #7"]
+
+
+@pytest.mark.parametrize(
+    ("skill", "options"),
+    [
+        (
+            "create-business-requirements",
+            ["--type Task", "--parent <epic>", "--label <product|infrastructure|guard>", '--milestone "<stage>"'],
+        ),
+        (
+            "create-bug-report",
+            [
+                "--type Bug",
+                "--parent <epic>",
+                "--label bug",
+                "--label <product|infrastructure|guard>",
+                '--milestone "<stage>"',
+            ],
+        ),
+    ],
+)
+def test_ac3_a_skill_s_command_sets_the_type_the_epic_the_label_and_the_milestone_at_once(
+    skill: str, options: list[str]
+) -> None:
+    commands = firsts(CREATE, (SKILLS / skill / "SKILL.md").read_text("utf-8"))
+    assert len(commands) == 1
+    assert [option for option in options if option not in commands[0]] == []
 
 
 def test_ac5_the_forms_are_the_repository_s_own_wherever_the_script_is_run_from(
