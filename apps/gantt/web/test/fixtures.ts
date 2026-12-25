@@ -102,7 +102,7 @@ export function serverUpdates(over: Partial<ServerUpdates> = {}): ServerUpdates 
     latest,
     guideUrl: 'https://example.test/guide',
     update: null,
-    night: { locked: false, last: null },
+    night: { locked: false, on: true, last: null },
     problem: null,
     ...over,
   };

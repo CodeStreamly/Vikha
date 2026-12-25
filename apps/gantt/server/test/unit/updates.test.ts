@@ -119,8 +119,8 @@ test('the night update that brought the running version is shown, one that broug
   assert.deepEqual(
     [await shown('1.4.0'), await shown('1.3.0')],
     [
-      { locked: false, last: { version: '1.4.0', at: '2026-12-17T03:10' }, missed: null },
-      { locked: false, last: null, missed: null },
+      { locked: false, on: true, last: { version: '1.4.0', at: '2026-12-17T03:10' }, missed: null },
+      { locked: false, on: true, last: null, missed: null },
     ],
   );
 });
@@ -130,7 +130,7 @@ test('a night log that cannot be read is said in the status, and the switch is s
   const status = await new UpdateService(RUNNING, new FakeReleases(), buttonOf(new FakeUpdater(), { log })).status();
   assert.deepEqual(
     [status.night, status.problem],
-    [{ locked: false, last: null, missed: null }, 'the last night update is unknown: the database is down'],
+    [{ locked: false, on: true, last: null, missed: null }, 'the last night update is unknown: the database is down'],
   );
 });
 

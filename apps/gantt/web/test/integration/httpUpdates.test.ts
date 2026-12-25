@@ -25,6 +25,15 @@ void test('#374: a channel chosen is PUT /api/updates/channel; the reason it was
   await assert.rejects(httpUpdates(fakeServer(200, {}).fetchFn).choose('stable'), /HTTP 200/u);
 });
 
+void test('a turn of the night updates is PUT /api/updates/night; the reason it was refused is the rejection', async () => {
+  const s = fakeServer(200, { night: { locked: false, on: false, last: null } });
+  await httpUpdates(s.fetchFn).turnNight(false);
+  assert.deepEqual(s.calls, ['PUT /api/updates/night {"on":false}']);
+  const locked = fakeServer(422, { error: 'the copy sets its night updates itself' });
+  await assert.rejects(httpUpdates(locked.fetchFn).turnNight(true), /the copy sets its night updates itself/u);
+  await assert.rejects(httpUpdates(fakeServer(200, {}).fetchFn).turnNight(true), /HTTP 200/u);
+});
+
 void test("the server's refusal is the rejection", async () => {
   await assert.rejects(
     httpUpdates(fakeServer(422, { error: '1.3.0 is not newer than the running 1.4.0' }).fetchFn).start('1.3.0'),

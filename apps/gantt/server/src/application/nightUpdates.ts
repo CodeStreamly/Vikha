@@ -9,8 +9,9 @@
  * started here (`tonightOf`).
  */
 import type { Build } from '../domain/channels.ts';
-import { AUTO_UPDATE, isNight, isNightOn } from '../domain/updates.ts';
+import { isNight } from '../domain/updates.ts';
 import { channelNow, tonightOf } from './channels.ts';
+import { nightNow } from './nightSwitch.ts';
 import type { ReleaseFeed } from './ports.ts';
 import type { ButtonCopy } from './updateStatus.ts';
 
@@ -41,7 +42,7 @@ export class NightUpdates {
    */
   async tick(): Promise<string | null> {
     const { feed, updater, clock, running, log, builds } = this.#with;
-    if (!isNight(clock.minute()) || !(await this.#isOn())) return null;
+    if (!isNight(clock.minute()) || !(await nightNow(this.#with.night))) return null;
     const [published, last, channel] = await Promise.all([
       feed.versions(),
       updater.progress(),
@@ -52,12 +53,5 @@ export class NightUpdates {
     await updater.start(target);
     await log.keep({ version: target, at: clock.minute() });
     return target;
-  }
-
-  /** Whether night updates are on: the environment's word, else the setting, else on. */
-  async #isOn(): Promise<boolean> {
-    if (this.#with.isOnByCopy !== null) return this.#with.isOnByCopy;
-    const saved = await this.#with.settings.read();
-    return isNightOn(null, saved?.settings[AUTO_UPDATE]);
   }
 }

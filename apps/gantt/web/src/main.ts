@@ -194,17 +194,17 @@ function openPlan(session: PageSession, entered: Entered): void {
     clock: () => new Date(),
     onRefresh: () => refresh(source),
     /** GanttApp says a refused change itself; any failure but a stale save also goes to the reporter. */
-    onSettings: (reported) => keepSettings({ keeper, reporter }, reported),
+    onSettings: (reported) => versions.night.keep(reported, (shared) => keepSettings({ keeper, reporter }, shared)),
     ...savingProps({ ...kept, reporter }),
   });
   const parts = [people, setup, copySignIn].map(({ opened }) => opened);
   const ready = Promise.all([...parts, problems.open(reporter), notes.open(reporter)]);
   const show = drawnAfter(ready, (...state: Parameters<typeof draw>) => {
     last = state;
-    draw(...state);
     redraw = () => {
-      draw(...last);
+      draw(last[0], versions.night.over(last[1]));
     };
+    redraw();
   });
   void Promise.all([startPage({ keeper, reporter }, () => open(source, reporter), show), ready]).then(([state]) => {
     follow({ team: people, copySignIn, workspaces: entered.workspaces, draw: show, readOver: clients.again }, state);

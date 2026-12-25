@@ -14,15 +14,7 @@
 import type { ChannelShown, NightRun } from '@vikha/domain';
 import { channelRefusal, edgeTag, type Channel } from '../domain/channels.ts';
 import { RefusedError } from '../domain/recording.ts';
-import {
-  AUTO_UPDATE,
-  IDLE,
-  isNightOn,
-  nightMissed,
-  nightShown,
-  shownUpdate,
-  type UpdateProgress,
-} from '../domain/updates.ts';
+import { IDLE, nightMissed, nightShown, shownUpdate, type UpdateProgress } from '../domain/updates.ts';
 import {
   channelNow,
   channelShown,
@@ -33,6 +25,7 @@ import {
   tonightOf,
   type Offer,
 } from './channels.ts';
+import { nightNow, turnNight } from './nightSwitch.ts';
 import type { ReleaseFeed } from './ports.ts';
 import { messageOf } from './refresh.ts';
 import {
@@ -76,23 +69,23 @@ export class UpdateService {
 
   /** The version running, what its channel offers, how to update, the night updates, the channel and the last update. */
   async status(): Promise<UpdateStatus> {
-    const [found, progress, last, channel] = await Promise.all([
+    const [found, progress, last, channel, isOn] = await Promise.all([
       this.#published(),
       this.#progress(),
       this.#lastNight(),
       this.#channel(),
+      this.#isNightOn(),
     ]);
     const published = valueOf(found, null);
     const [latest, missed] = await Promise.all([
       this.#latest(published, valueOf(channel, null)?.value ?? 'stable'),
-      this.#missed(published, valueOf(progress, null)),
+      this.#missed(published, valueOf(progress, null), valueOf(isOn, null)),
     ]);
-    const reads = [found, progress, last, channel, latest, missed];
+    const reads = [found, progress, last, channel, isOn, latest, missed];
     const problems = reads.flatMap((read) => ('problem' in read ? [read.problem] : []));
     const { version, build, builtAt, notesBase, guideUrl } = this.#copy;
-    const isOnByCopy = this.#button?.isOnByCopy ?? null;
-    const running = [version, edgeTag(build)];
-    const facts = { isOnByCopy, running, last: valueOf(last, null), missed: valueOf(missed, null) };
+    const isLocked = this.#button !== null && this.#button.night.byCopy !== null;
+    const nights = { isLocked, isOn: valueOf(isOn, null), last: valueOf(last, null), missed: valueOf(missed, null) };
     return {
       current: version,
       build,
@@ -102,7 +95,7 @@ export class UpdateService {
       by: this.#button === null ? 'command' : 'button',
       latest: valueOf(latest, null),
       update: shownUpdate(valueOf(progress, IDLE)),
-      night: this.#button === null ? null : nightShown(facts),
+      night: this.#button === null ? null : nightShown({ ...nights, running: [version, edgeTag(build)] }),
       channel: valueOf(channel, null),
       problem: problems.join('; ') || null,
     };
@@ -135,6 +128,18 @@ export class UpdateService {
   async choose(channel: Channel, by: string): Promise<ChannelShown> {
     if (this.#button === null) throw new RefusedError('this copy is updated by command: it has no channel to choose');
     return chooseChannel(this.#button.channel, channel, by);
+  }
+
+  /**
+   * Keep a person's turn of the night updates, for the whole copy; the next night follows it, and they are answered as
+   * Settings shows them.
+   *
+   * @throws RefusedError when the copy has no updater, or its environment decides them.
+   */
+  async turnNight(isOn: boolean, by: string): Promise<UpdateStatus['night']> {
+    if (this.#button === null) throw new RefusedError('this copy is updated by command: it has no night updates');
+    await turnNight(this.#button.night, isOn, by);
+    return (await this.status()).night;
   }
 
   /** What the copy's channel offers, with its notes (a release's, an edge build's commit); or why it is unknown. */
@@ -175,21 +180,33 @@ export class UpdateService {
 
   /**
    * What a night update on the copy's channel missed, or why that could not be read; none without a button, or when
-   * the releases or the updater could not be read (nothing is claimed then).
+   * the releases, the updater or the switch could not be read (nothing is claimed then).
    */
-  async #missed(published: readonly string[] | null, last: UpdateProgress | null): Promise<Read<string | null>> {
-    if (this.#button === null || published === null || last === null) return { value: null };
-    const { settings, times, clock, isOnByCopy, builds } = this.#button;
+  async #missed(
+    published: readonly string[] | null,
+    last: UpdateProgress | null,
+    isOn: boolean | null,
+  ): Promise<Read<string | null>> {
+    if (this.#button === null || published === null || last === null || isOn === null) return { value: null };
+    const { times, clock, builds } = this.#button;
     try {
       const channel = await channelNow(this.#button.channel);
       const target = await tonightOf({ channel, running: this.#copy, published, builds }, last);
       if (target === null) return { value: null };
-      const [saved, released] = await Promise.all([settings.read(), times.releasedAt(target)]);
-      const isOn = isNightOn(isOnByCopy, saved?.settings[AUTO_UPDATE]);
+      const released = await times.releasedAt(target);
       return { value: nightMissed({ isOn, target, released, now: clock.minute() }) };
     } catch (error: unknown) {
       return { problem: `whether the night update ran is unknown: ${messageOf(error)}` };
     }
+  }
+
+  /** Whether night updates are on, or why that could not be read; none without a button. */
+  #isNightOn(): Promise<Read<boolean | null>> {
+    const button = this.#button;
+    return readOf(
+      async () => (button === null ? null : nightNow(button.night)),
+      'whether night updates are on is unknown',
+    );
   }
 
   /** The last night update, or why it could not be read; none without a button. */

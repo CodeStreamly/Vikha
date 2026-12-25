@@ -5,8 +5,8 @@
  * the migrations make them, typed for Kysely; and the columns the tables of a workspace share.
  *
  * @remarks
- * The copy's own, no workspace's: the last update started at night and the update channel chosen; its sign-in client,
- * the accounts that signed in and their sessions. A workspace's: its projects and their history. `schema.ts` joins them into the
+ * The copy's own, no workspace's: the last update started at night, the switch of the night updates and the update
+ * channel chosen; its sign-in client, the accounts that signed in and their sessions. A workspace's: its projects and their history. `schema.ts` joins them into the
  * database.
  */
 import type { SignInAudience, TrialFailureKind } from '@vikha/domain';
@@ -50,6 +50,16 @@ interface NightUpdatesTable {
   updated_at: Defaulted<string>;
 }
 
+/** The switch of the copy's night updates: as last turned and by whom, one row. */
+interface NightSwitchesTable {
+  id: number;
+  is_on: boolean;
+  /** Null for a switch carried over from the settings, which never said who turned it. */
+  chosen_by: string | null;
+  created_at: Defaulted<string>;
+  updated_at: Defaulted<string>;
+}
+
 /** The copy's update channel: the last choice and who made it, one row. */
 interface UpdateChannelsTable {
   id: number;
@@ -61,6 +71,7 @@ interface UpdateChannelsTable {
 
 /** The copy's update tables by name. */
 export interface UpdateTables {
+  night_switches: NightSwitchesTable;
   night_updates: NightUpdatesTable;
   update_channels: UpdateChannelsTable;
 }

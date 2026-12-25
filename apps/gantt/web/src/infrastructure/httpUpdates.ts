@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The local server's versions and updates (`GET` and `POST /api/updates`, `POST /api/updates/check`, `PUT /api/updates/channel`,
- * `apps/gantt/server/src/interface/updates.ts`)
+ * `PUT /api/updates/night`, `apps/gantt/server/src/interface/updates.ts`)
  * as the page's UpdatesSource.
  */
 import type { UpdatesSource } from '../application/updates.ts';
@@ -14,10 +14,11 @@ interface Status {
   error?: string;
 }
 
-/** What the server answers once it did what was asked: an update's progress, or the channel kept. */
+/** What the server answers once it did what was asked: an update's progress, the channel kept, or how night updates stand. */
 interface Done {
   progress?: unknown;
   channel?: unknown;
+  night?: unknown;
   error?: string;
 }
 
@@ -31,11 +32,11 @@ function isUpdates(value: unknown): value is ServerUpdates {
 const hasUpdates = (answer: Partial<Status>): answer is Status => isUpdates(answer.updates);
 
 /** Whether the answer holds what was asked for. */
-function didSay(key: 'progress' | 'channel'): (answer: Partial<Done>) => answer is Done {
+function didSay(key: Exclude<keyof Done, 'error'>): (answer: Partial<Done>) => answer is Done {
   return (answer): answer is Done => answer[key] !== undefined;
 }
 
-/** GET /api/updates reads, POST /api/updates/check reads after asking the releases now, POST /api/updates starts an update, PUT /api/updates/channel keeps the channel. */
+/** GET /api/updates reads, POST /api/updates/check reads after asking the releases now, POST /api/updates starts an update, PUT /api/updates/channel keeps the channel, PUT /api/updates/night turns the night updates. */
 export function httpUpdates(fetchFn: Fetch<'GET' | 'POST' | 'PUT'>): UpdatesSource {
   return {
     status: async () => (await answered(await fetchFn('/api/updates', readRequest('GET')), hasUpdates)).updates,
@@ -45,6 +46,9 @@ export function httpUpdates(fetchFn: Fetch<'GET' | 'POST' | 'PUT'>): UpdatesSour
     },
     choose: async (channel) => {
       await answered(await fetchFn('/api/updates/channel', jsonRequest('PUT', { channel })), didSay('channel'));
+    },
+    turnNight: async (isOn) => {
+      await answered(await fetchFn('/api/updates/night', jsonRequest('PUT', { on: isOn })), didSay('night'));
     },
   };
 }

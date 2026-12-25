@@ -71,6 +71,7 @@ const NEEDS: readonly Need[] = [
   { method: 'POST', path: /^\/api\/updates$/, ...COPYS, copys: 'starts an update' },
   { method: 'POST', path: /^\/api\/updates\/check$/, ...COPYS, copys: 'asks for new releases' },
   { method: 'PUT', path: /^\/api\/updates\/channel$/, ...COPYS, copys: 'changes the update channel' },
+  { method: 'PUT', path: /^\/api\/updates\/night$/, ...COPYS, copys: 'turns the night updates on or off' },
   { method: '*', path: /^\/api\/connections(\/|$)/, area: 'settings', level: 'edit' },
   { method: 'GET', path: /^\/api\/members$/, area: 'people', level: 'view' },
   { method: 'PUT', path: /^\/api\/members$/, area: 'people', level: 'edit' },

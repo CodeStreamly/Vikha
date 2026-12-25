@@ -3,15 +3,7 @@
 /**
  * Which version a copy may be updated to: only a published release newer than the one it runs.
  */
-import {
-  isNewer,
-  isRelease,
-  type NightRun,
-  type NightShown,
-  type Settings,
-  type UpdateShown,
-  type UpdateStep,
-} from '@vikha/domain';
+import { isNewer, isRelease, type NightRun, type NightShown, type UpdateShown, type UpdateStep } from '@vikha/domain';
 import { addDays } from './days.ts';
 
 /** Where an update stands, as the updater reports it. */
@@ -184,26 +176,19 @@ export function nightMissed(check: MissCheck): string | null {
   return firstNightEnd(released) <= now ? target : null;
 }
 
-/** The shared setting that switches night updates; absent means on. */
-export const AUTO_UPDATE = 'autoUpdate';
-
-/** Whether night updates are on: the copy's own word (null: none), else the shared setting `autoUpdate`, else on. */
-export function isNightOn(isOnByCopy: boolean | null, autoUpdate: unknown): boolean {
-  return isOnByCopy ?? autoUpdate !== false;
-}
-
-/** Whether these shared settings, kept in place of the ones before, turn the night updates on or off. */
-export function turnsNight(before: Settings, asked: Settings): boolean {
-  return isNightOn(null, before[AUTO_UPDATE]) !== isNightOn(null, asked[AUTO_UPDATE]);
+/** Whether night updates are on: the copy's own word (null: none), else its switch as last turned (null: never), else on. */
+export function isNightOn(isOnByCopy: boolean | null, isTurnedOn: boolean | null): boolean {
+  return isOnByCopy ?? isTurnedOn ?? true;
 }
 
 /**
- * What the night updates are shown from: the copy's own word on them (null: none), the tags the running build is
- * published under (its version, its edge build's tag), the last night run, and what a night update missed (null:
- * none).
+ * What the night updates are shown from: whether the copy's own word decides them, whether they are on (null: it could
+ * not be read), the tags the running build is published under (its version, its edge build's tag), the last night run,
+ * and what a night update missed (null: none).
  */
 interface NightFacts {
-  readonly isOnByCopy: boolean | null;
+  readonly isLocked: boolean;
+  readonly isOn: boolean | null;
   readonly running: readonly string[];
   readonly last: NightRun | null;
   readonly missed: string | null;
@@ -217,8 +202,7 @@ interface NightFacts {
  * afterwards was not the night's.
  */
 export function nightShown(facts: NightFacts): NightShown {
-  const { isOnByCopy, running, last, missed } = facts;
+  const { isLocked, isOn, running, last, missed } = facts;
   const lastShown = last !== null && running.includes(last.version) ? last : null;
-  const shown = { last: lastShown, missed };
-  return isOnByCopy === null ? { locked: false, ...shown } : { locked: true, on: isOnByCopy, ...shown };
+  return { locked: isLocked, ...(isOn === null ? {} : { on: isOn }), last: lastShown, missed };
 }

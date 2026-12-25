@@ -98,6 +98,7 @@ const ROUTES = [
   'PUT /api/session',
   'PUT /api/settings',
   'PUT /api/updates/channel',
+  'PUT /api/updates/night',
   'PUT /api/workspace',
   'PUT /api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key',
 ];
@@ -168,7 +169,8 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'GET /auth/start/:way{[a-z_]{1,32}}': 302, 'GET /auth/back': 302, 'GET /api/connections after': 200 },
     ...{ 'POST /api/who': 200, 'PUT /api/settings': 200, 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}': 200 },
     ...{ 'POST /api/costs': 200, 'POST /api/refresh': 409, 'POST /api/errors': 202, 'POST /api/updates/check': 502 },
-    ...{ 'PUT /api/updates/channel': 422, 'POST /api/projects/:id{[a-z0-9]+}': 200 },
+    ...{ 'PUT /api/updates/channel': 422, 'PUT /api/updates/night': 422 },
+    ...{ 'POST /api/projects/:id{[a-z0-9]+}': 200 },
     ...{ 'GET /api/people/:person/picture': 404, 'PUT /api/profile': 200, 'POST /api/time-off': 200 },
     ...{ 'POST /api/people/:person/card': 200, 'PUT /api/notes': 200 },
     ...{ 'POST /api/problems': 404, 'POST /api/problems/checks': 200, 'POST /api/problems/marks': 200 },

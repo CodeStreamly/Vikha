@@ -21,7 +21,7 @@ export type { CopyClients, SignInTrials, TrialProvider } from './signInTrialPort
 export type { InvitationsStore, SentInvitation } from './invitationPorts.ts';
 export type { CalendarTaken, TakenEventsStore, TimeOffCalendar, TimeOffStore } from './timeOffPorts.ts';
 export type { CardsStore, NotesStore, PeopleStores, PersonNote } from './peoplePorts.ts';
-export type { BuildFeed, ChannelStore } from './updatePorts.ts';
+export type { BuildFeed, ChannelStore, NightSwitchStore } from './updatePorts.ts';
 export type {
   DemoCard,
   DemoContent,

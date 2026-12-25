@@ -27,7 +27,9 @@ import { reporter, serverUpdates } from '../../fixtures.ts';
  */
 function source(answers: (ServerUpdates | Error)[], refusal: Error | null = null) {
   const { names: started, call: act } = fakeNamedCall(refusal);
+  const acts = { start: act, choose: act, turnNight: (isOn: boolean) => act(isOn ? 'on' : 'off') };
   const s: UpdatesSource = {
+    ...acts,
     check: () => {
       const now = answers[answers.length - 1];
       if (now === undefined) return Promise.reject(new Error('no answer'));
@@ -38,8 +40,6 @@ function source(answers: (ServerUpdates | Error)[], refusal: Error | null = null
       if (next === undefined) return Promise.reject(new Error('no answer'));
       return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
     },
-    start: act,
-    choose: act,
   };
   return { s, started };
 }

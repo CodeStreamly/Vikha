@@ -3,17 +3,17 @@
 /**
  * Fakes for updates: the registry's releases, the updater, the upgrade's steps and the copy's version, in memory.
  */
-import type { NightRun, ServerUpdates, Settings } from '@vikha/domain';
+import type { NightRun, ServerUpdates } from '@vikha/domain';
 import type {
   BuildFeed,
   ChannelStore,
   Clock,
   ErrorReporter,
   NightLog,
+  NightSwitchStore,
   ReleaseFeed,
   ReleaseTimes,
   RunningVersion,
-  SettingsStore,
   Updater,
   Upgrade,
   UpgradeEnd,
@@ -21,7 +21,7 @@ import type {
 import type { ButtonCopy, RunningCopy } from '../src/application/updates.ts';
 import type { UpdateRunner } from '../src/application/updating.ts';
 import type { Channel } from '../src/domain/channels.ts';
-import { FakeBuilds, KeptChannel } from './channelFakes.ts';
+import { FakeBuilds, KeptChannel, KeptNightSwitch } from './channelFakes.ts';
 import { TableAnswers } from './tableAnswers.ts';
 import { IDLE, type UpdateProgress } from '../src/domain/updates.ts';
 
@@ -51,7 +51,7 @@ export function statusOf(over: Partial<ServerUpdates> = {}): ServerUpdates {
     latest: { version: '1.10.0', notesUrl: 'https://example.test/releases/vikha-v1.10.0', manual: false },
     guideUrl: 'https://example.test/guide',
     update: null,
-    night: { locked: false, last: null, missed: null },
+    night: { locked: false, on: true, last: null, missed: null },
     channel: { value: 'stable', locked: false, by: null, at: null },
     problem: null,
     ...over,
@@ -188,12 +188,6 @@ export function clockAt(minute: string): Clock {
   return { today: () => minute.slice(0, 10), minute: () => minute };
 }
 
-/** Settings as saved, or none saved yet. */
-export function fakeSettings(saved: Settings | null): SettingsStore {
-  const kept = saved === null ? null : { settings: saved, version: 1 };
-  return { read: () => Promise.resolve(kept), keep: () => Promise.reject(new Error('not kept here')) };
-}
-
 /** When releases came out, from a table (a release not in it: not said), or a failure. */
 export class KnownReleaseTimes extends TableAnswers<string> implements ReleaseTimes {
   /** The minute, null when not in the table, or the failure; each version asked kept. */
@@ -206,7 +200,7 @@ export class KnownReleaseTimes extends TableAnswers<string> implements ReleaseTi
 interface ButtonOver {
   readonly log?: NightLog;
   readonly isOnByCopy?: boolean | null;
-  readonly saved?: Settings | null;
+  readonly switches?: NightSwitchStore;
   readonly times?: ReleaseTimes;
   readonly now?: string;
   readonly byCopy?: Channel | null;
@@ -215,16 +209,15 @@ interface ButtonOver {
 }
 
 /**
- * The copy's button: this updater, these night runs, the copy's own word on night updates (null: none), the shared
- * settings, when releases came out (none said by default), now, the channel (Stable, none chosen by default) and the
- * builds published (none by default).
+ * The copy's button: this updater, these night runs, the copy's own word on night updates (null: none) and their switch
+ * (turned by nobody by default), when releases came out (none said by default), now, the channel (Stable, none chosen
+ * by default) and the builds published (none by default).
  */
 export function buttonOf(updater: Updater, over: ButtonOver = {}): ButtonCopy {
   return {
     updater,
     log: over.log ?? new KeptNightRuns(),
-    isOnByCopy: over.isOnByCopy ?? null,
-    settings: fakeSettings(over.saved ?? null),
+    night: { byCopy: over.isOnByCopy ?? null, store: over.switches ?? new KeptNightSwitch() },
     times: over.times ?? new KnownReleaseTimes(),
     clock: clockAt(over.now ?? '2026-12-17T09:00'),
     channel: { byCopy: over.byCopy ?? null, store: over.channels ?? new KeptChannel() },

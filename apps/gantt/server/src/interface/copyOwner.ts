@@ -9,7 +9,6 @@
 import { ownsCopy } from '../application/copyOwner.ts';
 import type { Ctx } from './answering.ts';
 import { isLocalCopy } from './hosts.ts';
-import { servicesIn } from './requestWorkspace.ts';
 import type { Services } from './services.ts';
 
 /** Who asks: their email (null: nobody is named), and whether their rights where they are served from let them. */
@@ -36,17 +35,4 @@ export async function toldOfOwner(
   email: string,
 ): Promise<{ readonly copyOwner?: false }> {
   return (await isOwnerOfCopy(c, first, { email, isAllowedHere: true })) ? {} : { copyOwner: false };
-}
-
-/**
- * Whether one who may edit the settings of the workspace the request is served from may turn the copy's night updates
- * on or off there, `first` being the copy's first workspace's services.
- *
- * @remarks
- * They follow the switch of the first workspace alone, so in any other it is that workspace's own.
- */
-export async function canSetNight(c: Ctx, first: Pick<Services, 'workspace'>): Promise<boolean> {
-  const here = servicesIn(c);
-  if (here.workspace.held()?.id !== first.workspace.held()?.id) return true;
-  return isOwnerOfCopy(c, first, { email: c.get('signedIn')?.email ?? null, isAllowedHere: true });
 }

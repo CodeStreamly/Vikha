@@ -3,7 +3,8 @@
 /** What Settings is told of the copy's updates, what the service works with, and a read that may fail with its reason. */
 import type { ChannelShown, NightShown, UpdateShown } from '@vikha/domain';
 import type { ChannelChoice } from './channels.ts';
-import type { BuildFeed, Clock, NightLog, ReleaseTimes, SettingsStore, Updater } from './ports.ts';
+import type { NightChoice } from './nightSwitch.ts';
+import type { BuildFeed, Clock, NightLog, ReleaseTimes, Updater } from './ports.ts';
 import { messageOf } from './refresh.ts';
 
 /** How this copy is updated: by the button (it has an updater) or by a command run in its folder. */
@@ -54,16 +55,15 @@ export interface RunningCopy {
 }
 
 /**
- * A copy's button: its updater, the night updates it started, the copy's own word on them (null: none), the shared
- * settings, when releases came out, the team's clock, its channel and the builds published.
+ * A copy's button: its updater, its channel, the builds published, whether it updates itself at night, the night updates
+ * it started, when releases came out and the team's clock.
  */
 export interface ButtonCopy {
   readonly updater: Updater;
   readonly channel: ChannelChoice;
   readonly builds: BuildFeed;
+  readonly night: NightChoice;
   readonly log: NightLog;
-  readonly isOnByCopy: boolean | null;
-  readonly settings: SettingsStore;
   readonly times: ReleaseTimes;
   readonly clock: Clock;
 }

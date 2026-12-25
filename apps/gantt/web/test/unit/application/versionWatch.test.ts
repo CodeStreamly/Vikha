@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ServerUpdates } from '@vikha/domain';
 import { VersionWatch } from '../../../src/application/versionWatch.ts';
-import { reporter, serverUpdates } from '../../fixtures.ts';
+import { makeShared, reporter, serverUpdates } from '../../fixtures.ts';
 
 /** The versions watched over a server that gives these answers in turn (null: it cannot be reached). */
 function makeWatch(...answers: readonly (ServerUpdates | null)[]) {
@@ -19,6 +19,10 @@ function makeWatch(...answers: readonly (ServerUpdates | null)[]) {
       ...{ status: next, check: next, choose: () => Promise.resolve() },
       start: (version) => {
         events.push(`start ${version}`);
+        return Promise.resolve();
+      },
+      turnNight: (isOn) => {
+        events.push(`night ${isOn ? 'on' : 'off'}`);
         return Promise.resolve();
       },
     },
@@ -51,4 +55,16 @@ void test('the update started is the newest release of the last answer, and the 
   watch.actions.onUpdate();
   await new Promise(setImmediate);
   assert.deepEqual(events, ['redraw', 'start 1.5.0', 'reload']);
+});
+
+void test('the switch of the night updates is laid over the settings as last answered, and a turn draws what is so now', async () => {
+  const off = serverUpdates({ night: { locked: false, on: false, last: null } });
+  const { watch, events } = makeWatch(off, serverUpdates());
+  const save = (): Promise<void> => Promise.resolve();
+  await watch.read();
+  const handed = watch.night.over({ blockedLimit: 5 });
+  await watch.night.keep(Object.assign(makeShared(), { autoUpdate: false }), save);
+  await watch.night.keep(Object.assign(makeShared(), { autoUpdate: true }), save);
+  assert.deepEqual(handed, { blockedLimit: 5, autoUpdate: false });
+  assert.deepEqual([events, watch.shown()?.night?.on], [['redraw', 'night on', 'redraw'], true]);
 });

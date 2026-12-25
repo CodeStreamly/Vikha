@@ -25,7 +25,7 @@ import { oneWorkspace } from '../src/interface/requestWorkspace.ts';
 import type { Services } from '../src/interface/services.ts';
 import { CountingSecrets } from './access.ts';
 import type { Fetch } from './agent.ts';
-import { KeptChannel } from './channelFakes.ts';
+import { KeptChannel, KeptNightSwitch } from './channelFakes.ts';
 import { calendarOver } from './connecting.ts';
 import { makeKeptWorkspace, makeSeedTeam, type MemoryMembers } from './copying.ts';
 import { makeEmail } from './factories.ts';
@@ -57,6 +57,7 @@ interface TouchedByUpdates {
   readonly updater: FakeUpdater;
   readonly releases: FakeReleases;
   readonly channels: KeptChannel;
+  readonly switches: KeptNightSwitch;
 }
 
 /** The copy two companies share: its app and requests to it, its workspaces and members, Acme's settings, what its updates touch. */
@@ -156,6 +157,13 @@ function keysOfAll(): KeysOfAll {
   };
 }
 
+/** Everyone signed in already, at the door of a copy whose first workspace is this one. */
+function signedInto(copy: SharedCopy['first']): Pick<SharedCopy, 'identities'> & Pick<Services, 'signIn'> {
+  const identities = everyoneSignedIn();
+  const door = doorOf(copy, { ...NOBODY, belongs: () => Promise.resolve(true) });
+  return { identities, signIn: new SignInService(identities, new CountingSecrets(), door) };
+}
+
 /** The copy answering this host, every workspace with these services: on a server unless the host is local. */
 export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}): Promise<SharedCopy> {
   const store = new MemoryWorkspaces(makeAcme());
@@ -163,11 +171,10 @@ export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}):
   const { workspaces, first } = await openNamedCopy(store);
   const { members } = first;
   await members.keep('workspace-1', { member: makeAdministrator('omar'), by: makeEmail('nadia'), note: '' });
-  const door = doorOf(first.copy, { ...NOBODY, belongs: () => Promise.resolve(true) });
-  const identities = everyoneSignedIn();
-  const signIn = new SignInService(identities, new CountingSecrets(), door);
-  const [updater, releases, channels] = [new FakeUpdater(), new FakeReleases(), new KeptChannel()];
-  const updates = new UpdateService(RUNNING, releases, buttonOf(updater, { channels }));
+  const { identities, signIn } = signedInto(first.copy);
+  const [updater, releases] = [new FakeUpdater(), new FakeReleases()];
+  const [channels, switches] = [new KeptChannel(), new KeptNightSwitch()];
+  const updates = new UpdateService(RUNNING, releases, buttonOf(updater, { channels, switches }));
   const [root, reports] = [folder(), new KeptReports()];
   const keys = keysOfAll();
   const over = async (workspace: CopyWorkspace): Promise<Services> => {
@@ -194,6 +201,6 @@ export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}):
   const app = makeApp(acme, { static: root, hosts: new Set([host]) }, served);
   const agentWith = (key: string): Fetch => holdingKey(app, key);
   const agentOf = (workspace: 'acme' | 'lumen'): Fetch => agentWith(`${workspace}-k3y`);
-  const touched = { updater, releases, channels, identities, first: first.copy, keyLines: keys.lines };
+  const touched = { updater, releases, channels, switches, identities, first: first.copy, keyLines: keys.lines };
   return { app, send: sendingTo(app, host), agentOf, agentWith, store, members, settings: acme.settings, ...touched };
 }

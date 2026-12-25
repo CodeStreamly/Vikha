@@ -28,6 +28,8 @@ export interface UpdatesSource {
   check(): Promise<ServerUpdates>;
   /** Keep the copy's update channel; rejects with the server's reason when it refuses. */
   choose(channel: UpdateChannel): Promise<void>;
+  /** Turn the copy's night updates on or off; rejects with the server's reason when it refuses. */
+  turnNight(isOn: boolean): Promise<void>;
 }
 
 /** Milliseconds between two looks at an update that runs. */

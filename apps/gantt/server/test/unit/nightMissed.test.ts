@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { UpdateService } from '../../src/application/updates.ts';
 import { firstNightEnd, IDLE, nightMissed, nightTarget, type UpdateProgress } from '../../src/domain/updates.ts';
+import { KeptNightSwitch } from '../channelFakes.ts';
 import { buttonOf, FakeReleases, FakeUpdater, KnownReleaseTimes, progressOf, RUNNING } from '../updating.ts';
 
 /** The tags of the table: 1.5.0 is newer than the running 1.4.0 and marked for the night. */
@@ -87,16 +88,16 @@ test('Settings is told the night update to a release out since the evening did n
   const status = await statusWith();
   assert.deepEqual(
     [status.night, status.latest?.version, status.latest?.manual, status.problem],
-    [{ locked: false, last: null, missed: '1.5.0' }, '1.5.0', false, null],
+    [{ locked: false, on: true, last: null, missed: '1.5.0' }, '1.5.0', false, null],
   );
 });
 
 test('nothing is said missed while the night is still ahead, or with night updates off either way', async () => {
   const said = [
     await statusWith({ now: '2026-12-17T04:59' }),
-    await statusWith({ saved: { autoUpdate: false } }),
+    await statusWith({ switches: new KeptNightSwitch(false) }),
     await statusWith({ isOnByCopy: false }),
-    await statusWith({ saved: { autoUpdate: true } }),
+    await statusWith({ switches: new KeptNightSwitch(true) }),
   ].map((status) => status.night?.missed);
   assert.deepEqual(said, [null, null, null, '1.5.0']);
 });

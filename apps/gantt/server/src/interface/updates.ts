@@ -10,15 +10,16 @@
  * not a published release, not newer), and 502 when the registry or the updater could not be asked;
  * `PUT /api/updates/channel` with `{"channel": "stable" | "edge"}` keeps the copy's channel with who chose it and
  * answers `{"channel": ...}`, 400 for a body that is not one, 422 when the copy's `.env` decides it or it has no
- * updater (#374). The three that write answer 403 to one who may not (`rights.ts`): on a server, to everybody but the
- * copy's owner.
+ * updater (#374); `PUT /api/updates/night` with `{"on": true | false}` turns the copy's night updates on or off the same
+ * way and answers `{"night": ...}`. The four that write answer 403 to one who may not (`rights.ts`): on a server, to
+ * everybody but the copy's owner.
  */
 import type { Hono } from 'hono';
 import type { ErrorReporter } from '../application/ports.ts';
 import { RefusedError } from '../domain/recording.ts';
 import type { UpdateProgress } from '../domain/updates.ts';
 import { failed, json, withBody, type Bound, type Ctx } from './answering.ts';
-import { firstLine, invalid, isMalformed, MAX_BODY, updateChannel, updateVersion } from './bodies.ts';
+import { firstLine, invalid, isMalformed, MAX_BODY, nightTurn, updateChannel, updateVersion } from './bodies.ts';
 import type { Services } from './services.ts';
 import { askingPerson } from './signIn.ts';
 
@@ -44,21 +45,44 @@ export async function startAnswer(
   }
 }
 
+/** A person's choice about the copy's updates: what its body is, and the choice the body makes kept by whom it is made. */
+interface Choosing {
+  readonly what: string;
+  readonly keep: (text: string, by: string) => Promise<Record<string, unknown>>;
+}
+
 /**
- * The channel the body names kept, by the person the request comes from (200), or why not (400, 422).
+ * The choice the body makes kept, by the person the request comes from (200), or why not (400, 422).
  *
  * @security the copy's owner on a server, settings edit on its own machine (`rights.ts`) - who chose is the caller as
  * the server knows them, never a name the body gives.
  */
-async function channelAnswer(c: Ctx, services: Services, text: string): Promise<Response> {
+function choiceAnswer(c: Ctx, services: Services, { what, keep }: Choosing): Promise<Response> {
   const by = askingPerson(c, services)?.name ?? "the copy's owner";
-  try {
-    return json(c, 200, { channel: await services.updates.choose(updateChannel(text), by) });
-  } catch (error: unknown) {
-    if (isMalformed(error)) return json(c, 400, { error: invalid('choice of the update channel', error) });
-    if (error instanceof RefusedError) return json(c, 422, { error: error.message });
-    throw error;
-  }
+  return withBody(c, MAX_BODY, async (text) => {
+    try {
+      return json(c, 200, await keep(text, by));
+    } catch (error: unknown) {
+      if (isMalformed(error)) return json(c, 400, { error: invalid(what, error) });
+      if (error instanceof RefusedError) return json(c, 422, { error: error.message });
+      throw error;
+    }
+  });
+}
+
+/** The routes of a person's choices for the whole copy: its channel, and whether it updates itself at night. */
+function choiceRoutes(app: Hono<Bound>, services: Services): void {
+  const { updates } = services;
+  const channel: Choosing = {
+    what: 'choice of the update channel',
+    keep: async (text, by) => ({ channel: await updates.choose(updateChannel(text), by) }),
+  };
+  const night: Choosing = {
+    what: 'turn of the night updates',
+    keep: async (text, by) => ({ night: await updates.turnNight(nightTurn(text), by) }),
+  };
+  app.put('/api/updates/channel', (c) => choiceAnswer(c, services, channel));
+  app.put('/api/updates/night', (c) => choiceAnswer(c, services, night));
 }
 
 /** The routes of versions and updates. */
@@ -74,5 +98,5 @@ export function updateRoutes(app: Hono<Bound>, services: Services): void {
     }
   });
   app.post('/api/updates', (c) => withBody(c, MAX_BODY, (text) => startAnswer(c, services, { text, start, failure })));
-  app.put('/api/updates/channel', (c) => withBody(c, MAX_BODY, (text) => channelAnswer(c, services, text)));
+  choiceRoutes(app, services);
 }

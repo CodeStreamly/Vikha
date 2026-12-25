@@ -12,6 +12,7 @@
  * host keeps what it reports, so mounted with none it would report its defaults over everyone's settings.
  */
 import { orReported } from './fallback.ts';
+import { withoutNight } from './nightSwitch.ts';
 import { reportedUnless } from './reporting.ts';
 import { ConflictError } from './ports.ts';
 import { NoAccessError } from './noAccess.ts';
@@ -33,7 +34,8 @@ const STALE = { kind: ConflictError, action: 'save the settings' };
  * send nothing and resolve, so a theme change neither saves nor raises the conflict again.
  *
  * The same document carries the part of the workspace's setup the page keeps (`workspace`): GanttApp never sees it,
- * and every save of either part sends the other as it was last read or saved.
+ * and every save of either part sends the other as it was last read or saved. A switch of the night updates left in it
+ * is not read: the copy keeps it ({@link withoutNight}).
  */
 export class SettingsKeeper {
   readonly #store: SettingsStore;
@@ -85,9 +87,10 @@ export class SettingsKeeper {
 
   /** Remember what the server keeps, and hand on the shared part. */
   #hold(kept: KeptSettings | null): Partial<SharedSettings> {
-    const { workspace, ...shared } = kept?.settings ?? {};
+    const settings: SettingsDocument = withoutNight(kept?.settings ?? {});
+    const { workspace, ...shared } = settings;
     this.#version = kept?.version ?? null;
-    this.#settled = canonical(kept?.settings ?? {});
+    this.#settled = canonical(settings);
     this.#shared = shared;
     this.#workspace = keptSetupOf(workspace);
     this.#stale = null;

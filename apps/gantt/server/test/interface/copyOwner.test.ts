@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Who updates a copy over HTTP: on a server its owner alone, the owner of its first workspace, starts an update, asks
- * for new releases and changes the channel; on its own machine whoever may edit the settings of the workspace they are
- * in does, whichever it is.
+ * for new releases, changes the channel and turns the night updates; on its own machine whoever may edit the settings of
+ * the workspace they are in does, whichever it is.
  *
  * @remarks
  * The copy is the one Acme and Lumen Works share (`test/sharedCopy.ts`): Nadia owns Acme, its first workspace, Lee owns
@@ -21,45 +21,51 @@ import { FakeReleases, RUNNING } from '../updating.ts';
 /** The copy these tests ask. */
 type Copy = Awaited<ReturnType<typeof sharedCopy>>;
 
-/** What came of the three requests that change the copy's updates. */
+/** What came of the four requests that change the copy's updates. */
 interface Outcome {
   readonly answers: readonly (readonly [number, unknown])[];
-  /** The updates started till now, the times releases were asked for, and the channel chosen. */
-  readonly changed: readonly [readonly string[], number, string | null];
+  /** The updates started till now, the times releases were asked for, the channel chosen and the switch as turned. */
+  readonly changed: readonly [readonly string[], number, string | null, boolean | null];
 }
 
-/** What comes of the three requests by this person: an update started, releases asked for, Edge chosen. */
+/**
+ * What comes of the four requests by this person: an update started, releases asked for, Edge chosen, the night updates
+ * turned off.
+ */
 async function updating(
-  { send, updater, releases, channels }: Copy,
+  { send, updater, releases, channels, switches }: Copy,
   who: Parameters<Copy['send']>[0],
 ): Promise<Outcome> {
   const answers = [
     await send(who, ['POST', '/api/updates'], { version: '1.5.0' }),
     await send(who, ['POST', '/api/updates/check']),
     await send(who, ['PUT', '/api/updates/channel'], { channel: 'edge' }),
+    await send(who, ['PUT', '/api/updates/night'], { on: false }),
   ];
-  return { answers, changed: [[...updater.started], releases.checked, channels.chosen?.channel ?? null] };
+  const chosen = [channels.chosen?.channel ?? null, switches.turned?.isOn ?? null] as const;
+  return { answers, changed: [[...updater.started], releases.checked, ...chosen] };
 }
 
-/** The three answers' statuses, with what the requests changed. */
+/** The four answers' statuses, with what the requests changed. */
 function told({ answers, changed }: Outcome): unknown[] {
   return [answers.map(([status]) => status), changed];
 }
 
-/** What {@link told} says of one who may: each request done, 1.5.0 started, releases asked for once, Edge chosen. */
+/** What {@link told} says of one who may: each request done, 1.5.0 started, releases asked for once, Edge chosen, nights off. */
 const UPDATED = [
-  [202, 200, 200],
-  [['1.5.0'], 1, 'edge'],
+  [202, 200, 200, 200],
+  [['1.5.0'], 1, 'edge', false],
 ];
 
 /** What the requests change when each is refused. */
-const NOTHING = [[], 0, null];
+const NOTHING = [[], 0, null, null];
 
-/** The answers to the three requests by one who is not the owner of a copy on a server. */
+/** The answers to the four requests by one who is not the owner of a copy on a server. */
 const REFUSED = [
   [403, { error: 'Only the owner of this copy starts an update' }],
   [403, { error: 'Only the owner of this copy asks for new releases' }],
   [403, { error: 'Only the owner of this copy changes the update channel' }],
+  [403, { error: 'Only the owner of this copy turns the night updates on or off' }],
 ];
 
 for (const [who, name] of [
@@ -67,12 +73,12 @@ for (const [who, name] of [
   ['an administrator of the first workspace', 'omar'],
   ['a member of the first workspace', 'dana'],
 ] as const) {
-  test(`on a server ${who} starts no update, asks for no releases and changes no channel`, async () => {
+  test(`on a server ${who} starts no update, asks for no releases, changes no channel and turns no night updates`, async () => {
     assert.deepEqual(await updating(await sharedCopy(), name), { answers: REFUSED, changed: NOTHING });
   });
 }
 
-test('on a server the first workspace’s owner starts an update, asks for releases and changes the channel', async () => {
+test('on a server the first workspace’s owner starts an update, asks for releases, changes the channel and turns the night updates', async () => {
   assert.deepEqual(told(await updating(await sharedCopy(), 'nadia')), UPDATED);
 });
 
@@ -103,7 +109,7 @@ for (const [who, name] of [
   ['its administrator', 'omar'],
   ['the owner of another workspace', 'lee'],
 ] as const) {
-  test(`on its own machine ${who} starts the copy’s update, asks for releases and changes the channel`, async () => {
+  test(`on its own machine ${who} starts the copy’s update, asks for releases, changes the channel and turns the nights`, async () => {
     assert.deepEqual(told(await updating(await sharedCopy(MACHINE), name)), UPDATED);
   });
 }
@@ -113,7 +119,7 @@ for (const [who, name, why] of [
   ['one who is in no workspace of the copy', 'ola', 'You are not in this'],
 ] as const) {
   test(`on its own machine ${who} is told so, and nothing changes`, async () => {
-    const refused = Array.from({ length: 3 }, () => [403, { error: `${why} workspace` }]);
+    const refused = Array.from({ length: 4 }, () => [403, { error: `${why} workspace` }]);
     assert.deepEqual(await updating(await sharedCopy(MACHINE), name), { answers: refused, changed: NOTHING });
   });
 }

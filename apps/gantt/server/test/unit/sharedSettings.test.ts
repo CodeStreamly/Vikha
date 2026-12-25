@@ -47,7 +47,7 @@ async function makeSources(kept: Settings, plan: GanttPlan): Promise<SettingsSou
 /** What the asker reads, and what is kept once they save these settings, or just what they read. */
 async function savedBy(sources: SettingsSources, asker: Asker, sent?: Settings): Promise<(Settings | undefined)[]> {
   const shown = (await readSettings(sources, asker))?.settings;
-  await keepSettings(sources, { ...asker, canSetNight: true }, { settings: sent ?? shown ?? {}, seen: 1 });
+  await keepSettings(sources, asker, { settings: sent ?? shown ?? {}, seen: 1 });
   return [shown, (await sources.settings.read())?.settings];
 }
 

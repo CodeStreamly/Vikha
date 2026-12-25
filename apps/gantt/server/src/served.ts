@@ -68,7 +68,7 @@ function heldOwn(db: Kysely<Database>, workspace: CopyWorkspace): () => Own {
 }
 
 /** The settings of the workspace the copy's workspace holds at each call. */
-export function settingsOf(db: Kysely<Database>, workspace: CopyWorkspace): SettingsStore {
+function settingsOf(db: Kysely<Database>, workspace: CopyWorkspace): SettingsStore {
   const own = heldOwn(db, workspace);
   return { read: () => own().settings.read(), keep: (document, seen) => own().settings.keep(document, seen) };
 }

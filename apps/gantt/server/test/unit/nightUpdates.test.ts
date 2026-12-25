@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A copy updates itself at night: which release may go in by itself (only one the release marked safe for the night,
- * never past one that is not, never one that just rolled back), when the night is, and the switch in the settings
- * with the environment above it.
+ * never past one that is not, never one that just rolled back), when the night is, and the copy's switch with the
+ * environment above it.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { IDLE, isNight, nightTarget, turnsNight } from '../../src/domain/updates.ts';
+import { IDLE, isNight, nightTarget } from '../../src/domain/updates.ts';
+import { KeptNightSwitch } from '../channelFakes.ts';
 import { makeNight } from '../nightFakes.ts';
 import { FakeUpdater, progressOf } from '../updating.ts';
 
@@ -51,7 +52,7 @@ for (const [minute, isNightThen] of MINUTES) {
   });
 }
 
-test('at night, with nothing saved, the copy starts the newest release by itself', async () => {
+test('at night, with the switch turned by nobody yet, the copy starts the newest release by itself', async () => {
   const { night, updater } = makeNight({});
   assert.equal(await night.tick(), '1.6.0');
   assert.deepEqual(updater.started, ['1.6.0']);
@@ -63,18 +64,26 @@ test('in the day nothing starts, and at night it does', async () => {
   assert.deepEqual(day.updater.started, []);
 });
 
-test('switched off in Settings nothing starts, switched on again it does', async () => {
-  const off = makeNight({ saved: { autoUpdate: false } });
+test('switched off for the copy nothing starts, switched on again the next night tick starts it', async () => {
+  const switches = new KeptNightSwitch();
+  const { night, updater } = makeNight({ switches });
+  await switches.keep(false, 'Lee');
+  const off = [await night.tick(), [...updater.started]];
+  await switches.keep(true, 'Nadia');
+  assert.deepEqual([off, await night.tick()], [[null, []], '1.6.0']);
+});
+
+test('the environment overrides the switch both ways', async () => {
+  const off = makeNight({ switches: new KeptNightSwitch(true), isOnByCopy: false });
   assert.equal(await off.night.tick(), null);
-  const on = makeNight({ saved: { autoUpdate: true } });
+  const on = makeNight({ switches: new KeptNightSwitch(false), isOnByCopy: true });
   assert.equal(await on.night.tick(), '1.6.0');
 });
 
-test('the environment overrides the setting both ways', async () => {
-  const off = makeNight({ saved: { autoUpdate: true }, isOnByCopy: false });
-  assert.equal(await off.night.tick(), null);
-  const on = makeNight({ saved: { autoUpdate: false }, isOnByCopy: true });
-  assert.equal(await on.night.tick(), '1.6.0');
+test('a switch that cannot be read rejects the tick with its reason, and nothing starts', async () => {
+  const { night, updater } = makeNight({ switches: new KeptNightSwitch(null, new Error('the database is down')) });
+  await assert.rejects(night.tick(), /the database is down/u);
+  assert.deepEqual(updater.started, []);
 });
 
 test('a release not marked for the night, a breaking one, waits for the button', async () => {
@@ -101,12 +110,4 @@ test('a night start is kept with its version and minute, and a night that starts
   const idle = makeNight({ minute: '2026-12-17T14:00' });
   await idle.night.tick();
   assert.deepEqual([started.log.runs, idle.log.runs], [[{ version: '1.6.0', at: '2026-12-17T03:10' }], []]);
-});
-
-test('settings turn the night updates when the switch says another thing after them, one left out being on', () => {
-  const [on, off, none] = [{ autoUpdate: true }, { autoUpdate: false }, { blockedLimit: 3 }];
-  assert.deepEqual(
-    [turnsNight(none, off), turnsNight(off, on), turnsNight(off, none), turnsNight(none, on), turnsNight(off, off)],
-    [true, true, true, false, false],
-  );
 });

@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** What a copy's update channel needs from outside: the builds published, and the channel chosen; `ports.ts` hands them on. */
+/**
+ * What a person's choices about the copy's updates need from outside: the builds published, the channel chosen and the
+ * switch of the night updates; `ports.ts` hands them on.
+ */
 import type { Build, Channel } from '../domain/channels.ts';
 
 /** The builds of the product's image, as the registry says them. */
@@ -25,4 +28,12 @@ export interface ChannelStore {
   read(): Promise<ChosenChannel | null>;
   /** Keep a choice in place of the last, with who made it; answers it with the moment it was kept. */
   keep(channel: Channel, by: string): Promise<ChosenChannel>;
+}
+
+/** Where the copy keeps the switch of its night updates: one for the whole copy, never a workspace's. */
+export interface NightSwitchStore {
+  /** Whether it was last turned on; null before anyone turned it. */
+  read(): Promise<boolean | null>;
+  /** Keep a turn in place of the last, with who turned it. */
+  keep(isOn: boolean, by: string): Promise<void>;
 }

@@ -119,7 +119,7 @@ test.each([
       peopleOrder: ['pm-1'],
       hiddenPeople: [],
     };
-    await keepSettings(sources, { ...asker, canSetNight: false }, { settings, seen: 1 });
+    await keepSettings(sources, asker, { settings, seen: 1 });
     assert.deepEqual(
       [shown?.settings, (await sources.settings.read())?.settings],
       [

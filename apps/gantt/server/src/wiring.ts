@@ -52,7 +52,7 @@ import { readFileSync } from 'node:fs';
 import { DEFAULT_PLACES, envFor, portOf, sealerOf, value, type Env } from './environment.ts';
 import type { Kysely } from 'kysely';
 import { heldClock } from './application/copyParts.ts';
-import type { ChannelStore, ErrorReporter } from './application/ports.ts';
+import type { ChannelStore, ErrorReporter, NightSwitchStore } from './application/ports.ts';
 import { RateService } from './application/rates.ts';
 import { following } from './application/following.ts';
 import { NIGHT_TICK_MS, NightUpdates, type Night } from './application/nightUpdates.ts';
@@ -64,9 +64,9 @@ import { DbChanges, listenerAt } from './infrastructure/database/changes.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbWorkspaceAddresses } from './infrastructure/database/workspaceAddresses.ts';
-import { DbChannel, DbNightLog, DbRates } from './infrastructure/database/stores.ts';
+import { DbChannel, DbNightLog, DbNightSwitch, DbRates } from './infrastructure/database/stores.ts';
 import { hostsOf, ownSignIn, signInSetupFor } from './copySignIn.ts';
-import { copyOver, namedOver, servicesOf, settingsOf, type CopyWide } from './served.ts';
+import { copyOver, namedOver, servicesOf, type CopyWide } from './served.ts';
 import { ServedCopy } from './servedCopy.ts';
 import { foundUp, JsonPaymentsFile } from './infrastructure/files.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
@@ -123,12 +123,15 @@ export function secretIn(env: Env, name: string): string {
   return file === '' ? '' : readFileSync(file, 'utf8').trim();
 }
 
-/** What the night job needs from around it: the team's clock and time zone, the settings, where failures go. */
-type Around = Pick<Night, 'clock' | 'settings' | 'log'> &
-  Pick<Services, 'reporter'> & { readonly zoned: { zone(): string }; readonly channels: ChannelStore };
+/** What the updates need from around them: the team's clock and time zone, the copy's own stores, where failures go. */
+interface Around extends Pick<Night, 'clock' | 'log'>, Pick<Services, 'reporter'> {
+  readonly zoned: { zone(): string };
+  readonly channels: ChannelStore;
+  readonly switches: NightSwitchStore;
+}
 
 /** Versions and updates: the releases (cached), and the updater when the copy has one, also run at night. */
-function updatesFor(env: Env, copy: Build, night: Around): UpdateService {
+function updatesFor(env: Env, copy: Build, around: Around): UpdateService {
   const url = value(env, 'VIKHA_UPDATER_URL');
   const updater = url === '' ? null : new HttpUpdater({ url, secret: secretIn(env, 'VIKHA_UPDATER_SECRET_FILE') });
   const running = {
@@ -140,21 +143,18 @@ function updatesFor(env: Env, copy: Build, night: Around): UpdateService {
   const registry = new RegistryReleases();
   const feed = new CachedReleases(registry);
   if (updater === null) return new UpdateService(running, feed, null);
-  const isOnByCopy = nightSwitchBy(env);
-  const [channel, builds] = [{ byCopy: channelBy(env), store: night.channels }, new CachedBuilds(registry)];
-  const job = new NightUpdates({ ...night, feed, updater, running, isOnByCopy, channel, builds });
-  repeat(NIGHT_TICK_MS, () => job.tick(), night.reporter);
-  const { log, settings, clock } = night;
-  const times = new KeptReleaseTimes(registry, night.zoned);
-  return new UpdateService(running, feed, { updater, log, isOnByCopy, settings, times, clock, channel, builds });
+  const { log, clock, zoned, channels, switches, reporter } = around;
+  const channel = { byCopy: channelBy(env), store: channels };
+  const night = { byCopy: nightSwitchBy(env), store: switches };
+  const button = { updater, log, clock, channel, night, builds: new CachedBuilds(registry) };
+  const job = new NightUpdates({ ...button, feed, running });
+  repeat(NIGHT_TICK_MS, () => job.tick(), reporter);
+  return new UpdateService(running, feed, { ...button, times: new KeptReleaseTimes(registry, zoned) });
 }
 
 /**
  * What the copy shares across its workspaces: the version, its sign-in's setup, the rates and updates over its first
  * workspace's clock.
- *
- * @knownIssue updates - the night updates switch is read from the first workspace's settings alone, so one turned
- * off in another workspace of the copy changes nothing (#544)
  */
 function copyWide(
   env: Env,
@@ -163,12 +163,10 @@ function copyWide(
 ): CopyWide {
   const { reporter, workspace, signInSetup } = around;
   const copy = runningBuild(env, { versionFile: VERSION_FILE, started: new Date() });
-  const settings = settingsOf(db, workspace);
   const clock = heldClock(workspace);
-  const [log, channels] = [new DbNightLog(db), new DbChannel(db)];
-  const night = { clock, zoned: following(workspace), settings, log, channels, reporter };
+  const stores = { log: new DbNightLog(db), channels: new DbChannel(db), switches: new DbNightSwitch(db) };
   const rates = new RateService(new NbuApi(), new DbRates(db), clock);
-  const updates = updatesFor(env, copy, night);
+  const updates = updatesFor(env, copy, { ...stores, clock, zoned: following(workspace), reporter });
   const { version, build } = copy;
   return { version, build, reporter, rates, updates, names: sealerOf(env), moment: new SystemMoment(), signInSetup };
 }
@@ -177,8 +175,8 @@ function copyWide(
  * Every adapter and service, over the database (migrated first): each workspace's services, and the first's.
  *
  * @remarks
- * The night updates and the rates follow the clock and settings of the copy's first workspace: they are the copy's,
- * not a workspace's.
+ * The night updates and the rates follow the clock of the copy's first workspace: they are the copy's, not a
+ * workspace's.
  */
 export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> {
   if (value(given, 'DATABASE_URL') === '') throw new Error('DATABASE_URL is not set');

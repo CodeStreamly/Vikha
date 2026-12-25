@@ -69,6 +69,15 @@ void test("open with the server's settings", async () => {
   assert.deepEqual(opened, kept);
 });
 
+void test('a night updates switch left in the saved settings is not opened with, and opening saves nothing over it', async () => {
+  const left = Object.assign(makeShared(), { autoUpdate: false });
+  const st = store(() => Promise.resolve({ settings: left, version: 3 }));
+  const keeper = keeperOf(st.s);
+  const opened = await openSettings(keeper, reporter());
+  await keeper.keep(makeShared());
+  assert.deepEqual([opened, st.saved], [makeShared(), []]);
+});
+
 void test('nothing saved yet: open with none, so the defaults apply and are kept for everyone', async () => {
   assert.deepEqual(await openSettings(keeperOf(store(() => Promise.resolve(null)).s), reporter()), {});
 });

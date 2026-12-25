@@ -219,3 +219,11 @@ const CHANNEL = z.strictObject({ channel: z.enum(['stable', 'edge']) });
 export function updateChannel(text: string): 'stable' | 'edge' {
   return read(CHANNEL, text).channel;
 }
+
+/** A turn of the switch of the night updates. */
+const NIGHT = z.strictObject({ on: z.boolean() });
+
+/** Whether a person turned the night updates on: `{"on": true | false}`. */
+export function nightTurn(text: string): boolean {
+  return read(NIGHT, text).on;
+}

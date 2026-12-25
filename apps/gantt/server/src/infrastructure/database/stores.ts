@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The small stores in the database: the shared settings, the last night update, the copy's update channel and the
- * NBU's rates once fetched.
+ * The small stores in the database: the shared settings, the last night update, the switch of the night updates, the
+ * copy's update channel and the NBU's rates once fetched.
  */
 import type { NightRun } from '@vikha/domain';
 import { sql, type Kysely } from 'kysely';
-import type { ChannelStore, NightLog, RatesCache, SettingsStore } from '../../application/ports.ts';
+import type { ChannelStore, NightLog, NightSwitchStore, RatesCache, SettingsStore } from '../../application/ports.ts';
 import type { ChosenChannel } from '../../application/updatePorts.ts';
 import type { Channel } from '../../domain/channels.ts';
 import { settingsUnchanged, type KeptSettings } from '../../domain/conflict.ts';
@@ -88,6 +88,22 @@ export class DbNightLog extends DbStore implements NightLog {
         c.column('id').doUpdateSet({ version: run.version, started_at: run.at, updated_at: sql`now()` }),
       )
       .execute();
+  }
+}
+
+/** The switch of the copy's night updates in the database: one row, the last turn with who made it, replaced by the next. */
+export class DbNightSwitch extends DbStore implements NightSwitchStore {
+  /** Whether it was last turned on; null before anyone turned it. */
+  async read(): Promise<boolean | null> {
+    const row = await this.db.selectFrom('night_switches').select('is_on').where('id', '=', 1).executeTakeFirst();
+    return row?.is_on ?? null;
+  }
+
+  /** Keep the turn in place of the last, with who made it. */
+  async keep(isOn: boolean, by: string): Promise<void> {
+    const turn = { is_on: isOn, chosen_by: by };
+    const first = this.db.insertInto('night_switches').values({ id: 1, ...turn });
+    await first.onConflict((c) => c.column('id').doUpdateSet({ ...turn, updated_at: sql`now()` })).execute();
   }
 }
 

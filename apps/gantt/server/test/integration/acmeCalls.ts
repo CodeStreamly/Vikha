@@ -172,6 +172,7 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/updates/check', toCopy('/api/updates/check', { method: 'POST' }));
   await browser.send('POST /api/updates', posted('/api/updates', { version: '9.9.9' }));
   await browser.send('PUT /api/updates/channel', sent('PUT', '/api/updates/channel', { channel: 'edge' }));
+  await browser.send('PUT /api/updates/night', sent('PUT', '/api/updates/night', { on: false }));
   await setUpSignIn(browser);
   await browser.send('PUT /api/members', sent('PUT', '/api/members', makeOmarInvite()));
   await browser.send('PUT /api/match', sent('PUT', '/api/match', { person: null }));

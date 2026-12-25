@@ -97,14 +97,14 @@ in the team's time zone (`team/config.toml`), the same way the button does: the 
 the new one does not start. It is on by default. Only a release whose image the release also tagged `<version>-night` goes in by itself; a
 release marked breaking gets no such tag: Settings offers it with the button, and its notes say what to do first.
 A release that went back is not tried again by itself. Settings → Updates switches it off and on («Update
-automatically at night»), says a release that needs steps by hand, and after a night update says «Updated at night to
-X, at HH:MM». `VIKHA_AUTO_UPDATE=off` in `.env` stops it, `on` keeps it on: then the switch in Settings is shown
+automatically at night»), for the whole copy whichever workspace it is done in, says a release that needs steps by hand,
+and after a night update says «Updated at night to X, at HH:MM». `VIKHA_AUTO_UPDATE=off` in `.env` stops it, `on` keeps it on: then the switch in Settings is shown
 disabled, «Set in the copy's settings».
 
 **Who does it.** On a copy on a server only the copy's owner, the owner of the workspace it was installed with, switches
 «Update automatically at night», starts an update, changes the channel and makes workspaces; everybody else is refused.
-On a copy on its own machine everybody makes workspaces, and whoever may edit the settings of their workspace starts an
-update and changes the channel.
+On a copy on its own machine everybody makes workspaces, and whoever may edit the settings of their workspace switches
+the night updates, starts an update and changes the channel.
 
 **The channel: Stable or Edge.** A copy on Stable, the default, is offered and installs released versions only. A
 copy on Edge follows every commit that lands on `main`: each is built and published as `edge-<short commit>` (and
