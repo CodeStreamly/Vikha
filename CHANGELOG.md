@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.2](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.13.1...vikha-v0.13.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **#616:** a plan is sent with every person its records name, whatever projects are open ([8cc944e](https://github.com/CodeStreamly/Vikha/commit/8cc944ee727f221ee9434bb66eed69da1518028c)), closes [#616](https://github.com/CodeStreamly/Vikha/issues/616)
+* **#696:** a name of the copy's that gives no workspaces' names keeps no sign-in of every address ([d5c3404](https://github.com/CodeStreamly/Vikha/commit/d5c3404e5f4609f594afbdcfb6e03639c4006eca)), closes [#696](https://github.com/CodeStreamly/Vikha/issues/696)
+
 ## [0.13.1](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.13.0...vikha-v0.13.1) (2026-12-25)
 
 
