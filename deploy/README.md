@@ -28,15 +28,15 @@ Only plain `X.Y.Z` tags count as releases; the server compares them by SemVer (`
 - The compose project is `vikha`; development's is `vikha-dev`, so their containers and volumes never share a name.
   A second install on the same machine sets its own `COMPOSE_PROJECT_NAME`, `VIKHA_DOMAIN` and `VIKHA_PORT` in its
   `.env`.
-- The copy's own address is `https://<VIKHA_DOMAIN>`: `https://vikha.local` unless `.env` sets another
-  `.local` name; each workspace opens at its address under it, `https://acme.<VIKHA_DOMAIN>`. Compose gives the name
-  and every name one label under it to OrbStack as the app's domains (over https, with OrbStack's own certificate)
-  and to the app as its host names (`ALLOWED_HOSTS`); a request for any other host is refused. Under a public name the
-  app answers the copy's own name only, unless `.env` sets `VIKHA_WORKSPACE_ADDRESSES`, whose comment in
-  `deploy/.env.example` says what must hold first. `install.sh` and `upgrade.sh` print the copy's own. On a machine
-  without OrbStack the app is at `http://127.0.0.1:63300` (`VIKHA_PORT`), bound to this machine only, and every
-  workspace opens at that one address. OrbStack's automatic `<service>.vikha.orb.local` names are not addresses of the
-  app.
+- The copy's own address is `https://<VIKHA_DOMAIN>`: `https://vikha.local` unless `.env` sets another `.local` name;
+  each workspace opens at its address under it, `https://acme.<VIKHA_DOMAIN>`, and the copy's own leads a person
+  there; agents connect at the copy's own. Compose gives the name and every name one label under it to OrbStack as the
+  app's domains (over https, with OrbStack's own certificate) and to the app as its host names (`ALLOWED_HOSTS`); a
+  request for any other host is refused. Under a public name the app answers the copy's own name only, unless `.env`
+  sets `VIKHA_WORKSPACE_ADDRESSES`, whose comment in `deploy/.env.example` says what must hold first. `install.sh` and
+  `upgrade.sh` print the copy's own. On a machine without OrbStack the app is at `http://127.0.0.1:63300`
+  (`VIKHA_PORT`), bound to this machine only, and every workspace opens at that one address. OrbStack's automatic
+  `<service>.vikha.orb.local` names are not addresses of the app.
   Development's address is `https://vikha-dev.local` (`apps/gantt/README.md`).
 - With a Google client of the copy's own, Google answers at one address, registered with that client: on a copy on its
   own machine `http://127.0.0.1:<VIKHA_PORT>/auth/back` (Google takes no `.local` name), so another `VIKHA_PORT` means

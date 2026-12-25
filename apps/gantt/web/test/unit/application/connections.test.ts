@@ -13,7 +13,8 @@ import type { McpState } from '../../../../design-system/index.d.ts';
 import { reporter } from '../../fixtures.ts';
 import { fakeConnections, makeConnection } from '../../connecting.ts';
 
-const URL = 'https://vikha.acme.example/mcp';
+/** Where the page is, a copy whose workspaces have no addresses, and where agents connect to it. */
+const [ORIGIN, URL] = ['https://vikha.acme.example', 'https://vikha.acme.example/mcp'];
 
 /** The server's clients after a keeper read `kept` and saved what `next` made of them, with the calls it made. */
 async function savedAs(
@@ -21,14 +22,14 @@ async function savedAs(
   next: (clients: McpState['clients']) => McpState['clients'],
 ): Promise<{ store: ReturnType<typeof fakeConnections>; after: McpState }> {
   const store = fakeConnections(kept);
-  const keeper = new ConnectionsKeeper(store, URL);
+  const keeper = new ConnectionsKeeper(store, ORIGIN);
   const before = await keeper.read();
   return { store, after: await keeper.save({ ...before, clients: next(before.clients) }) };
 }
 
 void test('the clients are shown with the address, who allowed them as their account, their times and rights', async () => {
   const used = makeConnection({ lastUsedAt: '2026-12-04T10:00:00.000Z', rights: 'propose', allowedBy: 'Dana' });
-  assert.deepEqual(await new ConnectionsKeeper(fakeConnections([used]), URL).read(), {
+  assert.deepEqual(await new ConnectionsKeeper(fakeConnections([used]), ORIGIN).read(), {
     url: 'https://vikha.acme.example/mcp',
     clients: [
       {
@@ -44,10 +45,35 @@ void test('the clients are shown with the address, who allowed them as their acc
   });
 });
 
+void test('#709: agents connect at the copy’s own address, shown at a workspace’s before a change and after it', async () => {
+  const [store, home] = [fakeConnections([makeConnection()]), 'https://vikha.local'];
+  const answering = {
+    list: async () => ({ ...(await store.list()), home }),
+    change: async (id: string, rights: 'read' | 'propose') => ({ ...(await store.change(id, rights)), home }),
+    revoke: async (id: string) => ({ ...(await store.revoke(id)), home }),
+  };
+  const keeper = new ConnectionsKeeper(answering, 'https://acme.vikha.local');
+  const before = await keeper.read();
+  const after = await keeper.save({ ...before, clients: before.clients.map((c) => ({ ...c, rights: 'propose' })) });
+  assert.deepEqual([before.url, after.url], ['https://vikha.local/mcp', 'https://vikha.local/mcp']);
+});
+
+void test('#709: where the server names no other address agents connect at the one the page is at, its port kept', async () => {
+  const shown: string[] = [];
+  for (const origin of ['http://127.0.0.1:63200', 'https://vikha.acme.example:8443', 'https://vikha.local']) {
+    shown.push((await new ConnectionsKeeper(fakeConnections([]), origin).read()).url);
+  }
+  assert.deepEqual(shown, [
+    'http://127.0.0.1:63200/mcp',
+    'https://vikha.acme.example:8443/mcp',
+    'https://vikha.local/mcp',
+  ]);
+});
+
 void test('AC1: every client goes by the name it registered with, none vouched for as a known one, nor by whom when the server names nobody', async () => {
   const names = ['Claude', 'ChatGPT', 'Claude Code (vikha)', 'Lumen Agent'];
   const store = fakeConnections(names.map((name, i) => makeConnection({ id: `grant-${String(i)}`, name })));
-  const { clients } = await new ConnectionsKeeper(store, URL).read();
+  const { clients } = await new ConnectionsKeeper(store, ORIGIN).read();
   assert.deepEqual(
     clients.map((c) => [c.client, c.name, c.account]),
     names.map((name) => ['other', name, '']),
@@ -82,7 +108,7 @@ void test('a client missing from the next state is disconnected, and gone from t
 
 void test('a state with nothing changed calls nothing, and a second save starts from what the first one kept', async () => {
   const store = fakeConnections([makeConnection()]);
-  const keeper = new ConnectionsKeeper(store, URL);
+  const keeper = new ConnectionsKeeper(store, ORIGIN);
   const before = await keeper.read();
   await keeper.save(before);
   const [first, second] = [keeper.save({ ...before, clients: [] }), keeper.save({ ...before, clients: [] })];
@@ -92,7 +118,7 @@ void test('a state with nothing changed calls nothing, and a second save starts 
 
 void test('AC5: two rows changed one right after the other each keep their change, though each state shows only its own', async () => {
   const store = fakeConnections([makeConnection(), makeConnection({ id: 'grant-2' })]);
-  const keeper = new ConnectionsKeeper(store, URL);
+  const keeper = new ConnectionsKeeper(store, ORIGIN);
   const before = await keeper.read();
   const proposing = (id: string): McpState => ({
     ...before,
@@ -111,7 +137,10 @@ void test('AC5: two rows changed one right after the other each keep their chang
 void test('AC5: a client let in while a change waits is not disconnected by it', async () => {
   const clients = [makeConnection()];
   const store = fakeConnections(clients);
-  const keeper = new ConnectionsKeeper({ ...store, list: () => Promise.resolve([...clients]) }, URL);
+  const keeper = new ConnectionsKeeper(
+    { ...store, list: () => Promise.resolve({ clients: [...clients], home: null }) },
+    ORIGIN,
+  );
   const before = await keeper.read();
   clients.push(makeConnection({ id: 'grant-2' }));
   const read = keeper.read();
@@ -121,10 +150,10 @@ void test('AC5: a client let in while a change waits is not disconnected by it',
 
 void test('AC4: a change of a client disconnected meanwhile is asked of the server, which says why it is refused', async () => {
   const store = fakeConnections([makeConnection()], new Error('This client is not connected any more'), 'changes');
-  const keeper = new ConnectionsKeeper(store, URL);
+  const keeper = new ConnectionsKeeper(store, ORIGIN);
   const before = await keeper.read();
   const next = { ...before, clients: before.clients.map((c) => ({ ...c, rights: 'propose' as const })) };
-  store.list = () => Promise.resolve([]);
+  store.list = () => Promise.resolve({ clients: [], home: null });
   const read = keeper.read();
   await assert.rejects(keeper.save(next), { message: 'This client is not connected any more' });
   assert.deepEqual((await read).clients, []);
@@ -132,7 +161,7 @@ void test('AC4: a change of a client disconnected meanwhile is asked of the serv
 
 void test('a refused change rejects, so GanttApp keeps showing the clients as they were, and the next save tries it again', async () => {
   const store = fakeConnections([makeConnection()], new Error('This client is not connected any more'), 'changes');
-  const keeper = new ConnectionsKeeper(store, URL);
+  const keeper = new ConnectionsKeeper(store, ORIGIN);
   await keeper.read();
   await assert.rejects(keeper.save({ url: URL, clients: [] }), { message: 'This client is not connected any more' });
   await assert.rejects(keeper.save({ url: URL, clients: [] }), { message: 'This client is not connected any more' });
@@ -141,7 +170,7 @@ void test('a refused change rejects, so GanttApp keeps showing the clients as th
 
 void test('a list the server cannot give is reported and opens as none, so Settings shows no Connections part', async () => {
   const seen = reporter();
-  const keeper = new ConnectionsKeeper(fakeConnections([], new Error('HTTP 502')), URL);
+  const keeper = new ConnectionsKeeper(fakeConnections([], new Error('HTTP 502')), ORIGIN);
   assert.equal(await openConnections(keeper, seen), null);
   assert.deepEqual(seen.reports, [['HTTP 502', { action: 'read the connected clients' }]]);
 });
@@ -149,13 +178,13 @@ void test('a list the server cannot give is reported and opens as none, so Setti
 void test('a person who may not see the clients gets no Connections part, and nothing is reported', async () => {
   const seen = reporter();
   const refused = new NoAccessError('You may not edit the settings of this workspace');
-  const keeper = new ConnectionsKeeper(fakeConnections([], refused), URL);
+  const keeper = new ConnectionsKeeper(fakeConnections([], refused), ORIGIN);
   assert.deepEqual([await openConnections(keeper, seen), seen.reports], [null, []]);
 });
 
 void test('the same change of rights asked twice at once is made once', async () => {
   const store = fakeConnections([makeConnection()]);
-  const keeper = new ConnectionsKeeper(store, URL);
+  const keeper = new ConnectionsKeeper(store, ORIGIN);
   const before = await keeper.read();
   const next = { ...before, clients: before.clients.map((c) => ({ ...c, rights: 'propose' as const })) };
   const after = await Promise.all([keeper.save(next), keeper.save(next)]);

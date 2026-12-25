@@ -123,3 +123,11 @@ void test('#385 AC5: an address no workspace has shows that there is none here, 
     Array<string[]>(3).fill(['no workspace, home is https://vikha.local']),
   );
 });
+
+void test('#709: the steps opened at a workspace’s address are told the copy’s own, as the session said it', () => {
+  const session = { person: makeSignedInPerson(), ways: ['google'], names: [], copyAddress: 'https://vikha.local' };
+  assert.deepEqual(
+    [arrivedAt(session, '?new=workspace'), arrivedAt(session)],
+    [['new workspace for Dana Reyes of https://vikha.local'], ['open for Dana Reyes']],
+  );
+});

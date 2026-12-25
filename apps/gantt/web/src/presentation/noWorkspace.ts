@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The page at an address no workspace has (#385): the design system's NoWorkspacePage, leading to the person's own workspaces. */
 import type { ReactElement } from 'react';
-import { PICK_PAGE } from './pick.ts';
+import { PICK_PAGE } from '../application/signInPage.ts';
 import { mountInLook, type PageHost } from './viewersLook.ts';
 
 /** What NoWorkspacePage takes. */

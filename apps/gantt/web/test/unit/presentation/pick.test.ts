@@ -7,9 +7,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SignInProps } from '../../../../design-system/index.d.ts';
+import { PICK_PAGE } from '../../../src/application/signInPage.ts';
 import type { WaitingInvitation } from '../../../src/application/waitingInvitations.ts';
 import type { WorkspaceRow } from '../../../src/application/workspaces.ts';
-import { isPicking, mountPick, PICK_PAGE } from '../../../src/presentation/pick.ts';
+import { isPicking, mountPick } from '../../../src/presentation/pick.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
 import { fakeWaiting, makeWaitingInvitation } from '../../inviting.ts';
 import {

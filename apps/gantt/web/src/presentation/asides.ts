@@ -7,8 +7,10 @@
  *
  * @remarks
  * The invitations are asked for once the workspaces are read, never beside them: both renew the browser's sessions, and
- * a session is renewed once. A page that opens into a workspace never asks for them.
+ * a session is renewed once. A page that opens into a workspace never asks for them. At the copy's own address, where
+ * workspaces have theirs, none is open (`ownAddress.ts`): the only one, and one just joined, open at their own.
  */
+import { onlyHere, openHere } from '../application/ownAddress.ts';
 import type { ErrorReporter } from '../application/ports.ts';
 import type { ProfileStore } from '../application/profile.ts';
 import {
@@ -23,6 +25,7 @@ import {
   type WaitingInvitation,
   type WaitingInvitationSource,
 } from '../application/waitingInvitations.ts';
+import { PICK_PAGE } from '../application/signInPage.ts';
 import { signsIn } from '../application/who.ts';
 import {
   isNoneOpen,
@@ -32,13 +35,15 @@ import {
   type WorkspaceSource,
 } from '../application/workspaces.ts';
 import { mountFirstVisit } from './firstVisit.ts';
-import { isPicking, mountPick, PICK_PAGE } from './pick.ts';
+import { isLed, landingAt, type LeadHost } from './leading.ts';
+import { isPicking, mountPick } from './pick.ts';
 import { isMakingWorkspace, mountSteps } from './workspaceSteps.ts';
 
 /** The window each of the pages mounts into. */
 type AsidesHost = Parameters<typeof mountSteps>[0] &
   Parameters<typeof mountFirstVisit>[0] &
-  Parameters<typeof mountPick>[0];
+  Parameters<typeof mountPick>[0] &
+  LeadHost;
 
 /**
  * What the pages need: the workspaces and invitations at the server, where a name and photo are kept, entering by name.
@@ -52,17 +57,24 @@ interface AsidesDeps {
 
 /** The pages, each resolving once it is drawn. */
 interface Asides {
-  readonly make: (person: SignedInPerson) => Promise<void>;
+  readonly make: (session: OwnSession) => Promise<void>;
   readonly join: (person: SignedInPerson) => Promise<void>;
   readonly pick: (session: OwnSession) => Promise<void>;
   /** Somebody in no workspace: the steps of making theirs at once, or the list of the invitations that wait for them. */
   readonly wait: (session: WaitingSession) => Promise<void>;
-  /** The list over workspaces the page has read already, when the person is to pick; whether it was shown. */
-  readonly choose: (session: OwnSession, rows: readonly WorkspaceRow[] | null) => Promise<boolean>;
+  /**
+   * In place of the plan, over workspaces the page has read already: the list when the person is to pick, or the only
+   * one at its own address, told why the sign-in that ended here was refused; whether either was.
+   */
+  readonly choose: (
+    session: OwnSession,
+    rows: readonly WorkspaceRow[] | null,
+    refusal: string | null,
+  ) => Promise<boolean>;
 }
 
 /** What the list shows: whose it is, their workspaces and invitations. */
-type Listed = Pick<Parameters<typeof mountPick>[1], 'whose' | 'rows' | 'invitations'>;
+type Listed = Pick<Parameters<typeof mountPick>[1], 'whose' | 'rows' | 'invitations' | 'land'>;
 
 /**
  * Whether somebody in no workspace is shown the steps in place of the list.
@@ -81,6 +93,11 @@ function isMakingFirst(
   return invitations.length === 0 && !isPicking(search);
 }
 
+/** Whose list it is, for a person who is in. */
+function ownOf({ person: { name, email }, ...session }: OwnSession): Listed['whose'] {
+  return { name, email, canAdd: canManageCopy(session) };
+}
+
 /**
  * The pages of this window.
  *
@@ -93,22 +110,20 @@ export function asidesOf(window: AsidesHost, { workspaces, invited, store, enter
     signsIn(session) ? readInvitations(invited, workspaces.reporter) : [];
   const list = (session: PageSession, listed: Listed): Promise<void> =>
     mountPick(window, { ...workspaces, invited, session, enter, ...listed });
-  const own = ({ person: { name, email }, ...session }: OwnSession): Listed['whose'] => ({
-    name,
-    email,
-    canAdd: canManageCopy(session),
-  });
   return {
-    make: async (person) => {
-      mountSteps(window, { ...workspaces, person, rows: await read() });
+    make: async ({ person, copyAddress }) => {
+      mountSteps(window, { ...workspaces, person, copyAddress, rows: await read() });
     },
     join: async (person) => {
-      mountFirstVisit(window, { person, rows: await read(), store, reporter: workspaces.reporter });
+      const rows = await read();
+      const joined = rows?.find((row) => row.current);
+      if (isLed(window, joined)) return;
+      mountFirstVisit(window, { person, rows, store, reporter: workspaces.reporter });
     },
     pick: async (session) => {
       const rows = await read();
       const invitations = rows === null ? [] : await waiting(session);
-      await list(session, { whose: own(session), rows, invitations });
+      await list(session, { whose: ownOf(session), rows, invitations });
     },
     wait: async (session) => {
       const [{ waiting: whose }, invitations] = [session, await waiting(session)];
@@ -116,10 +131,11 @@ export function asidesOf(window: AsidesHost, { workspaces, invited, store, enter
         mountSteps(window, { ...workspaces, person: { ...whose, picture: null }, rows: [], leavesTo: PICK_PAGE });
       } else await list(session, { whose, rows: [], invitations });
     },
-    choose: async (session, rows) => {
+    choose: async (session, read, refusal) => {
+      const rows = openHere(read, window.location);
       const invitations = isNoneOpen(rows) ? await waiting(session) : [];
-      if (!mustPick(rows, invitations)) return false;
-      await list(session, { whose: own(session), rows, invitations });
+      if (!mustPick(rows, invitations)) return isLed(window, onlyHere(rows, window.location), refusal);
+      await list(session, { whose: ownOf(session), rows, invitations, land: landingAt(window) });
       return true;
     },
   };

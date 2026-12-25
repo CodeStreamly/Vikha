@@ -20,7 +20,7 @@ void test('list is GET /api/connections; change is PUT with the rights; revoke i
     'DELETE /api/connections/grant-7',
   ]);
   assert.deepEqual(
-    answers.map((clients) => clients.map((c) => [c.id, c.rights])),
+    answers.map(({ clients }) => clients.map((c) => [c.id, c.rights])),
     [[['grant-7', 'propose']], [['grant-7', 'propose']], [['grant-7', 'propose']]],
   );
 });
@@ -35,7 +35,7 @@ void test('a client used once keeps its last use, a field the page does not read
   const used = makeConnection({ lastUsedAt: '2026-12-04T10:00:00.000Z' });
   assert.deepEqual(
     await httpConnections(fakeServer(200, { clients: [{ ...used, client: 'client-1' }] }).fetchFn).list(),
-    [used],
+    { clients: [used], home: null },
   );
   const broken = [{ ...makeConnection(), rights: 'admin' }];
   await assert.rejects(httpConnections(fakeServer(200, { clients: broken }).fetchFn).list(), /HTTP 200/u);
@@ -48,9 +48,22 @@ void test('who allowed a client is read by their name; none when the server name
   const clients = [{ ...unnamed, allowedBy: { name: 'Dana', email: makeEmail() } }, makeConnection(), unnamed];
   const listed = await httpConnections(fakeServer(200, { clients }).fetchFn).list();
   assert.deepEqual(
-    listed.map((client) => client.allowedBy),
+    listed.clients.map((client) => client.allowedBy),
     ['Dana', null, null],
   );
+});
+
+void test('#709: the copy’s own address comes with the clients when the answer names one, as text only', async () => {
+  const homes: unknown[] = [];
+  for (const said of [{ home: 'https://vikha.local' }, { home: 7 }, {}]) {
+    const store = httpConnections(fakeServer(200, { clients: [], ...said }).fetchFn);
+    homes.push([(await store.list()).home, (await store.revoke('grant-7')).home]);
+  }
+  assert.deepEqual(homes, [
+    ['https://vikha.local', 'https://vikha.local'],
+    [null, null],
+    [null, null],
+  ]);
 });
 
 void test("the server's refusal is the rejection", async () => {

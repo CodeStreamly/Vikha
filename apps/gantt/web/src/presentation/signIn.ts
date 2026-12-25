@@ -63,6 +63,13 @@ export function takeRefusal(address: Address): string | null {
   return reason;
 }
 
+/** This address with the reason a sign-in was refused, for the page there to take. */
+export function refusedAt(url: string, reason: string): string {
+  const to = new URL(url);
+  to.searchParams.set('signIn', reason);
+  return to.href;
+}
+
 /** What SignIn's ways do: start a way at the server; enter by name, null when the copy offers no entry by name. */
 interface WayActions {
   readonly start: (way: string) => void;

@@ -6,12 +6,29 @@
  * @remarks
  * GanttApp shows the copy's MCP address and the clients (`mcp`), and reports the whole next state when a person
  * changes a client's rights or disconnects one (`onMcpSave`); the keeper turns that state into the server's calls,
- * one after another. GanttApp follows a later `mcp`, so the page is drawn without waiting for the clients.
+ * one after another. The address is at the copy's own wherever the page is, for a client let into one workspace is
+ * refused at another's. GanttApp follows a later `mcp`, so the page is drawn without waiting for the clients.
  */
 import type { McpClient, McpState } from '../../../design-system/index.d.ts';
 import { NoAccessError } from './noAccess.ts';
-import type { ClientRights, Connection, ConnectionsStore, ErrorReporter } from './ports.ts';
+import type { ClientRights, Connection, ErrorReporter } from './ports.ts';
 import { Serial } from '@vikha/domain';
+
+/** The connected clients, and the copy's own address when the page is at a workspace's (else null: the page is at it). */
+export interface ConnectedClients {
+  readonly clients: readonly Connection[];
+  readonly home: string | null;
+}
+
+/** The AI clients connected to the copy, kept by the server; each call resolves to the clients after it. */
+export interface ConnectionsStore {
+  /** The connected clients; rejects when the server cannot be reached. */
+  list(): Promise<ConnectedClients>;
+  /** Give the client these rights; rejects when no client is connected by that id or the server refused. */
+  change(id: string, rights: ClientRights): Promise<ConnectedClients>;
+  /** Disconnect the client: its tokens stop working at once; rejects as `change` does. */
+  revoke(id: string): Promise<ConnectedClients>;
+}
 
 /**
  * A connected client as GanttApp shows it: by the name it registered with, and who allowed it.
@@ -52,14 +69,14 @@ function changesTo(clients: readonly Connection[], next: McpState): ClientChange
 /** The clients the server keeps, read and changed one call after another, the last list it answered remembered. */
 export class ConnectionsKeeper {
   readonly #store: ConnectionsStore;
-  readonly #url: string;
-  #kept: readonly Connection[] = [];
+  readonly #origin: string;
+  #kept: ConnectedClients = { clients: [], home: null };
   readonly #calls = new Serial();
 
-  /** A keeper over the store, for the copy whose MCP address is `url`. */
-  constructor(store: ConnectionsStore, url: string) {
+  /** A keeper over the store, for a page at `origin`. */
+  constructor(store: ConnectionsStore, origin: string) {
     this.#store = store;
-    this.#url = url;
+    this.#origin = origin;
   }
 
   /** The address and the connected clients, once the changes before it are made; rejects when the server cannot be reached. */
@@ -81,7 +98,7 @@ export class ConnectionsKeeper {
    * server's refusal, the clients kept until then remembered.
    */
   save(next: McpState): Promise<McpState> {
-    const changes = changesTo(this.#kept, next);
+    const changes = changesTo(this.#kept.clients, next);
     return this.#calls.run(async () => {
       for (const change of changes) await this.#make(change);
       return this.#state();
@@ -90,13 +107,14 @@ export class ConnectionsKeeper {
 
   /** Ask the server for the change, unless an earlier call left the client so already. */
   async #make({ id, rights }: ClientChange): Promise<void> {
-    const now = this.#kept.find((client) => client.id === id)?.rights ?? null;
+    const now = this.#kept.clients.find((client) => client.id === id)?.rights ?? null;
     if (now === rights) return;
     this.#kept = rights === null ? await this.#store.revoke(id) : await this.#store.change(id, rights);
   }
 
   #state(): McpState {
-    return { url: this.#url, clients: this.#kept.map(shown) };
+    const { clients, home } = this.#kept;
+    return { url: `${home ?? this.#origin}/mcp`, clients: clients.map(shown) };
   }
 }
 

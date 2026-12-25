@@ -9,11 +9,10 @@
  * anyone else.
  */
 import type { GanttAppProps } from '../../../design-system/index.d.ts';
+import { samePageAt } from '../application/ownAddress.ts';
 import type { ErrorReporter } from '../application/ports.ts';
+import type { PageAddress } from '../application/signInPage.ts';
 import { askAddress, endingOf, type WorkspaceRow, type WorkspaceSource } from '../application/workspaces.ts';
-
-/** The part of a browser's address that says which page of the copy it is at. */
-type At = Pick<Location, 'pathname' | 'search' | 'hash'>;
 
 /** What the address needs: the server that says whether one is free, the workspaces as the page shows them now, and the way to one's own address. */
 interface MoveDeps {
@@ -21,13 +20,8 @@ interface MoveDeps {
   readonly reporter: ErrorReporter;
   /** Null when they could not be read. */
   readonly rows: readonly WorkspaceRow[] | null;
-  readonly window: { readonly location: At };
+  readonly window: { readonly location: PageAddress };
   readonly go: (url: string) => void;
-}
-
-/** The page the person is at, at another origin. */
-function samePageAt(origin: string, { pathname, search, hash }: At): string {
-  return Object.assign(new URL(origin), { pathname, search, hash }).href;
 }
 
 /** The settings with the workspace's address in them; as they are where the copy gives no addresses, or nothing is saved. */

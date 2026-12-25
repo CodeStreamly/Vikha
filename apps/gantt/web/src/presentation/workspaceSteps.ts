@@ -42,6 +42,8 @@ interface StepsDeps {
   readonly person: Pick<SignedInPerson, 'name' | 'email' | 'picture'>;
   /** Null when they could not be read. */
   readonly rows: readonly WorkspaceRow[] | null;
+  /** The copy's own address, when the steps are opened at a workspace's. */
+  readonly copyAddress?: string | undefined;
   /** The page leaving the steps leads to, the view they were opened from unless given. */
   readonly leavesTo?: string;
   readonly source: WorkspaceSource;
@@ -63,16 +65,21 @@ export function stepsAddress(hash: string): string {
  *
  * @remarks
  * What follows the new address is as in the addresses the copy gives, since the steps may be opened at a workspace's own
- * (`acme.vikha.local`), whose first part is not the new one's; where it gives none, the host opened.
+ * (`acme.vikha.local`), whose first part is not the new one's; when those are not known, the copy's own address as the
+ * session said it, else the host opened.
  */
-export function mountSteps(window: StepsHost, { person, rows, leavesTo, source, reporter }: StepsDeps): void {
+export function mountSteps(
+  window: StepsHost,
+  { person, rows, copyAddress, leavesTo, source, reporter }: StepsDeps,
+): void {
   const { host, hash } = window.location;
+  const own = copyAddress === undefined ? host : new URL(copyAddress).host;
   const go = (url: string): void => {
     window.location.assign(url);
   };
   const props: WorkspaceStepsProps = {
     steps: stepsFor(person),
-    ending: endingOf(rows) ?? `.${host}`,
+    ending: endingOf(rows) ?? `.${own}`,
     person: { name: person.name, picture: person.picture },
     onCheckAddress: (address) => askAddress({ source, reporter }, address),
     onFinish: ({ name, address, start, person: face }) => {

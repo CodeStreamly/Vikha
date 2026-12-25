@@ -22,9 +22,6 @@ import { againOf } from './switcher.ts';
 import { waitingProps } from './waitingInvitations.ts';
 import { stepsAddress } from './workspaceSteps.ts';
 
-/** The address of the list. */
-export const PICK_PAGE = '/?pick=workspace';
-
 /** The window the list mounts into, and the first visit's screen after it. */
 type PickHost = Parameters<typeof mountSignInHere>[0];
 
@@ -37,6 +34,8 @@ interface PickDeps {
   /** Null when they could not be read. */
   readonly rows: readonly WorkspaceRow[] | null;
   readonly invitations: readonly WaitingInvitation[];
+  /** Go to the workspace picked, at the address it opens at; to its start unless given. */
+  readonly land?: Go;
   readonly source: Pick<WorkspaceSource, 'open'>;
   readonly invited: Pick<WaitingInvitationSource, 'accept'>;
   readonly reporter: ErrorReporter;
@@ -91,7 +90,7 @@ function listProps(
     ...waitingProps({ ...deps, go }),
     account: { name, ...(email === null ? {} : { email }) },
     onPick: (id) => {
-      if (!ranOut.has(id)) return pickWorkspace({ ...deps, go }, id);
+      if (!ranOut.has(id)) return pickWorkspace({ ...deps, go: deps.land ?? go }, id);
       signInAgain(id);
       return undefined;
     },

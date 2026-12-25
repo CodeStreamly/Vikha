@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The page of the copy a sign-in started from, as the server is asked to end on it. */
+/** The pages of the copy by their address: the one a sign-in started from, as the server is asked to end on it, and the list. */
 import { isViewNamed } from '@vikha/domain';
+
+/** The list of a person's workspaces, to pick one. */
+export const PICK_PAGE = '/?pick=workspace';
 
 /** An address's path, query and fragment. */
 export interface PageAddress {

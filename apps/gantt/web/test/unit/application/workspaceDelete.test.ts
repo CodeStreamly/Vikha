@@ -27,17 +27,24 @@ interface Opening {
   readonly ports: Parameters<typeof openDelete>[0];
 }
 
+/** The delete page at this host, its link naming Lumen Works. */
+function makePageAt(hostname: string): Opening['ports']['at'] {
+  return { hostname, pathname: '/workspace/delete', search: '?workspace=ws-2', hash: '' };
+}
+
 /** The page opened by whoever this session names, over these workspaces: Acme, open, their own, unless given others. */
 function makeOpening(
   session: PageSession | Error,
   workspaces = fakeWorkspaceSource(makeTwoWorkspaceRows()).source,
+  at = makePageAt('vikha.local'),
 ): Opening {
   const [went, asked, seen] = [[] as string[], [] as PageSession[], reporter()];
   const ports = {
     session: fakeSession(session),
     workspaces,
+    at,
     reporter: seen,
-    go: (url: string) => went.push(url),
+    lead: (url: string) => went.push(url),
     askToSignIn: (signedOut: PageSession) => asked.push(signedOut),
   };
   return { went, asked, seen, ports };
@@ -74,12 +81,12 @@ void test('with no workspace open, or none that could be read, there is nothing 
   );
 });
 
-void test('a workspace the person cannot open gets no form: reported, and they are sent to the start', async () => {
+void test('a workspace the person cannot open gets no form: reported, and they are sent to the list of theirs', async () => {
   const refusal = new Error('No sign-in of this browser belongs to that workspace');
   const { ports, went, asked, seen } = makeOpening(SIGNED_IN, fakeWorkspaceSource([], refusal).source);
   const shown = await openDelete(ports, 'lumen-1');
   const report = ['No sign-in of this browser belongs to that workspace', { action: 'open the workspace to delete' }];
-  assert.deepEqual([shown, went, asked, seen.reports], [null, ['/'], [], [report]]);
+  assert.deepEqual([shown, went, asked, seen.reports], [null, ['/?pick=workspace'], [], [report]]);
 });
 
 void test('a person not signed in gets no form and is asked to sign in on this page, sent nowhere', async () => {
@@ -97,40 +104,37 @@ void test('a session that cannot be read is reported and the person is sent to t
   );
 });
 
+/** Acme's delete, answered with this failure (null: deleted), the session then read; where it went and what it did. */
+function makeDeleting(failure: Error | null, session: PageSession | Error = SIGNED_IN) {
+  const [workspace, went, seen] = [fakeWorkspace(failure), [] as string[], reporter()];
+  const ports = { workspace, session: fakeSession(session), reporter: seen, go: (url: string) => went.push(url) };
+  return { remove: () => deleteWorkspace(ports, { name: 'Acme' }), names: workspace.names, went, seen };
+}
+
 void test('the workspace named is deleted, then the browser goes to the copy’s start', async () => {
-  const [workspace, went] = [fakeWorkspace(), [] as string[]];
-  const ports = {
-    workspace,
-    reporter: reporter(),
-    go: (url: string) => went.push(url),
-  };
-  const answer = await deleteWorkspace(ports, { name: 'Acme' });
-  assert.deepEqual([answer, workspace.names, went], [{ ok: true }, ['Acme'], ['/']]);
+  const { remove, names, went } = makeDeleting(null);
+  assert.deepEqual([await remove(), names, went], [{ ok: true }, ['Acme'], ['/']]);
+});
+
+void test('#709: deleted at its own address, which is nobody’s then, it leaves the browser at the copy’s own', async () => {
+  const gone = makeDeleting(null, { person: null, ways: [], names: [], home: 'https://vikha.local' });
+  const unread = makeDeleting(null, new Error('HTTP 502'));
+  assert.deepEqual([await gone.remove(), await unread.remove()], [{ ok: true }, { ok: true }]);
+  assert.deepEqual(
+    [gone.went, unread.went, unread.seen.reports],
+    [['https://vikha.local/'], ['/'], [['HTTP 502', { action: 'read the session' }]]],
+  );
 });
 
 void test("the server's refusal rejects for the form to say, sends nobody anywhere and reports nothing", async () => {
-  const [seen, went] = [reporter(), [] as string[]];
-  const workspace = fakeWorkspace(new RequestRefusedError("Type the workspace's name, Acme, to delete it"));
-  const ports = {
-    workspace,
-    reporter: seen,
-    go: (url: string) => went.push(url),
-  };
-  await assert.rejects(
-    deleteWorkspace(ports, { name: 'Lumen Works' }),
-    /Type the workspace's name, Acme, to delete it/u,
-  );
+  const { remove, went, seen } = makeDeleting(new RequestRefusedError("Type the workspace's name, Acme, to delete it"));
+  await assert.rejects(remove(), /Type the workspace's name, Acme, to delete it/u);
   assert.deepEqual([went, seen.reports], [[], []]);
 });
 
 void test('a failure of the server rejects for the form to say and is reported', async () => {
-  const [seen, went] = [reporter(), [] as string[]];
-  const ports = {
-    workspace: fakeWorkspace(new Error('HTTP 500')),
-    reporter: seen,
-    go: (url: string) => went.push(url),
-  };
-  await assert.rejects(deleteWorkspace(ports, { name: 'Acme' }), /HTTP 500/u);
+  const { remove, went, seen } = makeDeleting(new Error('HTTP 500'));
+  await assert.rejects(remove(), /HTTP 500/u);
   assert.deepEqual([went, seen.reports], [[], [['HTTP 500', { action: 'delete the workspace' }]]]);
 });
 
@@ -138,4 +142,106 @@ void test('#386 AC1: somebody in no workspace has nothing to delete: sent to the
   const waiting = { name: 'Ola', email: null, canAdd: true };
   const { ports, went, asked } = makeOpening({ person: null, ways: ['google', 'name'], names: ['Ola'], waiting });
   assert.deepEqual([await openDelete(ports, 'lumen-1'), went, asked], [null, ['/'], []]);
+});
+
+/** Acme, open, and Lumen Works, each at its own address. */
+function makePlaced(): ReturnType<typeof makeTwoWorkspaceRows> {
+  return makeTwoWorkspaceRows().map((row, at) => ({
+    ...row,
+    url: `https://${at === 0 ? 'acme' : 'lumen'}.vikha.local`,
+  }));
+}
+
+void test('#709 AC1: at the copy’s own address the form opens at the address of the workspace the link names', async () => {
+  const rows = makePlaced().map((row) => ({ ...row, current: row.id === 'ws-2' }));
+  const { source, steps } = fakeWorkspaceSource(rows);
+  const { ports, went } = makeOpening(SIGNED_IN, source);
+  assert.deepEqual(
+    [await openDelete(ports, 'ws-2'), steps, went],
+    [null, ['open ws-2'], ['https://lumen.vikha.local/workspace/delete?workspace=ws-2']],
+  );
+});
+
+void test('#709 AC2: a link that names none opens the only workspace’s form, never the one of several opened last', async () => {
+  const went: unknown[] = [];
+  for (const rows of [makePlaced().slice(0, 1), makePlaced()]) {
+    const opening = makeOpening(SIGNED_IN, fakeWorkspaceSource(rows).source);
+    went.push([await openDelete(opening.ports, null), opening.went]);
+  }
+  assert.deepEqual(went, [
+    [null, ['https://acme.vikha.local/workspace/delete?workspace=ws-2']],
+    [null, ['/']],
+  ]);
+});
+
+void test('#709 AC1: at the workspace’s own address its form is shown, and the browser stays', async () => {
+  const { ports, went } = makeOpening(
+    SIGNED_IN,
+    fakeWorkspaceSource(makePlaced()).source,
+    makePageAt('acme.vikha.local'),
+  );
+  assert.deepEqual([(await openDelete(ports, null))?.workspace.name, went], ['Acme', []]);
+});
+
+void test('#709: opened at another workspace’s address, the page goes to the one the link names, and shows no form', async () => {
+  const acme = makePageAt('acme.vikha.local');
+  const { ports, went } = makeOpening(SIGNED_IN, fakeWorkspaceSource(makePlaced()).source, acme);
+  assert.deepEqual(
+    [await openDelete(ports, 'ws-2'), went],
+    [null, ['https://lumen.vikha.local/workspace/delete?workspace=ws-2']],
+  );
+});
+
+void test('#709: a link to a workspace that is none of theirs leads to the list, never to the form of the one open', async () => {
+  const [acme, refusal] = [makePageAt('acme.vikha.local'), new Error('Not one of yours')];
+  const seen: unknown[] = [];
+  for (const { source } of [fakeWorkspaceSource(makePlaced()), fakeWorkspaceSource(makePlaced(), refusal)]) {
+    const { ports, went } = makeOpening(SIGNED_IN, source, acme);
+    seen.push([await openDelete(ports, 'quill-9'), went]);
+  }
+  const listed = [null, ['/?pick=workspace']];
+  assert.deepEqual(seen, [listed, listed]);
+});
+
+void test('#709: when the workspaces cannot be read the link’s is not known: reported, the start, and no list', async () => {
+  const { ports, went, seen } = makeOpening(SIGNED_IN, fakeWorkspaceSource(new Error('HTTP 502')).source);
+  assert.deepEqual(
+    [await openDelete(ports, 'ws-2'), went, seen.reports],
+    [null, ['/'], [['HTTP 502', { action: 'read the workspaces' }]]],
+  );
+});
+
+/** The session of a person signed in, at the address of Acme, which they are not in. */
+const OUTSIDE_ACME: PageSession = {
+  ...{ person: null, ways: ['google'], names: [] },
+  outsider: { email: SIGNED_IN.person?.email ?? null, why: 'You are not in the workspace at this address' },
+};
+
+void test('#709: at the address of a workspace they are not in, the page goes to their own that the link names', async () => {
+  const { source, steps } = fakeWorkspaceSource(makePlaced().slice(1));
+  const { ports, went, asked } = makeOpening(OUTSIDE_ACME, source, makePageAt('acme.vikha.local'));
+  assert.deepEqual(
+    [await openDelete(ports, 'ws-2'), went, asked, steps],
+    [null, ['https://lumen.vikha.local/workspace/delete?workspace=ws-2'], [], []],
+  );
+});
+
+void test('#709: a link to a workspace not theirs, or to none, asks them to sign in there and says nothing more', async () => {
+  const seen: unknown[] = [];
+  for (const rows of [makePlaced().slice(1), makePlaced().slice(1), new Error('HTTP 502')]) {
+    const named = ['ws-1', null, 'ws-2'][seen.length] ?? null;
+    const opening = makeOpening(OUTSIDE_ACME, fakeWorkspaceSource(rows).source, makePageAt('acme.vikha.local'));
+    seen.push([await openDelete(opening.ports, named), opening.went, opening.asked, opening.seen.reports.length]);
+  }
+  assert.deepEqual(
+    seen,
+    [0, 0, 1].map((reported) => [null, [], [OUTSIDE_ACME], reported]),
+  );
+});
+
+void test('#709: nobody signed in is asked to sign in where they are, whatever workspaces are listed', async () => {
+  const signedOut: PageSession = { person: null, ways: ['google'], names: [] };
+  const { source } = fakeWorkspaceSource(makePlaced());
+  const { ports, went, asked } = makeOpening(signedOut, source, makePageAt('acme.vikha.local'));
+  assert.deepEqual([await openDelete(ports, 'ws-2'), went, asked], [null, [], [signedOut]]);
 });

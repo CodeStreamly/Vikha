@@ -6,47 +6,29 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { JoinPageProps, SignInProps, WorkspaceStepsProps } from '../../../../design-system/index.d.ts';
-import type { OwnSession, WaitingSession } from '../../../src/application/session.ts';
-import type { WaitingInvitation } from '../../../src/application/waitingInvitations.ts';
 import type { WorkspaceRow } from '../../../src/application/workspaces.ts';
-import { asidesOf } from '../../../src/presentation/asides.ts';
-import { makeEmail, reporter } from '../../fixtures.ts';
-import { fakeWaiting, makeWaitingInvitation } from '../../inviting.ts';
-import { keptProps, makeAddress, makeSeen, mountedWith } from '../../mounting.ts';
-import { fakeWorkspaceSource, makeSignedInPerson, makeTwoWorkspaceRows } from '../../signingIn.ts';
-
-/**
- * The asides of Dana's page, the server listing these workspaces and invitations; what each drew, the steps, the
- * reports.
- */
-function makeAsides(listed: WorkspaceRow[] | Error, waiting: WaitingInvitation[] = [], search = '') {
-  const [{ source, steps }, heard] = [fakeWorkspaceSource(listed), reporter()];
-  const [made, joined, picked] = [[] as WorkspaceStepsProps[], [] as JoinPageProps[], [] as SignInProps[]];
-  const drawn = {
-    WorkspaceSteps: keptProps('WorkspaceSteps', made),
-    JoinPage: keptProps('JoinPage', joined),
-    SignIn: keptProps('SignIn', picked),
-  };
-  const address = makeAddress(steps, { pathname: '/', search });
-  const window = {
-    ...mountedWith(makeSeen<object>(), drawn),
-    ...address,
-    location: { ...address.location, host: 'vikha.local' },
-  };
-  const store = { keep: () => Promise.resolve() };
-  const { source: invited } = fakeWaiting({ list: waiting }, steps);
-  const deps = { workspaces: { source, reporter: heard }, invited, store, enter: () => Promise.resolve(null) };
-  return { asides: asidesOf(window, deps), made, joined, picked, steps, reports: heard.reports };
-}
+import { makeAsides, makeDanas, makeInNone } from '../../asiding.ts';
+import { makeEmail } from '../../fixtures.ts';
+import { makeWaitingInvitation } from '../../inviting.ts';
+import { makeSignedInPerson, makeTwoWorkspaceRows } from '../../signingIn.ts';
 
 void test('AC5: the steps of making a workspace end its address as the copy ends those there are', async () => {
   const rows = makeTwoWorkspaceRows().map((row) => ({ ...row, url: 'https://acme.vikha.example' }));
   const { asides, made } = makeAsides(rows);
-  await asides.make(makeSignedInPerson());
+  await asides.make({ ...makeDanas(), copyAddress: 'https://vikha.local' });
   assert.deepEqual(
     made.map(({ ending }) => ending),
     ['.vikha.example'],
+  );
+});
+
+void test('#709: with the workspaces unread the steps end a new address as the copy’s own, which the session said', async () => {
+  const { asides, made, reports } = makeAsides(new Error('HTTP 502'), [], { host: 'acme.vikha.local:8443' });
+  await asides.make({ ...makeDanas(), copyAddress: 'https://vikha.local:8443' });
+  await asides.make(makeDanas());
+  assert.deepEqual(
+    [made.map(({ ending }) => ending), reports.length],
+    [['.vikha.local:8443', '.acme.vikha.local:8443'], 2],
   );
 });
 
@@ -79,20 +61,15 @@ function makeUnopened(): WorkspaceRow[] {
   return makeTwoWorkspaceRows().map((row) => ({ ...row, current: false }));
 }
 
-/** Dana's session where an account signs in. */
-function makeDanas(): OwnSession {
-  return { person: makeSignedInPerson(), ways: ['google'], names: [] };
-}
-
 void test('AC1: the start shows the list over the workspaces it has read, without asking for them again', async () => {
   const { asides, picked, reports } = makeAsides(new Error('HTTP 502'));
-  const isShown = await asides.choose(makeDanas(), makeUnopened());
+  const isShown = await asides.choose(makeDanas(), makeUnopened(), null);
   assert.deepEqual([isShown, picked[0]?.workspaces?.length, reports], [true, 2, []]);
 });
 
 void test('AC3: the start shows the list to a person with one workspace whom an invitation waits for', async () => {
   const { asides, picked } = makeAsides([], [makeWaitingInvitation()]);
-  const isShown = await asides.choose(makeDanas(), makeUnopened().slice(0, 1));
+  const isShown = await asides.choose(makeDanas(), makeUnopened().slice(0, 1), null);
   assert.deepEqual(
     [isShown, picked.map(({ workspaces, invitations }) => [workspaces?.length, invitations?.length])],
     [true, [[1, 1]]],
@@ -110,13 +87,16 @@ void test('AC3: the list opened by its address shows the invitations that wait b
 
 void test('AC3: a page opened into a workspace asks for no invitation and shows no list', async () => {
   const { asides, picked, steps } = makeAsides([], [makeWaitingInvitation()]);
-  const shown = [await asides.choose(makeDanas(), makeTwoWorkspaceRows()), await asides.choose(makeDanas(), null)];
+  const shown = [
+    await asides.choose(makeDanas(), makeTwoWorkspaceRows(), null),
+    await asides.choose(makeDanas(), null, null),
+  ];
   assert.deepEqual([shown, picked, steps], [[false, false], [], []]);
 });
 
 void test('AC3: one workspace, not open, with no invitation shows no list', async () => {
   const { asides, picked, steps } = makeAsides([]);
-  const isShown = await asides.choose(makeDanas(), makeUnopened().slice(0, 1));
+  const isShown = await asides.choose(makeDanas(), makeUnopened().slice(0, 1), null);
   assert.deepEqual([isShown, picked, steps], [false, [], ['read invitations']]);
 });
 
@@ -129,9 +109,9 @@ void test('AC3: a copy where nobody signs in with an account is asked for no inv
 void test('whoever is not the copy’s owner is offered no workspace to make in the list, wherever shown', async () => {
   const [owner, other] = [makeAsides(makeUnopened()), makeAsides(makeUnopened())];
   await owner.asides.pick(makeDanas());
-  await owner.asides.choose(makeDanas(), makeUnopened());
+  await owner.asides.choose(makeDanas(), makeUnopened(), null);
   await other.asides.pick({ ...makeDanas(), isCopyOwner: false });
-  await other.asides.choose({ ...makeDanas(), isCopyOwner: false }, makeUnopened());
+  await other.asides.choose({ ...makeDanas(), isCopyOwner: false }, makeUnopened(), null);
   assert.deepEqual(
     [owner, other].map(({ picked }) => picked.map((props) => 'onNew' in props)),
     [
@@ -150,12 +130,6 @@ void test('AC3: an account in no workspace is shown its invitations, its workspa
     [[[[], 1, { name: 'Omar', email: makeEmail('omar') }]], []],
   );
 });
-
-/** Ola's session, a name in no workspace of a copy on its own machine; `over` changes some of it. */
-function makeInNone(over: Partial<WaitingSession> = {}): WaitingSession {
-  const waiting = { name: 'Ola', email: null, canAdd: true };
-  return { person: null, ways: ['google', 'name'], names: ['Ola'], waiting, ...over };
-}
 
 void test('#386 AC1, AC3: a name in no workspace is shown the steps at once, and is not asked for its name again', async () => {
   const { asides, made, picked } = makeAsides(new Error('HTTP 401'));

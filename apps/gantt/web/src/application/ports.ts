@@ -185,16 +185,6 @@ export interface Connection {
   readonly allowedBy: string | null;
 }
 
-/** The AI clients connected to the copy, kept by the server; each call resolves to the clients after it. */
-export interface ConnectionsStore {
-  /** The connected clients; rejects when the server cannot be reached. */
-  list(): Promise<readonly Connection[]>;
-  /** Give the client these rights; rejects when no client is connected by that id or the server refused. */
-  change(id: string, rights: ClientRights): Promise<readonly Connection[]>;
-  /** Disconnect the client: its tokens stop working at once; rejects as `change` does. */
-  revoke(id: string): Promise<readonly Connection[]>;
-}
-
 /** The server refused a client's request (unknown client, a redirect it never registered, a used request): said to the person, not a fault of the page. */
 export class RequestRefusedError extends Error {
   /** Where the client waits to hear the refusal, when the server names it; null when it may not be sent there. */

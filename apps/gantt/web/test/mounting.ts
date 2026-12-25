@@ -6,6 +6,7 @@
  */
 import type { ReactElement } from 'react';
 import type { GanttSettingsShape, Lang } from '../../design-system/index.d.ts';
+import type { PageAddress } from '../src/application/signInPage.ts';
 import type { Host } from '../src/presentation/host.ts';
 import type { LookHost } from '../src/presentation/viewersLook.ts';
 
@@ -108,19 +109,26 @@ export function keptProps<P>(name: string, kept: P[]): (props: P) => ReactElemen
   };
 }
 
-/** The window's address at this page, everywhere it goes and is rewritten to kept in `steps`. */
+/** The window's address at this page of the copy's own, everywhere it goes and is rewritten to kept in `steps`. */
 export function makeAddress(
   steps: string[],
-  page: { readonly pathname: string; readonly search: string },
+  page: Pick<PageAddress, 'pathname' | 'search'> & { readonly hash?: string; readonly hostname?: string },
 ): {
-  readonly location: { pathname: string; search: string; hash: string; assign(url: string): void; reload(): void };
+  readonly location: PageAddress & {
+    readonly hostname: string;
+    assign(url: string): void;
+    replace(url: string): void;
+    reload(): void;
+  };
   readonly history: { replaceState(state: null, unused: string, url: string): void };
 } {
   return {
     location: {
-      ...page,
       hash: '',
+      hostname: 'vikha.local',
+      ...page,
       assign: (url: string) => steps.push(`go ${url}`),
+      replace: (url: string) => steps.push(`led to ${url}`),
       reload: () => steps.push('reload'),
     },
     history: { replaceState: (_state: null, unused: string, url: string) => steps.push(`rewrite ${unused}${url}`) },

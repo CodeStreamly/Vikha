@@ -150,7 +150,8 @@ export function makeScreens(steps: string[]): Parameters<typeof arrive>[2] {
     sayWho: ({ names }) => steps.push(`name ${names.join()}`),
     signIn: () => steps.push('sign in'),
     invite: ({ person }) => steps.push(`invitation for ${person?.name ?? 'nobody'}`),
-    make: ({ name }) => steps.push(`new workspace for ${name}`),
+    make: ({ person, copyAddress }) =>
+      steps.push(`new workspace for ${person.name}${copyAddress === undefined ? '' : ` of ${copyAddress}`}`),
     join: ({ name }) => steps.push(`first visit of ${name}`),
     pick: ({ person }) => steps.push(`workspaces of ${person.name}`),
     wait: ({ waiting }) => steps.push(`in no workspace: ${waiting.name}`),

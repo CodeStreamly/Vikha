@@ -5,7 +5,8 @@
  * consent window's server.
  */
 import type { ConsentAnswer, ConsentAsk, ConsentServer } from '../src/application/consent.ts';
-import type { ClientRights, ConnectionsStore, Connection } from '../src/application/ports.ts';
+import type { ConnectedClients, ConnectionsStore } from '../src/application/connections.ts';
+import type { ClientRights, Connection } from '../src/application/ports.ts';
 
 /** The Acme Agent, connected at 09:00 on 3 Dec 2026, read only, never used, allowed by nobody; `over` changes some of it. */
 export function makeConnection(over: Partial<Connection> = {}): Connection {
@@ -21,7 +22,7 @@ export function makeConnection(over: Partial<Connection> = {}): Connection {
 }
 
 /**
- * A fake ConnectionsStore over these clients: it changes and revokes them as the server would, each call recorded.
+ * A fake ConnectionsStore over these clients, asked at the copy's own address: it changes and revokes them as the server would, each call recorded.
  *
  * @remarks
  * With a `failure`, the calls it names reject with it: every call, or only the changes (the list still answers).
@@ -33,11 +34,11 @@ export function fakeConnections(
 ): ConnectionsStore & { calls: string[] } {
   const calls: string[] = [];
   let kept = [...clients];
-  const answer = (call: string, next: () => Connection[]): Promise<readonly Connection[]> => {
+  const answer = (call: string, next: () => Connection[]): Promise<ConnectedClients> => {
     calls.push(call);
     if (failure !== null && (failing === 'every call' || call !== 'list')) return Promise.reject(failure);
     kept = next();
-    return Promise.resolve([...kept]);
+    return Promise.resolve({ clients: [...kept], home: null });
   };
   return {
     calls,

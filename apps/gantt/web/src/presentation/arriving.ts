@@ -34,7 +34,7 @@ interface Screens<W> {
   readonly sayWho: (session: PageSession) => void;
   readonly signIn: (window: W, session: PageSession) => void;
   readonly invite: (session: PageSession) => void;
-  readonly make: (person: SignedInPerson) => void;
+  readonly make: (session: OwnSession) => void;
   /** Who just joined says how their teammates see them; then the copy opens. */
   readonly join: (person: SignedInPerson) => void;
   /** The list of the person's workspaces, to pick one. */
@@ -63,7 +63,7 @@ function asideOf<W extends Address>(window: W, session: PageSession, screens: Sc
   if (person === null) return null;
   if (isMakingWorkspace(search)) {
     return () => {
-      if (canManageCopy(session)) screens.make(person);
+      if (canManageCopy(session)) screens.make({ ...session, person });
       else openStart(window, session, screens);
     };
   }

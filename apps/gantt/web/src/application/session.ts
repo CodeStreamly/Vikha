@@ -54,13 +54,15 @@ export interface WaitingAccount {
  * `home` is there only when no workspace has the address opened: the copy's own address, where the start page is;
  * `isEmpty` only to somebody signed out of a copy with no workspace yet, whose maker will own it; `outsider` only
  * when whoever asks is signed in but not in the workspace at the address; `waiting` only when they are in no workspace
- * at all, asked at the copy's own address; `isCopyOwner` only on a copy on a server, to whoever is not its owner.
+ * at all, asked at the copy's own address; `copyAddress`, the copy's own too, only to a person in the workspace whose
+ * address is opened, where the workspaces have theirs; `isCopyOwner` only on a copy on a server, to whoever is not its owner.
  */
 export interface PageSession {
   readonly person: SignedInPerson | null;
   readonly ways: readonly string[];
   readonly names: readonly string[];
   readonly home?: string;
+  readonly copyAddress?: string;
   readonly isEmpty?: true;
   readonly outsider?: Outsider;
   readonly waiting?: WaitingAccount;

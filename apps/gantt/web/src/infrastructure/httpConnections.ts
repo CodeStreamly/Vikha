@@ -5,11 +5,13 @@
  * `apps/gantt/server/src/interface/connections.ts`) as the page's ConnectionsStore.
  *
  * @remarks
- * Every answer is `{"clients": [...]}`, the clients after the call; an answer holding a client the page cannot read is
+ * Every answer is `{"clients": [...]}`, the clients after the call, with `home`, the copy's own address, when it is asked
+ * at a workspace's; an answer holding a client the page cannot read is
  * refused whole.
  */
-import type { ClientRights, Connection, ConnectionsStore } from '../application/ports.ts';
-import { fieldOf, jsonRequest, listedIn, readRequest } from './serverAnswer.ts';
+import type { ConnectedClients, ConnectionsStore } from '../application/connections.ts';
+import type { ClientRights, Connection } from '../application/ports.ts';
+import { fieldOf, jsonRequest, listedIn, readRequest, textOf } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
 /** The name of who allowed the client a value holds; null when the server names nobody, or not to this person. */
@@ -29,8 +31,12 @@ function connectionOf(value: unknown): Connection | null {
   return { id, name, connectedAt, lastUsedAt, rights, allowedBy: allowedByOf(value) };
 }
 
-/** The clients of a reply, each with only the fields the page reads; rejects with the server's reason, or the status when the answer is not one. */
-const clientsOf = async (reply: Reply): Promise<readonly Connection[]> => listedIn(reply, 'clients', connectionOf);
+/** What a reply says, each client with only the fields the page reads; rejects with the server's reason, or the status when the answer is not one. */
+async function clientsOf(reply: Reply): Promise<ConnectedClients> {
+  const body = reply.json();
+  const read = { ok: reply.ok, status: reply.status, json: () => body };
+  return { clients: await listedIn(read, 'clients', connectionOf), home: textOf(await body, 'home') };
+}
 
 /** The path of one connected client. */
 const pathOf = (id: string): string => `/api/connections/${encodeURIComponent(id)}`;

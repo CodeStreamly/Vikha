@@ -202,7 +202,8 @@ void test('#388 AC4: an account in none is told so by a 403 alone, never at an a
 
 void test('#385 AC5: the copy’s address is taken from a 404 alone: an account in none told one is still that account', async () => {
   const session = await httpSession(fakeServer(403, makeInNone({ home: 'https://vikha.local' })).fetchFn).read();
-  assert.deepEqual(['home' in session, session.waiting?.email], [false, makeEmail('omar')]);
+  const told = ['home' in session, 'copyAddress' in session, session.waiting?.email];
+  assert.deepEqual(told, [false, false, makeEmail('omar')]);
 });
 
 void test('#385 AC4: one is told not in the workspace by a 403 alone; a 401 that says so is plainly nobody', async () => {
@@ -244,4 +245,14 @@ void test('an answer that says nothing of the copy’s owner, or not plainly, is
 void test('#385 AC4: a refusal for another reason is no session, and is told by its status', async () => {
   const other = { error: 'This request came from another address', ways: ['google'] };
   assert.equal(await readOutcome(403, other), 'The session could not be read: HTTP 403');
+});
+
+void test('#709: a session at a workspace’s address is read with the copy’s own, as text, and is not one at nobody’s', async () => {
+  const [person, ways] = [makeSignedInPerson(), ['google']];
+  const read: PageSession[] = [];
+  for (const home of ['https://vikha.local', 7]) {
+    read.push(await httpSession(fakeServer(200, { person, ways, home }).fetchFn).read());
+  }
+  const plain = { person, ways, names: [] };
+  assert.deepEqual(read, [{ ...plain, copyAddress: 'https://vikha.local' }, plain]);
 });

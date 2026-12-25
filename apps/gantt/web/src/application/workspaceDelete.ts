@@ -6,16 +6,19 @@
  *
  * @remarks
  * An agent sends the person here (MCP's `delete_workspace`), naming its workspace in the link: the page opens that one
- * first, so the workspace deleted is the one asked about. The page is the only place the workspace is deleted. A
+ * first, so the workspace deleted is the one asked about. Opened at the copy's own address, or at another workspace's,
+ * it goes to that workspace's (`ownAddress.ts`). The page is the only place the workspace is deleted. A
  * person not signed in is asked to on this page, and is back on it once they are. Whether they are the owner is the
  * server's to say: its refusal is shown in the form and is no fault of the page; any other failure is also reported.
  */
 import { orReported } from './fallback.ts';
 import type { AccessRole } from '@vikha/domain';
 import { mustSignIn, readSession, type PageSession, type SessionSource, type SignedInPerson } from './session.ts';
+import { ledAcross, onlyHere, openHere, type PageAt } from './ownAddress.ts';
+import { PICK_PAGE } from './signInPage.ts';
 import { RequestRefusedError, type ErrorReporter, type WorkspaceServer } from './ports.ts';
 import { reportedUnless } from './reporting.ts';
-import { readWorkspaces, type WorkspaceSource } from './workspaces.ts';
+import { readWorkspaces, type WorkspaceRow, type WorkspaceSource } from './workspaces.ts';
 
 /** Where a person goes from this page: the copy's start, which says what is wrong, or shows the empty copy's next step. */
 const START = '/';
@@ -27,40 +30,65 @@ export interface Deleting {
   readonly role: AccessRole | null;
 }
 
-/** The server that deletes, where its failures go, and how the browser is sent on. */
+/** The server that deletes and says who is in, where its failures go, and how the browser goes on once it is deleted. */
 interface DeletePorts {
   readonly workspace: WorkspaceServer;
+  readonly session: SessionSource;
   readonly reporter: ErrorReporter;
   readonly go: (url: string) => void;
 }
 
 /**
- * What opening the page takes: the session, the workspaces entered with the switch to the one the link names, and the
- * ways into the copy shown on the page itself.
+ * What opening the page takes: the session, the workspaces entered with the switch to the one the link names, where the
+ * page is, how it leads on by itself, and the ways into the copy shown on the page itself.
  */
-interface OpeningPorts extends Omit<DeletePorts, 'workspace'> {
-  readonly session: SessionSource;
+interface OpeningPorts extends Omit<DeletePorts, 'workspace' | 'go'> {
   readonly workspaces: Pick<WorkspaceSource, 'open' | 'list'>;
+  readonly at: PageAt;
+  readonly lead: (url: string) => void;
   readonly askToSignIn: (session: PageSession) => void;
 }
 
-/** Whether the workspace the link names is open: at once when it names none; a failure to open it is reported. */
-async function isOpened({ workspaces, reporter }: OpeningPorts, asked: string | null): Promise<boolean> {
-  if (asked === null || asked === '') return true;
+/** Whether the workspace the link names is open; a failure to open it is reported. */
+async function isOpened({ workspaces, reporter }: OpeningPorts, asked: string): Promise<boolean> {
   const opening = (): Promise<true> => workspaces.open(asked).then(() => true);
   return (await orReported(opening, reporter, { action: 'open the workspace to delete' })) ?? false;
 }
 
-/** The workspace open once the link's is, as this person deletes it; null when none is, or it could not be read. */
-async function deletingNow(
-  ports: OpeningPorts,
-  asked: string | null,
-  person: SignedInPerson,
-): Promise<Deleting | null> {
-  if (!(await isOpened(ports, asked))) return null;
+/** The workspace the link names, once it is open; where the page goes when it is none of the person's, or not known. */
+async function namedNow(ports: OpeningPorts, asked: string): Promise<WorkspaceRow | string> {
+  if (!(await isOpened(ports, asked))) return PICK_PAGE;
   const rows = await readWorkspaces(ports.workspaces, ports.reporter);
-  const open = rows?.find((row) => row.current);
-  return open === undefined ? null : { person, workspace: { id: open.id, name: open.name }, role: open.role };
+  return rows === null ? START : (rows.find((row) => row.id === asked) ?? PICK_PAGE);
+}
+
+/** The workspace open, at the copy's own address the only one, for a link that names none; the start when there is none. */
+async function openNow(ports: OpeningPorts): Promise<WorkspaceRow | string> {
+  const rows = await readWorkspaces(ports.workspaces, ports.reporter);
+  return openHere(rows, ports.at)?.find((row) => row.current) ?? onlyHere(rows, ports.at) ?? START;
+}
+
+/** What the form tells this person of the workspace to delete, at its own address; else where the page goes. */
+async function formFor(person: SignedInPerson, ports: OpeningPorts, asked: string | null): Promise<Deleting | string> {
+  const found = await (asked === null || asked === '' ? openNow(ports) : namedNow(ports, asked));
+  if (typeof found === 'string') return found;
+  const { id, name, role } = found;
+  return ledAcross(found, ports.at) ?? { person, workspace: { id, name }, role };
+}
+
+/**
+ * Where the workspace the link names opens, for somebody signed in who is not in the one at this address; null when it is
+ * none of theirs, or they are nobody.
+ */
+async function ownElsewhere(
+  ports: OpeningPorts,
+  { outsider }: PageSession,
+  asked: string | null,
+): Promise<string | null> {
+  if (outsider === undefined) return null;
+  const rows = await readWorkspaces(ports.workspaces, ports.reporter);
+  const named = rows?.find((row) => row.id === asked);
+  return named === undefined ? null : ledAcross(named, ports.at);
 }
 
 /**
@@ -68,18 +96,23 @@ async function deletingNow(
  * is shown.
  *
  * @remarks
- * One not signed in is asked to, here. A person who cannot open the workspace, somebody in none, and anyone while the session or the
- * workspaces cannot be read, is sent to the start.
+ * One not signed in is asked to, here, and so is one who is not in the workspace at this address, unless the link names
+ * another of theirs. At another address than the workspace's the browser goes on to the same page at its own. A link to a
+ * workspace that is none of the person's leads to the list of theirs, never to a form of another; somebody in none, and
+ * anyone while the session or the workspaces cannot be read, is sent to the start.
  */
 export async function openDelete(ports: OpeningPorts, asked: string | null): Promise<Deleting | null> {
   const session = await readSession(ports.session, ports.reporter);
   if (session.waiting === undefined && mustSignIn(session)) {
-    ports.askToSignIn(session);
+    const own = await ownElsewhere(ports, session, asked);
+    if (own === null) ports.askToSignIn(session);
+    else ports.lead(own);
     return null;
   }
-  const shown = session.person === null ? null : await deletingNow(ports, asked, session.person);
-  if (shown === null) ports.go(START);
-  return shown;
+  const opened = session.person === null ? START : await formFor(session.person, ports, asked);
+  if (typeof opened !== 'string') return opened;
+  ports.lead(opened);
+  return null;
 }
 
 /** The server's refusal is shown in the form; any other failure is also reported. */
@@ -90,10 +123,12 @@ const REFUSED = { kind: RequestRefusedError, action: 'delete the workspace' };
  *
  * @remarks
  * Rejects when it was not deleted, so the form says why and stays; a failure that is not the server's refusal is
- * also reported.
+ * also reported. The address of a workspace deleted at its own is no workspace's any more, so the session read again
+ * there says where the copy's own is.
  */
 export async function deleteWorkspace(ports: DeletePorts, { name }: { readonly name: string }): Promise<{ ok: true }> {
   await reportedUnless(ports.reporter, REFUSED, () => ports.workspace.remove(name));
-  ports.go(START);
+  const { home = '' } = await readSession(ports.session, ports.reporter);
+  ports.go(`${home}${START}`);
   return { ok: true };
 }

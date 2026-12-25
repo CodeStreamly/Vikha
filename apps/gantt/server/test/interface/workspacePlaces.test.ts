@@ -242,3 +242,41 @@ test('a write at or from a workspace’s address comes only from that address’
     [[200, 403, 403, 403, 200, 200], 200, { error: 'This request came from another address' }],
   );
 });
+
+test('#709 AC5: at the copy’s own address the API answers from the workspace opened last, and the server sends no page elsewhere', async () => {
+  const { app, root } = await switcherApp({}, { hosts: ['vikha.local', '*.vikha.local'] });
+  writeFileSync(join(root, 'index.html'), '<p>page</p>');
+  const browser = new HostBrowser(app);
+  await enterAt(browser, HOME);
+  await pickAt(browser, HOME, 'quill-1');
+  const saved = await browser.ask(`${HOME}/api/workspace`);
+  const page = await browser.ask(`${HOME}/`, { accept: 'text/html' });
+  assert.deepEqual(
+    [saved.status, said(saved).workspace, await openAt(browser, HOME), page],
+    [200, { name: 'Quillbrook' }, 'Quillbrook', { status: 200, body: '<p>page</p>', to: null }],
+  );
+});
+
+test('#709: the session at a workspace’s address says the copy’s own, and anywhere else is as it was', async () => {
+  const browser = await hostBrowser();
+  const answers: unknown[] = [];
+  for (const origin of [ACME, `${ACME}:8443`, HOME, 'http://127.0.0.1:63200']) {
+    await enterAt(browser, origin);
+    const { status, body } = await browser.ask(`${origin}/api/session`);
+    answers.push([status, said({ body }).home, Object.keys(z.record(z.string(), z.unknown()).parse(body)).join()]);
+  }
+  const before = 'person,ways,empty,names';
+  assert.deepEqual(answers, [
+    [200, HOME, `${before},home`],
+    [200, `${HOME}:8443`, `${before},home`],
+    [200, undefined, before],
+    [200, undefined, before],
+  ]);
+});
+
+test('#709: a copy that gives no workspace an address says none of its own in the session', async () => {
+  const browser = await hostBrowser({}, { hosts: ['vikha.local'] });
+  await enterAt(browser, HOME);
+  const { status, body } = await browser.ask(`${HOME}/api/session`);
+  assert.deepEqual([status, 'home' in Object(body)], [200, false]);
+});

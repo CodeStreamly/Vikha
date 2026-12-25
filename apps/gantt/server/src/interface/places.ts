@@ -59,10 +59,21 @@ export function originOf(c: Ctx, address: string): string {
   return workspaceUrl(c, address) ?? siteOrigin(c);
 }
 
+/** The copy's own address, for a request that came at a workspace's; null for any other, which came at the copy's. */
+function homeOf(c: Ctx): string | null {
+  const place = c.get('place') ?? null;
+  return place === null || c.get('at') === undefined ? null : originAt(c, place.base);
+}
+
+/** The copy's own address as a field of an answer at a workspace's: none elsewhere. */
+export function homeField(c: Ctx): { readonly home?: string } {
+  const home = homeOf(c);
+  return home === null ? {} : { home };
+}
+
 /** The start of the copy's own address, as the request's browser reaches it: from a workspace's address, in full. */
 export function homeStart(c: Ctx): string {
-  const place = c.get('place') ?? null;
-  return place === null || c.get('at') === undefined ? START : `${originAt(c, place.base)}${START}`;
+  return `${homeOf(c) ?? ''}${START}`;
 }
 
 /** The refusal of a person signed in who is not in the workspace at the address. */

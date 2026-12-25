@@ -25,11 +25,11 @@ import { toldOfOwner } from './copyOwner.ts';
 import { keptWithinBound } from './leftSignIns.ts';
 import { carried, deadDropped, LONE_DROPPED } from './loneSession.ts';
 import { passedKept } from './passedOn.ts';
-import { personOrAccount, requestPerson, type Found } from './requestPerson.ts';
+import { personOrAccount, type Found, type Met } from './requestPerson.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import { doorsOf, leavingLines, signInOf, takenOver, type Doors } from './signIns.ts';
 import { isLocalCopy } from './hosts.ts';
-import { notMember } from './places.ts';
+import { homeField, notMember } from './places.ts';
 import { startAndBack } from './startAndBack.ts';
 import { cameInto } from './visits.ts';
 import { FORGOTTEN, leftByName, toldOf, waysHere, whoRoutes } from './who.ts';
@@ -70,23 +70,16 @@ function isClosed(c: Ctx): boolean {
   return (path.startsWith('/api/') && !isOpen) || OUTSIDE_API.includes(path);
 }
 
-/** Who a closed route is asked for by, null when it is not theirs, and whether it is asked for by nobody at all. */
-interface Asked {
-  readonly found: Found | null;
-  readonly isNobody: boolean;
-}
-
 /**
- * The person a closed route is asked for by: in a workspace, or in none where the route is theirs too.
+ * The person a closed route is asked for by, in a workspace, or in none where the route is theirs too; and whoever in
+ * none asks, theirs or not.
  *
  * @security somebody in no workspace - refused every other route, also on a copy without sign-in, where a request that
  * names nobody is the owner's
  */
-async function closedFor(c: Ctx, doors: Doors, served: ServedWorkspaces): Promise<Asked> {
-  const isTheirs = await isOfNone(c, served);
-  if (!isTheirs && doors.signIn !== null) return { found: await requestPerson(c, doors, served), isNobody: false };
+async function closedFor(c: Ctx, doors: Doors, served: ServedWorkspaces): Promise<Met> {
   const { found, outside } = await personOrAccount(c, doors, served);
-  return { found: found ?? (isTheirs ? outside : null), isNobody: found === null && outside === null };
+  return { found: found ?? ((await isOfNone(c, served)) ? outside : null), outside };
 }
 
 /** Whether a request that names nobody is the owner's: on a copy without sign-in, but never at a workspace's address. */
@@ -105,8 +98,8 @@ function sessionGuard(services: Services, served: ServedWorkspaces): MiddlewareH
   return async (c, next) => {
     if (!isClosed(c)) return next();
     const doors = doorsOf(c, services);
-    const { found, isNobody } = await closedFor(c, doors, served);
-    if (found === null) return isNobody && isOwners(c, doors) ? next() : json(c, 401, { error: SIGN_IN_FIRST });
+    const { found, outside } = await closedFor(c, doors, served);
+    if (found === null) return outside === null && isOwners(c, doors) ? next() : json(c, 401, { error: SIGN_IN_FIRST });
     c.set('signedIn', found.person);
     c.set('renewed', found.renewed);
     c.set('signedInBy', found.by);
@@ -192,7 +185,8 @@ function toldFor(c: Ctx, found: Found, answer: Response): Response {
 
 /**
  * Who is signed in, their role in the workspace open, the ways, and whether the copy is empty; on a copy on its own
- * machine also the names it was entered by, on a server that the copy is not the person's own; to an account or a name
+ * machine also the names it was entered by, on a server that the copy is not the person's own, at a workspace's address
+ * the copy's own (`home`), where a page that cannot list the workspaces learns it; to an account or a name
  * in no workspace, that it is in none; to a person not in the workspace at the address, the ways and the account they came
  * with, and nothing of the workspace.
  */
@@ -212,7 +206,7 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
     if (found === null || person === null) return json(c, 401, nobody);
     await cameInto(served, firstOpened(c), found.person.email);
     const owning = await toldOfOwner(c, served.first(), found.person.email);
-    return toldFor(c, found, json(c, 200, { person, ...about, ...owning }));
+    return toldFor(c, found, json(c, 200, { person, ...about, ...owning, ...homeField(c) }));
   });
 }
 

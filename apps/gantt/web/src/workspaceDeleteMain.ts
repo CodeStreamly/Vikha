@@ -16,6 +16,7 @@ import { httpsProbe } from './infrastructure/httpsProbe.ts';
 import { httpWorkspace } from './infrastructure/httpWorkspace.ts';
 import { httpWorkspaces } from './infrastructure/httpWorkspaces.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
+import { waysOn } from './presentation/leading.ts';
 import { mountSignInHere } from './presentation/signInHere.ts';
 import { listenUncaught } from './presentation/uncaught.ts';
 import { mountDelete } from './presentation/workspaceDelete.ts';
@@ -27,10 +28,9 @@ const ports = {
   session,
   workspace: httpWorkspace((input, init) => window.fetch(input, init)),
   workspaces: httpWorkspaces((input, init) => window.fetch(input, init)),
+  at: window.location,
   reporter,
-  go: (url: string) => {
-    window.location.assign(url);
-  },
+  ...waysOn(window),
   askToSignIn: (signedOut: PageSession) => {
     mountSignInHere(window, signedOut, { enter });
   },

@@ -13,7 +13,8 @@ import { openClients } from '../../../src/presentation/connections.ts';
 import { fakeConnections, makeConnection } from '../../connecting.ts';
 import { reporter } from '../../fixtures.ts';
 
-const URL = 'https://vikha.acme.example/mcp';
+/** Where the page is, and where agents connect to it. */
+const [ORIGIN, URL] = ['https://vikha.acme.example', 'https://vikha.acme.example/mcp'];
 
 /** The clients and their rights the props show; null when Settings has no Connections part. */
 function shownIn({ mcp }: Pick<GanttAppProps, 'mcp'>): string[] | null {
@@ -27,7 +28,7 @@ function makeOpened(
   failing: 'every call' | 'changes' = 'every call',
 ) {
   const [store, seen, drawn] = [fakeConnections(clients, failure, failing), reporter(), [] as (string[] | null)[]];
-  const here = openClients(new ConnectionsKeeper(store, URL), seen, () => {
+  const here = openClients(new ConnectionsKeeper(store, ORIGIN), seen, () => {
     drawn.push(shownIn(here.props()));
   });
   return { store, seen, drawn, here };
@@ -44,7 +45,7 @@ void test('AC3: a client let in since is shown once the clients are read again, 
   const { here, store, drawn } = makeOpened([makeConnection()]);
   await here.opened;
   const before = here.props().mcp;
-  store.list = () => Promise.resolve([makeConnection(), makeConnection({ id: 'grant-2' })]);
+  store.list = () => Promise.resolve({ clients: [makeConnection(), makeConnection({ id: 'grant-2' })], home: null });
   await here.again();
   assert.deepEqual([drawn.at(-1), here.props().mcp === before], [['grant-1 read', 'grant-2 read'], false]);
 });
@@ -59,7 +60,11 @@ void test('AC5: a change is kept and drawn as the server answers it, so the next
   const { here, store, drawn } = makeOpened([makeConnection()]);
   await here.opened;
   const { mcp, onMcpSave } = here.props();
-  store.change = () => Promise.resolve([makeConnection({ rights: 'propose' }), makeConnection({ id: 'grant-2' })]);
+  store.change = () =>
+    Promise.resolve({
+      clients: [makeConnection({ rights: 'propose' }), makeConnection({ id: 'grant-2' })],
+      home: null,
+    });
   await onMcpSave?.({ url: URL, clients: (mcp?.clients ?? []).map((c) => ({ ...c, rights: 'propose' })) });
   assert.deepEqual(drawn.at(-1), ['grant-1 propose', 'grant-2 read']);
 });

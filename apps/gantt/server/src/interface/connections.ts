@@ -7,7 +7,8 @@
  * `GET /api/connections` answers `{"clients": [...]}`, each with its grant as `id`, its name, when it was connected
  * and last used (ISO times, `lastUsedAt` null until it calls), its rights, and who allowed it (`allowedBy`, their
  * name and email, left out for one who may not see the workspace's people; null for a grant from before grants carried
- * a person, which works with the owner's access until someone allows the client again). `PUT /api/connections/<id>` with
+ * a person, which works with the owner's access until someone allows the client again). At a workspace's own address the
+ * list comes with `home`, the copy's own, where a client of any workspace connects (`places.ts`). `PUT /api/connections/<id>` with
  * `{"rights": "read" | "propose"}` and `DELETE /api/connections/<id>` answer the list after the change; 404 when no
  * client is connected by that id, 400 for a body that is not a change of rights.
  */
@@ -16,6 +17,7 @@ import { NotFoundError } from '../application/money.ts';
 import type { Connection } from '../domain/access.ts';
 import { json, withBody, type Bound, type Ctx } from './answering.ts';
 import { invalid, isMalformed, MAX_BODY, rightsChange } from './bodies.ts';
+import { homeField } from './places.ts';
 import type { Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { accessIn } from './rights.ts';
@@ -54,7 +56,7 @@ async function changed(c: Ctx, services: Services, change: () => Promise<void>):
     await change();
     const isPersonSeen = accessIn(c, services).areas.people !== 'none';
     const clients = await services.connections.list();
-    return json(c, 200, { clients: clients.map((client) => shown(client, isPersonSeen)) });
+    return json(c, 200, { clients: clients.map((client) => shown(client, isPersonSeen)), ...homeField(c) });
   } catch (error: unknown) {
     if (isMalformed(error)) return json(c, 400, { error: invalid('change of rights', error) });
     if (error instanceof NotFoundError) return json(c, 404, { error: NOT_CONNECTED });

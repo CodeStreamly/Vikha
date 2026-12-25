@@ -75,7 +75,7 @@ const kept = httpKept(fetchHere);
 const problems = new ProblemsKeeper(httpProblems(fetchHere));
 const notes = new OwnNotes(kept.notes);
 const members = httpMembers(fetchHere);
-const connections = new ConnectionsKeeper(httpConnections(fetchHere), `${window.location.origin}/mcp`);
+const connections = new ConnectionsKeeper(httpConnections(fetchHere), window.location.origin);
 /** How often an open page asks about versions: every five minutes, as long as the server keeps the release list. */
 const VERSION_CHECK_MS = 300_000;
 /** The page as last drawn, so a new answer about versions draws it again. */
@@ -133,9 +133,12 @@ const switcherWiring = {
   },
 };
 
+/** The workspace at the server, to delete, and who is in once it is. */
+const toDelete = { workspace: httpWorkspace(fetchHere), session: sessions };
+
 /** What the workspace's owner alone does in its settings: delete it, then the copy's start; delete the example. */
 const ownerActs: OwnerActs = {
-  remove: (asked) => deleteWorkspace({ workspace: httpWorkspace(fetchHere), reporter, go: goTo }, asked),
+  remove: (asked) => deleteWorkspace({ ...toDelete, reporter, go: goTo }, asked),
   redraw: switcherWiring.redraw,
 };
 
@@ -215,17 +218,14 @@ function sayWho(session: PageSession): void {
   mountSignInHere(window, session, { enter });
 }
 
-/**
- * Right after entering: the list to pick from, when none of the person's workspaces is open and there are several or an
- * invitation waits; then «Which of these is you?» once, when the copy pulls a tracker; else the plan.
- */
+/** Right after entering: what `asides.ts` opens in place of the plan, else «Which of these is you?», else the plan. */
 async function openEntered(session: PageSession, refusal: string | null): Promise<void> {
   const { person } = session;
   const [offer, rows] =
     person === null
       ? [null, null]
       : await Promise.all([readMatch(matches, reporter), readWorkspaces(workspaces.source, reporter)]);
-  if (person !== null && (await asides.choose({ ...session, person }, rows))) return;
+  if (person !== null && (await asides.choose({ ...session, person }, rows, refusal))) return;
   if (!mustMatch(offer)) {
     openPlan(session, { offer, refusal, workspaces: new EnteredWorkspaces(workspaces.source, rows) });
     return;
@@ -241,7 +241,7 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
     sayWho,
     signIn: mountSignIn,
     invite: (invited) => void mountInvitation(window, invited, { ...invitations, ...workspaces }),
-    make: (person) => void asides.make(person),
+    make: (making) => void asides.make(making),
     join: (person) => void asides.join(person),
     pick: (picking) => void asides.pick(picking),
     wait: (waiting) => void asides.wait(waiting),

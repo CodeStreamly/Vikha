@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * AI clients where workspaces have addresses (#385): a credential works at its own workspace's address and at the
- * copy's own, never at another workspace's; and at an address the consent window offers that workspace alone.
+ * copy's own, never at another workspace's; at an address the consent window offers that workspace alone; and
+ * Settings → Connections is told the copy's own wherever it is opened.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -11,7 +12,7 @@ import { makeAccess } from '../access.ts';
 import { KEY } from '../agent.ts';
 import { authorizeQuery } from '../authorizing.ts';
 import { CALLBACK } from '../factories.ts';
-import { ACME, enterAt, HOME, HostBrowser, QUILLBROOK, said } from '../hostBrowser.ts';
+import { ACME, enterAt, HOME, hostBrowser, HostBrowser, QUILLBROOK, said } from '../hostBrowser.ts';
 import { MemoryAgentKeys } from '../serving.ts';
 import { switcherApp } from '../switcherApp.ts';
 
@@ -43,6 +44,24 @@ test('AC4, AC6: a workspace’s key works at its address and the copy’s own, a
     [200, false],
     [401, true],
   ]);
+});
+
+test('#709: at a workspace’s address the connected clients come with the copy’s own; elsewhere the page is at it', async () => {
+  const { app } = await switcherApp({}, { hosts: HOSTS });
+  const browser = new HostBrowser(app);
+  const answers: unknown[] = [];
+  for (const origin of [HOME, ACME, `${ACME}:8443`, 'http://127.0.0.1:63200']) {
+    await enterAt(browser, origin);
+    answers.push((await browser.ask(`${origin}/api/connections`)).body);
+  }
+  const clients: unknown[] = [];
+  assert.deepEqual(answers, [{ clients }, { clients, home: HOME }, { clients, home: `${HOME}:8443` }, { clients }]);
+});
+
+test('#709: a copy that gives no workspace an address names none with its clients', async () => {
+  const browser = await hostBrowser({}, { hosts: ['vikha.local'] });
+  await enterAt(browser, HOME);
+  assert.deepEqual((await browser.ask(`${HOME}/api/connections`)).body, { clients: [] });
 });
 
 test('AC1: a client asking at a workspace’s address is allowed in that workspace alone, at the copy’s own in any of them', async () => {

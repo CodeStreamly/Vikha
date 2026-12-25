@@ -15,9 +15,9 @@ paths:
   and the use cases. A separate database is a paid option (dedicated hosting, data residency) or self-hosting. `.env`
   keeps only what is needed to open the database (database, the key that encrypts secrets, port, hosts); the rest is the
   workspace's settings, set in the app, first by a wizard. An environment value overrides a setting.
-- **A workspace is a company**: its projects, its people and its settings, at an address of its own (`acme.vikha.local`
-  on a local copy, `acme.<Vikha's own domain>` in the hosted Vikha). The owner may change the address; the old one
-  leads to the new until another workspace takes it (#385, #387).
+- **A workspace is a company**: its projects, people and settings, worked in only at its own address (`acme.vikha.local`
+  on a local copy, `acme.<Vikha's own domain>` in the hosted Vikha): the copy's own leads a person there and opens none
+  (#709). The owner may change it; the old one leads to the new until another takes it (#385, #387).
 - **Making a workspace** asks step by step for the company's name, its address, the person and the first teammates,
   and ends with a choice: start from the example (the invented seed data, deleted in one action) or empty (#386).
   Whoever is new to a copy and may make one meets these steps at once; nothing is made before the last.
