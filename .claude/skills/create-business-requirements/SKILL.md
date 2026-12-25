@@ -32,7 +32,8 @@ Copy this checklist and tick it off:
    skill `make-a-technical-decision`).
 4. **Body**: fill [template.md](template.md) into a file in the scratchpad with the Write tool, every heading kept in
    its order, as the feature form (`.github/ISSUE_TEMPLATE/feature.yml`) writes it; [examples.md](examples.md) shows
-   one done well. English, invented names only.
+   one done well. English, invented names only: the board is public, so the file is searched for a key's shape, an
+   e-mail or web address and a private word before step 6.
 5. **Testable**: each criterion names an event or a state and what Vikha does, so one test can check it and fail
    without it; that test carries its number (`test('AC2: ...')`). A criterion that says "fast", "nice" or "easy" is
    rewritten with what is seen or measured.

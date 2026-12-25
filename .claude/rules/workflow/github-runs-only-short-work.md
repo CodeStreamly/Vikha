@@ -11,3 +11,7 @@ the release, an image, a clean-up. Anything longer has `workflow_dispatch` as it
 (`quality.yml`, by hand) and the measure of how light a copy is (`footprint.yml`, by the release command,
 `versioning/who-changes-a-version.md`). A workflow that would repeat a stage of the gate is not added, and a pull
 request is gated on the Mac before it reaches `main` (`agents/cloud-sessions.md`).
+
+`main` requires the check `messages` of the workflow `commits`, which runs only once a commit is on GitHub: the Mac's
+push of gated work goes past it, GitHub says so in the push's answer («Bypassed rule violations ... "messages" is
+expected»), and that run's result on the pushed commit is read before anything is released from it.

@@ -26,7 +26,8 @@ Copy this checklist and tick it off:
    the neighbours to link.
 2. **Body**: fill [template.md](template.md) into a file in the scratchpad with the Write tool. Every heading
    stays, in its order, as the bug form (`.github/ISSUE_TEMPLATE/bug.yml`) writes it; [examples.md](examples.md)
-   shows three done well. English, invented names only, no secret, token or person's real data.
+   shows three done well. English, invented names only, no secret, token or person's real data: the board is public,
+   so the file is searched for a key's shape, an e-mail or web address and a private word before step 4.
 3. **Epic**: the epic of the neighbours found in step 1; else the open epic of its area, from
    `gh issue list --repo CodeStreamly/Vikha --state open --search "type:Epic" --limit 50`.
 4. **Create it**, the command alone in its call, from the repository's root (it runs outside the sandbox only so):
@@ -61,7 +62,7 @@ Copy this checklist and tick it off:
    3. The code gets no mark, and no comment or public issue says where it is. It goes ahead of every other task,
       guards too; its test and its commit say what the code does now, never the word hole or how it was used:
       `fix(#n): a receipt's file is served only to its own workspace`.
-   4. The session's task list keeps `⏳ WAITING ON the release: #n's full body, the owner's yes to publish <GHSA id>`;
+   4. The session's task list keeps `#n: ⏳ the release - full body, the owner's yes to publish <GHSA id>`;
       once the release is out, the issue gets the advisory's text and the owner is asked, through
       AskUserQuestion, to publish the advisory. An agent never publishes it.
 

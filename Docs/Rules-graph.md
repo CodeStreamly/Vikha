@@ -207,6 +207,7 @@ flowchart LR
   workflow_github_runs_only_short_work --> agents_cloud_sessions
   workflow_github_runs_only_short_work --> agents_gate
   workflow_github_runs_only_short_work --> versioning_who_changes_a_version
+  workflow_session_task_list --> workflow_tasks
   workflow_tasks --> agents_defects
   workflow_tasks --> code_documentation_design_marks
   workflow_tasks --> workflow_task_copy
