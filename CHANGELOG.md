@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.14.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.13.2...vikha-v0.14.0) (2026-12-25)
+
+
+### Features
+
+* **#265:** a person's own row in the plan says that they chose their name here ([077e783](https://github.com/CodeStreamly/Vikha/commit/077e78346a027c7139da82d9bbcd5de4c312ecdf)), closes [#265](https://github.com/CodeStreamly/Vikha/issues/265)
+
+
+### Bug Fixes
+
+* **#253:** the demo studio has blocked tasks, one of them held from outside the plan ([a453356](https://github.com/CodeStreamly/Vikha/commit/a45335695fcda59e65aa32ec172d88b98eda75cb)), closes [#253](https://github.com/CodeStreamly/Vikha/issues/253)
+* **#617:** an edit of every checks module that runs outside the sandbox asks first ([356e8e2](https://github.com/CodeStreamly/Vikha/commit/356e8e20d63fa55fd2d98387dbf119a003fac70e)), closes [#617](https://github.com/CodeStreamly/Vikha/issues/617)
+* **#708:** a workspace opens at its own address whatever old session cookie the browser still sends ([59f8f9b](https://github.com/CodeStreamly/Vikha/commit/59f8f9b1fe614b16d54f942d5612786e10bc9e18)), closes [#708](https://github.com/CodeStreamly/Vikha/issues/708)
+* **#711:** a person the plan sends by name alone is marked so ([6abffd2](https://github.com/CodeStreamly/Vikha/commit/6abffd2b5effdd5ccd1e16d818c80edf4483341e)), closes [#711](https://github.com/CodeStreamly/Vikha/issues/711)
+* **#713:** an account in no workspace keeps the session renewed on the way ([9e856a2](https://github.com/CodeStreamly/Vikha/commit/9e856a222a235cbfe85dcbc1054fe197b788a0ef)), closes [#713](https://github.com/CodeStreamly/Vikha/issues/713)
+* **access:** a project says whether it is paid to those who are sent no payments ([fd69fea](https://github.com/CodeStreamly/Vikha/commit/fd69fea458167f0313b48e111e8e30be858c1546))
+* **access:** the access of a person just invited is saved at once ([14fe2c2](https://github.com/CodeStreamly/Vikha/commit/14fe2c20fb4c4f821db5dd012edff219f8142f5b))
+* **checks:** the working copy is tried in the copy Docker runs, whichever folder it was installed in ([e92be4d](https://github.com/CodeStreamly/Vikha/commit/e92be4d5427214b6a858c2e863f0da12a5f36af7))
+* **development:** the development copy names its own version, commit and moment by itself ([8b32403](https://github.com/CodeStreamly/Vikha/commit/8b32403d2cf0768a8ef7016c23014ad28f3d15fd))
+* **settings:** a workspace with nobody on its team saves its settings ([2b1bb51](https://github.com/CodeStreamly/Vikha/commit/2b1bb513f22d32aa8486bf37c3ddcf6d3c6b27af))
+
 ## [0.13.2](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.13.1...vikha-v0.13.2) (2026-12-25)
 
 
