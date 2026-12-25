@@ -13,7 +13,8 @@ paths:
 - Assert the exact value the input and the rule give: `assert x == 42`, `assert.equal(x, 42)`,
   `assert.deepEqual(plan, expected)`, `pytest.raises(ValueError, match="...")`, `assert.throws(fn, /message/)`.
 - **The expected value is written out, never computed** the way the code computes it. A test that sums the input to
-  get the expected total repeats the bug it should catch (`no-computed-expectation` on the page).
+  get the expected total repeats the bug it should catch (`no-computed-expectation` on the page). An invented value is
+  read from the object the test built (`payment.dueByContract`); that is not computing it.
 - `isinstance`, `typeof`, `len(x) > 0` and `assert x` alone prove only a shape. Allowed only as the guard right
   before the comparison that matters.
 - **Assert the outcome, not the mechanics.** What came out, what was stored, what the page shows; never only which

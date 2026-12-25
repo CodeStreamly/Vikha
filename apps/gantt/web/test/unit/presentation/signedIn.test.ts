@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { matchProps } from '../../../src/presentation/match.ts';
 import { whoProps } from '../../../src/presentation/signedIn.ts';
 import { switcherOf } from '../../../src/presentation/switcher.ts';
-import { makeEmail, reporter } from '../../fixtures.ts';
+import { reporter } from '../../fixtures.ts';
 import { makeIcon } from '../../settingUp.ts';
 import {
   fakeWorkspaceSource,
@@ -33,7 +33,7 @@ void test('AC1: every workspace the browser entered is listed with its name, sig
     [
       'ws-1',
       [
-        { id: 'ws-1', name: 'Acme', logo: null, email: 'dana@acme.example', role: 'owner', ...ALONE },
+        { id: 'ws-1', name: 'Acme', logo: null, email: rows[0]?.email, role: 'owner', ...ALONE },
         {
           id: 'ws-2',
           name: 'Lumen Works',
@@ -50,15 +50,16 @@ void test('AC1: every workspace the browser entered is listed with its name, sig
 });
 
 void test('AC3: a workspace whose sign-in ran out stays listed, marked so, with no role', () => {
-  const rows = [makeWorkspaceRow({ current: false }), makeWorkspaceRow({ id: 'ws-2', role: null, current: true })];
+  const other = makeWorkspaceRow({ current: false });
+  const open = makeWorkspaceRow({ id: 'ws-2', role: null, current: true });
   const expired = makeRanOutRow({ id: 'ws-3', name: 'Lumen Works' });
-  const props = whoProps(makeSignedInHere({ switcher: makeSwitcherHere({ rows: [...rows, expired] }) }));
+  const props = whoProps(makeSignedInHere({ switcher: makeSwitcherHere({ rows: [other, open, expired] }) }));
   assert.deepEqual(
     [props.workspace, props.workspaces?.[1], props.workspaces?.[2]],
     [
       'ws-2',
-      { id: 'ws-2', name: 'Acme', logo: null, email: 'dana@acme.example', ...ALONE },
-      { id: 'ws-3', name: 'Lumen Works', logo: null, email: 'dana@acme.example', expired: true },
+      { id: 'ws-2', name: 'Acme', logo: null, email: open.email, ...ALONE },
+      { id: 'ws-3', name: 'Lumen Works', logo: null, email: expired.email, expired: true },
     ],
   );
 });
@@ -108,12 +109,11 @@ void test('a copy with no account to sign in again with offers no way back in', 
 });
 
 void test('a list that could not be read, or is empty, still shows the workspace here, to sign out of', () => {
-  const [unread, empty] = [null, []].map((rows) =>
-    whoProps(makeSignedInHere({ role: 'member', switcher: makeSwitcherHere({ rows }) })),
-  );
+  const here = makeSignedInHere({ role: 'member' });
+  const [unread, empty] = [null, []].map((rows) => whoProps({ ...here, switcher: makeSwitcherHere({ rows }) }));
   assert.deepEqual(
     [unread?.workspace, unread?.workspaces, empty?.workspace, empty?.workspaces?.length],
-    ['here', [{ id: 'here', name: 'vikha.local', logo: null, email: makeEmail(), role: 'member' }], 'here', 1],
+    ['here', [{ id: 'here', name: 'vikha.local', logo: null, email: here.email, role: 'member' }], 'here', 1],
   );
 });
 
@@ -136,13 +136,13 @@ void test('the person who entered carries who they are in the tracker to their o
 
 void test('#457: whoever entered is handed their own row, on the team or off it, whatever their part in it', () => {
   const rights = makeRights({ role: 'client', access: { projects: ['site'] } });
-  const [onTeam, offTeam] = ['dev-1', null].map((member) => whoProps(makeSignedInHere({ member, rights })).member);
+  const [onTeam, offTeam] = [makeSignedInHere({ rights }), makeSignedInHere({ rights, member: null })];
   const row = { role: 'client', access: { projects: ['site'] }, state: 'active' };
   assert.deepEqual(
-    [onTeam, offTeam],
+    [whoProps(onTeam).member, whoProps(offTeam).member],
     [
       { ...row, person: 'dev-1' },
-      { ...row, person: null, email: makeEmail() },
+      { ...row, person: null, email: offTeam.email },
     ],
   );
 });
@@ -257,15 +257,13 @@ void test('#360: with the list unread, or no workspace open, the page names no c
 
 void test('#361: the side menu and Settings name the person signed in, with their photo, never the tracker match', () => {
   const tracker = matchProps(makeMatchOffer({ current: 'pm-1' }), () => Promise.resolve());
-  const [byName, byAccount] = [
-    whoProps(makeSignedInHere({ name: 'Nadia', tracker })),
-    whoProps(makeSignedInHere({ picture: 'https://photos.acme.example/dana.png' })),
-  ];
+  const nadia = makeSignedInHere({ name: 'Nadia', tracker });
+  const dana = makeSignedInHere({ picture: 'https://photos.acme.example/dana.png' });
   assert.deepEqual(
-    [byName.account, byAccount.account],
+    [whoProps(nadia).account, whoProps(dana).account],
     [
-      { name: 'Nadia', email: 'dana@acme.example', picture: null },
-      { name: 'Dana Reyes', email: 'dana@acme.example', picture: 'https://photos.acme.example/dana.png' },
+      { name: 'Nadia', email: nadia.email, picture: null },
+      { name: 'Dana Reyes', email: dana.email, picture: 'https://photos.acme.example/dana.png' },
     ],
   );
 });

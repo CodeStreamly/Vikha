@@ -8,12 +8,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Deleting } from '../../../src/application/workspaceDelete.ts';
 import { mountDelete, type DeleteHost, type DeletePageProps } from '../../../src/presentation/workspaceDelete.ts';
+import { makeEmail } from '../../fixtures.ts';
 import { keptProps, LOOKS, LOOKS_SET, makeSeen, mountedWith, type Look, type Seen } from '../../mounting.ts';
 import { makeSignedInPerson } from '../../signingIn.ts';
 
 /** Dana, Acme's owner, on its delete page. */
 const DANA: Deleting = {
-  person: makeSignedInPerson(),
+  person: makeSignedInPerson({ email: makeEmail('dana') }),
   workspace: { id: 'ws-1', name: 'Acme', last: false },
   role: 'owner',
 };

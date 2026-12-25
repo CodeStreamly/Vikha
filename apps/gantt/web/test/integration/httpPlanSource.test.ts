@@ -30,7 +30,8 @@ void test('a body without a plan, or without its problems, is an error, never an
 });
 
 void test("the server's address of a task becomes the design system's, and its problems come with the plan", async () => {
-  const { jiraBase, ...rest } = plan();
+  const read = plan();
+  const { jiraBase, ...rest } = read;
   const s = server(200, { plan: { ...rest, taskUrlBase: jiraBase }, problems: [makeWarning()] });
-  assert.deepEqual(await httpPlanSource(s.fetchFn).last(), { ...plan(), problems: [makeWarning()] });
+  assert.deepEqual(await httpPlanSource(s.fetchFn).last(), { ...read, problems: [makeWarning()] });
 });

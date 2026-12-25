@@ -23,13 +23,16 @@ interface Case {
   readonly lang?: string;
 }
 
+/** When the tasks and the payments were pulled, on the workspace's clock. */
+const PULLED = { asOf: '2026-12-03T19:40', paymentsAsOf: '2026-12-03T19:41' };
+
 const design = await openDesignSystem();
 
 /** The strips a person reads in this case. */
 function strips({ now, sync = makeSync(), strip = '', ...at }: Case): string[] {
   const { window, strips: read } = makeDrawnWindow(design, at.screen, at.lang);
   const draw = mountPage({ ...makePageDeps(window), clock: () => new Date(now) });
-  draw({ plan: { ...plan(), ...(sync && { sync }) }, strip, state: 'ready' }, at.settings ?? {});
+  draw({ plan: { ...plan(), ...PULLED, ...(sync && { sync }) }, strip, state: 'ready' }, at.settings ?? {});
   return read();
 }
 

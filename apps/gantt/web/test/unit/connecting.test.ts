@@ -1,0 +1,37 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/** The page's factories of connected AI clients: each one's defaults written out, a fresh object on every call. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { makeConnection, makeConsentAsk } from '../connecting.ts';
+
+void test('a connection is the Acme Agent connected at 09:00 on 3 Dec 2026, read only, never used, allowed by nobody', () => {
+  assert.deepEqual(makeConnection(), {
+    id: 'grant-1',
+    name: 'Acme Agent',
+    connectedAt: '2026-12-03T09:00:00.000Z',
+    lastUsedAt: null,
+    rights: 'read',
+    allowedBy: null,
+  });
+  assert.deepEqual(
+    [makeConnection({ rights: 'propose' }).rights, makeConnection({ rights: 'propose' }).id],
+    ['propose', 'grant-1'],
+  );
+  assert.notEqual(makeConnection(), makeConnection());
+});
+
+void test('a consent ask is the Acme Agent asking a person of Acme and Lumen Works, the last open, fresh on every call', () => {
+  const both = [
+    { id: 'acme-1', name: 'Acme' },
+    { id: 'lumen-1', name: 'Lumen Works' },
+  ];
+  assert.deepEqual(makeConsentAsk(), {
+    client: 'Acme Agent',
+    person: { name: 'Dana', email: 'dana@acme.example' },
+    workspaces: both,
+    workspace: 'lumen-1',
+  });
+  assert.deepEqual(makeConsentAsk({ client: 'Lumen Bot' }).workspaces, both);
+  assert.notEqual(makeConsentAsk().workspaces, makeConsentAsk().workspaces);
+});

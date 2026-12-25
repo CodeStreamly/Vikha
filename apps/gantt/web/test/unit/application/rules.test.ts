@@ -23,7 +23,7 @@ import { prepare } from '../../../src/domain/plan.ts';
 import { makePayment, plan } from '../../fixtures.ts';
 import { makeCheckOptions, makeWarning } from '../../problems.ts';
 
-/** A plan of 3 Dec 2026 whose one item is Acme's launch milestone, due 11 Dec 2026 unless `over` says. */
+/** A plan whose one item is Acme's launch milestone, due 11 Dec 2026 unless `over` says. */
 function planWith(over: Partial<GanttItem> = {}): ReturnType<typeof prepare> {
   const items = plan(['ACME-1']).items.map((item) => ({ ...item, type: 'epic' as const, due: '2026-12-11', ...over }));
   return prepare({ ...plan(), items });
@@ -39,9 +39,10 @@ void test('GanttApp is given every rule its seam takes, and a check of every rul
 });
 
 void test('a payment of no milestone, or of a key the plan lacks, is expected by contract, counted from no day', () => {
-  const byContract = { day: '2026-12-28', basis: 'contract', from: null };
-  assert.deepEqual(paymentDue(planWith(), makePayment()), byContract);
-  assert.deepEqual(paymentDue(planWith(), makePayment({ epic: 'LUMEN-9' })), byContract);
+  const payment = makePayment();
+  const byContract = { day: payment.dueByContract, basis: 'contract', from: null };
+  assert.deepEqual(paymentDue(planWith(), payment), byContract);
+  assert.deepEqual(paymentDue(planWith(), { ...payment, epic: 'LUMEN-9' }), byContract);
 });
 
 void test('a prepayment of a milestone is expected by contract, whatever its milestone and invoices', () => {
@@ -50,7 +51,7 @@ void test('a prepayment of a milestone is expected by contract, whatever its mil
     trigger: 'before',
     invoices: [{ number: '7', date: '2026-12-01', amount: 500 }],
   });
-  assert.deepEqual(paymentDue(planWith(), payment), { day: '2026-12-28', basis: 'contract', from: null });
+  assert.deepEqual(paymentDue(planWith(), payment), { day: payment.dueByContract, basis: 'contract', from: null });
 });
 
 void test('a payment on acceptance with no invoice is forecast from its milestone’s due day plus its terms', () => {
@@ -121,7 +122,7 @@ function makeStaffedPlan(): GanttDataShape {
     { person: 'dana', date: '2026-11-25', hours: 31, key: 'ACME-1' },
   ];
   const items = plan(['ACME-1']).items.map((item) => ({ ...item, ...work }));
-  return prepare({ ...plan(), items, people, timeOff, worklogs });
+  return prepare({ ...plan(), today: '2026-12-03', items, people, timeOff, worklogs });
 }
 
 /** The plan's own week, 30 Nov 2026, of a person of 40 hours with nothing planned or logged. */

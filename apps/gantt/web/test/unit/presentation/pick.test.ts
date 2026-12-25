@@ -62,7 +62,7 @@ async function makeList(rows: readonly WorkspaceRow[] | null, opening: Opening =
     ...makeAddress(steps, { pathname: '/', search }),
   };
   const enter = fakeEnter(steps);
-  const whose = { name: 'Dana Reyes', email: makeEmail(), canAdd: true, ...opening.whose };
+  const whose = { name: 'Dana Reyes', email: makeEmail('dana'), canAdd: true, ...opening.whose };
   await mountPick(window, { whose, session: { ways, names }, rows, invitations, ...server, reporter: heard, enter });
   return { seen, steps, reports: heard.reports, props: seen.props.at(-1), last: () => seen.props.at(-1) };
 }
@@ -74,13 +74,14 @@ function makeUnopened(): WorkspaceRow[] {
 
 void test('AC1: each workspace is under its account with its icon, name, address, members and last day', async () => {
   const shown = { logo: makeIcon(), url: 'https://acme.vikha.local', members: 4, lastIn: '2026-12-05' };
-  const { props } = await makeList([makeWorkspaceRow({ ...shown, current: false }), makeRanOutRow({ id: 'ws-3' })]);
+  const rows = [makeWorkspaceRow({ ...shown, current: false }), makeRanOutRow({ id: 'ws-3' })];
+  const { props } = await makeList(rows);
   assert.deepEqual(
     [props?.workspaces, props?.account],
     [
       [
-        { id: 'ws-1', name: 'Acme', email: 'dana@acme.example', role: 'owner', ...shown },
-        { id: 'ws-3', name: 'Acme', email: 'dana@acme.example', logo: null, expired: true },
+        { id: 'ws-1', name: 'Acme', email: rows[0]?.email, role: 'owner', ...shown },
+        { id: 'ws-3', name: 'Acme', email: rows[1]?.email, logo: null, expired: true },
       ],
       { name: 'Dana Reyes', email: 'dana@acme.example' },
     ],
@@ -121,7 +122,7 @@ void test('AC4: an account that may make no workspace here is not offered one, a
 });
 
 void test('AC3: each invitation stands apart from the workspaces, with its icon, sender and address', async () => {
-  const invitations = [makeWaitingInvitation({ logo: makeIcon() }), makeWaitingInvitation({ email: makeEmail() })];
+  const invitations = [makeWaitingInvitation({ logo: makeIcon() }), makeWaitingInvitation({ email: makeEmail('pm') })];
   const { props } = await makeList(makeUnopened(), { invitations });
   const listed = props?.invitations ?? [];
   assert.deepEqual(
@@ -130,7 +131,7 @@ void test('AC3: each invitation stands apart from the workspaces, with its icon,
       2,
       [
         { name: 'Acme', logo: makeIcon(), by: 'Dana', email: 'omar@acme.example' },
-        { name: 'Acme', by: 'Dana', email: 'dana@acme.example' },
+        { name: 'Acme', by: 'Dana', email: 'pm@acme.example' },
       ],
       2,
     ],

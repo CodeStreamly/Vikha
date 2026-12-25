@@ -23,7 +23,7 @@ void test('save posts the receipts, the length of the log the payment was opened
   });
   assert.deepEqual(saved.log, []);
   assert.deepEqual(s.calls, [
-    'POST /api/payments/PL%201%2Fx {"payment":{"received":[{"date":"2026-12-02","amount":200,"rate":1.07,"rateSource":"nbu"}]},' +
+    `POST /api/payments/PL%201%2Fx {"payment":{"received":${JSON.stringify(payment.received)}},` +
       '"seen":0,"change":{"action":"receipt.add","by":"dev-1","comment":"c","summary":"s"}}',
   ]);
 });
@@ -33,10 +33,11 @@ const edited: PaymentChange = { action: 'payment.edit', by: 'dev-1', comment: 'a
 
 void test('AC1: a change of the payment posts its six terms, over the version it was opened at, and not its receipts', async () => {
   const s = fakeServer(200, { payment });
-  await httpPayments(s.fetchFn).save(makePayment({ log: [makePaymentLogEntry()] }), edited);
+  const opened = makePayment({ log: [makePaymentLogEntry()] });
+  await httpPayments(s.fetchFn).save(opened, edited);
   assert.deepEqual(s.calls, [
-    'POST /api/payments/PL-1 {"payment":{"project":"acme","title":"Launch","amount":1000,"currency":"EUR",' +
-      '"dueByContract":"2026-12-28","termsDays":10},"seen":1,' +
+    `POST /api/payments/${opened.id} {"payment":{"project":"p1","title":"Launch","amount":${String(opened.amount)},` +
+      `"currency":"EUR","dueByContract":"${String(opened.dueByContract)}","termsDays":10},"seen":1,` +
       '"change":{"action":"payment.edit","by":"dev-1","comment":"annex 2","summary":"s"}}',
   ]);
 });
@@ -47,14 +48,17 @@ async function assigned(
   action: PaymentChange['action'] = 'payment.assign',
 ): Promise<string> {
   const s = fakeServer(200, { payment });
-  const next = { ...makePayment(), formerName };
+  const next = { ...payment, formerName };
   await httpPayments(s.fetchFn).save(next, { ...edited, action });
   return s.calls.join('\n');
 }
 
 void test('AC6: an assignment asks to remember the name when its window does, and not when it does not', async () => {
   const plain = await assigned(null);
-  assert.match(plain, /^POST \/api\/payments\/PL-1 \{"payment":\{.*\},"seen":0,"change":\{"action":"payment\.assign"/u);
+  assert.match(
+    plain,
+    /^POST \/api\/payments\/PL%201%2Fx \{"payment":\{.*\},"seen":0,"change":\{"action":"payment\.assign"/u,
+  );
   assert.equal(await assigned('Unknown'), plain.replace('},"seen"', '},"remember":true,"seen"'));
 });
 
@@ -75,12 +79,12 @@ void test('AC4: a restore posts the place of the line it goes back before, and n
 void test('#444 AC4: that the money has not come, or that taken back, posts the change alone', async () => {
   const s = fakeServer(200, { payment });
   const said = { by: 'dev-1', comment: '', summary: 's' };
-  const next = makePayment({ notCome: { date: '2026-12-03', by: 'dev-1' } });
+  const next = { ...payment, notCome: { date: '2026-12-03', by: 'dev-1' } };
   await httpPayments(s.fetchFn).save(next, { action: 'payment.notCome', ...said });
-  await httpPayments(s.fetchFn).save(makePayment(), { action: 'payment.unsaid', ...said });
+  await httpPayments(s.fetchFn).save(payment, { action: 'payment.unsaid', ...said });
   const [notCome, unsaid] = ['payment.notCome', 'payment.unsaid'].map(
     (action) =>
-      `POST /api/payments/PL-1 {"seen":0,"change":{"action":"${action}","by":"dev-1","comment":"","summary":"s"}}`,
+      `POST /api/payments/PL%201%2Fx {"seen":0,"change":{"action":"${action}","by":"dev-1","comment":"","summary":"s"}}`,
   );
   assert.deepEqual(s.calls, [notCome, unsaid]);
 });

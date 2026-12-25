@@ -2,42 +2,40 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The page's test data and fakes, all invented: no client data.
+ *
+ * @remarks
+ * Emails, record ids, amounts and days are drawn from the shared domain's generator, which starts over before every
+ * test of a file that reaches this module. What is typed here is a fixed default or one of the references below.
  */
+import { beforeEach } from 'node:test';
 import type { GanttCost, GanttPayment, PaymentLogEntry } from '../../design-system/index.d.ts';
 import type { ErrorReporter, ReportContext, PlanSource, PulledPlan, SharedSettings } from '../src/application/ports.ts';
 import type { ServerPlan } from '../src/domain/plan.ts';
 import type { PlanSync, ServerUpdates } from '@vikha/domain';
+import { inventAmount, inventDay, inventDays, inventPerson, inventRecordId, startOver } from '@vikha/domain/testing';
 
-/** A plan with these task keys and nothing else on it, as the server sends it. */
-export function plan(items: string[] = ['DEMO-1', 'DEMO-2']): ServerPlan {
+beforeEach(() => {
+  startOver();
+});
+
+/** What the factories refer to: a project, its tasks, who of the team enters changes, and the domain of the emails. */
+const PLAN = { project: 'p1', tasks: ['DEMO-1', 'DEMO-2'], member: 'dev-1', domain: 'acme.example' } as const;
+
+/** A plan with these task keys and nothing else on it, as the server sends it; its history starts before them. */
+export function plan(items: readonly string[] = PLAN.tasks): ServerPlan {
+  const [historyStart, created, today] = inventDays();
+  const task = { type: 'task', project: PLAN.project, parent: null, epic: null, start: null, due: null } as const;
+  const open = { status: 'To Do', cat: 'todo', assignee: null, estimate: null, spent: null, closed: null } as const;
   return {
-    today: '2026-12-03',
-    asOf: '2026-12-03T19:40',
-    paymentsAsOf: '2026-12-03T19:41',
-    historyStart: '2026-11-09',
+    today,
+    asOf: `${today}T19:40`,
+    paymentsAsOf: `${today}T19:41`,
+    historyStart,
     jiraBase: 'https://example.atlassian.net/browse/',
     people: [],
     timeOff: [],
     projects: [],
-    items: items.map((key) => ({
-      key,
-      type: 'task',
-      title: key,
-      project: 'p1',
-      parent: null,
-      epic: null,
-      start: null,
-      due: null,
-      status: 'To Do',
-      cat: 'todo',
-      assignee: null,
-      estimate: null,
-      spent: null,
-      blocks: [],
-      created: '2026-11-09',
-      closed: null,
-      history: [],
-    })),
+    items: items.map((key) => ({ ...task, ...open, key, title: key, created, blocks: [], history: [] })),
   };
 }
 
@@ -93,7 +91,7 @@ export function fakeServer(status: number, body: unknown): FakeServer {
 /** The server's answer about versions: 1.4.0 with the button, 1.5.0 newer; `over` changes some of it. */
 export function serverUpdates(over: Partial<ServerUpdates> = {}): ServerUpdates {
   const latest = { version: '1.5.0', notesUrl: 'https://example.test/notes/1.5.0' };
-  const running = { current: '1.4.0', build: 'abc1234', builtAt: '2026-12-01T10:00:00Z' };
+  const running = { current: '1.4.0', build: 'abc1234', builtAt: `${inventDay()}T10:00:00Z` };
   const notesUrl = 'https://example.test/notes/1.4.0';
   return {
     ...running,
@@ -157,11 +155,11 @@ export function fee(over: Partial<GanttCost> = {}): GanttCost {
     title: 'Referral fee',
     vendor: '',
     project: null,
-    payments: ['PL-1'],
-    amount: 300,
+    payments: [inventRecordId('PL')],
+    amount: inventAmount(),
     currency: 'USD',
     billing: 'once',
-    from: '2026-02-01',
+    from: inventDay(),
     to: null,
     seats: null,
     owner: null,
@@ -171,30 +169,32 @@ export function fee(over: Partial<GanttCost> = {}): GanttCost {
   };
 }
 
-/** An invented email at Acme: `dana@acme.example` by default. */
-export function makeEmail(name = 'dana'): string {
-  return `${name}@acme.example`;
+/** An invented person's email, or the workspace's email of somebody the test names. */
+export function makeEmail(name?: string): string {
+  return name === undefined ? inventPerson().email : `${name}@${PLAN.domain}`;
 }
 
-/** An entry of a payment's log: `by` (dev-1 unless named) received money at 10:00 on 3 Dec 2026. */
-export function makePaymentLogEntry(by = 'dev-1'): PaymentLogEntry {
-  return { at: '2026-12-03T10:00', by, action: 'receipt.add', summary: 'Received', comment: 'bank' };
+/** An entry of a payment's log: `by` (dev-1 unless named) received money at 10:00. */
+export function makePaymentLogEntry(by: string = PLAN.member): PaymentLogEntry {
+  return { at: `${inventDay()}T10:00`, by, action: 'receipt.add', summary: 'Received', comment: 'bank' };
 }
 
-/** A payment of 1,000 EUR for the launch of project acme, due by contract on 28 Dec 2026, 200 EUR of it received. */
+/** A payment in euros for the launch of the plan's project, part of it received before its day by contract. */
 export function makePayment(over: Partial<GanttPayment> = {}): GanttPayment {
+  const [date, dueByContract] = inventDays();
+  const part = inventAmount();
   return {
-    id: 'PL-1',
-    project: 'acme',
+    id: inventRecordId('PL'),
+    project: PLAN.project,
     title: 'Launch',
     epic: null,
     task: null,
-    amount: 1000,
+    amount: part + inventAmount(),
     currency: 'EUR',
-    dueByContract: '2026-12-28',
+    dueByContract,
     termsDays: 10,
     invoices: [],
-    received: [{ date: '2026-12-02', amount: 200, rate: 1.07, rateSource: 'nbu' }],
+    received: [{ date, amount: part, rate: 1.07, rateSource: 'nbu' }],
     ...over,
   };
 }

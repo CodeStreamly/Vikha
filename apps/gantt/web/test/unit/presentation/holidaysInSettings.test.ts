@@ -32,7 +32,7 @@ function makeHolidays(): PublicHolidays {
 function buttonsOf(holidays: Pick<ReturnType<typeof plan>, 'holidays'>): string[] {
   const { window, buttons } = makeDrawnWindow(design, 'portfolio?setup=workspace');
   const workspace = workspaceSetupProps(setupOf(makeWorkspaceView(), null), () => Promise.reject(new Error('unused')));
-  const shown = { ...plan(), ...holidays };
+  const shown = { ...plan(), today: '2026-12-03', ...holidays };
   mountPage({ ...makePageDeps(window), workspace: () => workspace })({ plan: shown, strip: '', state: 'ready' }, {});
   return buttons();
 }

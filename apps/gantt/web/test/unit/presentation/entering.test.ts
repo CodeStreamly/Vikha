@@ -57,7 +57,8 @@ void test('with nobody on the plan the person entered by name is named as who en
 });
 
 void test('one signed in by an account is named the same way, and still looks as their address', () => {
-  assert.deepEqual(named(opened({ name: 'Dana Reyes', member: null }, plan())).at(-1), ['Dana Reyes', makeEmail()]);
+  const dana = { name: 'Dana Reyes', email: makeEmail('dana'), member: null };
+  assert.deepEqual(named(opened(dana, plan())).at(-1), ['Dana Reyes', 'dana@acme.example']);
 });
 
 void test('with somebody on the plan one off the team is asked who they are, and one on it enters as themself', () => {

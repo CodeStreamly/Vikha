@@ -79,7 +79,7 @@ void test('AC4: with no client, and with one saved and not tested, it stands so'
 
 void test('AC4: in use, it says who passed the test, their company and when, and no other client beside it', async () => {
   const { state, tested, inUse } = handed(await opened(makeInUse()));
-  const dana = { name: 'Dana Reyes', email: makeEmail(), domain: 'acme.example', at: AT };
+  const dana = { name: 'Dana Reyes', email: makeEmail('dana'), domain: 'acme.example', at: AT };
   assert.deepEqual([state, tested, inUse], ['on', dana, null]);
 });
 

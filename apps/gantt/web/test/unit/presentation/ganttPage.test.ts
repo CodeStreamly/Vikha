@@ -26,8 +26,9 @@ void test('loading: the empty plan, never the sample data', () => {
 });
 
 void test('ready: the plan, its times, refresh and retry wired', () => {
-  const p = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, {});
-  assert.deepEqual([p.dataState, p.mirrorAsOf, p.paymentsAsOf], ['ready', '2026-12-03T19:40', '2026-12-03T19:41']);
+  const read = plan();
+  const p = appProps({ plan: read, strip: '', state: 'ready' }, deps, {});
+  assert.deepEqual([p.dataState, p.mirrorAsOf, p.paymentsAsOf], ['ready', read.asOf, read.paymentsAsOf]);
   assert.equal(p.onRefresh, deps.onRefresh);
   assert.equal(p.onRetry, deps.onRefresh);
 });
@@ -178,15 +179,15 @@ void test('a redraw of the same opened plan hands GanttApp the plan it has, so n
 });
 
 void test('a refreshed plan carries the members the host has then, as the opened one does', async () => {
-  const drawn = makeDrawn();
+  const [drawn, fresh] = [makeDrawn(), prepare(plan())];
   const members = [{ person: 'dev-1', role: 'finance' as const, state: 'active' as const }];
   const draw = mountPage({
     ...makePageDeps(makeHost(PAGE, drawn)),
-    onRefresh: () => Promise.resolve({ data: prepare(plan()) }),
+    onRefresh: () => Promise.resolve({ data: fresh }),
     team: () => ({ members, onMemberSave: () => Promise.reject(new Error('unused')) }),
   });
   draw('loading', {});
-  assert.deepEqual(await drawn.props[0]?.onRefresh?.(), { data: { ...prepare(plan()), members } });
+  assert.deepEqual(await drawn.props[0]?.onRefresh?.(), { data: { ...fresh, members } });
 });
 
 void test('#378: a plan opened with no tracker is drawn again as connected once a refresh brings one, its plan kept', async () => {

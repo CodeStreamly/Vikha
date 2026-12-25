@@ -167,7 +167,7 @@
       },
       {
         "from": "tests",
-        "allow": ["presentation", "infrastructure", "application", "domain", "vendor", "lint", "shared"]
+        "allow": ["presentation", "infrastructure", "application", "domain", "vendor", "lint", "shared", "shared-tests"]
       },
       {
         "from": "shared",

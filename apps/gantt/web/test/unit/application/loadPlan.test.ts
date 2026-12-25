@@ -17,19 +17,16 @@ void test('open pulls Jira and shows the new plan', async () => {
 });
 
 void test('a failed pull shows the last plan with «refreshFailed», and the failure is reported', async () => {
-  const reported = reporter();
-  const r = await open(source(new Error('Jira down'), plan()), reported);
-  assert.deepEqual([r.state, r.strip, r.plan?.asOf], ['ready', 'refreshFailed', '2026-12-03T19:40']);
+  const [reported, last] = [reporter(), plan()];
+  const r = await open(source(new Error('Jira down'), last), reported);
+  assert.deepEqual([r.state, r.strip, r.plan], ['ready', 'refreshFailed', last]);
   assert.deepEqual(reported.reports, [['Jira down', { action: 'refresh the plan' }]]);
 });
 
 void test('with no tracker connected, open shows the last plan with no strip, and nothing is reported', async () => {
-  const reported = reporter();
-  const r = await open(source(new NotConnectedError('No tracker account'), plan()), reported);
-  assert.deepEqual(
-    [r.state, r.strip, r.plan?.asOf, r.connected, reported.reports],
-    ['ready', '', '2026-12-03T19:40', false, []],
-  );
+  const [reported, last] = [reporter(), plan()];
+  const r = await open(source(new NotConnectedError('No tracker account'), last), reported);
+  assert.deepEqual([r.state, r.strip, r.plan, r.connected, reported.reports], ['ready', '', last, false, []]);
 });
 
 void test('#378: only a pull that found no tracker says none is connected, the error state too', async () => {
@@ -82,10 +79,11 @@ void test('AC7: a pull that fails with no request code gives the error state no 
 });
 
 void test('refresh hands GanttApp the new plan with its times inside it, in data.asOf and data.paymentsAsOf', async () => {
-  const r = await refresh(source(plan(), new Error('unused')));
+  const pulled = plan();
+  const r = await refresh(source(pulled, new Error('unused')));
   assert.deepEqual(
     [r.mirrorAsOf, r.data.asOf, r.data.paymentsAsOf, Object.keys(r.data.byKey)],
-    [undefined, '2026-12-03T19:40', '2026-12-03T19:41', ['DEMO-1', 'DEMO-2']],
+    [undefined, pulled.asOf, pulled.paymentsAsOf, ['DEMO-1', 'DEMO-2']],
   );
 });
 
@@ -95,23 +93,24 @@ void test('refresh rejects when the pull fails, so GanttApp keeps the older plan
 
 void test('a plan read again keeps «refreshFailed» and «no tracker» while nobody pulled, and drops them once one did', () => {
   const before = { plan: plan(), strip: 'refreshFailed', state: 'ready', connected: false } as const;
+  const notPulled = { ...plan(['DEMO-3']), asOf: before.plan.asOf };
   const pulled = { ...plan([]), asOf: '2026-12-03T20:00' };
   assert.deepEqual(
-    [openedAgain(before, plan(['DEMO-3'])), openedAgain(before, pulled)],
+    [openedAgain(before, notPulled), openedAgain(before, pulled)],
     [
-      { ...before, plan: plan(['DEMO-3']) },
+      { ...before, plan: notPulled },
       { plan: pulled, strip: '', state: 'empty' },
     ],
   );
 });
 
 void test('a page that opened with an error shows the plan once there is one, still with no tracker if it had none', () => {
-  const failed = { plan: null, strip: '', state: 'error', code: null } as const;
+  const [failed, read] = [{ plan: null, strip: '', state: 'error', code: null } as const, plan()];
   assert.deepEqual(
-    [openedAgain(failed, plan()), openedAgain({ ...failed, connected: false }, plan())],
+    [openedAgain(failed, read), openedAgain({ ...failed, connected: false }, read)],
     [
-      { plan: plan(), strip: '', state: 'ready' },
-      { plan: plan(), strip: '', state: 'ready', connected: false },
+      { plan: read, strip: '', state: 'ready' },
+      { plan: read, strip: '', state: 'ready', connected: false },
     ],
   );
 });

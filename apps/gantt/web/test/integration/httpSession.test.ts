@@ -12,8 +12,9 @@ import { fakeServer, makeEmail } from '../fixtures.ts';
 import { makeSignedInPerson } from '../signingIn.ts';
 
 void test('a person signed in is read with the ways, from GET /api/session', async () => {
-  const s = fakeServer(200, { person: makeSignedInPerson(), ways: ['google'] });
-  assert.deepEqual(await httpSession(s.fetchFn).read(), { person: makeSignedInPerson(), ways: ['google'], names: [] });
+  const person = makeSignedInPerson();
+  const s = fakeServer(200, { person, ways: ['google'] });
+  assert.deepEqual(await httpSession(s.fetchFn).read(), { person, ways: ['google'], names: [] });
   assert.deepEqual(s.calls, ['GET /api/session']);
 });
 

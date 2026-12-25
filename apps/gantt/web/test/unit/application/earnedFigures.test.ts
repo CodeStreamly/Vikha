@@ -26,7 +26,7 @@ function makeValuedPlan(deadlines: GanttProject['deadlines'] = 'dated'): GanttDa
   const projects = ['acme', 'lumen'].map((id) => ({ id, name: id, priority: 1, team: [] }));
   const worklogs = [{ person: 'dana', date: '2026-12-01', hours: 10, key: 'ACME-1' }];
   const run = projects.map((project) => (project.id === 'acme' ? { ...project, deadlines } : project));
-  return prepare({ ...plan(), items, projects: run, worklogs });
+  return prepare({ ...plan(), today: '2026-12-03', items, projects: run, worklogs });
 }
 
 void test('AC1: a milestone’s figures are the shared domain’s, under the names the design system draws them by', () => {

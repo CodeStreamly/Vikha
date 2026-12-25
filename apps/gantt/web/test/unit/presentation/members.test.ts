@@ -74,8 +74,9 @@ void test('a refreshed plan has the members the host has then, and stays as read
 
 /** The server's members, one after another as they are read, each with Dana in this role; every save is kept. */
 function fakeStore(...roles: ServerMember['role'][]): MembersStore {
+  const email = makeEmail();
   const member = (role: ServerMember['role']): ServerMember[] => [
-    { email: makeEmail(), person: 'dev-1', role, access: {}, state: 'active' },
+    { email, person: 'dev-1', role, access: {}, state: 'active' },
   ];
   return {
     list: () => Promise.resolve(member(roles.shift() ?? 'owner')),

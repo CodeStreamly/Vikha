@@ -26,7 +26,7 @@ export function makeCopySignIn(over: Partial<CopySignIn> = {}): CopySignIn {
 export function makeInUse(over: Partial<CopySignIn> = {}): CopySignIn {
   return makeCopySignIn({
     ...{ state: 'on', clientId: 'client-1', audience: 'company', setBy: 'Dana Reyes', setAt: AT },
-    tested: { name: 'Dana Reyes', email: makeEmail(), domain: 'acme.example', at: AT },
+    tested: { name: 'Dana Reyes', email: makeEmail('dana'), domain: 'acme.example', at: AT },
     inUse: { clientId: 'client-1', audience: 'company' },
     ...over,
   });

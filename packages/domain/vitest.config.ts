@@ -32,7 +32,7 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     sequence: { shuffle: true },
-    setupFiles: ['test/properties.ts'],
+    setupFiles: ['test/properties.ts', 'test/inventedSeed.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

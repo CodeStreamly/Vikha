@@ -4,7 +4,8 @@
   "type": "module",
   "description": "The types and rules the Vikha server and page share: the plan's shapes and Money. No runtime dependency.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./test/invented.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit --extendedDiagnostics",
@@ -15,6 +16,7 @@
     "mutation": "stryker run"
   },
   "devDependencies": {
+    "@faker-js/faker": "catalog:",
     "@fast-check/vitest": "catalog:",
     "@stryker-mutator/core": "catalog:",
     "@stryker-mutator/typescript-checker": "catalog:",

@@ -63,18 +63,19 @@ function fakeSave<T>(kept: T): { readonly handed: unknown[][]; readonly save: (.
 }
 
 void test('a payment GanttApp saves reaches the money store with its change, and comes back as kept', async () => {
-  const kept = makePayment({ log: [makePaymentLogEntry()] });
+  const [opened, kept] = [makePayment(), makePayment({ log: [makePaymentLogEntry()] })];
   const { handed, save } = fakeSave(kept);
   const change = { action: 'receipt.add', ...SAID } as const;
-  const saved = await saving({ money: { save, rate: unused, keep: unused } }).onPaymentSave(makePayment(), change);
-  assert.deepEqual([handed, saved], [[[makePayment(), change]], kept]);
+  const saved = await saving({ money: { save, rate: unused, keep: unused } }).onPaymentSave(opened, change);
+  assert.deepEqual([handed, saved], [[[opened, change]], kept]);
 });
 
 void test('a procurement GanttApp saves reaches the money store with its change, and comes back as kept', async () => {
-  const { handed, save } = fakeSave<GanttCost>({ ...fee(), kind: 'fee', id: 'CO-001', log: [] });
+  const added = fee();
+  const { handed, save } = fakeSave<GanttCost>({ ...added, kind: 'fee', id: 'CO-001', log: [] });
   const change = { action: 'cost.add', ...SAID } as const;
-  const saved = await saving({ money: { save: unused, rate: unused, keep: save } }).onCostSave(fee(), change);
-  assert.deepEqual([handed, saved], [[[fee(), change]], fee({ id: 'CO-001' })]);
+  const saved = await saving({ money: { save: unused, rate: unused, keep: save } }).onCostSave(added, change);
+  assert.deepEqual([handed, saved], [[[added, change]], { ...added, id: 'CO-001' }]);
 });
 
 void test('a project GanttApp saves reaches the projects’ store by its id, and comes back whole with what was kept', async () => {

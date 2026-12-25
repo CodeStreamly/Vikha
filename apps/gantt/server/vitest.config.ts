@@ -48,7 +48,7 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     sequence: { shuffle: true },
-    setupFiles: [join(ROOT, 'packages/domain/test/properties.ts')],
+    setupFiles: [join(ROOT, 'packages/domain/test/properties.ts'), join(ROOT, 'packages/domain/test/inventedSeed.ts')],
     testTimeout: 20_000,
     coverage: {
       provider: 'v8',

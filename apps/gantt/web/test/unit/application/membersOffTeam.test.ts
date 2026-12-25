@@ -104,9 +104,10 @@ void test('AC3: one whose card came after they opened the page stays who the pag
 });
 
 void test('whoever looks, on the team, off it or with no address, sees everyone in the server’s order', async () => {
-  const listed = [makeOmar(), makeDana(), makeLina()];
+  const dana = makeDana();
+  const listed = [makeOmar(), dana, makeLina()];
   const lookers = [
-    { email: makeEmail(), member: 'dev-1' },
+    { email: dana.email, member: 'dev-1' },
     { email: makeEmail('omar'), member: null },
     { email: null, member: null },
   ];

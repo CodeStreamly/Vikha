@@ -36,6 +36,7 @@ module.exports = {
           '^test/',
           'node_modules/vitest/',
           'node_modules/@fast-check/vitest/',
+          'node_modules/@faker-js/faker/',
           '^(node:)?assert/strict$',
         ],
       },
