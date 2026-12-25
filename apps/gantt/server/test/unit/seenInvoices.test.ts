@@ -50,7 +50,13 @@ test('a project’s team is without those who hold only its invoice tasks, whate
   const plan = makeInvoicedPlan({ projects: ['site', 'app'].map((id) => makeProject(id, ['dev-1'])) });
   const invoice = makeMilestone({ key: 'AC-5', project: 'app', assignee: 'dev-1', invoice: true });
   const { projects } = planSeen({ ...plan, items: [...plan.items, invoice] }, makeViewer(NO_MONEY));
-  assert.deepEqual(projects, [makeProject('site', ['dev-1']), makeProject('app', [])]);
+  assert.deepEqual(
+    projects.map(({ id, team }) => [id, team]),
+    [
+      ['site', ['dev-1']],
+      ['app', []],
+    ],
+  );
 });
 
 test('with the money area to view, the invoice tasks are on the plan as they are', () => {

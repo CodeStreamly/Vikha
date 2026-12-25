@@ -42,4 +42,6 @@ export interface GanttProject {
   formerNames?: FormerName[];
   /** Who changed what it is called in Vikha, oldest first; absent when nobody did, or the reader may not see it. */
   log?: ProjectLogEntry[];
+  /** Whether its client pays for it, told to a reader who is sent no payments; absent when the payments say it. */
+  paid?: boolean;
 }

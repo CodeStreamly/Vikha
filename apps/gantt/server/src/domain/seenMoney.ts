@@ -3,6 +3,9 @@
 /**
  * The plan for one without the money area: no payment, procurement, rate or receivable, and no invoice task.
  *
+ * @remarks
+ * Whether a project is paid is not a sum: each says it in a word, or the page would call every project unpaid.
+ *
  * @security one without the money area - an invoice task goes with its hours, its key on another task and its place in
  *   a project's team
  */
@@ -21,9 +24,15 @@ function withoutInvoiceTasks(plan: GanttPlan): GanttPlan {
   return { ...withTasks(plan, items), projects };
 }
 
+/** The plan's projects, each saying whether a payment is expected or received for it. */
+function saidPaid({ projects, payments }: GanttPlan): GanttPlan['projects'] {
+  const billed = new Set(payments?.map(({ project }) => project));
+  return projects.map((project) => ({ ...project, paid: billed.has(project.id) }));
+}
+
 /** The plan without its money, the invoice tasks included. */
 export function withoutMoney(plan: GanttPlan): GanttPlan {
-  const seen = { ...plan };
+  const seen = { ...plan, projects: saidPaid(plan) };
   delete seen.payments;
   delete seen.costs;
   delete seen.unplaced;

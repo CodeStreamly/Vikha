@@ -69,7 +69,7 @@ test('AC2: each thing the workspace holds moves the mark of those who may see it
   const all = ['owner', 'manager', 'member', 'finance', 'client'];
   assert.deepEqual(
     {
-      payment: movedFor({ built: { plan: makeEmptyPlan({ payments }), notes: [] } }),
+      firstPayment: movedFor({ built: { plan: makeEmptyPlan({ payments }), notes: [] } }),
       paymentNote: movedFor({ built: { plan: makeEmptyPlan(), notes: ['Payments: none imported yet'] } }),
       member: movedFor({ members }),
       workspace: movedFor({ workspace: makeView() }),
@@ -79,7 +79,7 @@ test('AC2: each thing the workspace holds moves the mark of those who may see it
       settings: movedFor({ settings: { settings: { motto: 'Ship it' }, version: 1 } }),
     },
     {
-      payment: ['owner', 'manager', 'finance'],
+      firstPayment: ['owner', 'manager', 'member', 'finance'],
       paymentNote: ['owner', 'manager', 'finance'],
       member: ['owner', 'manager', 'member', 'finance'],
       workspace: ['owner', 'manager'],
@@ -88,6 +88,19 @@ test('AC2: each thing the workspace holds moves the mark of those who may see it
       problems: all,
       settings: all,
     },
+  );
+});
+
+test('a payment for a project already paid moves the mark of those with the money area alone', () => {
+  const paidWith = (...ids: string[]): Partial<Shown> => ({
+    built: { plan: makeEmptyPlan({ payments: ids.map((id) => makePlanPayment({ id })) }), notes: [] },
+  });
+  const roles = ['owner', 'manager', 'member', 'finance', 'client'] as const;
+  assert.deepEqual(
+    roles.filter(
+      (role) => markOf(paidWith('P-1', 'P-2'), ROLE_TEMPLATES[role]) !== markOf(paidWith('P-1'), ROLE_TEMPLATES[role]),
+    ),
+    ['owner', 'manager', 'finance'],
   );
 });
 
