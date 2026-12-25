@@ -16,6 +16,8 @@ import { build, context } from 'esbuild';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LAST_RELEASE } from '../../../../packages/domain/src/release.ts';
+import { developmentOf } from '../../../../packages/domain/src/semver.ts';
 
 // The web package's folder: this script lives in web/builder/, a folder of its own so compose.yaml can mount it whole.
 const here = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,7 +51,10 @@ for (const [from, to] of statics) cpSync(from, to);
 // The page as built, VIKHA_PAGE: the product's version (version.txt at the root, release-please's), which an open
 // page compares with the version the server answers to offer a reload onto a newer one; and the image's commit and
 // build moment (the Dockerfile's VIKHA_BUILD and VIKHA_BUILT_AT), so «About Vikha» names the page's own build.
-const productVersion = readFileSync(join(here, '..', '..', '..', 'version.txt'), 'utf8').trim();
+// The development copy's page is no release: it says the version after the last one, as its server does.
+const productVersion = watching
+  ? developmentOf(LAST_RELEASE)
+  : readFileSync(join(here, '..', '..', '..', 'version.txt'), 'utf8').trim();
 const host = {
   entryPoints: [join(here, 'src', 'main.ts')],
   define: {

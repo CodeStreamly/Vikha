@@ -127,8 +127,6 @@ supabase start --workdir "${GANTT}"
 tables="$(row_counts "${CONTAINER}" supabase_admin)"
 if [[ -n "${tables}" ]]; then confirm "${tables}"; fi
 cd "${GANTT}"
-build="$(git rev-parse --short HEAD)"
-export VIKHA_BUILD="${build}"
 compose stop gantt backup
 if [[ -n "${tables}" ]]; then
   keep_dump

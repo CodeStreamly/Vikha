@@ -31,7 +31,8 @@
  * - `VIKHA_PORT`: the port a person opens the copy at on its own machine, `PORT` by default. From it and
  *   `ALLOWED_HOSTS` comes the one address registered at Google with the copy's own client (`domain/copyAddress.ts`).
  * - `VIKHA_BUILD`: the short commit the image was built from, answered at /health with the version (version.txt);
- *   `VIKHA_BUILT_AT`: when the image was built, shown in Settings.
+ *   `VIKHA_BUILT_AT`: when the image was built, shown in Settings. `VIKHA_CHECKOUT_LOG`: git's log of the checkout the
+ *   development copy runs, which then says the version after the last release, that commit and when it was loaded.
  * - `VIKHA_TELEMETRY_ENDPOINT` or the standard `OTEL_EXPORTER_OTLP_*` variables: error reports also go there.
  * - `DATABASE_URL`: the Gantt's PostgreSQL; required. Migrations run at start. `DATABASE_PASSWORD_FILE`: its
  *   password, read from this file (a Docker secret) and kept out of the URL.
@@ -56,6 +57,7 @@ import { following } from './application/following.ts';
 import { NIGHT_TICK_MS, NightUpdates, type Night } from './application/nightUpdates.ts';
 import { UpdateService } from './application/updates.ts';
 import type { CopyWorkspace } from './application/workspace.ts';
+import type { Build } from './domain/channels.ts';
 import { DbAgentWorkspaces } from './infrastructure/database/agentWorkspaces.ts';
 import { DbChanges, listenerAt } from './infrastructure/database/changes.ts';
 import { connect, migrate } from './infrastructure/database/connection.ts';
@@ -65,7 +67,7 @@ import { DbChannel, DbNightLog, DbRates } from './infrastructure/database/stores
 import { hostsOf, ownSignIn, signInSetupFor } from './copySignIn.ts';
 import { copyOver, namedOver, servicesOf, settingsOf, type CopyWide } from './served.ts';
 import { ServedCopy } from './servedCopy.ts';
-import { foundUp, JsonPaymentsFile, productVersion } from './infrastructure/files.ts';
+import { foundUp, JsonPaymentsFile } from './infrastructure/files.ts';
 import { NbuApi } from './infrastructure/nbu.ts';
 import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
 import { repeat } from './infrastructure/repeat.ts';
@@ -79,7 +81,7 @@ import type { Services } from './interface/services.ts';
 import { startFollowing } from './application/background.ts';
 import { CalendarConnecting } from './application/calendarConnecting.ts';
 import { PgBossJobs, startQueues } from './infrastructure/database/jobs.ts';
-import { builtAtOf, channelBy, nightSwitchBy } from './updateEnvironment.ts';
+import { channelBy, nightSwitchBy, runningBuild } from './updateEnvironment.ts';
 import { servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
 
 /** version.txt in the nearest folder up that holds one: the repository's root here, /app in the image. */
@@ -125,12 +127,11 @@ type Around = Pick<Night, 'clock' | 'settings' | 'log'> &
   Pick<Services, 'reporter'> & { readonly zoned: { zone(): string }; readonly channels: ChannelStore };
 
 /** Versions and updates: the releases (cached), and the updater when the copy has one, also run at night. */
-function updatesFor(env: Env, copy: Pick<Services, 'version' | 'build'>, night: Around): UpdateService {
+function updatesFor(env: Env, copy: Build, night: Around): UpdateService {
   const url = value(env, 'VIKHA_UPDATER_URL');
   const updater = url === '' ? null : new HttpUpdater({ url, secret: secretIn(env, 'VIKHA_UPDATER_SECRET_FILE') });
   const running = {
     ...copy,
-    builtAt: builtAtOf(env),
     notesBase: RELEASE_NOTES,
     commitBase: COMMITS,
     guideUrl: UPDATE_GUIDE,
@@ -160,14 +161,15 @@ function copyWide(
   around: Pick<Services, 'reporter' | 'workspace' | 'signInSetup'>,
 ): CopyWide {
   const { reporter, workspace, signInSetup } = around;
-  const copy = { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD') };
+  const copy = runningBuild(env, { versionFile: VERSION_FILE, started: new Date() });
   const settings = settingsOf(db, workspace);
   const clock = heldClock(workspace);
   const [log, channels] = [new DbNightLog(db), new DbChannel(db)];
   const night = { clock, zoned: following(workspace), settings, log, channels, reporter };
   const rates = new RateService(new NbuApi(), new DbRates(db), clock);
   const updates = updatesFor(env, copy, night);
-  return { ...copy, reporter, rates, updates, names: sealerOf(env), moment: new SystemMoment(), signInSetup };
+  const { version, build } = copy;
+  return { version, build, reporter, rates, updates, names: sealerOf(env), moment: new SystemMoment(), signInSetup };
 }
 
 /**

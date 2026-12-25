@@ -55,6 +55,20 @@ export function productVersion(path: string): string {
   return version;
 }
 
+/** The last line of git's log of a checkout (`.git/logs/HEAD`): the commit it was at, and the one it is at. */
+const LAST_MOVE = /(?:^|\n)[0-9a-f]{40} ([0-9a-f]{8})[0-9a-f]{32} [^\n]*\n$/u;
+
+/**
+ * The short commit a checkout is at, from git's own log of it.
+ *
+ * @throws RangeError when the log ends in no commit.
+ */
+export function checkedOut(log: string): string {
+  const commit = LAST_MOVE.exec(readFileSync(log, 'utf8'))?.[1];
+  if (commit === undefined) throw new RangeError(`${log} ends in no commit of the checkout`);
+  return commit;
+}
+
 /**
  * The path of the file in the nearest folder, from this one up, that holds it.
  *

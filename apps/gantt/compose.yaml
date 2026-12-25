@@ -7,8 +7,8 @@
 # is never reachable from the network. OrbStack's automatic `<service>.vikha-dev.orb.local` names are not addresses
 # of the app: `web.vikha-dev.orb.local` is the page builder and serves nothing, and the app refuses any host but
 # vikha-dev.local, a name one label under it, 127.0.0.1 and localhost.
-#   cd apps/gantt && VIKHA_BUILD=$(git rev-parse --short HEAD) docker compose up -d --build
-#       once; again only when pnpm-lock.yaml changes (VIKHA_BUILD: the commit /health answers as `build`)
+#   docker compose -f apps/gantt/compose.yaml up -d --build
+#       once; again only when pnpm-lock.yaml changes
 # Nothing has to stay open: the app reads its code from this checkout (mounted read-only) and picks up changes by
 # itself. `gantt` runs `node --watch`, which restarts the server when a file it imports changes (the server's
 # TypeScript and the shared domain); a new migration is applied at the next restart. `web` runs esbuild in watch
@@ -124,18 +124,12 @@ services:
       - ./web/vendor:/repo/apps/gantt/web/vendor:ro
       - ./design-system:/repo/apps/gantt/design-system:ro
       - ../../packages/domain/src:/repo/packages/domain/src:ro
-      # The one file mounted alone: a new version.txt comes only with a release, and the server answers the version
-      # built into its image, so the page reads it again only when `docker compose up -d --build` re-creates both.
-      - ../../version.txt:/repo/version.txt:ro
       - gantt-dist:/repo/apps/gantt/web/dist
 
   gantt:
     build:
       context: ../..
       dockerfile: apps/gantt/Dockerfile
-      args:
-        VIKHA_BUILD: ${VIKHA_BUILD:-}
-        VIKHA_VERSION: ${VIKHA_VERSION:-}
     image: vikha:local
     # Live code: the checkout's server, migrations and shared domain are mounted over the image's copies, and
     # `node --watch` restarts the server when a file it imports changes. Docker stops it with SIGTERM: the server
@@ -163,6 +157,9 @@ services:
       VIKHA_SIGN_IN_SERVER_URL: http://host.docker.internal:63221/auth/v1
       VIKHA_SIGN_IN_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
       VIKHA_SIGN_IN_WAYS: google
+      # What this copy says it is: the version after the last release, this checkout's commit and when its code was
+      # loaded (server/src/updateEnvironment.ts), not the version of the image under it, which may be of any age.
+      VIKHA_CHECKOUT_LOG: /checkout/logs/HEAD
     secrets: [db_password]
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
@@ -177,6 +174,7 @@ services:
       - ./supabase/migrations:/app/apps/gantt/supabase/migrations:ro
       - ../../packages/domain/src:/app/packages/domain/src:ro
       - gantt-dist:/app/apps/gantt/web/dist:ro
+      - ../../.git/logs:/checkout/logs:ro
     ports:
       - "127.0.0.1:63200:8080"
     labels:

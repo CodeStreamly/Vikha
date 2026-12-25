@@ -10,7 +10,10 @@
       "component": "vikha",
       "package-name": "vikha",
       "exclude-paths": ["plugins/vikha-time"],
-      "extra-files": ["README.md"]
+      "extra-files": [
+        "README.md",
+        { "type": "json", "path": "packages/domain/src/release.json", "jsonpath": "$.version" }
+      ]
     },
     "plugins/vikha-time": {
       "release-type": "simple",

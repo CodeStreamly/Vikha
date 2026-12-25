@@ -40,6 +40,18 @@ export function isRelease(text: string): boolean {
   return RELEASE.test(text);
 }
 
+/**
+ * The version of the code after a release, before the next one: a pre-release of its next patch, `0.13.3-dev` after
+ * `0.13.2`.
+ *
+ * @throws RangeError when the text is not a release's version.
+ */
+export function developmentOf(release: string): string {
+  if (!isRelease(release)) throw new RangeError(`not a release's version: '${release}'`);
+  const patchAt = release.lastIndexOf('.') + 1;
+  return `${release.slice(0, patchAt)}${String(Number(release.slice(patchAt)) + 1)}-dev`;
+}
+
 /** Negative, zero or positive as the first number is lower, equal or higher. */
 function sign(a: number, b: number): number {
   return Math.sign(a - b);

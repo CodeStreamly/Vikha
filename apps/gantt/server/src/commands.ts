@@ -12,7 +12,6 @@
  */
 import type { ErrorReporter, PaymentsFile } from './application/ports.ts';
 import { authorize, localServerFlow, STANDARD_OUTPUT, type Flow } from './infrastructure/calendar/consent.ts';
-import { productVersion } from './infrastructure/files.ts';
 import { fetchSend } from './infrastructure/http.ts';
 import { closeWithin, servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
 import { reporterFrom } from './infrastructure/telemetry/reporters.ts';
@@ -30,7 +29,7 @@ import { EnvFileVersion, ScriptUpgrade, type Script } from './infrastructure/upg
 import { serveUpdater } from './interface/updater.ts';
 import { value, type Env } from './environment.ts';
 import { tokenFile } from './parts.ts';
-import { builtAtOf } from './updateEnvironment.ts';
+import { imageBuild } from './updateEnvironment.ts';
 import { secretIn, start, VERSION_FILE, wire } from './wiring.ts';
 
 /** The upgrade script the updater runs over the copy's folder, and the port it listens on; each may be set. */
@@ -51,7 +50,7 @@ export function updaterSetup(env: Env, folder: string): { readonly script: Scrip
 
 /** The build the updater itself is, as its image says it: the app's of the same tag was made from the same tree. */
 export function updaterBuild(env: Env): Build {
-  return { version: productVersion(VERSION_FILE), build: value(env, 'VIKHA_BUILD'), builtAt: builtAtOf(env) };
+  return imageBuild(env, VERSION_FILE);
 }
 
 /**

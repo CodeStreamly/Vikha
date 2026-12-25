@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { compareVersions, isNewer, isRelease, isVersion, newestRelease } from '../src/semver.ts';
+import { compareVersions, developmentOf, isNewer, isRelease, isVersion, newestRelease } from '../src/semver.ts';
 
 /** The precedence list of the SemVer specification, on a 0.x core, oldest first. */
 const ORDERED = [
@@ -83,4 +83,16 @@ test('the newest release of a tag list is found by number, skipping every tag th
   assert.equal(newestRelease(['0.9.0', 'latest', '0.10.0', '0.11.0-updater', '0.2.0', '1.0.0-rc.1']), '0.10.0');
   assert.equal(newestRelease(['latest', '0.5.0-updater']), null);
   assert.equal(newestRelease([]), null);
+});
+
+test('the code after a release is a pre-release of the next patch: newer than that release, older than the one it becomes', () => {
+  assert.deepEqual(['0.13.2', '0.9.9', '1.0.0'].map(developmentOf), ['0.13.3-dev', '0.9.10-dev', '1.0.1-dev']);
+  assert.deepEqual(
+    [isNewer(developmentOf('0.13.2'), '0.13.2'), isNewer('0.13.3', developmentOf('0.13.2'))],
+    [true, true],
+  );
+});
+
+test.each(['0.13.3-dev', '0.13', 'latest', ''])('the code after what is no release has no version: %j', (text) => {
+  assert.throws(() => developmentOf(text), new RangeError(`not a release's version: '${text}'`));
 });

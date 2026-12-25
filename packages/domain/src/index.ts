@@ -42,7 +42,8 @@ export { Serial } from './serial.ts';
 export { isTaken, TIME_OFF_ACTIONS, TIME_OFF_KINDS, TIME_OFF_LINE_KINDS, TIME_OFF_STATES } from './timeOff.ts';
 export type * from './timeOff.ts';
 export { CONSENT_PAGE, isPageKept, isViewNamed } from './signInPages.ts';
-export { compareVersions, isNewer, isRelease, isVersion, newestRelease } from './semver.ts';
+export { LAST_RELEASE } from './release.ts';
+export { compareVersions, developmentOf, isNewer, isRelease, isVersion, newestRelease } from './semver.ts';
 export type * from './updates.ts';
 export {
   ACCESS_AREAS,
