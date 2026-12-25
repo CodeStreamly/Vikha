@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.15.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.14.0...vikha-v0.15.0) (2026-12-25)
+
+
+### Features
+
+* **#386:** the first visit to a new copy names the company and its address, no demo by itself ([2583c3a](https://github.com/CodeStreamly/Vikha/commit/2583c3a6bf64902fb82510d064e83d960fc2d116)), closes [#386](https://github.com/CodeStreamly/Vikha/issues/386)
+* **#410:** a workspace reads two and more projects of one Jira ([3082eb8](https://github.com/CodeStreamly/Vikha/commit/3082eb89b67bd6b033959a986e8c9605995ce6ba)), closes [#410](https://github.com/CodeStreamly/Vikha/issues/410)
+* **#709:** the copy's own address leads to the workspace's address, or shows the list ([66b72a7](https://github.com/CodeStreamly/Vikha/commit/66b72a7a036ae63545146348c0e1b86a5d71f18d)), closes [#709](https://github.com/CodeStreamly/Vikha/issues/709)
+* **#710:** one line installs Vikha, asks nothing and opens it in the browser ([2a8a1ce](https://github.com/CodeStreamly/Vikha/commit/2a8a1cef6e487cace4d04928d1b9402d2145ec6c)), closes [#710](https://github.com/CodeStreamly/Vikha/issues/710)
+
+
+### Bug Fixes
+
+* **checks:** a test makes a signing key only when it signs somebody in ([c1611af](https://github.com/CodeStreamly/Vikha/commit/c1611af303abdedb0bf5dfc9398d2111e6c7ff9a))
+
 ## [0.14.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.13.2...vikha-v0.14.0) (2026-12-25)
 
 
