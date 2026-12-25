@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Trying the working copy in a team's copy: refused for a folder that holds none, the image built from the working
-tree, the copy's `.env` set to run it with nothing else changed, and the copy started again; nothing touched on a failure.
+"""Trying the working copy in a team's copy: the copy found by what Docker runs and refused where a sandboxed command
+may write, the image built from the working tree, the copy's `.env` set to run it with nothing else changed, and the
+copy started again; nothing touched on a failure.
 
 The shell is a fake that records what it was asked and answers as told: no Docker runs here, and git only
 where a test asks what a copy's changes are.
@@ -23,22 +24,28 @@ COMPOSE = "name: vikha\nservices: {}\n"
 
 @dataclass
 class FakeShell:
-    """Answers `git` as told, and every program run with the exit given for its first word after `docker`."""
+    """Answers `git` as told; a program run fails when it holds the word told; a stopped backup writes its dump."""
 
     status: str = ""
     failing: str = ""
+    dump: str | None = "a dump"
+    started_from: str = ""
     ran: list[tuple[list[str], Path]] = field(default_factory=list)
+    asked: list[list[str]] = field(default_factory=list)
 
     def read(self, call: list[str], folder: Path) -> str:
-        """`abc1234` for the commit, a fixed moment for the clock, the status as told."""
+        """`abc1234` for the commit, a fixed moment for the clock, the status and the copies' folders as told."""
         del folder
-        answers = {"rev-parse": "abc1234\n", "-u": "2026-12-07T09:30:00Z\n"}
+        self.asked.append(call)
+        answers = {"rev-parse": "abc1234\n", "-u": "2026-12-07T09:30:00Z\n", "ps": self.started_from}
         return answers.get(call[1], self.status)
 
     def run(self, call: list[str], folder: Path) -> int:
         """Records the run; 1 for the program told to fail."""
         self.ran.append((call, folder))
-        return 1 if call[1] == self.failing else 0
+        if "stop" in call and self.dump is not None:
+            (folder / "backups/gantt-2026-12-07-113000-stop.dump").write_text(self.dump, "utf-8")
+        return 1 if self.failing in call else 0
 
 
 def a_copy(folder: Path, env: str = ENV, compose: str = COMPOSE) -> Path:
@@ -47,6 +54,8 @@ def a_copy(folder: Path, env: str = ENV, compose: str = COMPOSE) -> Path:
     folder.mkdir()
     (folder / "compose.yaml").write_text(compose, "utf-8")
     (folder / ".env").write_text(env, "utf-8")
+    (folder / "backups").mkdir()
+    (folder / "backups/gantt-2026-12-06-090000-stop.dump").write_text("an earlier dump", "utf-8")
     return folder
 
 
@@ -60,11 +69,13 @@ def test_the_copy_runs_the_working_copy_built_here_its_night_update_as_the_team_
     assert shell.ran == [
         ([*base, *stamp, "-t", "ghcr.io/codestreamly/vikha:local", "."], tmp_path),
         ([*base, *stamp, "--target", "updater", "-t", "ghcr.io/codestreamly/vikha:local-updater", "."], tmp_path),
+        (["docker", "compose", "stop", "backup"], copy),
         (["docker", "compose", "up", "-d", "--wait"], copy),
     ]
     kept = "VIKHA_VERSION=local\nVIKHA_DOMAIN=acme.local\n# VIKHA_AUTO_UPDATE=off\n"
     assert (copy / ".env").read_text("utf-8") == kept
-    assert capsys.readouterr().out == f"try_in_copy: {copy} runs the working copy (local)\n"
+    dump = copy / "backups/gantt-2026-12-07-113000-stop.dump"
+    assert capsys.readouterr().out == f"try_in_copy: {copy} runs the working copy (local); its data before: {dump}\n"
 
 
 def test_a_clean_tree_is_still_marked_as_built_here_and_a_missing_version_is_added(tmp_path: Path) -> None:
@@ -104,23 +115,134 @@ def test_a_build_that_fails_leaves_the_copy_as_it_was(tmp_path: Path, capsys: py
     assert capsys.readouterr().err == "try_in_copy: the image did not build; the copy was not touched\n"
 
 
+@pytest.mark.parametrize(
+    "told",
+    [
+        pytest.param(("", None), id="none written"),
+        pytest.param(("", ""), id="an empty one"),
+        pytest.param(("stop", "a dump"), id="the backup did not stop"),
+    ],
+)
+def test_a_copy_whose_data_was_not_dumped_first_stays_as_it_was_its_backup_running_again(
+    tmp_path: Path, told: tuple[str, str | None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    failing, dump = told
+    copy, shell = a_copy(tmp_path / "copy"), FakeShell(failing=failing, dump=dump)
+    assert try_in_copy.try_in(copy, shell, tmp_path) == 1
+    assert [call[2:] for call, _ in shell.ran[2:]] == [["stop", "backup"], ["start", "backup"]]
+    assert (copy / ".env").read_text("utf-8") == ENV
+    assert capsys.readouterr().err == "try_in_copy: the copy's data was not dumped; the copy was not touched\n"
+
+
 def test_a_copy_that_does_not_start_says_where_to_look(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     copy = a_copy(tmp_path / "copy")
-    assert try_in_copy.try_in(copy, FakeShell(failing="compose"), tmp_path) == 1
+    assert try_in_copy.try_in(copy, FakeShell(failing="up"), tmp_path) == 1
     assert capsys.readouterr().err == f"try_in_copy: the copy did not start; see `docker compose logs` in {copy}\n"
 
 
-def test_main_takes_one_folder_and_nothing_else(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    taken: list[Path] = []
+@dataclass(frozen=True)
+class Mac:
+    """A machine with this repository, a home and a place for copies, its temporary folder apart from them."""
 
-    def tried(folder: Path, shell: try_in_copy.Shell, root: Path = tmp_path) -> int:
-        del shell, root
-        taken.append(folder)
+    root: Path
+    home: Path
+    places: Path
+
+    def settings(self, folder: Path, text: str) -> None:
+        """Claude Code's settings of this home or this repository say this."""
+        (folder / ".claude").mkdir(exist_ok=True)
+        (folder / ".claude" / "settings.json").write_text(text, "utf-8")
+
+
+@pytest.fixture(name="mac")
+def fixture_mac(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Mac:
+    """The machine, whose settings open no folder yet."""
+    made = Mac(tmp_path / "repo", tmp_path / "home", tmp_path / "places")
+    for folder in (made.root, made.home, made.places, tmp_path / "temporary"):
+        folder.mkdir()
+    (made.root / "version.txt").write_text("0.12.3\n", "utf-8")
+    monkeypatch.setenv("HOME", str(made.home))
+    monkeypatch.setattr(try_in_copy, "TEMPORARY", (str(tmp_path / "temporary"),))
+    return made
+
+
+def test_the_copy_docker_runs_is_found_wherever_it_was_installed(mac: Mac) -> None:
+    copy = a_copy(mac.places / "copy")
+    shell = FakeShell(started_from=f"{copy}\n{copy}\n\n{copy}\n")
+    assert try_in_copy.try_out(shell, mac.root) == 0
+    assert [(call[1], folder) for call, folder in shell.ran] == [
+        ("build", mac.root),
+        ("build", mac.root),
+        ("compose", copy),
+        ("compose", copy),
+    ]
+    label = "com.docker.compose.project"
+    shown = f'{{{{.Label "{label}.working_dir"}}}}'
+    assert shell.asked[0] == ["docker", "ps", "--all", "--filter", f"label={label}=vikha", "--format", shown]
+
+
+NONE = "Docker lists no copy of Vikha: install one (deploy/INSTALL.md), or start Docker"
+SEVERAL = "Docker lists copies of Vikha from several folders: /a, /b"
+
+
+@pytest.mark.parametrize("told", [pytest.param(("", NONE), id="none"), pytest.param(("/b\n/a\n", SEVERAL), id="two")])
+def test_nothing_is_built_while_docker_names_no_one_copy(
+    mac: Mac, told: tuple[str, str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    started_from, reason = told
+    shell = FakeShell(started_from=started_from)
+    assert try_in_copy.try_out(shell, mac.root) == 1
+    assert shell.ran == []
+    assert capsys.readouterr().err == f"try_in_copy: {reason}\n"
+
+
+@pytest.mark.parametrize("place", ["repo", "temporary", "home/open", "home/added", "repo/../beside", "home/own"])
+def test_a_copy_in_a_folder_a_sandboxed_command_may_write_is_refused(
+    mac: Mac, place: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    mac.settings(mac.home, '{"permissions": {"additionalDirectories": ["~/added"]}}')
+    mac.settings(mac.root, '{"sandbox": {"filesystem": {"allowWrite": ["~/open", "../beside"]}}}')
+    own = '{"sandbox": {"filesystem": {"allowWrite": ["~/own"]}}}'
+    (mac.root / ".claude" / "settings.local.json").write_text(own, "utf-8")
+    folder = (mac.root.parent / place).resolve()
+    folder.mkdir(exist_ok=True)
+    copy, shell = a_copy(folder / "copy"), FakeShell()
+    shell.started_from = f"{copy}\n"
+    assert try_in_copy.try_out(shell, mac.root) == 1
+    assert (shell.ran, (copy / ".env").read_text("utf-8")) == ([], ENV)
+    refused = f"try_in_copy: a sandboxed command may write {copy}: a copy there is not started\n"
+    assert capsys.readouterr().err == refused
+
+
+def test_a_copy_reached_by_a_link_is_judged_by_where_it_is(mac: Mac) -> None:
+    copy, shell = a_copy(mac.root / "copy"), FakeShell()
+    (mac.places / "link").symlink_to(copy)
+    shell.started_from = f"{mac.places / 'link'}\n"
+    assert (try_in_copy.try_out(shell, mac.root), shell.ran) == (1, [])
+
+
+def test_a_copy_beside_an_open_folder_whose_name_it_begins_with_is_not_in_it(mac: Mac) -> None:
+    mac.settings(mac.root, '{"sandbox": {"filesystem": {"allowWrite": ["../places/cop"]}}}')
+    copy = a_copy(mac.places / "copy")
+    assert try_in_copy.try_out(FakeShell(started_from=f"{copy}\n"), mac.root) == 0
+
+
+def test_settings_that_cannot_be_read_open_every_folder(mac: Mac) -> None:
+    mac.settings(mac.root, "{")
+    shell = FakeShell(started_from=f"{a_copy(mac.places / 'copy')}\n")
+    assert (try_in_copy.try_out(shell, mac.root), shell.ran) == (1, [])
+
+
+def test_main_takes_no_folder(monkeypatch: pytest.MonkeyPatch) -> None:
+    tried: list[try_in_copy.Shell] = []
+
+    def try_out(shell: try_in_copy.Shell) -> int:
+        tried.append(shell)
         return 0
 
-    monkeypatch.setattr(try_in_copy, "try_in", tried)
-    assert [try_in_copy.main(argv) for argv in ([str(tmp_path)], [], ["a", "b"])] == [0, 2, 2]
-    assert taken == [tmp_path.resolve()]
+    monkeypatch.setattr(try_in_copy, "try_out", try_out)
+    assert [try_in_copy.main(argv) for argv in ([], ["/a/folder"])] == [0, 2]
+    assert tried == [try_in_copy.Terminal()]
 
 
 def test_the_terminal_reads_a_program_s_output_and_runs_one_for_its_exit(tmp_path: Path) -> None:

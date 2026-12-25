@@ -15,6 +15,6 @@ description: Start Vikha locally (local Supabase, then docker compose) and open 
   data the script deletes it (a dump is kept) once `replace` is typed. The owner uses that data, so type it only on
   his yes; to start the app as it is, use the two commands above. Never copy anything from a team's folders into git.
 - A fix the owner checks in a team's copy on this Mac goes there before its gate and its commit:
-  `.venv/bin/python scripts/checks/try_in_copy.py <the copy's folder>` builds the working tree's image and runs the
-  copy on it in minutes, its other settings as they were; the gate and the commit follow while he looks. It leaves the sandbox
-  only for the copy folder named word for word in the untracked `.claude/settings.local.json`, never with a pattern.
+  `.venv/bin/python scripts/checks/try_in_copy.py` builds the working tree's image, dumps the copy's data and runs the
+  copy on the image in minutes, its other settings as they were; the gate and the commit follow while he looks. It takes
+  no folder: the copy is the one Docker runs, refused when a sandboxed command may write its folder.
