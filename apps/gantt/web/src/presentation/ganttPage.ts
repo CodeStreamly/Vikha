@@ -9,12 +9,13 @@
  * zoom). Settings come from the server (application/settings.ts) and every change goes back to it; whatever else is
  * saved goes through presentation/savingProps.ts. The author is the person signed in, or entered by name on the copy's
  * own machine, found in the team by the server; for a person the team does not list, GanttApp asks once and keeps the
- * answer in this browser. «Help and feedback» comes from
+ * answer in this browser, while there is anybody to choose (presentation/entering.ts). «Help and feedback» comes from
  * presentation/helpProps.ts, rules from application/rules.ts.
  */
 import { SUPPORT } from '../domain/support.ts';
 import type { GanttAppProps, GanttSettingsShape } from '../../../design-system/index.d.ts';
 import { refreshing, withMembers, type TeamState } from './members.ts';
+import { watchingEntering } from './entering.ts';
 import { keepingPlan } from './keptPlan.ts';
 import { whoProps, type SignedInHere } from './signedIn.ts';
 import type { OwnNotes } from '../application/notes.ts';
@@ -75,6 +76,8 @@ export type PropDeps = Omit<
  *
  * @knownIssue design - GanttApp names the task source «Jira» beside Refresh whatever the workspace's source is (the
  * demo's invented tracker too), and has no prop for the name (#307)
+ * @knownIssue design - GanttApp's lists of people to choose, «Add time off» among them, still offer one the plan sends
+ * with `nameOnly`, and the save for them is refused (#711)
  */
 export function appProps(
   opened: Opened | 'loading',
@@ -115,19 +118,24 @@ export function mountPage(
   const kept = keepingPlan();
   const tracker = watchingTracker();
   const freshness = watchingFreshness(deps.clock);
-  const onRefresh = tracker.refreshing(refreshing({ ...deps, onRefresh: freshness.refreshing(deps.onRefresh) }));
+  const entering = watchingEntering();
+  const onRefresh = tracker.refreshing(
+    refreshing({ ...deps, onRefresh: entering.refreshing(freshness.refreshing(deps.onRefresh)) }),
+  );
   const wired: PropDeps = { ...deps, onRefresh, share: (s) => Vikha.GanttSettings.shared(s) };
   return function draw(opened, settings) {
+    const redraw = (): void => {
+      draw(opened, settings);
+    };
     const props: GanttAppProps = {
       ...appProps(opened, wired, settings),
       ...freshness.props(opened),
       ...deps.versionProps(),
       ...deps.connections(),
       ...deps.notes(),
-      ...tracker.props(opened, deps.workspace(), () => {
-        draw(opened, settings);
-      }),
+      ...tracker.props(opened, deps.workspace(), redraw),
       ...whoProps(deps.signedIn),
+      ...entering.props({ opened, signedIn: deps.signedIn, redraw }),
       support: SUPPORT,
     };
     root.render(React.createElement(Vikha.GanttApp, kept(opened, withMembers(props, deps.team()))));
