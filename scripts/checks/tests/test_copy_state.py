@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import copy_state
 import pytest
 from copy_state import Answer, Browser, CopyError
 from parsing import Json, parse_json
+from repo import ROOT
 
 
 def workspace(name: str, people: list[str]) -> dict[str, Json]:
@@ -30,6 +32,7 @@ class FakeCopy:
 
     kept: dict[str, dict[str, Json]] = field(default_factory=dict)
     owners: dict[str, str] = field(default_factory=dict)
+    asked: dict[str, Json] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Acme's workspace, as the first start drafts it from the team file."""
@@ -61,6 +64,7 @@ class FakeCopy:
                 settings = copy_state.part(sent, "workspace")
                 tracker = {**copy_state.part(settings, "tracker"), "tokenSet": settings["token"] is not None}
                 held["settings"] = {"name": settings["name"], "tracker": tracker, "team": []}
+                held["name"] = settings["name"]
             case "PUT /api/session":
                 return Answer(200, "{}", (f"open={sent['workspace']}",))
             case _:
@@ -72,6 +76,7 @@ class FakeCopy:
         cookies = dict(pair.split("=", 1) for pair in cookie.split("; ") if pair)
         read = parse_json(body or "{}")
         sent = read if isinstance(read, dict) else {}
+        self.asked[call] = sent
         if call == "POST /api/who":
             return self.enter(str(sent["name"]))
         if "who" not in cookies:
@@ -130,6 +135,30 @@ def test_ac2_a_token_that_did_not_come_back_is_named(filled: FakeCopy) -> None:
     filled.kept["w1"] = workspace("Lumen Works", [])
     with pytest.raises(CopyError, match=r"does not hold the workspace Lumen Works with its tracker's token$"):
         copy_state.read(filled)
+
+
+def test_the_bodies_sent_are_those_the_server_is_tested_with_and_the_script_s_own_words(filled: FakeCopy) -> None:
+    bodies = parse_json((ROOT / "scripts/checks/copy_state_bodies.json").read_text())
+    assert isinstance(bodies, dict)
+    procurement, settings = copy_state.part(bodies, "procurement"), copy_state.part(bodies, "settings")
+    cost = {**copy_state.part(procurement, "cost"), "title": "Design tool"}
+    change = {**copy_state.part(procurement, "change"), "by": "id-Nadia"}
+    workspace_sent = {**copy_state.part(settings, "workspace"), "name": "Lumen Works", "token": "invented-token"}
+    calls = ("POST /api/who", "POST /api/costs", "PUT /api/workspace")
+    assert [filled.asked[call] for call in calls] == [
+        {**copy_state.part(bodies, "entry"), "name": "Omar"},
+        {"cost": cost, "change": change},
+        {**settings, "workspace": workspace_sent},
+    ]
+
+
+@pytest.mark.parametrize("text", ["[]", "{}", "not JSON"])
+def test_a_body_the_file_does_not_hold_is_named(text: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    bodies = tmp_path / "bodies.json"
+    bodies.write_text(text)
+    monkeypatch.setattr(copy_state, "BODIES", bodies)
+    with pytest.raises(CopyError, match=r"bodies\.json holds no body «settings»$"):
+        copy_state.tracker_settings("invented-token")
 
 
 def test_a_first_workspace_without_the_team_file_s_people_is_not_filled() -> None:

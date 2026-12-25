@@ -80,7 +80,7 @@ only what takes a minute or two (`.claude/rules/workflow/github-runs-only-short-
 
 One check runs only on GitHub, since it needs Docker, and by itself, since it takes two minutes:
 `.github/workflows/copy-back.yml` brings a copy back from an old copy's folder with real containers and a real dump
-(`scripts/checks/copy_back.sh`), when the bundle, the image, the migrations or the workspaces' store change.
+(`scripts/checks/copy_back.sh`); the workflow's header says when it runs.
 
 The repository is public, so GitHub's own security scanning runs on it at no cost. It is set in the repository's
 Settings → Advanced Security, not in a file, so nothing here can switch it off. An alert there is read like a red

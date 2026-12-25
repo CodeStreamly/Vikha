@@ -18,6 +18,7 @@ import json
 import sys
 from dataclasses import dataclass, field
 from http.client import HTTPConnection
+from pathlib import Path
 from typing import Protocol
 from urllib.parse import urlsplit
 
@@ -26,7 +27,7 @@ from parsing import Json, Unparsed, parse_json
 OWNER, COLLEAGUE = "Nadia", "Omar"
 SECOND_WORKSPACE = "Lumen Works"
 PAYMENT, PROCUREMENT = "PAY-1", "Design tool"
-TRACKER = "https://tracker.invalid"
+BODIES = Path(__file__).with_name("copy_state_bodies.json")
 MONEY = ("payments", "unplaced", "finance", "paymentsAsOf", "costs")
 SECONDS = 60
 
@@ -92,7 +93,7 @@ class Browser:
 
     def enter(self, name: str) -> None:
         """Enter the copy by this name."""
-        self.ask("POST /api/who", {"name": name})
+        self.ask("POST /api/who", {**kept_body("entry"), "name": name})
 
 
 def objects(value: Json) -> list[dict[str, Json]]:
@@ -106,50 +107,28 @@ def part(document: dict[str, Json], key: str) -> dict[str, Json]:
     return value if isinstance(value, dict) else {}
 
 
+def kept_body(name: str) -> dict[str, Json]:
+    """The body kept under this name in BODIES, which the server's own test reads too
+    (`apps/gantt/server/test/interface/copyStateBodies.test.ts`): what the server takes and what is sent are one."""
+    bodies = parse_json(BODIES.read_text())
+    body = part(bodies, name) if isinstance(bodies, dict) else {}
+    if not body:
+        message = f"{BODIES} holds no body «{name}»"
+        raise CopyError(message)
+    return body
+
+
 def procurement(person: Json) -> Json:
     """An invented monthly tool, recorded by this person of the plan, as the page's window sends it."""
-    cost: Json = {
-        "id": None,
-        "kind": "tool",
-        "title": PROCUREMENT,
-        "vendor": "Canvasly",
-        "project": None,
-        "amount": 15,
-        "currency": "USD",
-        "billing": "month",
-        "from": "2026-12-01",
-        "to": None,
-        "seats": 2,
-        "owner": None,
-        "note": "",
-        "log": [],
-    }
-    why = "The designers draw in it"
-    change: Json = {"action": "cost.add", "by": person, "comment": why, "summary": f"Added {PROCUREMENT}"}
-    return {"cost": cost, "change": change}
+    body = kept_body("procurement")
+    cost: Json = {**part(body, "cost"), "title": PROCUREMENT}
+    return {**body, "cost": cost, "change": {**part(body, "change"), "by": person}}
 
 
 def tracker_settings(token: str) -> Json:
-    """The second workspace's settings with the invented tracker and its token, as Settings sends them."""
-    tracker: Json = {
-        "site": TRACKER,
-        "email": "nadia@lumen.example",
-        "project": "LUMEN",
-        "prioritiesPage": "",
-        "fields": None,
-        "statuses": None,
-    }
-    workspace: Json = {
-        "name": SECOND_WORKSPACE,
-        "tracker": tracker,
-        "token": token,
-        "calendar": "",
-        "timezone": "Europe/Lisbon",
-        "ai": None,
-        "automations": [],
-        "problems": {"to": "github"},
-    }
-    return {"workspace": workspace, "why": {"comment": "", "summary": "The tracker"}}
+    """The second workspace's settings with the invented tracker and this token, as Settings sends them."""
+    body = kept_body("settings")
+    return {**body, "workspace": {**part(body, "workspace"), "name": SECOND_WORKSPACE, "token": token}}
 
 
 def fill(door: Door, token: str) -> None:

@@ -1,0 +1,51 @@
+{
+  "entry": { "name": "the person's name, from the script" },
+  "procurement": {
+    "cost": {
+      "id": null,
+      "kind": "tool",
+      "title": "the title, from the script",
+      "vendor": "Canvasly",
+      "project": null,
+      "amount": 15,
+      "currency": "USD",
+      "billing": "month",
+      "from": "2026-12-01",
+      "to": null,
+      "seats": 2,
+      "owner": null,
+      "note": "",
+      "log": []
+    },
+    "change": {
+      "action": "cost.add",
+      "by": "the person's id, from the script",
+      "comment": "The designers draw in it",
+      "summary": "Added a tool"
+    }
+  },
+  "settings": {
+    "workspace": {
+      "name": "the workspace's name, from the script",
+      "logo": null,
+      "address": null,
+      "tracker": {
+        "site": "https://tracker.invalid",
+        "email": "nadia@lumen.example",
+        "project": "LUMEN",
+        "prioritiesPage": "",
+        "fields": null,
+        "statuses": null
+      },
+      "token": "the token, from the script",
+      "calendar": "",
+      "teamCalendar": null,
+      "timezone": "Europe/Lisbon",
+      "holidays": { "country": "none", "off": [], "own": [] },
+      "ai": null,
+      "automations": [],
+      "problems": { "to": "github" }
+    },
+    "why": { "comment": "", "summary": "The tracker" }
+  }
+}
