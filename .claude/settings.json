@@ -136,7 +136,7 @@
         "files.pythonhosted.org",
         "localhost",
         "127.0.0.1",
-        "vikha.local"
+        "vikha-dev.local"
       ]
     }
   },
@@ -156,6 +156,24 @@
       "Edit(/scripts/setup.sh)",
       "Edit(/scripts/checks/tasks_pull.py)",
       "Edit(/scripts/checks/release_merge.py)",
+      "Edit(/scripts/checks/board_blocked.py)",
+      "Edit(/scripts/checks/board_closed.py)",
+      "Edit(/scripts/checks/closed_issues.py)",
+      "Edit(/scripts/checks/commit_gate.py)",
+      "Edit(/scripts/checks/git_calls.py)",
+      "Edit(/scripts/checks/guarded.py)",
+      "Edit(/scripts/checks/heredocs.py)",
+      "Edit(/scripts/checks/night_taken.py)",
+      "Edit(/scripts/checks/night_tidy.py)",
+      "Edit(/scripts/checks/pull_news.py)",
+      "Edit(/scripts/checks/release_measure.py)",
+      "Edit(/scripts/checks/release_pull.py)",
+      "Edit(/scripts/checks/release_workflow.py)",
+      "Edit(/scripts/checks/released.py)",
+      "Edit(/scripts/checks/stored_message.py)",
+      "Edit(/scripts/checks/task_shape.py)",
+      "Edit(/scripts/checks/workflow_runs.py)",
+      "Edit(/scripts/checks/worktree_done.py)",
       "Edit(/scripts/checks/try_in_copy.py)",
       "Edit(/scripts/checks/advisory_draft.py)",
       "Edit(/scripts/checks/design_pull.py)",

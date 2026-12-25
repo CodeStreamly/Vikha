@@ -12,9 +12,11 @@ from typing import NotRequired, TypedDict
 
 import pytest
 from guarded import APPROVALS, GUARDS
+from modulegraph import modules_run
 from parsing import firsts
 from pydantic import TypeAdapter
 from repo import ROOT, repository_files
+from unsandboxed import unsandboxed
 
 
 class Hook(TypedDict):
@@ -131,14 +133,11 @@ def test_the_permissions_deny_the_approvals_and_ask_before_every_guard() -> None
     rules = {f"Edit({glob if glob.startswith('**') else '/' + glob})" for glob in GUARDS}
     copy = {f"Edit(/Docs/Tasks/{folder}/**)" for folder in ("Backlog", "In Progress", "Done")}  # tasks_pull.py's
     assert set(permissions["deny"]) == {f"Edit(/{APPROVALS})", *copy}  # Edit(path) covers Write and NotebookEdit too
-    # the owner's own choice: nothing under scripts/checks asks him (the sandbox still keeps Bash out of it)
+    # the owner's own choice: under scripts/checks only a module that runs outside the sandbox asks him, by a rule of
+    # its own (the test below); no rule covers the whole folder (the sandbox still keeps Bash out of it)
     lifted = {rule for rule in rules if rule.startswith("Edit(/scripts/checks/")}
     assert sorted(rules - set(permissions["ask"])) == sorted(lifted)
     assert "Edit(/.claude/settings.local.json)" in permissions["ask"]
-    # the code tasks_pull.py runs outside the sandbox still asks, so no edit turns it into a way out
-    unsandboxed = ["tasks_pull", "tasks_board", "board_cards", "board_move", "parsing", "repo", "release_merge"]
-    unsandboxed += ["design_pull", "git_copies", "night_push", "night_scan", "public_ready"]
-    assert {f"Edit(/scripts/checks/{name}.py)" for name in unsandboxed} <= set(permissions["ask"])
 
 
 class Filesystem(TypedDict):
@@ -151,6 +150,14 @@ class Sandbox(TypedDict):
 
 class Sandboxed(TypedDict):
     sandbox: Sandbox
+
+
+def test_the_owner_is_asked_before_an_edit_of_every_module_that_runs_outside_the_sandbox() -> None:
+    found = unsandboxed(ROOT / ".claude/settings.json", ROOT / ".claude/settings.local.json")
+    assert "tasks_pull" in found.scripts
+    modules = modules_run(ROOT / "scripts/checks", found.scripts)
+    unasked = [name for name in modules if f"Edit(/scripts/checks/{name}.py)" not in found.ask]
+    assert unasked == [], f"no Edit rule in permissions.ask: {', '.join(unasked)}"
 
 
 def test_no_shell_command_writes_a_guard_file() -> None:
