@@ -120,12 +120,12 @@ function sortedFields(value: unknown): unknown {
  * The problems the design system's rules find in this plan, under these settings.
  *
  * @remarks
- * Its rules ask no project without end for a milestone's day, a schedule or a charter, by `deadlines` on the project.
+ * The page hands the address of a task over as `jiraBase`. Its rules ask no project without end for a milestone's day, a schedule or a charter, by `deadlines` on the project.
  * GanttApp gives them the plan before Settings put it there, so they are given it here as they are written to read it.
  */
 export function designedProblems(plan: GanttPlan, settings: Settings): string[] {
   const script = `const s = NS.GanttSettings.clamp(input.settings), V = NS.GanttView;
-    const data = Object.assign({}, input.plan, { byKey: Object.fromEntries(input.plan.items.map((i) => [i.key, i])) });
+    const data = Object.assign({}, input.plan, { jiraBase: input.plan.taskUrlBase, byKey: Object.fromEntries(input.plan.items.map((i) => [i.key, i])) });
     return V.onlyVisible(V.visiblePlan(V.withSettings(data, s), s), NS.GanttDomain.warnings(V.withSettings(data, { deadlines: s.deadlines }), s));`;
   return listedProblems(designed(script, { plan, settings }));
 }

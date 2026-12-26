@@ -80,15 +80,16 @@ test('a task under a parent, a sub-task due with its parent, and one whose paren
   );
 });
 
-test('AC3: a task that starts before each open blocker has ended is beforeBlocker, once for each', () => {
+test('AC3: a task that starts before each open blocker has ended is beforeBlocker, a problem of its own for each', () => {
   const blockers = [
     makeWork({ key: 'AC-2', due: '2026-12-07', blocks: ['AC-1'] }),
     makeWork({ key: 'AC-3', due: '2026-12-09', blocks: ['AC-4', 'AC-1'] }),
   ];
-  assert.deepEqual(problemsAmong([makeWork(), ...blockers]), [
-    makeProblem('beforeBlocker', { args: { start: '2026-12-07', blocker: 'AC-2', blockerDue: '2026-12-07' } }),
-    makeProblem('beforeBlocker', { args: { start: '2026-12-07', blocker: 'AC-3', blockerDue: '2026-12-09' } }),
-  ]);
+  const late = (blocker: string, blockerDue: string): Problem =>
+    makeProblem('beforeBlocker', {
+      ...{ id: `beforeBlocker:AC-1:${blocker}`, args: { start: '2026-12-07', blocker, blockerDue } },
+    });
+  assert.deepEqual(problemsAmong([makeWork(), ...blockers]), [late('AC-2', '2026-12-07'), late('AC-3', '2026-12-09')]);
 });
 
 test('a blocker ended before the start, with no due day, done or canceled holds nobody', () => {

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Who uses the page: the person signed in, or the ways to sign in when nobody is, and signing out.
+ * Who uses the page: the person signed in, or the ways to sign in when nobody is.
  *
  * @remarks
  * On its own machine a copy also offers the way `name`: on the first visit the person types a name (`who.ts`), and
@@ -84,8 +84,8 @@ export interface WaitingSession extends PageSession {
 export interface SessionSource {
   /** The session; rejects when the server cannot be reached or answers something else. */
   read(): Promise<PageSession>;
-  /** End the session; rejects when the server refuses. */
-  signOut(): Promise<void>;
+  /** End the session; rejects when the server refuses, or as the request failed, aborted by `signal` too. */
+  signOut(signal: AbortSignal): Promise<void>;
 }
 
 /** No sign-in: what the page goes on with when the session cannot be read. */
@@ -114,19 +114,4 @@ export function canManageCopy({ isCopyOwner }: Pick<PageSession, 'isCopyOwner'>)
 /** Whether the page shows the sign-in instead of the plan: nobody is signed in and the copy signs in somehow. */
 export function mustSignIn(session: PageSession): boolean {
   return session.person === null && session.ways.length > 0;
-}
-
-/**
- * Sign out, then reload, so the page asks to sign in again; a refusal is reported and the page stays.
- *
- * @knownIssue defect - at a workspace's address, while another account is entered in the browser, the page then says
- * that one is not in the workspace, as if signing out had failed (#735)
- */
-export async function signOut(source: SessionSource, reporter: ErrorReporter, reload: () => void): Promise<void> {
-  try {
-    await source.signOut();
-    reload();
-  } catch (error: unknown) {
-    reporter.report(error, { action: 'sign out' });
-  }
 }

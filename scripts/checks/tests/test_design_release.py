@@ -238,7 +238,7 @@ def test_a_folder_reached_through_a_symbolic_link_is_refused_before_any_download
 
 def test_every_file_the_repository_s_version_json_names_is_one_the_folder_takes() -> None:
     read = design_release.read_version(design_release.FOLDER)
-    assert (isinstance(read, tuple), len(read[1]) if isinstance(read, tuple) else read) == (True, 26)
+    assert (isinstance(read, tuple), len(read[1]) if isinstance(read, tuple) else read) == (True, 27)
 
 
 def test_main_takes_the_tag_into_the_design_system_folder_of_the_clone_the_rules_name(

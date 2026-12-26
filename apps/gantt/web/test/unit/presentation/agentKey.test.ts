@@ -5,8 +5,8 @@
  * is answered, the key itself only in that answer, a refusal told to GanttApp and a failure told as not known.
  *
  * @remarks
- * Each act names the key the person saw drawn. After a refusal or a failure the state is read again and not drawn, so
- * GanttApp's reason stays on the screen (`agentKeyReason.test.ts` presses its rows).
+ * Each act names the key the person saw drawn. After a refusal or a failure the state is read again and drawn, GanttApp's
+ * reason over it (`agentKeyReason.test.ts` presses its rows).
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -68,17 +68,17 @@ void test('an act answers the key alone, the state after it drawn by then and ho
   assert.deepEqual(part.source.calls, ['read acme-1', 'issue acme-1', 'replace acme-1 mark-1', 'remove acme-1 mark-2']);
 });
 
-void test('a key changed meanwhile is told as it is and not reported; the state is read again and not drawn', async () => {
+void test('a key changed meanwhile is told as it is and not reported; the state is read again and drawn first', async () => {
   const part = makePart();
   await part.here.opened;
   part.source.state = makeKeptState();
   part.source.issue = () => Promise.reject(new AgentKeyRefusedError('changed', 'It changed'));
   await assert.rejects(hostOf(part).onIssue(), { kind: 'changed', message: 'It changed' });
-  assert.deepEqual([part.drawn, part.seen.reports], [['none'], []]);
+  assert.deepEqual([part.drawn, part.seen.reports], [['none', 'kept'], []]);
   assert.deepEqual([part.source.calls, hostOf(part).state], [['read acme-1', 'read acme-1'], 'kept']);
 });
 
-void test('pressed again on what was drawn, the act names the key seen there; refused again, the state is drawn', async () => {
+void test('pressed again on what was drawn, the act names the key seen there, and each refusal draws the state anew', async () => {
   const part = makePart(fakeKeys(makeKeptState()));
   await part.here.opened;
   const [host, marks] = [hostOf(part), [] as (string | null)[]];
@@ -91,7 +91,10 @@ void test('pressed again on what was drawn, the act names the key seen there; re
   const once = [...part.drawn];
   await assert.rejects(host.onReplace(), { kind: 'changed' });
   await assert.rejects(hostOf(part).onReplace(), { kind: 'changed' });
-  assert.deepEqual([once, part.drawn, marks], [['kept'], ['kept', 'kept'], ['mark-1', 'mark-1', 'mark-2']]);
+  assert.deepEqual(
+    [once, part.drawn, marks],
+    [['kept', 'kept'], Array<string>(4).fill('kept'), ['mark-1', 'mark-1', 'mark-2']],
+  );
 });
 
 for (const error of [
@@ -108,14 +111,14 @@ for (const error of [
   });
 }
 
-void test('a failure gives no reason, since what was done is not known: it is reported, the state read and not drawn', async () => {
+void test('a failure gives no reason, since what was done is not known: it is reported, the state read and drawn', async () => {
   const part = makePart();
   await part.here.opened;
   part.source.state = makeKeptState();
   const failure = new Error('Failed to fetch');
   part.source.issue = () => Promise.reject(failure);
   await assert.rejects(hostOf(part).onIssue(), { message: '', cause: failure });
-  assert.deepEqual([part.drawn, hostOf(part).state], [['none'], 'kept']);
+  assert.deepEqual([part.drawn, hostOf(part).state], [['none', 'kept'], 'kept']);
   assert.deepEqual(part.seen.reports, [['Failed to fetch', { action: 'change the agent key' }]]);
 });
 

@@ -98,7 +98,7 @@ function makeDrawnPayments() {
       makePlanPayment({
         ...drawn,
         id: `P-${String(place)}`,
-        invoices: invoiced === null ? [] : [{ number: '7', date: invoiced, amount: 1000 }],
+        invoices: invoiced === null ? [] : [{ id: '7', number: '7', date: invoiced, amount: 1000 }],
         ...(saidOn === null ? {} : { notCome: { date: saidOn, by: 'p0' } }),
       }),
     ),
@@ -125,11 +125,23 @@ function makeDrawnLogs() {
   return fc.record({ person: fc.constantFrom('p0', 'p1', 'p2'), date: day, hours: tenths(30), key });
 }
 
+/** The parts of a plan that may be left out of it. */
+interface SaidParts {
+  readonly charters: GanttPlan['charters'] | undefined;
+  readonly marks: GanttPlan['marks'] | undefined;
+}
+
+/** What was drawn of the charters and the marks, each left out of the plan when none was. */
+function saidOf({ charters, marks }: SaidParts) {
+  return { ...(charters === undefined ? {} : { charters }), ...(marks === undefined ? {} : { marks }) };
+}
+
 /** A plan of two projects drawn at random, on a day drawn too. */
 function makeDrawnPlans() {
   return fc
     .record({
       today: day,
+      taskUrlBase: fc.constantFrom('', 'https://tracker.example/browse/'),
       items: fc.array(makeDrawnItems(), { maxLength: 9 }),
       away: fc.array(fc.tuple(fc.constantFrom('p0', 'p1'), day, fc.constantFrom(null, 3)), { maxLength: 4 }),
       staff: fc.tuple(person, person),
@@ -138,9 +150,9 @@ function makeDrawnPlans() {
       charters: makeDrawnCharters(),
       marks: makeDrawnMarks(),
     })
-    .map(({ today, items, away, staff, logs, payments, charters, marks }) =>
+    .map(({ today, taskUrlBase, items, away, staff, logs, payments, charters, marks }) =>
       makeEmptyPlan({
-        ...{ today, ...(charters === undefined ? {} : { charters }), ...(marks === undefined ? {} : { marks }) },
+        ...{ today, taskUrlBase, ...saidOf({ charters, marks }) },
         projects: ['site', 'app'].map((id) => ({ id, name: `The ${id}`, priority: 1, team: [] })),
         people: [...staff.map(({ known }) => known), { norm: 40 }].map((known, place) => {
           const id = `p${String(place)}`;

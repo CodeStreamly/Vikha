@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { PROBLEM_RULES } from '../src/problem.ts';
+import { PROBLEM_RULES, type Problem } from '../src/problem.ts';
 import { areaOfRule, factsOfProblem, openProblems } from '../src/problemDecisions.ts';
 import { makeCheck, makeDismissal, makeProblem } from './plans.ts';
 
@@ -58,6 +58,37 @@ test('AC6: what was said counts for the problem, the rule and the project it nam
     openProblems([problem], { dismissed: [{ ...said, ...over }] }),
   );
   assert.deepEqual([openProblems([problem], { dismissed: [said] }), others], [[], [[problem], [problem], [problem]]]);
+});
+
+/** The problem of a task that starts before this one blocking it has ended. */
+function makeBlocked(blocker: string): Problem {
+  const args = { start: '2026-12-07', blocker, blockerDue: '2026-12-09' };
+  return makeProblem('beforeBlocker', { id: `beforeBlocker:AC-1:${blocker}`, args });
+}
+
+test('AC6: of two problems about two blockers of one task, one can be said not to be one', () => {
+  const [second, third] = [makeBlocked('AC-2'), makeBlocked('AC-3')];
+  const said = makeDismissal({ id: second.id, rule: 'beforeBlocker', facts: factsOfProblem(second) });
+  assert.deepEqual(openProblems([second, third], { dismissed: [said] }), [third]);
+});
+
+test('AC6: what was said under a task’s id alone still counts, for the blocker its facts name', () => {
+  const [second, third] = [makeBlocked('AC-2'), makeBlocked('AC-3')];
+  const [ofSecond, ofThird] = [second, third].map((problem) =>
+    makeDismissal({ id: 'beforeBlocker:AC-1', rule: 'beforeBlocker', facts: factsOfProblem(problem) }),
+  );
+  assert.ok(ofSecond !== undefined && ofThird !== undefined);
+  const back = { ...ofSecond, id: second.id, returned: true };
+  const left = [[ofSecond], [ofSecond, ofThird], [ofSecond, back]].map((dismissed) =>
+    openProblems([second, third], { dismissed }),
+  );
+  assert.deepEqual(left, [[third], [], [second, third]]);
+});
+
+test('AC6: what was said under a task’s id alone with no blocker in its facts is of no problem left', () => {
+  const problem = makeBlocked('AC-2');
+  const said = makeDismissal({ id: 'beforeBlocker:AC-1', rule: 'beforeBlocker', facts: 'start=2026-12-07' });
+  assert.deepEqual(openProblems([problem], { dismissed: [said] }), [problem]);
 });
 
 test('AC6: a person’s week and a project’s charter, of no project or of one, are said not to be problems too', () => {

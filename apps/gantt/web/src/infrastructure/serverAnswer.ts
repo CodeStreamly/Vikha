@@ -18,10 +18,13 @@ export interface Reply {
   json(): Promise<unknown>;
 }
 
-/** The fetch an adapter is given: the methods it uses, the headers, a JSON body when there is one. */
+/**
+ * The fetch an adapter is given: the methods it uses, the headers, a JSON body when there is one, and what aborts the
+ * request when the person may take it back.
+ */
 export type Fetch<M extends string> = (
   input: string,
-  init: { method: M; headers: Record<string, string>; body?: string },
+  init: { method: M; headers: Record<string, string>; body?: string; signal?: AbortSignal },
 ) => Promise<Reply>;
 
 /** A request to the local server that sends nothing and asks for JSON back. */
@@ -165,9 +168,4 @@ export async function listedIn<T>(reply: Reply, key: string, read: (value: unkno
   };
   await answered(reply, isReadable);
   return items;
-}
-
-/** POST a name to this path, as entering sends it: the server's reply. */
-export function postName(fetchFn: Fetch<'POST'>, path: string, name: string): Promise<Reply> {
-  return fetchFn(path, jsonRequest('POST', { name }));
 }

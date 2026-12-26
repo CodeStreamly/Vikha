@@ -29,20 +29,25 @@ export function workspaceSetupProps(
   };
 }
 
-/** What the owner's acts go through: the workspace's delete by its name, after which the page leaves it, and a redraw. */
+/**
+ * What the owner's acts go through: whether the workspace is the copy's last, asked as its delete opens; the delete by
+ * its name, after which the page leaves it; and a redraw.
+ */
 export interface OwnerActs {
+  readonly ask: NonNullable<GanttAppProps['onWorkspaceDeleteAsk']>;
   readonly remove: NonNullable<GanttAppProps['onWorkspaceDelete']>;
   readonly redraw: () => void;
 }
 
 /** GanttApp's props for the owner's acts. */
-type OwnerProps = Pick<GanttAppProps, 'onWorkspaceDelete' | 'onExampleDelete'>;
+type OwnerProps = Pick<GanttAppProps, 'onWorkspaceDelete' | 'onWorkspaceDeleteAsk' | 'onExampleDelete'>;
 
 /** The owner's acts: the workspace's delete, and the example's while it is there; none for anybody else (null). */
 function ownerProps(keeper: WorkspaceSetupKeeper, owner: OwnerActs | null): OwnerProps {
   if (owner === null) return {};
   return {
     onWorkspaceDelete: owner.remove,
+    onWorkspaceDeleteAsk: owner.ask,
     ...(keeper.holdsExample() ? { onExampleDelete: () => keeper.clearExample().then(owner.redraw) } : {}),
   };
 }

@@ -89,10 +89,14 @@ test('a task’s milestone is its own, else its parent’s; one it names that is
   assert.deepEqual(named, ['AC-9', 'AC-8', undefined, undefined, undefined]);
 });
 
-test('a milestone without end and a canceled one give no day; one that is done still does', () => {
+test('a milestone without end, a canceled one and one that is done give no day to the work left under them', () => {
   const milestones = [makeLaunch({ loe: true }), makeLaunch({ status: 'Canceled' }), makeLaunch({ cat: 'done' })];
   assert.deepEqual(
     milestones.map((milestone) => since(makeDayless(), milestone)),
-    [null, null, '2026-12-02'],
+    [null, null, null],
   );
+});
+
+test('work left under a milestone that is done is overdue by its own day alone', () => {
+  assert.equal(since(makeDayless({ due: '2026-12-01' }), makeLaunch({ cat: 'done' })), '2026-12-01');
 });

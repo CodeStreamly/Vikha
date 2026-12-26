@@ -10,7 +10,7 @@
  */
 import { wholeDaysOff } from './capacity.ts';
 import { dayNumber, isoDay, workingDays } from './days.ts';
-import { milestoneOf, overdueSince } from './overdue.ts';
+import { milestoneDay, milestoneOf, overdueSince } from './overdue.ts';
 import type { GanttItem, GanttPlan } from './plan.ts';
 import type { PlanFacts } from './planFacts.ts';
 import { isLater, itemProblem, type Problem } from './problem.ts';
@@ -39,14 +39,16 @@ function afterParent(item: GanttItem, [facts]: Within): Problem[] {
 /**
  * `beforeBlocker`: open work starts before a task that blocks it and is still open has ended, once for each.
  *
- * @knownIssue defect - problems about two blockers of one task share one id: only one can be said not to be one (#748)
+ * @remarks
+ * Its id names the blocker too, so each of a task's several can be said not to be a problem by itself.
  */
 function beforeBlocker(item: GanttItem, [facts]: Within): Problem[] {
   const { start, type } = item;
   if (start === null || type === 'subtask' || item.cat === 'done') return [];
   return facts.blockers(item.key).flatMap(({ key: blocker, due, status, cat }) => {
     if (due === null || due < start || status === 'Canceled' || cat === 'done') return [];
-    return [itemProblem(item, 'beforeBlocker', { args: { start, blocker, blockerDue: due } })];
+    const problem = itemProblem(item, 'beforeBlocker', { args: { start, blocker, blockerDue: due } });
+    return [{ ...problem, id: `${problem.id}:${blocker}` }];
   });
 }
 
@@ -80,13 +82,13 @@ function noAssignee(item: GanttItem, [facts, { soonDays }]: Within): Problem[] {
   if (!isNobodys(item, facts)) return [];
   const nobody = itemProblem(item, 'noAssignee', {});
   if (item.cat === 'progress') return [{ ...nobody, msg: 'noOneRunning', args: { why: 'running' } }];
-  const msDue = milestoneOf(item, facts.item)?.due ?? null;
+  const msDue = milestoneDay(milestoneOf(item, facts.item));
   if (msDue === null) return [];
   const n = dayNumber(msDue) - dayNumber(facts.plan.today);
   return n > soonDays ? [] : [{ ...nobody, msg: nearCase(n), args: { why: 'near', n, msDue } }];
 }
 
-/** `overdue`: its due day, or with none its milestone's, has passed and it is not done (`overdueSince`). */
+/** `overdue`: its due day, or with none its open milestone's, has passed and it is not done (`overdueSince`). */
 function overdue(item: GanttItem, [facts]: Within): Problem[] {
   const { due, status } = item;
   const day = overdueSince(item, facts.plan.today, facts.item);

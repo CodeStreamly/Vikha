@@ -79,10 +79,11 @@ test('a milestone is near from as many calendar days ahead as Settings says, tha
   );
 });
 
-test('a milestone with no due day, without end or canceled is never near, nor is none at all', () => {
-  const milestones = [makeLaunch({ due: null }), makeLaunch({ loe: true }), makeLaunch({ status: 'Canceled' })];
+test('a milestone with no due day, without end, canceled or done is never near, nor is none at all', () => {
+  const none = [{ due: null }, { loe: true }, { status: 'Canceled' }, { cat: 'done' }] as const;
+  const milestones = none.map((over) => makeLaunch(over));
   const counts = milestones.map((milestone) => problemsUnder(makeUnassigned(), milestone).length);
-  assert.deepEqual([counts, problemsUnder(makeUnassigned({ epic: null }), makeLaunch())], [[0, 0, 0], []]);
+  assert.deepEqual([counts, problemsUnder(makeUnassigned({ epic: null }), makeLaunch())], [[0, 0, 0, 0], []]);
 });
 
 test('a sub-task nobody is assigned to is told too, by the milestone of its parent when it names none', () => {

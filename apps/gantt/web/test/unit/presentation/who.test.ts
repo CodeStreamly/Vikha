@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import type { SignInProps, SignInWay } from '../../../../design-system/index.d.ts';
 import { mountWho } from '../../../src/presentation/who.ts';
 import { keptProps, LOOKS, makeSeen, mountedWith, type Look, type Seen } from '../../mounting.ts';
-import { makePress } from '../../signingIn.ts';
+import { makePress, makeTakenBack } from '../../signingIn.ts';
 
 /** What the first visit did: SignIn's props, the names it entered under, where it went on to, the addresses rewritten. */
 interface Visit {
@@ -25,6 +25,7 @@ interface Kept {
   readonly names?: readonly string[];
   readonly look?: Look | undefined;
   readonly search?: string;
+  readonly signedOut?: string;
 }
 
 /** The copy's start with this query, each address it is rewritten to written to `rewritten`. */
@@ -36,11 +37,11 @@ function makeAddress(rewritten: string[], search = ''): Pick<Parameters<typeof m
 }
 
 /**
- * The first visit mounted, entering answered with `reason` (null: entered), the copy offering `offered` besides and
+ * The first visit mounted, entering refused with `reason` (null: entered), the copy offering `offered` besides and
  * keeping `kept.names` entered before.
  */
 function makeVisit(reason: string | null, offered: readonly string[] = [], kept: Kept = {}): Visit {
-  const { names = [], look, search } = kept;
+  const { names = [], look, search, signedOut } = kept;
   const visit: Visit = { seen: makeSeen<SignInProps>(), entered: [], onward: [], rewritten: [] };
   const { seen, entered, onward, rewritten } = visit;
   const window = mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }, look === undefined ? {} : { look });
@@ -49,13 +50,14 @@ function makeVisit(reason: string | null, offered: readonly string[] = [], kept:
     {
       enter: (name) => {
         entered.push(name);
-        return Promise.resolve(reason);
+        return reason === null ? Promise.resolve() : Promise.reject(new Error(reason));
       },
       entered: () => onward.push('chart'),
       ways: offered,
       names,
       isEmpty: false,
       refusal: null,
+      ...(signedOut !== undefined && { signedOut }),
       start: (way) => onward.push(way),
     },
   );
@@ -86,14 +88,27 @@ void test('AC1: with Google set up, the name comes first and Google beside it, w
 
 void test('AC2: entering calls the entry with the name typed and goes on to the chart', async () => {
   const visit = makeVisit(null);
-  await wayOf(visit, 'name')?.onEnter({ name: 'Ola Berg' });
+  await wayOf(visit, 'name')?.onEnter({ name: 'Ola Berg' }, makePress());
   assert.deepEqual([visit.entered, visit.onward], [['Ola Berg'], ['chart']]);
 });
 
 void test("AC3: a refusal rejects with the server's reason, which SignIn shows, and the page does not go on", async () => {
   const visit = makeVisit('Too long');
-  await assert.rejects(Promise.resolve(wayOf(visit, 'name')?.onEnter({ name: 'Ola' })), /^Error: Too long$/u);
+  await assert.rejects(
+    Promise.resolve(wayOf(visit, 'name')?.onEnter({ name: 'Ola' }, makePress())),
+    /^Error: Too long$/u,
+  );
   assert.deepEqual(visit.onward, []);
+});
+
+void test('#645: an entry the person took back by pressing again does not move the page', async () => {
+  const visit = makeVisit(null);
+  await wayOf(visit, 'name')?.onEnter({ name: 'Ola' }, makeTakenBack());
+  assert.deepEqual([visit.entered, visit.onward], [['Ola'], []]);
+});
+
+void test('#735: who has just signed out here is said beside the names', () => {
+  assert.equal(makeVisit(null, [], { names: ['Omar'], signedOut: 'Acme' }).seen.props[0]?.signedOut, 'Acme');
 });
 
 void test('AC4: nothing draws a close: SignIn is given its ways and the language, no window around it', () => {
@@ -135,7 +150,7 @@ void test('a page without #root is refused', () => {
     mountWho(
       { ...window, ...makeAddress([]) },
       {
-        enter: () => Promise.resolve(null),
+        enter: () => Promise.resolve(),
         entered: () => undefined,
         ways: [],
         names: [],
@@ -174,14 +189,14 @@ void test('#379 AC1: with no name entered yet the list is empty, so the page ask
 
 void test('#379 AC1: a name picked from the list enters under it and goes on to the chart', async () => {
   const visit = makeListVisit();
-  await wayOf(visit, 'name')?.onEnter({ id: 'Omar', name: 'Omar' });
+  await wayOf(visit, 'name')?.onEnter({ id: 'Omar', name: 'Omar' }, makePress());
   assert.deepEqual([visit.entered, visit.onward], [['Omar'], ['chart']]);
 });
 
 void test("#379 AC1: a name picked and refused rejects with the server's reason, and the page stays", async () => {
   const visit = makeListVisit('Too long');
   await assert.rejects(
-    Promise.resolve(wayOf(visit, 'name')?.onEnter({ id: 'Omar', name: 'Omar' })),
+    Promise.resolve(wayOf(visit, 'name')?.onEnter({ id: 'Omar', name: 'Omar' }, makePress())),
     /^Error: Too long$/u,
   );
   assert.deepEqual(visit.onward, []);

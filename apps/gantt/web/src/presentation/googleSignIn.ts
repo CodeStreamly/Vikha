@@ -35,7 +35,13 @@ function trialOf({ clientId, setAt }: SeenClient): string {
 /** The client people sign in with, when it is beside the one shown: another, or the same one on trial again. */
 function besideOf({ state, inUse }: CopySignIn): GoogleClientInUse | null {
   const isOnTrial = state === 'saved' || state === 'failed';
-  return isOnTrial && inUse !== null ? { clientId: inUse.clientId, audience: SHOWN[inUse.audience] } : null;
+  if (!isOnTrial || inUse === null) return null;
+  return {
+    clientId: inUse.clientId,
+    audience: SHOWN[inUse.audience],
+    same: inUse.isOnTrial,
+    unreadable: inUse.isUnreadable,
+  };
 }
 
 /** How the client stands, in GanttApp's words. */
@@ -56,26 +62,26 @@ interface Around {
   readonly redraw: () => void;
 }
 
-/** GanttApp's acts over the sign-in, the page drawn again after each that changed it. */
+/** GanttApp's acts over the sign-in, the page drawn again after each: a refused one may have found another client there. */
 function actsOver(
   keeper: CopySignInKeeper,
   { go, redraw }: Around,
 ): Pick<GoogleSignIn, 'onSave' | 'onTest' | 'onCancel' | 'onRemove'> {
-  const drawn = async (change: Promise<CopySignIn>): Promise<GoogleClientState> => {
-    const now = await change;
-    redraw();
-    return clientOf(now);
-  };
-  const clientToTry = (): Promise<SeenClient> =>
-    keeper.toTry().catch((refusal: unknown) => {
+  const redrawnOnRefusal = <T>(act: Promise<T>): Promise<T> =>
+    act.catch((refusal: unknown) => {
       redraw();
       throw refusal;
     });
+  const drawn = async (change: Promise<CopySignIn>): Promise<GoogleClientState> => {
+    const now = await redrawnOnRefusal(change);
+    redraw();
+    return clientOf(now);
+  };
   return {
     onSave: ({ clientId, audience, secret }) =>
       drawn(keeper.save({ clientId, secret: secret ?? null, audience: KEPT[audience] })),
     onTest: async () => {
-      go(trialOf(await clientToTry()));
+      go(trialOf(await redrawnOnRefusal(keeper.toTry())));
       return new Promise(() => undefined);
     },
     onCancel: () => drawn(keeper.drop()),

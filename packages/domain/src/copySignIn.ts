@@ -52,6 +52,19 @@ export interface PassedTrial {
   readonly at: string;
 }
 
+/** The client that signs people in, beside whichever is shown. */
+export interface ClientSigningIn {
+  readonly clientId: string;
+  readonly audience: SignInAudience;
+  /** Whether the client on trial is this very one as it is kept, tried again: nothing is replaced when it passes. */
+  readonly isOnTrial: boolean;
+  /** Whether the copy's key no longer opens its secret: whoever is in stays in, and nobody new gets in with it. */
+  readonly isUnreadable: boolean;
+}
+
+/** The `reason` beside a refused save (400) that brings no secret where none that opens is kept for its client. */
+export const NO_SECRET_KEPT = 'no-secret';
+
 /** The copy's own sign-in as Settings shows it to who may set it up. */
 export interface CopySignIn {
   readonly state: CopySignInState;
@@ -72,7 +85,7 @@ export interface CopySignIn {
   /** Why the last trial of the client shown failed, and when; null unless it did. */
   readonly failure: FailedTrial | null;
   /** The client that signs people in now; null while none does. */
-  readonly inUse: { readonly clientId: string; readonly audience: SignInAudience } | null;
+  readonly inUse: ClientSigningIn | null;
   /** Whether the account that passes the trial becomes the account of the owner of the workspace open. */
   readonly willLinkOwner: boolean;
   /** The other ways into the copy: by a name, on its own machine only; through a company's own sign-in. */

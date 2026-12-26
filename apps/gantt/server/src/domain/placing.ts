@@ -17,7 +17,7 @@ import {
   type UnplacedPayment,
 } from '@vikha/domain';
 import { notComeOf } from './debts.ts';
-import { invoiceShown, receiptShown, stepShown, type StoredFinance, type StoredPayment } from './stored.ts';
+import { invoicesShown, receiptShown, stepShown, type StoredFinance, type StoredPayment } from './stored.ts';
 
 /** The prefix of every note about payments: they go only to one who sees them all (`seen.ts`). */
 export const PAYMENTS_NOTE = 'Payments: ';
@@ -43,7 +43,7 @@ export function shown(p: StoredPayment, byKey: ReadonlyMap<string, GanttItem>): 
     dueByContract: p.dueByContract,
     termsDays: p.termsDays,
     trigger: p.trigger,
-    invoices: p.invoices.map(invoiceShown),
+    invoices: invoicesShown(p.invoices),
     received: p.received.map(receiptShown),
   };
   const notCome = notComeOf(p.log);

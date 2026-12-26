@@ -9,12 +9,12 @@ import { test } from 'node:test';
 import { EntryRefusedError } from '../../src/application/who.ts';
 import { httpWho } from '../../src/infrastructure/httpWho.ts';
 import { fakeServer } from '../fixtures.ts';
-import { makeSignedInPerson } from '../signingIn.ts';
+import { makePress, makeSignedInPerson } from '../signingIn.ts';
 
 /** What entering under this name against this server came to: entered, or whether it was a refusal and its message. */
 function outcomeOf(server: ReturnType<typeof fakeServer>, name = 'Ola'): Promise<string | [boolean, string]> {
   return httpWho(server.fetchFn)
-    .enter(name)
+    .enter(name, makePress().signal)
     .then(
       () => 'entered',
       (error: unknown) => [error instanceof EntryRefusedError, error instanceof Error ? error.message : ''],

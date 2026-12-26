@@ -8,7 +8,7 @@
  * Every client is saved, and every trial passed, at `AT`; the n-th save is `attempt-n`. Pinned by
  * `test/smoke/signInClients.test.ts`.
  */
-import type { CopySignIn, TrialFailure } from '@vikha/domain';
+import type { ClientSigningIn, CopySignIn, TrialFailure } from '@vikha/domain';
 import { OwnSignIn } from '../src/application/ownSignIn.ts';
 import type { SignInReturns } from '../src/application/signInReturns.ts';
 import { SignInSetup } from '../src/application/signInSetup.ts';
@@ -58,11 +58,16 @@ export function makeSavedView(setBy: string, over: Partial<CopySignIn> = {}): Co
   return makeView({ state: 'saved', clientId: 'client-2', audience: 'anyone', setBy, setAt: AT, ...over });
 }
 
+/** `client-1`, which signs in Acme's people, with another client on trial or none, with these fields changed. */
+export function makeSigningIn(over: Partial<ClientSigningIn> = {}): ClientSigningIn {
+  return { clientId: 'client-1', audience: 'company', isOnTrial: false, isUnreadable: false, ...over };
+}
+
 /** What it says beside whichever client is shown of `client-1`, in use since Dana of Acme passed its trial. */
 export function makeInUse(): Pick<CopySignIn, 'tested' | 'inUse'> {
   return {
     tested: { name: 'Dana Reyes', email: 'dana@acme.example', domain: 'acme.example', at: AT },
-    inUse: { clientId: 'client-1', audience: 'company' },
+    inUse: makeSigningIn(),
   };
 }
 

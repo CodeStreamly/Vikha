@@ -70,6 +70,14 @@ void test('a payment GanttApp saves reaches the money store with its change, and
   assert.deepEqual([handed, saved], [[[opened, change]], kept]);
 });
 
+void test('a change of an invoice, which Vikha does not keep, is refused with its reason and reaches no store', async () => {
+  const { handed, save } = fakeSave(makePayment());
+  const { onPaymentSave } = saving({ money: { save, rate: unused, keep: unused } });
+  const refused = onPaymentSave(makePayment(), { action: 'invoice.add', ...SAID });
+  await assert.rejects(Promise.resolve(refused), /^Error: Vikha does not keep changes of an invoice yet$/u);
+  assert.deepEqual(handed, []);
+});
+
 void test('a procurement GanttApp saves reaches the money store with its change, and comes back as kept', async () => {
   const added = fee();
   const { handed, save } = fakeSave<GanttCost>({ ...added, kind: 'fee', id: 'CO-001', log: [] });

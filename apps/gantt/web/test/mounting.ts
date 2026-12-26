@@ -136,10 +136,10 @@ export function makeAddress(
 }
 
 /** An entry by name that lets everybody in, each name kept in `steps`. */
-export function fakeEnter(steps: string[]): (name: string) => Promise<null> {
+export function fakeEnter(steps: string[]): (name: string) => Promise<void> {
   return (name) => {
     steps.push(`enter ${name}`);
-    return Promise.resolve(null);
+    return Promise.resolve();
   };
 }
 

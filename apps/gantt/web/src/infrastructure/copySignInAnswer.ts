@@ -42,7 +42,10 @@ function failedOf(value: unknown): FailedTrial | null {
 /** The client in use, as a value says. */
 function usedOf(value: unknown): NonNullable<CopySignIn['inUse']> | null {
   const [clientId, audience] = [textOf(value, 'clientId'), oneOf(AUDIENCES, fieldOf(value, 'audience'))];
-  return clientId === null || audience === null ? null : { clientId, audience };
+  const [isOnTrial, isUnreadable] = [fieldOf(value, 'isOnTrial'), fieldOf(value, 'isUnreadable')];
+  if (clientId === null || audience === null) return null;
+  if (typeof isOnTrial !== 'boolean' || typeof isUnreadable !== 'boolean') return null;
+  return { clientId, audience, isOnTrial, isUnreadable };
 }
 
 /** The other ways in, as a value says. */

@@ -7,7 +7,7 @@
  * `client-1` is in use for Acme's accounts since Dana passed its trial, `client-2` is on trial for any account. The
  * server's own test data of the same shape is `server/test/signInClients.ts`; both are held to `CopySignIn`.
  */
-import type { CopySignIn, CopySignInSave } from '@vikha/domain';
+import type { ClientSigningIn, CopySignIn, CopySignInSave } from '@vikha/domain';
 import type { GoogleSignIn } from '../../design-system/index.d.ts';
 import type { CopySignInStore } from '../src/application/copySignIn.ts';
 import { makeEmail } from './fixtures.ts';
@@ -27,7 +27,7 @@ export function makeInUse(over: Partial<CopySignIn> = {}): CopySignIn {
   return makeCopySignIn({
     ...{ state: 'on', clientId: 'client-1', audience: 'company', setBy: 'Dana Reyes', setAt: AT },
     tested: { name: 'Dana Reyes', email: makeEmail('dana'), domain: 'acme.example', at: AT },
-    inUse: { clientId: 'client-1', audience: 'company' },
+    inUse: makeSigningIn(),
     ...over,
   });
 }
@@ -71,6 +71,8 @@ export function makeUnreadable(): object[] {
     ],
     ...[
       { ...used, inUse: { clientId: 'client-1' } },
+      { ...used, inUse: { ...makeSigningIn(), isOnTrial: undefined } },
+      { ...used, inUse: { ...makeSigningIn(), isUnreadable: 'no' } },
       { ...used, inUse: undefined },
       { ...used, willLinkOwner: 'yes' },
     ],
@@ -91,11 +93,15 @@ export function makeNoneShown(): Partial<GoogleSignIn> {
   };
 }
 
-/** A server that keeps this sign-in (null: not this person's to set up) and answers each act with it, or refuses every call. */
+/** A server that keeps this sign-in (null: not this person's to set up) and answers each act with it, or refuses. */
 export class FakeCopySignIn implements CopySignInStore {
   kept: CopySignIn | null;
   /** What every call is refused with; null while none is. */
   refusal: Error | null = null;
+  /** What every act alone is refused with, a read still answered; null while none is. */
+  actRefusal: Error | null = null;
+  /** What it keeps once an act is done; the same as before unless given. */
+  after: CopySignIn | null = null;
   readonly calls: string[] = [];
   readonly saved: CopySignInSave[] = [];
 
@@ -133,7 +139,15 @@ export class FakeCopySignIn implements CopySignInStore {
 
   #answered(name: string): CopySignIn {
     this.#called(name);
+    if (this.actRefusal !== null) throw this.actRefusal;
+    this.kept = this.after ?? this.kept;
     if (this.kept === null) throw new Error('Nobody may set it up');
     return this.kept;
   }
+}
+
+/** `client-1`, which signs in Acme's people beside another client on trial, with these fields changed. */
+export function makeSigningIn(over: Partial<ClientSigningIn> = {}): ClientSigningIn {
+  const alone = { isOnTrial: false, isUnreadable: false };
+  return { ...alone, clientId: 'client-1', audience: 'company', ...over };
 }

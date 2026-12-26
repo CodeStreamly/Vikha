@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  enterAs,
+  enteringBy,
   EntryRefusedError,
   mustSayWho,
   readsMembers,
@@ -19,7 +19,7 @@ import {
 import type { SessionSource } from '../../../src/application/session.ts';
 import { fakeNamedCall } from '../../calls.ts';
 import { reporter } from '../../fixtures.ts';
-import { makeRights, makeSignedInPerson } from '../../signingIn.ts';
+import { makePress, makeRights, makeSignedInPerson, makeTakenBack } from '../../signingIn.ts';
 
 /** A server whose entering answers this (an Error is a rejection), keeping the names it was given. */
 function whoSource(entered: Error | null = null): WhoSource & { names: string[] } {
@@ -71,55 +71,57 @@ function sessionAfter(read: 'kept' | 'dropped' | Error): Pick<SessionSource, 're
   };
 }
 
-void test('entering hands the name on and gives no reason once entered', async () => {
+/** Entering as Ola with this server, its session read this way after it: what it rejected with (null: in), what was reported. */
+async function enteredOla(who: WhoSource, sessions: Pick<SessionSource, 'read'>, how = makePress()) {
+  const heard = reporter();
+  const thrown: unknown = await enteringBy({ who, sessions, reporter: heard })('Ola', how).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  return { thrown, reports: heard.reports };
+}
+
+void test('entering hands the name on and is done once the session names the person', async () => {
   const who = whoSource();
-  const reason = await enterAs({ who, sessions: sessionAfter('kept'), reporter: reporter() }, 'Ola');
-  assert.deepEqual([reason, who.names], [null, ['Ola']]);
+  const { thrown, reports } = await enteredOla(who, sessionAfter('kept'));
+  assert.deepEqual([thrown, reports, who.names], [null, [], ['Ola']]);
 });
 
 void test('a browser that dropped the sign-in, as over http, is told why entering cannot work there', async () => {
-  const heard = reporter();
-  const reason = await enterAs({ who: whoSource(), sessions: sessionAfter('dropped'), reporter: heard }, 'Ola');
-  assert.deepEqual(
-    [reason, heard.reports],
-    [
-      'This browser did not keep your sign-in: it keeps one only over https://. Open this copy at its https:// ' +
-        'address; on http://localhost or http://127.0.0.1 use a browser other than Safari.',
-      [],
-    ],
-  );
+  const { thrown, reports } = await enteredOla(whoSource(), sessionAfter('dropped'));
+  const why =
+    'This browser did not keep your sign-in: it keeps one only over https://. Open this copy at its https:// ' +
+    'address; on http://localhost or http://127.0.0.1 use a browser other than Safari.';
+  assert.deepEqual([thrown, reports], [new EntryRefusedError(why), []]);
 });
 
 void test('#386 AC1: a name entered into no workspace is entered, not told the browser dropped it', async () => {
   const waiting = { name: 'Ola', email: null, canAdd: true };
   const sessions = { read: () => Promise.resolve({ person: null, ways: ['name'], names: ['Ola'], waiting }) };
-  assert.equal(await enterAs({ who: whoSource(), sessions, reporter: reporter() }, 'Ola'), null);
+  assert.equal((await enteredOla(whoSource(), sessions)).thrown, null);
 });
 
-void test('a refusal gives its reason and is not reported', async () => {
-  const heard = reporter();
-  const who = whoSource(new EntryRefusedError('Too small: expected string to have >=1 characters'));
-  const reason = await enterAs({ who, sessions: sessionAfter('dropped'), reporter: heard }, ' ');
-  assert.deepEqual([reason, heard.reports], ['Too small: expected string to have >=1 characters', []]);
+void test('a refusal rejects with its reason and is not reported', async () => {
+  const refusal = new EntryRefusedError('Too small: expected string to have >=1 characters');
+  const { thrown, reports } = await enteredOla(whoSource(refusal), sessionAfter('dropped'));
+  assert.equal(thrown, refusal);
+  assert.deepEqual(reports, []);
 });
 
-void test('any other failure, of entering or of reading the session after it, is reported and told', async () => {
-  const heard = reporter();
-  const [failed, read] = [whoSource(new Error('HTTP 500')), sessionAfter(new Error('HTTP 502'))];
-  const reasons = [
-    await enterAs({ who: failed, sessions: sessionAfter('kept'), reporter: heard }, 'Ola'),
-    await enterAs({ who: whoSource(), sessions: read, reporter: heard }, 'Ola'),
-  ];
+void test('#645: any other failure, of entering or of reading the session after it, rejects with the very error, reported', async () => {
+  const [lost, unread] = [new TypeError('Failed to fetch'), new Error('HTTP 502')];
+  const entering = await enteredOla(whoSource(lost), sessionAfter('kept'));
+  const reading = await enteredOla(whoSource(), sessionAfter(unread));
+  assert.deepEqual([entering.thrown === lost, reading.thrown === unread], [true, true]);
   assert.deepEqual(
-    [reasons, heard.reports],
-    [
-      ['Entering failed; try again', 'Entering failed; try again'],
-      [
-        ['HTTP 500', { action: 'enter' }],
-        ['HTTP 502', { action: 'enter' }],
-      ],
-    ],
+    [entering.reports, reading.reports],
+    [[['Failed to fetch', { action: 'enter' }]], [['HTTP 502', { action: 'enter' }]]],
   );
+});
+
+void test('#645: an entry the person took back is no fault to report', async () => {
+  const { thrown, reports } = await enteredOla(whoSource(new Error('aborted')), sessionAfter('kept'), makeTakenBack());
+  assert.deepEqual([String(thrown), reports], ['Error: aborted', []]);
 });
 
 void test('#457: whoever may see the people is given them, on the team or off it; nobody else asks for them', () => {

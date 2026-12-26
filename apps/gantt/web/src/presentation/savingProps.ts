@@ -34,15 +34,7 @@ export type SavingProps = Required<
   >
 >;
 
-/** Why the answer «Not agreed» about a milestone's day is not saved. */
-const NOT_KEPT = 'Vikha does not keep this answer yet';
-
-/**
- * GanttApp's callbacks over these stores.
- *
- * @knownIssue scope - who may change a plan is offered «Not agreed» about a milestone with no day, which Vikha does not
- * keep yet (#553): it is refused with that reason
- */
+/** GanttApp's callbacks over these stores. */
 export function savingProps(deps: SavingDeps): SavingProps {
   const { money, decisions, projects, timeOff, cards, profile, reporter } = deps;
   const own = new ProfileKeeper(profile);
@@ -52,7 +44,7 @@ export function savingProps(deps: SavingDeps): SavingProps {
     onCostSave: (cost, change) => saveCost(money, cost, change),
     onProjectSave: (project, change) => saveProject(projects, project, change),
     onProblemSave: (about, change) => saveDecision(decisions, about, change),
-    onMarkSave: (said, change) => ('keys' in said ? Promise.reject(new Error(NOT_KEPT)) : decisions.mark(said, change)),
+    onMarkSave: (said, change) => decisions.mark(said, change),
     onTimeOffSave: (off, change) => timeOff.save(off, change),
     onPersonSave: (person, change) => cards.save(person, change),
     onProfileSave: (person, patch) => own.save(person, patch),

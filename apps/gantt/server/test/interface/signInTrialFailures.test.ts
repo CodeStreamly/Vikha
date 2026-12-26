@@ -17,7 +17,7 @@ import { NO_BEGUN } from '../../src/interface/begunSignIn.ts';
 import { makeEmail } from '../factories.ts';
 import { enterAt, HOME, HostBrowser } from '../hostBrowser.ts';
 import { makeCopyClient, stopTheClock } from '../ownSignIn.ts';
-import { AT } from '../signInClients.ts';
+import { AT, makeSigningIn } from '../signInClients.ts';
 import {
   backWith,
   begun,
@@ -72,7 +72,7 @@ for (const [how, back, came, failure] of FAILURES) {
     assert.deepEqual([ended.status, ended.to], [302, PAGE]);
     assert.deepEqual(await standing(browser, 'state', 'clientId', 'failure', 'inUse'), [
       ...['failed', 'client-2', { ...failure, at: AT }],
-      { clientId: 'client-1', audience: 'company' },
+      makeSigningIn(),
     ]);
     assert.deepEqual([own.identities() === held, memory.store.log.length - lines], [true, 0]);
     assert.equal(memory.store.kept?.settings.ownerAccount, undefined);
@@ -218,7 +218,7 @@ test('#430 AC4, AC5: the client in use tried again is as it was until the browse
   assert.deepEqual([query.get('client_id'), left, ended.to], ['client-1', ['saved', null], settings]);
   assert.deepEqual(await standing(browser, 'state', 'clientId', 'failure', 'inUse'), [
     ...['failed', 'client-1', { kind: 'cancelled', reason: '', at: AT }],
-    { clientId: 'client-1', audience: 'company' },
+    makeSigningIn({ isOnTrial: true }),
   ]);
 });
 

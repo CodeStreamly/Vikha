@@ -18,7 +18,6 @@ import {
   envWith,
   fixedBy,
   shapeFor,
-  siteOf,
   teamFor,
   value,
   type Env,
@@ -48,7 +47,7 @@ import type { TrackerShape } from './infrastructure/atlassian/shape.ts';
 import type { Fixed } from './domain/settingsRunning.ts';
 import { DemoTracker } from './infrastructure/demo/tracker.ts';
 import { TRACKER_NAME } from './infrastructure/atlassian/mirror.ts';
-import { trackerSources } from './infrastructure/atlassian/sources.ts';
+import { trackerSources, type TrackerAccount } from './infrastructure/atlassian/sources.ts';
 import { GoogleCalendar } from './infrastructure/calendar/google.ts';
 import { IcsCalendar } from './infrastructure/calendar/ics.ts';
 import { GoogleToken, savedConsent } from './infrastructure/calendar/token.ts';
@@ -114,9 +113,9 @@ export function timeOffCalendar(env: Env, zone: string, consent: string | null):
   return ics === '' ? null : new IcsCalendar(ics, zone);
 }
 
-/** Where a task opens in the tracker: the site's `/browse/` address, or none without a site. */
-export function browseBase(site: string): string {
-  return site === '' ? '' : `${site}/browse/`;
+/** Where a task opens in the tracker: its site's `/browse/` address, empty while no account of one is connected. */
+export function browseBase(account: TrackerAccount | null): string {
+  return account === null ? '' : `${account.site}/browse/`;
 }
 
 /**
@@ -235,7 +234,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     cards,
     profiles,
     holidays: holidaysOf(workspace),
-    taskUrlBase: browseBase(siteOf(env)),
+    taskUrlBase: browseBase(accountOf(env)),
     tell: () => tellChanged({ db: ground.db, scope }),
   });
   const books = { payments, plans, clock };

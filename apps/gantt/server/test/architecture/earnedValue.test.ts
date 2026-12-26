@@ -105,7 +105,8 @@ function designedFigures(plan: GanttPlan, ongoing: readonly string[]): unknown {
       etc: toSpend, vac: spare, pct: donePercent, ongoing: isOngoing, milestones, curve }) => ({ budget, planned, earned,
       actual, ahead, saved, spi, cpi, forecast, toSpend, spare, donePercent, isOngoing,
       milestones: milestones.map(({ key, title, x: due, late: isLate }) => ({ key, title, due, isLate })),
-      curve: curve.map(({ monday, pv: planned, ev: earned, ac: actual }) => ({ monday, planned, earned, actual })) });
+      curve: curve.map(({ monday, pv: planned, ev: earned, ac: actual, spi, cpi }) =>
+        ({ monday, planned, earned, actual, spi, cpi })) });
     return input.scopes.map((s) => NS.GanttRules.evm(plan, asked(s))).map((v) => v && named(v));`;
   return designed(script, { plan, endless: ongoing, scopes: scopesOf(plan) });
 }

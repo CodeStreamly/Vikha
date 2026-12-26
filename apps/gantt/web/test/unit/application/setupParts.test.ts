@@ -96,6 +96,11 @@ void test('#432: a resolution’s meaning and a key’s last day are named as no
   );
 });
 
+void test('#729: where a workspace with no tracker keeps its tasks is named as not kept, not shown as saved', () => {
+  const view = makeWorkspaceView();
+  assert.deepEqual(unkeptParts({ ...setupOf(view, null), tasksIn: 'vikha' }, view), ['tasksIn']);
+});
+
 void test('a change to the name, the tracker, its token, the time zone and the automations is kept', () => {
   const shown = setupOf(makeWorkspaceView(), null);
   const jira = { ...shown.jira, site: 'https://lumen.example', token: 'typed', tokenSet: true };

@@ -9,6 +9,7 @@ import { test } from 'vitest';
 import { moneyOf, type GanttReceipt, type ReceiptAction, type ReceiptChange } from '@vikha/domain';
 import { logged, record, RefusedError } from '../../src/domain/recording.ts';
 import { receiptShown } from '../../src/domain/stored.ts';
+import { makeInvoicedReceipt } from '../factories.ts';
 import { storedPayment } from '../support.ts';
 
 /** The people of the plan. */
@@ -64,6 +65,35 @@ test.each([
   [{ date: '2026-12-03', amount: 200, rate: 1.07 }, '2026-12-03: the rate needs its source (nbu or manual)'],
 ] satisfies [GanttReceipt, string][])('a receipt that cannot be right is refused: %j', (receipt, reason) => {
   assert.throws(() => recordOn([receipt, ...held()]), new RefusedError(reason));
+});
+
+test('a receipt names an invoice of its payment by its id, or none', () => {
+  const kept = recordOn([...held(), { ...EUR_RECEIPT, invoice: 'A-1' }]);
+  assert.equal(kept.at(-1)?.invoice, 'A-1');
+  assert.equal(recordOn([...held(), { ...EUR_RECEIPT, invoice: null }]).at(-1)?.invoice, null);
+});
+
+test.each(['receipt.add', 'receipt.edit'] as const)('an invoice the payment does not have is refused: %s', (action) => {
+  const receipt = { ...EUR_RECEIPT, invoice: 'B-9' };
+  const sent = action === 'receipt.add' ? [...held(), receipt] : [receipt];
+  assert.throws(
+    () => recordOn(sent, makeChange(action)),
+    new RefusedError('2026-12-03: the payment has no invoice B-9'),
+  );
+});
+
+test('a receipt kept with an invoice that is gone is still corrected, and brought back once deleted', () => {
+  const payment = { ...storedPayment('PL-1'), invoices: [], received: [makeInvoicedReceipt()] };
+  const books = { people: PEOPLE, today: '2026-12-03' };
+  const sent = payment.received.map(receiptShown);
+  const fixed = record(
+    payment,
+    sent.map((receipt) => ({ ...receipt, amount: 900 })),
+    { change: makeChange('receipt.edit'), ...books },
+  );
+  assert.deepEqual(fixed, [makeInvoicedReceipt({ amount: moneyOf(900, 'EUR') })]);
+  const restored = record({ ...payment, received: [] }, sent, { change: makeChange('receipt.restore'), ...books });
+  assert.deepEqual(restored, [makeInvoicedReceipt()]);
 });
 
 test('dollars need no rate', () => {

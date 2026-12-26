@@ -6,9 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EnteredWorkspaces, showAgain } from '../../../src/application/enteredWorkspaces.ts';
+import { EnteredWorkspaces } from '../../../src/application/enteredWorkspaces.ts';
 import type { WorkspaceRow } from '../../../src/application/workspaces.ts';
-import { reporter } from '../../fixtures.ts';
 import { fakeWorkspaceSource, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';
 
 void test('the workspaces read again show once taken up; another open at the server is seen before', async () => {
@@ -29,38 +28,38 @@ void test('a page opened without the workspaces asks for none again and stays wh
   assert.deepEqual([again.isElsewhere, entered.rows()], [false, null]);
 });
 
-/** A page that shows these rows, read again as the server lists them now (an Error: not read); its draws and reports. */
-async function shownOver(rows: readonly WorkspaceRow[] | null, now: readonly WorkspaceRow[] | Error) {
-  const [entered, seen] = [new EnteredWorkspaces(fakeWorkspaceSource(now).source, rows), reporter()];
-  let draws = 0;
-  const redraw = (): void => {
-    draws += 1;
-  };
-  await showAgain(entered, { reporter: seen, redraw });
-  return { rows: entered.rows(), draws, reports: seen.reports };
+/** Whether the workspace open is the copy's last, by these rows of the server, on a page that shows `shown`; or why it is not said. */
+function lastBy(now: readonly WorkspaceRow[] | Error, shown: readonly WorkspaceRow[] | null): Promise<unknown> {
+  const entered = new EnteredWorkspaces(fakeWorkspaceSource(now).source, shown);
+  return entered.isLast().catch((error: unknown) => String(error));
 }
 
-void test('#464: read again, the workspaces are shown as they are now, one made meanwhile among them', async () => {
-  const [alone, now] = [[makeWorkspaceRow({ last: true })], [makeWorkspaceRow({ last: false })]];
-  assert.deepEqual(await shownOver(alone, now), { rows: now, draws: 1, reports: [] });
+void test('#464: whether the workspace open is the copy’s last is as the server lists it now, whatever the page shows', async () => {
+  const alone = [makeWorkspaceRow({ last: true })];
+  const beside = [makeWorkspaceRow({ id: 'ws-2', current: false, last: true }), makeWorkspaceRow({ last: false })];
+  assert.deepEqual(
+    [await lastBy(beside, alone), await lastBy(alone, beside), await lastBy(alone, null)],
+    [false, true, true],
+  );
+  assert.equal(await lastBy([makeWorkspaceRow()], alone), false);
 });
 
-void test('#464: what is shown stays where the read fails, reported, or where another workspace is open by then', async () => {
-  const alone = [makeWorkspaceRow({ last: true })];
-  const elsewhere = [makeWorkspaceRow({ id: 'ws-2', last: false })];
+void test('#464: nothing is said of the copy when it cannot be read, or another workspace is open by then, or none', async () => {
+  const shown = [makeWorkspaceRow({ last: true })];
+  const other = 'Error: The workspace this page shows is not the one open';
   assert.deepEqual(
-    [await shownOver(alone, new Error('HTTP 502')), await shownOver(alone, elsewhere)],
     [
-      { rows: alone, draws: 0, reports: [['HTTP 502', { action: 'read the workspaces' }]] },
-      { rows: alone, draws: 0, reports: [] },
+      await lastBy(new Error('HTTP 502'), shown),
+      await lastBy([makeWorkspaceRow({ id: 'ws-2', last: true })], shown),
+      await lastBy([makeWorkspaceRow({ current: false })], null),
     ],
+    ['Error: HTTP 502', other, other],
   );
 });
 
-void test('#464: what the delete told of the workspace open is kept in its row alone, and nowhere without the rows', () => {
-  const both = makeTwoWorkspaceRows();
-  const [listed, unread] = [both, null].map((rows) => new EnteredWorkspaces(fakeWorkspaceSource().source, rows));
-  listed?.keepLast(true);
-  unread?.keepLast(true);
-  assert.deepEqual([listed?.rows(), unread?.rows()], [[{ ...both[0], last: true }, both[1]], null]);
+void test('#752: asking whether it is the last changes nothing the page shows', async () => {
+  const shown = [makeWorkspaceRow({ last: true })];
+  const entered = new EnteredWorkspaces(fakeWorkspaceSource([makeWorkspaceRow({ last: false })]).source, shown);
+  await entered.isLast();
+  assert.equal(entered.rows(), shown);
 });

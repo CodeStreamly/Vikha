@@ -50,6 +50,21 @@ void test("the server's refusal reaches the form as the rejection", async () => 
   );
 });
 
+void test('a change of an invoice is refused with its reason, and nothing goes to the store', async () => {
+  const sent: string[] = [];
+  const invoices = store(
+    () => Promise.resolve(1),
+    (p, { action }) => {
+      sent.push(action);
+      return Promise.resolve(p);
+    },
+  );
+  await assert.rejects(savePayment(invoices, payment, { ...change, action: 'invoice.add' }), {
+    message: 'Vikha does not keep changes of an invoice yet',
+  });
+  assert.deepEqual(sent, []);
+});
+
 void test('the official rate, null when it has none, null when it did not answer, which is reported', async () => {
   const reported = reporter();
   const rates = [

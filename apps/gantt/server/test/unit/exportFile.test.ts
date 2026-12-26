@@ -45,7 +45,10 @@ function makeFullPlan(): GanttPlan {
     ],
     payments: [
       makePlanPayment({
-        invoices: [{ number: 'A-1', date: '2026-12-01', amount: 1000 }],
+        invoices: [
+          { id: 'A-1', number: 'A-1', date: '2026-12-01', amount: 600 },
+          { id: '#2', number: null, date: '2026-12-01', amount: 400 },
+        ],
         received: [receipt],
         trigger: 'after',
         log: [makeMovedFrom('app'), { ...makeLogEntry('receipt.edit'), receipt: { before: logged, after: logged } }],

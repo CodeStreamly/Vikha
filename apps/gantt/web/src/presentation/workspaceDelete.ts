@@ -28,26 +28,18 @@ interface DeleteDeps {
  *
  * @remarks
  * Cancelling deletes nothing and stays: the page then says so, as an agent may have opened it in a window of its own.
- * Once deleted, the page is drawn again before the form hears it: its last sentence says whether the copy is empty by
- * the workspace it is given, and only the server's answer knows (#464).
+ * Once deleted, the form says whether the copy is empty by the server's answer, whatever it was told as it opened (#464).
  */
 export async function mountDelete({ window, open, remove }: DeleteDeps): Promise<void> {
   pageRoot(window);
   const shown = await open();
   if (shown === null) return;
   const { person, workspace, role } = shown;
-  const draw = (last: boolean): void => {
-    const props: DeletePageProps = {
-      person: { name: person.name, email: person.email },
-      workspace: { ...workspace, last },
-      role,
-      onDelete: async (asked) => {
-        const deleted = await remove(asked);
-        draw(deleted.last);
-        return deleted;
-      },
-    };
-    mountInLook(window, () => window.React.createElement(window.Vikha.WorkspaceDeletePage, props));
+  const props: DeletePageProps = {
+    person: { name: person.name, email: person.email },
+    workspace,
+    role,
+    onDelete: remove,
   };
-  draw(workspace.last);
+  mountInLook(window, () => window.React.createElement(window.Vikha.WorkspaceDeletePage, props));
 }

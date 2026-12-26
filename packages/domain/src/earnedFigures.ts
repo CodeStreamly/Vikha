@@ -15,20 +15,22 @@ import {
   earnedBy,
   earnedWorkOf,
   plannedBy,
-  spentBy,
   type EarnedWork,
   type Ongoing,
   type ValuePlan,
   type ValueScope,
 } from './earnedWork.ts';
 
-/** A week of the curve, by its Monday's day number: what was planned, earned and spent by its end. */
+/** A week of the curve, by its Monday's day number: what was planned, earned and spent by its end, or in the week not over by the plan's day. */
 interface CurveWeek {
   readonly monday: number;
   readonly planned: number;
-  /** Up to the plan's day; null for a week ahead of it. */
+  /** The rest is null for a week ahead of the plan's day. */
   readonly earned: number | null;
   readonly actual: number | null;
+  /** Earned per planned and earned per spent, by the rule of the scope's own. */
+  readonly spi: number | null;
+  readonly cpi: number | null;
 }
 
 /** A milestone of the scope with a due day, as a day number. */
@@ -64,8 +66,14 @@ export interface EarnedFigures extends EarnedValue {
 /** Days in a week. */
 const WEEK = 7;
 
+/** A week ahead of the plan's day: only what is planned by its end is known. */
+function aheadBy({ pieces }: EarnedWork, end: number): Omit<CurveWeek, 'monday'> {
+  return { planned: plannedBy(pieces, end), earned: null, actual: null, spi: null, cpi: null };
+}
+
 /** The curve from the week the work or its hours begin to the week it ends, this one at the earliest; none with neither. */
-function curveOf({ pieces, logs }: EarnedWork, today: number): CurveWeek[] {
+function curveOf(work: EarnedWork, today: number): CurveWeek[] {
+  const { pieces, logs } = work;
   const placed = pieces.filter(({ isPlaced }) => isPlaced);
   const days = [...placed.map(({ from }) => from), ...logs.map(({ day }) => day)];
   const [first] = days.sort((one, other) => one - other);
@@ -74,9 +82,7 @@ function curveOf({ pieces, logs }: EarnedWork, today: number): CurveWeek[] {
   const weeks: CurveWeek[] = [];
   for (let monday = mondayOf(first); monday <= last + WEEK - 1; monday += WEEK) {
     const end = monday + WEEK - 1;
-    const by = Math.min(end, today);
-    const [earned, actual] = monday <= today ? [earnedBy(pieces, by), spentBy(logs, by)] : [null, null];
-    weeks.push({ monday, planned: plannedBy(pieces, end), earned, actual });
+    weeks.push({ monday, ...(monday <= today ? valueBy(work, Math.min(end, today)) : aheadBy(work, end)) });
   }
   return weeks;
 }

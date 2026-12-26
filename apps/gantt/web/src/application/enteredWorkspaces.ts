@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The workspaces of this browser as an open page shows them, read again as others change them. */
-import { orReported } from './fallback.ts';
-import type { ErrorReporter } from './ports.ts';
 import { openIn, type WorkspaceRow, type WorkspaceSource } from './workspaces.ts';
 
 /** The workspaces entered as the page shows them: as it opened, then as last read again. */
@@ -38,28 +36,17 @@ export class EnteredWorkspaces {
     };
   }
 
-  /** Take up whether the workspace open is the copy's last, as its delete said. */
-  keepLast(last: boolean): void {
-    this.#rows = this.#rows?.map((row) => (row.current ? { ...row, last } : row)) ?? null;
+  /**
+   * Whether the workspace the page is of is the copy's last, as the server lists it now; what the page shows stays.
+   *
+   * @throws an Error when another workspace is open by then, of which nothing may be said here.
+   */
+  async isLast(): Promise<boolean> {
+    const rows = await this.#source.list();
+    const open = rows.find((row) => row.current);
+    if (open === undefined || (this.#rows !== null && open.id !== openIn(this.#rows))) {
+      throw new Error('The workspace this page shows is not the one open');
+    }
+    return open.last === true;
   }
-}
-
-/** Where a failure to read them goes, and the draw that shows them. */
-interface Showing {
-  readonly reporter: ErrorReporter;
-  readonly redraw: () => void;
-}
-
-/**
- * Read the workspaces again and show them at once, also over an open window.
- *
- * @remarks
- * What is shown stays when they cannot be read, which is reported, and when another workspace is open by then: the page
- * is of the one it opened with.
- */
-export async function showAgain(entered: EnteredWorkspaces, { reporter, redraw }: Showing): Promise<void> {
-  const again = await orReported(() => entered.again(), reporter, { action: 'read the workspaces' });
-  if (again === null || again.isElsewhere) return;
-  again.take();
-  redraw();
 }

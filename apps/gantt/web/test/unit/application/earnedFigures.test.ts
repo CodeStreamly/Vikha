@@ -35,9 +35,9 @@ void test('AC1: a milestone’s figures are the shared domain’s, under the nam
     ...{ spi: 0.5, cpi: 0.8, eac: 50, etc: 40, vac: -10, pct: 20 },
     milestones: [{ key: 'ACME-9', title: 'Launch', x: 20798, late: false }],
     curve: [
-      { monday: 20787, pv: 20, ev: 8, ac: 10 },
-      { monday: 20794, pv: 40, ev: null, ac: null },
-      { monday: 20801, pv: 40, ev: null, ac: null },
+      { monday: 20787, pv: 16, ev: 8, ac: 10, spi: 0.5, cpi: 0.8 },
+      { monday: 20794, pv: 40, ev: null, ac: null, spi: null, cpi: null },
+      { monday: 20801, pv: 40, ev: null, ac: null, spi: null, cpi: null },
     ],
   });
 });

@@ -136,7 +136,7 @@ export interface CostsStore {
 export type DecisionChange = Parameters<NonNullable<GanttAppProps['onProblemSave']>>[1];
 
 /** A mark set on a task or taken off it, as the page sends it. */
-export type MarkedItem = Extract<Parameters<NonNullable<GanttAppProps['onMarkSave']>>[0], { key: string }>;
+export type MarkedItem = Parameters<NonNullable<GanttAppProps['onMarkSave']>>[0];
 
 /** What people decide about the problems, kept in our database for everybody. */
 export interface DecisionsStore {

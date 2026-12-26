@@ -11,22 +11,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CopySignIn } from '@vikha/domain';
-import { outcomesOf } from '../../calls.ts';
+import { SignInRefusedError } from '../../../src/application/copySignIn.ts';
 import { AT, makeCopySignIn, makeFailedBeside, makeInUse, makeSaved } from '../../copySignIn.ts';
 import { handed, opened } from '../../signInOpened.ts';
 
 /** How long a test waits for an act that is to be refused. */
 const LIMIT = { timeout: 5000 };
 
-/** Told where the server keeps another client than the page shows. */
-const CHANGED = 'What is saved here changed meanwhile: look at it, then test again';
-
 /** The test run on a page that showed `shown`, the server keeping `kept` by then: what it says, and the page after it. */
 async function testedOver(shown: CopySignIn, kept: CopySignIn | null) {
   const page = await opened(shown);
   page.server.kept = kept;
-  const [said] = await outcomesOf([null], () => handed(page).onTest());
-  return { ...page, said };
+  const refusal: unknown = await handed(page)
+    .onTest()
+    .catch((error: unknown) => error);
+  return { ...page, said: refusal instanceof SignInRefusedError ? refusal.kind : refusal };
 }
 
 void test('AC4, AC5: the test leaves for Google with the client shown, to end on this part of the settings, and stays open', async () => {
@@ -61,11 +60,11 @@ void test(
     assert.deepEqual(
       pages.map((page) => [page.said, page.steps, handed(page).state, handed(page).set?.at]),
       [
-        [CHANGED, ['redraw'], 'saved', AT],
-        [CHANGED, ['redraw'], 'saved', later],
-        [CHANGED, ['redraw'], 'saved', AT],
-        [CHANGED, ['redraw'], 'failed', AT],
-        [CHANGED, ['redraw'], 'none', undefined],
+        ['changed', ['redraw'], 'saved', AT],
+        ['changed', ['redraw'], 'saved', later],
+        ['changed', ['redraw'], 'saved', AT],
+        ['changed', ['redraw'], 'failed', AT],
+        ['changed', ['redraw'], 'none', undefined],
       ],
     );
     assert.deepEqual(
@@ -78,12 +77,11 @@ void test(
 void test('AC4: a test with nothing to try does not leave the page, and says so', LIMIT, async () => {
   const [none, closed] = [makeCopySignIn(), makeInUse({ state: 'unreadable' })];
   const pages = [await testedOver(none, none), await testedOver(closed, closed)];
-  const refused = 'There is no client to try: save its id and its secret first';
   assert.deepEqual(
     pages.map(({ said, steps }) => [said, steps.filter((step) => step !== 'redraw')]),
     [
-      [refused, []],
-      [refused, []],
+      ['nothingToTest', []],
+      ['nothingToTest', []],
     ],
   );
 });
@@ -95,7 +93,7 @@ void test(
     const page = await testedOver(makeSaved(), null);
     assert.deepEqual(
       [page.said, page.steps.filter((step) => step !== 'redraw'), handed(page).state, page.reports],
-      ['The sign-in of this copy is not yours to set up any more', [], 'saved', []],
+      ['notAllowed', [], 'saved', []],
     );
   },
 );

@@ -83,9 +83,10 @@ export interface GanttPerson extends PersonSet {
   nameOnly?: true;
 }
 
-/** An invoice of a payment. */
+/** An invoice of a payment, its number null while it is not known; a receipt names it by its `id`. */
 export interface GanttInvoice {
-  number: string;
+  id: string;
+  number: string | null;
   date: IsoDate;
   amount: number;
 }

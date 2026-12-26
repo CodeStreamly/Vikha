@@ -5,7 +5,7 @@
  * workspace this browser entered and holds «Add»; the person's own menu holds «Sign out» and who they are in the
  * tracker.
  */
-import type { GanttAppProps, Workspace } from '../../../design-system/index.d.ts';
+import type { GanttAppProps, PressHow, Workspace } from '../../../design-system/index.d.ts';
 import { ownRow } from '../application/members.ts';
 import type { SignedInPerson } from '../application/session.ts';
 import type { WorkspaceRow } from '../application/workspaces.ts';
@@ -27,7 +27,8 @@ export interface SignedInHere {
   readonly rights: SignedInPerson['rights'];
   /** Where they are signed in: this copy's host. */
   readonly place: string;
-  readonly onSignOut: () => void;
+  /** The way out: done once the session is ended and the page leads on; a rejection is said by GanttApp. */
+  readonly onSignOut: (how: PressHow) => Promise<void>;
   /** Who they are in the tracker, for their own menu (presentation/match.ts); empty when nothing is offered. */
   readonly tracker: Pick<GanttAppProps, 'match'>;
   readonly switcher: SwitcherHere;

@@ -60,9 +60,20 @@ test('a receipt an agent records is on the page at the NBU rate, logged for its 
 
 test('a receipt in dollars is kept as sent, with its invoice and no rate', async () => {
   const fetch = await app();
-  await tool(fetch, 'record_receipt', makeAgentReceipt({ payment: 'PL-5', invoice: 'INV-7' }));
+  await tool(fetch, 'record_receipt', makeAgentReceipt({ payment: 'PL-5', invoice: '7' }));
   const shown = (await pagePayments(fetch)).find((p) => p.id === 'PL-5');
-  assert.deepEqual(shown?.received.at(-1), { date: '2026-12-02', amount: 100, invoice: 'INV-7' });
+  assert.deepEqual(shown?.received.at(-1), { date: '2026-12-02', amount: 100, invoice: '7' });
+});
+
+test('a receipt on an invoice the payment does not have is refused with the reason, and nothing is kept', async () => {
+  const fetch = await app();
+  const before = await pagePayments(fetch);
+  const sent = makeAgentReceipt({ payment: 'PL-5', invoice: 'INV-7' });
+  const called = CALLED.extend({ isError: z.boolean() }).parse(
+    await result(fetch, 'tools/call', { name: 'record_receipt', arguments: sent }),
+  );
+  assert.deepEqual([called.isError, called.content[0]?.text], [true, '2026-12-02: the payment has no invoice INV-7']);
+  assert.deepEqual(await pagePayments(fetch), before);
 });
 
 test('before any payment is imported, a receipt names a payment that is not there', async () => {

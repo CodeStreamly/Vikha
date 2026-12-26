@@ -21,6 +21,7 @@ export { expectedDue, lateSince, type DueBasis, type ExpectedDue } from './payme
 export { authorsIn, peopleHolding, withAuthors } from './peopleNamed.ts';
 export type * from './agentKey.ts';
 export type * from './charter.ts';
+export { NO_SECRET_KEPT } from './copySignIn.ts';
 export type * from './copySignIn.ts';
 export { ITEM_MARKS } from './decisions.ts';
 export type * from './decisions.ts';

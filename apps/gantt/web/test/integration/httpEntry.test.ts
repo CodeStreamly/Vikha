@@ -8,20 +8,24 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { httpEntry } from '../../src/infrastructure/httpEntry.ts';
 import { fakeServer, reporter } from '../fixtures.ts';
-import { makeSignedInPerson } from '../signingIn.ts';
+import { makePress, makeSignedInPerson } from '../signingIn.ts';
 
 void test('the session is the server’s, and a name entered is posted, then the session read to see it was kept', async () => {
   const [server, seen] = [fakeServer(200, { person: makeSignedInPerson(), ways: ['name'] }), reporter()];
   const { session, enter } = httpEntry(server.fetchFn, seen);
   const read = await session.read();
+  await enter('Ola', makePress());
   assert.deepEqual(
-    [read.ways, await enter('Ola'), server.calls, seen.reports],
-    [['name'], null, ['GET /api/session', 'POST /api/who {"name":"Ola"}', 'GET /api/session'], []],
+    [read.ways, server.calls, seen.reports],
+    [['name'], ['GET /api/session', 'POST /api/who {"name":"Ola"}', 'GET /api/session'], []],
   );
 });
 
-void test('an entry the server fails is reported, and the person is told to try again', async () => {
+void test('an entry the server fails is reported, and rejects with what the server said', async () => {
   const seen = reporter();
-  const reason = await httpEntry(fakeServer(500, { error: 'boom' }).fetchFn, seen).enter('Ola');
-  assert.deepEqual([reason, seen.reports], ['Entering failed; try again', [['boom', { action: 'enter' }]]]);
+  await assert.rejects(
+    httpEntry(fakeServer(500, { error: 'boom' }).fetchFn, seen).enter('Ola', makePress()),
+    /^Error: boom$/u,
+  );
+  assert.deepEqual(seen.reports, [['boom', { action: 'enter' }]]);
 });

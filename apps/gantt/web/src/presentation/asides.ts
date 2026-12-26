@@ -26,7 +26,7 @@ import {
   type WaitingInvitationSource,
 } from '../application/waitingInvitations.ts';
 import { PICK_PAGE } from '../application/signInPage.ts';
-import { signsIn } from '../application/who.ts';
+import { signsIn, type Enter } from '../application/who.ts';
 import {
   isNoneOpen,
   mustPick,
@@ -53,7 +53,7 @@ interface AsidesDeps {
   readonly workspaces: { readonly source: WorkspaceSource; readonly reporter: ErrorReporter };
   readonly invited: WaitingInvitationSource;
   readonly store: Pick<ProfileStore, 'keep'>;
-  readonly enter: (name: string) => Promise<string | null>;
+  readonly enter: Enter;
 }
 
 /** The pages, each resolving once it is drawn. */

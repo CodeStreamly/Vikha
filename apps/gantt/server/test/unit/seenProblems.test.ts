@@ -39,12 +39,12 @@ function told(access: Access, today = '2026-12-03', settings: Settings | null = 
   return problemsSeen(planSeen(makeTroubled(), viewer), viewer, { today, settings }).map(({ id }) => id);
 }
 
-/** The app's milestone two days past its day, and three tasks of the site's under it: running, not begun, and Dana's. */
+/** The app's open milestone two days past its day, and three tasks of the site's under it: running, not begun, and Dana's. */
 function makeAcross(): GanttPlan {
   const work = { type: 'task', epic: 'AC-9', start: null, due: null, cat: 'todo', status: 'To Do' } as const;
   return makeTwoProjects({
     items: [
-      makeMilestone({ key: 'AC-9', project: 'app', cat: 'done', due: '2026-12-01' }),
+      makeMilestone({ key: 'AC-9', project: 'app', cat: 'progress', due: '2026-12-01' }),
       makeMilestone({ ...work, key: 'AC-1', cat: 'progress', status: 'In Progress' }),
       makeMilestone({ ...work, key: 'AC-2' }),
       makeMilestone({ ...work, key: 'AC-3', assignee: 'dev-1' }),
@@ -88,7 +88,14 @@ test('one who does not see a milestone’s project is told nothing of its day, o
   assert.deepEqual(
     [toldAcross(ROLE_TEMPLATES.owner), toldAcross(makeAccess({}, ['site']))],
     [
-      ['AC-1 noOneRunning', 'AC-1 overdueByMs', 'AC-2 noOnePast', 'AC-2 overdueByMs', 'AC-3 overdueByMs'],
+      [
+        'AC-9 overdue',
+        'AC-1 noOneRunning',
+        'AC-1 overdueByMs',
+        'AC-2 noOnePast',
+        'AC-2 overdueByMs',
+        'AC-3 overdueByMs',
+      ],
       ['AC-1 noOneRunning'],
     ],
   );

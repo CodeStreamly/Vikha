@@ -5,7 +5,7 @@
  */
 import type { MemberRights } from '@vikha/domain';
 import type { arrive } from '../src/presentation/arriving.ts';
-import type { GanttAppProps, PressHow, SignInProps } from '../../design-system/index.d.ts';
+import type { GanttAppProps, NewWorkspace, PressHow, SignInProps } from '../../design-system/index.d.ts';
 import type { Host } from '../src/presentation/host.ts';
 import type { SignedInHere } from '../src/presentation/signedIn.ts';
 import type { SwitcherHere } from '../src/presentation/switcher.ts';
@@ -31,6 +31,11 @@ export function makePress(): PressHow {
   return { signal: new AbortController().signal };
 }
 
+/** How a button was pressed that the person has pressed again since. */
+export function makeTakenBack(): PressHow {
+  return { signal: AbortSignal.abort() };
+}
+
 /** A session source answering this session, or failing with this error. */
 export function fakeSession(session: PageSession | Error): SessionSource {
   return {
@@ -47,7 +52,7 @@ export function makeSignedInHere(over: Partial<SignedInHere> = {}): SignedInHere
   return {
     ...makeSignedInPerson(),
     place: 'vikha.local',
-    onSignOut: () => undefined,
+    onSignOut: () => Promise.resolve(),
     tracker: {},
     switcher: makeSwitcherHere(),
     refusal: null,
@@ -164,4 +169,9 @@ export function makeScreens(steps: string[]): Parameters<typeof arrive>[2] {
     open: ({ person }, refusal) =>
       steps.push(`open for ${person?.name ?? 'nobody'}${refusal === null ? '' : `, saying ${refusal}`}`),
   };
+}
+
+/** Lumen Works as the steps hand it over, its address said and started empty; `over` changes some of it. */
+export function makeNewWorkspace(over: Partial<NewWorkspace> = {}): NewWorkspace {
+  return { name: 'Lumen Works', address: 'lumen-works', person: null, start: 'empty', tasksIn: null, ...over };
 }

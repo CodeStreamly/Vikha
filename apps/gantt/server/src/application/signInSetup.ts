@@ -64,17 +64,24 @@ function inUseShown(client: ClientInUse, tested: ClientInUse['tested']): Shown {
   return { state: client.secret() === null ? 'unreadable' : state, ...shown };
 }
 
-/**
- * What is read of the client in use beside whichever is shown: who passed its trial, its id and whom it lets in.
- *
- * @knownIssue defect - while a client is on trial, nothing says that the secret of the one in use no longer opens, so
- * the page says people sign in with it while nobody new can (#751)
- */
-function used(client: ClientInUse | null, tested: ClientInUse['tested']): Pick<CopySignIn, 'tested' | 'inUse'> {
-  if (client === null) return { tested: null, inUse: null };
+/** Whether the client on trial is the one in use as it is kept, tried again, and no change of it. */
+function isTriedAgain(client: ClientInUse, trial: KeptTrial | null): boolean {
+  if (trial?.id !== client.id || trial.audience !== client.audience.kind) return false;
+  return trial.set.at === client.set.at && trial.set.by === client.set.by && trial.secret() === client.secret();
+}
+
+/** The client that signs people in, as it is read beside whichever is shown. */
+function signingIn(client: ClientInUse, trial: KeptTrial | null): CopySignIn['inUse'] {
   const { id, audience } = client;
-  const domain = audience.kind === 'company' ? audience.domain : null;
-  return { tested: tested === null ? null : { ...tested, domain }, inUse: { clientId: id, audience: audience.kind } };
+  const [isOnTrial, isUnreadable] = [isTriedAgain(client, trial), client.secret() === null];
+  return { clientId: id, audience: audience.kind, isOnTrial, isUnreadable };
+}
+
+/** Who passed the trial of the client in use, with the company it lets in; null when nobody did, or none is in use. */
+function passedOf(client: ClientInUse | null, tested: ClientInUse['tested']): CopySignIn['tested'] {
+  if (client === null || tested === null) return null;
+  const { audience } = client;
+  return { ...tested, domain: audience.kind === 'company' ? audience.domain : null };
 }
 
 /** Somebody as they are kept, when the asker may be told of them; null otherwise, as for nobody. */
@@ -111,7 +118,8 @@ export class SignInSetup {
     return {
       ...shown,
       setBy: toldOf(shown.setBy, knows),
-      ...used(inUse, tested),
+      tested: passedOf(inUse, tested),
+      inUse: inUse === null ? null : signingIn(inUse, trial),
       redirect: returns.registered(),
       willLinkOwner: isOnOwnMachine && isByName,
       otherWays: { byName: isOnOwnMachine, company: false },

@@ -80,18 +80,17 @@ void test('the delete is done by the workspace’s name, and a refusal is the fo
   assert.deepEqual([done.seen.asked, refused.seen.rendered.length], [['open', 'remove Acme'], 1]);
 });
 
-void test('#464: once it is deleted the page is told what the server said, whatever it was told as it opened', async () => {
+void test('#464: once it is deleted the form is answered as the server said, whatever the page was told as it opened', async () => {
   const told: unknown[] = [];
   for (const isLast of [true, false]) {
     const shown = { ...DANA, workspace: { ...DANA.workspace, last: !isLast } };
     const { seen, mounted } = makePage({ shown, last: isLast });
     await mounted;
-    const drawn = await seen.props[0]?.onDelete(DANA.workspace).then(() => seen.props.length);
-    told.push([drawn, seen.props.map(({ workspace }) => workspace?.last), seen.props[1]?.workspace?.name]);
+    told.push([await seen.props[0]?.onDelete(DANA.workspace), seen.props.length]);
   }
   assert.deepEqual(told, [
-    [2, [false, true], 'Acme'],
-    [2, [true, false], 'Acme'],
+    [{ ok: true, last: true }, 1],
+    [{ ok: true, last: false }, 1],
   ]);
 });
 

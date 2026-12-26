@@ -190,7 +190,7 @@ const payments = fc
     const payment = makePlanPayment({
       epic,
       termsDays,
-      invoices: invoices.map((date) => ({ number: date, date, amount: 1 })),
+      invoices: invoices.map((date) => ({ id: date, number: date, date, amount: 1 })),
     });
     return trigger === undefined ? payment : { ...payment, trigger };
   });

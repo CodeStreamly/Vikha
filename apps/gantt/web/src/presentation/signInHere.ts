@@ -6,7 +6,7 @@
  */
 import type { PageSession } from '../application/session.ts';
 import { pageOf } from '../application/signInPage.ts';
-import { mustSayWho, signInWays } from '../application/who.ts';
+import { mustSayWho, signInWays, type Enter } from '../application/who.ts';
 import { mountSignIn, startOf } from './signIn.ts';
 import { mountWho } from './who.ts';
 
@@ -14,13 +14,12 @@ import { mountWho } from './who.ts';
 type SignInHereHost = Parameters<typeof mountSignIn>[0] &
   Parameters<typeof mountWho>[0] & { readonly location: { reload(): void } };
 
-/** Entering under a name: null once entered, else the reason to show. */
-type Enter = (name: string) => Promise<string | null>;
-
 /** How a name is entered, and the page an account's sign-in ends on when it is not the one the person is on. */
 interface Entry {
   readonly enter: Enter;
   readonly page?: string;
+  /** Who has just signed out here; nothing when nobody has. */
+  readonly signedOut?: string | null;
 }
 
 /**
@@ -29,9 +28,13 @@ interface Entry {
  * @remarks
  * A name entered loads this page again; an account's sign-in ends on `page`.
  */
-export function mountSignInHere(window: SignInHereHost, session: PageSession, { enter, page }: Entry): void {
+export function mountSignInHere(
+  window: SignInHereHost,
+  session: PageSession,
+  { enter, page, signedOut = null }: Entry,
+): void {
   if (!mustSayWho(session)) {
-    mountSignIn(window, page === undefined ? session : { ...session, page });
+    mountSignIn(window, { ...session, signedOut, ...(page !== undefined && { page }) });
     return;
   }
   mountWho(window, {
@@ -43,6 +46,7 @@ export function mountSignInHere(window: SignInHereHost, session: PageSession, { 
     names: session.names,
     isEmpty: session.isEmpty ?? false,
     refusal: session.outsider?.why ?? null,
+    signedOut,
     start: (way) => {
       window.location.assign(startOf(way, page ?? pageOf(window.location)));
     },

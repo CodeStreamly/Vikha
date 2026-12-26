@@ -7,7 +7,8 @@
  * @remarks
  * The design system's `GanttPay.warnings`. Its «accepted and not invoiced» needs the client's acceptance, which no plan
  * holds yet. The `source` a problem of money names is the source of payments the workspace trusts, and `upTo` the day
- * that source reaches: both null while the payments are Vikha's own.
+ * that source reaches: both null while the payments are Vikha's own. The two of the invoice task are asked only of a
+ * plan whose tasks open in a tracker.
  */
 import { dayNumber } from './days.ts';
 import { expectedDue, isPaid, lateSince, receivedOf } from './paymentDue.ts';
@@ -49,6 +50,11 @@ function payLate(payment: GanttPayment, { plan }: PlanFacts): Problem[] {
   return [told(payment, LATE[state], { n, date: day, amount, currency, source: null, state, ...part, upTo: null })];
 }
 
+/** Whether a payment's invoice is a task in a tracker, whose day and absence then say something. */
+function hasInvoiceTasks({ plan }: PlanFacts): boolean {
+  return plan.taskUrlBase !== '';
+}
+
 /** `invoiceDate`: its open invoice task is due on another day than the money is expected. */
 function invoiceDate(payment: GanttPayment, facts: PlanFacts): Problem[] {
   const task = facts.item(payment.task);
@@ -81,9 +87,10 @@ function noRate(payment: GanttPayment, { reporting }: GanttFinance): Problem[] {
 export function paymentProblems(facts: PlanFacts): Problem[] {
   const { payments = [], finance } = facts.plan;
   if (finance === undefined) return [];
+  const unpaid = hasInvoiceTasks(facts) ? [payLate, invoiceDate, noInvoiceTask] : [payLate];
   return payments.flatMap((payment) => {
     const isOut = !isPaid(payment, finance);
-    const ofUnpaid = isOut ? [payLate, invoiceDate, noInvoiceTask].flatMap((rule) => rule(payment, facts)) : [];
+    const ofUnpaid = isOut ? unpaid.flatMap((rule) => rule(payment, facts)) : [];
     return [...ofUnpaid, ...noRate(payment, finance)];
   });
 }

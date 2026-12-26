@@ -8,7 +8,15 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { ClientInUse } from '../../src/application/signInTrialPorts.ts';
 import { makeCopyClient } from '../ownSignIn.ts';
-import { AT, makeInUse, makeSavedView, makeToTry, makeView, openSettingUp as setting } from '../signInClients.ts';
+import {
+  AT,
+  makeInUse,
+  makeSavedView,
+  makeSigningIn,
+  makeToTry,
+  makeView,
+  openSettingUp as setting,
+} from '../signInClients.ts';
 
 /** Dana, who entered a copy on its own machine by her name, and may be told of everybody. */
 const BY_NAME = { isOnOwnMachine: true, isByName: true, knows: () => true };
@@ -44,7 +52,7 @@ test('a client in use for anyone names no company', async () => {
 
 test('a client in use that nobody tried is saved and not tried, with itself as the one people sign in with', async () => {
   const { setup } = await setting(makeCopyClient({ tested: null }));
-  const inUse = { clientId: 'client-1', audience: 'company' } as const;
+  const inUse = makeSigningIn();
   assert.deepEqual(
     await setup.view(BY_NAME),
     makeView({ state: 'saved', clientId: 'client-1', audience: 'company', ...SET, inUse }),
@@ -80,6 +88,32 @@ test('it is unreadable, tried before or not, while no other signs people in', as
   assert.deepEqual(states, ['unreadable', 'unreadable']);
 });
 
+test('#430: the client in use tried again is said to be the one on trial; its new secret, or whom it lets in, is a change of it', async () => {
+  const { setup, trials } = await setting(makeCopyClient());
+  const again = await trials.again('client-1');
+  const said = [(await setup.view(BY_NAME)).inUse?.isOnTrial];
+  assert.ok(again);
+  const changes = [
+    { secret: () => 'client-secret-new' },
+    { audience: 'anyone' as const },
+    { set: { by: 'Omar', at: again.set.at } },
+    { set: { by: again.set.by, at: '2027-01-15T08:05:00Z' } },
+    { id: 'client-2' },
+  ];
+  for (const change of changes) {
+    trials.trial = { ...again, ...change };
+    said.push((await setup.view(BY_NAME)).inUse?.isOnTrial);
+  }
+  assert.deepEqual(said, [true, false, false, false, false, false]);
+});
+
+test('#751: beside a client on trial it is said that the secret of the one in use no longer opens', async () => {
+  const { setup } = await setting(makeCopyClient({ secret: () => null }));
+  await setup.save(SAVE, 'Dana');
+  const { state, clientId, inUse } = await setup.view(BY_NAME);
+  assert.deepEqual([state, clientId, inUse], ['saved', 'client-2', makeSigningIn({ isUnreadable: true })]);
+});
+
 test('dropping and removing say whether there was a client to forget', async () => {
   const { setup } = await setting(makeCopyClient());
   const said = [await setup.drop()];
@@ -92,7 +126,7 @@ test('dropping and removing say whether there was a client to forget', async () 
 test("a client in use whose secret the copy's key does not open is unreadable, and still the one in use", async () => {
   const { setup } = await setting(makeCopyClient({ secret: () => null }));
   const { state, inUse } = await setup.view(BY_NAME);
-  assert.deepEqual([state, inUse], ['unreadable', { clientId: 'client-1', audience: 'company' }]);
+  assert.deepEqual([state, inUse], ['unreadable', makeSigningIn({ isUnreadable: true })]);
 });
 
 test('a client on trial is the one shown, beside the one in use, which signs people in as before', async () => {

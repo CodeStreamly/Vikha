@@ -47,16 +47,16 @@ import { inviting } from './application/invitation.ts';
 import { httpInvitations } from './infrastructure/httpInvitations.ts';
 import { mountSignIn, startOf } from './presentation/signIn.ts';
 import { mountSignInHere } from './presentation/signInHere.ts';
-import { canManageCopy, readSession, signOut, type PageSession } from './application/session.ts';
+import { canManageCopy, readSession, type PageSession } from './application/session.ts';
+import { signingInAgain, takeSignedOut } from './presentation/signedOut.ts';
 import { httpEntry } from './infrastructure/httpEntry.ts';
 import { moveToHttps } from './application/secureAddress.ts';
 import { httpsProbe } from './infrastructure/httpsProbe.ts';
 import { readsMembers } from './application/who.ts';
 import { httpMatch } from './infrastructure/httpMatch.ts';
-import { mustMatch, readMatch, skipMatch, type MatchOffer } from './application/match.ts';
-import { matchProps, mountMatch } from './presentation/match.ts';
-import type { SignedInHere } from './presentation/signedIn.ts';
-import { switcherOf } from './presentation/switcher.ts';
+import { keepingMatch, mustMatch, readMatch, skipMatch } from './application/match.ts';
+import { mountMatch } from './presentation/match.ts';
+import { signedInHere, type Entered } from './presentation/signedInHere.ts';
 import { httpWorkspaces } from './infrastructure/httpWorkspaces.ts';
 import { httpWaitingInvitations } from './infrastructure/httpWaitingInvitations.ts';
 import { EnteredWorkspaces } from './application/enteredWorkspaces.ts';
@@ -108,12 +108,10 @@ const { session: sessions, enter } = httpEntry(fetchHere, reporter);
 const [matches, invitations] = [httpMatch(fetchHere), { server: httpInvitations(fetchHere), reporter }];
 
 /** Keep a match (null: nobody), then reload; a refusal goes back to TrackerMatch, which shows it. */
-const keepMatch = (person: string | null): Promise<void> => matches.keep(person).then(reloadHere);
+const keepMatch = keepingMatch(matches, reloadHere);
 
-/** Sign out (where nobody signs in, forget who entered), then reload onto the sign-in screen or the first visit. */
-const signOutHere = (): void => {
-  void signOut(sessions, reporter, reloadHere);
-};
+/** What signing out goes through: whoever is left in the browser goes on, else the sign-in says who is out. */
+const leaving = { sessions, reporter, go: goTo, toSignIn: signingInAgain(window, reloadHere) };
 
 /** The copy's workspaces at the server, and where a failure to reach them goes. */
 const workspaces = { source: httpWorkspaces(fetchHere), reporter };
@@ -140,20 +138,8 @@ const switcherWiring = {
 const { redraw: redrawn } = switcherWiring;
 const deleting = { workspace: httpWorkspace(fetchHere), session: sessions, reporter, go: goTo, redraw: redrawn };
 
-/** What the page shows of the person who entered: who they are in the tracker, their workspaces, a sign-in refused. */
-interface Entered extends Pick<SignedInHere, 'refusal'> {
-  readonly offer: MatchOffer | null;
-  readonly workspaces: EnteredWorkspaces;
-}
-
-/** The person who entered, as the page shows them: here, their way out, who they are in the tracker. */
-function signedInHere(session: PageSession, entered: Entered): SignedInHere | null {
-  if (session.person === null) return null;
-  const tracker = matchProps(entered.offer, keepMatch);
-  const switcher = switcherOf(() => entered.workspaces.rows(), { ...switcherWiring, session });
-  const { refusal } = entered;
-  return { ...session.person, place: window.location.host, onSignOut: signOutHere, tracker, switcher, refusal };
-}
+/** What the person's own menu and the switcher go through. */
+const here = { place: window.location.host, keepMatch, leaving, switcher: switcherWiring };
 
 /** What only the page opened for a person has, and shows even over an open window; the rest is the page's own. */
 type OpenedParts = Pick<Parameters<typeof rereading>[0], 'team' | 'copySignIn' | 'workspaces' | 'draw'> & {
@@ -179,11 +165,11 @@ function openPlan(session: PageSession, entered: Entered): void {
   const clients = openConnectionsPart(connections, key);
   const today = minuteIn(new Date(), new Intl.DateTimeFormat().resolvedOptions().timeZone).slice(0, 10);
   const people = openTeam(new MembersKeeper(members, session.person), reporter, readsMembers(session));
-  const owner = session.person?.role === 'owner' ? ownerActsIn(window, entered.workspaces, deleting) : null;
+  const owner = session.person?.role === 'owner' ? ownerActsIn(entered.workspaces, deleting) : null;
   const setup = openSetup(setups, reporter, { owner, letIn });
   const copySignIn = openGoogleSignIn(httpCopySignIn(fetchHere), { reporter, go: goTo, redraw: switcherWiring.redraw });
   const draw = mountPage({
-    signedIn: signedInHere(session, entered),
+    signedIn: signedInHere(session, entered, here),
     window,
     versionProps: () => versionProps(versions.shown(), VIKHA_PAGE, canManageCopy(session) ? versions.actions : null),
     connections: clients.props,
@@ -230,6 +216,9 @@ async function openEntered(session: PageSession, refusal: string | null): Promis
   mountMatch(window, offer, { onMatch: keepMatch, onSkip: () => void skipMatch(matches, reporter, reloadHere) });
 }
 
+/** Who signed out on the page before this one, taken whatever is shown. */
+const signedOut = takeSignedOut(window);
+
 void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), reporter }).then(async (isMoving) => {
   if (isMoving) return;
   const session = await readSession(sessions, reporter);
@@ -237,9 +226,11 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
     nowhere: mountNoWorkspace,
     lead: waysOn(window).lead,
     sayWho: (who) => {
-      mountSignInHere(window, who, { enter });
+      mountSignInHere(window, who, { enter, signedOut });
     },
-    signIn: mountSignIn,
+    signIn: (at, nobody) => {
+      mountSignIn(at, { ...nobody, signedOut });
+    },
     invite: (invited) => void mountInvitation(window, invited, { ...invitations, ...workspaces }),
     make: (making) => void asides.make(making),
     join: (person) => void asides.join(person),

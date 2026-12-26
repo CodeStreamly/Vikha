@@ -5,7 +5,7 @@
  * gives them.
  *
  * @remarks
- * The rows say a reason in the row of the state the act was pressed in, and it goes with that row.
+ * The reason stands over the key's row, which shows the key as it is by then.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -16,6 +16,9 @@ import { openDesignSystem } from '../../designSystem.ts';
 import { reporter } from '../../fixtures.ts';
 import { fakeKeys, makeKeptState, makeKeyState } from '../../keys.ts';
 import { makePressedPage } from '../../pressing.ts';
+
+/** What the rows say of a key changed meanwhile, in their own words. */
+const SAID = /The key was changed elsewhere meanwhile\. Nothing was done/u;
 
 const design = await openDesignSystem();
 
@@ -37,26 +40,25 @@ async function makeRows(source: ReturnType<typeof fakeKeys>) {
 /** Refused, since the key is another by now. */
 const refused = (): Promise<never> => Promise.reject(new AgentKeyRefusedError('changed', CHANGED));
 
-void test('a first key refused, one being kept by then, says why; pressed again, the key kept is shown', async () => {
+void test('a first key refused, one being kept by then, says why over the key kept', async () => {
   const source = fakeKeys();
   const page = await makeRows(source);
   source.issue = refused;
   source.state = makeKeptState();
   await page.press('Issue a key');
-  const said = page.words();
-  await page.press('Issue a key');
-  assert.match(said, /No key was issued\. The agent key was changed meanwhile, so nothing was done/u);
+  assert.match(page.words(), SAID);
   assert.match(page.words(), /Replace the key.*Remove the key/u);
 });
 
-void test('a replacement refused, the key being gone by then, says why in the question it was asked in', async () => {
+void test('a replacement refused, the key being gone by then, says why, and a first one can be issued', async () => {
   const source = fakeKeys(makeKeptState());
   const page = await makeRows(source);
   source.replace = refused;
   source.state = makeKeyState();
   await page.press('Replace the key');
   await page.press('Replace the key');
-  assert.match(page.words(), /The agent key was changed meanwhile, so nothing was done/u);
+  assert.match(page.words(), SAID);
+  assert.match(page.words(), /Issue a key/u);
 });
 
 void test('an answer that never came is said as that, though the key was made', async () => {

@@ -10,6 +10,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CopySignIn } from '@vikha/domain';
+import type { GoogleSignIn } from '../../../../design-system/index.d.ts';
+import { SignInRefusedError } from '../../../src/application/copySignIn.ts';
 import { RequestRefusedError } from '../../../src/application/ports.ts';
 import { mountPage } from '../../../src/presentation/ganttPage.ts';
 import { openGoogleSignIn } from '../../../src/presentation/googleSignIn.ts';
@@ -23,6 +25,7 @@ import {
   makeInUse,
   makeNoneShown,
   makeSaved,
+  makeSigningIn,
 } from '../../copySignIn.ts';
 import { handed, opened } from '../../signInOpened.ts';
 import { makeDrawnWindow, openDesignSystem } from '../../designSystem.ts';
@@ -90,14 +93,57 @@ void test('AC4: failed beside the one in use, it says how, in Google’s words a
     [state, clientId, failed, inUse],
     [
       ...['failed', 'client-2', { kind: 'wrongSecret', why: 'The OAuth client was not found.', at: AT }],
-      { clientId: 'client-1', audience: 'workspace' },
+      { clientId: 'client-1', audience: 'workspace', same: false, unreadable: false },
     ],
   );
 });
 
 void test('AC4: saved beside the one in use and not tested yet, it says which one people sign in with', async () => {
   const { state, clientId, inUse } = handed(await opened(makeSaved({ inUse: makeInUse().inUse })));
-  assert.deepEqual([state, clientId, inUse], ['saved', 'client-2', { clientId: 'client-1', audience: 'workspace' }]);
+  assert.deepEqual(
+    [state, clientId, inUse],
+    ['saved', 'client-2', { clientId: 'client-1', audience: 'workspace', same: false, unreadable: false }],
+  );
+});
+
+void test('#430, #751: beside a client on trial it says whether that is the one in use tried again, and whether its secret opens', async () => {
+  const [again, closed] = [makeSigningIn({ isOnTrial: true }), makeSigningIn({ isUnreadable: true })];
+  const shown: unknown[] = [];
+  for (const inUse of [again, closed]) {
+    const beside = handed(await opened(makeFailedBeside({ inUse }))).inUse;
+    shown.push([beside?.same, beside?.unreadable]);
+  }
+  assert.deepEqual(shown, [
+    [true, false],
+    [false, true],
+  ]);
+});
+
+void test('#430: an act on a client another took the place of is not done: it is refused as changed, and that one is shown', async () => {
+  const client = { clientId: 'client-3', audience: 'any', secret: 'client-secret-3' } as const;
+  const acts = [
+    (signIn: GoogleSignIn) => signIn.onSave(client),
+    (signIn: GoogleSignIn) => signIn.onCancel(),
+    (signIn: GoogleSignIn) => signIn.onRemove(),
+  ];
+  const seen: unknown[] = [];
+  for (const act of acts) {
+    const page = await opened(makeFailedBeside());
+    page.server.kept = makeInUse();
+    const refusal: unknown = await Promise.resolve(act(handed(page))).catch((error: unknown) => error);
+    const said = refusal instanceof SignInRefusedError ? [refusal.kind, String(refusal)] : refusal;
+    seen.push([said, page.server.calls, handed(page).state, page.steps, page.reports]);
+  }
+  const why = 'What is saved here changed meanwhile, so nothing was done: look at it, then try again';
+  const refused = [['changed', `SignInRefusedError: ${why}`], ['read', 'read'], 'on', ['redraw'], []];
+  assert.deepEqual(seen, [refused, refused, refused]);
+});
+
+void test('#430: an act no longer this person’s is refused as not allowed and not done, the client still shown', async () => {
+  const page = await opened(makeInUse());
+  page.server.kept = null;
+  await assert.rejects(Promise.resolve(handed(page).onRemove()), { kind: 'notAllowed' });
+  assert.deepEqual([page.server.calls, handed(page).state], [['read', 'read'], 'on']);
 });
 
 void test('AC4: a client whose secret no longer opens says so, with none beside it', async () => {
@@ -108,7 +154,7 @@ void test('AC4: a client whose secret no longer opens says so, with none beside 
 void test('AC4: a save answers how the client stands, refused by Google too, and the page is drawn with it', async () => {
   const page = await opened(makeCopySignIn());
   const { onSave } = handed(page);
-  page.server.kept = makeFailedBeside();
+  page.server.after = makeFailedBeside();
   const answer = await onSave({ clientId: 'client-2', audience: 'any', secret: 'client-secret-2' });
   assert.deepEqual(
     [answer.state, answer.failed, handed(page).state, page.steps],
@@ -120,13 +166,13 @@ void test('AC4: a save the server refuses rejects with its reason, unreported; a
   const page = await opened(makeSaved());
   const { onSave } = handed(page);
   const client = { clientId: 'client-3', audience: 'any' } as const;
-  page.server.refusal = new RequestRefusedError('Enter the secret of this client');
+  page.server.actRefusal = new RequestRefusedError('Enter the secret of this client');
   await assert.rejects(onSave(client), /Enter the secret of this client/u);
-  page.server.refusal = new Error('HTTP 502');
+  page.server.actRefusal = new Error('HTTP 502');
   await assert.rejects(onSave(client), /HTTP 502/u);
   assert.deepEqual(
-    [page.reports, page.steps, handed(page).clientId],
-    [[['HTTP 502', { action: 'save the sign-in of the copy' }]], [], 'client-2'],
+    [page.reports, handed(page).clientId],
+    [[['HTTP 502', { action: 'save the sign-in of the copy' }]], 'client-2'],
   );
 });
 
@@ -157,28 +203,28 @@ void test('AC6: the ways in that stay are the ones the server names for the whol
 
 void test('AC6: cancelling drops the client on trial alone, removing takes every one, and the page is drawn after each', async () => {
   const page = await opened(makeFailedBeside());
-  page.server.kept = makeInUse();
+  page.server.after = makeInUse();
   await handed(page).onCancel();
   const cancelled = handed(page).state;
-  page.server.kept = makeCopySignIn();
+  page.server.after = makeCopySignIn();
   await handed(page).onRemove();
   assert.deepEqual(
     [page.server.calls, cancelled, handed(page).state, page.steps],
-    [['read', 'drop', 'remove'], 'on', 'none', ['redraw', 'redraw']],
+    [['read', 'read', 'drop', 'read', 'remove'], 'on', 'none', ['redraw', 'redraw']],
   );
 });
 
 void test('AC6: a removal that did not happen rejects, and the client stays on the page', async () => {
   const page = await opened(makeInUse());
-  page.server.refusal = new RequestRefusedError('Only the owner of this copy');
+  page.server.actRefusal = new RequestRefusedError('Only the owner of this copy');
   await assert.rejects(Promise.resolve(handed(page).onRemove()), /Only the owner/u);
   await assert.rejects(Promise.resolve(handed(page).onCancel()), /Only the owner/u);
-  assert.deepEqual([handed(page).state, page.steps], ['on', []]);
+  assert.equal(handed(page).state, 'on');
 });
 
 void test('AC6: a cancel and a removal the server failed at are reported, each by its name', async () => {
   const page = await opened(makeFailedBeside());
-  page.server.refusal = new Error('HTTP 502');
+  page.server.actRefusal = new Error('HTTP 502');
   await assert.rejects(Promise.resolve(handed(page).onCancel()), /HTTP 502/u);
   await assert.rejects(Promise.resolve(handed(page).onRemove()), /HTTP 502/u);
   assert.deepEqual(page.reports, [

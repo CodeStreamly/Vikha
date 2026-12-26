@@ -26,8 +26,11 @@ export interface MatchOffer {
 export interface MatchSource {
   /** The offer; null when there is nothing to offer this person; rejects when the server cannot be read. */
   read(): Promise<MatchOffer | null>;
-  /** Keep the match (null: nobody) and resolve with the offer after it; rejects with the server's refusal. */
-  keep(person: string | null): Promise<MatchOffer>;
+  /**
+   * Keep the match (null: nobody) and resolve with the offer after it; rejects with the server's refusal, or as the
+   * request failed, aborted by `signal` too.
+   */
+  keep(person: string | null, signal?: AbortSignal): Promise<MatchOffer>;
 }
 
 /** The offer, or nothing to offer once a failure to read it is reported: the page then opens on the chart. */
@@ -38,6 +41,25 @@ export function readMatch(source: MatchSource, reporter: ErrorReporter): Promise
 /** Whether the page asks right after entering: there is an offer and the person was never asked. */
 export function mustMatch(offer: MatchOffer | null): offer is MatchOffer {
   return offer?.asks === true;
+}
+
+/** How the person chose: the signal is aborted once they try again. */
+interface Choosing {
+  readonly signal: AbortSignal;
+}
+
+/**
+ * The keeping of who the person is (null: nobody), then what follows; a choice taken back meanwhile is followed by
+ * nothing.
+ */
+export function keepingMatch(
+  source: Pick<MatchSource, 'keep'>,
+  then: () => void,
+): (person: string | null, how?: Choosing) => Promise<void> {
+  return async (person, how) => {
+    await source.keep(person, how?.signal);
+    if (how?.signal.aborted !== true) then();
+  };
 }
 
 /** «Skip for now»: keep nobody, so the person is not asked again, then go on; a failure is reported, and it goes on. */

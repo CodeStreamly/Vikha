@@ -6,12 +6,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeServer, fee as feeCost, makePayment, makePaymentLogEntry } from '../fixtures.ts';
+import { makeInvoice } from '../invoices.ts';
 import type { CostChange } from '@vikha/domain';
 import type { GanttCost, PaymentChange } from '../../../design-system/index.d.ts';
 import { ConflictError } from '../../src/application/ports.ts';
 import { httpPayments } from '../../src/infrastructure/httpPayments.ts';
 
-const payment = makePayment({ id: 'PL 1/x', invoices: [{ number: 'A-1', date: '2026-12-01', amount: 1000 }] });
+const payment = makePayment({ id: 'PL 1/x', invoices: [makeInvoice({ id: 'A-1', number: 'A-1' })] });
 
 void test('save posts the receipts, the length of the log the payment was opened with, and the change, to the payment by its id', async () => {
   const s = fakeServer(200, { payment: { ...payment, log: [] } });
@@ -21,7 +22,7 @@ void test('save posts the receipts, the length of the log the payment was opened
     comment: 'c',
     summary: 's',
   });
-  assert.deepEqual(saved.log, []);
+  assert.deepEqual([saved.log, saved.invoices], [[], payment.invoices]);
   assert.deepEqual(s.calls, [
     `POST /api/payments/PL%201%2Fx {"payment":{"received":${JSON.stringify(payment.received)}},` +
       '"seen":0,"change":{"action":"receipt.add","by":"dev-1","comment":"c","summary":"s"}}',

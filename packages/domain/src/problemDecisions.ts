@@ -67,6 +67,20 @@ function lastOf<D extends { readonly at: string }>(
   return last;
 }
 
+/** The blocker a problem's facts name. */
+const BLOCKER = /blocker=(?<key>[^;]+)/u;
+
+/**
+ * The id of the problem a dismissal is about.
+ *
+ * @remarks
+ * One of a task before its blocker, kept under the id of the task alone, is of the blocker its facts name.
+ */
+function saidOf({ id, facts }: Dismissal): string {
+  const blocker = BLOCKER.exec(facts)?.groups?.['key'];
+  return blocker === undefined || id.endsWith(`:${blocker}`) ? id : `${id}:${blocker}`;
+}
+
 /** The check of a rule in a project, or (null) in the whole workspace, as one key. */
 function checkKey(rule: string, project: string | null): string {
   return JSON.stringify([rule, project]);
@@ -82,7 +96,7 @@ interface Decisions {
 export function openProblems(problems: readonly Problem[], { checks = [], dismissed = [] }: Decisions): Problem[] {
   const switches = lastOf(checks, ({ rule, project }) => checkKey(rule, project));
   const isOff = (rule: string, project: string | null): boolean => switches.get(checkKey(rule, project))?.on === false;
-  const said = lastOf(dismissed, ({ id }) => id);
+  const said = lastOf(dismissed, saidOf);
   const isDismissed = (problem: Problem, project: string | null): boolean => {
     const last = said.get(problem.id);
     if (last === undefined || last.returned) return false;

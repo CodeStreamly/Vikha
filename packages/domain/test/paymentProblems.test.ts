@@ -11,9 +11,10 @@ import { factsOf } from '../src/planFacts.ts';
 import type { Problem } from '../src/problem.ts';
 import { makeFinance, makePayment, makePlan, makeWork } from './plans.ts';
 
-/** The problems of this payment, on a plan of these tasks. */
+/** The problems of this payment, on a plan of these tasks, kept in a tracker. */
 function problemsOfOne(over: Partial<GanttPayment>, items: GanttItem[] = [], plan: Partial<GanttPlan> = {}): Problem[] {
-  return paymentProblems(factsOf(makePlan({ payments: [makePayment(over)], finance: makeFinance(), items, ...plan })));
+  const kept = { taskUrlBase: 'https://tracker.example/browse/', finance: makeFinance() };
+  return paymentProblems(factsOf(makePlan({ payments: [makePayment(over)], ...kept, items, ...plan })));
 }
 
 /** The rules those problems are of. */
@@ -103,7 +104,7 @@ test('a payment paid needs no invoice task, nor the day of the one it has', () =
 
 test('a day forecast from the milestone is no debt; the day of an invoice sent is', () => {
   const task = makeInvoiceTask({ due: null });
-  const invoices = [{ number: '7', date: '2026-11-10', amount: 1000 }];
+  const invoices = [{ id: '7', number: '7', date: '2026-11-10', amount: 1000 }];
   const rules = [
     problemsOfOne({ task: 'AC-7' }, [makeLaunch(), task]),
     problemsOfOne({ task: 'AC-7', invoices }, [makeLaunch(), task]),
@@ -132,6 +133,19 @@ test('an invoice task due that very day, with no due day, or for money of no kno
 test('AC3: a payment of a milestone with no task to invoice it by is noInvoiceTask', () => {
   const told = { id: 'noInvoiceTask:P-1', rule: 'noInvoiceTask', msg: 'noInvoiceTask', payment: 'P-1' };
   assert.deepEqual(problemsOfOne({}, [makeLaunch()]), [{ ...told, project: 'site', args: { ms: 'Launch' } }]);
+});
+
+test('a plan of no tracker asks nothing of a task that invoices a payment, and still says what is late', () => {
+  const none = { taskUrlBase: '' };
+  const past = { dueByContract: '2026-12-01' };
+  assert.deepEqual(
+    [
+      problemsOfOne({ task: 'AC-7' }, [makeInvoiceTask()], none),
+      problemsOfOne({}, [makeLaunch()], none),
+      problemsOfOne(past, [], none),
+    ],
+    [[], [], [makeLate('payUnconfirmed')]],
+  );
 });
 
 test('AC3: money that came in another currency with no rate is noRate, once for each receipt', () => {

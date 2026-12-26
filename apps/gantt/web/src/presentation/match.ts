@@ -7,13 +7,13 @@
  * @remarks
  * It draws nothing of its own: both are the design system's, and the page only passes the offer and its callbacks.
  */
-import type { GanttAppProps, SignInProps } from '../../../design-system/index.d.ts';
+import type { GanttAppProps, PressHow, SignInProps } from '../../../design-system/index.d.ts';
 import type { MatchOffer } from '../application/match.ts';
 import type { Host } from './host.ts';
 
 /** What the step does: keep a match (null: nobody), resolving once kept; skip it. */
 interface MatchDeps {
-  readonly onMatch: (person: string | null) => Promise<unknown>;
+  readonly onMatch: (person: string | null, how?: PressHow) => Promise<unknown>;
   readonly onSkip: () => void;
 }
 

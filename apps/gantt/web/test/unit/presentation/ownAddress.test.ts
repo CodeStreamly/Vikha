@@ -13,7 +13,13 @@ import { LUMEN, makeAsides, makeDanas, makeInNone } from '../../asiding.ts';
 import { reporter } from '../../fixtures.ts';
 import { makeWaitingInvitation } from '../../inviting.ts';
 import { makeAddress } from '../../mounting.ts';
-import { fakeWorkspaceSource, makePress, makeSignedInPerson, makeTwoWorkspaceRows } from '../../signingIn.ts';
+import {
+  makeNewWorkspace,
+  fakeWorkspaceSource,
+  makePress,
+  makeSignedInPerson,
+  makeTwoWorkspaceRows,
+} from '../../signingIn.ts';
 
 /** Acme, the one opened last, and Lumen Works, each at its own address. */
 function makePlaced(): WorkspaceRow[] {
@@ -82,7 +88,7 @@ void test('AC2: the first visit to a workspace just joined is at its own address
 void test('AC3: the last step of a first workspace opens its own address', async () => {
   const { asides, made, steps } = makeAsides([]);
   await asides.wait(makeInNone());
-  await made[0]?.onFinish({ name: 'Lumen Works', address: 'lumen', start: 'empty', person: null });
+  await made[0]?.onFinish(makeNewWorkspace({ address: 'lumen' }));
   assert.equal(steps.at(-1), `go ${LUMEN}`);
 });
 

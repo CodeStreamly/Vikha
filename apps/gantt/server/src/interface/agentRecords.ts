@@ -41,7 +41,7 @@ export const RECEIPT = z.object({
   payment: z.string().min(1).max(64),
   date: z.iso.date(),
   amount: z.number().positive(),
-  invoice: z.string().min(1).max(200).optional(),
+  invoice: z.string().min(1).max(200).optional().describe('The id of one of the payment’s invoices (read_payments)'),
   rate: z.number().positive().optional().describe('Dollars per unit; the NBU rate of the day when left out'),
   ...AUTHOR,
 });

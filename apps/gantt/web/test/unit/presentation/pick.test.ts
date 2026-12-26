@@ -202,7 +202,8 @@ void test('AC4: on one’s own machine «Use another account» is the first visi
   const { props, steps, last } = await makeList(makeUnopened(), { ways: ['google', 'name'] });
   props?.onOther?.();
   const ways = last()?.ways ?? [];
-  for (const way of ways) await (way.id === 'name' ? way.onEnter({ name: 'Omar' }) : way.onStart(makePress()));
+  for (const way of ways)
+    await (way.id === 'name' ? way.onEnter({ name: 'Omar' }, makePress()) : way.onStart(makePress()));
   assert.deepEqual(
     [ways.map(({ id }) => id), last()?.workspaces, steps],
     [['name', 'google'], undefined, ['rewrite /', 'enter Omar', 'reload', 'go /auth/start/google']],
@@ -214,7 +215,7 @@ void test('AC4: on one’s own machine «Use another account» lists the names k
   props?.onOther?.();
   const [byName, google] = last()?.ways ?? [];
   assert.ok(byName?.id === 'name');
-  await byName.onEnter({ id: 'Omar', name: 'Omar' });
+  await byName.onEnter({ id: 'Omar', name: 'Omar' }, makePress());
   assert.deepEqual(
     [byName.names?.map(({ name }) => name), google?.id, steps],
     [['Ola', 'Omar'], 'google', ['rewrite /', 'enter Omar', 'reload']],

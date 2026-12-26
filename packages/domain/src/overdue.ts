@@ -5,8 +5,8 @@
  * and the page alike.
  *
  * @remarks
- * A task with no due day of its own goes by its milestone's. A sub-task's day is its parent's to answer for, ongoing
- * work has no end, and an invoice is a payment, not work.
+ * A task with no due day of its own goes by its milestone's while that one is open. A sub-task's day is its parent's to
+ * answer for, ongoing work has no end, and an invoice is a payment, not work.
  */
 import type { GanttItem, IsoDate } from './plan.ts';
 import { isLater } from './problem.ts';
@@ -32,16 +32,21 @@ export function milestoneOf<T extends DueItem>(item: T, itemOf: ItemOf<T>): T | 
   return milestone.loe === true || milestone.status === 'Canceled' ? undefined : milestone;
 }
 
+/** The day a milestone gives to the work under it that has none of its own; null once it is done, for it has been reached. */
+export function milestoneDay(milestone: DueItem | undefined): IsoDate | null {
+  return milestone === undefined || milestone.cat === 'done' ? null : milestone.due;
+}
+
 /** Whether the item is work held to a day, neither done nor canceled. */
 function isExpected({ type, cat, status, ...marks }: DueItem): boolean {
   if (type === 'subtask' || marks.loe === true || marks.invoice === true) return false;
   return status !== 'Canceled' && cat !== 'done';
 }
 
-/** The due day that passed with the task neither done nor canceled: its own, else its milestone's; null when not overdue. */
+/** The due day that passed with the task neither done nor canceled: its own, else its open milestone's; null when not overdue. */
 export function overdueSince<T extends DueItem>(item: T, today: IsoDate, itemOf: ItemOf<T>): IsoDate | null {
   if (!isExpected(item)) return null;
-  const due = item.due ?? milestoneOf(item, itemOf)?.due ?? null;
+  const due = item.due ?? milestoneDay(milestoneOf(item, itemOf));
   return isLater(today, due) ? due : null;
 }
 

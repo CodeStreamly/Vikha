@@ -60,7 +60,7 @@ void test('a copy on the internet offers the account alone, whose sign-in ends o
 
 void test('a copy on its own machine offers the name, which loads this page again once entered', async () => {
   const asked = askedOn(['name']);
-  await wayOf(asked, 'name')?.onEnter({ name: 'Nadia' });
+  await wayOf(asked, 'name')?.onEnter({ name: 'Nadia' }, makePress());
   assert.deepEqual([asked.props?.ways?.map((way) => way.id), asked.steps], [['name'], ['enter Nadia', 'reload']]);
 });
 
@@ -83,7 +83,7 @@ void test('a page that names another to end on starts the account there, and a n
   const page = '/connect?state=state-1';
   const [local, internet] = [askedOn(['google', 'name'], [], LUMEN, page), askedOn(['google'], [], LUMEN, page)];
   await wayOf(local, 'google')?.onStart(makePress());
-  await wayOf(local, 'name')?.onEnter({ name: 'Nadia' });
+  await wayOf(local, 'name')?.onEnter({ name: 'Nadia' }, makePress());
   await wayOf(internet, 'google')?.onStart(makePress());
   const started = 'go /auth/start/google?page=%2Fconnect%3Fstate%3Dstate-1';
   assert.deepEqual([local.steps, internet.steps], [[started, 'enter Nadia', 'reload'], [started]]);
@@ -103,4 +103,17 @@ void test('#385 AC4: on a copy on its own machine who is not in the workspace re
     [props?.ways?.map((way) => way.id), props?.error, props?.refused],
     [['name', 'google'], outsider.why, undefined],
   );
+});
+
+void test('#735: who has just signed out is said by the account’s screen and the name’s alike, and by none when nobody has', () => {
+  const said = [['google'], ['name']].map((ways) => {
+    const seen = makeSeen<SignInProps>();
+    const window = {
+      ...mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }),
+      ...makeAddress([], { pathname: '/', search: '' }),
+    };
+    mountSignInHere(window, { person: null, ways, names: [] }, { enter: fakeEnter([]), signedOut: 'Acme' });
+    return seen.props[0]?.signedOut;
+  });
+  assert.deepEqual([said, askedOn(['google']).props?.signedOut], [['Acme', 'Acme'], undefined]);
 });

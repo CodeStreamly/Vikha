@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import type { SignInProps } from '../../../../design-system/index.d.ts';
 import type { Host } from '../../../src/presentation/host.ts';
 import { matchProps, mountMatch } from '../../../src/presentation/match.ts';
-import { makeMatchOffer, makeVikha } from '../../signingIn.ts';
+import { makeMatchOffer, makePress, makeVikha } from '../../signingIn.ts';
 
 /** A window with `#root` when `hasRoot`, SignIn's props written to `seen`. */
 function makeWindow(seen: SignInProps[], hasRoot = true): Host {
@@ -33,7 +33,7 @@ void test('the step shows the offer, and its match and skip reach the host', asy
     },
   });
   const step = seen[0]?.match;
-  await step?.onMatch('pm-1');
+  await step?.onMatch('pm-1', makePress());
   step?.onSkip?.();
   assert.deepEqual(
     [step?.tracker, step?.people, step?.current, heard],

@@ -38,6 +38,7 @@ async function openedBy(
   const settings = new SettingsKeeper(makeSettingsServer().store);
   await settings.read();
   const owner = {
+    ask: () => Promise.resolve({ last: true }),
     remove: ({ name }: { name: string }) => {
       steps.push(`remove ${name}`);
       return kept === undefined ? Promise.resolve({ ok: true as const }) : Promise.reject(kept);
@@ -74,7 +75,7 @@ void test('#386 AC5: an example the server does not delete stays offered with th
 
 void test('#386 AC5: an owner whose settings could not be read is offered the workspace’s delete alone', async () => {
   const { window, reports } = await openedBy('owner', { unread: new Error('HTTP 502') });
-  assert.deepEqual([Object.keys(window.props()), reports.length], [['onWorkspaceDelete'], 1]);
+  assert.deepEqual([Object.keys(window.props()), reports.length], [['onWorkspaceDelete', 'onWorkspaceDeleteAsk'], 1]);
 });
 
 void test('#381: the owner deletes the workspace from its settings by its name; a refusal is the form’s to say', async () => {
@@ -82,6 +83,11 @@ void test('#381: the owner deletes the workspace from its settings by its name; 
   const acme = { id: 'ws-1', name: 'Acme' };
   assert.deepEqual([await done.window.props().onWorkspaceDelete?.(acme), done.steps], [{ ok: true }, ['remove Acme']]);
   await assert.rejects(refused.window.props().onWorkspaceDelete?.(acme) ?? Promise.resolve(), /Not its name/u);
+});
+
+void test('#752: the owner’s delete asks whether the workspace is the copy’s last', async () => {
+  const { window } = await openedBy('owner');
+  assert.deepEqual(await window.props().onWorkspaceDeleteAsk?.(), { last: true });
 });
 
 void test('#381, #386: a person who is not the owner is offered neither delete', async () => {

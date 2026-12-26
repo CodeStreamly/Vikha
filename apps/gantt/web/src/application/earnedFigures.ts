@@ -36,7 +36,12 @@ function drawn(figures: EarnedFigures): DrawnFigures {
   return {
     ...{ basis: 'hours', apart: null, ongoing: isOngoing, bac, pv, ev, ac, sv, cv, spi, cpi, eac, etc, vac, pct },
     milestones: figures.milestones.map(({ key, title, due, isLate }) => ({ key, title, x: due, late: isLate })),
-    curve: figures.curve.map((week) => ({ monday: week.monday, pv: week.planned, ev: week.earned, ac: week.actual })),
+    curve: figures.curve.map(({ planned, earned, actual, ...week }) => ({
+      ...week,
+      pv: planned,
+      ev: earned,
+      ac: actual,
+    })),
   };
 }
 

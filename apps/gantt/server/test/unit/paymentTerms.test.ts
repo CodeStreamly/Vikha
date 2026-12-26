@@ -23,7 +23,7 @@ test('AC1: a changed payment comes back by its new values, under its new project
     { ...saved, log: saved.log?.length },
     {
       ...{ id: 'PL-1', ...terms, currency: 'EUR', epic: 'AC-2', task: 'AC-5', trigger: 'after', log: 1 },
-      invoices: [{ number: 'A-1', date: '2026-12-01', amount: 1000 }],
+      invoices: [{ id: 'A-1', number: 'A-1', date: '2026-12-01', amount: 1000 }],
       received: [{ date: '2026-12-02', amount: 1000, rate: 1.15, rateSource: 'manual' }],
     },
   );

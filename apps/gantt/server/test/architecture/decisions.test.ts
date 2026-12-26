@@ -85,6 +85,33 @@ test.prop([makeDrawnDecisions()], { numRuns: 1000 })(
   },
 );
 
+/** Problems of one task before each of its blockers, and what was said of them under its own id and the former one. */
+function makeDrawnBlockers() {
+  const blocker = fc.constantFrom('K-1', 'K-2', 'K-3');
+  const problems = fc.uniqueArray(blocker, { minLength: 1 }).map((keys) =>
+    keys.map((one): Problem => {
+      const told = { project: 'site', args: { start: '2026-12-01', blocker: one, blockerDue: '2026-12-03' } };
+      return { ...told, id: `beforeBlocker:K-0:${one}`, rule: 'beforeBlocker', msg: 'beforeBlocker' };
+    }),
+  );
+  const said = fc
+    .record({ blocker, isFormer: fc.boolean(), returned: fc.boolean(), ...decided })
+    .map(({ blocker: one, isFormer, ...rest }): Dismissal => {
+      const facts = `blocker=${one};blockerDue=2026-12-03;start=2026-12-01`;
+      const id = isFormer ? 'beforeBlocker:K-0' : `beforeBlocker:K-0:${one}`;
+      return { ...rest, id, rule: 'beforeBlocker', project: 'site', facts };
+    });
+  return fc.record({ problems, dismissed: fc.array(said, { maxLength: 6 }) });
+}
+
+test.prop([makeDrawnBlockers()], { numRuns: 500 })(
+  '#748: what was said of a task’s blockers, under the task’s id alone too, leaves the server the problems the page lists',
+  ({ problems, dismissed }) => {
+    const left = designed('return NS.GanttChecks.open(input, input.problems);', { problems, dismissed });
+    assert.deepEqual(listedProblems(crossed(openProblems(problems, { dismissed }))), listedProblems(left));
+  },
+);
+
 test('AC6: each problem of the demo’s plan rests on the facts the page reads, and each rule is of the area it takes', () => {
   const problems = problemsOf(buildStudioPlan(), problemSettingsOf({}));
   const read = designed('return input.problems.map(NS.GanttChecks.facts);', { problems });

@@ -13,7 +13,7 @@ import type { SignInProps } from '../../../design-system/index.d.ts';
 import type { ErrorReporter } from '../application/ports.ts';
 import type { PageSession, WaitingAccount } from '../application/session.ts';
 import type { WaitingInvitation, WaitingInvitationSource } from '../application/waitingInvitations.ts';
-import { mustSayWho } from '../application/who.ts';
+import { mustSayWho, type Enter } from '../application/who.ts';
 import { pickWorkspace, type WorkspaceRow, type WorkspaceSource } from '../application/workspaces.ts';
 import { workspaceOf } from './signedIn.ts';
 import { drawingSignIn, START, startOf, takeRefusal } from './signIn.ts';
@@ -41,8 +41,7 @@ interface PickDeps {
   readonly source: Pick<WorkspaceSource, 'open'>;
   readonly invited: Pick<WaitingInvitationSource, 'accept'>;
   readonly reporter: ErrorReporter;
-  /** Enter under this name: null once entered, else the reason. */
-  readonly enter: (name: string) => Promise<string | null>;
+  readonly enter: Enter;
 }
 
 /** Whether the page's address asks for the list. */

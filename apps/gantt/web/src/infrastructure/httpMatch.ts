@@ -48,8 +48,9 @@ export function httpMatch(fetchFn: Fetch<'GET' | 'PUT'>): MatchSource {
       const reply = await fetchFn('/api/match', readRequest('GET'));
       return NOBODY_NAMED.includes(reply.status) ? null : offerIn(reply);
     },
-    keep: async (person) => {
-      const offer = await offerIn(await fetchFn('/api/match', jsonRequest('PUT', { person })));
+    keep: async (person, signal) => {
+      const sent = { ...jsonRequest('PUT', { person }), ...(signal && { signal }) };
+      const offer = await offerIn(await fetchFn('/api/match', sent));
       if (offer === null) throw new Error('The server kept the match but offers nothing');
       return offer;
     },

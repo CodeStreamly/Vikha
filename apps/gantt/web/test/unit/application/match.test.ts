@@ -6,9 +6,9 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mustMatch, readMatch, skipMatch, type MatchSource } from '../../../src/application/match.ts';
+import { keepingMatch, mustMatch, readMatch, skipMatch, type MatchSource } from '../../../src/application/match.ts';
 import { reporter } from '../../fixtures.ts';
-import { makeMatchOffer } from '../../signingIn.ts';
+import { makeMatchOffer, makePress, makeTakenBack } from '../../signingIn.ts';
 
 /** A server whose read gives this offer, or fails when `fails`; every match kept written to `kept`. */
 function makeSource(kept: (string | null)[], fails = false): MatchSource {
@@ -44,5 +44,24 @@ void test('skipping keeps nobody and goes on, and goes on after a failure too, r
   assert.deepEqual(
     [kept, went, heard.reports],
     [[null, null], ['on', 'on after failure'], [['HTTP 500', { action: 'skip who you are in the tracker' }]]],
+  );
+});
+
+void test('#645: a match kept is followed by what comes next, unless the person took it back; a refusal by nothing', async () => {
+  const [kept, went] = [[] as (string | null)[], [] as string[]];
+  const keep = keepingMatch(makeSource(kept), () => went.push(String(kept.at(-1))));
+  await keep('pm-1', makePress());
+  await keep(null, makeTakenBack());
+  await keep('dev-1');
+  await assert.rejects(
+    keepingMatch(makeSource(kept, true), () => went.push('never'))('pm-1', makePress()),
+    /HTTP 500/u,
+  );
+  assert.deepEqual(
+    [kept, went],
+    [
+      ['pm-1', null, 'dev-1', 'pm-1'],
+      ['pm-1', 'dev-1'],
+    ],
   );
 });

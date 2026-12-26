@@ -6,8 +6,9 @@
  * @remarks
  * The page sends the payment with one receipt added, fixed or removed. Only `received` is taken from it; everything
  * else stays as stored. The receipts must fit the action (one more, as many, one fewer), each with a day not after
- * today, an amount above zero, and for a contract not in dollars a rate above zero with its source. The author must be
- * a person of the plan; the comment is required.
+ * today, an amount above zero, and for a contract not in dollars a rate above zero with its source. One that names an
+ * invoice names one of the payment's, or the one it was kept with. The author must be a person of the plan; the comment
+ * is required.
  */
 import { byText } from './days.ts';
 import {
@@ -18,7 +19,7 @@ import {
   type ReceiptAction,
   type ReceiptChange,
 } from '@vikha/domain';
-import { receiptKept, type StoredPayment, type StoredReceipt } from './stored.ts';
+import { invoicesShown, receiptKept, type StoredPayment, type StoredReceipt } from './stored.ts';
 
 /** The reporting currency: every rate is to it. */
 export const REPORTING = 'USD';
@@ -139,7 +140,22 @@ export function record(
     const wrong = receiptProblem(receipt, currency, recording.today);
     if (wrong !== null) throw new RefusedError(`${receipt.date}: ${wrong}`);
   }
+  if (change.action !== 'receipt.restore') refuseStrangeInvoice(stored, received);
   return received.map((receipt) => receiptKept(receipt, currency)).sort((a, b) => byText(a.date, b.date));
+}
+
+/**
+ * Refuse a receipt that names an invoice the payment does not have; the «Undo» of a delete is not asked, since the
+ * receipt it brings back must be the deleted one (`restoring.ts`).
+ */
+function refuseStrangeInvoice(stored: StoredPayment, received: readonly GanttReceipt[]): void {
+  const own = invoicesShown(stored.invoices).map(({ id }) => id);
+  const known = new Set([...own, ...stored.received.map(({ invoice }) => invoice)]);
+  for (const { date, invoice } of received) {
+    if (typeof invoice === 'string' && !known.has(invoice)) {
+      throw new RefusedError(`${date}: the payment has no invoice ${invoice}`);
+    }
+  }
 }
 
 /** The log entry of a kept change, at `2026-12-03T14:05` in the team's time zone. */

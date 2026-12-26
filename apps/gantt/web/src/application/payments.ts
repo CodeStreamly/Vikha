@@ -12,17 +12,24 @@ import type { PaymentChange, GanttPayment as WindowPayment } from '../../../desi
 import { orReported } from './fallback.ts';
 import type { ErrorReporter, PaymentsStore } from './ports.ts';
 
+/** Why an invoice written down, corrected or removed in a payment's window is not saved. */
+const NOT_KEPT = 'Vikha does not keep changes of an invoice yet';
+
 /**
  * Keep the receipts or the new terms; the saved payment (with its log) or the server's reason, which the form shows.
  *
  * @remarks
  * «Undo» after a delete sends the payment as it was with `receipt.restore`; the server brings back the receipt it kept.
+ *
+ * @knownIssue scope - who may change a payment is offered to add, correct and remove its invoices, which Vikha does not
+ * keep yet (#567): each is refused with that reason
  */
 export function savePayment(
   store: PaymentsStore,
   payment: WindowPayment,
   change: PaymentChange,
 ): Promise<WindowPayment> {
+  if (change.action.startsWith('invoice.')) return Promise.reject(new Error(NOT_KEPT));
   return store.save(payment, change);
 }
 

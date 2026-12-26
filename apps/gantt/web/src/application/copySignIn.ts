@@ -12,6 +12,23 @@ import { orReported } from './fallback.ts';
 import { RequestRefusedError, type ErrorReporter } from './ports.ts';
 import { reportedUnless } from './reporting.ts';
 
+/**
+ * Why an act came to nothing, of the reasons the settings have their own words for: it is not this person's; no secret
+ * is kept for the client saved; there is no client that can be tried; another stands there than the page showed.
+ */
+export type SignInRefusal = 'notAllowed' | 'noSecret' | 'nothingToTest' | 'changed';
+
+/** An act refused for a reason of a known kind, which the settings say in their own words. */
+export class SignInRefusedError extends RequestRefusedError {
+  readonly kind: SignInRefusal;
+  override readonly name = 'SignInRefusedError';
+
+  constructor(kind: SignInRefusal, message: string) {
+    super(message);
+    this.kind = kind;
+  }
+}
+
 /** The copy's sign-in at the server; an act it refuses rejects with a {@link RequestRefusedError}. */
 export interface CopySignInStore {
   /** How it stands; null when it is not this person's to set up, or the copy's environment sets it. */
@@ -28,7 +45,7 @@ export interface CopySignInStore {
 const NOTHING_TO_TRY = 'There is no client to try: save its id and its secret first';
 
 /** Told to one whose page showed another client, or the same one standing otherwise, than is kept now. */
-const CHANGED = 'What is saved here changed meanwhile: look at it, then test again';
+const CHANGED = 'What is saved here changed meanwhile, so nothing was done: look at it, then try again';
 
 /** Told to one who may set the sign-in up no more. */
 const NOT_YOURS = 'The sign-in of this copy is not yours to set up any more';
@@ -93,24 +110,39 @@ export class CopySignInKeeper {
    *
    * @remarks
    * Asked right before the browser leaves the page, where a refusal could no longer be told on it. What the page says
-   * before a test, whom it signs out among it, is of the client shown: when another is kept by now, that one is shown
-   * from then on and the test refused. One no longer this person's stays shown, since the reason is said beside it.
+   * before a test, whom it signs out among it, is of the client shown.
    *
-   * @throws The {@link RequestRefusedError} when it is not to be tried, with why.
+   * @throws A {@link SignInRefusedError} when it is not to be tried, with why.
    */
   async toTry(): Promise<SeenClient> {
-    const reads = { kind: RequestRefusedError, action: 'read the sign-in of the copy' };
-    const [shown, now] = [this.shown(), await reportedUnless(this.#reporter, reads, () => this.#store.read())];
-    if (now === null) throw new RequestRefusedError(NOT_YOURS);
-    this.#last.keep(now);
-    if (!isShownSame(shown, now)) throw new RequestRefusedError(CHANGED);
-    const { state, clientId, setAt } = now;
-    if (clientId === null || setAt === null || state === 'unreadable') throw new RequestRefusedError(NOTHING_TO_TRY);
+    const { state, clientId, setAt } = await this.#asShown();
+    if (clientId === null || setAt === null || state === 'unreadable') {
+      throw new SignInRefusedError('nothingToTest', NOTHING_TO_TRY);
+    }
     return { clientId, setAt };
   }
 
-  /** The change made and kept as shown; one that failed, rather than was refused, is reported. */
+  /**
+   * How it stands at the server, while that is as the page shows it.
+   *
+   * @remarks
+   * When another client is kept by now, that one is shown from then on, and what was asked of the one before is refused.
+   * A sign-in no longer this person's stays shown, since the reason is said beside it.
+   *
+   * @throws A {@link SignInRefusedError} when it is another's to set up, or changed meanwhile.
+   */
+  async #asShown(): Promise<CopySignIn> {
+    const reads = { kind: RequestRefusedError, action: 'read the sign-in of the copy' };
+    const [shown, now] = [this.shown(), await reportedUnless(this.#reporter, reads, () => this.#store.read())];
+    if (now === null) throw new SignInRefusedError('notAllowed', NOT_YOURS);
+    this.#last.keep(now);
+    if (!isShownSame(shown, now)) throw new SignInRefusedError('changed', CHANGED);
+    return now;
+  }
+
+  /** The change made of the client shown and kept as shown; one that failed, rather than was refused, is reported. */
   async #changed(action: string, change: () => Promise<CopySignIn>): Promise<CopySignIn> {
+    await this.#asShown();
     const now = await reportedUnless(this.#reporter, { kind: RequestRefusedError, action }, change);
     this.#last.keep(now);
     return now;

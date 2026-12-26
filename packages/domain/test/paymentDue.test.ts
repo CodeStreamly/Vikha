@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { expectedDue, lateSince } from '../src/paymentDue.ts';
-import type { GanttPayment } from '../src/plan.ts';
+import type { GanttInvoice, GanttPayment } from '../src/plan.ts';
 import { makeFinance, makePayment, makePlan, makeWork } from './plans.ts';
 
 /** The payment's milestone, due 11 Dec 2026, open. */
@@ -41,11 +41,7 @@ test('a milestone done is counted from the day it closed; one with no day gives 
 });
 
 test('once invoiced, a payment on acceptance is expected its terms after its first invoice', () => {
-  const invoice = (date: string): { number: string; date: string; amount: number } => ({
-    number: date,
-    date,
-    amount: 500,
-  });
+  const invoice = (date: string): GanttInvoice => ({ id: date, number: date, date, amount: 500 });
   const payment = makePayment({ invoices: [invoice('2026-12-09'), invoice('2026-12-02'), invoice('2026-12-05')] });
   assert.deepEqual(expectedDue([milestone()], payment), { day: '2026-12-12', basis: 'invoice' });
 });

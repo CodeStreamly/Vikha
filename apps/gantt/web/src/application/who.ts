@@ -11,6 +11,7 @@
  */
 import { canDo } from '@vikha/domain';
 import type { ErrorReporter } from './ports.ts';
+import { reportedWhen } from './reporting.ts';
 import type { PageSession, SessionSource } from './session.ts';
 
 /** The way of entering by name, as the server lists it. */
@@ -23,11 +24,11 @@ const NOT_KEPT =
 
 /** The server's entering (`/api/who`). */
 export interface WhoSource {
-  /** Enter under this name; rejects with an {@link EntryRefusedError} when the server refuses it, else on any failure. */
-  enter(name: string): Promise<void>;
+  /** Enter under this name; rejects with an {@link EntryRefusedError} when the server refuses it, else as it failed. */
+  enter(name: string, signal: AbortSignal): Promise<void>;
 }
 
-/** The name was refused by the server (empty, too long): its reason is for the person. */
+/** The name was refused (empty, too long), or the browser kept no sign-in: the reason is for the person. */
 export class EntryRefusedError extends Error {}
 
 /** Whether the page asks for the name: the copy offers entering by name and does not know the person yet. */
@@ -60,21 +61,25 @@ interface Entering {
   readonly reporter: ErrorReporter;
 }
 
+/** Enters under a name, rejecting with why they are not in; `signal` is aborted once the person tried again. */
+export type Enter = (name: string, how: { readonly signal: AbortSignal }) => Promise<void>;
+
 /**
- * Enter under this name: null once entered, else the reason to show.
+ * Enter under a name.
  *
  * @remarks
  * The session is read after it, so a browser that dropped the sign-in is told why instead of the same list again.
- * A refusal says what to fix and is not reported; any other failure is, and the person is told it failed.
+ *
+ * @throws An {@link EntryRefusedError} saying what to fix, not reported; any other failure as it was thrown, reported
+ * unless the person took the try back.
  */
-export async function enterAs({ who, sessions, reporter }: Entering, name: string): Promise<string | null> {
-  try {
-    await who.enter(name);
-    const { person, waiting } = await sessions.read();
-    return person === null && waiting === undefined ? NOT_KEPT : null;
-  } catch (error: unknown) {
-    if (error instanceof EntryRefusedError) return error.message;
-    reporter.report(error, { action: 'enter' });
-    return 'Entering failed; try again';
-  }
+export function enteringBy({ who, sessions, reporter }: Entering): Enter {
+  return async (name, { signal }) => {
+    const isExpected = (error: unknown): boolean => signal.aborted || error instanceof EntryRefusedError;
+    await reportedWhen(reporter, { isExpected, action: 'enter' }, async () => {
+      await who.enter(name, signal);
+      const { person, waiting } = await sessions.read();
+      if (person === null && waiting === undefined) throw new EntryRefusedError(NOT_KEPT);
+    });
+  };
 }

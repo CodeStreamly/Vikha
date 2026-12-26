@@ -42,9 +42,9 @@ test('AC1: work behind its plan and over its hours tells its budget, how far off
     ...{ planned: 16, earned: 8, actual: 10, spi: 0.5, cpi: 0.8, isOngoing: false, budget: 40 },
     ...{ ahead: -8, saved: -2, forecast: 50, toSpend: 40, spare: -10, donePercent: 20 },
     curve: [
-      { monday: NOV_30, planned: 20, earned: 8, actual: 10 },
-      { monday: DEC_7, planned: 40, earned: null, actual: null },
-      { monday: DEC_14, planned: 40, earned: null, actual: null },
+      { monday: NOV_30, planned: 16, earned: 8, actual: 10, spi: 0.5, cpi: 0.8 },
+      { monday: DEC_7, planned: 40, earned: null, actual: null, spi: null, cpi: null },
+      { monday: DEC_14, planned: 40, earned: null, actual: null, spi: null, cpi: null },
     ],
     milestones: [{ key: 'AC-9', title: 'Launch', due: 20798, isLate: false }],
   });
@@ -91,7 +91,7 @@ test('AC1: the curve begins with the first planned day or the first hour, whiche
     [
       [
         [NOV_23, 4, 1.8, 0],
-        [NOV_30, 9, 1.8, 0],
+        [NOV_30, 8, 1.8, 0],
         [DEC_7, 9, null, null],
       ],
       [
@@ -110,8 +110,8 @@ test('AC1: this week’s point is as of today, and a week that begins today has 
   assert.deepEqual(
     [curveOf([closing], { worklogs })[0], curveOf([makeBuilding()], { today: '2026-12-07' })[1]],
     [
-      [NOV_30, 20, 8, 2],
-      [DEC_7, 40, 8, 0],
+      [NOV_30, 16, 8, 2],
+      [DEC_7, 24, 8, 0],
     ],
   );
 });
@@ -138,6 +138,32 @@ test('AC1: work that stands nowhere has no curve until an hour is logged on it',
         [NOV_30, 40, 8, 2],
         [DEC_7, 40, null, null],
       ],
+    ],
+  );
+});
+
+/** The indexes of each week of the curve over these tasks. */
+function indexesOf(items: GanttItem[], over: Partial<GanttPlan> = {}): unknown[] {
+  return figuresOf(items, over).curve.map(({ spi, cpi }) => [spi, cpi]);
+}
+
+test('#635: a week over tells the indexes it ended with, the week not over those of the plan’s day', () => {
+  const early = makeBuilding({ start: '2026-11-23', due: '2026-12-04' });
+  const worklogs = [makeWorklog({ date: '2026-11-24', hours: 4 }), makeWorklog({ date: '2026-12-01', hours: 6 })];
+  assert.deepEqual(indexesOf([early], { worklogs }), [
+    [0.4, 2],
+    [0.22, 0.8],
+    [null, null],
+  ]);
+});
+
+test('#635: the weeks of work without end tell no index of the schedule, beside other work only that work’s', () => {
+  const endless = makeBuilding({ key: 'AC-2', project: 'app', cat: 'done', closed: '2026-12-01' });
+  assert.deepEqual(
+    [indexesOf([endless])[0], indexesOf([makeBuilding(), endless])[0]],
+    [
+      [null, null],
+      [0.5, null],
     ],
   );
 });

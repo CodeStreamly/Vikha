@@ -7,7 +7,7 @@
  * @remarks
  * `PUT /api/copy/sign-in` with `{"clientId", "secret", "audience": "company" | "anyone"}` puts the client on trial,
  * where it signs nobody in, and asks Google whether it knows it; a null secret keeps the one kept for this very client,
- * 400 when there is none, as for a body that is not one. `DELETE /api/copy/sign-in/trial` forgets the client on trial;
+ * 400 with `reason: "no-secret"` when there is none, and 400 for a body that is not one. `DELETE /api/copy/sign-in/trial` forgets the client on trial;
  * `DELETE /api/copy/sign-in` the one in use too, whose sessions end. Each change is a line in the history of the
  * workspace the request is served from, on a server of the copy's first.
  *
@@ -17,7 +17,7 @@
  * the owner of its first workspace; anybody else 403, the read too, and so is a request that names nobody: an agent's
  * key reaches none of it. The client's secret is in no answer.
  */
-import type { CopySignIn, CopySignInSave } from '@vikha/domain';
+import { NO_SECRET_KEPT, type CopySignIn, type CopySignInSave } from '@vikha/domain';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { SignInSetup } from '../application/signInSetup.ts';
@@ -106,7 +106,8 @@ async function written(c: Ctx, first: Services, { by, what }: { by: SignedIn; wh
 function saved(c: Ctx, first: Services, setting: Setting): Promise<Response> {
   const { setup, person } = setting;
   return bodyAnswered(c, { limit: MAX_BODY, forbidding: null }, async (text) => {
-    if (!(await setup.save(read(SAVE, text), person.name))) return json(c, 400, { error: NO_SECRET });
+    if (!(await setup.save(read(SAVE, text), person.name)))
+      return json(c, 400, { error: NO_SECRET, reason: NO_SECRET_KEPT });
     await written(c, first, { by: person, what: 'client saved' });
     return json(c, 200, await viewOf(c, setting));
   });

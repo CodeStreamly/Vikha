@@ -17,7 +17,14 @@ import { makeEmail } from '../factories.ts';
 import { makeCopyClient, makeSessionPerson, stopTheClock } from '../ownSignIn.ts';
 import { linesWritten, MACHINE, makeAdministrator, SERVER, sharedCopy } from '../sharedCopy.ts';
 import { cookieHeader } from '../signingIn.ts';
-import { makeSavedView, makeToTry, makeView, openSettingUp, type MemoryClients } from '../signInClients.ts';
+import {
+  makeSavedView,
+  makeSigningIn,
+  makeToTry,
+  makeView,
+  openSettingUp,
+  type MemoryClients,
+} from '../signInClients.ts';
 
 stopTheClock();
 
@@ -100,7 +107,7 @@ test('a client saved beside the one in use changes neither the ways in nor the s
     [status, copy.sessions.kept.size, client, session],
     [200, 1, 'client-1', { error: 'Sign in first', ways: ['google', 'name'], empty: false, names: ['Ola'] }],
   );
-  assert.deepEqual(fieldsOf(view, 'inUse'), [{ clientId: 'client-1', audience: 'company' }]);
+  assert.deepEqual(fieldsOf(view, 'inUse'), [makeSigningIn()]);
 });
 
 test('the client removed is gone with its trial, and the copy is entered by name again', async () => {
@@ -127,7 +134,8 @@ test('the secret is in no answer, typed, kept, refused by the provider or in a b
     [answers.map(([status]) => status), JSON.stringify(answers).includes('client-secret')],
     [[200, 200, 200, 400, 400, 400], false],
   );
-  assert.deepEqual(answers[3], [400, { error: 'Type the secret of this client: none is kept for it' }]);
+  const noSecret = { error: 'Type the secret of this client: none is kept for it', reason: 'no-secret' };
+  assert.deepEqual(answers[3], [400, noSecret]);
 });
 
 test('a client whose trial failed is dropped as one still to be tried is', async () => {

@@ -11,7 +11,7 @@
  * design system's third basis, the day the client accepted, never applies.
  */
 import { addDays } from './days.ts';
-import type { GanttFinance, GanttItem, GanttPayment, GanttPlan, IsoDate } from './plan.ts';
+import type { GanttFinance, GanttInvoice, GanttItem, GanttPayment, GanttPlan, IsoDate } from './plan.ts';
 import { isLater } from './problem.ts';
 
 /** What a payment's expected day is counted from: its contract, its first invoice, or a forecast from its milestone. */
@@ -27,7 +27,9 @@ export interface ExpectedDue {
 type DueItem = Pick<GanttItem, 'key' | 'cat' | 'closed' | 'due'>;
 
 /** What of a payment the expected day reads. */
-type DuePayment = Pick<GanttPayment, 'epic' | 'trigger' | 'dueByContract' | 'termsDays' | 'invoices'>;
+interface DuePayment extends Pick<GanttPayment, 'epic' | 'trigger' | 'dueByContract' | 'termsDays'> {
+  readonly invoices: readonly Pick<GanttInvoice, 'date'>[];
+}
 
 /** The day a payment's first invoice went out; null before any did. */
 function firstInvoice(payment: DuePayment): IsoDate | null {

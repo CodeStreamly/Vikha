@@ -97,7 +97,7 @@ test('a payment of no milestone comes due on its day by contract while money is 
 });
 
 test('a milestone’s payment comes due on the day it is expected, its terms after the invoice or the milestone', () => {
-  const invoices = [{ number: 'INV-1', date: '2026-11-25', amount: 1000 }];
+  const invoices = [{ id: 'INV-1', number: 'INV-1', date: '2026-11-25', amount: 1000 }];
   const payments = [
     makePlanPayment({ id: 'P-1', epic: 'AC-1', termsDays: 5, dueByContract: '2026-11-20', invoices }),
     makePlanPayment({ id: 'P-2', epic: 'AC-1', termsDays: 5, dueByContract: '2026-11-20' }),

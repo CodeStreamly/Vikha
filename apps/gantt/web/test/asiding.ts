@@ -51,7 +51,7 @@ export function makeAsides(listed: WorkspaceRow[] | Error, waiting: WaitingInvit
   };
   const store = { keep: () => Promise.resolve() };
   const { source: invited } = fakeWaiting({ list: waiting }, steps);
-  const deps = { workspaces: { source, reporter: heard }, invited, store, enter: () => Promise.resolve(null) };
+  const deps = { workspaces: { source, reporter: heard }, invited, store, enter: () => Promise.resolve() };
   return { asides: asidesOf(window, deps), made, joined, picked, steps, reports: heard.reports };
 }
 

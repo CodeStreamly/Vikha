@@ -147,9 +147,23 @@ export function receiptKept(receipt: GanttReceipt, currency: string): StoredRece
   return { ...rest, amount: moneyOf(amount, currency) };
 }
 
-/** An invoice as the chart reads it. */
-export function invoiceShown(invoice: StoredInvoice): GanttInvoice {
-  return { number: invoice.number, date: invoice.date, amount: major(invoice.amount) };
+/**
+ * The invoices of a payment as the chart reads them, each with an id of its own among them.
+ *
+ * @remarks
+ * An invoice's id is its number, which is what a receipt is kept with, so a receipt names it. One with no number, or
+ * with the number of one before it, goes by its place.
+ *
+ * @invariant the invoices of a payment are written once, when it is imported, so a place stays an invoice's own
+ */
+export function invoicesShown(invoices: readonly StoredInvoice[]): GanttInvoice[] {
+  return invoices.map(({ number, date, amount }, at) => {
+    const isNamed = number !== '' && invoices.findIndex((one) => one.number === number) === at;
+    return {
+      ...{ id: isNamed ? number : `#${String(at + 1)}`, number: number === '' ? null : number },
+      ...{ date, amount: major(amount) },
+    };
+  });
 }
 
 /** A procurement as the chart reads it. */

@@ -24,7 +24,7 @@ import type {
   WorkspaceRole,
 } from '../application/session.ts';
 import { rightsOf } from './httpMembers.ts';
-import { fieldOf, isNowhere, isTextOrNull, textOf } from './serverAnswer.ts';
+import { bodyOf, failureOf, fieldOf, isNowhere, isTextOrNull, textOf } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
 /** The status of a request from nobody signed in. */
@@ -158,9 +158,9 @@ async function sessionOf(reply: Reply): Promise<PageSession> {
 export function httpSession(fetchFn: Fetch<'GET' | 'POST'>): SessionSource {
   return {
     read: async () => sessionOf(await fetchFn('/api/session', { method: 'GET', headers: {} })),
-    signOut: async () => {
-      const reply = await fetchFn('/api/sign-out', { method: 'POST', headers: {} });
-      if (reply.status !== NO_CONTENT) throw new Error(`Signing out failed: HTTP ${String(reply.status)}`);
+    signOut: async (signal) => {
+      const reply = await fetchFn('/api/sign-out', { method: 'POST', headers: {}, signal });
+      if (reply.status !== NO_CONTENT) throw failureOf(reply.status, await bodyOf(reply));
     },
   };
 }

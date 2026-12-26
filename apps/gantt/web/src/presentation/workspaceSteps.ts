@@ -7,6 +7,9 @@
  * @remarks
  * What is typed is WorkspaceSteps' to keep; nothing is made before the last step's choice, so leaving makes nothing.
  * The address carries the view the person was at behind its `#`, and leaving goes back to it.
+ *
+ * @knownIssue scope - the last step offers to keep the tasks in a tracker or in Vikha, and the answer is dropped: the
+ * workspace is made empty, as when it is put off, since the server has no way to keep it yet. (#729)
  */
 import type { ReactElement } from 'react';
 import type { NewWorkspace, WorkspaceStep, WorkspaceStepsProps } from '../../../design-system/index.d.ts';

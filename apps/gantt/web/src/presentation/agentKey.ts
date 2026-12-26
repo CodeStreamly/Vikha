@@ -85,12 +85,10 @@ class KeyOnPage {
    * @remarks
    * A refusal goes to GanttApp, which says why. Of any other failure it is not known whether the act was done, so it
    * is reported, and GanttApp is given no reason, which it says as that. The page may be behind then, and when the key
-   * was changed meanwhile, so the state is read again. It is not drawn at once: GanttApp says the reason in the row of
-   * the state it was pressed in, which goes with that state. The next draw shows it, and so does pressing again on the
-   * state shown before it, which the server refuses.
+   * was changed meanwhile, so the state is read again and drawn before the refusal is answered: the reason stands over
+   * the key as it is by then.
    */
   async #acted<A extends AgentKeyState>(seen: string | null, act: Act<A>): Promise<A> {
-    const isBehind = seen !== this.#state?.mark;
     try {
       const answer = await act(this.#deps.workspace, seen);
       this.#next = this.#begun + 1;
@@ -99,8 +97,7 @@ class KeyOnPage {
       return answer;
     } catch (error: unknown) {
       if (isShut(error)) throw error;
-      await this.#reread();
-      if (isBehind) this.#deps.redraw();
+      await this.read();
       if (error instanceof AgentKeyRefusedError) throw error;
       this.#deps.reporter.report(error, { action: 'change the agent key' });
       throw new Error('', { cause: error });

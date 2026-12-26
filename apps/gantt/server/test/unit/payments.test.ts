@@ -51,6 +51,21 @@ test('a milestone payment is joined to Jira', () => {
   ]);
 });
 
+test('an invoice is drawn by its number, which a receipt names it by; one with no number, or a number taken, by its place', () => {
+  const got = importedDoc();
+  const [invoice] = storedPayment('PL-1', got).invoices;
+  assert.ok(invoice);
+  const invoices = ['A-1', '', 'A-1', 'A-2'].map((number) => ({ ...invoice, number }));
+  const [drawn] = attach([{ ...storedPayment('PL-1', got), invoices }], got).payments;
+  const told = { date: '2026-12-01', amount: 1000 };
+  assert.deepEqual(drawn?.invoices, [
+    { id: 'A-1', number: 'A-1', ...told },
+    { id: '#2', number: null, ...told },
+    { id: '#3', number: 'A-1', ...told },
+    { id: 'A-2', number: 'A-2', ...told },
+  ]);
+});
+
 test('a payment on start is a prepayment', () => {
   assert.equal(storedPayment('PL-2').trigger, 'before');
 });

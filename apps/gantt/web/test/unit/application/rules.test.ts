@@ -21,6 +21,7 @@ import {
 } from '../../../src/application/rules.ts';
 import { prepare } from '../../../src/domain/plan.ts';
 import { makePayment, plan } from '../../fixtures.ts';
+import { makeInvoice } from '../../invoices.ts';
 import { makeCheckOptions, makeWarning } from '../../problems.ts';
 
 /** A plan whose one item is Acme's launch milestone, due 11 Dec 2026 unless `over` says. */
@@ -49,7 +50,7 @@ void test('a prepayment of a milestone is expected by contract, whatever its mil
   const payment = makePayment({
     epic: 'ACME-1',
     trigger: 'before',
-    invoices: [{ number: '7', date: '2026-12-01', amount: 500 }],
+    invoices: [makeInvoice({ date: '2026-12-01' })],
   });
   assert.deepEqual(paymentDue(planWith(), payment), { day: payment.dueByContract, basis: 'contract', from: null });
 });
@@ -71,10 +72,7 @@ void test('terms of 0 days: the expected day is the day counted from', () => {
 });
 
 void test('an invoiced payment is counted from its first invoice, whichever order the invoices come in', () => {
-  const invoices = [
-    { number: '8', date: '2026-12-05', amount: 400 },
-    { number: '7', date: '2026-12-02', amount: 600 },
-  ];
+  const invoices = [makeInvoice({ id: '8', number: '8', date: '2026-12-05' }), makeInvoice({ date: '2026-12-02' })];
   assert.deepEqual(paymentDue(planWith(), makePayment({ epic: 'ACME-1', invoices })), {
     day: '2026-12-12',
     basis: 'invoice',

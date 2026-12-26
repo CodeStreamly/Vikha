@@ -161,7 +161,7 @@ const PAYMENT = z.object({
   id: SAID,
   ...TERMS,
   ...{ epic: TEXT, task: TEXT },
-  invoices: z.array(z.object({ number: SAID, date: SAID, amount: z.number() })),
+  invoices: z.array(z.object({ id: SAID, number: TEXT, date: SAID, amount: z.number() })),
   received: z.array(RECEIPT),
   trigger: z.enum(['before', 'after']).exactOptional(),
   log: PAYMENT_LOG.exactOptional(),

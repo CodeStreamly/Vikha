@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CopySignIn } from '@vikha/domain';
+import { SignInRefusedError } from '../../src/application/copySignIn.ts';
 import { NoAccessError } from '../../src/application/noAccess.ts';
 import { RequestRefusedError } from '../../src/application/ports.ts';
 import { httpCopySignIn } from '../../src/infrastructure/httpCopySignIn.ts';
@@ -44,7 +45,7 @@ void test('AC4: a read that failed is no answer, whatever its body holds', async
 
 void test('AC4: an answer the page cannot read is refused whole', async () => {
   const outcomes = await outcomesOf(makeUnreadable(), (answer) => readAt(200, answer));
-  assert.deepEqual(outcomes, Array<string>(19).fill('HTTP 200'));
+  assert.deepEqual(outcomes, Array<string>(21).fill('HTTP 200'));
 });
 
 void test('AC4, AC6: the client is saved with PUT, the one on trial dropped and all removed with DELETE, each answering how it stands', async () => {
@@ -70,4 +71,26 @@ void test('AC1, AC4: an act the server refuses says why; one that failed there i
     kinds.push(failure instanceof RequestRefusedError ? `refused: ${failure.message}` : String(failure));
   }
   assert.deepEqual(kinds, [...Array<string>(4).fill('refused: Enter the secret'), 'Error: Enter the secret']);
+});
+
+void test('#430: a refusal the settings have words for is of its kind, any other says the server’s sentence alone', async () => {
+  const answers = [
+    [403, { error: 'Only the owner' }],
+    [400, { error: 'Type the secret', reason: 'no-secret' }],
+    [400, { error: 'Not a client' }],
+    [404, { error: 'Not Found', reason: 'odd' }],
+  ] as const;
+  const kinds: unknown[] = [];
+  for (const [status, answer] of answers) {
+    const failure: unknown = await httpCopySignIn(fakeServer(status, answer).fetchFn)
+      .drop()
+      .catch((error: unknown) => error);
+    kinds.push(failure instanceof SignInRefusedError ? [failure.kind, failure.message] : String(failure));
+  }
+  assert.deepEqual(kinds, [
+    ['notAllowed', 'Only the owner'],
+    ['noSecret', 'Type the secret'],
+    'Error: Not a client',
+    'Error: Not Found',
+  ]);
 });

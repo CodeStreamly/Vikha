@@ -9,7 +9,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import type { Workspace } from '../../src/domain/workspace.ts';
-import type { Env } from '../../src/environment.ts';
+import { accountOf, type Env } from '../../src/environment.ts';
 import { GoogleCalendar } from '../../src/infrastructure/calendar/google.ts';
 import { IcsCalendar } from '../../src/infrastructure/calendar/ics.ts';
 import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
@@ -92,8 +92,12 @@ test("only the copy's first workspace reads a calendar through the copy's consen
   assert.deepEqual([first instanceof GoogleCalendar, beside], [true, null]);
 });
 
-test("a task opens at the site's browse address, and nowhere without a site", () => {
-  assert.deepEqual([browseBase('https://acme.example'), browseBase('')], ['https://acme.example/browse/', '']);
+test("a task opens at its site's browse address once the tracker's account is set, and nowhere before, a site named or not", () => {
+  const envs = [makeWorkspaceEnv(), makeWorkspaceEnv({ ATLASSIAN_API_TOKEN: '' }), {}];
+  assert.deepEqual(
+    envs.map((env) => browseBase(accountOf(env))),
+    ['https://acme.example/browse/', '', ''],
+  );
 });
 
 test('a tracker is named when its account is set or the demo stands in for it, and none is named without either', () => {

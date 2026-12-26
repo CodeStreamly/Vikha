@@ -6,18 +6,13 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { NewWorkspace, WorkspaceStepsProps } from '../../../../design-system/index.d.ts';
+import type { WorkspaceStepsProps } from '../../../../design-system/index.d.ts';
 import type { SignedInPerson } from '../../../src/application/session.ts';
 import { AddressTakenError, type WorkspaceRow } from '../../../src/application/workspaces.ts';
 import { isMakingWorkspace, mountSteps, stepsAddress } from '../../../src/presentation/workspaceSteps.ts';
 import { keptProps, LOOKS, makeSeen, mountedWith, type Look, type Seen } from '../../mounting.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
-import { fakeWorkspaceSource, makeSignedInPerson, makeWorkspaceRow } from '../../signingIn.ts';
-
-/** Lumen Works as the steps hand it over, started empty; `over` changes some of it. */
-function makeFinished(over: Partial<NewWorkspace> = {}): NewWorkspace {
-  return { name: 'Lumen Works', address: 'lumen-works', person: null, start: 'empty', ...over };
-}
+import { fakeWorkspaceSource, makeNewWorkspace, makeSignedInPerson, makeWorkspaceRow } from '../../signingIn.ts';
 
 /** The steps opened by Nadia over a view of people, the server answering with `refusal` (null: done, or free). */
 function makeSteps(
@@ -69,7 +64,7 @@ void test('AC3: one who entered by name is not asked for it again, and no step i
 void test('#764 AC5: one with an account is not asked how they are seen: the workspace is made with its name and photo', async () => {
   const account = { email: makeEmail('nadia'), picture: 'https://photos.example/nadia.png' };
   const { props, steps } = makeSteps(null, { account });
-  await props?.onFinish(makeFinished());
+  await props?.onFinish(makeNewWorkspace());
   assert.deepEqual(
     [props?.steps, steps],
     [
@@ -82,7 +77,7 @@ void test('#764 AC5: one with an account is not asked how they are seen: the wor
 void test('#764 AC5: an account that gives no name is asked for one, and the workspace is made as they answer', async () => {
   const email = makeEmail('nadia');
   const { props, steps } = makeSteps(null, { account: { email, name: email } });
-  await props?.onFinish(makeFinished({ person: { name: 'Nadia Berg', picture: null } }));
+  await props?.onFinish(makeNewWorkspace({ person: { name: 'Nadia Berg', picture: null } }));
   assert.deepEqual(
     [props?.steps, props?.person, steps[0]],
     [
@@ -113,19 +108,19 @@ void test('AC4: leaving before the last step goes back to the view the person wa
 
 void test('AC5: «Start from the example» makes the workspace with the example at the address chosen, then opens it', async () => {
   const { steps, props } = makeSteps();
-  await props?.onFinish(makeFinished({ start: 'example' }));
+  await props?.onFinish(makeNewWorkspace({ start: 'example' }));
   assert.deepEqual(steps, ['add Lumen Works at lumen-works, example', 'to /']);
 });
 
 void test('AC6: «Start empty» makes the workspace empty at the address chosen, then opens it', async () => {
   const { steps, props } = makeSteps();
-  await props?.onFinish(makeFinished());
+  await props?.onFinish(makeNewWorkspace());
   assert.deepEqual(steps, ['add Lumen Works at lumen-works, empty', 'to /']);
 });
 
 void test('AC2: an address taken meanwhile rejects naming the address, for the steps to go back to it, and the page stays', async () => {
   const { steps, reports, props } = makeSteps(new AddressTakenError('Choose another'));
-  await assert.rejects(Promise.resolve(props?.onFinish(makeFinished())), {
+  await assert.rejects(Promise.resolve(props?.onFinish(makeNewWorkspace())), {
     message: 'Choose another',
     field: 'address',
   });

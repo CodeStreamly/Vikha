@@ -11,10 +11,11 @@ import type {
   GanttPayment as WindowPayment,
 } from '../../../design-system/index.d.ts';
 import type { CostsStore, PaymentsStore } from '../application/ports.ts';
+import { paymentOf, type WirePayment } from './paymentAnswer.ts';
 import { answered, holds, jsonRequest, type Fetch, readRequest } from './serverAnswer.ts';
 
 interface Saved {
-  payment: WindowPayment;
+  payment: WirePayment;
   error?: string;
 }
 
@@ -61,15 +62,17 @@ function changedOf(
 export function httpPayments(fetchFn: Fetch<'GET' | 'POST'>): PaymentsStore & CostsStore {
   return {
     save: async (payment: WindowPayment, change: PaymentChange) =>
-      (
-        await answered(
-          await fetchFn(
-            `/api/payments/${encodeURIComponent(payment.id)}`,
-            jsonRequest('POST', { ...changedOf(payment, change), seen: payment.log?.length ?? 0, change }),
-          ),
-          holds<Saved>('payment'),
-        )
-      ).payment,
+      paymentOf(
+        (
+          await answered(
+            await fetchFn(
+              `/api/payments/${encodeURIComponent(payment.id)}`,
+              jsonRequest('POST', { ...changedOf(payment, change), seen: payment.log?.length ?? 0, change }),
+            ),
+            holds<Saved>('payment'),
+          )
+        ).payment,
+      ),
     rate: async (date: IsoDate, currency: string) =>
       (
         await answered(

@@ -118,7 +118,7 @@ void test('a list that could not be read, or is empty, still shows the workspace
 });
 
 void test('a person signed in who is in the team enters changes as themself, and signs out from their own menu', () => {
-  const signOut = (): void => undefined;
+  const signOut = (): Promise<void> => Promise.resolve();
   const props = whoProps(makeSignedInHere({ member: 'dev-1', onSignOut: signOut }));
   assert.deepEqual([props.author, props.onSignOut], ['dev-1', signOut]);
 });
