@@ -42,14 +42,14 @@ void test('AC1, AC2: a connected tracker is under Connections, one not connected
   assert.deepEqual(
     [menu('connections', ANSWERED), menu('connections', NONE)],
     [
-      ['Workspace', 'People', 'Connections*', 'Jira', 'AI and agents', 'Rules and automations'],
-      ['Workspace', 'People', 'Connections*', 'AI and agents', 'Rules and automations'],
+      ['Workspace', 'People', 'Tasks', 'Connections*', 'Jira', 'AI and agents', 'Rules and automations'],
+      ['Workspace', 'People', 'Tasks', 'Connections*', 'AI and agents', 'Rules and automations'],
     ],
   );
 });
 
 void test('AC1: the calendar the time off is read from is under Connections, after the tracker', () => {
-  assert.deepEqual(menu('connections', ANSWERED, { calendar: 'time-off@acme.example' }).slice(2, 6), [
+  assert.deepEqual(menu('connections', ANSWERED, { calendar: 'time-off@acme.example' }).slice(3, 7), [
     'Connections*',
     'Jira',
     'Team calendar',
@@ -59,7 +59,7 @@ void test('AC1: the calendar the time off is read from is under Connections, aft
 
 void test('#427 AC1: the calendar an account connected is under Connections as the one read from an address is', () => {
   const held = { calendar: '', teamCalendar: makeTeamCalendar() };
-  assert.equal(menu('connections', ANSWERED, held)[4], 'Team calendar');
+  assert.equal(menu('connections', ANSWERED, held)[5], 'Team calendar');
 });
 
 void test('AC2: a tracker whose key is not kept yet is not under Connections', () => {
@@ -67,12 +67,12 @@ void test('AC2: a tracker whose key is not kept yet is not under Connections', (
 });
 
 void test('AC3: on a service’s page the menu marks it', () => {
-  assert.equal(menu('jira', ANSWERED)[3], 'Jira*');
+  assert.equal(menu('jira', ANSWERED)[4], 'Jira*');
 });
 
 void test('AC4: a tracker with something left to answer is marked, on Connections while it is folded', () => {
   const [folded, open] = [menu('workspace'), menu('connections')];
-  assert.deepEqual([folded[2], open.slice(2, 4)], ['ConnectionsNot filled in', ['Connections*', 'JiraNot filled in']]);
+  assert.deepEqual([folded[3], open.slice(3, 5)], ['ConnectionsNot filled in', ['Connections*', 'JiraNot filled in']]);
 });
 
 void test('AC5: the first setup with the tracker has one step for it, with tasks in Vikha none', () => {

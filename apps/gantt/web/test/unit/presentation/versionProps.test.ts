@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { versionProps, type PageBuild } from '../../../src/presentation/versionProps.ts';
+import { followVersions, versionProps, type PageBuild } from '../../../src/presentation/versionProps.ts';
 import { serverUpdates } from '../../fixtures.ts';
 
 const onUpdate = (): void => undefined;
@@ -104,4 +104,19 @@ void test('«Check for updates» is offered once the server answered, to a copy 
     ],
     [onCheck, onCheck],
   );
+});
+
+void test('the versions are read as the page opens, and again every five minutes', () => {
+  const steps: string[] = [];
+  const beats: (() => void)[] = [];
+  const setInterval = (work: () => void, ms: number): number => {
+    steps.push(`every ${String(ms / 60_000)} min`);
+    return beats.push(work);
+  };
+  const read = (): Promise<number> => Promise.resolve(steps.push('read'));
+  followVersions({ setInterval }, { read });
+  beats.forEach((beat) => {
+    beat();
+  });
+  assert.deepEqual(steps, ['read', 'every 5 min', 'read']);
 });

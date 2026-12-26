@@ -16,7 +16,7 @@ import { SUPPORT } from '../domain/support.ts';
 import type { GanttAppProps, GanttSettingsShape } from '../../../design-system/index.d.ts';
 import { refreshing, withMembers, type TeamState } from './members.ts';
 import { watchingEntering } from './entering.ts';
-import { keepingPlan } from './keptPlan.ts';
+import { keepingPlan, type HearingPlans } from './keptPlan.ts';
 import { whoProps, type SignedInHere } from './signedIn.ts';
 import type { OwnNotes } from '../application/notes.ts';
 import type { SharedSettings } from '../application/ports.ts';
@@ -33,7 +33,7 @@ import { momentsIn } from './moments.ts';
 import { savedThrough, type SavingProps } from './savingProps.ts';
 
 /** What the page needs from the composition root: the window it lives in, today, and the use cases it calls. */
-interface PageDeps extends HelpDeps, SavingProps {
+interface PageDeps extends HelpDeps, SavingProps, HearingPlans {
   readonly window: Host;
   /** The version, the update button and the reload offer, as they stand at each draw. */
   readonly versionProps: () => VersionProps;
@@ -65,7 +65,7 @@ interface PageDeps extends HelpDeps, SavingProps {
 /** What GanttApp's props are made from: the page's needs without the window, and the design system's share. */
 export type PropDeps = Omit<
   PageDeps,
-  'window' | 'versionProps' | 'connections' | 'workspace' | 'copySignIn' | 'team' | 'notes' | 'signedIn'
+  'window' | 'versionProps' | 'connections' | 'workspace' | 'copySignIn' | 'team' | 'notes' | 'signedIn' | 'work'
 > & {
   /** The design system's GanttSettings.shared. */
   readonly share: (settings: GanttSettingsShape) => SharedSettings;
@@ -116,12 +116,15 @@ export function mountPage(
   const host = document.getElementById('root');
   if (host === null) throw new Error('The page has no #root');
   const root = ReactDOM.createRoot(host);
-  const kept = keepingPlan();
+  const kept = keepingPlan(deps.work);
   const tracker = watchingTracker();
   const freshness = watchingFreshness(deps.clock);
   const entering = watchingEntering();
   const onRefresh = tracker.refreshing(
-    refreshing({ ...deps, onRefresh: entering.refreshing(freshness.refreshing(deps.onRefresh)) }),
+    refreshing({
+      ...deps,
+      onRefresh: entering.refreshing(freshness.refreshing(() => deps.work.refreshed(deps.onRefresh()))),
+    }),
   );
   const wired: PropDeps = { ...deps, onRefresh, share: (s) => Vikha.GanttSettings.shared(s) };
   return function draw(opened, settings) {

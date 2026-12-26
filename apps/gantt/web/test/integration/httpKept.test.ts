@@ -15,7 +15,15 @@ const SAID = { by: 'dev-1', comment: '', summary: 's' };
 
 /** A server that has an answer for every store, a photo's included, and the stores over its fetch. */
 function fakeKept(): { readonly calls: readonly string[]; readonly stores: SavingStores } {
-  const kept = { rate: 1.07, mark: {}, project: {}, timeOff: {}, person: {}, notes: {} };
+  const kept = {
+    rate: 1.07,
+    mark: {},
+    project: {},
+    timeOff: {},
+    person: {},
+    notes: {},
+    work: { statuses: [], types: [] },
+  };
   const { calls, fetchFn } = fakeServer(200, kept);
   const photo = { headers: new Headers(), arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) };
   return { calls, stores: httpKept(async (input, init) => ({ ...(await fetchFn(input, init)), ...photo })) };
@@ -45,6 +53,12 @@ const ASKED: readonly [keyof SavingStores, (stores: SavingStores) => Promise<unk
     'cards',
     ({ cards }) => cards.save({ id: 'dev-1', name: 'Dana', short: 'D', norm: 40 }, { action: 'person.edit', ...SAID }),
     'POST /api/people/dev-1/card',
+  ],
+  [
+    'work',
+    ({ work }) =>
+      work.change({ action: 'work.add', list: 'statuses', entry: { name: 'On hold', means: 'waiting' } }, ''),
+    'POST /api/workspace/work',
   ],
   ['notes', ({ notes }) => notes.read(), 'GET /api/notes'],
   ['profile', ({ profile }) => profile.picture('dev-1'), 'GET /api/people/dev-1/picture'],

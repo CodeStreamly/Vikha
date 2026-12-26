@@ -65,6 +65,7 @@ export function makePropDeps(heard: unknown[] = []): PropDeps {
     onTimeOffSave: unused,
     onPersonSave: unused,
     onProfileSave: unused,
+    onWorkSave: unused,
     getRate: unused,
     share: ({ lang: _lang, theme: _theme, ...shared }) => shared,
   };
@@ -88,6 +89,7 @@ export function makePageDeps(window: Host, heard: unknown[] = []): Parameters<ty
     copySignIn: () => ({}),
     team: () => ({ members: null, onMemberSave: unused }),
     notes: () => ({}),
+    work: { show: () => undefined, refreshed: (pulling) => pulling },
     signedIn: null,
   };
 }

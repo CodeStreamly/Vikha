@@ -264,3 +264,20 @@ void test('GanttApp is mounted once into #root and drawn again with each state, 
   });
   assert.deepEqual(heard, [makeShared({ hiddenPeople: ['bot'] })]);
 });
+
+void test('what keeps the statuses and types hears of the plan drawn and of the one refreshed to', async () => {
+  const [drawn, heard]: [ReturnType<typeof makeDrawn>, unknown[]] = [makeDrawn(), []];
+  const refreshed = { data: prepare(plan()) };
+  const work: Parameters<typeof mountPage>[0]['work'] = {
+    show: (opened) => heard.push(opened),
+    refreshed: async (pulling) => {
+      heard.push(await pulling);
+      return pulling;
+    },
+  };
+  const page = { ...makePageDeps(makeHost(['root'], drawn)), work, onRefresh: () => Promise.resolve(refreshed) };
+  const opened = { plan: plan(), strip: '', state: 'ready' } as const;
+  mountPage(page)(opened, null);
+  await drawn.props[0]?.onRefresh?.();
+  assert.deepEqual([heard.length, heard[0] === opened, heard[1] === refreshed], [2, true, true]);
+});

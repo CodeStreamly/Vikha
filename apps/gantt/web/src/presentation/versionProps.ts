@@ -64,6 +64,18 @@ export function versionProps(
   };
 }
 
+/** How often an open page asks about versions: every five minutes, as long as the server keeps the release list. */
+const CHECK_MS = 300_000;
+
+/** Read what the server runs now, and again as long as the page is open. */
+export function followVersions(
+  window: { setInterval(work: () => void, ms: number): unknown },
+  versions: { read(): Promise<unknown> },
+): void {
+  void versions.read();
+  window.setInterval(() => void versions.read(), CHECK_MS);
+}
+
 /** What of «About Vikha» the page tells itself: its version, and its build and date when it differs and has them. */
 function ownStamp(page: PageBuild, server: string): Partial<VikhaVersion> {
   if (page.version === '') return {};

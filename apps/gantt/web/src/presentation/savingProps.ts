@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What GanttApp saves through the server besides the settings: money, procurements, what the projects are called, what is
- * decided about the problems, the time off, people's cards, and the viewer's own name and photo.
+ * decided about the problems, the time off, people's cards, the viewer's own name and photo, and the statuses and types
+ * of the tasks.
  */
 import type { GanttAppProps } from '../../../design-system/index.d.ts';
 import { saveCost } from '../application/costs.ts';
@@ -12,9 +13,11 @@ import type { ErrorReporter } from '../application/ports.ts';
 import { ProfileKeeper } from '../application/profile.ts';
 import { saveProject } from '../application/projects.ts';
 import type { SavingStores } from '../application/savingStores.ts';
+import type { WorkKeeper } from '../application/work.ts';
 
 /** Where each is kept, and where a failure to read a rate goes. */
-interface SavingDeps extends Omit<SavingStores, 'notes'> {
+interface SavingDeps extends Omit<SavingStores, 'notes' | 'work'> {
+  readonly work: Pick<WorkKeeper, 'save'>;
   readonly reporter: ErrorReporter;
 }
 
@@ -31,12 +34,13 @@ export type SavingProps = Required<
     | 'onTimeOffSave'
     | 'onPersonSave'
     | 'onProfileSave'
+    | 'onWorkSave'
   >
 >;
 
 /** GanttApp's callbacks over these stores. */
 export function savingProps(deps: SavingDeps): SavingProps {
-  const { money, decisions, projects, timeOff, cards, profile, reporter } = deps;
+  const { money, decisions, projects, timeOff, cards, profile, work, reporter } = deps;
   const own = new ProfileKeeper(profile);
   return {
     onPaymentSave: (payment, change) => savePayment(money, payment, change),
@@ -48,13 +52,14 @@ export function savingProps(deps: SavingDeps): SavingProps {
     onTimeOffSave: (off, change) => timeOff.save(off, change),
     onPersonSave: (person, change) => cards.save(person, change),
     onProfileSave: (person, patch) => own.save(person, patch),
+    onWorkSave: (lists, change) => work.save(lists, change),
   };
 }
 
 /** Only what GanttApp saves through, of everything the page is made from. */
 export function savedThrough(deps: SavingProps): SavingProps {
   const { onPaymentSave, getRate, onCostSave, onProjectSave, ...told } = deps;
-  const { onProblemSave, onMarkSave, onTimeOffSave, onPersonSave, onProfileSave } = told;
-  const own = { onProblemSave, onMarkSave, onTimeOffSave, onPersonSave, onProfileSave };
+  const { onProblemSave, onMarkSave, onTimeOffSave, onPersonSave, onProfileSave, onWorkSave } = told;
+  const own = { onProblemSave, onMarkSave, onTimeOffSave, onPersonSave, onProfileSave, onWorkSave };
   return { onPaymentSave, getRate, onCostSave, onProjectSave, ...own };
 }

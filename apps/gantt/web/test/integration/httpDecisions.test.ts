@@ -27,7 +27,8 @@ function saving(server: ReturnType<typeof fakeServer>): SavingProps {
   const people = { timeOff: httpTimeOff(server.fetchFn), cards: httpPersonCards(server.fetchFn) };
   const projects = httpProjects(server.fetchFn);
   const profile = { picture: () => Promise.resolve(null), keep: () => Promise.resolve() };
-  return savingProps({ ...over, ...people, projects, profile, reporter: { report: () => undefined } });
+  const work = { save: () => Promise.resolve() };
+  return savingProps({ ...over, ...people, projects, profile, work, reporter: { report: () => undefined } });
 }
 
 /** The site's check for late work, as GanttApp hands it over to be switched off. */

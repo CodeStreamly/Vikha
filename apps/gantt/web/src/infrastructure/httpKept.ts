@@ -9,6 +9,7 @@ import type { FetchPicture } from './httpProfile.ts';
 import { httpProjects } from './httpProjects.ts';
 import { httpTimeOff } from './httpTimeOff.ts';
 import { httpViewer } from './httpViewer.ts';
+import { httpWork } from './httpWork.ts';
 import type { Fetch } from './serverAnswer.ts';
 
 /** The stores over HTTP. */
@@ -19,6 +20,7 @@ export function httpKept(fetchFn: Fetch<'GET' | 'POST' | 'PUT'> & FetchPicture):
     projects: httpProjects(fetchFn),
     timeOff: httpTimeOff(fetchFn),
     cards: httpPersonCards(fetchFn),
+    work: httpWork(fetchFn),
     ...httpViewer(fetchFn),
   };
 }

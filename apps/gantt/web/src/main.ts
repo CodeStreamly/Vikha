@@ -20,10 +20,11 @@ import { ownedWorkspace } from './application/agentKey.ts';
 import { httpAgentKey } from './infrastructure/httpAgentKey.ts';
 import { open, refresh } from './application/loadPlan.ts';
 import { savingProps } from './presentation/savingProps.ts';
+import { WorkKeeper } from './application/work.ts';
 import { keepSettings, SettingsKeeper, startPage } from './application/settings.ts';
 import { VersionWatch } from './application/versionWatch.ts';
 import { httpUpdates } from './infrastructure/httpUpdates.ts';
-import { versionProps } from './presentation/versionProps.ts';
+import { followVersions, versionProps } from './presentation/versionProps.ts';
 import { httpPlanSource } from './infrastructure/httpPlanSource.ts';
 import { httpKept } from './infrastructure/httpKept.ts';
 import { httpProblems } from './infrastructure/httpProblems.ts';
@@ -73,15 +74,12 @@ import { listenUncaught } from './presentation/uncaught.ts';
 const fetchHere = (input: string, init: RequestInit): Promise<Response> => window.fetch(input, init);
 const reporter = serverReporter(fetchHere, consoleLine);
 listenUncaught(window, reporter);
-const [source, settings] = [httpPlanSource(fetchHere), httpSettings(fetchHere)];
-const keeper = new SettingsKeeper(settings);
+const [source, keeper] = [httpPlanSource(fetchHere), new SettingsKeeper(httpSettings(fetchHere))];
 const setups = new WorkspaceSetupKeeper(httpWorkspaceView(fetchHere), { settings: keeper, reporter });
 const [letIn, kept] = [lettingIn(window, httpTeamCalendar(fetchHere)), httpKept(fetchHere)];
 const problems = new ProblemsKeeper(httpProblems(fetchHere));
 const [notes, members] = [new OwnNotes(kept.notes), httpMembers(fetchHere)];
 const connections = new ConnectionsKeeper(httpConnections(fetchHere), window.location.origin);
-/** How often an open page asks about versions: every five minutes, as long as the server keeps the release list. */
-const VERSION_CHECK_MS = 300_000;
 /** The page as last drawn, so a new answer about versions draws it again. */
 let last: Parameters<ReturnType<typeof mountPage>> = ['loading', null];
 /** Draw the page again as last drawn; nothing until the plan is open. */
@@ -94,6 +92,16 @@ const reloadHere = (): void => {
 const goTo = (url: string): void => {
   window.location.assign(url);
 };
+/** The tasks' statuses and types, drawn again as the server has them when somebody changed them under a form. */
+const work = new WorkKeeper({
+  store: kept.work,
+  plan: source,
+  draw: (opened) => {
+    last = [opened, last[1]];
+    redraw();
+  },
+  reporter,
+});
 /** What the server runs, as last answered. */
 const versions = new VersionWatch({
   source: httpUpdates(fetchHere),
@@ -183,7 +191,8 @@ function openPlan(session: PageSession, entered: Entered): void {
     onRefresh: () => refresh(source),
     /** GanttApp says a refused change itself; any failure but a stale save also goes to the reporter. */
     onSettings: (reported) => versions.night.keep(reported, (shared) => keepSettings({ keeper, reporter }, shared)),
-    ...savingProps({ ...kept, reporter }),
+    ...savingProps({ ...kept, work, reporter }),
+    work,
   });
   const parts = [people, setup, copySignIn].map(({ opened }) => opened);
   const ready = Promise.all([...parts, problems.open(reporter), notes.open(reporter)]);
@@ -197,8 +206,7 @@ function openPlan(session: PageSession, entered: Entered): void {
   void Promise.all([startPage({ keeper, reporter }, () => open(source, reporter), show), ready]).then(([state]) => {
     follow({ team: people, copySignIn, workspaces: entered.workspaces, draw: show, readOver: clients.again }, state);
   });
-  void versions.read();
-  setInterval(() => void versions.read(), VERSION_CHECK_MS);
+  followVersions(window, versions);
 }
 
 /** Right after entering: what `asides.ts` opens in place of the plan, else «Which of these is you?», else the plan. */

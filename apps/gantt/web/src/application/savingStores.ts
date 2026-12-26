@@ -7,10 +7,11 @@ import type { CostsStore, DecisionsStore, PaymentsStore } from './ports.ts';
 import type { ProfileStore } from './profile.ts';
 import type { ProjectsStore } from './projects.ts';
 import type { TimeOffStore } from './timeOff.ts';
+import type { WorkStore } from './work.ts';
 
 /**
  * The stores: the money, the decisions about the problems, what the projects are called, the time off, people's cards, the
- * viewer's notes on them, the viewer's name and photo.
+ * viewer's notes on them, the viewer's name and photo, the statuses and types of the tasks.
  */
 export interface SavingStores {
   readonly money: PaymentsStore & CostsStore;
@@ -20,4 +21,5 @@ export interface SavingStores {
   readonly cards: CardsStore;
   readonly notes: NotesStore;
   readonly profile: ProfileStore;
+  readonly work: WorkStore;
 }

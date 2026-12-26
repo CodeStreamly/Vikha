@@ -35,6 +35,7 @@ function makeStores(over: Partial<Stores>): Stores {
     timeOff: { save: unused },
     cards: { save: unused },
     profile: { picture: unused, keep: unused },
+    work: { save: unused },
     reporter: reporter(),
     ...over,
   };
@@ -122,4 +123,12 @@ void test('the viewer’s photo taken away reaches the profile store as none, an
     ['dev-1', { picture: null }],
     ['dev-1', { picture: PHOTO }],
   ]);
+});
+
+void test('a change of the statuses and types reaches their keeper with the lists GanttApp made of them', async () => {
+  const lists = { statuses: [], types: [] };
+  const { handed, save } = fakeSave(undefined);
+  const change = { action: 'work.remove', list: 'statuses', id: 'hold', to: null, ...SAID } as const;
+  await saving({ work: { save } }).onWorkSave(lists, change);
+  assert.deepEqual(handed, [[lists, change]]);
 });

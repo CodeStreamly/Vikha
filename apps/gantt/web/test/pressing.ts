@@ -114,10 +114,27 @@ class Piece {
     return null;
   }
 
+  /** No mark or attribute is on it to be found by. */
+  matches(): boolean {
+    return false;
+  }
+
   /** The page keeps no focus. */
   focus(): void {
     return undefined;
   }
+}
+
+/** An element that takes whatever the page does to the document itself, and holds nothing. */
+const frame = {
+  ...{ dataset: {}, style: { setProperty: () => undefined } },
+  ...{ setAttribute: () => undefined, removeAttribute: () => undefined },
+};
+
+/** Give the browser what the whole page asks of it besides a part: the document's own elements and its history. */
+export function stretchBrowser(): void {
+  Object.assign(page, { documentElement: frame, body: frame, querySelector: () => null });
+  Object.assign(window, { history: { replaceState: () => undefined, pushState: () => undefined } });
 }
 
 /** Whether React may draw into it: it holds what React asks of an element. */
@@ -133,6 +150,8 @@ interface PressedPage {
   /** Do this and wait until it is drawn. */
   readonly settled: (act: () => Promise<unknown>) => Promise<void>;
   readonly words: () => string;
+  /** Take the page away, so nothing on it is drawn any more. */
+  readonly leave: () => Promise<void>;
 }
 
 /** An empty page to draw parts of this design system into and press, in the language the browser keeps. */
@@ -164,5 +183,10 @@ export async function makePressedPage(vikha: LookHost['Vikha']): Promise<Pressed
     press,
     settled,
     words: () => box.textContent,
+    leave: () =>
+      settled(() => {
+        root.unmount();
+        return Promise.resolve();
+      }),
   };
 }
