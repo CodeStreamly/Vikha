@@ -12,6 +12,7 @@ flowchart LR
     agents_facts["facts"]
     agents_gate["gate"]
     agents_hooks["hooks"]
+    agents_installed_copy["installed-copy"]
     agents_nearby_pattern["nearby-pattern"]
     agents_one_source["one-source"]
     agents_other_sessions["other-sessions"]
@@ -145,6 +146,7 @@ flowchart LR
   agents_cloud_sessions --> workflow_staged_pull_requests
   agents_context7 --> database_migrations_from_the_docs
   agents_gate --> workflow_commit_messages
+  agents_installed_copy --> agents_gate
   agents_nearby_pattern --> agents_defects
   agents_one_source --> agents_technical_decisions
   agents_other_sessions --> agents_talking_to_the_owner
