@@ -56,11 +56,11 @@ test('an agent reads that nobody is matched yet, and is refused someone the trac
     await result(fetch, 'tools/call', { name: 'match_tracker_person', arguments: { person: 'dev-9' } }),
   );
   assert.deepEqual(
-    [JSON.parse(before), refused.isError, refused.content, memory.store.log],
+    [JSON.parse(before), refused.isError, refused.content[0]?.text, memory.store.log],
     [
       { tracker: 'Trackly', people: PEOPLE, current: null, asks: true },
       true,
-      [{ type: 'text', text: "dev-9 is not among the tracker's people" }],
+      "dev-9 is not among the tracker's people",
       [],
     ],
   );

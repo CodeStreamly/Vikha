@@ -22,7 +22,7 @@ const LOGGED = z.object({ log: z.array(z.object({ by: z.string() })) });
 async function readByClient(client: DanasClient): Promise<string> {
   const [, answer] = await readCall(await client.fetch(callWith('secret-2', 'read_people', {})));
   const { result } = z.object({ result: CALLED }).parse(answer);
-  return result.content.map((part) => part.text).join('');
+  return result.content[0]?.text ?? '';
 }
 
 test('the ids an agent reads are the ones a receipt and a procurement are recorded under', async () => {

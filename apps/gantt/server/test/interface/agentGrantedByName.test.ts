@@ -22,5 +22,8 @@ test('an agent granted by a name works on in a workspace no name opens, with tha
   const tokens: TokenService = Object.assign(Object.create(TokenService.prototype) as TokenService, { stillGood });
   const forCredential = (): Promise<typeof services> => Promise.resolve({ ...services, tokens });
   const opened = await openedBy({ ...served, forCredential }, tokenPrincipal('digest-1'));
-  assert.equal(opened?.reach.person?.email, nameEmail('Omar'));
+  assert.deepEqual(
+    opened.map(({ reach }) => reach.person?.email),
+    [nameEmail('Omar')],
+  );
 });

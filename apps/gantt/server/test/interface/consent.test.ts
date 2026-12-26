@@ -198,13 +198,10 @@ test('a read-only grant reads through /mcp and is refused every tool that record
   await fetch(tokenRequest(exchangeFields()));
   const plan = await readCall(await fetch(callWith('secret-2', 'read_plan')));
   const record = await readCall(await fetch(callWith('secret-2', 'refresh_plan')));
+  const content = [READ_ONLY, '{"workspace":{"name":"Acme","address":"acme"}}'].map((text) => ({ type: 'text', text }));
   assert.deepEqual(
     [plan[0], isErrorOf(plan[1]), record],
-    [
-      200,
-      undefined,
-      [200, { jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: READ_ONLY }], isError: true } }],
-    ],
+    [200, undefined, [200, { jsonrpc: '2.0', id: 1, result: { content, isError: true } }]],
   );
 });
 

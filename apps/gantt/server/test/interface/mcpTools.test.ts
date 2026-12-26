@@ -70,7 +70,7 @@ test('before any payment is imported, a receipt names a payment that is not ther
   const called = CALLED.extend({ isError: z.boolean() }).parse(
     await result(fetch, 'tools/call', { name: 'record_receipt', arguments: makeAgentReceipt() }),
   );
-  assert.deepEqual([called.isError, called.content], [true, [{ type: 'text', text: 'PL-1' }]]);
+  assert.deepEqual([called.isError, called.content[0]?.text], [true, 'PL-1']);
 });
 
 test('a rate the agent gives is kept as a manual one', async () => {

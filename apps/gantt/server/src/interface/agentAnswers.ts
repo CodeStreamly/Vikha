@@ -9,7 +9,6 @@
  * anything else is reported and answered with a line that holds no detail.
  */
 import { OutOfReachError } from '../domain/seen.ts';
-import type { McpServer } from '@modelcontextprotocol/server';
 import type { AccessArea, AccessLevel } from '@vikha/domain';
 import { NotFoundError } from '../application/money.ts';
 import { StoreAwayError } from '../application/ports.ts';
@@ -86,9 +85,6 @@ export interface Caller extends Reach {
   readonly ownsCopy: () => Promise<boolean>;
   readonly entry: URL;
 }
-
-/** Puts one tool on a server, over the services, for this caller. */
-export type Registering = (server: McpServer, services: Services, caller: Caller) => void;
 
 /** What a caller other than the owner is told when it calls a tool only the owner may. */
 const OWNERS_ONLY = "Only the workspace's owner may do this: connect with the workspace's agent key";

@@ -12,7 +12,8 @@ import { ITEM_MARKS, PROBLEM_RULES, type Change, type CheckAction } from '@vikha
 import { z } from 'zod';
 import { authorOf } from '../application/author.ts';
 import { decideCheck, decideProblem, decidingSources, markItem } from '../application/decisions.ts';
-import type { Caller, Registering } from './agentAnswers.ts';
+import type { Caller } from './agentAnswers.ts';
+import type { Registering } from './agentPlaces.ts';
 import { askerOf } from './agentReach.ts';
 import { AUTHOR, byAgent, projectSaid } from './agentRecords.ts';
 import { ADDS, CHART, tool } from './agentToolSpec.ts';

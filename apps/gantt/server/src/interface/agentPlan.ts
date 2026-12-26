@@ -15,7 +15,8 @@ import { leftToAct, planSources, readPlan, refreshPlan, refreshSummary } from '.
 import { NotConnectedError } from '../application/ports.ts';
 import type { Narrowed, PlanAsk } from '../domain/planAsk.ts';
 import { RefusedError } from '../domain/recording.ts';
-import type { Caller, Registering } from './agentAnswers.ts';
+import type { Caller } from './agentAnswers.ts';
+import type { Registering } from './agentPlaces.ts';
 import { askerOf } from './agentReach.ts';
 import { ADDS, CHART, MONEY, READS, tool } from './agentToolSpec.ts';
 import { firstLine } from './bodies.ts';

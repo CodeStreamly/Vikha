@@ -110,8 +110,8 @@ export async function result(url: Fetch, method: string, params: object = {}): P
   return RESULT.parse(JSON.parse(sent)).result;
 }
 
-/** A tool's text answer, called with the workspace's key. */
+/** What a tool answers, called with the workspace's key: its first piece, the one before the workspace it is of. */
 export async function tool(url: Fetch, name: string, args: object = {}): Promise<string> {
   const called = CALLED.parse(await result(url, 'tools/call', { name, arguments: args }));
-  return called.content.map((part) => part.text).join('');
+  return called.content[0]?.text ?? '';
 }

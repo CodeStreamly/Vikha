@@ -4,11 +4,12 @@
  * How a tool that only answers is declared: its name, hints, what it needs and takes, and the use case it runs.
  *
  * @remarks
- * A caller that may not run it is told why instead ({@link refusedFor}); the tools a person confirms first ask on
- * their own (`agentAsks.ts`).
+ * It runs in the workspace the call means (`agentPlaces.ts`), and a caller that may not run it there is told why
+ * instead ({@link refusedFor}); the tools a person confirms first ask on their own (`agentAsks.ts`).
  */
 import { z } from 'zod';
-import { answered, refusal, refusedFor, type Caller, type Hints, type Need, type Registering } from './agentAnswers.ts';
+import { answered, refusal, refusedFor, type Caller, type Hints, type Need } from './agentAnswers.ts';
+import { inPlace, MEANT, type Registering } from './agentPlaces.ts';
 import type { Services } from './services.ts';
 
 /** The hints of a tool that only reads. */
@@ -32,13 +33,15 @@ interface ToolSpec<S extends z.ZodObject> {
 
 /** The tool, ready to be put on a server. */
 export function tool<S extends z.ZodObject>(spec: ToolSpec<S>): Registering {
-  return (server, services, caller) => {
+  return (server, places) => {
     const { name, title, description, hints, input, run } = spec;
-    const schema: z.ZodObject = input;
+    const schema: z.ZodObject = input.extend(MEANT.shape);
     const config = { title, description, inputSchema: schema, annotations: hints };
-    const refused = refusedFor(spec, caller);
     server.registerTool(name, config, async (sent) =>
-      refused === null ? answered(services, () => run(services, input.parse(sent), caller)) : refusal(refused),
+      inPlace(places, sent, async ({ services, caller }) => {
+        const refused = refusedFor(spec, caller);
+        return refused === null ? answered(services, () => run(services, input.parse(sent), caller)) : refusal(refused);
+      }),
     );
   };
 }

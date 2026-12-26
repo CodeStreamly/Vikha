@@ -112,7 +112,7 @@ test('on a server a client of another workspace starts none, though its person i
   const updates = new UpdateService(RUNNING, new FakeReleases(), buttonOf(updater));
   const served = { ...(await services(folder(), new KeptReports())), updates };
   const caller = makeCaller({ isOwner: false, canReachCopy: false });
-  const handler = createMcpHandler(() => agentServer(served, caller, []));
+  const handler = createMcpHandler(() => agentServer([{ services: served, caller }]));
   const answer = await asked((request) => handler.fetch(request));
   assert.deepEqual([answer, updater.started], [[ELSEWHERE, true, 0], []]);
 });
@@ -139,7 +139,7 @@ test('a copy that cannot say who owns it starts nothing, tells the agent no deta
   const served = { ...(await services(folder(), reporter)), updates };
   const down = new Error('The database is down');
   const caller = makeCaller({ isOwner: false, ownsCopy: () => Promise.reject(down) });
-  const handler = createMcpHandler(() => agentServer(served, caller, []));
+  const handler = createMcpHandler(() => agentServer([{ services: served, caller }]));
   const answer = await asked((request) => handler.fetch(request));
   assert.deepEqual(
     [answer, updater.started, reporter.reports],

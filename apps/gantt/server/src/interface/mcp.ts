@@ -36,6 +36,7 @@ import { scopeOf, type AgentRights } from '../domain/access.ts';
 import { planEventsExtension } from './agentEvents.ts';
 import { hasAgentKey, keyDigest } from './agentKey.ts';
 import type { Caller } from './agentAnswers.ts';
+import type { AgentPlace, AgentPlaces } from './agentPlaces.ts';
 import { keyPrincipal, openedBy, principalIn, tokenPrincipal, type OpenedWorkspace } from './agentReach.ts';
 import { agentServer } from './agentTools.ts';
 import type { Bound, Ctx } from './answering.ts';
@@ -99,8 +100,8 @@ function verifierFor(served: ServedWorkspaces, resource: URL): OAuthTokenVerifie
   };
 }
 
-/** The verified caller with the workspace opened to them, or the SDK's challenge answer, with the request's id on it. */
-async function caller(c: Ctx, served: ServedWorkspaces): Promise<[AuthInfo, OpenedWorkspace] | Response> {
+/** The verified credential with where its agent works, or the SDK's challenge answer, with the request's id on it. */
+async function admitted(c: Ctx, served: ServedWorkspaces): Promise<[AuthInfo, AgentPlaces] | Response> {
   const resource = resourceOf(c);
   const resourceMetadataUrl = getOAuthProtectedResourceMetadataUrl(resource);
   const header = c.req.header('Authorization');
@@ -112,9 +113,10 @@ async function caller(c: Ctx, served: ServedWorkspaces): Promise<[AuthInfo, Open
       resourceMetadataUrl,
     });
     const opened = await openedBy(served, principalIn(verified));
-    if (opened === null) throw new OAuthError(OAuthErrorCode.InvalidToken, LEFT);
-    if (isOfAnother(c, opened.services)) throw new OAuthError(OAuthErrorCode.InvalidToken, ANOTHER);
-    return [verified, opened];
+    const [first, ...others] = opened.filter(({ services }) => !isOfAnother(c, services));
+    if (first === undefined) throw new OAuthError(OAuthErrorCode.InvalidToken, opened.length === 0 ? LEFT : ANOTHER);
+    const placed = (one: OpenedWorkspace): AgentPlace => placeOf(c, served, [verified, one]);
+    return [verified, [placed(first), ...others.map(placed)]];
   } catch (error: unknown) {
     if (!(error instanceof OAuthError)) throw error;
     const answer = bearerAuthChallengeResponse(error, { resourceMetadataUrl });
@@ -134,24 +136,25 @@ function isCopyReachedFrom(c: Ctx, served: ServedWorkspaces, { services }: Opene
 }
 
 /**
- * Who calls: their rights, whether they hold the workspace's own key (which only its owner can issue), whether what the
+ * A workspace opened to the credential, and who calls there: their rights, whether they hold the workspace's own key (which only its owner can issue), whether what the
  * whole copy shares is reached from their workspace, whether their person is the copy's owner, the entry they reached,
  * and the access and person they act with.
  *
  * @remarks
  * A key carries no person, so on a server its holder is never the copy's owner.
  */
-function callerOf(c: Ctx, served: ServedWorkspaces, [authInfo, opened]: [AuthInfo, OpenedWorkspace]): Caller {
-  const { reach } = opened;
+function placeOf(c: Ctx, served: ServedWorkspaces, [authInfo, opened]: [AuthInfo, OpenedWorkspace]): AgentPlace {
+  const { services, reach, rights } = opened;
   const asking = { email: reach.person?.email ?? null, isAllowedHere: true };
-  return {
-    mayPropose: authInfo.scopes.includes('propose'),
+  const caller: Caller = {
+    mayPropose: rights === 'propose',
     isOwner: authInfo.clientId === KEY_CLIENT,
     canReachCopy: isCopyReachedFrom(c, served, opened),
     ownsCopy: () => isOwnerOfCopy(c, served.first(), asking),
     entry: resourceOf(c),
     ...reach,
   };
+  return { services, caller };
 }
 
 /**
@@ -170,11 +173,10 @@ export function mcpRoutes(app: Hono<Bound>, served: ServedWorkspaces): void {
   };
   const events = planEventsExtension(served, onerror);
   app.all('/mcp', async (c) => {
-    const verified = await caller(c, served);
-    if (verified instanceof Response) return verified;
-    const [authInfo, { services }] = verified;
-    const agent = callerOf(c, served, verified);
-    const handler = createMcpHandler(() => agentServer(services, agent, [events]), { onerror });
+    const agent = await admitted(c, served);
+    if (agent instanceof Response) return agent;
+    const [authInfo, places] = agent;
+    const handler = createMcpHandler(() => agentServer(places, [events]), { onerror });
     return handler.fetch(c.req.raw, { authInfo });
   });
 }

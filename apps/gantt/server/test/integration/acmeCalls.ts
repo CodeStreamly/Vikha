@@ -242,6 +242,7 @@ export async function manageConnections(browser: AcmeBrowser, quillbrook: Plante
  */
 export function toolCalls(): (readonly [string, Readonly<Record<string, unknown>>])[] {
   return [
+    ['read_workspaces', {}],
     ['read_plan', {}],
     ['read_payments', {}],
     ['read_costs', {}],

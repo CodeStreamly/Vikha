@@ -79,6 +79,18 @@ test('a procurement another agent adds while a push stream is open is pushed to 
   );
 });
 
+test('AC3: a subscription names its workspace as a call does, and one the client is not in is refused', async () => {
+  const events = await eventsClient(await app());
+  const following = { name: 'milestone.late', delivery: 'poll' } as const;
+  const named = await events.subscribe({ ...following, arguments: { workspace: 'acme' } });
+  await named.cancel();
+  await assert.rejects(events.subscribe({ ...following, arguments: { workspace: 'lumen' } }), {
+    message:
+      'This client does not work in the workspace "lumen". Nothing was done. It works in acme ("Acme"). ' +
+      'A person adds a workspace in Settings → Connections.',
+  });
+});
+
 test('a cursor the copy did not give starts from now and is told as a gap', async () => {
   const events = await eventsClient(await app());
   const gaps: (string | null)[] = [];
@@ -96,7 +108,7 @@ test('a subscription that reaches the events without the client the route verifi
   const served = await services(folder(), new KeptReports());
   const events = planEventsExtension(oneWorkspace(served), () => undefined);
   const caller = makeCaller({ mayPropose: false, isOwner: false });
-  const handler = createMcpHandler(() => agentServer(served, caller, [events]));
+  const handler = createMcpHandler(() => agentServer([{ services: served, caller }], [events]));
   const following = await eventsClient((request) => handler.fetch(request));
   await assert.rejects(following.subscribe({ name: 'milestone.late', delivery: 'poll' }), {
     message: 'The plan’s events are followed by a verified client',

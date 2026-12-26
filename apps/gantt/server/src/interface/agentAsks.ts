@@ -30,16 +30,8 @@ import { z } from 'zod';
 import type { Entered } from '../application/workspacePorts.ts';
 import { copyOwnersOnly } from '../domain/copyOwner.ts';
 import { NotOwnerError } from '../domain/workspace.ts';
-import {
-  answered,
-  refusal,
-  refusedFor,
-  settled,
-  told,
-  type Answer,
-  type Caller,
-  type Registering,
-} from './agentAnswers.ts';
+import { answered, refusal, refusedFor, settled, told, type Answer, type Caller } from './agentAnswers.ts';
+import { inPlace, MEANT, type AgentPlaces, type Registering } from './agentPlaces.ts';
 import { logLine } from './log.ts';
 import type { Services } from './services.ts';
 
@@ -174,26 +166,28 @@ function remove(services: Services, caller: Caller, ctx: ServerContext): Answer 
 }
 
 /** `start_update`: the update Settings starts, once the person says yes. */
-function startUpdate(server: McpServer, services: Services, caller: Caller): void {
+function startUpdate(server: McpServer, places: AgentPlaces): void {
   const hints = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true };
-  const refused = refusedFor({ hints, isCopyWide: true, need: { area: 'settings', level: 'edit' } }, caller);
   const config = {
     title: 'Update the copy to a newer version',
     description:
       'Asks the person to confirm, then starts the update Settings starts: the copy restarts on the version, its ' +
       'database dumped first. Nothing changes unless the person says yes.',
-    inputSchema: UPDATE,
+    inputSchema: UPDATE.extend(MEANT.shape),
     annotations: hints,
   };
-  server.registerTool('start_update', config, async ({ version }, ctx) =>
-    refused === null ? settled(services, () => update(services, caller, { version, ctx })) : refusal(refused),
+  server.registerTool('start_update', config, async (sent, ctx) =>
+    inPlace(places, sent, async ({ services, caller }) => {
+      const refused = refusedFor({ hints, isCopyWide: true, need: { area: 'settings', level: 'edit' } }, caller);
+      if (refused !== null) return refusal(refused);
+      return settled(services, () => update(services, caller, { version: sent.version, ctx }));
+    }),
   );
 }
 
 /** `delete_workspace`: for the owner only, and it deletes nothing itself. */
-function deleteWorkspace(server: McpServer, services: Services, caller: Caller): void {
+function deleteWorkspace(server: McpServer, places: AgentPlaces): void {
   const hints = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
-  const refused = refusedFor({ hints, isOwnersOnly: true }, caller);
   const config = {
     title: 'Delete the workspace and all its data for good',
     description:
@@ -201,11 +195,14 @@ function deleteWorkspace(server: McpServer, services: Services, caller: Caller):
       'money, people, settings and connections for good by typing its name, and opens it for the person when the ' +
       'client can. No other workspace is touched; after the last one the copy is empty, and the next person to ' +
       'sign in makes a workspace.',
-    inputSchema: z.object({}),
+    inputSchema: MEANT,
     annotations: hints,
   };
-  server.registerTool('delete_workspace', config, (_sent, ctx) =>
-    refused === null ? remove(services, caller, ctx) : refusal(refused),
+  server.registerTool('delete_workspace', config, async (sent, ctx) =>
+    inPlace(places, sent, ({ services, caller }) => {
+      const refused = refusedFor({ hints, isOwnersOnly: true }, caller);
+      return Promise.resolve(refused === null ? remove(services, caller, ctx) : refusal(refused));
+    }),
   );
 }
 

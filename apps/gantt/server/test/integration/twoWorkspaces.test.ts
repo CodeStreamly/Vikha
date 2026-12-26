@@ -116,6 +116,7 @@ const TOOL_NAMES = [
   'read_rate',
   'read_tracker_match',
   'read_updates',
+  'read_workspaces',
   'record_cost',
   'record_receipt',
   'refresh_plan',

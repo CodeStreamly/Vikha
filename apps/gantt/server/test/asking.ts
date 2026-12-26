@@ -71,8 +71,8 @@ export async function eventsClient(fetch: Fetch, token = KEY): Promise<EventsCli
 /** A tool's answer as the client read it: its text, and whether it is an error. */
 const READ = CALLED.extend({ isError: z.boolean().optional() });
 
-/** Call the tool with these arguments: its text, and whether the answer is an error. */
+/** Call the tool with these arguments: its text without the workspace it is of, and whether the answer is an error. */
 export async function called(asking: AskingClient, name: string, args: object = {}): Promise<[string, boolean]> {
   const read = READ.parse(await asking.client.callTool({ name, arguments: { ...args } }));
-  return [read.content.map((part) => part.text).join(''), read.isError === true];
+  return [read.content[0]?.text ?? '', read.isError === true];
 }

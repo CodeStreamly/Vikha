@@ -11,8 +11,9 @@
  * Push runs inside the request that opened the stream. A webhook is not offered: it would make the copy call an
  * address a client names. A cursor the copy did not give starts the follower from now, told as a gap (`truncated`).
  * A subscription is keyed by the principal of the credential the route verified; one that arrives without it is
- * refused. Every check reads that credential again with the person behind it (`agentReach.ts`): its events are those
- * of the credential's workspace that the person may see now, and a revoked grant, an expired token, a replaced key or a person no longer in the workspace
+ * refused. A subscription is to one workspace, named as a tool's call names it (`agentPlaces.ts`): a client in one may
+ * leave it out. Every check reads the credential again with the person behind it (`agentReach.ts`): its events are those
+ * of that workspace that the person may see now, and a revoked grant, an expired token, a replaced key or a person no longer in the workspace
  * ends a push stream at its next check with the SDK's `forbidden`, and a poll lease at its next poll.
  * The SDK marks the extension experimental: its API may change in a minor release.
  */
@@ -26,7 +27,8 @@ import {
 import { z } from 'zod';
 import type { EventsMark } from '../domain/eventsMark.ts';
 import type { PlanEventName } from '../domain/planEvents.ts';
-import { askerOf, openedBy, principalIn } from './agentReach.ts';
+import { MEANT, meantBy, whyNowhere } from './agentPlaces.ts';
+import { askerOf, openedBy, principalIn, type OpenedWorkspace } from './agentReach.ts';
 import type { ServedWorkspaces } from './services.ts';
 
 /** Why a stream or a lease whose credential no longer holds is ended. */
@@ -112,15 +114,26 @@ function verifiedOnly(ctx: EventContext): void {
   if (ctx.principal === null) throw new EventsError('forbidden', 'The plan’s events are followed by a verified client');
 }
 
-/** What happened of this kind since the cursor, as the SDK hands it on. */
-async function checked(
+/** Where a subscription follows the plan now: the workspace it names, or the only one the client works in. */
+async function followedBy(
   served: ServedWorkspaces,
+  principal: string | null,
+  workspace: string | undefined,
+): Promise<OpenedWorkspace> {
+  const opened = await openedBy(served, principal);
+  if (opened.length === 0) throw new EventsError('forbidden', ENDED);
+  const place = meantBy(opened, workspace);
+  if (place === null) throw new EventsError('forbidden', whyNowhere(opened, workspace));
+  return place;
+}
+
+/** What happened of this kind in the workspace since the cursor, as the SDK hands it on. */
+async function checked(
+  opened: OpenedWorkspace,
   name: PlanEventName,
   at: [CheckContext, string | null],
 ): Promise<EventResult> {
   const [ctx, cursor] = at;
-  const opened = await openedBy(served, ctx.principal);
-  if (opened === null) throw new EventsError('forbidden', ENDED);
   const read = cursor === null ? null : markIn(cursor);
   const ask = { ...askerOf(opened.reach), most: ctx.maxEvents };
   const page = await opened.services.planEvents.since(name, read ?? null, ask);
@@ -141,10 +154,11 @@ export function planEventsExtension(served: ServedWorkspaces, onerror: (error: E
   for (const { name, description, payload } of EVENTS) {
     events.registerEvent(name, {
       description,
-      inputSchema: z.object({}),
+      inputSchema: MEANT,
       payloadSchema: payload,
       onSubscribe: verifiedOnly,
-      check: (ctx, _args, cursor) => checked(served, name, [ctx, cursor]),
+      check: async (ctx, { workspace }, cursor) =>
+        checked(await followedBy(served, ctx.principal, workspace), name, [ctx, cursor]),
     });
   }
   return events;

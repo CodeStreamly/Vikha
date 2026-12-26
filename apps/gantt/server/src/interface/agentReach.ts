@@ -19,7 +19,7 @@
 import type { AuthInfo } from '@modelcontextprotocol/server';
 import { accessOf, ROLE_TEMPLATES, type Access } from '@vikha/domain';
 import { viewerOf, type Asker } from '../application/author.ts';
-import type { Grant, GrantPerson } from '../domain/access.ts';
+import type { AgentRights, Grant, GrantPerson } from '../domain/access.ts';
 import type { Viewer } from '../domain/seen.ts';
 import { keyDigest } from './agentKey.ts';
 import type { ServedWorkspaces, Services } from './services.ts';
@@ -40,10 +40,11 @@ export function viewerIn(services: Services, reach: Reach): Promise<Viewer> {
   return viewerOf(services.workspace, askerOf(reach));
 }
 
-/** Where a credential lets its agent in now: the services of its workspace, and the reach there. */
+/** Where a credential lets its agent in now: the services of a workspace, the reach there and what it may do. */
 export interface OpenedWorkspace {
   readonly services: Services;
   readonly reach: Reach;
+  readonly rights: AgentRights;
 }
 
 /** The owner's reach: the workspace's key, and a grant that names nobody. */
@@ -86,7 +87,7 @@ async function reachOfGrant(services: Services, grant: Pick<Grant, 'person'>): P
 async function openedByKey(served: ServedWorkspaces, digest: string): Promise<OpenedWorkspace | null> {
   const services = await served.forCredential('key', digest);
   const isKept = services !== null && (await services.agentKeys.digest()) === digest;
-  return isKept ? { services, reach: OWNERS } : null;
+  return isKept ? { services, reach: OWNERS, rights: 'propose' } : null;
 }
 
 /** The workspace opened with the access token of this digest; null once it stopped working or its person left. */
@@ -95,14 +96,23 @@ async function openedByToken(served: ServedWorkspaces, digest: string): Promise<
   const verified = services === null ? null : await services.tokens.stillGood(digest);
   if (services === null || verified === null) return null;
   const reach = await reachOfGrant(services, verified.grant);
-  return reach === null ? null : { services, reach };
+  return reach === null ? null : { services, reach, rights: verified.grant.rights };
+}
+
+/** The workspace this principal's credential opens now; null for a principal that is of no credential. */
+async function openedAs(served: ServedWorkspaces, principal: string | null): Promise<OpenedWorkspace | null> {
+  if (principal?.startsWith(KEY) === true) return openedByKey(served, principal.slice(KEY.length));
+  return principal?.startsWith(TOKEN) === true ? openedByToken(served, principal.slice(TOKEN.length)) : null;
 }
 
 /**
- * The workspace a principal's credential opens now, and the reach there; null once its key was replaced, its token
+ * Every workspace a principal's credential opens now, with the reach there; none once its key was replaced, its token
  * stopped working, its person left or its workspace was deleted.
  */
-export async function openedBy(served: ServedWorkspaces, principal: string | null): Promise<OpenedWorkspace | null> {
-  if (principal?.startsWith(KEY) === true) return openedByKey(served, principal.slice(KEY.length));
-  return principal?.startsWith(TOKEN) === true ? openedByToken(served, principal.slice(TOKEN.length)) : null;
+export async function openedBy(
+  served: ServedWorkspaces,
+  principal: string | null,
+): Promise<readonly OpenedWorkspace[]> {
+  const opened = await openedAs(served, principal);
+  return opened === null ? [] : [opened];
 }

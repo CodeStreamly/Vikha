@@ -31,7 +31,7 @@ async function called(
 ): Promise<[boolean, string]> {
   const [, answer] = await readCall(await client.fetch(callWith('secret-2', name, args)));
   const { result } = ANSWER.parse(answer);
-  return [result.isError === true, result.content.map((part) => part.text).join('')];
+  return [result.isError === true, result.content[0]?.text ?? ''];
 }
 
 /** Which of the plan's money parts the tool (`read_plan` unless given) gives Dana's client. */
@@ -73,16 +73,24 @@ test('the person given the money right later, her client reads the money at its 
   assert.deepEqual(await moneyRead(client), ['payments', 'finance', 'paymentsAsOf', 'unplaced', 'costs']);
 });
 
-/** The status of the client's next call, and whether it names the token as invalid. */
-async function nextCall(client: DanasClient): Promise<[number, boolean | undefined]> {
+/** The refusal of a client whose person is not in the workspace, or was never recorded. */
+const LEFT = [
+  401,
+  'invalid_token',
+  'The person who allowed this client is not in the workspace, or was never recorded: someone in it allows the client again',
+];
+
+/** The status of the client's next call, and the error and the reason its challenge names. */
+async function nextCall(client: DanasClient): Promise<unknown[]> {
   const answer = await client.fetch(toolsWith('secret-2'));
-  return [answer.status, answer.headers.get('WWW-Authenticate')?.includes('invalid_token')];
+  const named = /error="([^"]*)", error_description="([^"]*)"/.exec(answer.headers.get('WWW-Authenticate') ?? '');
+  return [answer.status, ...(named?.slice(1) ?? [])];
 }
 
 test('once the person who allowed a client leaves the workspace, its next call is refused as unauthorized', async () => {
   const client = await danasClient('read');
   await client.setDana({ state: 'left' });
-  assert.deepEqual(await nextCall(client), [401, true]);
+  assert.deepEqual(await nextCall(client), LEFT);
 });
 
 test('on a copy with sign-in, a client whose grant names nobody is refused as unauthorized until allowed again', async () => {
@@ -90,7 +98,7 @@ test('on a copy with sign-in, a client whose grant names nobody is refused as un
   const grant = client.store.grants.get('client-2');
   assert.ok(grant !== undefined);
   client.store.grants.set('client-2', { ...grant, person: null });
-  assert.deepEqual(await nextCall(client), [401, true]);
+  assert.deepEqual(await nextCall(client), LEFT);
 });
 
 test('a client that may propose records nothing beyond its person: no money, no update', async () => {
