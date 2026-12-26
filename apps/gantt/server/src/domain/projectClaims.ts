@@ -10,8 +10,10 @@
  * sees it
  */
 import type { Access, ProjectNaming } from '@vikha/domain';
+import { NameTakenError } from './namingRefusals.ts';
 import { idRead, idsOf, isCalled } from './projectNames.ts';
 import type { KnownProject } from './projects.ts';
+import { FieldRefusedError } from './recording.ts';
 import { isProjectReached } from './seen.ts';
 
 /** A name or a code the project would newly have, and the field it was sent in. */
@@ -30,29 +32,36 @@ export interface ClaimedBeside {
   readonly keptUnder: ReadonlySet<string>;
 }
 
-/** The first of these projects the person sees, by its name; «another project» when they see none of them. */
-function toldAs(holders: readonly KnownProject[], projects: Access['projects']): string {
-  const seen = holders.find(({ id }) => isProjectReached(projects, id));
-  return seen === undefined ? 'another project' : `«${seen.name}»`;
+/** The first of these projects the person sees; undefined when they see none of them. */
+function seenOf(holders: readonly KnownProject[], projects: Access['projects']): KnownProject | undefined {
+  return holders.find(({ id }) => isProjectReached(projects, id));
 }
 
-/** Why the name or the code is taken by one of the others; null when it is free. */
-function takenProblem({ said }: Claim, { others, projects }: ClaimedBeside): string | null {
+/** The refusal of a name or a code one of the others has or had; null when it is free. */
+function takenRefusal({ field, said }: Claim, { others, projects }: ClaimedBeside): FieldRefusedError | null {
   const holders = others.filter((other) => isCalled(other, said));
-  return holders.length === 0 ? null : `«${said}» is taken by ${toldAs(holders, projects)}`;
+  if (holders.length === 0) return null;
+  const seen = seenOf(holders, projects);
+  const holder = seen && { name: seen.name, isFormer: !isCalled({ ...seen, formerNames: [] }, said) };
+  return new NameTakenError(field, said, holder ?? null);
 }
 
-/** Why one who does not see every project may not give the name, by the id it reads as; null when they may. */
-function addressProblem({ field, said }: Claim, { held, others, projects, keptUnder }: ClaimedBeside): string | null {
+/** The refusal of a name one who does not see every project may not give, by the id it reads as; null when they may. */
+function addressRefusal(
+  { field, said }: Claim,
+  { held, others, projects, keptUnder }: ClaimedBeside,
+): FieldRefusedError | null {
   const id = field === 'code' ? null : idRead(said);
   if (id === null || isProjectReached(projects, null)) return null;
   const isOwn = idsOf(held).includes(id);
   const holders = others.filter((other) => idsOf(other).includes(id) || (!isOwn && idRead(other.name) === id));
-  const isFree = isOwn || !keptUnder.has(id);
-  return holders.length === 0 && isFree ? null : `«${said}» would share its address with ${toldAs(holders, projects)}`;
+  if (holders.length === 0 && (isOwn || !keptUnder.has(id))) return null;
+  const seen = seenOf(holders, projects);
+  const whose = seen === undefined ? 'another project' : `«${seen.name}»`;
+  return new FieldRefusedError(field, `«${said}» would share its address with ${whose}`);
 }
 
-/** Why the project may not newly have this name or code beside the others; null when it may. */
-export function claimProblem(claim: Claim, beside: ClaimedBeside): string | null {
-  return takenProblem(claim, beside) ?? addressProblem(claim, beside);
+/** The refusal of a name or a code the project may not newly have beside the others; null when it may. */
+export function claimRefusal(claim: Claim, beside: ClaimedBeside): FieldRefusedError | null {
+  return takenRefusal(claim, beside) ?? addressRefusal(claim, beside);
 }

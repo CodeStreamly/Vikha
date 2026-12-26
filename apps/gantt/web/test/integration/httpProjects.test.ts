@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { ConflictError } from '../../src/application/ports.ts';
 import { saveProject, type WindowProject, type WindowProjectChange } from '../../src/application/projects.ts';
 import { httpProjects } from '../../src/infrastructure/httpProjects.ts';
+import { fieldOf } from '../../src/infrastructure/serverAnswer.ts';
 import { fakeServer } from '../fixtures.ts';
 
 /** The website as the window hands it back renamed: its place in the portfolio and its history of one line with it. */
@@ -48,6 +49,45 @@ void test('#459: a project with no code and a history the viewer may not read is
     change: { action, comment, summary },
   };
   assert.deepEqual(server.calls, [`POST /api/projects/site ${JSON.stringify(sent)}`]);
+});
+
+void test('#129: a step put back is posted as its place in the history, over the history it was opened with', async () => {
+  const server = fakeServer(200, { project: { id: 'acmewebsite', name: 'Acme — Website' } });
+  const { before, ...said } = makeWindowChange();
+  const change = { ...said, action: 'project.restore' } as const;
+  const saved = await saveProject(httpProjects(server.fetchFn), makeWindowProject(), { ...change, step: 0, before });
+  assert.equal(saved.name, 'Acme — Website');
+  assert.deepEqual(server.calls, [`POST /api/projects/acmewebsite ${JSON.stringify({ step: 0, seen: 1, change })}`]);
+});
+
+/** What a save is refused with when the server answers 422 with this: its text, and what GanttApp reads of it. */
+async function refusedWith(body: Readonly<Record<string, unknown>>): Promise<readonly unknown[]> {
+  const { fetchFn } = fakeServer(422, { error: 'said by the server', ...body });
+  const saving = saveProject(httpProjects(fetchFn), makeWindowProject(), makeWindowChange());
+  const refusal: unknown = await saving.catch((error: unknown) => error);
+  return ['message', 'kind', 'name', 'holder'].map((key) => fieldOf(refusal, key));
+}
+
+void test('#129: a name taken comes with its kind, the name and the project that holds it, where the server tells it', async () => {
+  const taken = { kind: 'name-taken', name: 'Lumen' };
+  const holder = { name: 'Lumen Works', former: true };
+  const bodies = [{ ...taken, holder }, { ...taken, holder: { name: 'Lumen' } }, taken];
+  const said = ['said by the server', 'name-taken', 'Lumen'];
+  assert.deepEqual(await Promise.all(bodies.map(refusedWith)), [
+    [...said, holder],
+    [...said, { name: 'Lumen', former: false }],
+    [...said, null],
+  ]);
+});
+
+void test('#129: a step the history does not have comes with its kind; a refusal of no such kind with its reason', async () => {
+  const bodies = [{ kind: 'step-gone' }, { kind: 'name-taken' }, { kind: 'other', name: 'Lumen' }];
+  const plain = ['said by the server', undefined, 'Error', undefined];
+  assert.deepEqual(await Promise.all(bodies.map(refusedWith)), [
+    ['said by the server', 'step-gone', 'StepGoneError', undefined],
+    plain,
+    plain,
+  ]);
 });
 
 void test('a refused rename is said with the server’s reason, one over a newer history as a conflict', async () => {

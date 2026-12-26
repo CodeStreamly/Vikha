@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { changedProject, type NamingAsked } from '../../src/domain/changingProjects.ts';
 import type { KnownProject } from '../../src/domain/projects.ts';
-import { makeChanging, makeKnown, makeLumen, makeProjectChange, refusal } from '../projects.ts';
+import { makeChanging, makeKnown, makeLumen, makeProjectChange, makeProjectStep, refusal } from '../projects.ts';
 
 /** The website after this change, beside Lumen Works unless others are given. */
 function changed(
@@ -105,12 +105,37 @@ test('AC2: a line of the history is gone back before, whole, as a new line', () 
   const line = { ...makeProjectChange(), at: '2026-12-01T10:00', before };
   const held = makeKnown({ code: 'AW', formerNames: [{ name: 'Acme Old', until: '2026-12-01' }], log: [line] });
   const { project, step } = changedProject([held, []], { step: 0 }, makeChanging());
-  assert.deepEqual(project, makeKnown({ name: before.name, formerNames: before.formerNames, log: [line] }));
+  const formerNames = [...before.formerNames, { name: 'Acme — Website', until: '2026-12-03' }];
+  assert.deepEqual(project, makeKnown({ name: before.name, formerNames, log: [line] }));
   assert.equal(
     step.summary,
     'Restored as before 2026-12-01 10:00: name «Acme — Website» → «Acme Old»; code «AW» → none; ' +
-      'former names added: «Acme»; former names removed: «Acme Old»',
+      'former names added: «Acme», «Acme — Website»; former names removed: «Acme Old»',
   );
+});
+
+test('AC2: a name put back keeps every name the project was called by since, and not one added since by hand', () => {
+  const before = { name: 'Acme Draft', code: null, formerNames: [{ name: 'Acme', until: null }] };
+  const formerNames = [
+    { name: 'ACME', until: '2026-10-01' },
+    { name: 'Acme Draft', until: '2026-11-01' },
+    { name: 'Acme Portal', until: '2026-12-01' },
+    { name: 'The site', until: null },
+  ];
+  assert.deepEqual(changed({ step: 0 }, makeKnown({ formerNames, log: [makeProjectStep({ before })] })).formerNames, [
+    { name: 'Acme', until: null },
+    { name: 'Acme Portal', until: '2026-12-01' },
+    { name: 'Acme — Website', until: '2026-12-03' },
+  ]);
+});
+
+test('AC2: a line that changed the code alone is put back with the name and its former ones as they stand', () => {
+  const formerNames = [{ name: 'Acme Old', until: '2026-10-01' }];
+  const before = { name: 'Acme — Website', code: 'AW', formerNames };
+  const held = makeKnown({ formerNames, log: [makeProjectStep({ before })] });
+  const { project, step } = changedProject([held, []], { step: 0 }, makeChanging());
+  assert.deepEqual([project.code, project.formerNames], ['AW', formerNames]);
+  assert.equal(step.summary, 'Restored as before 2026-12-03 14:05: code none → «AW»');
 });
 
 test('AC2: the day a former name stopped comes back when it alone differs', () => {

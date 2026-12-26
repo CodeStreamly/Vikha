@@ -64,7 +64,7 @@ test('AC2: a step is put back over the version it was opened on, as a line of it
     [back.name, back.formerNames, back.log?.map(({ action, before }) => [action, before.name, before.step])],
     [
       'Acme — Website',
-      undefined,
+      [{ name: 'Acme Shop', until: '2026-12-03' }],
       [
         ['project.edit', 'Acme — Website', 0],
         ['project.restore', 'Acme Shop', 1],

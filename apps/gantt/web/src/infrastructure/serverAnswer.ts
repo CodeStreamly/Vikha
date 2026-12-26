@@ -9,6 +9,7 @@
  */
 
 import { NoAccessError } from '../application/noAccess.ts';
+import { NameTakenError, StepGoneError, type NameHolder } from '../application/projects.ts';
 import { ConflictError, NotConnectedError, ServerFailureError } from '../application/ports.ts';
 
 /** What fetch's response gives this module. */
@@ -92,11 +93,26 @@ function refusal(reason: string, body: unknown): Error {
   return named === 'not-connected' ? new NotConnectedError(reason) : new ConflictError(reason);
 }
 
+/** The project a refusal says holds the name; null when it tells of none. */
+function holderOf(value: unknown): NameHolder | null {
+  const name = textOf(value, 'name');
+  return name === null ? null : { name, former: fieldOf(value, 'former') === true };
+}
+
+/** The error of a refusal of what a project is called that the body names the kind of; null for any other. */
+function namingRefusal(reason: string, body: unknown): Error | null {
+  const [kind, name] = [textOf(body, 'kind'), textOf(body, 'name')];
+  if (kind === 'step-gone') return new StepGoneError(reason);
+  return kind === 'name-taken' && name !== null
+    ? new NameTakenError(reason, name, holderOf(fieldOf(body, 'holder')))
+    : null;
+}
+
 /** A failure's error: with the server's request code when the body names one as text, else with why the body was unreadable. */
 function failure(reason: string, body: unknown): Error {
   const code = textOf(body, 'code');
   if (code !== null) return new ServerFailureError(reason, code);
-  return new Error(reason, { cause: fieldOf(body, 'unreadable') });
+  return namingRefusal(reason, body) ?? new Error(reason, { cause: fieldOf(body, 'unreadable') });
 }
 
 /** The status of an answer at an address that is no workspace's, which every other thing not found shares. */
@@ -118,7 +134,8 @@ export function bodyOf(reply: Reply): Promise<unknown> {
  * @remarks
  * A 409 is a {@link NotConnectedError} when no task source is connected, else a {@link ConflictError}: the record changed
  * since the page read it; a 401 or a 403 is a {@link NoAccessError}. A failure whose body names its request code is a
- * {@link ServerFailureError} holding it.
+ * {@link ServerFailureError} holding it; a name another project holds is a {@link NameTakenError}, a step the history does
+ * not have a {@link StepGoneError}.
  */
 export function failureOf(status: number, body: unknown): Error {
   const reason = textOf(body, 'error') ?? `HTTP ${String(status)}`;

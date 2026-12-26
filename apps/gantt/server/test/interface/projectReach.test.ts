@@ -18,6 +18,7 @@ import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
 import {
   keptUnderId,
   makeKnown,
+  makeLumen,
   makeProjectChange,
   renamingCopy,
   tasksBesideLumen,
@@ -112,6 +113,34 @@ test('AC3: a refusal of one field names it; one of the whole change, and a stale
       409,
     ],
   );
+});
+
+/** The body of a refusal of this name as the website's: by the project that holds it, when that one is told. */
+function makeTaken(name: string, holder?: { name: string; former: boolean }): unknown {
+  const whose = holder === undefined ? 'another project' : `«${holder.name}»`;
+  const error = `«${name}» is taken by ${whose}`;
+  return { error, field: 'name', kind: 'name-taken', name, ...(holder === undefined ? {} : { holder }) };
+}
+
+test('AC3: a name taken is refused with its kind, and the project that has it or had it to one who sees it', async () => {
+  const named = { name: 'Lumen Works', former: false };
+  const answers = async (projects: MemberAccess['projects'], names: readonly string[]): Promise<unknown[]> => {
+    const dana = await clientOf(await renamingCopy([makeKnown(), makeLumen()]), projects ? { projects } : {});
+    return Promise.all(names.map((name) => saved(dana, makeRename({ project: { name } }))));
+  };
+  assert.deepEqual(await answers(undefined, ['Lumen Works', 'lw', 'Lumen']), [
+    [422, makeTaken('Lumen Works', named)],
+    [422, makeTaken('lw', named)],
+    [422, makeTaken('Lumen', { ...named, former: true })],
+  ]);
+  assert.deepEqual(await answers(['acmewebsite'], ['Lumen']), [[422, makeTaken('Lumen')]]);
+});
+
+test('AC2: a line the history does not have is refused with its kind', async () => {
+  const dana = await client(SETTINGS);
+  const restore = { step: 3, seen: 0, change: makeProjectChange('project.restore') };
+  const error = 'The history has no such line: there is nothing to restore.';
+  assert.deepEqual(await saved(dana, restore), [422, { error, kind: 'step-gone' }]);
 });
 
 test('who renamed a project and why goes to one who may see the settings or change the name, and to nobody else', async () => {

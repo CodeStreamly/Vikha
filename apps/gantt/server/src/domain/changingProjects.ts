@@ -7,8 +7,8 @@
  * What was before is read from the project as kept and what changed is told by the server, never taken from the page.
  * A renamed project keeps its old name among those it had, so a record under that name still finds it, unless another
  * project has or had the name or the id it reads as, or its person may not give it that name; the history says the old
- * name either way. A name or a code another
- * project has, or a name it had, is refused; one the project itself already has or had is not asked about again, so two
+ * name either way, and that it was not kept. A name put back keeps every name the project was called by since. A name or
+ * a code another project has, or a name it had, is refused; one the project itself already has or had is not asked about again, so two
  * projects that came from their sources under one name can still be changed.
  *
  * @security one who sees only some projects - gives theirs no name that reads as an id another project has, its former
@@ -16,7 +16,8 @@
  * a project leaves is held to the same
  */
 import type { FormerName, IsoDate, ProjectChange, ProjectNaming } from '@vikha/domain';
-import { claimProblem, type Claim, type ClaimedBeside } from './projectClaims.ts';
+import { claimRefusal, type Claim, type ClaimedBeside } from './projectClaims.ts';
+import { StepGoneError } from './namingRefusals.ts';
 import { canKeepName, isAmong, isCalled, isSameName } from './projectNames.ts';
 import type { KnownProject, ProjectStep } from './projects.ts';
 import { FieldRefusedError, logged, reasonProblem, RefusedError } from './recording.ts';
@@ -69,7 +70,7 @@ function namingOf({ name, code, formerNames }: KnownProject): ProjectNaming {
 function leftBy(beside: ClaimedBeside, today: IsoDate): FormerName[] {
   const { held, others } = beside;
   const isKept =
-    canKeepName(held, held.name, others) && claimProblem({ field: 'formerNames', said: held.name }, beside) === null;
+    canKeepName(held, held.name, others) && claimRefusal({ field: 'formerNames', said: held.name }, beside) === null;
   return isKept ? [{ name: held.name, until: today }] : [];
 }
 
@@ -90,26 +91,29 @@ function saidOf(held: KnownProject, asked: readonly string[]): FormerName[] {
 /**
  * What the project was called before the line of its history at this place, and when that line was written.
  *
- * @throws RefusedError when its history has no such line.
+ * @throws StepGoneError when its history has no such line.
  */
 function lineBefore(held: KnownProject, step: number): ProjectStep {
   const line = held.log?.[step];
-  if (line === undefined) throw new RefusedError('The history has no such line: there is nothing to restore.');
+  if (line === undefined) throw new StepGoneError();
   return line;
 }
 
 /** What the project is to be called, whole, and the words its summary starts with. */
 function askedOf(beside: ClaimedBeside, asked: NamingAsked, today: IsoDate): readonly [ProjectNaming, string] {
   const { held } = beside;
+  const left = leftBy(beside, today);
   if ('step' in asked) {
     const { at, before } = lineBefore(held, asked.step);
-    return [before, `Restored as before ${at.replace('T', ' ')}`];
+    const since = held.formerNames.filter(({ until }) => until !== null);
+    const formerNames = formerOf(held.name, { ...before, formerNames: [...before.formerNames, ...since] }, left);
+    return [{ ...before, formerNames }, `Restored as before ${at.replace('T', ' ')}`];
   }
   const now = namingOf(held);
   const name = (asked.name ?? now.name).trim();
   const code = asked.code === undefined ? now.code : filled(asked.code?.trim().toUpperCase());
   const formerNames = asked.formerNames === undefined ? now.formerNames : saidOf(held, asked.formerNames);
-  const former = formerOf(held.name, { name, code, formerNames }, leftBy(beside, today));
+  const former = formerOf(held.name, { name, code, formerNames }, left);
   return [{ name, code, formerNames: former }, 'Project changed'];
 }
 
@@ -138,8 +142,9 @@ function shapeProblem({ field, said }: Claim): string | null {
 function checked(next: ProjectNaming, beside: ClaimedBeside): void {
   const { held } = beside;
   for (const claim of claimsOf(held, next)) {
-    const problem = shapeProblem(claim) ?? claimProblem(claim, beside);
-    if (problem !== null) throw new FieldRefusedError(claim.field, problem);
+    const problem = shapeProblem(claim);
+    const refusal = problem === null ? claimRefusal(claim, beside) : new FieldRefusedError(claim.field, problem);
+    if (refusal !== null) throw refusal;
   }
   if (next.formerNames.length > Math.max(MAX_FORMER, held.formerNames.length)) {
     throw new FieldRefusedError('formerNames', 'a project takes up to 100 former names');
@@ -152,6 +157,12 @@ function namesBeside(names: readonly FormerName[], others: readonly FormerName[]
   return more.map(({ name }) => `«${name}»`).join(', ');
 }
 
+/** What is said of the name a renamed project leaves when it may not keep it; nothing when it keeps it. */
+function leftOutOf(was: ProjectNaming, { name, formerNames }: ProjectNaming): string[] {
+  const isKept = isSameName(was.name, name) || isAmong(formerNames, was.name);
+  return isKept ? [] : [`«${was.name}» not kept among the former names, as it leads to another project`];
+}
+
 /** What changed from the first naming to the second, in words. */
 function changesOf(was: ProjectNaming, is: ProjectNaming): string[] {
   const code = (naming: ProjectNaming): string => (naming.code === null ? 'none' : `«${naming.code}»`);
@@ -162,6 +173,7 @@ function changesOf(was: ProjectNaming, is: ProjectNaming): string[] {
     ...(is.code === was.code ? [] : [`code ${code(was)} → ${code(is)}`]),
     ...(added === '' ? [] : [`former names added: ${added}`]),
     ...(removed === '' ? [] : [`former names removed: ${removed}`]),
+    ...leftOutOf(was, is),
   ];
 }
 

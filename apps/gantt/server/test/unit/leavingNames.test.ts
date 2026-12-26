@@ -104,12 +104,21 @@ test('a project put back before a line of its history leaves its name to the pro
   assert.deepEqual([secondOf(copy), await paidFor(copy)], [[['Garden', [], ['Garden', 'Acme — Website']]], SHOPS]);
 });
 
-test('a name left is told by the summary only when it joins the names the project had', () => {
+test('the summary tells of a name left either that it joins the names the project had, or that it is not kept', () => {
   const summary = (others: readonly KnownProject[]): string =>
     changedProject([makeSecond(), others], { name: 'Garden', formerNames: ['Acme — Website'] }, makeChanging()).step
       .summary;
   const renamed = 'Project changed: name «Acme — Website» → «Garden»';
-  assert.deepEqual([summary([]), summary([makeShop()])], [`${renamed}; former names added: «Acme — Website»`, renamed]);
+  const notKept = '«Acme — Website» not kept among the former names, as it leads to another project';
+  assert.deepEqual(
+    [summary([]), summary([makeShop()])],
+    [`${renamed}; former names added: «Acme — Website»`, `${renamed}; ${notKept}`],
+  );
+});
+
+test('a name only written otherwise leaves none, so the summary tells of none', () => {
+  const { step } = changedProject([makeSecond(), []], { name: 'ACME WEBSITE' }, makeChanging());
+  assert.equal(step.summary, 'Project changed: name «Acme — Website» → «ACME WEBSITE»');
 });
 
 test('a name left is not kept when another project is called so, by its name or its code, or was', () => {

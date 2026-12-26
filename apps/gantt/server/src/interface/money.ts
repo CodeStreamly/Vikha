@@ -8,13 +8,13 @@ import { isDay } from '../domain/days.ts';
 import { NotFoundError, type PaymentsService } from '../application/money.ts';
 import { projectSave } from './projectBodies.ts';
 import { ConflictError } from '../domain/conflict.ts';
-import { WorkRefusedError } from '../domain/changingWork.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
-import { FieldRefusedError, RefusedError } from '../domain/recording.ts';
+import { RefusedError } from '../domain/recording.ts';
 import { OutOfReachError } from '../domain/seen.ts';
 import { failed, json, withBody, type Ctx, type Bound } from './answering.ts';
 import { costSave, firstLine, invalid, isMalformed, MAX_BODY, MAX_REPORT, pageReport, settingsSave } from './bodies.ts';
 import { paymentSave } from './paymentBodies.ts';
+import { refusedWith } from './refusedWith.ts';
 import type { Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson } from './signIn.ts';
@@ -46,12 +46,6 @@ const REFUSALS = [
   [DecisionRefusedError, 403],
 ] as const;
 
-/** The field of the form a refusal is of, when it is of one, with its kind where it has one. */
-function fieldOf(error: Error): Partial<Pick<WorkRefusedError, 'field' | 'kind' | 'type'>> {
-  if (error instanceof WorkRefusedError) return { field: error.field, kind: error.kind, type: error.type };
-  return error instanceof FieldRefusedError ? { field: error.field } : {};
-}
-
 /** The saved thing with 200, or the error the page's form shows for what went wrong. */
 async function savedAnswer(c: Ctx, saving: Saving, save: () => Promise<unknown>): Promise<Response> {
   try {
@@ -60,7 +54,7 @@ async function savedAnswer(c: Ctx, saving: Saving, save: () => Promise<unknown>)
     if (isMalformed(error)) return json(c, 400, { error: invalid(saving.what, error) });
     const status = REFUSALS.find(([kind]) => error instanceof kind)?.[1];
     if (status !== undefined && error instanceof Error)
-      return json(c, status, { error: error.message, ...fieldOf(error) });
+      return json(c, status, { error: error.message, ...refusedWith(error) });
     if (error instanceof NotFoundError)
       return json(c, 404, { error: `no ${saving.missing} ${error.message} on the chart` });
     throw error;
