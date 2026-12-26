@@ -30,6 +30,7 @@ import { folder, KeptReports, services } from '../serving.ts';
 import { SERVER } from '../sharedCopy.ts';
 import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
 import { makeMembership, MemorySwitcherWorkspaces } from '../switching.ts';
+import { heldAs, holding, madeMember, makeOmar, NET, waitingCopy } from '../waiting.ts';
 
 /** Dana's session, as her browser sends it with the cookie naming her own workspace. */
 const DANA = { Cookie: 'vikha_access=access-1; vikha_workspace=dana-own' };
@@ -129,6 +130,16 @@ test('on a server whose first workspace was deleted the owner of a demo beside i
     [403, { error: 'Only the owner of this copy asks for new releases' }],
     [403, { error: 'Only the owner of this copy starts an update' }],
   ]);
+});
+
+test('on a server nobody reaches the updates at the address of a workspace they are not in', async () => {
+  const copy = await waitingCopy();
+  await madeMember(copy);
+  holding(copy, NET, [heldAs(copy, makeOmar())]);
+  await copy.browser.ask(`${NET}/api/workspaces`);
+  const { status, body } = await copy.browser.ask('https://quillbrook.vikha.acme.example/api/updates');
+  const error = 'You are not in the workspace at this address';
+  assert.deepEqual([status, body], [403, { error, reason: 'not-a-member' }]);
 });
 
 test('on its own machine the owner of a demo reaches the updates once the first workspace was deleted', async () => {
