@@ -82,7 +82,7 @@ test('AC1: a workspace opened at its address is listed by the browser under that
   await enterAt(browser, HOME);
   await pickAt(browser, HOME, 'workspace-1');
   await browser.ask(`${QUILLBROOK}/api/session`);
-  const [first = '', ...more] = browser.set.slice(-1);
+  const [first = '', ...more] = browser.set.filter((line) => line.startsWith('vikha_on_')).slice(-1);
   const value = /^vikha_on_[^=]+=([^;]+)/u.exec(first)?.[1] ?? '';
   const kept: unknown = JSON.parse(Buffer.from(value, 'base64url').toString());
   const { entered } = z.object({ entered: z.unknown() }).parse(kept);
@@ -257,7 +257,7 @@ test('#709 AC5: at the copy’s own address the API answers from the workspace o
   );
 });
 
-test('#709: the session at a workspace’s address says the copy’s own, and anywhere else is as it was', async () => {
+test('#709: the session at a workspace’s address says the copy’s own, and the machine’s own none, as it was', async () => {
   const browser = await hostBrowser();
   const answers: unknown[] = [];
   for (const origin of [ACME, `${ACME}:8443`, HOME, 'http://127.0.0.1:63200']) {
@@ -269,7 +269,7 @@ test('#709: the session at a workspace’s address says the copy’s own, and an
   assert.deepEqual(answers, [
     [200, HOME, `${before},home`],
     [200, `${HOME}:8443`, `${before},home`],
-    [200, undefined, before],
+    [200, undefined, `${before},lead`],
     [200, undefined, before],
   ]);
 });

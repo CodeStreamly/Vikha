@@ -166,6 +166,7 @@ export function servedOver(base: Services, named: NamedMemoryCopy): ServedWorksp
     ...oneWorkspace(base),
     first: () => servicesOf(named.workspaces.first()),
     at: (address) => Promise.resolve([store.kept, ...store.beside].find((one) => one?.address === address) ?? null),
+    enteredLast: () => Promise.resolve([store.kept, ...store.beside].find((one) => one !== null) ?? null),
     forPerson: async (email, asked) => servicesOf(await named.workspaces.forPerson(email, asked)),
     registry: async () => servicesOf((await oldest()) ?? named.workspaces.first()),
     switcher: new WorkspaceSwitcher(named.workspaces),

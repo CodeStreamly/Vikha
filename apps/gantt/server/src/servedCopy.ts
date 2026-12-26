@@ -47,9 +47,12 @@ export class ServedCopy implements ServedWorkspaces {
 
   /** The workspace this address leads to, with the one it has now; null when no workspace has or had it. */
   async at(address: string): Promise<Addressed | null> {
-    const id = await this.#addresses.idAt(address);
-    const held = id === null ? null : ((await this.#workspaces.of(id))?.held() ?? null);
-    return held === null ? null : { id: held.id, name: held.name, address: held.address };
+    return this.#addressed(await this.#addresses.idAt(address));
+  }
+
+  /** The workspace anybody came into last, else the oldest; null when the copy holds none. */
+  async enteredLast(): Promise<Addressed | null> {
+    return this.#addressed(await this.#addresses.enteredLast());
   }
 
   /** The services of the workspace with this id; null when there is none by it. */
@@ -66,6 +69,12 @@ export class ServedCopy implements ServedWorkspaces {
   async registry(): Promise<Services> {
     const first = this.first();
     return first.workspace.isEmpty() ? ((await this.#held(await this.#agents.oldest())) ?? first) : first;
+  }
+
+  /** The workspace with this id, by its name and address now; null for none. */
+  async #addressed(id: string | null): Promise<Addressed | null> {
+    const held = id === null ? null : ((await this.#workspaces.of(id))?.held() ?? null);
+    return held === null ? null : { id: held.id, name: held.name, address: held.address };
   }
 
   /** The services of the workspace with this id; null for none. */

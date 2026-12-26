@@ -106,10 +106,12 @@ export interface Addressed extends Entered {
   readonly address: string;
 }
 
-/** Which workspace an address leads to. */
+/** Which workspace an address leads to, and the copy's own where a browser opened none. */
 export interface WorkspaceAddresses {
   /** The id of the workspace with this address, else of the one that had it before; null when none has or had it. */
   idAt(address: string): Promise<string | null>;
+  /** The id of the workspace anybody came into last, else of the oldest; null when the copy holds none. */
+  enteredLast(): Promise<string | null>;
 }
 
 /** The name and the address a workspace is asked for with; a null address is made from the name. */

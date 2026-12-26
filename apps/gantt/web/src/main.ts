@@ -64,6 +64,7 @@ import { readWorkspaces } from './application/workspaces.ts';
 import { stepsAddress } from './presentation/workspaceSteps.ts';
 import { minuteIn } from './domain/wallClock.ts';
 import { mountNoWorkspace } from './presentation/noWorkspace.ts';
+import { waysOn } from './presentation/leading.ts';
 import { ownerActsIn } from './presentation/deleting.ts';
 import { httpWorkspace } from './infrastructure/httpWorkspace.ts';
 import { listenUncaught } from './presentation/uncaught.ts';
@@ -234,6 +235,7 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
   const session = await readSession(sessions, reporter);
   arrive(window, session, {
     nowhere: mountNoWorkspace,
+    lead: waysOn(window).lead,
     sayWho: (who) => {
       mountSignInHere(window, who, { enter });
     },

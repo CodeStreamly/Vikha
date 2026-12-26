@@ -12,7 +12,8 @@
  * `reason: "not-a-member"`, the ways and `email`, their account's; to an account or a name in no workspace, 403 with
  * `reason: "no-workspace"`, the ways, `account` (`name`, and `email`, null for a name) and `add`, whether they may make a
  * workspace. A 200 at a workspace's own address carries `home` too, kept as `copyAddress`, for there the address is
- * somebody's. On a copy on a server whoever is not its owner is also told `copyOwner: false`, in a workspace or in none.
+ * somebody's. On a copy on its own machine that holds a workspace a 200 or a 401 at the copy's own address carries
+ * `lead`, the address of the workspace the page goes on to. On a copy on a server whoever is not its owner is also told `copyOwner: false`, in a workspace or in none.
  */
 import type {
   Outsider,
@@ -124,6 +125,12 @@ function copyOf(reply: Reply, body: unknown): Pick<PageSession, 'copyAddress'> {
   return reply.ok && copyAddress !== null ? { copyAddress } : {};
 }
 
+/** The address of the workspace a page at the copy's own goes on to, when the answer says one; nothing otherwise. */
+function leadOf(body: unknown): Pick<PageSession, 'lead'> {
+  const lead = textOf(body, 'lead');
+  return lead === null ? {} : { lead };
+}
+
 /**
  * The person and the ways an answer names.
  *
@@ -137,7 +144,7 @@ function enteredOf(reply: Reply, body: unknown): PageSession {
   if (!isKnown || ways === null || names === null) {
     throw new Error(`The session could not be read: HTTP ${String(reply.status)}`);
   }
-  return { person, ways, names, ...asideOf(reply, body), ...copyOf(reply, body), ...ownerOf(body) };
+  return { person, ways, names, ...asideOf(reply, body), ...copyOf(reply, body), ...leadOf(body), ...ownerOf(body) };
 }
 
 /** The session the reply says; rejects with the status on any other answer, and on a body that is not JSON. */

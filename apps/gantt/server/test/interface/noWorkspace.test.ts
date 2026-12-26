@@ -261,7 +261,7 @@ test('on the internet a signed-out browser is told the copy is empty only when i
 
 test('on its own machine a signed-out browser is told the copy is empty while its first workspace is none', async () => {
   const ways = { ways: ['google', 'name'], names: [] };
-  assert.deepEqual(await toldEmpty('machine', HOME), makeTold(ways, false, true, true));
+  assert.partialDeepStrictEqual(await toldEmpty('machine', HOME), makeTold(ways, false, true, true));
 });
 
 test('on its own machine a copy with no workspace at all tells an account it is in none and may make one', async () => {

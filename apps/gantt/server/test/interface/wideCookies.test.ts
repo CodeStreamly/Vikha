@@ -109,7 +109,7 @@ test('AC6: who signed in before addresses stays signed in, and the switcher’s 
   await openAt(browser, HOME);
   assert.deepEqual(
     [before, await statusesOf(browser), browser.names('vikha.local')],
-    [200, [200, 200], ['vikha_workspace', `vikha_on_${DANA}`]],
+    [200, [200, 200], ['vikha_workspace', `vikha_on_${DANA}`, 'vikha_last']],
   );
   assert.ok(browser.set.includes(`vikha_in_${DANA}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`));
 });
@@ -212,8 +212,12 @@ test('AC1: with both sessions live nothing is set where the workspace is listed 
     await bothBrowser([makeEntered({ id: 'quill-1' })], { areLive: true }),
     await bothBrowser([IN_ACME], { areLive: true }),
   ];
-  for (const browser of [listed, unlisted]) await browser.ask(`${QUILLBROOK}/api/session`);
-  assert.deepEqual([listed.set, unlisted.set.length, sessionsSet(unlisted)], [[], 1, ['access-1']]);
+  const signIns: number[] = [];
+  for (const browser of [listed, unlisted]) {
+    await browser.ask(`${QUILLBROOK}/api/session`);
+    signIns.push(browser.set.filter((line) => !line.startsWith('vikha_last=')).length);
+  }
+  assert.deepEqual([signIns, sessionsSet(unlisted)], [[0, 1], ['access-1']]);
 });
 
 test('AC1: a person refused at an address keeps the session renewed on the way, so they stay signed in elsewhere', async () => {

@@ -24,7 +24,7 @@ void test('AC1: a page is led only down from the copy’s own address, so never 
 void test('AC1: an address that only holds the copy’s own, or ends like it, is not under it', () => {
   const urls = ['https://acme.vikha.local.evil.example', 'https://evilvikha.local', 'https://vikha.local'];
   assert.deepEqual(
-    urls.map((url) => ledTo({ url, current: true }, makeAt('vikha.local'))),
+    urls.map((url) => ledTo({ url }, makeAt('vikha.local'))),
     [null, null, null],
   );
 });

@@ -9,6 +9,7 @@ import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbVisits } from '../../src/infrastructure/database/visits.ts';
+import { DbWorkspaceAddresses } from '../../src/infrastructure/database/workspaceAddresses.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { makeEmail } from '../factories.ts';
@@ -71,5 +72,23 @@ test('AC1: a deleted workspace takes its days with it, and another’s stay', as
     await visits.keep(lumen, makeEmail(), '2026-12-07');
     await new DbWorkspaces(db, new Sealer(makeKey())).wipe(acme);
     assert.deepEqual(await keptIn(db), [[lumen, 'dana@acme.example', '2026-12-07', false]]);
+  });
+});
+
+test('#766 AC2: the workspace anybody came into last is found, the oldest before anybody did, none in an empty copy', async () => {
+  await withMigrated(async (db) => {
+    const [visits, addresses] = [new DbVisits(db), new DbWorkspaceAddresses(db)];
+    const found = [await addresses.enteredLast()];
+    const [acme, lumen] = await twoWorkspaces(db);
+    found.push(await addresses.enteredLast());
+    for (const [workspace, who, day] of [
+      [lumen, 'dana', '2026-12-07'],
+      [acme, 'omar', '2026-12-07'],
+      [lumen, 'dana', '2026-12-08'],
+    ] as const) {
+      await visits.keep(workspace, makeEmail(who), day);
+      found.push(await addresses.enteredLast());
+    }
+    assert.deepEqual(found, [null, acme, lumen, acme, lumen]);
   });
 });

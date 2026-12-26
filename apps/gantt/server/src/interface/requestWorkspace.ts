@@ -149,11 +149,16 @@ class OneWorkspace implements SwitcherWorkspaces {
 export function oneWorkspace(services: Services): ServedWorkspaces {
   const switcher = new WorkspaceSwitcher(new OneWorkspace(services));
   const only = (): Promise<Services> => Promise.resolve(services);
-  const at = (address: string): Promise<Addressed | null> => {
+  const enteredLast = (): Promise<Addressed | null> => {
     const held = services.workspace.held();
-    return Promise.resolve(held?.address === address ? { id: held.id, name: held.name, address } : null);
+    return Promise.resolve(held === null ? null : { id: held.id, name: held.name, address: held.address });
+  };
+  const at = async (address: string): Promise<Addressed | null> => {
+    const held = await enteredLast();
+    return held?.address === address ? held : null;
   };
   const of = (id: string): Promise<Services | null> =>
     Promise.resolve(services.workspace.held()?.id === id ? services : null);
-  return { first: () => services, forPerson: only, at, of, forCredential: only, registry: only, switcher };
+  const ways = { forPerson: only, forCredential: only, registry: only };
+  return { first: () => services, ...ways, at, enteredLast, of, switcher };
 }

@@ -15,7 +15,10 @@ async function makeServed(store: MemoryWorkspaces, id: string): Promise<ServedCo
   const [{ workspaces }, base] = [await openNamedCopy(store), await services(folder(), new KeptReports())];
   const named = (): Promise<string> => Promise.resolve(id);
   const agents: AgentWorkspaces = { of: named, oldest: named };
-  return new ServedCopy(workspaces, (workspace) => ({ ...base, workspace }), { agents, addresses: { idAt: named } });
+  return new ServedCopy(workspaces, (workspace) => ({ ...base, workspace }), {
+    agents,
+    addresses: { idAt: named, enteredLast: named },
+  });
 }
 
 test('a workspace deleted since its address or credential was read is served to nobody', async () => {

@@ -29,6 +29,7 @@ import { personOrAccount, type Found, type Met } from './requestPerson.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import { doorsOf, leavingLines, signInOf, takenOver, type Doors } from './signIns.ts';
 import { isLocalCopy } from './hosts.ts';
+import { lastKept, leadField } from './lastOpened.ts';
 import { homeField, notMember } from './places.ts';
 import { startAndBack } from './startAndBack.ts';
 import { cameInto } from './visits.ts';
@@ -177,16 +178,17 @@ async function namesHere(c: Ctx, services: Services): Promise<{ names?: string[]
   return isLocalCopy(c) ? { names: await services.entry.known() } : {};
 }
 
-/** The answer about this person's session, with the cookie that lists the workspace opened. */
+/** The answer about this person's session, with the cookies that list the workspace opened and keep it as the last. */
 function toldFor(c: Ctx, found: Found, answer: Response): Response {
-  for (const line of listedHere(c, found.renewed)) answer.headers.append('Set-Cookie', line);
+  for (const line of [...listedHere(c, found.renewed), ...lastKept(c)]) answer.headers.append('Set-Cookie', line);
   return answer;
 }
 
 /**
  * Who is signed in, their role in the workspace open, the ways, and whether the copy is empty; on a copy on its own
  * machine also the names it was entered by, on a server that the copy is not the person's own, at a workspace's address
- * the copy's own (`home`), where a page that cannot list the workspaces learns it; to an account or a name
+ * the copy's own (`home`), where a page that cannot list the workspaces learns it, and at the copy's own on its own
+ * machine where the page goes on to (`lead`, `lastOpened.ts`); to an account or a name
  * in no workspace, that it is in none; to a person not in the workspace at the address, the ways and the account they came
  * with, and nothing of the workspace.
  */
@@ -198,15 +200,15 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
     if (c.get('chosen')?.isIn === false) return notMember(c, { ways, email: accountOf(found) });
     const names = await namesHere(c, services);
     const about = { ways, empty: await isSaidEmpty(c, served), ...names };
-    const nobody = { error, ...about };
     if (outside !== null) {
       return answeredInNone(c, served, { outside, offers: { ways, ...names } });
     }
     const person = found === null ? null : await viewerIn(found, served);
-    if (found === null || person === null) return json(c, 401, nobody);
+    const leading = { ...about, ...(await leadField(c, served, found)) };
+    if (found === null || person === null) return json(c, 401, { error, ...leading });
     await cameInto(served, firstOpened(c), found.person.email);
     const owning = await toldOfOwner(c, served.first(), found.person.email);
-    return toldFor(c, found, json(c, 200, { person, ...about, ...owning, ...homeField(c) }));
+    return toldFor(c, found, json(c, 200, { person, ...leading, ...owning, ...homeField(c) }));
   });
 }
 

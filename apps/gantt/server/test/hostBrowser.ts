@@ -59,6 +59,7 @@ const SAID = z.object({
   url: TEXT,
   link: TEXT,
   home: TEXT,
+  lead: TEXT,
   reason: TEXT,
   workspace: z.union([z.object({ name: z.string() }), z.string()]).optional(),
   workspaces: z

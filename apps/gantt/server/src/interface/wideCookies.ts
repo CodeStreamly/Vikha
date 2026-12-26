@@ -66,7 +66,7 @@ export function wideSignInsIn(sent: string): KeptSignIn[] {
 }
 
 /** What makes a Set-Cookie line's cookie go to this name and all under it. */
-function reachOf(base: string): string {
+export function reachOf(base: string): string {
   return `; Domain=${base}`;
 }
 

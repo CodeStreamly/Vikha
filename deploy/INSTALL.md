@@ -49,7 +49,9 @@ needs no second install: «Create a workspace» on the page makes it.
 
 **The copy's own address is not a company's.** The copy's own is where this installation of Vikha answers:
 `https://vikha.local` with OrbStack, `http://127.0.0.1:<port>` with another Docker. A company's address is a name under
-it, such as `https://acme.vikha.local`, which the person chooses on the page.
+it, such as `https://acme.vikha.local`, which the person chooses on the page. From then on that is the address to give
+the person: the copy's own under OrbStack shows no page any more and leads to the company opened last. Agents still
+connect at the copy's own (`/mcp`).
 
 **A copy's settings and secrets are never replaced.** When the installer says a copy was started and lacks a part, that
 part is the person's to put back. When it says it kept an `.env` or a `secrets` folder under another name, tell the

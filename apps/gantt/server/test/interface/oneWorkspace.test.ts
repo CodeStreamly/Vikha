@@ -67,6 +67,16 @@ test('the one workspace is served by its own id, and nothing by another', async 
   assert.deepEqual([(await served.of('workspace-1')) === acme, await served.of('quill-1')], [true, null]);
 });
 
+test('#766 AC1: the one workspace is found at its own address alone, and at none while the copy is empty', async () => {
+  const acme = await services(folder(), new KeptReports());
+  const { copy } = await openCopy();
+  const [served, empty] = [oneWorkspace(acme), oneWorkspace({ ...acme, workspace: copy })];
+  assert.deepEqual(
+    [await served.at('acme'), await served.at('quill'), await empty.at('acme')],
+    [{ id: 'workspace-1', name: 'Acme', address: 'acme' }, null, null],
+  );
+});
+
 test('AC5: a switch to a workspace the app does not serve is 403', async () => {
   const browser = await olaOnAcme();
   const [status] = await browser({ method: 'PUT', path: '/api/session', body: { workspace: 'quill-1' } });

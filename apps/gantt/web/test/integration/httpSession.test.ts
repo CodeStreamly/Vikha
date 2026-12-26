@@ -136,6 +136,19 @@ void test('#379 AC4: after a sign-out the session lists the copy names again, th
   assert.deepEqual([session.person, session.names], [null, ['Dana Reyes']]);
 });
 
+void test('#766: where the copy’s own address leads is read with the person and with nobody; what is no text is none', async () => {
+  const [lead, person] = ['https://acme.vikha.local', makeSignedInPerson()];
+  const read = await Promise.all([
+    httpSession(fakeServer(200, { person, ways: ['name'], lead }).fetchFn).read(),
+    httpSession(fakeServer(401, { error: 'Enter first', ways: ['name'], lead }).fetchFn).read(),
+    httpSession(fakeServer(401, { error: 'Enter first', ways: ['name'], lead: 7 }).fetchFn).read(),
+  ]);
+  assert.deepEqual(
+    read.map((session) => ('lead' in session ? session.lead : 'none')),
+    [lead, lead, 'none'],
+  );
+});
+
 void test('#385 AC5: at an address no workspace has, the session is nobody’s, naming the copy’s address', async () => {
   const body = { error: 'There is no workspace at this address', reason: 'no-workspace', home: 'https://vikha.local' };
   const session = await httpSession(fakeServer(404, body).fetchFn).read();

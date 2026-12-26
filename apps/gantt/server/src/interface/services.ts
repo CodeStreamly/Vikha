@@ -99,6 +99,8 @@ export interface ServedWorkspaces {
   forPerson(email: string, asked: string | null): Promise<Services>;
   /** The workspace at this address, one label of a host name; null when no workspace has it. */
   at(address: string): Promise<Addressed | null>;
+  /** The workspace anybody came into last, else the oldest; null when the copy holds none. */
+  enteredLast(): Promise<Addressed | null>;
   /** The services of the workspace with this id, whoever asks; null when there is none by it. */
   of(id: string): Promise<Services | null>;
   /**

@@ -152,6 +152,7 @@ export function fakeWorkspaceSource(
 export function makeScreens(steps: string[]): Parameters<typeof arrive>[2] {
   return {
     nowhere: (_window, home) => steps.push(`no workspace, home is ${home}`),
+    lead: (url) => steps.push(`on to ${url}`),
     sayWho: ({ names }) => steps.push(`name ${names.join()}`),
     signIn: () => steps.push('sign in'),
     invite: ({ person }) => steps.push(`invitation for ${person?.name ?? 'nobody'}`),

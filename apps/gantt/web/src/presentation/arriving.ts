@@ -7,11 +7,15 @@
  * their workspaces, the steps of making one and the first visit to one joined, each at its address, or the copy itself.
  *
  * @remarks
+ * On the copy's own machine its own address shows none of this once it holds a workspace: the page goes on, as it was
+ * asked for, to the workspace the server leads it to (#766), but for an invitation and the first visit to one joined.
+ *
  * Whoever makes no workspace here, not being the copy's owner on a server, gets the copy in place of the steps.
  *
  * A sign-in started from the workspace switcher and refused comes back to a person who is still in: the copy opens and
  * says the reason once, as the sign-in screens do.
  */
+import { ledTo, type PageAt } from '../application/ownAddress.ts';
 import {
   canManageCopy,
   mustSignIn,
@@ -27,10 +31,15 @@ import { isPicking } from './pick.ts';
 import { START, takeRefusal, type Address } from './signIn.ts';
 import { isMakingWorkspace } from './workspaceSteps.ts';
 
+/** The window a person arrives in: its address, with the host name it is at. */
+type Arriving = Address & { readonly location: PageAt };
+
 /** The screens of the copy's page, each mounted for the session. */
 interface Screens<W> {
   /** No workspace has this address; `home` is the copy's own. */
   readonly nowhere: (window: W, home: string) => void;
+  /** The page goes on to this address, which takes its place in the browser's history. */
+  readonly lead: (url: string) => void;
   readonly sayWho: (session: PageSession) => void;
   readonly signIn: (window: W, session: PageSession) => void;
   readonly invite: (session: PageSession) => void;
@@ -78,11 +87,17 @@ function asideOf<W extends Address>(window: W, session: PageSession, screens: Sc
   };
 }
 
+/** Where the page goes on to from the copy's own address; null where it stays. */
+function onwardOf({ location }: Arriving, { lead }: PageSession): string | null {
+  return lead === undefined || isFirstVisit(location.search) ? null : ledTo({ url: lead }, location);
+}
+
 /** Show the screen this session arrives at; the copy opens at an address without a refused sign-in's reason. */
-export function arrive<W extends Address>(window: W, session: PageSession, screens: Screens<W>): void {
-  const [aside, { waiting }] = [asideOf(window, session, screens), session];
+export function arrive<W extends Arriving>(window: W, session: PageSession, screens: Screens<W>): void {
+  const [aside, onward, { waiting }] = [asideOf(window, session, screens), onwardOf(window, session), session];
   if (session.home !== undefined) screens.nowhere(window, session.home);
   else if (window.location.pathname === INVITE_PAGE) screens.invite(session);
+  else if (onward !== null) screens.lead(onward);
   else if (waiting !== undefined) screens.wait({ ...session, waiting });
   else if (mustSayWho(session)) screens.sayWho(session);
   else if (mustSignIn(session)) screens.signIn(window, session);

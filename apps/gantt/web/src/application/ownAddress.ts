@@ -42,12 +42,12 @@ export function pageThere(url: string, at: PageAddress): string {
 }
 
 /** The workspace's address when the page is at the copy's own, above it; else null. */
-function under({ url }: Placed, { hostname }: PageAt): string | null {
+function under({ url }: Pick<Placed, 'url'>, { hostname }: PageAt): string | null {
   return url !== null && new URL(url).hostname.endsWith(`.${hostname}`) ? url : null;
 }
 
 /** The same page at the workspace's own address, for a page at the copy's; null when the page stays where it is. */
-export function ledTo(workspace: Placed | undefined, at: PageAt): string | null {
+export function ledTo(workspace: Pick<Placed, 'url'> | undefined, at: PageAt): string | null {
   const url = workspace === undefined ? null : under(workspace, at);
   return url === null ? null : samePageAt(url, at);
 }

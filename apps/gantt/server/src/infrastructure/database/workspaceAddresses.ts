@@ -80,4 +80,17 @@ export class DbWorkspaceAddresses implements WorkspaceAddresses {
     const former = this.#db.selectFrom('workspace_former_addresses').select('workspace_id');
     return (await former.where('address', '=', address).executeTakeFirst())?.workspace_id ?? null;
   }
+
+  /** The id of the workspace anybody came into last, else of the oldest; null when the copy holds none. */
+  async enteredLast(): Promise<string | null> {
+    const entered = await this.#db
+      .selectFrom('workspace_visits')
+      .select('workspace_id')
+      .orderBy(({ fn }) => fn.coalesce('updated_at', 'created_at'), 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    if (entered !== undefined) return entered.workspace_id;
+    const workspaces = this.#db.selectFrom('workspaces').select('id').orderBy('created_at').orderBy('id');
+    return (await workspaces.limit(1).executeTakeFirst())?.id ?? null;
+  }
 }

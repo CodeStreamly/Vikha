@@ -11,11 +11,13 @@ import { arrive } from '../../../src/presentation/arriving.ts';
 import { makeEmail } from '../../fixtures.ts';
 import { makeScreens, makeSignedInPerson } from '../../signingIn.ts';
 
-/** The steps taken when somebody with this session opens the start with this query. */
-function arrivedAt(session: PageSession, search = '', pathname = '/'): string[] {
+/** The steps taken when somebody with this session opens the start with this query, or another page, and view. */
+function arrivedAt(session: PageSession, view = '', pathname = '/'): string[] {
   const steps: string[] = [];
   const address = {
-    location: { pathname, search, hash: '', assign: (url: string) => steps.push(`go ${url}`) },
+    location: Object.assign(new URL(`https://vikha.local${pathname}${view}`), {
+      assign: (url: string) => steps.push(`go ${url}`),
+    }),
     history: { replaceState: (_state: null, unused: string, url: string) => steps.push(`rewrite ${unused}${url}`) },
   };
   arrive(address, session, makeScreens(steps));
@@ -104,6 +106,38 @@ void test('#388 AC4: somebody in no workspace gets the page of those in none, be
     [arrivedAt(inNone), arrivedAt(inNone, '?new=workspace'), arrivedAt(inNone, '', '/invite')],
     [['in no workspace: Omar'], ['in no workspace: Omar'], ['invitation for nobody']],
   );
+});
+
+void test('#766 AC1, AC2: a page at the copy’s own address goes on, as it was asked for, to where the server leads it', () => {
+  const lead = 'https://acme.vikha.local';
+  const ways = ['google', 'name'];
+  assert.deepEqual(
+    [
+      arrivedAt({ person: makeSignedInPerson(), ways, names: [], lead }, '#/tasks?space=mine'),
+      arrivedAt({ person: makeSignedInPerson(), ways, names: [], lead }, '?new=workspace'),
+      arrivedAt({ person: null, ways, names: ['Omar'], lead }, REFUSED),
+    ],
+    [
+      ['on to https://acme.vikha.local/#/tasks?space=mine'],
+      ['on to https://acme.vikha.local/?new=workspace'],
+      [`on to https://acme.vikha.local/${REFUSED}`],
+    ],
+  );
+});
+
+void test('#766: an invitation and the first visit to a workspace joined are shown where they were opened', () => {
+  const session: PageSession = { person: makeSignedInPerson(), ways: [], names: [], lead: 'https://acme.vikha.local' };
+  assert.deepEqual(
+    [arrivedAt(session, '', '/invite'), arrivedAt(session, '?new=person')],
+    [['invitation for Dana Reyes'], ['first visit of Dana Reyes']],
+  );
+});
+
+void test('#766: a page is led only to an address under the copy’s own, never to its own again or to another site', () => {
+  const led = ['https://vikha.local', 'https://acme.example'].map((lead) =>
+    arrivedAt({ person: makeSignedInPerson(), ways: ['google'], names: [], lead }),
+  );
+  assert.deepEqual(led, [['open for Dana Reyes'], ['open for Dana Reyes']]);
 });
 
 void test("AC2: an invitation's page shows the invitation to whoever opens it, its address left for it to read", () => {
