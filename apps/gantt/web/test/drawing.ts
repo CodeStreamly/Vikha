@@ -6,9 +6,13 @@
  */
 import type { ReactElement } from 'react';
 import type { GanttAppProps } from '../../design-system/index.d.ts';
+import type { Opened } from '../src/application/loadPlan.ts';
+import type { PulledPlan } from '../src/application/ports.ts';
 import type { mountPage, PropDeps } from '../src/presentation/ganttPage.ts';
 import type { Host } from '../src/presentation/host.ts';
+import type { AddressBar } from '../src/presentation/openedAddress.ts';
 import { versionProps } from '../src/presentation/versionProps.ts';
+import { plan } from './fixtures.ts';
 
 /** What a page drew: every root it made and the props of every GanttApp it drew. */
 interface Drawn {
@@ -19,6 +23,23 @@ interface Drawn {
 /** Nothing drawn yet. */
 export function makeDrawn(): Drawn {
   return { roots: [], props: [] };
+}
+
+/** The plan as opened, with no tracker's notice above it. */
+export function makeOpened(): Extract<Opened, { readonly plan: PulledPlan }> {
+  return { plan: plan(), strip: '', state: 'ready' };
+}
+
+/** An address bar at this hash; each event it is told is written to `told`, with where the bar stood then. */
+export function makeAddress(hash = ''): { readonly at: AddressBar; readonly told: string[] } {
+  const [location, told] = [{ hash }, new Array<string>()];
+  const history = {
+    replaceState: (_state: null, unused: string, url: string) => {
+      location.hash = `${unused}${url}`;
+    },
+  };
+  const dispatchEvent = ({ type }: Event): boolean => told.push(`${type} at ${location.hash}`) > 0;
+  return { at: { location, history, dispatchEvent }, told };
 }
 
 /** A window for the page with the elements named in `ids`, what it draws written to `drawn`. */

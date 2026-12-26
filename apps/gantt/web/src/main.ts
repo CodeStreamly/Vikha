@@ -40,6 +40,7 @@ import { withAddress } from './presentation/workspaceMove.ts';
 import { openSetup } from './presentation/workspaceSetup.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { mountPage } from './presentation/ganttPage.ts';
+import { atItsAddress } from './presentation/openedAddress.ts';
 import { lettingIn } from './presentation/accountWindow.ts';
 import { arrive } from './presentation/arriving.ts';
 import { mountInvitation } from './presentation/invitation.ts';
@@ -176,7 +177,7 @@ function openPlan(session: PageSession, entered: Entered): void {
   const owner = session.person?.role === 'owner' ? ownerActsIn(entered.workspaces, deleting) : null;
   const setup = openSetup(setups, reporter, { owner, letIn });
   const copySignIn = openGoogleSignIn(httpCopySignIn(fetchHere), { reporter, go: goTo, redraw: switcherWiring.redraw });
-  const draw = mountPage({
+  const page = mountPage({
     signedIn: signedInHere(session, entered, here),
     window,
     versionProps: () => versionProps(versions.shown(), VIKHA_PAGE, canManageCopy(session) ? versions.actions : null),
@@ -194,7 +195,7 @@ function openPlan(session: PageSession, entered: Entered): void {
     ...savingProps({ ...kept, work, reporter }),
     work,
   });
-  const parts = [people, setup, copySignIn].map(({ opened }) => opened);
+  const [draw, parts] = [atItsAddress(window, page), [people, setup, copySignIn].map(({ opened }) => opened)];
   const ready = Promise.all([...parts, problems.open(reporter), notes.open(reporter)]);
   const show = drawnAfter(ready, (...state: Parameters<typeof draw>) => {
     last = state;
@@ -217,11 +218,9 @@ async function openEntered(session: PageSession, refusal: string | null): Promis
       ? [null, null]
       : await Promise.all([readMatch(matches, reporter), readWorkspaces(workspaces.source, reporter)]);
   if (person !== null && (await asides.choose({ ...session, person }, rows, refusal))) return;
-  if (!mustMatch(offer)) {
-    openPlan(session, { offer, refusal, workspaces: new EnteredWorkspaces(workspaces.source, rows) });
-    return;
-  }
-  mountMatch(window, offer, { onMatch: keepMatch, onSkip: () => void skipMatch(matches, reporter, reloadHere) });
+  if (mustMatch(offer))
+    mountMatch(window, offer, { onMatch: keepMatch, onSkip: () => void skipMatch(matches, reporter, reloadHere) });
+  else openPlan(session, { offer, refusal, workspaces: new EnteredWorkspaces(workspaces.source, rows) });
 }
 
 /** Who signed out on the page before this one, taken whatever is shown. */
