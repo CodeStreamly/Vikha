@@ -206,7 +206,7 @@ function openPlan(session: PageSession, entered: Entered): void {
   void Promise.all([startPage({ keeper, reporter }, () => open(source, reporter), show), ready]).then(([state]) => {
     follow({ team: people, copySignIn, workspaces: entered.workspaces, draw: show, readOver: clients.again }, state);
   });
-  followVersions(window, versions);
+  followVersions(watchedIn(window), versions);
 }
 
 /** Right after entering: what `asides.ts` opens in place of the plan, else «Which of these is you?», else the plan. */

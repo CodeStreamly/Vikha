@@ -4,6 +4,7 @@
  * What GanttApp is given about the copy's version: «About Vikha» and «Updates» in Settings, the update button, and
  * the strip that offers a reload when the server runs a newer version than the page.
  */
+import type { Presence, Pulse } from '../application/changes.ts';
 import { availableOver, type UpdateActions } from '../application/updates.ts';
 import type { ServerUpdates } from '@vikha/domain';
 import type { GanttAppProps, VikhaVersion } from '../../../design-system/index.d.ts';
@@ -67,13 +68,23 @@ export function versionProps(
 /** How often an open page asks about versions: every five minutes, as long as the server keeps the release list. */
 const CHECK_MS = 300_000;
 
-/** Read what the server runs now, and again as long as the page is open. */
+/**
+ * Read what the server runs now, and again as long as the page is open: every so often, and each time the person comes
+ * back to it.
+ *
+ * @remarks
+ * A hidden page's timer slows down, and stops with the computer asleep, so the page they come back to may have asked
+ * long ago.
+ */
 export function followVersions(
-  window: { setInterval(work: () => void, ms: number): unknown },
+  { presence, pulse }: { readonly presence: Presence; readonly pulse: Pulse },
   versions: { read(): Promise<unknown> },
 ): void {
   void versions.read();
-  window.setInterval(() => void versions.read(), CHECK_MS);
+  pulse.every(CHECK_MS, () => void versions.read());
+  presence.watch(() => {
+    if (presence.isShown()) void versions.read();
+  });
 }
 
 /** What of «About Vikha» the page tells itself: its version, and its build and date when it differs and has them. */

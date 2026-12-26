@@ -106,17 +106,40 @@ void test('«Check for updates» is offered once the server answered, to a copy 
   );
 });
 
-void test('the versions are read as the page opens, and again every five minutes', () => {
-  const steps: string[] = [];
-  const beats: (() => void)[] = [];
-  const setInterval = (work: () => void, ms: number): number => {
+/** A page that is shown or hidden, its timer and what it asked, each in order. */
+function followed(): {
+  readonly steps: string[];
+  readonly beat: () => void;
+  readonly turn: (isShown: boolean) => void;
+} {
+  const [steps, heard, beats]: [string[], (() => void)[], (() => void)[]] = [[], [], []];
+  let isSeen = true;
+  const every = (ms: number, work: () => void): void => {
     steps.push(`every ${String(ms / 60_000)} min`);
-    return beats.push(work);
+    beats.push(work);
   };
-  const read = (): Promise<number> => Promise.resolve(steps.push('read'));
-  followVersions({ setInterval }, { read });
-  beats.forEach((beat) => {
-    beat();
-  });
+  const presence = { isShown: () => isSeen, watch: (hear: () => void) => void heard.push(hear) };
+  followVersions({ presence, pulse: { now: () => 0, every } }, { read: () => Promise.resolve(steps.push('read')) });
+  const turn = (isShown: boolean): void => {
+    isSeen = isShown;
+    steps.push(isShown ? 'shown' : 'hidden');
+    for (const hear of heard) hear();
+  };
+  const beat = (): void => {
+    for (const work of beats) work();
+  };
+  return { steps, turn, beat };
+}
+
+void test('the versions are read as the page opens, and again every five minutes', () => {
+  const { steps, beat } = followed();
+  beat();
   assert.deepEqual(steps, ['read', 'every 5 min', 'read']);
+});
+
+void test('the versions are read again as the person comes back to the page, and not as they leave it', () => {
+  const { steps, turn } = followed();
+  turn(false);
+  turn(true);
+  assert.deepEqual(steps, ['read', 'every 5 min', 'hidden', 'shown', 'read']);
 });
