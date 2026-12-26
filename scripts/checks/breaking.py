@@ -4,11 +4,11 @@
 
 A change is breaking when the diff adds a name to an `.env.example` that already existed (a new example file, such
 as one for another way to run Vikha, adds no setting anyone already running it must set), adds a migration line
-that drops, renames or changes the type of something (the words of a `comment on` are no statement, and a constraint
-put back under its name is no drop), or removes an HTTP route or an MCP tool (a route string, with its method or
-without, or a `registerTool` name that the diff removes and does not add back). `commit_message.py` asks such a
-change for `!` or a `BREAKING CHANGE:` footer, and any breaking commit for its upgrade file (`adds_upgrade_file`).
-Standard library only, like the commit-msg hook that imports it.
+that drops, renames or changes the type of something (the words of a `comment on` are no statement, and neither a
+constraint put back under its name nor a column that may be empty from now on is a drop), or removes an HTTP route or an
+MCP tool (a route string, with its method or without, or a `registerTool` name that the diff removes and does not add
+back). `commit_message.py` asks such a change for `!` or a `BREAKING CHANGE:` footer, and any breaking commit for its
+upgrade file (`adds_upgrade_file`). Standard library only, like the commit-msg hook that imports it.
 """
 
 from __future__ import annotations
@@ -21,6 +21,9 @@ DESTRUCTIVE = re.compile(r"\bDROP\b|\bRENAME\b|\bALTER\b.*\bTYPE\b", re.IGNORECA
 DROPS_CONSTRAINT = re.compile(r"alter\s+table\s+([\w.]+)\s+drop\s+constraint\s+(\w+)\s*;", re.IGNORECASE)
 DROP_CLAUSE = re.compile(r"drop\s+constraint\s+(\w+)\s*[,;]", re.IGNORECASE)  # one clause of a longer `alter table`
 ALTERS = re.compile(r"\s*alter\s+table\s", re.IGNORECASE)
+MAY_BE_EMPTY = re.compile(
+    r"(?:alter\s+table\s+[\w.]+\s+)?alter\s+(?:column\s+)?\w+\s+drop\s+not\s+null\s*[,;]", re.IGNORECASE
+)
 COMMENT_TEXT = re.compile(r"(\bcomment\s+on\b[^;'\n]*\bis\s+)'(?:[^'\n]|'')*'", re.IGNORECASE)
 DOLLAR = re.compile(r"\$(?:[A-Za-z_]\w*)?\$")  # PostgreSQL's dollar quote: `$$` or `$tag$`
 DEFINES = re.compile(r"\b(?:FUNCTION|PROCEDURE)\b", re.IGNORECASE)
@@ -114,13 +117,18 @@ def put_back(line: str, statement: str, sql: str) -> bool:
 
 
 def dropped_by(path: str, added: list[str]) -> list[str]:
-    """The lines a migration runs as it applies that drop, rename or retype something, each named with its file."""
+    """The lines a migration runs as it applies that drop, rename or retype something, each named with its file.
+
+    A line that only lets a column be empty (`drop not null`) takes nothing away: every row stays as it is.
+    """
     sql = executed("\n".join(spoken(line) for line in added))
     return [
         f"{path}: `{line.strip()}`"
         for statement in sql.replace(";", ";\0").split("\0")  # each statement, with the `;` that ends it
         for line in statement.splitlines()
-        if DESTRUCTIVE.search(line) and not put_back(line, statement, sql)
+        if DESTRUCTIVE.search(line)
+        and MAY_BE_EMPTY.fullmatch(line.strip()) is None
+        and not put_back(line, statement, sql)
     ]
 
 

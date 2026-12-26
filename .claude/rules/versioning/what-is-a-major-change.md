@@ -20,7 +20,8 @@ A change is breaking when **someone who hosts Vikha must do something by hand** 
 
 - a new required setting (a new name in an `.env.example`, a setting with no default);
 - a manual migration step, or a migration that drops, renames or changes the type of anything (a constraint
-  dropped and added again under its name on its table in the same file, to widen it, is no drop);
+  dropped and added again under its name on its table in the same file, to widen it, is no drop, and neither is
+  `drop not null`, which only lets a column be empty);
 - a removed or changed HTTP endpoint or MCP tool, or a changed answer an outside client reads.
 
 Mark it: `feat(#52)!: ...` and a footer that says what the self-hoster must do:

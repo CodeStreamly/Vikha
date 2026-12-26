@@ -10,11 +10,11 @@ import commit_message as cm
 from gitrepo import new_repo, run_git
 
 MIGRATIONS = "apps/gantt/server/migrations"
-DROP = "ALTER TABLE payments ALTER COLUMN due_by_contract DROP NOT NULL;\n"
+DROP = "ALTER TABLE payments DROP COLUMN due_by_contract;\n"
 
 
 def commit_a_dropped_column(repo: Path, message: str) -> None:
-    """Commit a migration that drops a column's NOT NULL: a change the check calls breaking."""
+    """Commit a migration that drops a column: a change the check calls breaking."""
     migrations = repo / MIGRATIONS
     migrations.mkdir(parents=True)
     (migrations / "0003_payment_without_date.sql").write_text(DROP)

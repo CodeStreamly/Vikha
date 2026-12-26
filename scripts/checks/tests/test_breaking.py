@@ -111,6 +111,29 @@ def test_a_constraint_put_back_by_the_alter_that_drops_it_is_no_break(added: lis
     assert breaking.breaking_reasons(migration(*added)) == expected
 
 
+def test_a_column_that_may_be_empty_from_now_on_is_no_break() -> None:
+    clause = ("alter table log", "    alter column was drop not null,", "    add column source text;")
+    alone = ("ALTER TABLE log ALTER COLUMN was DROP NOT NULL;", "alter table public.log alter was drop not null;")
+    assert breaking.breaking_reasons(migration(*clause, *alone)) == []
+
+
+def test_what_a_migration_drops_beside_a_column_that_may_be_empty_is_still_a_break() -> None:
+    found = breaking.breaking_reasons(
+        migration(
+            "alter table log",
+            "alter column was drop not null, drop column source,",
+            "alter column was drop not null,",
+            "drop column other,",
+            "alter column was drop default;",
+        )
+    )
+    assert found == [
+        "db/migrations/0007_x.sql: `alter column was drop not null, drop column source,`",
+        "db/migrations/0007_x.sql: `drop column other,`",
+        "db/migrations/0007_x.sql: `alter column was drop default;`",
+    ]
+
+
 COMMENT = "comment on column log.sources is 'Each source''s own id, which stays through a rename.';"
 RUN_NOW = "do $$ begin execute 'drop table t'; end $$;"
 
