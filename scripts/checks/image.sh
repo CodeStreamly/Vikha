@@ -26,7 +26,7 @@ WAIT_SECONDS=90
 
 # shellcheck disable=SC2329 # invoked by the EXIT trap below
 cleanup() {
-  docker rm -f "${NAME}" "${NAME}-db" >/dev/null 2>&1 || true
+  docker rm --force --volumes "${NAME}" "${NAME}-db" >/dev/null 2>&1 || true
   docker network rm "${NAME}" >/dev/null 2>&1 || true
   rm -rf "${TEAM}"
 }

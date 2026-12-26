@@ -240,7 +240,7 @@ def test_the_stage_counts_the_tables_and_rows_of_the_restored_dump(tmp_path: Pat
     done = check(stubs(tmp_path, "costs 3\npayments 12\n", VIKHA_BACKUPS=str(tmp_path / "dumps")))
     assert done.returncode == 0, done.stderr
     assert done.stdout.splitlines()[-1] == "restore: gantt-2026-12-11.dump restores: 2 tables, 15 rows (1 file checked)"
-    assert any(line.startswith("rm -f vikha-restore-check-") for line in calls(tmp_path))
+    assert any(line.startswith("rm --force --volumes vikha-restore-check-") for line in calls(tmp_path))
     loads = [line.split(" pg_restore ", 1)[1] for line in calls(tmp_path) if "--use-list" in line]
     assert loads == [  # as scripts/restore.sh loads it: as the app's role, which may not alter another role's grants
         (

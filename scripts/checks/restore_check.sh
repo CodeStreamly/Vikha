@@ -43,7 +43,7 @@ check_fresh "${dump}" "${now}"
 
 # shellcheck disable=SC2329 # invoked by the EXIT trap below
 cleanup() {
-  docker rm -f "${NAME}" >/dev/null 2>&1 || true
+  docker rm --force --volumes "${NAME}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
