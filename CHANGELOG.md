@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.18.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.17.0...vikha-v0.18.0) (2026-12-26)
+
+
+### Features
+
+* **#735:** the design v2026.12.26, where signing out says what it leaves ([a5970db](https://github.com/CodeStreamly/Vikha/commit/a5970db5a30421d15c9d051c16f2d53761c9b35e)), closes [#735](https://github.com/CodeStreamly/Vikha/issues/735) [#645](https://github.com/CodeStreamly/Vikha/issues/645) [#664](https://github.com/CodeStreamly/Vikha/issues/664) [#751](https://github.com/CodeStreamly/Vikha/issues/751) [#752](https://github.com/CodeStreamly/Vikha/issues/752) [#758](https://github.com/CodeStreamly/Vikha/issues/758) [#759](https://github.com/CodeStreamly/Vikha/issues/759) [#749](https://github.com/CodeStreamly/Vikha/issues/749) [#748](https://github.com/CodeStreamly/Vikha/issues/748) [#635](https://github.com/CodeStreamly/Vikha/issues/635) [#636](https://github.com/CodeStreamly/Vikha/issues/636) [#650](https://github.com/CodeStreamly/Vikha/issues/650) [#666](https://github.com/CodeStreamly/Vikha/issues/666) [#634](https://github.com/CodeStreamly/Vikha/issues/634) [#639](https://github.com/CodeStreamly/Vikha/issues/639) [#743](https://github.com/CodeStreamly/Vikha/issues/743) [#747](https://github.com/CodeStreamly/Vikha/issues/747) [#687](https://github.com/CodeStreamly/Vikha/issues/687) [#688](https://github.com/CodeStreamly/Vikha/issues/688) [#665](https://github.com/CodeStreamly/Vikha/issues/665) [#625](https://github.com/CodeStreamly/Vikha/issues/625) [#638](https://github.com/CodeStreamly/Vikha/issues/638) [#641](https://github.com/CodeStreamly/Vikha/issues/641) [#668](https://github.com/CodeStreamly/Vikha/issues/668) [#631](https://github.com/CodeStreamly/Vikha/issues/631) [#632](https://github.com/CodeStreamly/Vikha/issues/632) [#633](https://github.com/CodeStreamly/Vikha/issues/633) [#646](https://github.com/CodeStreamly/Vikha/issues/646) [#679](https://github.com/CodeStreamly/Vikha/issues/679) [#630](https://github.com/CodeStreamly/Vikha/issues/630) [#637](https://github.com/CodeStreamly/Vikha/issues/637) [#681](https://github.com/CodeStreamly/Vikha/issues/681) [#682](https://github.com/CodeStreamly/Vikha/issues/682) [#546](https://github.com/CodeStreamly/Vikha/issues/546) [#553](https://github.com/CodeStreamly/Vikha/issues/553) [#567](https://github.com/CodeStreamly/Vikha/issues/567) [#729](https://github.com/CodeStreamly/Vikha/issues/729)
+* **#770:** an agent names the workspace it means, and every answer says which one it is of ([b1788d6](https://github.com/CodeStreamly/Vikha/commit/b1788d60425c4226e23d7825fbb151e8e006d185)), closes [#770](https://github.com/CodeStreamly/Vikha/issues/770)
+
+
+### Bug Fixes
+
+* a question about migrations counts from any documentation server connected ([5d5eab3](https://github.com/CodeStreamly/Vikha/commit/5d5eab3c66de53d4a48bb6a14cfb8f799db317aa))
+* the checks that start a throwaway database take its volume away with it ([2cceacd](https://github.com/CodeStreamly/Vikha/commit/2cceacd35d9ecc0645a1b9e42fa6878d489bb625))
+* the mutation stage tries again what it failed on, once its test is written ([632f862](https://github.com/CodeStreamly/Vikha/commit/632f8625cb2288343a93f4eb755108d7465775df))
+* work thrown away on purpose takes its night branch from GitHub with it ([5d65dc3](https://github.com/CodeStreamly/Vikha/commit/5d65dc3f5c90a28a9cd70bb2cbc3655731cbb656))
+
 ## [0.17.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.16.0...vikha-v0.17.0) (2026-12-26)
 
 
