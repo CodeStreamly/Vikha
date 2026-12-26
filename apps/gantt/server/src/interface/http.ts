@@ -50,7 +50,11 @@ import { workspaceRoutes } from './workspace.ts';
 import { localCopy } from './hosts.ts';
 import { oneWorkspace, requestWorkspaceRoutes, servicesIn } from './requestWorkspace.ts';
 
-/** The answer to what nobody expected. */
+/**
+ * The answer to what nobody expected.
+ *
+ * @knownIssue defect - a database that is away for a moment is answered as this, not as a 503 to try again (#769)
+ */
 const UNEXPECTED = 'Something went wrong on the server';
 
 /** The plan, the settings, the version, and the page's files. */
