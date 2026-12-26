@@ -232,6 +232,6 @@ export interface EnteredNames {
   keep(key: string, entered: KeptName): Promise<KeptName | null>;
   /** Keep the name with this address no more; nothing when none has it. */
   drop(email: string): Promise<void>;
-  /** Every name kept, the first entered first. */
+  /** Every name kept, the last used first; those never used after them, the first entered first. */
   all(): Promise<KeptName[]>;
 }

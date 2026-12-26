@@ -114,7 +114,7 @@ export class EntryService {
     if (!(await this.#copy.belongs(email))) await this.#copy.names.drop(email);
   }
 
-  /** Every name the copy keeps, as first spelt, the first entered first. */
+  /** Every name the copy keeps, as first spelt, the last used first. */
   async known(): Promise<string[]> {
     return (await this.#copy.names.all()).map((kept) => kept.name);
   }

@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The names a copy on its own machine was entered by (#379), on a real PostgreSQL as the app's role: kept once under
- * their key, an address never two names', listed the first entered
- * first, dropped by its address alone, and a rollback that refuses to lose them.
+ * their key, an address never two names', listed the last used first, dropped by its address alone, and a rollback that
+ * refuses to lose them.
  */
 import assert from 'node:assert/strict';
 import { sql } from 'kysely';
 import { test } from 'vitest';
 import { nameEmail, nameKey } from '../../src/domain/enteredNames.ts';
 import { DbEnteredNames } from '../../src/infrastructure/database/enteredNames.ts';
-import { newerThan, queriesOf, rollBack, withMigrated } from './databases.ts';
+import { DbVisits } from '../../src/infrastructure/database/visits.ts';
+import { newerThan, queriesOf, rollBack, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
 
 /** The name as the copy keeps it: as spelt, with its own address. */
 function makeKeptName(name: string): { readonly name: string; readonly email: string } {
@@ -30,7 +31,41 @@ test('a name is kept once under its key, its first spelling kept, and an address
   });
 }, 60_000);
 
-test('every name kept is listed the first entered first, with one query for one name or twenty', async () => {
+test('#379 AC1: the names are listed the last used first, one that never came in after them', async () => {
+  await withWorkspace(async (db, _url, acme) => {
+    const [names, visits] = [new DbEnteredNames(db), new DbVisits(db)];
+    for (const name of ['Omar', 'Ola', 'Dana']) await names.keep(nameKey(name), makeKeptName(name));
+    const listed = async (): Promise<string[]> => (await names.all()).map(({ name }) => name);
+    const orders = [await listed()];
+    for (const [name, day] of [
+      ['Dana', '2026-12-07'],
+      ['Ola', '2026-12-07'],
+      ['Dana', '2026-12-08'],
+    ] as const) {
+      await visits.keep(acme, nameEmail(name), day);
+      orders.push(await listed());
+    }
+    assert.deepEqual(orders, [
+      ['Omar', 'Ola', 'Dana'],
+      ['Dana', 'Omar', 'Ola'],
+      ['Ola', 'Dana', 'Omar'],
+      ['Dana', 'Ola', 'Omar'],
+    ]);
+  });
+}, 60_000);
+
+test('#379 AC1: a name in two workspaces stands by the last of its visits, whichever it was to', async () => {
+  await withMigrated(async (db) => {
+    const [names, visits, [acme, second]] = [new DbEnteredNames(db), new DbVisits(db), await twoWorkspaces(db)];
+    for (const name of ['Dana', 'Ola']) await names.keep(nameKey(name), makeKeptName(name));
+    await visits.keep(acme, nameEmail('Dana'), '2026-12-07');
+    await visits.keep(acme, nameEmail('Ola'), '2026-12-07');
+    await visits.keep(second, nameEmail('Dana'), '2026-12-07');
+    assert.deepEqual(await names.all(), [makeKeptName('Dana'), makeKeptName('Ola')]);
+  });
+}, 60_000);
+
+test('names that never came in are listed the first entered first, with one query for one name or twenty', async () => {
   await withMigrated(async (db) => {
     const names = new DbEnteredNames(db);
     await names.keep(nameKey('Ola'), makeKeptName('Ola'));

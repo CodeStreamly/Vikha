@@ -40,8 +40,29 @@ export class DbEnteredNames extends DbStore implements EnteredNames {
     await this.db.deleteFrom('entered_names').where('email', '=', email.toLowerCase()).execute();
   }
 
-  /** Every name kept, the first entered first. */
+  /**
+   * Every name kept, the last used first; those that never came in after them, the first entered first.
+   *
+   * @remarks
+   * A name was used when its person last came into any workspace on a new day (`visits.ts`): a day keeps the moment of
+   * its first visit alone.
+   */
   all(): Promise<KeptName[]> {
-    return this.db.selectFrom('entered_names').select(['name', 'email']).orderBy('created_at').orderBy('id').execute();
+    return this.db
+      .selectFrom('entered_names')
+      .select(['name', 'email'])
+      .orderBy(
+        (names) =>
+          names
+            .selectFrom('workspace_visits')
+            .whereRef('workspace_visits.email', '=', 'entered_names.email')
+            .select(({ fn }) =>
+              fn.max(fn.coalesce('workspace_visits.updated_at', 'workspace_visits.created_at')).as('used_at'),
+            ),
+        (order) => order.desc().nullsLast(),
+      )
+      .orderBy('created_at')
+      .orderBy('id')
+      .execute();
   }
 }

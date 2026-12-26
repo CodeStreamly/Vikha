@@ -71,11 +71,7 @@ void test('beside the name the account is offered too, and its sign-in ends on t
 });
 
 void test('the names entered in the copy are listed here as on its start', () => {
-  const { props } = askedOn(['name'], ['Omar']);
-  assert.deepEqual(
-    props?.workspaces?.map((one) => one.name),
-    ['Omar'],
-  );
+  assert.deepEqual(wayOf(askedOn(['name'], ['Omar']), 'name')?.names, [{ id: 'Omar', name: 'Omar' }]);
 });
 
 void test('beside the name, a sign-in that came back refused shows its reason and leaves the workspace named', () => {

@@ -16,7 +16,7 @@ import { pageOf, type PageAddress } from '../application/signInPage.ts';
 import { pageRoot, renderWithLanguage, type PageHost, type PageRoot } from './viewersLook.ts';
 
 /** Draws SignIn with these props in the page's `#root`, in place of what it showed. */
-export type DrawSignIn = (props: SignInProps) => void;
+type DrawSignIn = (props: SignInProps) => void;
 
 /**
  * SignIn's drawing into `#root`, in the viewer's language and theme, with its language switch; refused without `#root`.
@@ -70,10 +70,21 @@ export function refusedAt(url: string, reason: string): string {
   return to.href;
 }
 
+/** Entering by name: the names the copy was entered by, to pick one of, and what entering under one does. */
+interface ByName {
+  readonly names: readonly string[];
+  readonly under: (name: string) => Promise<void>;
+}
+
 /** What SignIn's ways do: start a way at the server; enter by name, null when the copy offers no entry by name. */
 interface WayActions {
   readonly start: (way: string) => void;
-  readonly enter: ((name: string) => Promise<void>) | null;
+  readonly enter: ByName | null;
+}
+
+/** SignIn's way of entering by name. */
+function nameWay({ names, under }: ByName): SignInWay {
+  return { id: 'name', names: names.map((name) => ({ id: name, name })), onEnter: (who) => under(who.name) };
 }
 
 /**
@@ -83,9 +94,8 @@ interface WayActions {
  * A refused entry rejects, and SignIn shows the reason under the name. A copy offers no other way: no password and no
  * code by e-mail.
  */
-export function waysOf(offered: readonly string[], actions: WayActions): SignInWay[] {
-  const { start, enter } = actions;
-  const byName: SignInWay[] = enter === null ? [] : [{ id: 'name', onEnter: (who) => enter(who.name) }];
+export function waysOf(offered: readonly string[], { start, enter }: WayActions): SignInWay[] {
+  const byName: SignInWay[] = enter === null ? [] : [nameWay(enter)];
   const google: SignInWay[] = offered.includes('google')
     ? [
         {

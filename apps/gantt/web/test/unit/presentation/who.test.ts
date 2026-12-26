@@ -152,88 +152,62 @@ function makeListVisit(reason: string | null = null): Visit {
   return makeVisit(reason, ['google'], { names: ['Dana Reyes', 'Omar'] });
 }
 
-/** Every answer already given has been taken: the callbacks queued before now have run. */
-function settled(): Promise<void> {
-  return new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-}
-
 /** The props SignIn was drawn with the last time. */
 function lastProps(visit: Visit): SignInProps | undefined {
   return visit.seen.props.at(-1);
 }
 
-void test('#379 AC1: the copy names are listed, each signed out until picked, under no account of its own, and no field', () => {
-  const props = lastProps(makeListVisit());
-  assert.deepEqual(
-    [props?.workspaces, props?.ways, typeof props?.onNew],
-    [
-      [
-        { id: 'Dana Reyes', name: 'Dana Reyes', logo: null, email: null, expired: true },
-        { id: 'Omar', name: 'Omar', logo: null, email: null, expired: true },
-      ],
-      undefined,
-      'function',
-    ],
-  );
-});
-
-void test('#379 AC1: with no name entered yet, the page asks for the first one in a field, no list', () => {
-  const props = lastProps(makeVisit(null, [], { names: [] }));
-  assert.deepEqual([props?.workspaces, idsOf(makeVisit(null))], [undefined, ['name']]);
-});
-
-void test('#379 AC1: picking a name from the list enters under it and goes on to the chart', async () => {
+void test('#379 AC1: the names entered in the copy are listed as the name way, Google beside them at once', async () => {
   const visit = makeListVisit();
-  void lastProps(visit)?.onPick?.('Omar', makePress());
-  await settled();
+  const names = [
+    { id: 'Dana Reyes', name: 'Dana Reyes' },
+    { id: 'Omar', name: 'Omar' },
+  ];
+  await wayOf(visit, 'google')?.onStart(makePress());
+  assert.deepEqual([wayOf(visit, 'name')?.names, idsOf(visit), visit.onward], [names, ['name', 'google'], ['google']]);
+  assert.equal(lastProps(visit)?.workspaces, undefined);
+});
+
+void test('#379 AC1: with no name entered yet the list is empty, so the page asks for the first one in a field', () => {
+  assert.deepEqual(wayOf(makeVisit(null), 'name')?.names, []);
+});
+
+void test('#379 AC1: a name picked from the list enters under it and goes on to the chart', async () => {
+  const visit = makeListVisit();
+  await wayOf(visit, 'name')?.onEnter({ id: 'Omar', name: 'Omar' });
   assert.deepEqual([visit.entered, visit.onward], [['Omar'], ['chart']]);
 });
 
-void test('#379 AC1: «Another name» shows the field, Google beside it, and entering a new name goes on', async () => {
-  const visit = makeListVisit();
-  const listed = lastProps(visit)?.workspaces?.length;
-  lastProps(visit)?.onNew?.();
-  const ways = idsOf(visit);
-  await wayOf(visit, 'name')?.onEnter({ name: 'Nadia' });
-  assert.deepEqual(
-    [listed, ways, lastProps(visit)?.workspaces, visit.entered],
-    [2, ['name', 'google'], undefined, ['Nadia']],
-  );
-});
-
-void test("#379 AC1: a name picked and refused shows the server's reason over the field, and the page stays", async () => {
+void test("#379 AC1: a name picked and refused rejects with the server's reason, and the page stays", async () => {
   const visit = makeListVisit('Too long');
-  void lastProps(visit)?.onPick?.('Omar', makePress());
-  await settled();
-  assert.deepEqual([lastProps(visit)?.error, lastProps(visit)?.workspaces, visit.onward], ['Too long', undefined, []]);
+  await assert.rejects(
+    Promise.resolve(wayOf(visit, 'name')?.onEnter({ id: 'Omar', name: 'Omar' })),
+    /^Error: Too long$/u,
+  );
+  assert.deepEqual(visit.onward, []);
 });
 
 void test('#379 AC1: the list keeps the language switch, and a language chosen draws the list again in it', () => {
   const visit = makeListVisit();
   lastProps(visit)?.onLang?.('en');
-  assert.deepEqual([visit.seen.saved, lastProps(visit)?.lang, lastProps(visit)?.workspaces?.length], [['en'], 'en', 2]);
+  assert.deepEqual([visit.seen.saved, lastProps(visit)?.lang, wayOf(visit, 'name')?.names?.length], [['en'], 'en', 2]);
 });
 
 /** The address's query of a sign-in with Google the person cancelled. */
 const CANCELLED = '?signIn=The%20person%20cancelled';
 
-void test('a sign-in that came back refused shows its reason over the field and leaves the address clean', () => {
-  const visit = makeVisit(null, ['google'], { search: CANCELLED });
-  assert.deepEqual(
-    [lastProps(visit)?.error, idsOf(visit), visit.rewritten],
-    ['The person cancelled', ['name', 'google'], ['/']],
-  );
-});
-
-void test('with names kept, a refused sign-in shows its reason over the field too, since the list shows none', () => {
-  const visit = makeVisit(null, ['google'], { names: ['Omar'], search: CANCELLED });
-  assert.deepEqual(
-    [visit.seen.props.length, lastProps(visit)?.error, lastProps(visit)?.workspaces, idsOf(visit), visit.rewritten],
-    [1, 'The person cancelled', undefined, ['name', 'google'], ['/']],
-  );
-});
+for (const [where, names] of [
+  ['the field', []],
+  ['the names', ['Omar']],
+] as const) {
+  void test(`a sign-in that came back refused shows its reason over ${where} and leaves the address clean`, () => {
+    const visit = makeVisit(null, ['google'], { names, search: CANCELLED });
+    assert.deepEqual(
+      [visit.seen.props.length, lastProps(visit)?.error, wayOf(visit, 'name')?.names?.length, visit.rewritten],
+      [1, 'The person cancelled', names.length, ['/']],
+    );
+  });
+}
 
 void test('a visit that no sign-in came back to shows no reason and leaves the address as it is', () => {
   const visit = makeVisit(null, ['google'], { search: '?lang=en' });

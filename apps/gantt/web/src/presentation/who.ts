@@ -6,12 +6,11 @@
  *
  * @remarks
  * The screen is the design system's SignIn in the viewer's language and theme, with its language switch
- * (`viewersLook.ts`): the copy's names as its list, else the `name` way, and the `google` way beside it when offered.
- * SignIn keeps the name typed, the busy state and the refusal itself. The reason a sign-in with Google came back with is
- * shown once and taken out of the address (`signIn.ts`).
+ * (`viewersLook.ts`): the `name` way with the copy's names, and the `google` way beside it when offered. SignIn lists the
+ * names, or shows the field when there are none, and keeps the name typed, the busy state and the refusal itself. The
+ * reason a sign-in with Google came back with is shown once and taken out of the address (`signIn.ts`).
  */
-import type { Workspace } from '../../../design-system/index.d.ts';
-import { drawingSignIn, takeRefusal, waysOf, type Address, type DrawSignIn, type SignInHost } from './signIn.ts';
+import { drawingSignIn, takeRefusal, waysOf, type Address, type SignInHost } from './signIn.ts';
 
 /** The part of the window the first visit mounts into: `#root`, the viewer's look, React, SignIn and the address. */
 type WhoHost = SignInHost & Address;
@@ -43,54 +42,14 @@ async function enterOrRefuse(deps: WhoDeps, name: string): Promise<void> {
   deps.entered();
 }
 
-/** The field to type a name in, with Google beside it when offered, under the reason the last entry or sign-in failed if any. */
-function drawField(draw: DrawSignIn, deps: WhoDeps, error: string | null = null): void {
-  const ways = waysOf(deps.ways, { start: deps.start, enter: (name) => enterOrRefuse(deps, name) });
-  draw(error === null ? { ways } : { ways, error });
-}
-
 /**
- * A name of the copy as SignIn lists it: a workspace of its own whose sign-in ran out, which nobody at this screen has.
- *
- * @remarks
- * SignIn lists workspaces under the address each belongs to, so a name, which has none, stands in the one list; and one
- * with no last sign-in, unless it ran out, it would call never opened.
- */
-const nameRow = (name: string): Workspace => ({ id: name, name, logo: null, email: null, expired: true });
-
-/**
- * The copy's names as SignIn's list: one picked enters under it (a refusal shows the field with its reason), and
- * «Another name» shows the field.
- *
- * @knownIssue design - with no screen drawn for it, the names are SignIn's workspace list in its own order, by the
- * alphabet, and under its own words («Which workspace to open», «Your workspaces», «Create a workspace» standing for
- * «Another name»), and Google shows only after «Create a workspace» (#379)
- */
-function drawNames(draw: DrawSignIn, deps: WhoDeps): void {
-  const onPick = (name: string): void => {
-    void deps.enter(name).then((reason) => {
-      if (reason === null) deps.entered();
-      else drawField(draw, deps, reason);
-    });
-  };
-  draw({
-    workspaces: deps.names.map(nameRow),
-    onPick,
-    onNew: () => {
-      drawField(draw, deps);
-    },
-  });
-}
-
-/**
- * Mount the first visit into `#root`: the copy's names when it keeps any, else the field for the first.
- *
- * @remarks
- * After a sign-in that came back refused it is the field in either case, since SignIn shows no reason over its list.
+ * Mount the first visit into `#root`: the names the copy keeps, or the field for the first, with Google beside when
+ * offered, under the reason the last sign-in failed if any.
  */
 export function mountWho(window: WhoHost, deps: WhoDeps): void {
   const draw = drawingSignIn(window, deps.isEmpty);
-  const refusal = takeRefusal(window) ?? deps.refusal;
-  if (refusal !== null || deps.names.length === 0) drawField(draw, deps, refusal);
-  else drawNames(draw, deps);
+  const error = takeRefusal(window) ?? deps.refusal;
+  const { start, names } = deps;
+  const ways = waysOf(deps.ways, { start, enter: { names, under: (name) => enterOrRefuse(deps, name) } });
+  draw(error === null ? { ways } : { ways, error });
 }

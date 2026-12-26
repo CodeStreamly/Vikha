@@ -212,13 +212,12 @@ void test('AC4: on one’s own machine «Use another account» is the first visi
 void test('AC4: on one’s own machine «Use another account» lists the names kept, each to enter by', async () => {
   const { props, steps, last } = await makeList(makeUnopened(), { ways: ['google', 'name'], names: ['Ola', 'Omar'] });
   props?.onOther?.();
-  await last()?.onPick?.('Omar', makePress());
+  const [byName, google] = last()?.ways ?? [];
+  assert.ok(byName?.id === 'name');
+  await byName.onEnter({ id: 'Omar', name: 'Omar' });
   assert.deepEqual(
-    [last()?.workspaces?.map(({ name }) => name), steps],
-    [
-      ['Ola', 'Omar'],
-      ['rewrite /', 'enter Omar', 'reload'],
-    ],
+    [byName.names?.map(({ name }) => name), google?.id, steps],
+    [['Ola', 'Omar'], 'google', ['rewrite /', 'enter Omar', 'reload']],
   );
 });
 

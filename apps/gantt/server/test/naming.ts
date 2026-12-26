@@ -46,7 +46,7 @@ export class MemoryEnteredNames implements EnteredNames {
     return Promise.resolve();
   }
 
-  /** Every name kept, the first first. */
+  /** Every name kept, the first first, as of names that never came in: no visit is known here. */
   all(): Promise<KeptName[]> {
     return Promise.resolve([...this.kept.values()]);
   }
