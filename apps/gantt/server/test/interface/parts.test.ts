@@ -6,7 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
-import { createServer, get as httpGet } from 'node:http';
+import { createServer, get as httpGet, IncomingMessage, ServerResponse } from 'node:http';
+import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -185,6 +186,22 @@ test('a client that leaves before its answer ends is not reported; an answer tha
     reporter.reports.map(([error]) => error),
     [broken],
   );
+});
+
+test('a client that left before its answer was ready: the answer is let go, and nothing is reported', async () => {
+  const [reporter, left] = [new KeptReports(), Promise.withResolvers<null>()];
+  const incoming = Object.assign(new IncomingMessage(new Socket()), { url: '/endless', method: 'GET' });
+  const outgoing = new ServerResponse(incoming);
+  const answer = (): Promise<Response> => {
+    outgoing.destroy();
+    const leave = (): void => {
+      left.resolve(null);
+    };
+    return Promise.resolve(new Response(endless(leave)));
+  };
+  listener(answer, reporter)(incoming, outgoing);
+  await left.promise;
+  assert.deepEqual(reporter.reports, []);
 });
 
 test('an answer with no body ends at once, with its status', async () => {

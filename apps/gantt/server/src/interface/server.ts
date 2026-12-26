@@ -59,7 +59,8 @@ function isClientGone(error: unknown): boolean {
  *
  * @remarks
  * The answer is written as it is made, so an event stream (MCP's) reaches the client before it ends.
- * A client that leaves before its answer ends (a closed tab, an agent's stream) is no failure of the server's.
+ * A client that leaves before its answer ends (a closed tab, an agent's stream) is no failure of the server's; one that
+ * left before the answer was ready has it let go unread, so no event stream goes on for nobody.
  */
 export function listener(
   fetch: Fetch,
@@ -71,6 +72,7 @@ export function listener(
       outgoing.writeHead(response.status, headersFor(response.headers));
       const { body }: { readonly body: ReadableStream<Uint8Array> | null } = response;
       if (body === null) outgoing.end();
+      else if (outgoing.destroyed) await body.cancel();
       else await pipeline(Readable.fromWeb(body), outgoing);
     };
     const client = incoming.socket.remoteAddress ?? '';
