@@ -16,7 +16,8 @@
  * It opens the workspace at the address, else the one the browser had open, else the person's first. A person in more
  * than one, or whom an invitation waits for, whose sign-in ends on the start of the copy's own address, has none
  * opened: the page lists theirs to pick from (#388, `arriving.ts`). Nor has a person who is in none, new to the copy or
- * let in by an invitation alone: their sign-in ends on that start, whatever page it began on.
+ * let in by an invitation alone: their sign-in ends on that start, whatever page it began on, and on the copy's own
+ * machine on the start of the address it began at (#766).
  *
  * On a copy on its own machine anyone's account comes in, as by a name (`who.ts`), and on a server anyone's while the
  * copy holds no workspace; nothing is made for either before they ask for it (#386).
@@ -88,6 +89,11 @@ function notJoined(c: Ctx, { reason, why, invitation, account }: NotSignedIn): R
   return refused(c, reason, { reason: kind, ...(account === undefined ? {} : { account }) });
 }
 
+/** The start an account in no workspace ends on: on the copy's own machine of the address it began at (#766), else of the copy's. */
+function ownStart(c: Ctx): string {
+  return isLocalCopy(c) ? START : homeStart(c);
+}
+
 /** A sign-in the copy let in, and where it ends: the workspace asked for, the page, and the cookies dropped there. */
 interface Coming {
   readonly person: SignedIn;
@@ -103,7 +109,7 @@ interface Coming {
  * @remarks
  * Where the workspace at the address is asked for, that one is entered, or none when the person is not in it: the
  * page is then told so. A person who is to choose their workspace has none opened (`arriving.ts`). An account in no
- * workspace enters none, and ends on the start of the copy's own address, whose list is all there is for it.
+ * workspace enters none, and ends on a start that lists what is its own (`ownStart`).
  */
 async function signedInto(c: Ctx, served: ServedWorkspaces, coming: Coming): Promise<Response> {
   const { person, session, asked, page, dropped } = coming;
@@ -119,7 +125,7 @@ async function signedInto(c: Ctx, served: ServedWorkspaces, coming: Coming): Pro
       : { entered: { id: workspace.id, name: workspace.name }, isInNone: false };
   const arrival = { email: person.email, signIn, workspace: entered, isAtStart: isInNone || page === START };
   const cookies = [...(await arriving(c, { served, reporter }, arrival)), ...dropped];
-  return sentTo(c, isInNone ? homeStart(c) : page, cookies);
+  return sentTo(c, isInNone ? ownStart(c) : page, cookies);
 }
 
 /** The browser's sign-in finished by this entrance; by the copy's own admission without one. */

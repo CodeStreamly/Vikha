@@ -6,32 +6,45 @@
  *
  * @remarks
  * The sign-ins that entered the workspace are asked first, then the others, so a person invited since needs no new
- * sign-in. When nobody is in it, the first live sign-in is who asks, to be refused. Every session renewed on the way is
+ * sign-in. When nobody is in it, the first live sign-in of somebody in another workspace is who asks, to be refused;
+ * else, on the copy's own machine, the first of somebody in none, who is told what is their own there (#766), as at the
+ * copy's own address, which leads on to a workspace. Every session renewed on the way is
  * kept (`passedOn.ts`), the refused one's too: dropped, its sign-in would be lost with the token it was renewed by.
  * What the route itself writes for a sign-in is written after it and wins, so one signed out stays out.
  *
  * @security every request at a workspace's address - who is in the workspace is checked now, for each sign-in asked
  */
-import type { Session, SignedIn } from '../application/signInPorts.ts';
+import type { Session, SignedIn, Standing } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
 import type { Addressed } from '../application/workspacePorts.ts';
-import type { Ctx } from './answering.ts';
+import type { Ctx, Whereabouts } from './answering.ts';
+import { isLocalCopy } from './hosts.ts';
 import type { ServedWorkspaces } from './services.ts';
 import { signInLine, signInsIn } from './signInCookies.ts';
 import { passedOn } from './passedOn.ts';
-import { keptSignIns, personBy, renewedWay, type Doors } from './signIns.ts';
+import { keptSignIns, renewedWay, standingBy, type Doors } from './signIns.ts';
 
-/** A live sign-in asked: who it names, its session renewed on the way, whether they are in the workspace. */
+/** A live sign-in asked: who it names, its session renewed on the way, where they are. */
 interface Met {
   readonly by: KeptSignIn;
   readonly person: SignedIn;
   readonly renewed: Session | null;
-  readonly isIn: boolean;
+  readonly where: Whereabouts;
 }
 
 /** Whether the workspace was entered with this sign-in. */
 function hasEntered({ entered }: KeptSignIn, { id }: Addressed): boolean {
   return entered.some((workspace) => workspace.id === id);
+}
+
+/** Where the person of a sign-in is, seen from this workspace. */
+async function whereIs(
+  { person, isIn }: Standing,
+  at: Addressed,
+  { switcher }: ServedWorkspaces,
+): Promise<Whereabouts> {
+  if (!isIn) return 'nowhere';
+  return (await switcher.memberIn(at.id, person.email)) === null ? 'elsewhere' : 'here';
 }
 
 /** The browser's live sign-ins, those that entered the workspace first, up to the first whose person is in it. */
@@ -40,25 +53,29 @@ async function metAt(c: Ctx, at: Addressed, from: { doors: Doors; served: Served
   const entered = kept.filter((one) => hasEntered(one, at));
   const met: Met[] = [];
   for (const by of new Set([...entered, ...kept])) {
-    const known = await personBy(c, by, from.doors);
-    if (known === null) continue;
-    const isIn = (await from.served.switcher.memberIn(at.id, known.person.email)) !== null;
-    met.push({ by, ...known, isIn });
-    if (isIn) break;
+    const standing = await standingBy(c, by, from.doors);
+    if (standing === null) continue;
+    const { person, renewed } = standing;
+    const where = await whereIs(standing, at, from.served);
+    met.push({ by, person, renewed, where });
+    if (where === 'here') break;
   }
   return met;
 }
 
-/** Who the request at the workspace's address comes from, kept for the request; null when no sign-in is live. */
+/**
+ * Who the request at the workspace's address comes from, kept for the request; null when no sign-in is live, or none
+ * but of somebody in no workspace on a server.
+ */
 export async function personAt(
   c: Ctx,
   at: Addressed,
   from: { doors: Doors; served: ServedWorkspaces },
 ): Promise<Met | null> {
   const met = await metAt(c, at, from);
-  const found = met.find((one) => one.isIn) ?? met[0];
-  if (found === undefined) return null;
-  c.set('chosen', { by: found.by, asked: at.id, isIn: found.isIn });
+  const found = met.find(({ where }) => where === 'here') ?? met.find(({ where }) => where === 'elsewhere') ?? met[0];
+  if (found === undefined || (found.where === 'nowhere' && !isLocalCopy(c))) return null;
+  c.set('chosen', { by: found.by, asked: at.id, where: found.where });
   return found;
 }
 

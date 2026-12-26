@@ -13,12 +13,12 @@ paths:
 - **On a copy on its own machine it may be of a name too**, one the copy keeps, in a sign-in this copy marked
   (`application/entry.ts` → `standing`): it proves nothing beyond that copy, no address and so no invitation.
 - **It is told who it is, and nothing of any workspace.** It gets past `GET /api/session` at the copy's own address
-  (403 `no-workspace`), the invitations sent to the address it proves and the accept of one, and signing out
-  (`interface/openInvitations.ts`, `interface/signIn.ts`), and the two routes that make a workspace, only on a copy on
-  its own machine or while a copy on a server holds none at all (`interface/accountInNone.ts`). To every other route it
-  is nobody: 401, at a workspace's own address too, and never the owner a request without a name is on a copy without
-  sign-in. A session renewed to learn that is kept, whatever the answer (`interface/passedOn.ts`).
+  (403 `no-workspace`), on a copy on its own machine at a workspace's too (#766), the invitations sent to the address
+  it proves and the accept of one, and signing out (`interface/openInvitations.ts`, `interface/signIn.ts`), and the
+  two routes that make a workspace, only on a copy on its own machine or while a copy on a server holds none at all
+  (`interface/accountInNone.ts`). To every other route it is nobody: 401, and never the owner a request without a name
+  is on a copy without sign-in; at a workspace's own address on a server all that is left to it is its invitations. A
+  session renewed to learn that is kept, whatever the answer (`interface/passedOn.ts`).
 - **A route opened to it is one more line of `test/interface/noWorkspace.test.ts`**, which walks every route the app
   registers; a route that is not there stays closed.
-- Its sign-in ends on the start of the copy's own address (`security/sign-in-ends.md`); how it joins:
-  `security/invitations.md`.
+- Where its sign-in ends: `security/sign-in-ends.md`; how it joins: `security/invitations.md`.

@@ -9,6 +9,7 @@
  */
 import type { Session, SignedIn } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
+import type { Addressed } from '../application/workspacePorts.ts';
 import { personAt } from './addressedPerson.ts';
 import type { Ctx } from './answering.ts';
 import { loneStanding } from './loneSession.ts';
@@ -67,12 +68,21 @@ function nameIn({ way }: KeptSignIn): string | null {
   return way.kind === 'name' ? way.name : null;
 }
 
+/** Who a request at this workspace's address comes from, somebody in no workspace met on the copy's own machine alone. */
+async function metAtAddress(c: Ctx, at: Addressed, from: { doors: Doors; served: ServedWorkspaces }): Promise<Met> {
+  const met = await personAt(c, at, from);
+  if (met === null) return { found: null, outside: null };
+  const { by, person, renewed } = met;
+  const one = { by, person, renewed, asked: at.id, name: nameIn(by) };
+  return met.where === 'nowhere' ? { found: null, outside: one } : { found: one, outside: null };
+}
+
 /** Who the request comes from, through the sign-in it is served through; null when it names nobody now. */
 export async function requestPerson(c: Ctx, doors: Doors, served: ServedWorkspaces): Promise<Found | null> {
   const at = c.get('at');
   if (at !== undefined) {
-    const met = await personAt(c, at, { doors, served });
-    return met === null ? null : { ...met, asked: at.id, name: nameIn(met.by) };
+    const { found } = await metAtAddress(c, at, { doors, served });
+    return found;
   }
   const chosen = await chosenNow(c);
   if (chosen === null) return null;
@@ -83,15 +93,18 @@ export async function requestPerson(c: Ctx, doors: Doors, served: ServedWorkspac
 }
 
 /**
- * Who the request comes from, an account or a name in no workspace met as well: at the copy's own address only.
+ * Who the request comes from, an account or a name in no workspace met as well: at the copy's own address, and on its
+ * own machine at a workspace's too (#766).
  *
  * @remarks
  * An account's token is checked once, for who it is and for whether it is in a workspace, so a session renewed by the
  * check is kept for an account in none too.
  */
 export async function personOrAccount(c: Ctx, doors: Doors, served: ServedWorkspaces): Promise<Met> {
-  const chosen = c.get('at') === undefined ? await chosenNow(c) : null;
-  if (chosen === null) return { found: await requestPerson(c, doors, served), outside: null };
+  const at = c.get('at');
+  if (at !== undefined) return metAtAddress(c, at, { doors, served });
+  const chosen = await chosenNow(c);
+  if (chosen === null) return { found: null, outside: null };
   const { by } = chosen;
   const standing = await (by === null ? loneStanding(c) : standingBy(c, by, doors));
   if (standing === null) return { found: null, outside: null };

@@ -214,10 +214,10 @@ void test('#388 AC4: an account in none is told so by a 403 alone, never at an a
   assert.equal(await readOutcome(404, makeInNone()), 'The session could not be read: HTTP 404');
 });
 
-void test('#385 AC5: the copy’s address is taken from a 404 alone: an account in none told one is still that account', async () => {
+void test('#766 AC3: an account in none told the copy’s address at a workspace’s is still that account, and keeps it', async () => {
   const session = await httpSession(fakeServer(403, makeInNone({ home: 'https://vikha.local' })).fetchFn).read();
-  const told = ['home' in session, 'copyAddress' in session, session.waiting?.email];
-  assert.deepEqual(told, [false, false, makeEmail('omar')]);
+  const told = ['home' in session, session.copyAddress, session.waiting?.email];
+  assert.deepEqual(told, [false, 'https://vikha.local', makeEmail('omar')]);
 });
 
 void test('#385 AC4: one is told not in the workspace by a 403 alone; a 401 that says so is plainly nobody', async () => {

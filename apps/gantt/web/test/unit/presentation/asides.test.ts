@@ -150,6 +150,15 @@ void test('#386 AC1, AC3: a name in no workspace is shown the steps at once, and
   );
 });
 
+void test('#766 AC3: the steps shown at a workspace’s address end the new one’s as the copy’s addresses end', async () => {
+  const { asides, made } = makeAsides([], [], { host: 'acme.vikha.local' });
+  await asides.wait(makeInNone({ copyAddress: 'https://vikha.local' }));
+  assert.deepEqual(
+    made.map(({ ending }) => ending),
+    ['.vikha.local'],
+  );
+});
+
 void test('#764 AC5: an account in none is not asked for the name its sign-in gave', async () => {
   const { asides, made } = makeAsides([]);
   await asides.wait(makeInNone({ waiting: { name: 'Omar', email: makeEmail('omar'), canAdd: true } }));

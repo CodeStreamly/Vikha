@@ -17,6 +17,7 @@ paths:
   signs nobody in: what it gave is kept only for the person who began it in that browser (`interface/teamCalendar.ts`).
 - **An account in no workspace ends on the start of the copy's own address**, wherever its sign-in began, a
   workspace's address too: what is its own is all there. That address is the copy's own setting
-  (`interface/places.ts` → `homeStart`), never the request's (`security/account-in-none.md`).
+  (`interface/places.ts` → `homeStart`), never the request's (`security/account-in-none.md`). On a copy on its own
+  machine it ends on the start of the address it began at, which shows the same (#766).
 - A page is listed there only when opening it does nothing but show it: never one that sends the browser on or changes
   something on a GET.

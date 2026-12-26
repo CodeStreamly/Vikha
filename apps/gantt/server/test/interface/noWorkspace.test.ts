@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { makeEmail } from '../factories.ts';
-import { HOME, openAt, said, type AnswerAt } from '../hostBrowser.ts';
+import { ACME, HOME, openAt, said, type AnswerAt } from '../hostBrowser.ts';
 import { demoMadeFor } from '../naming.ts';
 import { makeSession, makeSignedIn } from '../signingIn.ts';
 import { signInAt } from '../visiting.ts';
@@ -34,23 +34,27 @@ function sessionAt({ browser }: Copy, origin = NET): Promise<AnswerAt> {
  * The `/api` routes the app registers that this browser gets past at this address, as `METHOD path`, each one asked for
  * once the browser holds what `hold` gives it, so a route that ends a session leaves the next one asked as itself.
  */
-async function pastAt(copy: Copy, origin: string, hold: () => void = () => undefined): Promise<string[]> {
+async function pastAt(copy: Copy, origin: string, hold = (): Promise<void> => Promise.resolve()): Promise<string[]> {
   const routes = copy.app.routes.filter(({ method, path }) => method !== 'ALL' && path.startsWith('/api/'));
   const past: string[] = [];
   for (const { method, path } of routes) {
-    hold();
+    await hold();
     const { status } = await copy.browser.ask(`${origin}${path.replaceAll(/:\w+(\{[^/]+\})?/gu, 'x1')}`, { method });
     if (status !== 401) past.push(`${method} ${path}`);
   }
   return past.sort();
 }
 
-/** The routes Omar, in no workspace, gets past at this address and a browser nobody signed in with does not. */
+/**
+ * The routes Omar, in no workspace and signed in at the copy's own address, gets past at this one and a browser nobody
+ * signed in with does not.
+ */
 async function openToOmar(on: 'net' | 'machine', origin: string): Promise<string[]> {
   const [nobodys, omars] = [await waitingCopy({ on }), await waitingCopy({ on })];
-  const anyones = await pastAt(nobodys, origin);
-  const his = await pastAt(omars, origin, () => {
-    omarHeld(omars, origin);
+  const [own, anyones] = [on === 'net' ? NET : HOME, await pastAt(nobodys, origin)];
+  const his = await pastAt(omars, origin, async () => {
+    omarHeld(omars, own);
+    await omars.browser.ask(`${own}/api/workspaces`);
   });
   return his.filter((route) => !anyones.includes(route));
 }
@@ -91,6 +95,13 @@ test('AC4: on the internet an account in no workspace gets past what is its own,
 test('AC4: on its own machine it gets past the two routes that make a workspace as well, and no other', async () => {
   const making = ['GET /api/workspaces/address', 'POST /api/workspaces'];
   assert.deepEqual(await openToOmar('machine', HOME), [...ACCOUNTS, ...making].sort());
+});
+
+test('#766 AC3: on its own machine it gets past the same at a workspace’s address, on the internet its invitations', async () => {
+  const making = ['GET /api/workspaces/address', 'POST /api/workspaces'];
+  assert.deepEqual(await openToOmar('machine', ACME), [...ACCOUNTS, ...making].sort());
+  const invitations = ['GET /api/invitations', 'POST /api/invitations/accept-open'];
+  assert.deepEqual(await openToOmar('net', 'https://acme.vikha.acme.example'), invitations);
 });
 
 test('AC4: on the internet the session names an account in none and the ways in, and offers none to make', async () => {

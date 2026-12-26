@@ -43,10 +43,15 @@ function isOfFirst(c: Ctx): boolean {
 /**
  * Whether the person asks at the address of a workspace they are not in, or of another than these services hold (null:
  * the copy's own, whichever address it is asked at).
+ *
+ * @remarks
+ * Somebody in no workspace got past the session guard to what is their own alone, which is no workspace's.
  */
 function isRefusedAt(c: Ctx, services: Services | null): boolean {
   if (c.get('at') === undefined) return false;
-  return c.get('chosen')?.isIn !== true || (services !== null && isOfAnother(c, services));
+  const where = c.get('chosen')?.where;
+  if (where === 'nowhere') return false;
+  return where !== 'here' || (services !== null && isOfAnother(c, services));
 }
 
 /** The services of the request's workspace, kept for the routes. */

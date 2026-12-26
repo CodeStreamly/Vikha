@@ -132,10 +132,11 @@ export function asidesOf(window: AsidesHost, { workspaces, invited, store, enter
       await list(session, { whose: ownOf(session), rows, invitations });
     },
     wait: async (session) => {
-      const [{ waiting: whose }, invitations] = [session, await waiting(session)];
+      const [{ waiting: whose, copyAddress }, invitations] = [session, await waiting(session)];
       const refusal = takeRefusal(window);
       if (isMakingFirst(session, window.location.search, { invitations, refusal })) {
-        mountSteps(window, { ...workspaces, person: { ...whose, picture: null }, rows: [], leavesTo: PICK_PAGE });
+        const person = { ...whose, picture: null };
+        mountSteps(window, { ...workspaces, person, copyAddress, rows: [], leavesTo: PICK_PAGE });
       } else await list(session, { whose, rows: [], invitations, refusal });
     },
     choose: async (session, read, refusal) => {

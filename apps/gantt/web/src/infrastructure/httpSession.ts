@@ -11,8 +11,8 @@
  * `reason: "no-workspace"` and `home`, the copy's own address; to a person not in the workspace at the address, 403 with
  * `reason: "not-a-member"`, the ways and `email`, their account's; to an account or a name in no workspace, 403 with
  * `reason: "no-workspace"`, the ways, `account` (`name`, and `email`, null for a name) and `add`, whether they may make a
- * workspace. A 200 at a workspace's own address carries `home` too, kept as `copyAddress`, for there the address is
- * somebody's. On a copy on its own machine that holds a workspace a 200 or a 401 at the copy's own address carries
+ * workspace. At a workspace's own address a 200 and that 403 carry `home` too, kept as `copyAddress`, for there the
+ * address is somebody's. On a copy on its own machine that holds a workspace a 200 or a 401 at the copy's own address carries
  * `lead`, the address of the workspace the page goes on to. On a copy on a server whoever is not its owner is also told `copyOwner: false`, in a workspace or in none.
  */
 import type {
@@ -119,10 +119,10 @@ function ownerOf(body: unknown): Pick<PageSession, 'isCopyOwner'> {
   return fieldOf(body, 'copyOwner') === false ? { isCopyOwner: false } : {};
 }
 
-/** The copy's own address, when the answer to a person in the workspace at the address says it; nothing otherwise. */
-function copyOf(reply: Reply, body: unknown): Pick<PageSession, 'copyAddress'> {
+/** The copy's own address, when an answer at a workspace's says it; nothing otherwise. */
+function copyOf(body: unknown): Pick<PageSession, 'copyAddress'> {
   const copyAddress = textOf(body, 'home');
-  return reply.ok && copyAddress !== null ? { copyAddress } : {};
+  return copyAddress === null ? {} : { copyAddress };
 }
 
 /** The address of the workspace a page at the copy's own goes on to, when the answer says one; nothing otherwise. */
@@ -144,7 +144,7 @@ function enteredOf(reply: Reply, body: unknown): PageSession {
   if (!isKnown || ways === null || names === null) {
     throw new Error(`The session could not be read: HTTP ${String(reply.status)}`);
   }
-  return { person, ways, names, ...asideOf(reply, body), ...copyOf(reply, body), ...leadOf(body), ...ownerOf(body) };
+  return { person, ways, names, ...asideOf(reply, body), ...copyOf(body), ...leadOf(body), ...ownerOf(body) };
 }
 
 /** The session the reply says; rejects with the status on any other answer, and on a body that is not JSON. */

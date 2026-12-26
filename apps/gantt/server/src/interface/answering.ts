@@ -20,6 +20,9 @@ import type { Services } from './services.ts';
 import { requestId } from './bodies.ts';
 import { logLine } from './log.ts';
 
+/** Where a person is, seen from one workspace: in it, in another of the copy's, or in none. */
+export type Whereabouts = 'here' | 'elsewhere' | 'nowhere';
+
 /**
  * What the routes keep about a request: its id, the second it came at, the copy's sign-in as it stood when the request came (null: none), the
  * person its session names once the guard checked it, the browser's
@@ -28,7 +31,7 @@ import { logLine } from './log.ts';
  *
  * @remarks
  * Where workspaces have host names (#385): where the request came (`places.ts`), the workspace at that address, the
- * cookies the copy reads (`wideCookies.ts`), the sign-in found for that workspace with whether its person is in it
+ * cookies the copy reads (`wideCookies.ts`), the sign-in found for that workspace with where its person is
  * (`addressedPerson.ts`).
  */
 export interface Bound {
@@ -49,7 +52,7 @@ export interface Bound {
     place?: Place | null;
     at?: Addressed;
     cookies?: string;
-    chosen?: { readonly by: KeptSignIn; readonly asked: string; readonly isIn: boolean };
+    chosen?: { readonly by: KeptSignIn; readonly asked: string; readonly where: Whereabouts };
     /** Whether the person may make the copy's first workspace and no other (`makingWorkspaces.ts`). */
     makesFirst?: boolean;
     /** The cookies' lines left for the answer (`passedOn.ts`). */

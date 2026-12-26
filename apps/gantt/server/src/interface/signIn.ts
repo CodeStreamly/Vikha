@@ -197,7 +197,7 @@ function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorksp
     const doors = doorsOf(c, services);
     const { error, ways } = offered(c, doors.signIn);
     const { found, outside } = await personOrAccount(c, doors, served);
-    if (c.get('chosen')?.isIn === false) return notMember(c, { ways, email: accountOf(found) });
+    if (c.get('chosen')?.where === 'elsewhere') return notMember(c, { ways, email: accountOf(found) });
     const names = await namesHere(c, services);
     const about = { ways, empty: await isSaidEmpty(c, served), ...names };
     if (outside !== null) {

@@ -7,7 +7,8 @@
  *
  * @remarks
  * It may make one on the copy's own machine, and on a server only while the copy holds no workspace at all: that one is
- * the copy's first, and whoever makes it owns the copy.
+ * the copy's first, and whoever makes it owns the copy. At a workspace's address, where the copy's own machine answers
+ * it too (#766), it is also told the copy's own (`home`).
  *
  * @security an account or a name in no workspace - it is told of itself and the copy's ways in, never of a workspace
  */
@@ -15,6 +16,7 @@ import { mailboxOf } from '../domain/enteredNames.ts';
 import { json, type Ctx } from './answering.ts';
 import { toldOfOwner } from './copyOwner.ts';
 import { isLocalCopy } from './hosts.ts';
+import { homeField } from './places.ts';
 import type { Found } from './requestPerson.ts';
 import type { ServedWorkspaces } from './services.ts';
 
@@ -66,7 +68,8 @@ export async function answeredInNone(c: Ctx, served: ServedWorkspaces, { outside
   const canAdd = await mayMakeInNone(c, served);
   const { name, email } = outside.person;
   const error = `This ${outside.name === null ? 'account' : 'name'} is in no workspace`;
-  const told = { error, reason: 'no-workspace', account: { name, email: mailboxOf(email) }, ...offers, add: canAdd };
+  const account = { name, email: mailboxOf(email) };
+  const told = { error, reason: 'no-workspace', account, ...offers, add: canAdd, ...homeField(c) };
   const owning = canAdd ? {} : await toldOfOwner(c, served.first(), email);
   return json(c, 403, { ...told, ...owning });
 }
