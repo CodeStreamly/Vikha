@@ -16,7 +16,7 @@ import { CopyWorkspace } from '../src/application/workspace.ts';
 import { WorkspaceSwitcher } from '../src/application/switcher.ts';
 import type { Addressed } from '../src/application/workspacePorts.ts';
 import type { SignInNow } from '../src/domain/accountAlone.ts';
-import type { Newcomer } from '../src/domain/demo.ts';
+import type { Newcomer } from '../src/domain/newcomers.ts';
 import { memberByEmail, teamFrom } from '../src/domain/team.ts';
 import { roleIn, type Workspace } from '../src/domain/workspace.ts';
 import { oneWorkspace } from '../src/interface/requestWorkspace.ts';
@@ -164,7 +164,7 @@ export async function enteredOwning(named: NamedMemoryCopy, name: string): Promi
 /** The copy's workspaces as a server over these services serves them, each with its plan, money, team and entry. */
 export function servedOver(base: Services, named: NamedMemoryCopy): ServedWorkspaces {
   const servicesOf = (held: CopyWorkspace): Services => {
-    const { plans, money, costs } = held.parts();
+    const { plans, money, costs, projects } = held.parts();
     return {
       ...base,
       workspace: held,
@@ -173,6 +173,7 @@ export function servedOver(base: Services, named: NamedMemoryCopy): ServedWorksp
       plan: plans,
       money,
       costs,
+      projects,
     };
   };
   const { store } = named.first;

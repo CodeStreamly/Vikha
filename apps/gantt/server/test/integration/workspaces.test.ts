@@ -22,6 +22,7 @@ import {
   makeWorkspaceSettings,
 } from '../workspaces.ts';
 import { makeConnected } from '../connecting.ts';
+import { makeNewcomer } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { whileAcmeIsKept, withMigrated } from './databases.ts';
 
@@ -222,7 +223,7 @@ test("a workspace a person made is never the copy's first, also once the first w
   await withMigrated(async (db, url) => {
     const store = new DbWorkspaces(db, new Sealer(makeKey()));
     const first = await keptFirst(store);
-    await store.keepBeside(madeDraft({ owner: makeEmail('omar'), name: 'Lumen Works' }), null);
+    await store.keepBeside(madeDraft({ maker: makeNewcomer(), name: 'Lumen Works' }), null);
     const whileHeld = (await store.first())?.name;
     await store.wipe(first.id);
     const again = connect(url);

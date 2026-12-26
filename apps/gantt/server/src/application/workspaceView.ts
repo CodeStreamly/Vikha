@@ -16,9 +16,11 @@ import {
   FIXED_PARTS,
   USUAL_PROBLEMS,
   type TeamCalendar,
+  type WorkspacePerson,
   type WorkspaceProblems,
   type WorkspaceView,
 } from '@vikha/domain';
+import { mailboxOf } from '../domain/enteredNames.ts';
 import { holdsExample } from '../domain/example.ts';
 import { settingsRunning, type Fixed } from '../domain/settingsRunning.ts';
 import { automationsSeen } from '../domain/settingsSeen.ts';
@@ -58,6 +60,11 @@ async function teamCalendarOf(
   return { account, id, calendars, ...((await plans.calendarState()) ?? { syncedAt: null, why: null, unwritten: 0 }) };
 }
 
+/** A person of the team as the settings list them: by their address, empty for one who has none of their own. */
+function personShown({ id, name, email }: Team['members'][number]): WorkspacePerson {
+  return { id, name, email: mailboxOf(email) ?? '' };
+}
+
 /** The workspace's settings as the copy runs on them, as this person may see them; null in an empty copy. */
 export async function workspaceView(copy: HeldCopy, { access, email }: Asker): Promise<WorkspaceView | null> {
   const workspace = copy.held();
@@ -72,7 +79,7 @@ export async function workspaceView(copy: HeldCopy, { access, email }: Asker): P
     teamCalendar: await teamCalendarOf(copy, workspace, email),
     connectsCalendar: calendars.accounts() !== null,
     timezone: team.timezone,
-    team: access.areas.people === 'none' ? [] : team.members.map(({ id, name, email }) => ({ id, name, email })),
+    team: access.areas.people === 'none' ? [] : team.members.map(personShown),
     automations: automationsSeen(workspace.settings.automations ?? [], access.projects),
     fixed: FIXED_PARTS.filter((part) => fixed[part] !== undefined),
     example: holdsExample(workspace.settings),

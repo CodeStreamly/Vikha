@@ -13,7 +13,6 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import { openNamedCopy, servedOver } from '../naming.ts';
 import { folder, KeptReports, services } from '../serving.ts';
@@ -85,7 +84,7 @@ test('AC2: a name owns the workspace it makes from the example, and it opens', a
       { workspace: { id: 'made-1', name: 'Demo', address: 'demo-2' } },
       { person: danaAsOwner, ways: ['name'], empty: false, names: ['Ola', 'Dana'] },
       'Demo',
-      { id: 'pm-1', name: 'Dana', email: nameEmail('Dana') },
+      { id: 'pm-1', name: 'Dana', email: '' },
     ],
   );
 });

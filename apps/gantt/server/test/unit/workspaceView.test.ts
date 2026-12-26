@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { workspaceView } from '../../src/application/workspaceView.ts';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { openCopy, openKeptCopy } from '../copying.ts';
 import { makeAccountCalendar, makeConnected, MemoryAccounts } from '../connecting.ts';
 import { makeEmail } from '../factories.ts';
@@ -56,6 +57,23 @@ test('what the environment sets is shown as the copy runs on it and named fixed,
 test('a workspace whose AI and automations were never saved shows none, and nothing fixed', async () => {
   const view = await workspaceView((await openKeptCopy()).copy, OWNER);
   assert.deepEqual([view?.ai, view?.automations, view?.fixed], [null, [], []]);
+});
+
+test('#377: a person of the team is shown by their address, and one known by a name by none, as one without any', async () => {
+  const person = [
+    { name: 'Dana', account: 'dev-1', email: makeEmail() },
+    { name: 'Ola', account: 'ola-1', email: nameEmail('Ola') },
+    { name: 'Lee', account: 'dev-2' },
+  ];
+  const view = await workspaceView(
+    (await openKeptCopy({ settings: makeWorkspaceSettings({ team: { person } }) })).copy,
+    OWNER,
+  );
+  assert.deepEqual(view?.team, [
+    { id: 'dev-1', name: 'Dana', email: 'dana@acme.example' },
+    { id: 'ola-1', name: 'Ola', email: '' },
+    { id: 'dev-2', name: 'Lee', email: '' },
+  ]);
 });
 
 /** A copy whose workspace keeps Dana's calendar connected, its environment setting these. */

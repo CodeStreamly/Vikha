@@ -10,13 +10,31 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { z } from 'zod';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
+import type { WorkspaceEdit } from '../../src/domain/workspaceChange.ts';
 import { makeKeptWorkspace } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { enterAt, HOME, openAt, said, type AnswerAt } from '../hostBrowser.ts';
+import { makeAdding, makeAsked } from '../ownProjects.ts';
 import { signInAt } from '../visiting.ts';
 import { heldAs, holding, makeOmar, NET, waitingCopy } from '../waiting.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
+
+/** The session, as far as these tests read its person. */
+const SESSION = z.object({ person: z.object({ member: z.string().nullable() }) });
+
+/** A project's history, as far as these tests read it: who wrote each line. */
+const LOG = z.array(z.object({ by: z.string() }));
+
+/** A project made, as far as these tests read it. */
+const MADE = z.object({ project: z.object({ id: z.string(), log: LOG }) });
+
+/** The workspace with nobody on its team. */
+const teamless: WorkspaceEdit = (held) => ({ ...held, settings: { ...held.settings, team: undefined } });
+
+/** Where Lumen Works, made on the copy's own machine, is opened. */
+const LUMEN = 'https://lumen.vikha.local';
 
 /** The copy these tests ask. */
 type Copy = Awaited<ReturnType<typeof waitingCopy>>;
@@ -78,6 +96,56 @@ test('AC1: the last step makes the name’s workspace, answers its address and o
     [{ ok: true }, 201, 'https://lumen.vikha.local', [['Lumen Works', nameEmail('Ola')]], 'Lumen Works'],
   );
   assert.partialDeepStrictEqual((await sessionAt(copy, HOME)).body, { person: { name: 'Ola', role: 'owner' } });
+});
+
+/** Who the session says the person is on the team here, and what making «Harbor» answers them at this address. */
+async function harborAt(copy: Copy, origin: string): Promise<unknown[]> {
+  const { person } = SESSION.parse((await sessionAt(copy, origin)).body);
+  const body = { project: makeAsked(), change: makeAdding({ by: 'nobody' }) };
+  const { status, body: made } = await copy.browser.ask(`${origin}/api/projects`, { method: 'POST', body });
+  const { project } = MADE.parse(made);
+  return [person.member, status, project.id, project.log.map(({ by }) => by)];
+}
+
+test('#497: whoever has just made an empty workspace is on its team, and makes a project in it signed by them', async () => {
+  const [named, account] = [await emptyCopy('machine'), await emptyCopy('net')];
+  await enterAt(named.browser, HOME);
+  await finishedAt(named, HOME);
+  await signInAt(account.browser, NET);
+  await finishedAt(account, NET);
+  assert.deepEqual(
+    [await harborAt(named, LUMEN), await harborAt(account, 'https://lumen.vikha.acme.example')],
+    [
+      ['ola-1a0fb21921d088f5', 200, 'harbor', ['ola-1a0fb21921d088f5']],
+      ['person-2', 200, 'harbor', ['person-2']],
+    ],
+  );
+});
+
+/** A copy whose Lumen Works, made by Ola, has nobody on its team, as one made before its maker was put there. */
+async function teamlessCopy(): Promise<Copy> {
+  const copy = await emptyCopy('machine');
+  await enterAt(copy.browser, HOME);
+  await finishedAt(copy, HOME);
+  const entry = { by: nameEmail('Ola'), comment: '', summary: 'Nobody is on the team' };
+  await copy.named.first.copy.edit(teamless, entry);
+  return copy;
+}
+
+test('#497: the owner of a workspace made with nobody on its team is on it once they open the page', async () => {
+  const copy = await teamlessCopy();
+  const before = copy.named.first.store.kept?.settings.team;
+  assert.deepEqual([before, (await harborAt(copy, LUMEN)).slice(0, 2)], [undefined, ['ola-1a0fb21921d088f5', 200]]);
+});
+
+test('#497: an owner who could not be put on the team opens the page all the same, and it is reported', async () => {
+  const copy = await teamlessCopy();
+  copy.named.first.store.keepChange = () => Promise.reject(new Error('The database is gone'));
+  const { status } = await sessionAt(copy, LUMEN);
+  assert.deepEqual(
+    [status, copy.reports.map(([error, context]) => [String(error), context['action']])],
+    [200, [['Error: The database is gone', 'put the owner on the team']]],
+  );
 });
 
 test('AC1: a name that left the steps meets them again when it is entered again', async () => {

@@ -21,7 +21,7 @@ import type {
   Membership,
   SwitcherWorkspaces,
 } from '../src/application/workspacePorts.ts';
-import type { Newcomer } from '../src/domain/demo.ts';
+import type { Newcomer } from '../src/domain/newcomers.ts';
 import { AddressTakenError } from '../src/domain/workspaceAddress.ts';
 import { makeSignedIn } from './signingIn.ts';
 import { makeKey } from './workspaces.ts';

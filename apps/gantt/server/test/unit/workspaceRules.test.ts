@@ -15,6 +15,7 @@ import {
   roleIn,
   type Deleter,
 } from '../../src/domain/workspace.ts';
+import { makeNewcomer } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeTeamToml, makeWorkspaceDraft, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
 
@@ -95,22 +96,22 @@ test('a workspace nobody owns yet may be deleted by no person', () => {
 /** What making a workspace with this name answers: its name kept, or the refusal's message. */
 function madeAs(name: string): string {
   try {
-    return madeDraft({ owner: makeEmail(), name }).name;
+    return madeDraft({ maker: makeNewcomer(), name }).name;
   } catch (error: unknown) {
     return error instanceof Error ? error.message : 'not an error';
   }
 }
 
-test('AC4: a workspace a person makes is empty: connected to nothing, made by them, owned by their email in lower case', () => {
-  assert.deepEqual(madeDraft({ owner: makeEmail('Omar').toUpperCase(), name: '  Studio ' }), {
-    name: 'Studio',
-    settings: {
-      tracker: { site: '', projects: [], email: '', prioritiesPage: '' },
-      timeOff: { calendarId: '' },
-      origin: 'made',
-      owner: 'omar@acme.example',
-    },
-    secrets: { trackerToken: '', timeOffAddress: '' },
+test('AC4: a workspace a person makes is connected to nothing, owned by them, with them alone on its team', () => {
+  const maker = makeNewcomer({ email: makeEmail('Pat').toUpperCase() });
+  const { settings, ...rest } = madeDraft({ maker, name: '  Studio ' });
+  assert.deepEqual(rest, { name: 'Studio', secrets: { trackerToken: '', timeOffAddress: '' } });
+  assert.deepEqual(settings, {
+    origin: 'made',
+    owner: 'pat@acme.example',
+    team: { person: [{ name: 'Pat Lee', account: 'person-7', email: 'pat@acme.example' }] },
+    tracker: { site: '', projects: [], email: '', prioritiesPage: '' },
+    timeOff: { calendarId: '' },
   });
 });
 

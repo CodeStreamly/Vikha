@@ -34,7 +34,7 @@ import type { CopyDeps, Parts } from '../src/application/copyParts.ts';
 import { CopyWorkspace } from '../src/application/workspace.ts';
 import { doorOf } from '../src/application/signInDoor.ts';
 import type { Door } from '../src/application/signInPorts.ts';
-import type { Newcomer } from '../src/domain/demo.ts';
+import type { Newcomer } from '../src/domain/newcomers.ts';
 import type { ProjectAsked } from '../src/domain/makingProjects.ts';
 import { teamFrom, type TeamToml } from '../src/domain/team.ts';
 import { originOf, type Workspace, type WorkspaceDraft } from '../src/domain/workspace.ts';

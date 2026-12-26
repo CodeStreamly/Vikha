@@ -32,7 +32,7 @@ import { doorsOf, leavingLines, signInOf, takenOver, type Doors } from './signIn
 import { lastKept, leadField } from './lastOpened.ts';
 import { homeField, notMember } from './places.ts';
 import { startAndBack } from './startAndBack.ts';
-import { cameInto } from './visits.ts';
+import { cameInto, onTeam } from './visits.ts';
 import { FORGOTTEN, leftByName, toldOf, whoRoutes } from './who.ts';
 
 /** The answer to a request without a session. */
@@ -159,10 +159,11 @@ async function accountIn(
 
 /**
  * The person as the page is told, in the workspace the request is served from: their role and their own rights there;
- * the photo of the account they came with is their teammates' to see from now on.
+ * the photo of the account they came with is their teammates' to see from now on, and its owner is on its team.
  */
 async function viewerIn(found: Found, served: ServedWorkspaces): Promise<unknown> {
   const services = await served.forPerson(found.person.email, found.asked);
+  await onTeam(services, found.person);
   const person = await (found.name === null ? accountIn(services, found.person) : services.entry.viewer(found.name));
   return person ? toldOf(services, person) : null;
 }

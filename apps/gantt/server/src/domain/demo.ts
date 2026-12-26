@@ -9,18 +9,12 @@
  * studio's life up to the day it was made, which is the day it is caught up to; each later day it is opened on adds
  * the days between.
  */
+import { cardOf, type Newcomer } from './newcomers.ts';
 import type { TeamToml } from './team.ts';
 import { originOf, type WorkspaceDraft, type WorkspaceSettings } from './workspace.ts';
 
 /** The name of a demo nobody named. */
 export const DEMO_NAME = 'Demo';
-
-/** The person a demo is made for: their id at the sign-in server, email and name. */
-export interface Newcomer {
-  readonly id: string;
-  readonly email: string;
-  readonly name: string;
-}
 
 /** Where the demo starts: its name, the day it is made, and the id of the PM's seat the newcomer takes. */
 interface DemoStart {
@@ -43,8 +37,7 @@ export function demoTeam(seed: TeamToml, newcomer: Newcomer, seat: string): Team
     );
     return { ...seed, person: seated };
   }
-  const added = { name: newcomer.name, account: newcomer.id, email };
-  return { ...seed, person: [...people, added] };
+  return { ...seed, person: [...people, cardOf(newcomer, email)] };
 }
 
 /** The demo workspace for this newcomer, its owner, over the seed's team, made on its day: no tracker, no calendar, no token. */

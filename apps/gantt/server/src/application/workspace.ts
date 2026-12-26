@@ -9,18 +9,20 @@
  * The copy holds each of its workspaces in one of these (`copyWorkspaces.ts`), its first one or none. A save is kept
  * with who made it and why, and the parts are made again over it. One change at a time: two who ask at once make one.
  */
-import { DEMO_NAME, demoDraft, withTimeOff, type Newcomer } from '../domain/demo.ts';
+import { DEMO_NAME, demoDraft, withTimeOff } from '../domain/demo.ts';
 import { exampleCleared } from '../domain/example.ts';
 import { Catching, catchUpDemo, demoBehind, demoProblems, fillDemo, undoneIfFailed, type Made } from './demo.ts';
 import { exampleLeaving } from './example.ts';
 import { TeamAccess } from './teamAccess.ts';
 import type { Team } from '../domain/team.ts';
 import { RefusedError } from '../domain/recording.ts';
+import type { Newcomer } from '../domain/newcomers.ts';
 import { nameAsStored } from '../domain/ownersAccount.ts';
 import { deletable, roleIn, type Deleter, type Workspace } from '../domain/workspace.ts';
 import type { WorkspaceDraft, WorkspaceRole } from '../domain/workspace.ts';
 import type { SentChange } from '../domain/projectSent.ts';
-import { settingsSaved, type SettingsSaver, type WorkspaceEdit } from '../domain/workspaceChange.ts';
+import type { EditIfNeeded } from '../domain/ownersPlace.ts';
+import { settingsSaved, type SettingsSaver } from '../domain/workspaceChange.ts';
 import type { CopyDeps, Parts, Watcher } from './copyParts.ts';
 import type { EntryDoor } from './entry.ts';
 import type { AskedName, WorkspaceEntry } from './workspacePorts.ts';
@@ -209,11 +211,11 @@ export class CopyWorkspace implements EntryDoor {
   }
 
   /**
-   * Keep the workspace as the edit makes it from the one held, logged, and hold it, its parts made again.
+   * Keep what the edit makes of the workspace held, logged, and hold it, its parts made again; nothing when it makes null.
    *
    * @throws RefusedError when there is no workspace; what the edit throws.
    */
-  edit(edit: WorkspaceEdit, entry: WorkspaceEntry): Promise<Workspace> {
+  edit(edit: EditIfNeeded, entry: WorkspaceEntry): Promise<Workspace> {
     return this.#line.run(async () => this.#edited(await this.nameRead(), edit, entry));
   }
 
@@ -227,10 +229,11 @@ export class CopyWorkspace implements EntryDoor {
     return this.edit(exampleCleared(by), exampleLeaving(this.#deps.demo, leaving));
   }
 
-  /** The edit of this workspace kept and held as {@link CopyWorkspace.edit} does, for a run already in the line. */
-  async #edited(held: Workspace | null, edit: WorkspaceEdit, entry: WorkspaceEntry): Promise<Workspace> {
+  /** The edit of this workspace kept and held, unless it answers null, for a run already in the line. */
+  async #edited(held: Workspace | null, edit: EditIfNeeded, entry: WorkspaceEntry): Promise<Workspace> {
     if (held === null) throw new RefusedError('This copy holds no workspace');
     const next = edit(held, this.#parts.fixed);
+    if (next === null) return held;
     await this.#deps.store.keepChange(next, entry);
     await this.#become(next);
     return next;

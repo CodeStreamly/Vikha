@@ -14,8 +14,8 @@
  *
  * @security the request's workspace - a person never reaches a workspace they do not belong to
  */
-import type { Newcomer } from '../domain/demo.ts';
 import { mailboxOf } from '../domain/enteredNames.ts';
+import type { Newcomer } from '../domain/newcomers.ts';
 import { givenName, madeDraft, type Workspace } from '../domain/workspace.ts';
 import { givenAddress, isAddress, isReserved } from '../domain/workspaceAddress.ts';
 import { addressedAs, membershipOf } from './membership.ts';
@@ -185,7 +185,7 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     if (first !== null) return first;
     const { name, address } = namedAs(asked);
     if (asked.start === 'example') return addressedAs(await this.#demo(maker, { name, address }));
-    return addressedAs(await this.#opening.store.keepBeside(madeDraft({ owner: maker.email, name }), address));
+    return addressedAs(await this.#opening.store.keepBeside(madeDraft({ maker, name }), address));
   }
 
   /**
@@ -200,7 +200,7 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     const isMade =
       asked.start === 'example'
         ? await this.#first.welcome(maker, named)
-        : await this.#first.start(madeDraft({ owner: maker.email, name: named.name }), named.address);
+        : await this.#first.start(madeDraft({ maker, name: named.name }), named.address);
     const held = this.#first.held();
     return isMade && held !== null ? addressedAs(held) : null;
   }

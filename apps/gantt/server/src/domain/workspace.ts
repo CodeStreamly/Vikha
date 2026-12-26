@@ -19,6 +19,7 @@ import {
   type WorkspaceHolidays,
   type WorkspaceProblems,
 } from '@vikha/domain';
+import { cardOf, type Newcomer } from './newcomers.ts';
 import { knownAs, type OwnerAddresses } from './ownerAddresses.ts';
 import type { OwnersPass } from './ownersPass.ts';
 import { RefusedError } from './recording.ts';
@@ -178,14 +179,15 @@ export function givenName(text: string): string {
 }
 
 /**
- * An empty workspace a person makes, as its owner: connected to nothing, with nobody on its team.
+ * An empty workspace a person makes, as its owner: connected to nothing, with them alone on its team.
  *
  * @throws RefusedError when the name is not one ({@link givenName}).
  */
-export function madeDraft(made: { readonly owner: string; readonly name: string }): WorkspaceDraft {
-  const name = givenName(made.name);
+export function madeDraft(made: { readonly maker: Newcomer; readonly name: string }): WorkspaceDraft {
+  const [name, owner] = [givenName(made.name), made.maker.email.toLowerCase()];
+  const team = { person: [cardOf(made.maker, owner)] };
   const tracker = { site: '', projects: [], email: '', prioritiesPage: '' };
-  const settings = { tracker, timeOff: { calendarId: '' }, origin: 'made' as const, owner: made.owner.toLowerCase() };
+  const settings = { tracker, timeOff: { calendarId: '' }, team, origin: 'made' as const, owner };
   return { name, settings, secrets: { trackerToken: '', timeOffAddress: '' } };
 }
 

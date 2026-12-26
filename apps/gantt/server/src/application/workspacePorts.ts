@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What keeping the copy's workspace needs from outside: the database's workspaces and the files beside them; `ports.ts` hands them on. */
 import type { AccessRole, WorkspaceMember } from '@vikha/domain';
-import type { Newcomer } from '../domain/demo.ts';
+import type { Newcomer } from '../domain/newcomers.ts';
 import type { TeamToml } from '../domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
 

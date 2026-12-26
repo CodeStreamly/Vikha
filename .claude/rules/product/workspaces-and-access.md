@@ -20,7 +20,7 @@ paths:
   (#709). The owner may change it; the old one leads to the new until another takes it (#385, #387).
 - **Making a workspace** asks step by step for the company's name, its address, the person unless their sign-in names
   them, and the first teammates, and ends with a choice: the example (invented data, deleted in one action) or empty
-  (#386). Whoever is new to a copy and may make one meets these steps at once; nothing is made before the last.
+  (#386). Who is new to a copy and may make one meets these steps at once; the last makes it, its maker on its team.
 - **A person's own settings are apart from the workspace's**: each has its own menu and its own window (#397).
 - **Who owns a copy:** whoever makes the first workspace of a copy that holds none. A workspace with no owner yet (from
   before owners) goes, on a server, to the first of its team who signs in; on its own machine, to the first who enters,

@@ -11,8 +11,8 @@
  */
 import { dayRange } from './timeOff.ts';
 
-/** A `[[person]]` of config.toml, as far as the chart reads it. */
-interface TomlPerson {
+/** A person as the team's list keeps them, a `[[person]]` of config.toml, as far as the chart reads it. */
+export interface TeamPerson {
   name: string;
   account: string;
   week_hours?: number | undefined;
@@ -25,7 +25,7 @@ interface TomlPerson {
 export interface TeamToml {
   timezone?: string | undefined;
   not_checked?: string[] | undefined;
-  person?: TomlPerson[] | undefined;
+  person?: TeamPerson[] | undefined;
 }
 
 /** A person of the team. */
