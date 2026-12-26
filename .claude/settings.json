@@ -272,7 +272,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "mcp__Context7__query-docs",
+        "matcher": "mcp__.*[Cc]ontext7.*__query-docs",
         "hooks": [
           {
             "type": "command",

@@ -59,11 +59,33 @@ def test_a_migration_or_rollback_without_a_question_is_sent_to_context7(tmp_path
 
 def test_the_refusal_gives_no_facts_only_the_way_to_context7() -> None:
     assert guard.REASON == (
-        "A migration or its rollback is written only after asking Context7, every time: mcp__Context7__resolve-library-id "
-        "for Supabase and for PostgreSQL, then mcp__Context7__query-docs on how to do this migration and its rollback "
+        "A migration or its rollback is written only after asking Context7, every time: its resolve-library-id "
+        "for Supabase and for PostgreSQL, then its query-docs on how to do this migration and its rollback "
         "right for the versions in use (locks, transactions, the rows already there, the way back). This hook gives "
         "no facts of its own, since they go stale; ask, then try again."
     )
+
+
+@pytest.mark.parametrize(
+    "tool",
+    [
+        "mcp__Context7__query-docs",
+        "mcp__claude_ai_Context7__query-docs",
+        "mcp__claude_ai_Context7_0a1b2c3d__query-docs",
+        "mcp__plugin_context7_context7__query-docs",
+    ],
+)
+def test_a_question_to_any_context7_server_counts(tmp_path: Path, tool: str) -> None:
+    guard.record(call(tool, libraryId=SUPABASE, query=QUESTION), tmp_path, NOW)
+    assert decide(write(MIGRATION, "x"), tmp_path) is None
+
+
+@pytest.mark.parametrize(
+    "tool", ["mcp__docs__query-docs", "mcp__Context7__query-docs-later", "x_mcp__Context7__query-docs"]
+)
+def test_the_same_question_to_another_tool_does_not_count(tmp_path: Path, tool: str) -> None:
+    guard.record(call(tool, libraryId=SUPABASE, query=QUESTION), tmp_path, NOW)
+    assert decide(write(MIGRATION, "x"), tmp_path) == guard.REASON
 
 
 @pytest.mark.parametrize(

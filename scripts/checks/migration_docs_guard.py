@@ -9,10 +9,10 @@ would go stale, so the hook holds none: its refusal only sends the agent to Cont
 - `hook` (PreToolUse on Write, Edit, MultiEdit and Bash, level deny): refuses a write to a file under
   `apps/gantt/supabase/migrations/` or `apps/gantt/supabase/rollbacks/`, and a `supabase migration ...` or
   `supabase db diff|push`, unless the same session and agent asked Context7 within the last hour.
-- `record` (PostToolUse on `mcp__Context7__query-docs`): a question on a Supabase or PostgreSQL library about
-  migrations or rollbacks marks the asker. The mark is a file named by `session_id` and `agent_id` (a subagent's own
-  id; the docs do not say a subagent shares the session's id, so each agent asks for itself) in the user's temporary
-  folder, holding the time of the question.
+- `record` (PostToolUse on the `query-docs` of any Context7 server, however many are connected): a
+  question on a Supabase or PostgreSQL library about migrations or rollbacks marks the asker. The mark is a file named
+  by `session_id` and `agent_id` (a subagent's own id; the docs do not say a subagent shares the session's id, so each
+  agent asks for itself) in the user's temporary folder, holding the time of the question.
 
     python scripts/checks/migration_docs_guard.py hook|record     the event on stdin, as the hook gets it
 """
@@ -36,13 +36,13 @@ FRESH = timedelta(hours=1)
 GUARDED = ("/apps/gantt/supabase/migrations/", "/apps/gantt/supabase/rollbacks/")
 WRITES = frozenset({"Write", "Edit", "MultiEdit"})
 LAUNCHERS = frozenset({"npx", "pnpx", "bunx", "pnpm", "yarn", "exec", "dlx"})  # words that run the CLI before its name
-QUESTION = "mcp__Context7__query-docs"
+QUESTION = re.compile(r"mcp__[\w-]*[Cc]ontext7[\w-]*__query-docs")
 LIBRARY = re.compile(r"supabase|postgres", re.IGNORECASE)
 TOPIC = re.compile(r"migrat|rollback|roll back|revert|\bdown\b", re.IGNORECASE)
 UNSAFE = re.compile(r"[^A-Za-z0-9_-]")
 REASON = (
-    "A migration or its rollback is written only after asking Context7, every time: mcp__Context7__resolve-library-id "
-    "for Supabase and for PostgreSQL, then mcp__Context7__query-docs on how to do this migration and its rollback "
+    "A migration or its rollback is written only after asking Context7, every time: its resolve-library-id "
+    "for Supabase and for PostgreSQL, then its query-docs on how to do this migration and its rollback "
     "right for the versions in use (locks, transactions, the rows already there, the way back). This hook gives "
     "no facts of its own, since they go stale; ask, then try again."
 )
@@ -60,9 +60,10 @@ def record(event: dict[str, Json], store: Path, now: datetime) -> None:
     tool_input = event.get("tool_input")
     found = tool_input if isinstance(tool_input, dict) else {}
     library, query = found.get("libraryId"), found.get("query")
-    if event.get("tool_name") != QUESTION or not isinstance(library, str) or not isinstance(query, str):
+    tool = event.get("tool_name")
+    if not isinstance(tool, str) or not isinstance(library, str) or not isinstance(query, str):
         return
-    if LIBRARY.search(library) and TOPIC.search(query):
+    if QUESTION.fullmatch(tool) and LIBRARY.search(library) and TOPIC.search(query):
         store.mkdir(parents=True, exist_ok=True)
         mark_of(event, store).write_text(str(int(now.timestamp())), encoding="utf-8")
 
