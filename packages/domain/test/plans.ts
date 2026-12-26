@@ -13,9 +13,9 @@ import type { LogEntry } from '../src/history.ts';
 import type { PersonCard } from '../src/personCard.ts';
 import type { Problem, ProblemRule } from '../src/problem.ts';
 import type { ProblemSettings } from '../src/problemSettings.ts';
+import type { GanttCost } from '../src/cost.ts';
 import type {
   DateChange,
-  GanttCost,
   GanttFinance,
   GanttItem,
   GanttPayment,

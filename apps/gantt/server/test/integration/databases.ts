@@ -276,3 +276,8 @@ export function newerThan(version: string): string[] {
     .sort()
     .reverse();
 }
+
+/** Roll back the migration in this file, after every newer one. */
+export async function rollBackThrough(db: Kysely<Database>, file: string): Promise<void> {
+  for (const one of [...newerThan(file), file]) await rollBack(db, one);
+}

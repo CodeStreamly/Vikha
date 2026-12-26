@@ -22,7 +22,6 @@ import {
   value,
   type Env,
 } from './environment.ts';
-import type { WorkspaceHolidays } from '@vikha/domain';
 import { CostsService } from './application/costs.ts';
 import { PaymentsService } from './application/money.ts';
 import type { CalendarSources } from './application/calendarReading.ts';
@@ -37,6 +36,7 @@ import type {
 } from './application/ports.ts';
 import { ProfilesService } from './application/profiles.ts';
 import { ProjectsService } from './application/projectChanges.ts';
+import type { PlanSources } from './application/planSources.ts';
 import { PlanService } from './application/refresh.ts';
 import type { Parts } from './application/copyParts.ts';
 import { keptCalendar } from './domain/connectedCalendar.ts';
@@ -63,6 +63,7 @@ import { DbTakenEvents } from './infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from './infrastructure/database/timeOff.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
+import { DbWork } from './infrastructure/database/work.ts';
 import { DbTeam } from './infrastructure/database/team.ts';
 import type { DbWorkspaces } from './infrastructure/database/workspaces.ts';
 import type { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
@@ -178,9 +179,9 @@ function runWith({ env: given, db, store, isFirst }: Ground, workspace: Workspac
   return { workspace, env: envWith(copyEnv(given), workspace), team: new DbTeam(db, workspace.id), fixed: {} };
 }
 
-/** The public holidays the plan is counted with: what the workspace keeps, null in an empty copy. */
-function holidaysOf(workspace: Workspace | null): WorkspaceHolidays | null {
-  return workspace === null ? null : holidaysIn(workspace.settings.holidays);
+/** What a plan has only of a workspace, from these stores: its projects, its tasks' statuses and types, its public holidays. */
+function ownOf(workspace: Workspace | null, stores: { projects: DbProjects; work: DbWork }): Partial<PlanSources> {
+  return workspace === null ? {} : { ...stores, holidays: holidaysIn(workspace.settings.holidays) };
 }
 
 /** Where a workspace's calendar is read into: what is taken in from it, its time off, its zone. */
@@ -217,7 +218,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const known = new DbProjects(ground.db, scope);
   const decisions = new DbDecisions(ground.db, scope);
   const [timeOff, cards] = [new DbTimeOff(ground.db, scope), new DbCards(ground.db, scope)];
-  const taken = new DbTakenEvents(ground.db, scope);
+  const [taken, work] = [new DbTakenEvents(ground.db, scope), new DbWork(ground.db, scope)];
   const settings = workspace?.settings ?? {};
   const profiles = new ProfilesService({ store: new DbProfiles(ground.db, scope), team, settings });
   const plans = new PlanService({
@@ -228,12 +229,11 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     priorities,
     calendar: calendarOf(ground, run, { taken, timeOff, zone }),
     costs: new DbCosts(ground.db, scope),
-    projects: workspace === null ? null : known,
     decisions,
     timeOff,
     cards,
     profiles,
-    holidays: holidaysOf(workspace),
+    ...ownOf(workspace, { projects: known, work }),
     taskUrlBase: browseBase(accountOf(env)),
     tell: () => tellChanged({ db: ground.db, scope }),
   });
@@ -242,6 +242,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const costs = new CostsService(new DbCosts(ground.db, scope), books);
   const projects = new ProjectsService({ store: known, plans, clock });
   const calendars = { accounts: () => (fixed.calendar === undefined ? ground.accounts() : null), taken };
-  const kept = { calendars, decisions, timeOff, cards, notes: new DbNotes(ground.db, scope), profiles, team, fixed };
+  const notes = new DbNotes(ground.db, scope);
+  const kept = { calendars, decisions, work, timeOff, cards, notes, profiles, team, fixed };
   return { plans, money, costs, projects, ...kept, tracker: trackerOf(env, tasks), zone, clock };
 }

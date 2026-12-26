@@ -175,9 +175,9 @@ function followingOf({ env, db, named, feed, own: ownIn, connecting }: Around, w
 /** The services that are parts of the workspace held now. */
 function partsServed(
   workspace: CopyWorkspace,
-): Pick<Services, 'plan' | 'money' | 'costs' | 'projects' | 'decisions' | 'profiles'> {
-  const { plans: plan, money, costs, projects, decisions, profiles } = workspace.parts();
-  return { plan, money, costs, projects, decisions, profiles };
+): Pick<Services, 'plan' | 'money' | 'costs' | 'projects' | 'decisions' | 'profiles' | 'work'> {
+  const { plans: plan, money, costs, projects, decisions, profiles, work } = workspace.parts();
+  return { plan, money, costs, projects, decisions, profiles, work };
 }
 
 /** A getter for each member of what `now` gives, which reads it from what `now` gives at that moment. */

@@ -14,7 +14,7 @@ import type { Database } from '../../src/infrastructure/database/schema.ts';
 import type { ChangedReceipt } from '../../src/domain/stored.ts';
 import { makeInvoicedReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { importedDoc } from '../support.ts';
-import { COPY_WORKSPACE, newerThan, rollBack, runFile, withWorkspace } from './databases.ts';
+import { COPY_WORKSPACE, rollBack, rollBackThrough, runFile, withWorkspace } from './databases.ts';
 
 /** The migration that keeps the receipt on its line. */
 const MIGRATION = '20261223101625_logged_receipts.sql';
@@ -74,8 +74,7 @@ test('#458: each step keeps the receipt it changed as it was and as it became, a
 test('#458: a delete kept before and its «Undo» tell the receipt, in the currency the payment was in then', async () => {
   await withWorkspace(async (db) => {
     const store = await loaded(db);
-    for (const file of newerThan(MIGRATION)) await rollBack(db, file);
-    await rollBack(db, MIGRATION);
+    await rollBackThrough(db, MIGRATION);
     await writeOldDelete(db, 5, true);
     await writeOldDelete(db, 10, false);
     await sql`insert into payment_log (payment_id, at, by_person, action, summary, comment, terms_before, workspace_id)
@@ -96,8 +95,7 @@ test('#458: the way back keeps what a delete removed, and stops while a step kee
       ...makeLogEntry('receipt.delete', { comment: 'twice' }),
       receipt: { before: makeInvoicedReceipt(), after: null },
     });
-    for (const file of newerThan(MIGRATION)) await rollBack(db, file);
-    await rollBack(db, MIGRATION);
+    await rollBackThrough(db, MIGRATION);
     const { rows } = await sql<{ removed: unknown }>`select removed from payment_log`.execute(db);
     assert.deepEqual(rows, [{ removed: makeKeptReceipt() }]);
     await runFile(db, join(MIGRATIONS, MIGRATION));

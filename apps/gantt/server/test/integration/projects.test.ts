@@ -12,7 +12,6 @@ import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { ConflictError } from '../../src/domain/conflict.ts';
-import { RefusedError } from '../../src/domain/recording.ts';
 import { makeKnown, makeLumen, makeProjectStep } from '../projects.ts';
 import { makeKey } from '../workspaces.ts';
 import { COPY_WORKSPACE, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
@@ -143,13 +142,5 @@ test('AC3: the database itself refuses one code for two projects of a workspace,
     await store.keep(() => [makeKnown(), makeKnown({ id: 'app', name: 'App' })]);
     const twins = store.keep((known) => known.map((project) => ({ ...project, code: 'TWIN' })));
     await assert.rejects(twins, { constraint: 'projects_workspace_id_code_key' });
-  });
-});
-
-test('a copy that holds no workspace keeps no change, and says why', async () => {
-  await withMigrated(async (db) => {
-    const store = new DbProjects(db, scopeFor(null));
-    const change = store.change({ id: 'app', seen: 0 }, () => ({ project: makeKnown(), step: makeProjectStep() }));
-    await assert.rejects(change, RefusedError);
   });
 });

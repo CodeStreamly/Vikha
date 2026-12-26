@@ -13,6 +13,7 @@ import { moneyOf, workspaceMember, type CostAction, type ProjectAction } from '@
 import { sql, type Kysely, type RawBuilder } from 'kysely';
 import { AgentAccess } from '../../src/application/access.ts';
 import { TokenService } from '../../src/application/tokens.ts';
+import { workChanged } from '../../src/domain/changingWork.ts';
 import type { RawPaymentsDoc } from '../../src/domain/raw.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbDecisions } from '../../src/infrastructure/database/decisions.ts';
@@ -29,6 +30,8 @@ import { DbAgentConnections } from '../../src/infrastructure/database/agentConne
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
 import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
+import { startWork } from '../../src/infrastructure/database/startingWork.ts';
+import { DbWork } from '../../src/infrastructure/database/work.ts';
 import { DbVisits } from '../../src/infrastructure/database/visits.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
@@ -49,6 +52,7 @@ import { makeDecisionChange, makeDismissed } from '../decisions.ts';
 import { makeKnown } from '../projects.ts';
 import { importedDoc, paymentsDoc } from '../support.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
+import { makeStatusAdded, makeTypeAdded } from '../work.ts';
 import { makeKey, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
 import { PAIR } from './agentGrants.ts';
 
@@ -152,6 +156,16 @@ async function quillbrookDecisions(db: Kysely<Database>, scope: Scope): Promise<
   await store.keepMark({ item: 'AC-1', mark: 'shared', isOn: true, entry: { ...entry, action: 'item.mark' } });
 }
 
+/** Quillbrook's tasks' statuses and types: those it started with, a status and a type of its own, through two of them. */
+async function quillbrookWork(db: Kysely<Database>, scope: Scope): Promise<void> {
+  await startWork({ db, scope });
+  const [store, why] = [new DbWork(db, scope), { by: makeEmail('zora'), comment: 'quillbrook reason' }];
+  const status = makeStatusAdded({ name: 'Quillbrook check' });
+  const type = makeTypeAdded({ name: 'Quillbrook piece', statuses: ['todo', 'done'] });
+  await store.change((held, id) => workChanged(held, status, id), why);
+  await store.change((held, id) => workChanged(held, type, id), why);
+}
+
 /** Quillbrook's settings, agent key and a client it allowed, with a code exchanged for tokens on the copy's entry. */
 async function quillbrookAgents(db: Kysely<Database>, id: string): Promise<Omit<Planted, 'id'>> {
   const stores = workspaceStores(db, scopeFor(id));
@@ -183,15 +197,17 @@ async function quillbrookInvitation(db: Kysely<Database>, id: string): Promise<v
   await new DbInvitations(db).send(id, sent);
 }
 
+/** What plants Quillbrook's own rows, in this order. */
+const PLANTING = [
+  ...[quillbrookMoney, quillbrookProject, quillbrookDecisions],
+  ...[quillbrookLeave, quillbrookCard, quillbrookWork],
+];
+
 /** Plant Quillbrook beside the copy's workspace: a row in every workspace table, under the copy's ids. */
 export async function plantQuillbrook(db: Kysely<Database>): Promise<Planted> {
   const id = await quillbrookRow(db);
   const scope = scopeFor(id);
-  await quillbrookMoney(db, scope);
-  await quillbrookProject(db, scope);
-  await quillbrookDecisions(db, scope);
-  await quillbrookLeave(db, scope);
-  await quillbrookCard(db, scope);
+  for (const plant of PLANTING) await plant(db, scope);
   const agents = await quillbrookAgents(db, id);
   const member = workspaceMember({ email: makeEmail('omar'), person: 'quillbrook-1', role: 'manager' });
   await new DbMembers(db).keep(id, { member, by: makeEmail('zora'), note: 'Quillbrook hire' });

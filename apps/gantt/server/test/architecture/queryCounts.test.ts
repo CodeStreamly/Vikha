@@ -5,10 +5,10 @@
  * the database once per row (an N+1) unseen.
  *
  * @remarks
- * A method handles a list when a parameter or its answer is an array, or the imported payments, a team file or what
- * was taken in from a calendar. It counts as tested when an integration test that counts queries (`queriesOf`) calls
- * it by name and names its class, or a class that extends it. Private (`#`) and protected methods are reached through
- * the public ones.
+ * A method handles a list when a parameter or its answer is an array, or the imported payments, a team file, what was
+ * taken in from a calendar or the tasks' statuses and types. It counts as tested when an integration test that counts
+ * queries (`queriesOf`) calls it by name and names its class, or a class that extends it. Private (`#`) and protected
+ * methods are reached through the public ones.
  */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ const STORES = join(MIGRATIONS, '../../server/src/infrastructure/database');
 const INTEGRATION = join(MIGRATIONS, '../../server/test/integration');
 
 /** A type that carries many rows though it is no array. */
-const LIST_TYPES = /\[\]|\bImported\b|\bTeamToml\b|\bCalendarTaken\b/u;
+const LIST_TYPES = /\[\]|\bImported\b|\bTeamToml\b|\bCalendarTaken\b|\bWorkLists\b/u;
 
 /** A public method of a class: the class, what it extends, the method. */
 interface Method {
@@ -99,32 +99,39 @@ test('a method is counted only by a counting test that calls it and names its cl
   assert.deepEqual(uncounted(methods, tests), ['DbLedgers.keep', 'DbLedgers.load', 'DbLedgers.from', 'DbCash.till']);
 });
 
+/** Every such method, as `Class.method`. */
+const LISTED = [
+  'DbAgentAccess.connections',
+  'DbAgentConnections.beside',
+  'DbAgentConnections.ofClient',
+  'DbAgentConnections.redeem',
+  'DbAgentConnections.rotate',
+  'DbBelonging.allOf',
+  'DbCards.all',
+  'DbCosts.ids',
+  'DbCosts.projectIds',
+  'DbCosts.remove',
+  'DbEnteredNames.all',
+  'DbInvitations.openTo',
+  'DbMembers.kept',
+  'DbPayments.keepAssigned',
+  'DbPayments.keepReceipts',
+  'DbPayments.load',
+  'DbProfiles.all',
+  'DbProjects.all',
+  'DbProjects.change',
+  'DbProjects.keep',
+  'DbTakenEvents.take',
+  'DbTakenEvents.taken',
+  'DbTimeOff.all',
+  'DbWork.change',
+  'DbWork.read',
+  'DbWorkspaces.keepTeam',
+  'OwnerStore.all',
+];
+
 test('every database store method that reads or writes a list has a test counting its queries', () => {
   const methods = texts(STORES).flatMap(listMethods);
-  assert.deepEqual(methods.map((m) => `${m.owner}.${m.name}`).sort(), [
-    'DbAgentAccess.connections',
-    'DbAgentAccess.redeem',
-    'DbAgentAccess.rotate',
-    'DbBelonging.allOf',
-    'DbCards.all',
-    'DbCosts.ids',
-    'DbCosts.projectIds',
-    'DbCosts.remove',
-    'DbEnteredNames.all',
-    'DbInvitations.openTo',
-    'DbMembers.kept',
-    'DbPayments.keepAssigned',
-    'DbPayments.keepReceipts',
-    'DbPayments.load',
-    'DbProfiles.all',
-    'DbProjects.all',
-    'DbProjects.change',
-    'DbProjects.keep',
-    'DbTakenEvents.take',
-    'DbTakenEvents.taken',
-    'DbTimeOff.all',
-    'DbWorkspaces.keepTeam',
-    'OwnerStore.all',
-  ]);
+  assert.deepEqual(methods.map((m) => `${m.owner}.${m.name}`).sort(), LISTED);
   assert.deepEqual(uncounted(methods, texts(INTEGRATION)), []);
 });

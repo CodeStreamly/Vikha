@@ -10,18 +10,12 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { makeAccess, makeCodePlace, refreshing, refusedAs } from '../access.ts';
+import { connected, makeAccess, makeCodePlace, refreshing, refusedAs } from '../access.ts';
 import { makeAuthorizationAsk, makeRegistration, makeTokenAsk, RESOURCE } from '../factories.ts';
 
 /** The client let into the first workspace to read and into Quillbrook to propose, its code exchanged. */
-async function inTwo(): Promise<ReturnType<typeof makeAccess>> {
-  const made = makeAccess();
-  await made.access.register(makeRegistration());
-  const places = [makeCodePlace(), makeCodePlace({ workspace: 'quill-1', rights: 'propose' })];
-  await made.access.allow(await made.access.check(makeAuthorizationAsk(), RESOURCE), places);
-  await made.tokens.exchange(makeTokenAsk());
-  return made;
-}
+const inTwo = (): ReturnType<typeof connected> =>
+  connected([makeCodePlace(), makeCodePlace({ workspace: 'quill-1', rights: 'propose' })]);
 
 test('AC2: one access token carries each workspace’s own rights, its scope the widest of them', async () => {
   const { tokens } = await inTwo();

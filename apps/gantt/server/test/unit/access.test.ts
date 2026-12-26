@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { cancelled } from '../../src/application/access.ts';
-import { makeAccess, makeCodePlace, refusalOf } from '../access.ts';
+import { makeAccess, makeCodePlace, refusalOf, registered } from '../access.ts';
 import {
   CALLBACK,
   makeAuthorizationAsk,
@@ -16,13 +16,6 @@ import {
   makeRegistration,
   RESOURCE,
 } from '../factories.ts';
-
-/** The use cases with the Acme Agent registered as `client-1`. */
-async function registered(): Promise<ReturnType<typeof makeAccess>> {
-  const made = makeAccess();
-  await made.access.register(makeRegistration());
-  return made;
-}
 
 /** The refusal the promise rejects with, as its code, its description and its way back. */
 async function refusedAs(promise: Promise<unknown>): Promise<[string, string, string | null]> {

@@ -8,6 +8,7 @@ import { isDay } from '../domain/days.ts';
 import { NotFoundError, type PaymentsService } from '../application/money.ts';
 import { projectSave } from './projectBodies.ts';
 import { ConflictError } from '../domain/conflict.ts';
+import { WorkRefusedError } from '../domain/changingWork.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
 import { FieldRefusedError, RefusedError } from '../domain/recording.ts';
 import { OutOfReachError } from '../domain/seen.ts';
@@ -26,7 +27,7 @@ const CURRENCY = /^[A-Z]{3,5}$/u;
 
 /** What a save is of: its answer's key, what a malformed body is not, and what a missing one is. */
 interface Saving {
-  readonly name: 'payment' | 'cost' | 'project' | 'check' | 'problem' | 'mark' | 'timeOff' | 'person' | 'note';
+  readonly name: 'payment' | 'cost' | 'project' | 'check' | 'problem' | 'mark' | 'timeOff' | 'person' | 'note' | 'work';
   readonly what: string;
   readonly missing: string;
 }
@@ -45,8 +46,9 @@ const REFUSALS = [
   [DecisionRefusedError, 403],
 ] as const;
 
-/** The field of the form a refusal is of, when it is of one. */
-function fieldOf(error: Error): { field?: string } {
+/** The field of the form a refusal is of, when it is of one, with its kind where it has one. */
+function fieldOf(error: Error): Partial<Pick<WorkRefusedError, 'field' | 'kind' | 'type'>> {
+  if (error instanceof WorkRefusedError) return { field: error.field, kind: error.kind, type: error.type };
   return error instanceof FieldRefusedError ? { field: error.field } : {};
 }
 

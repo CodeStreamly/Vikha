@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What our database keeps of a plan put into it: the payments, the procurements, what was decided about its problems,
- * the time off kept in Vikha, its people's cards, what they chose to be known by and the public holidays.
+ * the time off kept in Vikha, its people's cards, what they chose to be known by, the public holidays and its tasks'
+ * statuses and types.
  */
-import type { GanttPlan, WorkspaceHolidays } from '@vikha/domain';
+import { USUAL_WORK, type GanttPlan, type WorkspaceHolidays } from '@vikha/domain';
 import { byKeys } from '../domain/days.ts';
 import { PAYMENTS_NOTE, place } from '../domain/placing.ts';
 import { holidayLists } from '../domain/publicHolidays.ts';
@@ -13,7 +14,7 @@ import { withCard } from '../domain/keepingCards.ts';
 import type { Built } from '../domain/seen.ts';
 import { costShown, paymentMoved } from '../domain/stored.ts';
 import type { DecisionsStore } from './decisionPorts.ts';
-import type { CardsStore, CostsStore, PaymentsStore, TimeOffStore } from './ports.ts';
+import type { CardsStore, CostsStore, PaymentsStore, TimeOffStore, WorkStore } from './ports.ts';
 import type { ProfilesService } from './profiles.ts';
 
 /** Where the records are read. */
@@ -30,6 +31,8 @@ export interface RecordSources {
   readonly profiles?: Pick<ProfilesService, 'chosen'> | null;
   /** What the workspace says of public holidays; without it nobody has any. */
   readonly holidays?: WorkspaceHolidays | null;
+  /** The statuses and types of the workspace's tasks; without it, in a copy that holds none, those one starts with. */
+  readonly work?: WorkStore | null;
 }
 
 /** The project of the plan a record kept under this one is of now. */
@@ -79,7 +82,8 @@ export async function withRecords(built: GanttPlan, sources: RecordSources, now:
   const { costs: store, payments } = sources;
   const people = await peopleKnown(sources, built);
   const timeOff = await timeOffNow(sources, built);
-  const plan: GanttPlan = { ...built, people, timeOff, ...(await decidedIn(sources, now)) };
+  const work = (await sources.work?.read()) ?? USUAL_WORK;
+  const plan: GanttPlan = { ...built, people, timeOff, work, ...(await decidedIn(sources, now)) };
   delete plan.costs;
   delete plan.payments;
   delete plan.unplaced;

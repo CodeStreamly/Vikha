@@ -10,7 +10,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { GanttCost, GanttItem } from '../src/plan.ts';
+import type { GanttCost } from '../src/cost.ts';
+import type { GanttItem } from '../src/plan.ts';
 import { filterPlan, isFiltering, type PlanFilter } from '../src/planFilter.ts';
 import { makeCost, makePayment, makePlan, makeUnplaced, makeWork } from './plans.ts';
 

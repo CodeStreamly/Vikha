@@ -7,7 +7,15 @@ import type { AuthoredCopy } from './author.ts';
 import type { CostsService } from './costs.ts';
 import type { DemoContent } from './demoPorts.ts';
 import type { PaymentsService } from './money.ts';
-import type { CalendarAccounts, Clock, DecisionsStore, PeopleStores, TakenEventsStore, TeamSource } from './ports.ts';
+import type {
+  CalendarAccounts,
+  Clock,
+  DecisionsStore,
+  PeopleStores,
+  TakenEventsStore,
+  TeamSource,
+  WorkStore,
+} from './ports.ts';
 import type { ProfilesService } from './profiles.ts';
 import type { ProjectsService } from './projectChanges.ts';
 import type { PlanService } from './refresh.ts';
@@ -33,6 +41,8 @@ export interface ServedParts extends PeopleStores {
   readonly decisions: DecisionsStore;
   /** What its people chose to be known by: their names and photos. */
   readonly profiles: ProfilesService;
+  /** The statuses and types of its tasks. */
+  readonly work: WorkStore;
 }
 
 /**

@@ -13,7 +13,7 @@
  */
 import { CostsService } from '../src/application/costs.ts';
 import { PaymentsService } from '../src/application/money.ts';
-import type { WorkspaceMember } from '@vikha/domain';
+import type { WorkAdding, WorkspaceMember } from '@vikha/domain';
 import type {
   DemoCard,
   DemoContent,
@@ -82,6 +82,8 @@ class MemoryStudio implements DemoContent {
   readonly asked: DemoRequest[] = [];
   /** The cards its people have: none unless a test says. */
   readonly carded: DemoCard[] = [];
+  /** The statuses and types it adds: none unless a test says. */
+  readonly work: WorkAdding[] = [];
   /** The days its team was asked for. */
   readonly days: string[] = [];
   /** The spans its events were asked for. */
@@ -223,18 +225,18 @@ interface MadeOver extends MemoryRecords {
 
 /** The parts of this workspace (null: of a copy that holds none) over memory. */
 function partsOver({ calendar, connecting, fixed, ...records }: MadeOver, workspace: Workspace | null): Parts {
-  const { payments, costs, decisions, timeOff, cards, notes } = records;
+  const { payments, costs, decisions, timeOff, cards, notes, work } = records;
   const settings = workspace?.settings.team ?? {};
   const team = { read: () => Promise.resolve(teamFrom(settings)) };
   const zone = workspace === null ? 'UTC' : teamFrom(settings).timezone;
   const clock = { today: () => (zone === 'UTC' ? '2026-12-03' : calendar.demo), minute: () => `now in ${zone}` };
   const profiles = new ProfilesService({ store: records.profiles, team, settings: workspace?.settings ?? {} });
-  const kept = { payments, costs, decisions, timeOff, cards, profiles };
+  const kept = { payments, costs, decisions, timeOff, cards, profiles, work };
   const away = connecting.sourcesOf(workspace, zone);
   const plans = new PlanService({ tasks: tasksOf(workspace), team, clock, calendar: away, ...kept });
   const books = { payments, plans, clock };
   const projects = new ProjectsService({ store: new MemoryProjects(), plans, clock });
-  const parts = { money: new PaymentsService(books), costs: new CostsService(costs, books), projects, decisions };
+  const parts = { money: new PaymentsService(books), costs: new CostsService(costs, books), projects, decisions, work };
   const own = { profiles, team, zone, clock, tracker: trackerOf(workspace), fixed: workspace === null ? {} : fixed };
   return { plans, timeOff, cards, notes, calendars: connecting, ...parts, ...own };
 }
@@ -271,11 +273,10 @@ export function openKeptCopy(over: Partial<WorkspaceDraft> = {}, fixed: Fixed = 
   return openCopy(new MemoryWorkspaces(makeKeptWorkspace(over)), fixed);
 }
 
-/** The copy whose first workspace is the example, Pat's, its studio's people with these cards and asking for this. */
-export async function openExample(people: Partial<Pick<MemoryStudio, 'asked' | 'carded'>>): Promise<MemoryCopy> {
+/** The copy whose first workspace is the example, Pat's, its studio bringing these requests, cards, statuses and types. */
+export async function openExample(brought: Partial<MemoryStudio>): Promise<MemoryCopy> {
   const memory = await openCopy();
-  memory.studio.asked.push(...(people.asked ?? []));
-  memory.studio.carded.push(...(people.carded ?? []));
+  Object.assign(memory.studio, brought);
   await memory.copy.welcome(makeNewcomer());
   return memory;
 }

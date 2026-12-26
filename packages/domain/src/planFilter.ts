@@ -25,16 +25,8 @@
 import { isOverdue } from './overdue.ts';
 import { expectedDue } from './paymentDue.ts';
 import { peopleHolding, withAuthors } from './peopleNamed.ts';
-import type {
-  GanttCost,
-  GanttItem,
-  GanttPayment,
-  GanttPerson,
-  GanttPlan,
-  IsoDate,
-  TaskStatus,
-  UnplacedPayment,
-} from './plan.ts';
+import type { GanttCost } from './cost.ts';
+import type { GanttItem, GanttPayment, GanttPerson, GanttPlan, IsoDate, TaskStatus, UnplacedPayment } from './plan.ts';
 import { itemByKey } from './planFacts.ts';
 
 /** What to keep of a plan: projects and people by id, a task by key; a filter left out, or `overdue` false, keeps all. */

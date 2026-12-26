@@ -75,7 +75,7 @@ function ofProject(seen: GanttPlan, project: string): Held {
 
 /** The plan's work as the file holds it, each person whose records it holds with their card, their weeks, countries and days of leave, and their email when the settings show it. */
 function workOf({ plan, reached }: Held, team: WorkspaceView['team']): WorkspaceExport['plan'] {
-  const { asOf, taskUrlBase, timeOff, items, worklogs } = plan;
+  const { asOf, taskUrlBase, timeOff, items, worklogs, work } = plan;
   const whole = new Set(reached.map(({ id }) => id));
   const emails = new Map(team.filter(({ id }) => whole.has(id)).map(({ id, email }) => [id, email]));
   const people = plan.people.map((person) => ({
@@ -91,7 +91,7 @@ function workOf({ plan, reached }: Held, team: WorkspaceView['team']): Workspace
     code: project.code ?? null,
     formerNames: project.formerNames ?? [],
   }));
-  return { asOf, taskUrlBase, people, timeOff, projects, items, worklogs };
+  return { asOf, taskUrlBase, people, timeOff, projects, items, worklogs, ...(work === undefined ? {} : { work }) };
 }
 
 /** The plan's money as the file holds it. */

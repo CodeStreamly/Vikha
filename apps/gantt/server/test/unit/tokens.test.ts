@@ -11,8 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { AgentRights } from '../../src/domain/access.ts';
-import { makeAccess, makeCodePlace, refreshing, refusedAs } from '../access.ts';
+import { allowed, makeAccess, makeCodePlace, refreshing, refusedAs } from '../access.ts';
 import {
   makeAuthorizationAsk,
   makeGrant,
@@ -23,16 +22,8 @@ import {
   RESOURCE,
 } from '../factories.ts';
 
-/** The use cases after the Acme Agent registered and the person allowed it these rights: the code is `secret-1`. */
-async function allowed(rights: AgentRights = 'read'): Promise<ReturnType<typeof makeAccess>> {
-  const made = makeAccess();
-  await made.access.register(makeRegistration());
-  await made.access.allow(await made.access.check(makeAuthorizationAsk(), RESOURCE), [makeCodePlace({ rights })]);
-  return made;
-}
-
 test('the code and its verifier become an access token for an hour and a refresh token, with the rights as scope', async () => {
-  const { tokens } = await allowed('propose');
+  const { tokens } = await allowed([makeCodePlace({ rights: 'propose' })]);
   assert.deepEqual(await tokens.exchange(makeTokenAsk()), {
     access: 'secret-2',
     refresh: 'secret-3',
@@ -196,7 +187,7 @@ test('a racing refresh that rotated the token first leaves this one refused and 
 });
 
 test('an access token works for its resource until its hour is over; a refresh token, another resource or none do not', async () => {
-  const { tokens, moment } = await allowed('propose');
+  const { tokens, moment } = await allowed([makeCodePlace({ rights: 'propose' })]);
   await tokens.exchange(makeTokenAsk());
   const found = [
     await tokens.verify('secret-2', `${RESOURCE}/`),

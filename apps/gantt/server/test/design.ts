@@ -58,6 +58,7 @@ runInContext(
     section('const GanttDomain = (function', 'NS.GanttDomain = GanttDomain;'),
     section('const GanttCharters = (function', 'Object.assign(NS, { GanttCharters });'),
     section('const GanttView = (function', 'NS.GanttView = GanttView;'),
+    section('const GanttWork = (function', 'Object.assign(NS, { GanttWork });'),
   ].join('\n'),
   DESIGN,
 );

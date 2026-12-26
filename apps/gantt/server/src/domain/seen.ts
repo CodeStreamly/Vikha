@@ -12,7 +12,7 @@
  * whoever only a history sent names, by name alone (`seenPeople.ts`).
  * Without the money area no payment, procurement, rate or receivable leaves, and no invoice task: its hours, its key on
  * another task and whoever is named on invoice ones and holds nothing else sent go with it, the workspace's own people stay. Whose days
- * away leave, and how much of them: `seenTimeOff.ts`; whose card: `seenCards.ts`; how much of the public holidays: `seenHolidays.ts`; nobody's hours without the load area (`seenHours.ts`). The notes about payments name them, so they go only with the money of every
+ * away leave, and how much of them: `seenTimeOff.ts`; whose card: `seenCards.ts`; how much of the public holidays: `seenHolidays.ts`; the tasks' statuses and types are everyone's; nobody's hours without the load area (`seenHours.ts`). The notes about payments name them, so they go only with the money of every
  * project, and a note about time off only with the time off area. Who renamed a project and why goes only with the
  * settings area, and to one who may rename it. The history starts with the tasks seen (today when
  * there is none); for one limited to some projects the payments are as of the last change of one they see, of no time

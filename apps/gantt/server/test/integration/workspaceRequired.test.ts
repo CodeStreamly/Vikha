@@ -14,16 +14,21 @@ import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import type { CostAction } from '@vikha/domain';
 import { main } from '../../src/commands.ts';
+import { workChanged } from '../../src/domain/changingWork.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
 import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
+import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
-import { makeLogEntry, makeReceipt, makeRegistration, makeStoredTool, makeWorld } from '../factories.ts';
+import { makeEmail, makeLogEntry, makeReceipt, makeRegistration, makeStoredTool, makeWorld } from '../factories.ts';
+import { DbWork } from '../../src/infrastructure/database/work.ts';
+import { makeKnown, makeProjectStep } from '../projects.ts';
 import { folder } from '../serving.ts';
 import { importedDoc, storedPayment } from '../support.ts';
+import { makeStatusAdded } from '../work.ts';
 import {
   COPY_WORKSPACE,
   newerThan,
@@ -40,6 +45,9 @@ const REQUIRED = '20261219205339_workspace_required.sql';
 /** The entry of a procurement's addition. */
 const ADDED = makeLogEntry<CostAction>('cost.add', { at: '2026-12-04T21:50', summary: 's', comment: 'c' });
 
+/** Who changes the statuses, and why. */
+const WHY = { by: makeEmail(), comment: 'agreed' };
+
 /** Why a write is refused in a copy that holds no workspace. */
 const REFUSED = 'This copy holds no workspace yet: sign in to make one, then do this again';
 
@@ -52,6 +60,14 @@ async function backBefore(db: Kysely<Database>): Promise<void> {
 async function settingsNaming(db: Kysely<Database>): Promise<(string | null)[]> {
   const { rows } = await sql<{ id: string | null }>`select workspace_id::text as id from settings`.execute(db);
   return rows.map((row) => row.id);
+}
+
+/** Why the write is refused, or that it is kept. */
+function answerOf(write: Promise<unknown>): Promise<string> {
+  return write.then(
+    () => 'kept',
+    (error: unknown) => (error instanceof RefusedError ? error.message : String(error)),
+  );
 }
 
 test('two workspaces each keep their own PL-1, CO-001 and settings, and neither changes the other’s', async () => {
@@ -88,21 +104,20 @@ test('a write in a copy that holds no workspace is refused with its reason, and 
       () => access.addClient({ id: randomUUID(), ...makeRegistration() }),
       () => new DbPayments(db, none).load(importedDoc(), '2026-12-01T10:00'),
       () => new DbCosts(db, none).keep(makeStoredTool({ id: 'CO-001' }), ADDED, 0),
+      () =>
+        new DbProjects(db, none).change({ id: 'app', seen: 0 }, () => ({
+          project: makeKnown(),
+          step: makeProjectStep(),
+        })),
+      () => new DbWork(db, none).change((held, id) => workChanged(held, makeStatusAdded(), id), WHY),
     ];
     const refusals: string[] = [];
-    for (const write of writes) {
-      const refusal = await write().then(
-        () => 'kept',
-        (error: unknown) => (error instanceof RefusedError ? error.message : String(error)),
-      );
-      refusals.push(refusal);
-    }
+    for (const write of writes) refusals.push(await answerOf(write()));
     const { rows } = await sql<{ kept: string }>`select concat_ws(',', (select count(*) from settings),
         (select count(*) from agent_key), (select count(*) from agent_clients), (select count(*) from finance),
-        (select count(*) from payments), (select count(*) from costs), (select count(*) from cost_log)) as kept`.execute(
-      db,
-    );
-    assert.deepEqual([refusals, rows], [Array.from({ length: 4 }, () => REFUSED), [{ kept: '0,0,0,0,0,0,0' }]]);
+        (select count(*) from payments), (select count(*) from costs), (select count(*) from cost_log),
+        (select count(*) from projects), (select count(*) from task_statuses)) as kept`.execute(db);
+    assert.deepEqual([refusals, rows], [writes.map(() => REFUSED), [{ kept: '0,0,0,0,0,0,0,0,0' }]]);
   });
 });
 

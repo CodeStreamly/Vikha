@@ -13,11 +13,14 @@ import type { CheckDecision, Dismissal, ItemMarks } from './decisions.ts';
 import type { Change, LogEntry } from './history.ts';
 import type { GanttProject } from './project.ts';
 import type { GanttCharter } from './charter.ts';
+import type { GanttCost } from './cost.ts';
 import type { IsoDate } from './days.ts';
 import type { PublicHolidays } from './holidays.ts';
+import type { RateSource } from './money.ts';
 import type { PersonCard, PersonSet } from './personCard.ts';
 import type { PlanSync } from './planSync.ts';
 import type { TimeOffEntry } from './timeOff.ts';
+import type { PlannedWork } from './work.ts';
 
 export type { IsoDate };
 
@@ -91,9 +94,6 @@ export interface GanttInvoice {
   amount: number;
 }
 
-/** Where a rate came from: the NBU's official rate, or typed by hand. */
-export type RateSource = 'nbu' | 'manual';
-
 /** Money received on a payment, in its contract currency. */
 export interface GanttReceipt {
   date: IsoDate;
@@ -115,9 +115,6 @@ export type DebtAction = 'payment.notCome' | 'payment.unsaid';
 /** Every action of a payment's history. */
 export type PaymentAction = ReceiptAction | TermsAction | DebtAction;
 
-/** What a procurement window records; `cost.restore` is the «Undo» of a delete. */
-export type CostAction = 'cost.add' | 'cost.edit' | 'cost.delete' | 'cost.restore';
-
 /** The change a receipt form sends. */
 export type ReceiptChange = Change<ReceiptAction>;
 
@@ -126,9 +123,6 @@ export type TermsChange = Change<TermsAction>;
 
 /** The change that says of a payment whether its money is known not to have come. */
 export type DebtChange = Change<DebtAction>;
-
-/** The change a procurement window sends. */
-export type CostChange = Change<CostAction>;
 
 /** The terms of a payment a person may change; no day by contract: not agreed. */
 export interface PaymentTerms {
@@ -165,33 +159,6 @@ export interface GanttPayment extends PaymentTerms {
   log?: PaymentLogEntry[];
 }
 
-/** The kinds of procurement. */
-export type CostKind = 'tool' | 'contractor' | 'other' | 'fee';
-
-/** How a procurement is paid. */
-export type CostBilling = 'month' | 'year' | 'once';
-
-/** A procurement or a referral fee; `id` is null for a new one. */
-export interface GanttCost {
-  id: string | null;
-  kind: CostKind;
-  title: string;
-  vendor: string;
-  project: string | null;
-  payments?: string[];
-  rate?: number | null;
-  rateSource?: RateSource;
-  amount: number;
-  currency: string;
-  billing: CostBilling;
-  from: IsoDate;
-  to: IsoDate | null;
-  seats: number | null;
-  owner: string | null;
-  note: string;
-  log: LogEntry<CostAction>[];
-}
-
 /** The reporting currency, the planning rates to it and the share received that counts as paid. */
 export interface GanttFinance {
   reporting: string;
@@ -222,7 +189,7 @@ export interface UnplacedPayment {
 }
 
 /** The plan the server sends. */
-export interface GanttPlan {
+export interface GanttPlan extends PlannedWork {
   today: IsoDate;
   asOf: string;
   sync?: PlanSync;

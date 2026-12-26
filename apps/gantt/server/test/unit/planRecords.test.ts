@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The decisions put into the plan beside its money: as kept, each about the project as it is now, and none where
- * nobody keeps them; and how the plan says since when its money is known.
+ * nobody keeps them; how the plan says since when its money is known; and the statuses and types the workspace keeps.
  */
 import assert from 'node:assert/strict';
-import type { GanttPlan } from '@vikha/domain';
+import { USUAL_WORK, type GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { withRecords } from '../../src/application/planRecords.ts';
 import type { DecisionsStore } from '../../src/application/ports.ts';
@@ -13,6 +13,8 @@ import { makeCheckDecision, makeDismissed, MemoryDecisions } from '../decisions.
 import { makeEmptyPlan } from '../planning.ts';
 import { makeLogEntry } from '../factories.ts';
 import { loadedPayments, MemoryPayments, storedPayment } from '../support.ts';
+import { MemoryWork } from '../memoryWork.ts';
+import { makeLumenWork } from '../work.ts';
 
 /** The plan with these decisions put in, its project «draft» known as the site now. */
 async function recorded(decisions: DecisionsStore | null): Promise<GanttPlan> {
@@ -59,4 +61,21 @@ test('a plan whose every payment is placed lists none off the chart', async () =
   payments.stored.clear();
   const plan = await withMoney(payments);
   assert.deepEqual([plan.payments, 'unplaced' in plan], [[], false]);
+});
+
+/** The statuses and types of a plan built over this store. */
+async function workFrom(work: MemoryWork | null): Promise<unknown> {
+  return (await withRecords(makeEmptyPlan(), { payments: new MemoryPayments(), work }, (project) => project)).plan.work;
+}
+
+test('AC1 AC2: the plan holds the statuses and types as kept, though none is one a workspace starts with', async () => {
+  const none = { statuses: [], types: [] };
+  assert.deepEqual(
+    [await workFrom(new MemoryWork(makeLumenWork())), await workFrom(new MemoryWork(none))],
+    [makeLumenWork(), none],
+  );
+});
+
+test('a plan of a copy that holds no workspace has the statuses and types one starts with', async () => {
+  assert.deepEqual(await workFrom(null), USUAL_WORK);
 });

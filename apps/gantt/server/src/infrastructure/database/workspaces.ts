@@ -18,6 +18,7 @@ import { isWorkspaceId, overTables, scopeFor } from './queries.ts';
 import type { Database } from './schema.ts';
 import { SealedStore } from './sealedStore.ts';
 import { addressTurn, isAddressFree, madeAddress, moveAddress, takeFormer } from './workspaceAddresses.ts';
+import { startWork } from './startingWork.ts';
 import { keepLine } from './workspaceLog.ts';
 import { holdToDelete } from './workspaceRow.ts';
 
@@ -202,7 +203,8 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
   }
 
   /**
-   * Keep the draft, which no page shows yet, at the address given or made from its name: the workspace kept.
+   * Keep the draft, which no page shows yet, at the address given or made from its name, with the statuses and types
+   * every workspace starts with: the workspace kept.
    *
    * @throws AddressTakenError when another workspace has the address: its unique key decides.
    */
@@ -217,6 +219,7 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
       .executeTakeFirst();
     if (row === undefined) throw new AddressTakenError();
     await takeFormer(trx, address);
+    await startWork({ db: trx, scope: scopeFor(row.id) });
     return { id: row.id, address, ...draft };
   }
 

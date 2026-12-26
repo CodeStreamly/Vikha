@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The invented studio a demo is filled with, as the use cases ask for it; `ports.ts` hands it on. */
-import type { AccessRole, GanttCost, GanttReceipt, ProblemRule } from '@vikha/domain';
+import type { AccessRole, GanttCost, GanttReceipt, ProblemRule, WorkAdding } from '@vikha/domain';
 import type { CardSent } from '../domain/keepingCards.ts';
 import type { TimeOffSent } from '../domain/keepingTimeOff.ts';
 import type { Picture } from '../domain/profile.ts';
@@ -67,6 +67,8 @@ export interface DemoContent {
   cards(day: string): readonly DemoCard[];
   /** The rule of the check the studio switched off, and of the problem it said is not one. */
   readonly decided: { readonly off: ProblemRule; readonly dismissed: ProblemRule };
+  /** The statuses and types it added to those every workspace starts with. */
+  readonly work: readonly WorkAdding[];
   /** The photos its people put in, each by their email. */
   readonly photos: readonly { readonly email: string; readonly picture: Picture }[];
 }

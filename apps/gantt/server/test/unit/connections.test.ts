@@ -11,24 +11,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { NotFoundError } from '../../src/application/money.ts';
-import { makeAccess, makeCodePlace } from '../access.ts';
-import {
-  makeAuthorizationAsk,
-  makeGrant,
-  makeGrantPerson,
-  makeRegistration,
-  makeTokenAsk,
-  RESOURCE,
-} from '../factories.ts';
-
-/** The use cases after the person allowed the Acme Agent to read and it took its first tokens. */
-async function connected(): Promise<ReturnType<typeof makeAccess>> {
-  const made = makeAccess();
-  await made.access.register(makeRegistration());
-  await made.access.allow(await made.access.check(makeAuthorizationAsk(), RESOURCE), [makeCodePlace()]);
-  await made.tokens.exchange(makeTokenAsk());
-  return made;
-}
+import { connected } from '../access.ts';
+import { makeGrant, makeGrantPerson, RESOURCE } from '../factories.ts';
 
 /** The name of the error the promise rejects with; `none` when it resolves. */
 async function rejectionOf(promise: Promise<unknown>): Promise<string> {

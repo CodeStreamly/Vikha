@@ -77,6 +77,10 @@ export const STUDIO: DemoContent = {
   requests: studioRequests,
   cards: studioCards,
   decided: { off: 'dayOff', dismissed: 'duplicate' },
+  work: [
+    { action: 'work.add', list: 'statuses', entry: { name: 'With the client', means: 'waiting' } },
+    { action: 'work.add', list: 'types', entry: { name: 'Design review', level: 'task', statuses: null } },
+  ],
   get photos() {
     return studioFile().photos.map(([email, file]) => ({ email, picture: photoOf(file) }));
   },

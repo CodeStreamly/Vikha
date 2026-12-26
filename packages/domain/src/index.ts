@@ -2,10 +2,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The types and rules the server and the page share: the plan's shapes, money, a person's load, a payment's expected
- * day, earned value, the critical path, what is overdue, the plan's problems, who a plan names, a filtered plan, product
- * versions, the page a sign-in comes back to, steps run one after another and a value as text to compare.
+ * day, earned value, the critical path, what is overdue, the plan's problems, who a plan names, a filtered plan, a
+ * workspace's statuses and types, product versions, the page a sign-in comes back to, steps run one after another and
+ * a value as text to compare.
  */
-export { decimal, major, money, moneyFromDecimal, moneyOf, roundHalfEven, type Money } from './money.ts';
+export {
+  decimal,
+  major,
+  money,
+  moneyFromDecimal,
+  moneyOf,
+  roundHalfEven,
+  type Money,
+  type RateSource,
+} from './money.ts';
 export { addDays, dayNumber, isoDay } from './days.ts';
 export { canonical } from './canonical.ts';
 export { criticalPathOf } from './criticalPath.ts';
@@ -23,6 +33,7 @@ export type * from './agentKey.ts';
 export type * from './charter.ts';
 export { NO_SECRET_KEPT } from './copySignIn.ts';
 export type * from './copySignIn.ts';
+export type * from './cost.ts';
 export { ITEM_MARKS } from './decisions.ts';
 export type * from './decisions.ts';
 export type * from './exported.ts';
@@ -68,6 +79,21 @@ export {
   type WorkspaceMember,
 } from './access.ts';
 export { askedOf, FIXED_PARTS, USUAL_AI, USUAL_PROBLEMS } from './workspace.ts';
+export { WORK_LEVELS, WORK_MEANINGS } from './work.ts';
+export type * from './work.ts';
+export {
+  meaningStuck,
+  removalStuck,
+  removalTargets,
+  trimmedWork,
+  USUAL_WORK,
+  workInOrder,
+  workProblem,
+  workWith,
+  workWithout,
+  type WorkProblem,
+  type WorkStuck,
+} from './workRules.ts';
 export type * from './workspace.ts';
 export {
   oneProject,

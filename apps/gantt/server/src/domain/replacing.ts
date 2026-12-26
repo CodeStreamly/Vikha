@@ -15,7 +15,7 @@ import type { Grant, IssuedCode } from './access.ts';
 export type Standing = Pick<Grant, 'workspace' | 'connection' | 'resource' | 'connectedAt' | 'person'>;
 
 /** The grants that end, and those of them started again in the new connection as they were. */
-export interface Replaced<G> {
+interface Replaced<G> {
   readonly ended: readonly G[];
   readonly carried: readonly G[];
 }
@@ -38,6 +38,6 @@ export function replacedBy<G extends Standing>(
   const rest = live.filter(
     (grant) => !isNamed(grant) && replaced.has(grant.connection) && grant.resource === code.resource,
   );
-  const given = new Set(code.places.flatMap(({ workspace, rights }) => (rights === null ? [] : [workspace])));
+  const given = new Set(code.places.filter(({ rights }) => rights !== null).map(({ workspace }) => workspace));
   return { ended: [...named, ...rest], carried: latestOfEach(rest.filter(({ workspace }) => !given.has(workspace))) };
 }

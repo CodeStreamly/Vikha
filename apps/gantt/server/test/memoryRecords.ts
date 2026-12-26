@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What a copy in memory keeps of its workspaces besides their settings: the payments, the procurements, what was decided
- * about the problems, the time off, the people's cards, the notes on them and what people chose to be known by; and the example's part of it deleted.
+ * about the problems, the time off, the people's cards, the notes on them, what people chose to be known by and the tasks' statuses and types; and the example's part of it deleted.
  */
 import type { PeopleStores } from '../src/application/peoplePorts.ts';
 import type { ExampleRows } from '../src/application/workspacePorts.ts';
@@ -11,6 +11,8 @@ import { MemoryDecisions } from './decisions.ts';
 import { MemoryProfiles } from './profiles.ts';
 import { MemoryCosts, MemoryPayments } from './support.ts';
 import { MemoryTimeOff } from './timeOff.ts';
+import { MemoryWork } from './memoryWork.ts';
+import { withoutExample } from '../src/domain/changingWork.ts';
 
 /** The people's part of the records: their time off, their cards and the notes on them. */
 interface MemoryPeople extends PeopleStores {
@@ -25,6 +27,7 @@ export interface MemoryRecords extends MemoryPeople {
   readonly costs: MemoryCosts;
   readonly decisions: MemoryDecisions;
   readonly profiles: MemoryProfiles;
+  readonly work: MemoryWork;
 }
 
 /** The people's part with nothing kept yet. */
@@ -40,13 +43,15 @@ export function makeRecords(): MemoryRecords {
     costs: new MemoryCosts(),
     decisions: new MemoryDecisions(),
     profiles: new MemoryProfiles(),
+    work: new MemoryWork(),
   };
 }
 
 /** Delete the example's records from memory, as the database does (`exampleRows.ts`). */
 export function deleteExample(records: MemoryRecords, gone: ExampleRows): void {
-  const { payments, costs, decisions, timeOff, cards, profiles } = records;
+  const { payments, costs, decisions, timeOff, cards, profiles, work } = records;
   const { by, reason } = gone.recorded;
+  work.lists = withoutExample(work.lists, [...work.example]);
   decisions.told = decisions.told.filter(
     ({ entry }) => entry.by !== by || !new RegExp(reason, 'u').test(entry.comment),
   );

@@ -28,6 +28,7 @@ const RULED: ReadonlySet<string> = new Set<keyof GanttPlan>([
   'dismissed',
   'marks',
   'holidays',
+  'work',
 ]);
 
 /**

@@ -20,6 +20,7 @@ import { SAVE } from '../signInTrials.ts';
 import { makeFee } from '../support.ts';
 import { makeCardChange, makeCardSent } from '../cards.ts';
 import { makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
+import { makeStatusAdded } from '../work.ts';
 import { makeWorkspaceChange } from '../workspaces.ts';
 import { ACME_KEY, type AcmeBrowser } from './acmeCopy.ts';
 
@@ -146,10 +147,8 @@ export async function readEverything(browser: AcmeBrowser): Promise<void> {
  * her card and a note, a refresh, a report, updates, the copy's sign-in, a person, a match, the workspace, a new one.
  */
 export async function writeEverything(browser: AcmeBrowser): Promise<void> {
-  await browser.send(
-    'PUT /api/settings',
-    sent('PUT', '/api/settings', { settings: { motto: 'Acme motto' }, version: null }),
-  );
+  const motto = { settings: { motto: 'Acme motto' }, version: null };
+  await browser.send('PUT /api/settings', sent('PUT', '/api/settings', motto));
   await browser.send(PAYMENT, posted('/api/payments/PL-1', makeAcmeReceipts()));
   const fee = { action: 'cost.add', by: 'dev-1', comment: 'Payments 2026', summary: 'Added 300 USD' };
   await browser.send('POST /api/costs', posted('/api/costs', { cost: makeFee(), change: fee }));
@@ -171,6 +170,8 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/workspace/calendar', toCopy('/api/workspace/calendar', { method: 'POST' }));
   const account = { site: '', email: '', token: null };
   await browser.send('POST /api/workspace/tracker', posted('/api/workspace/tracker', account));
+  const adding = { change: makeStatusAdded(), comment: '' };
+  await browser.send('POST /api/workspace/work', posted('/api/workspace/work', adding));
   await browser.send('PUT /api/workspace', sent('PUT', '/api/workspace', makeAcmeSave()));
   await browser.send('DELETE /api/workspace/example', toCopy('/api/workspace/example', { method: 'DELETE' }));
   await browser.send('POST /api/workspaces', posted('/api/workspaces', { name: 'Acme Annex' }));

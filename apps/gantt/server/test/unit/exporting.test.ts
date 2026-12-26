@@ -11,6 +11,7 @@ import { exported, UnknownProjectError } from '../../src/domain/exporting.ts';
 import { makeMovedFrom, makeTwoProjectPlan, makeUnplaced, makeWorkspaceView } from '../exporting.ts';
 import { withCard } from '../../src/domain/keepingCards.ts';
 import { makeAgreement, makeCardSent, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
+import { makeLumenWork } from '../work.ts';
 import { makeWorkspaceHolidays } from '../workspaces.ts';
 import { makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
 
@@ -120,6 +121,15 @@ test('#434: a person’s photo stays in the workspace: no file names its address
   assert.deepEqual(
     [plan.people.map(({ id }) => id), JSON.stringify(plan.people).includes('picture')],
     [two.people.map(({ id }) => id), false],
+  );
+});
+
+test('AC1: the file of the workspace and of one project hold the statuses and types its tasks have', () => {
+  const plan = { ...makeTwoProjectPlan(), work: makeLumenWork() };
+  const files = [fileOf(makeRights(), null, plan), fileOf(makeRights({ settings: 'none' }), 'site', plan)];
+  assert.deepEqual(
+    files.map((file) => file.plan.work),
+    [makeLumenWork(), makeLumenWork()],
   );
 });
 

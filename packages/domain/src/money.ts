@@ -16,6 +16,9 @@ export interface Money {
   readonly currency: string;
 }
 
+/** Where a rate came from: the NBU's official rate, or typed by hand. */
+export type RateSource = 'nbu' | 'manual';
+
 /** Minor units in one major unit: every currency the chart knows has cents. */
 const MINOR_PER_MAJOR = 100;
 

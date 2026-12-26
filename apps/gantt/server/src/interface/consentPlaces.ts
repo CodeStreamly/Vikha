@@ -39,7 +39,7 @@ export async function offeredTo(c: Ctx, served: ServedWorkspaces, client: AgentC
 }
 
 /** The answer to a choice that does not hold any more: the workspaces as they are. */
-export function changedSince(c: Ctx, offers: readonly Offer[]): Response {
+function changedSince(c: Ctx, offers: readonly Offer[]): Response {
   return json(c, 409, { ...CHANGED, workspaces: offers.map(shownPlace), redirect: null });
 }
 

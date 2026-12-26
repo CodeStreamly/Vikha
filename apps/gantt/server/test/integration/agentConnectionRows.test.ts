@@ -15,7 +15,15 @@ import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { makeCodePlace } from '../access.ts';
 import { makeAgentClient, makeIssuedCode, makeIssuedToken } from '../factories.ts';
-import { newerThan, rollBack, runFile, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
+import {
+  newerThan,
+  rollBack,
+  rollBackThrough,
+  runFile,
+  twoWorkspaces,
+  withMigrated,
+  withWorkspace,
+} from './databases.ts';
 
 /** The migration that gives grants and codes their connection. */
 const FILE = '20261226123047_agent_connections.sql';
@@ -58,8 +66,7 @@ async function keepCode(db: Kysely<Database>, places: readonly CodePlace[]): Pro
 
 test('every grant, code and token is kept, each grant a connection of its own that its code shares', async () => {
   await withWorkspace(async (db, _url, id) => {
-    await rolledBackToIt(db);
-    await rollBack(db, FILE);
+    await rollBackThrough(db, FILE);
     await keepBefore(db, id);
     await runFile(db, join(MIGRATIONS, FILE));
     const { rows } = await sql`select g.rights, left(t.digest, 1) as token, left(c.digest, 1) as code, c.is_leaving
@@ -117,8 +124,7 @@ test('the way back is open past a code that took a client out of a workspace and
     const [acme, lumen] = await twoWorkspaces(db);
     await keepCode(db, [makeCodePlace({ workspace: acme, rights: null }), makeCodePlace({ workspace: lumen })]);
     await new DbAgentConnections(db).redeem(makeIssuedCode().digest, 1_800_000_000, [makeIssuedToken()]);
-    await rolledBackToIt(db);
-    await rollBack(db, FILE);
+    await rollBackThrough(db, FILE);
     assert.deepEqual(await rowsOfCode(db), [
       { is_own: true, is_used: true },
       { is_own: false, is_used: false },
@@ -136,8 +142,7 @@ test('the way back is open past a code that ran out, each of its rows kept with 
       rows.map(({ id }) => makeCodePlace({ workspace: id })),
     );
     await sql`update agent_codes set expires_at = now()`.execute(db);
-    await rolledBackToIt(db);
-    await rollBack(db, FILE);
+    await rollBackThrough(db, FILE);
     assert.deepEqual(await rowsOfCode(db), [
       { is_own: true, is_used: false },
       { is_own: false, is_used: false },

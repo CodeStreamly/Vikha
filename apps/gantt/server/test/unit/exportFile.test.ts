@@ -15,6 +15,7 @@ import { makeCardStep, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
 import { makeLogEntry } from '../factories.ts';
 import { makeDayAway, makeMilestone, makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
+import { makeLumenWork } from '../work.ts';
 
 /** The people of the plan of two projects, each with a card changed twice, once in the agreement, a week, a country and leave set. */
 function makeCarded(): GanttPlan['people'] {
@@ -34,6 +35,7 @@ function makeFullPlan(): GanttPlan {
   const bought = { at: '2026-12-01T10:00', by: 'pm-1', action: 'cost.add', summary: 'Added', comment: 'tool' } as const;
   return makeTwoProjectPlan({
     people: makeCarded(),
+    work: makeLumenWork(),
     timeOff: [
       makeDayAway(),
       makeKeptTimeOff({ log: [asked] }),
@@ -85,6 +87,12 @@ test('a file written before a workspace read several projects names its one, rea
   const file = fileOf(makeFullPlan());
   const before = JSON.stringify(file).replace('"projects":["ACME"],"project":"ACME"', '"project":"LUM"');
   assert.deepEqual(exportRead(before).settings?.tracker.projects, ['LUM']);
+});
+
+test('a file written before a workspace kept its own statuses and types reads back with none', () => {
+  const { work, ...plan } = fileOf(makeFullPlan()).plan;
+  const file = { ...fileOf(makeFullPlan()), plan };
+  assert.deepEqual([work, exportRead(JSON.stringify(file))], [makeLumenWork(), file]);
 });
 
 test('AC1: a file with no money and no settings reads back as one', () => {

@@ -30,7 +30,7 @@ import { makeEmail } from '../factories.ts';
 import { makeConnected, MemoryAccounts } from '../connecting.ts';
 import { makeKeptWorkspace } from '../copying.ts';
 import { folder, KeptReports } from '../serving.ts';
-import { openDatabase } from '../servingEmpty.ts';
+import { scriptedDatabase } from '../scriptedDatabase.ts';
 import { FIXTURES } from '../support.ts';
 import { makeKey, makeWorkspaceEnv, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
 
@@ -42,9 +42,13 @@ function makeConnectedWorkspace(): Workspace {
   });
 }
 
+/** The lists of a workspace that keeps no status and no type, as the database answers them: always in one row. */
+const NO_LISTS = [{ statuses: [], types: [] }];
+
 /** What the parts of this workspace, built over this environment, let calendars in with, and which it opened by a plan. */
 async function calendarsWith(env: Env): Promise<{ readonly isLetIn: boolean; readonly opened: readonly unknown[] }> {
-  const [accounts, db, root] = [new MemoryAccounts(), openDatabase(() => undefined), folder()];
+  const [accounts, root] = [new MemoryAccounts(), folder()];
+  const { db } = scriptedDatabase((text) => (text.includes('AS statuses') ? NO_LISTS : []));
   const parts = await partsFor(
     {
       ...{ env, db, store: new DbWorkspaces(db, new Sealer(makeKey())), folders: new WorkspaceFolders(root) },

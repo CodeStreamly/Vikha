@@ -16,7 +16,7 @@ import type { Moment, Secrets } from '../src/application/ports.ts';
 import type { TokenService } from '../src/application/tokens.ts';
 import { AccessRefused, type AgentClient, type CodePlace, type KeptToken } from '../src/domain/access.ts';
 import { RefusedError } from '../src/domain/recording.ts';
-import { makeTokenAsk } from './factories.ts';
+import { makeAuthorizationAsk, makeRegistration, makeTokenAsk, RESOURCE } from './factories.ts';
 import { MemoryAccess } from './memoryAccess.ts';
 
 /** Secrets that count up: `client-1`, `secret-1`, and digests anyone can read. */
@@ -137,4 +137,25 @@ export async function refusedAs(promise: Promise<unknown>): Promise<[string, str
 /** The refresh the first client sends with this refresh token. */
 export function refreshing(token: string): ReturnType<typeof makeTokenAsk> {
   return makeTokenAsk({ code: undefined, verifier: undefined, refreshToken: token });
+}
+
+/** The use cases with the Acme Agent registered as `client-1`. */
+export async function registered(): Promise<ReturnType<typeof makeAccess>> {
+  const made = makeAccess();
+  await made.access.register(makeRegistration());
+  return made;
+}
+
+/** The same once the person allowed it these places, the first workspace to read unless given: the code is `secret-1`. */
+export async function allowed(places = [makeCodePlace()]): Promise<ReturnType<typeof makeAccess>> {
+  const made = await registered();
+  await made.access.allow(await made.access.check(makeAuthorizationAsk(), RESOURCE), places);
+  return made;
+}
+
+/** The same once it exchanged its code: the access token is `secret-2`, the refresh token `secret-3`. */
+export async function connected(places = [makeCodePlace()]): Promise<ReturnType<typeof makeAccess>> {
+  const made = await allowed(places);
+  await made.tokens.exchange(makeTokenAsk());
+  return made;
 }

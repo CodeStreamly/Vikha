@@ -16,6 +16,8 @@ import {
   TIME_OFF_KINDS,
   TIME_OFF_LINE_KINDS,
   TIME_OFF_STATES,
+  WORK_LEVELS,
+  WORK_MEANINGS,
   type WorkspaceExport,
 } from '@vikha/domain';
 import { z } from 'zod';
@@ -125,6 +127,12 @@ const ITEM = z.object({
 /** Hours logged on a task. */
 const WORKLOG = z.object({ person: SAID, date: SAID, hours: z.number(), key: SAID });
 
+/** The statuses and types of the tasks. */
+const WORK = z.object({
+  statuses: z.array(z.object({ id: SAID, name: TEXT, means: z.enum(WORK_MEANINGS) })),
+  types: z.array(z.object({ id: SAID, name: TEXT, level: z.enum(WORK_LEVELS), statuses: TEXTS.nullable() })),
+});
+
 /** What every payment is of, on the chart or off it. */
 const OWED = {
   title: SAID,
@@ -214,6 +222,7 @@ const EXPORT: z.ZodType<WorkspaceExport> = z.object({
     projects: z.array(PROJECT),
     items: z.array(ITEM),
     worklogs: z.array(WORKLOG),
+    work: WORK.exactOptional(),
   }),
   money: MONEY.nullable(),
   settings: SETTINGS.nullable(),

@@ -16,6 +16,7 @@ export type { ChangeFeed } from './changePorts.ts';
 export type { DecisionsStore, KeptDecisions } from './decisionPorts.ts';
 export type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from './paymentPorts.ts';
 export type { ProjectsStore } from './projectPorts.ts';
+export type { WorkChanging, WorkReason, WorkStore } from './workPorts.ts';
 export type { EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';
 export type { CopyClients, SignInTrials, TrialProvider } from './signInTrialPorts.ts';
 export type { InvitationsStore, SentInvitation } from './invitationPorts.ts';
