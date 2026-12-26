@@ -15,6 +15,7 @@ import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { stamp, writeLine } from '../../common/jsonLines.ts';
 import { byText } from '../../domain/days.ts';
+import { tellingAway } from './away.ts';
 import type { Database } from './schema.ts';
 
 /**
@@ -49,10 +50,10 @@ function asText(value: string): string {
   return value;
 }
 
-/** What is done when the database drops an idle connection (a restart, a terminated backend). */
+/** What is done when the database drops a connection (a restart, a terminated backend). */
 type Lost = (error: Error) => void;
 
-/** A dropped idle connection as a warning line on stderr: whoever held it opens another. */
+/** A dropped connection as a warning line on stderr: whoever held it opens another. */
 export function logLost(error: Error): void {
   writeLine(
     { time: stamp(), level: 'warning', message: `A database connection was lost: ${error.message}` },
@@ -78,13 +79,16 @@ export function databaseAt(url: string, password: string | null): string {
  *
  * @remarks
  * Dates and timestamps are read as the text PostgreSQL sends, for every pool of this process: the server has no
- * other use of pg.
+ * other use of pg. The pool listens to a connection only while it is idle, and an error nobody listens to ends the
+ * process, so the one in use is listened to here.
  */
 export function connect(url: string, password: string | null = null, lost: Lost = logLost): Kysely<Database> {
   for (const id of AS_TEXT) pg.types.setTypeParser(id, asText);
   const pool = new pg.Pool({ connectionString: databaseAt(url, password), max: 4 });
   pool.on('error', lost);
-  return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
+  pool.on('acquire', (client) => client.on('error', lost));
+  pool.on('release', (_error, client) => client.off('error', lost));
+  return new Kysely<Database>({ dialect: new PostgresDialect({ pool: tellingAway(pool) }) });
 }
 
 /** A timestamp's text to the minute, `2026-12-03T14:05`. */

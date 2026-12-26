@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
 import type { KeptSettings } from '../../src/domain/conflict.ts';
-import type { SettingsStore } from '../../src/application/ports.ts';
+import { StoreAwayError, type SettingsStore } from '../../src/application/ports.ts';
 import { StderrReporter } from '../../src/infrastructure/telemetry/stderr.ts';
 import { PageError } from '../../src/interface/bodies.ts';
 import { LOG } from '../../src/interface/log.ts';
@@ -87,6 +87,36 @@ test('the unexpected is reported and answered 500 with the logged code', async (
     ['Error: the settings table is gone', body.code, '/api/settings'],
   );
   assert.doesNotMatch(answer.body, /at |Error:/u);
+});
+
+test('a database that is away is a reported 503 that says when to try again, whatever was asked for', async () => {
+  const [root, reporter] = [folder(), new KeptReports()];
+  const served = await services(root, reporter);
+  const away = (): Promise<never> => Promise.reject(new StoreAwayError('The database is away: refused'));
+  Object.assign(served.plan, { refresh: away, pulledAt: away });
+  const [[health, refresh], lines] = await logged(() =>
+    running(served, root, async (url) => [
+      await ask(`${url}/health`),
+      await ask(`${url}/api/refresh`, { method: 'POST' }),
+    ]),
+  );
+  const told = [health, refresh].map((answer) => [
+    answer.status,
+    answer.headers['retry-after'],
+    JSON.parse(answer.body) as unknown,
+  ]);
+  const said = (answer: typeof health): object => ({
+    error: 'Vikha cannot reach its database right now: try again in a minute',
+    code: answer.headers['x-request-id'],
+    reason: 'database-away',
+  });
+  assert.deepEqual(told, [
+    [503, '60', said(health)],
+    [503, '60', said(refresh)],
+  ]);
+  const errors = lines.filter((line) => line['level'] === 'error').map((line) => line['message']);
+  assert.deepEqual(errors, ['StoreAwayError answered 503', 'StoreAwayError answered 503']);
+  assert.equal(reporter.reports.length, 2);
 });
 
 test('a refresh the tracker cannot answer is a reported 502 that names the reason', async () => {

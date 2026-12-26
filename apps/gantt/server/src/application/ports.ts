@@ -35,6 +35,8 @@ export type {
 export type { MemberChange, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
 /** A pull refused because the workspace has no task source connected yet: a state to show, not a failure. */
 export class NotConnectedError extends Error {}
+/** A read or a write that was not made because the database is away for a moment: restarting, or not up yet. */
+export class StoreAwayError extends Error {}
 
 /** How the pulls of a task source go: what its people call it, and why the last one failed, null when it did not. */
 export interface PullState {

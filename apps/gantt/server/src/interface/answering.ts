@@ -11,6 +11,7 @@
  */
 import type { Access, AccessRole } from '@vikha/domain';
 import type { Context, MiddlewareHandler } from 'hono';
+import { StoreAwayError } from '../application/ports.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn, Standing } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
@@ -182,11 +183,29 @@ interface Failure {
   readonly message: string;
 }
 
-/** Report the error, log it and answer with a readable message and the request id as its code. */
+/** What is said while the database is away for a moment. */
+export const AWAY = 'Vikha cannot reach its database right now: try again in a minute';
+
+/** The seconds after which a request is worth sending again. */
+const AGAIN = '60';
+
+/**
+ * Report the error, log it and answer with a readable message and the request id as its code.
+ *
+ * @remarks
+ * A database that is away for a moment is never the failure given but a 503 that says when to try again
+ * (RFC 9110, 15.6.4), whatever was asked for.
+ */
 export function failed(c: Ctx, services: Pick<Services, 'reporter'>, failure: Failure): Response {
   const fields = requestFields(c);
   services.reporter.report(failure.error, fields);
+  const isAway = failure.error instanceof StoreAwayError;
+  const status = isAway ? 503 : failure.status;
   const name = failure.error instanceof Error ? failure.error.constructor.name : 'Error';
-  logLine('error', `${name} answered ${String(failure.status)}`, fields);
-  return json(c, failure.status, { error: failure.message, code: c.get('requestId') });
+  logLine('error', `${name} answered ${String(status)}`, fields);
+  const code = c.get('requestId');
+  if (!isAway) return json(c, status, { error: failure.message, code });
+  const answer = json(c, status, { error: AWAY, code, reason: 'database-away' });
+  answer.headers.set('Retry-After', AGAIN);
+  return answer;
 }

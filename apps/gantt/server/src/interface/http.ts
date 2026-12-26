@@ -6,9 +6,10 @@
  *
  * @remarks
  * Errors: what the caller can fix (a malformed body, a refused change, nothing there, a foreign host) is a 4xx with
- * `{"error": "<readable>"}`; Jira or the NBU failing is a 502 with a readable message, reported; anything else is
- * reported and answered 500 `{"error": ..., "code": "<request id>"}`. No body holds a stack trace; none is a 200
- * with an error inside. The plan holds the PM's money: it is served on this machine only.
+ * `{"error": "<readable>"}`; Jira or the NBU failing is a 502 with a readable message, reported; a database that is
+ * away for a moment is a 503 that says to try again, reported; anything else is reported and answered 500
+ * `{"error": ..., "code": "<request id>"}`. No body holds a stack trace; none is a 200 with an error inside. The plan
+ * holds the PM's money: it is served on this machine only.
  */
 import { readFileSync } from 'node:fs';
 import { Hono } from 'hono';
@@ -50,11 +51,7 @@ import { workspaceRoutes } from './workspace.ts';
 import { localCopy } from './hosts.ts';
 import { oneWorkspace, requestWorkspaceRoutes, servicesIn } from './requestWorkspace.ts';
 
-/**
- * The answer to what nobody expected.
- *
- * @knownIssue defect - a database that is away for a moment is answered as this, not as a 503 to try again (#769)
- */
+/** The answer to what nobody expected. */
 const UNEXPECTED = 'Something went wrong on the server';
 
 /** The plan, the settings, the version, and the page's files. */

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { sql } from 'kysely';
 import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
+import { StoreAwayError } from '../../src/application/ports.ts';
 import { connect, migrate, MIGRATIONS, waitFor } from '../../src/infrastructure/database/connection.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbAgentKeys } from '../../src/infrastructure/database/agentKeys.ts';
@@ -251,5 +252,35 @@ test('a connection the database drops is said, and the next query opens a new on
     await db.destroy();
     assert.equal(lost.length, 1);
     assert.deepEqual(answered.rows, [{ one: 1 }]);
+  });
+});
+
+test('a database that closes the connection a query runs on is told as away, and the next query is answered', async () => {
+  await withDatabase(async (url) => {
+    const db = connect(url, null, () => undefined);
+    await assert.rejects(sql`SELECT pg_terminate_backend(pg_backend_pid())`.execute(db), StoreAwayError);
+    const answered = await sql<{ one: number }>`SELECT 1 AS one`.execute(db);
+    await db.destroy();
+    assert.deepEqual(answered.rows, [{ one: 1 }]);
+  });
+});
+
+test('a connection the database drops between the queries of a transaction is said, and the transaction fails', async () => {
+  await withDatabase(async (url) => {
+    const dropped = Promise.withResolvers<string>();
+    const db = connect(url, null, (error) => {
+      dropped.resolve(error.message);
+    });
+    const killer = connect(url);
+    const cut = db.transaction().execute(async (trx) => {
+      const { rows } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(trx);
+      await sql`SELECT pg_terminate_backend(${rows[0]?.pid})`.execute(killer);
+      await dropped.promise;
+      await sql`SELECT 1`.execute(trx);
+    });
+    await assert.rejects(cut, StoreAwayError);
+    await killer.destroy();
+    await db.destroy();
+    assert.equal(await dropped.promise, 'terminating connection due to administrator command');
   });
 });

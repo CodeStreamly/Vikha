@@ -12,11 +12,13 @@ import { OutOfReachError } from '../domain/seen.ts';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { AccessArea, AccessLevel } from '@vikha/domain';
 import { NotFoundError } from '../application/money.ts';
+import { StoreAwayError } from '../application/ports.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { NotOwnerError } from '../domain/workspace.ts';
 import type { Reach } from './agentReach.ts';
+import { AWAY } from './answering.ts';
 import type { Services } from './services.ts';
 
 /** A tool's answer. */
@@ -58,7 +60,7 @@ export async function settled<T>(services: Services, work: () => Promise<T>): Pr
       return refusal(error.message);
     }
     services.reporter.report(error, { source: 'mcp' });
-    return { content: [{ type: 'text', text: 'Something went wrong on the server' }], isError: true };
+    return refusal(error instanceof StoreAwayError ? AWAY : 'Something went wrong on the server');
   }
 }
 

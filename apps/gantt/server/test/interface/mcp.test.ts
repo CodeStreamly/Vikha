@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { app, authorized, call, KEY, result, tool, TOOLS } from '../agent.ts';
+import { StoreAwayError } from '../../src/application/ports.ts';
 import { RateService } from '../../src/application/rates.ts';
 import { KeptReports, PLAN } from '../serving.ts';
 import { FakeNbu, MemoryRates } from '../support.ts';
@@ -134,23 +135,36 @@ test('an agent that connects learns the server, its version and that the data is
   );
 });
 
-test('a failure the page would not show is reported and answered with no detail', async () => {
+/** What an agent is told, and what is reported, when the rates it reads fail with this error. */
+async function readOver(failure: Error): Promise<[unknown, unknown[]]> {
   const reporter = new KeptReports();
-  const broken = new Error('rates table gone');
-  const rates = new RateService(new FakeNbu(), new BrokenRates(broken), {
+  const rates = new RateService(new FakeNbu(), new BrokenRates(failure), {
     today: () => '2026-12-03',
     minute: () => '',
   });
   const fetch = await app(undefined, { reporter, rates });
   const args = { date: '2026-12-01', currency: 'EUR' };
   const called = CALLED_ERROR.parse(await result(fetch, 'tools/call', { name: 'read_rate', arguments: args }));
-  assert.deepEqual(
-    [called, reporter.reports],
-    [
-      { content: [{ type: 'text', text: 'Something went wrong on the server' }], isError: true },
-      [[broken, { source: 'mcp' }]],
-    ],
-  );
+  return [called, reporter.reports];
+}
+
+test('a failure the page would not show is reported and answered with no detail', async () => {
+  const broken = new Error('rates table gone');
+  assert.deepEqual(await readOver(broken), [
+    { content: [{ type: 'text', text: 'Something went wrong on the server' }], isError: true },
+    [[broken, { source: 'mcp' }]],
+  ]);
+});
+
+test('an agent is told to try again in a minute while the database is away, and it is reported', async () => {
+  const away = new StoreAwayError('The database is away: refused');
+  assert.deepEqual(await readOver(away), [
+    {
+      content: [{ type: 'text', text: 'Vikha cannot reach its database right now: try again in a minute' }],
+      isError: true,
+    },
+    [[away, { source: 'mcp' }]],
+  ]);
 });
 
 test('JSON that is no JSON-RPC message is answered as a protocol error and reported', async () => {
