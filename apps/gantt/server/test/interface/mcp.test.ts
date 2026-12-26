@@ -81,29 +81,39 @@ test('a copy that has issued no key refuses every call', async () => {
   assert.equal((await call(await app(null), '', 'tools/list'))[0], 401);
 });
 
+/** Each tool: its name, its title, and whether it only reads, destroys, may be repeated and reaches outside. */
+const LISTED = [
+  ['read_workspaces', 'Read which workspaces you work in', true, false, true, false],
+  ['read_plan', 'Read the plan and its problems', true, false, true, false],
+  ['read_payments', 'Read the payments and their receipts', true, false, true, false],
+  ['read_costs', 'Read the procurements', true, false, true, false],
+  ['read_people', 'Read the team', true, false, true, false],
+  ['read_rate', 'Read a currency rate in dollars', true, false, true, false],
+  ['read_updates', 'Read the version and the updates', true, false, true, false],
+  ['refresh_plan', 'Pull the tasks again and rebuild the plan', false, false, true, true],
+  ['read_tracker_match', "Read who the copy's owner is in the tracker", true, false, true, false],
+  ['match_tracker_person', "Say who the copy's owner is in the tracker", false, false, true, false],
+  ['record_receipt', 'Record money received on a payment', false, false, false, false],
+  ['record_cost', 'Record a procurement', false, false, false, false],
+  ['switch_check', 'Switch a check of the problems off or on', false, false, false, false],
+  ['dismiss_problem', 'Say that a problem is not one', false, false, false, false],
+  ['mark_task', 'Mark a task so that a check leaves it alone', false, false, false, false],
+  ['read_statuses_and_types', 'Read the statuses and types of tasks', true, false, true, false],
+  ['add_status', 'Add a status for tasks', false, false, false, false],
+  ['add_type', 'Add a type of task', false, false, false, false],
+  ['change_status', 'Rename a status or change what it means', false, true, true, false],
+  ['change_type', 'Rename a type or change its statuses', false, true, true, false],
+  ['remove_status', 'Remove a status', false, true, false, false],
+  ['remove_type', 'Remove a type of task', false, true, false, false],
+  ['start_update', 'Update the copy to a newer version', false, true, true, true],
+  ['delete_workspace', 'Delete the workspace and all its data for good', false, true, false, false],
+];
+
 test('with the key, the tools are the use cases of today, each with its title and all four hints', async () => {
   const listed = TOOLS.parse(await result(await app(), 'tools/list')).tools;
   assert.deepEqual(
     listed.map((t) => [t.name, t.title, ...Object.values(t.annotations)]),
-    [
-      ['read_workspaces', 'Read which workspaces you work in', true, false, true, false],
-      ['read_plan', 'Read the plan and its problems', true, false, true, false],
-      ['read_payments', 'Read the payments and their receipts', true, false, true, false],
-      ['read_costs', 'Read the procurements', true, false, true, false],
-      ['read_people', 'Read the team', true, false, true, false],
-      ['read_rate', 'Read a currency rate in dollars', true, false, true, false],
-      ['read_updates', 'Read the version and the updates', true, false, true, false],
-      ['refresh_plan', 'Pull the tasks again and rebuild the plan', false, false, true, true],
-      ['read_tracker_match', "Read who the copy's owner is in the tracker", true, false, true, false],
-      ['match_tracker_person', "Say who the copy's owner is in the tracker", false, false, true, false],
-      ['record_receipt', 'Record money received on a payment', false, false, false, false],
-      ['record_cost', 'Record a procurement', false, false, false, false],
-      ['switch_check', 'Switch a check of the problems off or on', false, false, false, false],
-      ['dismiss_problem', 'Say that a problem is not one', false, false, false, false],
-      ['mark_task', 'Mark a task so that a check leaves it alone', false, false, false, false],
-      ['start_update', 'Update the copy to a newer version', false, true, true, true],
-      ['delete_workspace', 'Delete the workspace and all its data for good', false, true, false, false],
-    ],
+    LISTED,
   );
 });
 

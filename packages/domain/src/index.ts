@@ -82,6 +82,7 @@ export { askedOf, FIXED_PARTS, USUAL_AI, USUAL_PROBLEMS } from './workspace.ts';
 export { WORK_LEVELS, WORK_MEANINGS } from './work.ts';
 export type * from './work.ts';
 export {
+  compared,
   meaningStuck,
   removalStuck,
   removalTargets,

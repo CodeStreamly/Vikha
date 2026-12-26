@@ -3,24 +3,76 @@
 /** Changing the statuses and types of the workspace's tasks, one change at a time. */
 import type { Access, WorkAsked, WorkLists } from '@vikha/domain';
 import { workChanged } from '../domain/changingWork.ts';
-import { isProjectReached, OutOfReachError } from '../domain/seen.ts';
-import type { WorkReason, WorkStore } from './ports.ts';
+import { isProjectReached, OutOfReachError, planSeen } from '../domain/seen.ts';
+import { workCounted, type CountedWork } from '../domain/workCounts.ts';
+import { workSaid, type WorkSaid } from '../domain/workSaid.ts';
+import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
+import type { WorkChanging, WorkReason, WorkStore } from './ports.ts';
+import type { PlanService } from './refresh.ts';
 
 /** Who makes the change, by their email, and why, with the projects they see. */
 interface WorkChanger extends WorkReason {
   readonly projects: Access['projects'];
 }
 
+/** An agent's change: the words before its line in the history say whose agent made it. */
+interface AgentChanger extends WorkChanger {
+  readonly lead: string;
+}
+
+/** What an agent reads and changes the lists with: their store, and the plan, whose tasks are counted. */
+interface CountedSources {
+  readonly work: WorkStore;
+  readonly plan: Pick<PlanService, 'last'>;
+}
+
 /**
- * Add, change or remove one status or type; the lists after it.
+ * Keep one change to the lists; the lists after it.
  *
  * @security the workspace's statuses and types - every project's tasks stand in them, so they are changed only by a
  *   person who sees every project
  *
- * @throws OutOfReachError for one who does not; WorkRefusedError, ConflictError or RefusedError, nothing kept.
+ * @throws OutOfReachError for one who does not; what the change throws, nothing kept.
  */
-export async function changeWork(store: WorkStore, asked: WorkAsked, changer: WorkChanger): Promise<WorkLists> {
-  const { projects, by, ...why } = changer;
+async function kept(store: WorkStore, change: WorkChanging, { projects, ...why }: WorkChanger): Promise<WorkLists> {
   if (!isProjectReached(projects, null)) throw new OutOfReachError("changes the workspace's settings");
-  return store.change((held, id) => workChanged(held, asked, id), { ...why, by: by.toLowerCase() });
+  return store.change(change, why);
+}
+
+/**
+ * Add, change or remove one status or type; the lists after it.
+ *
+ * @throws OutOfReachError for one who does not see every project; WorkRefusedError, ConflictError or RefusedError,
+ *   nothing kept.
+ */
+export function changeWork(store: WorkStore, asked: WorkAsked, changer: WorkChanger): Promise<WorkLists> {
+  const by = changer.by.toLowerCase();
+  return kept(store, (held, id) => workChanged(held, asked, id), { ...changer, by });
+}
+
+/** The lists as they are kept now, with how many tasks each entry has among those the one asking sees. */
+export async function readWork(
+  { work, plan, workspace }: CountedSources & { readonly workspace: AuthoredCopy },
+  asker: Asker,
+): Promise<CountedWork> {
+  const seen = planSeen((await plan.last()).plan, await viewerOf(workspace, asker));
+  return workCounted(await work.read(), seen.items);
+}
+
+/**
+ * Make the change an agent says in words to the lists as they are held then; the lists after it, counted.
+ *
+ * @throws OutOfReachError for one who does not see every project; WorkRefusedError or RefusedError, nothing kept.
+ */
+export async function changeSaidWork(
+  { work, plan }: CountedSources,
+  said: WorkSaid,
+  { lead, ...changer }: AgentChanger,
+): Promise<CountedWork> {
+  const { items } = (await plan.last()).plan;
+  const change: WorkChanging = (held, id) => {
+    const changed = workSaid(held, said, { items, id });
+    return { ...changed, summary: changed.summary === null ? null : `${lead}${changed.summary}` };
+  };
+  return workCounted(await kept(work, change, changer), items);
 }

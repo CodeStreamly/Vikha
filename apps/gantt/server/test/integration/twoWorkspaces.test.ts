@@ -108,6 +108,10 @@ const ROUTES = [
 
 /** Every tool an agent is offered, by name. */
 const TOOL_NAMES = [
+  'add_status',
+  'add_type',
+  'change_status',
+  'change_type',
   'delete_workspace',
   'dismiss_problem',
   'mark_task',
@@ -117,12 +121,15 @@ const TOOL_NAMES = [
   'read_people',
   'read_plan',
   'read_rate',
+  'read_statuses_and_types',
   'read_tracker_match',
   'read_updates',
   'read_workspaces',
   'record_cost',
   'record_receipt',
   'refresh_plan',
+  'remove_status',
+  'remove_type',
   'start_update',
   'switch_check',
 ];

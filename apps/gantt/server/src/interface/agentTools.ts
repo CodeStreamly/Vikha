@@ -9,8 +9,9 @@
  * allowed the client may (what the tool needs, the plan narrowed as the page narrows it), and a change is recorded on
  * behalf of a person of the plan, its summary starting `Agent on behalf of <person>:` (`Agent:` for the owner's key),
  * so the history shows an agent made it. A refusal the page would show comes back as a tool
- * error with its readable message (`agentAnswers.ts`). The tools that cannot be undone, or change the running copy,
- * ask a person first ({@link ASKS}).
+ * error with its readable message (`agentAnswers.ts`). The tools that delete the workspace or change the running copy ask
+ * a person first ({@link ASKS}); one that changes or removes a status or a type says so by its hint, by which a client
+ * asks its person.
  */
 import { McpServer, type ServerExtension } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -24,6 +25,7 @@ import { READINGS, REFRESH } from './agentPlan.ts';
 import { askerOf } from './agentReach.ts';
 import { byAgent, COST, RECEIPT, recordCost, recordReceipt } from './agentRecords.ts';
 import { ADDS, CHART, MONEY, reading, READS, tool } from './agentToolSpec.ts';
+import { WORK } from './agentWork.ts';
 
 /** What the server tells every agent once it connects. */
 const INSTRUCTIONS =
@@ -131,6 +133,7 @@ const TOOLS: readonly Registering[] = [
     run: recordCost,
   }),
   ...DECISIONS,
+  ...WORK,
   ...ASKS,
 ];
 

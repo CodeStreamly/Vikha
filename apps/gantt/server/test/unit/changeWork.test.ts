@@ -14,3 +14,10 @@ test('a change is kept under its maker’s address in small letters, with their 
   await changeWork(store, makeStatusAdded(), changer);
   assert.deepEqual(store.lines, [{ by: makeEmail(), comment: 'Agreed', summary: 'Added the status «Testing»' }]);
 });
+
+test('what the example adds is kept as the example’s', async () => {
+  const store = new MemoryWork();
+  const changer = { projects: 'all', by: makeEmail(), comment: '', isExample: true } as const;
+  await changeWork(store, makeStatusAdded(), changer);
+  assert.deepEqual([...store.example], ['new-1']);
+});

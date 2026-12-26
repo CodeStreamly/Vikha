@@ -22,6 +22,7 @@ import {
   statusCalled,
   typeCalled,
 } from '../work.ts';
+import { makeLumenTasks } from '../workingAgent.ts';
 
 test('a status and a type of the workspace’s own, and Lumen Works’ lists, each with only the given field changed', () => {
   assert.deepEqual(
@@ -87,4 +88,16 @@ test('the store in memory keeps apart what the example added until a person chan
   const rename = makeStatusEdited(makeWorkStatus({ id: 'new-1' }), { name: 'QA' });
   await store.change((held) => workChanged(held, rename, 'unused'), said);
   assert.deepEqual([[...store.example], store.lines.length], [[], 2]);
+});
+
+test('Lumen Works has two tasks to start, one done, and one done of another project', () => {
+  assert.deepEqual(
+    makeLumenTasks().map(({ key, type, status, project }) => [key, type, status, project]),
+    [
+      ['LW-1', 'task', 'To Do', 'site'],
+      ['LW-2', 'story', 'To Do', 'site'],
+      ['LW-3', 'epic', 'Done', 'site'],
+      ['LW-4', 'subtask', 'Done', 'studio'],
+    ],
+  );
 });

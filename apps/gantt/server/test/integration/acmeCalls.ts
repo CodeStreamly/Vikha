@@ -192,6 +192,20 @@ export async function inviteEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/invitations/accept-open', posted('/api/invitations/accept-open', open));
 }
 
+/** The tools of the statuses and types: each list read, given an entry, that renamed and removed. */
+function workCalls(): (readonly [string, Readonly<Record<string, unknown>>])[] {
+  const why = { by: 'dev-1', comment: 'agreed' };
+  return [
+    ['read_statuses_and_types', {}],
+    ['add_status', { name: 'On hold', means: 'waiting', ...why }],
+    ['change_status', { status: 'On hold', name: 'Parked', ...why }],
+    ['remove_status', { status: 'Parked', ...why }],
+    ['add_type', { name: 'Shoot', level: 'task', statuses: null, ...why }],
+    ['change_type', { type: 'Shoot', name: 'Filming', ...why }],
+    ['remove_type', { type: 'Filming', ...why }],
+  ];
+}
+
 /**
  * Each tool an agent calls, by name, with what it sends: a receipt on the first payment, a procurement, an update, a
  * delete.
@@ -213,6 +227,7 @@ export function toolCalls(): (readonly [string, Readonly<Record<string, unknown>
     ['switch_check', { rule: 'overdue', project: null, to: 'off', by: 'dev-1', comment: 'agreed' }],
     ['dismiss_problem', { problem: 'overdue:NO-1', by: 'dev-1', comment: 'agreed' }],
     ['mark_task', { task: 'AC-3', mark: 'shared', by: 'dev-1', comment: 'agreed' }],
+    ...workCalls(),
     ['start_update', { version: '9.9.9' }],
     ['delete_workspace', {}],
   ];

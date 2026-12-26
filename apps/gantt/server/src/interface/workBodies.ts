@@ -5,14 +5,20 @@ import { WORK_LEVELS, WORK_MEANINGS, type WorkAsked } from '@vikha/domain';
 import { z } from 'zod';
 import { read } from './bodies.ts';
 
-/** The longest id and name of a status or a type, the most statuses a type names, and the longest reason. */
-const [MAX_ID, MAX_NAME, MAX_STATUSES, MAX_COMMENT] = [64, 40, 200, 2000];
+/** The longest id of a status or a type, and the most statuses a type names. */
+export const [MAX_ID, MAX_STATUSES] = [64, 200];
+
+/** The longest name of a status or a type, and the longest reason. */
+const [MAX_NAME, MAX_COMMENT] = [40, 2000];
 
 /** The id of a status or a type. */
 const ID = z.string().min(1).max(MAX_ID);
 
-/** What it is to be called, without the spaces around, an accented letter spelt one way; null for the page's name. */
-const NAME = z.string().trim().normalize('NFC').max(MAX_NAME).nullable();
+/** What it is to be called, without the spaces around, an accented letter spelt one way. */
+export const CALLED = z.string().trim().normalize('NFC').max(MAX_NAME);
+
+/** What it is to be called; null for the page's name. */
+const NAME = CALLED.nullable();
 
 /** The statuses a type goes through, each once; null for every one. */
 const STATUSES = z
