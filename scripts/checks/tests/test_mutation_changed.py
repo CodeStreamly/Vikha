@@ -14,6 +14,7 @@ from pathlib import Path
 import mutation_changed as guard
 import pytest
 from gitrepo import new_repo, run_git, write_file
+from parsing import parse_json
 from programs import held_inside
 
 
@@ -95,6 +96,28 @@ def test_a_survivor_on_a_changed_line_fails_and_stryker_mutates_only_that_line(
             ]
         ],
     )
+
+
+def make_kept(*statuses: str) -> dict[str, object]:
+    """An incremental report as Stryker writes it, more in it at every level than the check reads."""
+    span = {"start": {"line": 1, "column": 7}, "end": {"line": 1, "column": 9}}
+    mutants = [
+        {"id": status, "status": status, "mutatorName": "StringLiteral", "location": span, "static": True}
+        for status in statuses
+    ]
+    tests = {"test/money.test.ts": {"tests": [{"id": "0", "name": "adds"}]}}
+    source = {"language": "typescript", "source": "export const a = 1;", "mutants": mutants}
+    return {"schemaVersion": "1.0", "files": {"src/money.ts": source}, "testFiles": tests}
+
+
+def test_what_an_earlier_run_failed_on_is_tried_again_and_the_rest_of_its_report_is_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = make_package(tmp_path)
+    earlier = "reports/mutation/stryker-changed-stryker.config.json"
+    write_file(package, earlier, json.dumps(make_kept("NoCoverage", "Killed", "Survived", "Ignored")))
+    run_on_change(package, monkeypatch)
+    assert parse_json((package / earlier).read_text()) == make_kept("Killed", "Ignored")
 
 
 def test_the_stage_s_output_names_the_changed_line_and_no_line_an_earlier_run_left_in_the_report(

@@ -25,7 +25,7 @@ from typing import NotRequired, TypedDict
 
 from jscpd_files import glob_regex
 from parsing import groups
-from pydantic import TypeAdapter
+from pydantic import ConfigDict, TypeAdapter, with_config
 from repo import report
 
 BASE = "origin/main"
@@ -63,6 +63,9 @@ class FileResult(TypedDict):
     mutants: list[Mutant]
 
 
+# Stryker writes more at every level than is read here, and a report written back holds all of it: the types inside
+# take this configuration too (pydantic's docs, Configuration propagation, read 2026-12-26)
+@with_config(ConfigDict(extra="allow"))
 class Report(TypedDict):
     files: dict[str, FileResult]
 
@@ -145,6 +148,21 @@ def written(file: Path) -> int | None:
     return file.stat().st_mtime_ns if file.is_file() else None
 
 
+def try_again(incremental: Path) -> None:
+    """Take each mutant an earlier run failed on out of the incremental report, so that this run tries it anew.
+
+    Stryker keeps such a result until a test newly covers the mutant, and counts a test only for what its body runs: a
+    constant, read as its file loads, stayed "run by no test" after its test was written (`incremental-differ.js` of
+    10.1.1, read 2026-12-26).
+    """
+    if not incremental.is_file():
+        return
+    kept = REPORT.validate_json(incremental.read_text())
+    for found in kept["files"].values():
+        found["mutants"] = [m for m in found["mutants"] if m["status"] not in FAILED]
+    incremental.write_bytes(REPORT.dump_json(kept))
+
+
 def check(config_path: Path) -> list[str]:
     """What fails a change's lines under one Stryker config: a mutant that survives or no test runs, or no report."""
     config = CONFIG.validate_json(config_path.read_text())
@@ -163,6 +181,7 @@ def check(config_path: Path) -> list[str]:
     run = [config_path.name, "--mutate", ",".join(mutate), "--allowEmpty", "--reporters", "progress,json"]
     if config["testRunner"] != "command":  # the command runner names no tests, so a changed test would go unseen
         incremental = f"reports/mutation/stryker-changed-{config_path.stem}.json"  # beside the reports git ignores
+        try_again(Path(incremental))
         run += ["--incremental", "--incrementalFile", incremental]
     result = Path(config["jsonReporter"]["fileName"])
     # the report's own stamp before and after, never the clock: a file system stamps a file a tick behind the clock,
