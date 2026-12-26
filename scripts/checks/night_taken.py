@@ -33,6 +33,23 @@ COMMIT = "//"  # before a commit's hash in what git lists: no path in a reposito
 
 
 @dataclass(frozen=True)
+class Branch:
+    """A night branch as the origin held it when it was judged: its name and its commit."""
+
+    name: str
+    commit: str
+
+    @property
+    def ref(self) -> str:
+        return f"refs/heads/{self.name}"
+
+    @property
+    def piece(self) -> str:
+        """The piece of work it was made from, as the evening push names it: the name after the day."""
+        return self.name.rsplit("/", 1)[1]
+
+
+@dataclass(frozen=True)
 class Since:
     """The files main changed since some commit: by its ordinary commits, and by a release's own."""
 

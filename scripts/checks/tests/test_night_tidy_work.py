@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import night_push
 import pytest
 from gitrepo import run_git, write_file
 from nights import (
@@ -20,6 +21,8 @@ from nights import (
     stays,
     version_moved,
 )
+
+NEXT_DAY = "2026-12-25"
 
 
 def stashed(machine: Machine) -> str:
@@ -66,12 +69,10 @@ def test_ac2_a_stash_whose_files_main_took_in_another_form_goes_whatever_a_relea
 
 
 def test_ac2_a_stash_of_new_files_only_stays_after_it_is_taken_out(machine: Evening) -> None:
-    new = write_file(machine.root, "new.txt", "new\n")
+    write_file(machine.root, "new.txt", "new\n")
     name = stashed(machine)
     machine.send()
     run_git(machine.root, "stash", "pop", "-q")
-    assert machine.left() == stays(name, "still rests here: the working copy main")
-    new.unlink()
     assert machine.left() == stays(name, not_taken("new.txt"))
 
 
@@ -200,7 +201,27 @@ def test_ac1_a_working_copy_whose_folder_is_away_and_that_has_no_commit_holds_no
     assert machine.tidy()[1:] == [gone("work", sha)]
 
 
-def test_ac1_a_working_copy_with_other_files_not_committed_holds_no_branch(machine: Evening) -> None:
+def test_ac1_a_working_copy_with_other_files_not_committed_lets_its_branch_go(machine: Evening) -> None:
+    sha = machine.send_new("n")
+    released(machine.root, {"n": "2\n"})
+    (machine.place / "n").rename(machine.place / "other.txt")
+    assert machine.tidy()[1:] == [gone("agent-1", sha)]
+
+
+def test_ac1_a_file_being_edited_in_one_copy_holds_no_branch_of_another_piece(machine: Evening) -> None:
     (sha,) = landed(machine, "work")
-    write_file(machine.place, "other.txt", "1\n")
+    for copy in (machine.root, machine.place):
+        write_file(copy, "n", "being edited\n")
     assert machine.tidy()[1:] == [gone("work", sha)]
+
+
+def test_ac1_an_earlier_evening_goes_once_a_later_one_of_the_same_work_is_there(machine: Evening) -> None:
+    earlier = machine.send_new("n")
+    later = f"night/{NEXT_DAY}/agent-1"
+    write_file(machine.place, "n", "2\n")
+    assert night_push.send(machine.root, NEXT_DAY) == 0
+    machine.capsys.readouterr()
+    assert machine.tidy()[1:] == [
+        gone("agent-1", earlier),
+        f"stays   {later}: still rests here: the working copy agent-1",
+    ]

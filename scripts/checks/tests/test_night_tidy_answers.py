@@ -12,6 +12,7 @@ import night_push
 import night_tidy
 import pytest
 from gitrepo import run_git, write_file
+from night_taken import Branch
 from nights import DAY, ONE_STAYS, Machine, gone, landed, machine_in, no_pulls, stays, tidied
 from tasks_board import Runner
 
@@ -94,7 +95,7 @@ def test_a_branch_that_moved_on_github_after_it_was_judged_stays(
     away, _, same = landed(machine, "away", "moved", "same")
     keep = night_tidy.keep
 
-    def meanwhile(root: Path, branch: night_tidy.Branch) -> None:
+    def meanwhile(root: Path, branch: Branch) -> None:
         keep(root, branch)
         run_git(machine.origin, "update-ref", f"refs/heads/night/{DAY}/moved", same)
         run_git(machine.origin, "update-ref", "-d", f"refs/heads/night/{DAY}/away")

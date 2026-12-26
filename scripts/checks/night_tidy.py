@@ -4,13 +4,14 @@
 
 The last step of the release command (`release_merge.py`), so it runs outside the sandbox as a part of it.
 
-A branch `night/<date>/<name>` (`night_push.py` makes them) is removed when all three hold:
+A branch `night/<date>/<name>` (`night_push.py` makes them) is removed when no open pull request is made from it and a
+later branch of the same piece of work is on GitHub (the name after the day is the piece's), or both hold:
 
-- no open pull request is made from it;
-- nothing on this machine still rests on it: no working copy has a file not committed, a new one too, among the files
-  the branch changed, and no history of a working copy, a stash or a local branch holds one of the branch's commits that
-  `origin/main` lacks. A copy whose files cannot be read may rest on any branch, so it keeps them all; one whose folder
-  is away has no files to ask for and holds by its commit alone;
+- nothing on this machine still rests on it: the working copy it was sent from has no file not committed, a new one
+  too, among the files it changed (the same file being edited in another copy is other work), and no history of a
+  working copy, a stash or a local branch holds one of its commits that `origin/main` lacks. A copy whose files cannot
+  be read may rest on any branch, so it keeps them all; one whose folder is away has no files to ask for and holds by
+  its commit alone;
 - `origin/main` has taken every file the branch changed (`night_taken.py` says what that means).
 
 What it may touch: `gh` only lists the open pull requests; on GitHub it only deletes branches of exactly that name,
@@ -29,9 +30,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from commit_gate import git
-from night_push import HELD, called, changed_files, listed
+from night_push import HELD, called, changed_files, listed, name_of
 from night_scan import NIGHT, PUBLIC, failure, masked
-from night_taken import Taken, changes, paths
+from night_taken import Branch, Taken, changes, paths
 from parsing import Unparsed, parse_json
 from tasks_board import Runner
 
@@ -39,18 +40,6 @@ KEEP = "refs/keep"
 MOVED = "it moved on GitHub meanwhile"
 MOST = 1000  # open pull requests asked for: gh lists 30 when it is not told how many
 PULLS = ["pr", "list", "--state", "open", "--limit", str(MOST), "--json", "number,headRefName"]
-
-
-@dataclass(frozen=True)
-class Branch:
-    """A night branch as the origin held it when it was judged: its name and its commit."""
-
-    name: str
-    commit: str
-
-    @property
-    def ref(self) -> str:
-        return f"refs/heads/{self.name}"
 
 
 @dataclass(frozen=True)
@@ -65,15 +54,17 @@ class Fate:
 
 @dataclass(frozen=True)
 class Here:
-    """What lies here: each working copy's files not committed, who holds each commit main lacks, what is unreadable."""
+    """What lies here: the files not committed of each working copy, by the name its branches carry, who holds each
+    commit main lacks, what is unreadable."""
 
-    files: list[tuple[str, set[str]]] = field(default_factory=list)
+    files: dict[str, tuple[str, set[str]]] = field(default_factory=dict)
     commits: defaultdict[str, list[str]] = field(default_factory=lambda: defaultdict(list))
     unread: list[str] = field(default_factory=list)
 
-    def resting(self, commits: list[str], changed: set[str]) -> list[str]:
-        """Who rests on a branch of these commits and changed files, each named once."""
-        editing = [copy for copy, files in self.files if files & changed]
+    def resting(self, piece: str, commits: list[str], changed: set[str]) -> list[str]:
+        """Who rests on a branch of this piece of work, these commits and changed files, each named once."""
+        copy, files = self.files.get(piece, ("", set[str]()))
+        editing = [copy] if files & changed else []
         holding = [who for commit in commits for who in self.commits.get(commit, [])]
         return sorted({*self.unread, *editing, *holding})
 
@@ -93,7 +84,7 @@ def on_this_machine(root: Path, main: str) -> Here:
             continue
         tips.append((head, copy))
         if files:
-            here.files.append((copy, paths(root, "diff-tree", "-r", head, files)))
+            here.files[name_of(root, place, head)] = (copy, paths(root, "diff-tree", "-r", head, files))
     tips += [(stash, f"the stash {stash[:7]}") for stash in git(root, "stash", "list", "--format=%H").split()]
     rows = git(root, "for-each-ref", "--format=%(objectname) %(refname:lstrip=2)", "refs/heads").splitlines()
     tips += [(tip, f"the local branch {name}") for tip, name in (row.split(" ", 1) for row in rows)]
@@ -104,7 +95,8 @@ def on_this_machine(root: Path, main: str) -> Here:
 
 
 def night_branches(root: Path) -> list[Branch]:
-    """The origin's branches whose whole name is one the evening push gives, as the last fetch brought them."""
+    """The origin's branches whose whole name is one the evening push gives, as the last fetch brought them, in the
+    order of their names, so of their days."""
     rows = git(root, "for-each-ref", "--format=%(objectname) %(refname:lstrip=3)", f"{HELD}/night")
     found = [Branch(name, commit) for commit, name in (row.split(" ", 1) for row in rows.splitlines())]
     return [branch for branch in found if NIGHT.fullmatch(branch.ref)]
@@ -134,19 +126,23 @@ def open_pulls(gh: Runner) -> dict[str, int] | Unparsed:
 
 @dataclass(frozen=True)
 class Judge:
-    """What the branches are judged by: the open pull requests, what lies on this machine and what main has taken."""
+    """What the branches are judged by: the open pull requests, what lies on this machine, what main has taken and the
+    last branch of each piece of work."""
 
     pulls: dict[str, int]
     here: Here
     taken: Taken
+    last: dict[str, Branch]
 
     def reason(self, branch: Branch) -> str:
         """Why the branch stays; "" when it may go."""
         if branch.name in self.pulls:
             return f"the pull request #{self.pulls[branch.name]} made from it is open"
+        if self.last[branch.piece] != branch:
+            return ""
         root, main = self.taken.root, self.taken.main
         work = changes(root, branch.commit, main)
-        resting = self.here.resting(list(work.commits), work.files)
+        resting = self.here.resting(branch.piece, list(work.commits), work.files)
         if resting:
             return f"still rests here: {', '.join(resting)}"
         return self.taken.missing(work) if work.base else "it has no history in common with main"
@@ -235,7 +231,8 @@ def tidy(root: Path, gh: Runner) -> int:
             print(f"night branches: {why}", file=sys.stderr)
             return 1
         main = git(root, "rev-parse", PUBLIC)
-        judge = Judge(pulls, on_this_machine(root, main), Taken(root, main))
+        last = {branch.piece: branch for branch in branches}
+        judge = Judge(pulls, on_this_machine(root, main), Taken(root, main), last)
         fates = [Fate(branch, judge.reason(branch)) for branch in branches]
         needless = [fate.branch for fate in fates if not fate.reason]
         for branch in needless:

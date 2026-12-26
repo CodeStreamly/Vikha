@@ -106,9 +106,14 @@ def changed_files(root: Path, place: Path, head: str) -> str | Unparsed:
         return Unparsed(failure(error))
 
 
+def name_of(root: Path, place: Path, head: str) -> str:
+    """The name a working copy's branches carry."""
+    return "main-copy" if place == root else safe(place.name, head)
+
+
 def work_in(root: Path, place: Path, head: str) -> Work | Outcome | None:
     """What a working copy has that GitHub does not: None when nothing, an outcome when that is known already."""
-    name = "main-copy" if place == root else safe(place.name, head)
+    name = name_of(root, place, head)
     files = changed_files(root, place, head)
     if isinstance(files, Unparsed):
         return Outcome("kept", name, f"its files could not be read: {files.reason}")
