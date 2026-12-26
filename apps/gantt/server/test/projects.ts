@@ -62,19 +62,29 @@ type Refusing = Partial<ProjectChanging> & {
   readonly others?: readonly KnownProject[];
 };
 
-/** The refusal of this change: its field (null: of the whole form) and its words; «kept» when it is taken. */
-export function refusal(
-  asked: NamingAsked,
-  { held = makeKnown(), others = [makeLumen()], ...over }: Refusing = {},
-): readonly [string | null, string] {
+/** What a refused save says: its field (null: of the whole form) and its words; «kept» when it is taken. */
+export function saveRefusal(save: () => unknown): readonly [string | null, string] {
   try {
-    changedProject([held, others], asked, makeChanging(over));
+    save();
   } catch (error: unknown) {
     if (error instanceof FieldRefusedError) return [error.field, error.message];
     if (error instanceof RefusedError) return [null, error.message];
     throw error;
   }
   return [null, 'kept'];
+}
+
+/** The refusal of this change, as {@link saveRefusal} says it. */
+export function refusal(
+  asked: NamingAsked,
+  { held = makeKnown(), others = [makeLumen()], ...over }: Refusing = {},
+): readonly [string | null, string] {
+  return saveRefusal(() => changedProject([held, others], asked, makeChanging(over)));
+}
+
+/** This many projects, «site0» and on, each called as the website is. */
+export function makeSites(count: number): KnownProject[] {
+  return Array.from({ length: count }, (_, n) => makeKnown({ id: `site${String(n)}` }));
 }
 
 /** The line that says the website was called «Acme Draft» till this change; any of it may be given. */
@@ -106,6 +116,8 @@ export function tasksBesideLumen(): SourcedTask[] {
 export class MemoryProjects implements ProjectsStore {
   known: readonly KnownProject[];
   writes = 0;
+  /** Whom each project made was opened to, by email; null for nobody. */
+  readonly openedTo: (string | null)[] = [];
 
   /** The store holding these. */
   constructor(known: readonly KnownProject[] = []) {
@@ -135,6 +147,15 @@ export class MemoryProjects implements ProjectsStore {
     const kept = { ...project, log: [...log, step] };
     await this.keep((known) => [...known.filter((one) => one.id !== id), kept]);
     return kept;
+  }
+
+  /** Keep the project made, with its line, and say whom it is opened to. */
+  async add(make: (known: readonly KnownProject[]) => ChangedProject, maker: string | null): Promise<KnownProject> {
+    const { project, step } = make(this.known);
+    const made = { ...project, log: [step] };
+    await this.keep((known) => [...known, made]);
+    this.openedTo.push(maker);
+    return made;
   }
 }
 

@@ -8,9 +8,11 @@
  * The example's own records are told from a person's by what put them in, never by who: the owner sits in the seat the
  * example's changes are made from. A payment is the example's when the invented studio names its id; a procurement and a
  * decision about a problem, when it was recorded for one of the example's reasons; time off, when it was asked for with
- * one of them; a person's card, when it was first filled in with one; a member, when the studio names their email; a status or a type,
- * by a mark its row has from the day the example added it until a person changes it. Such a type goes first, then such a
- * status, unless a type that is left names it or work could not start or finish without it. Its tasks and projects are kept nowhere: they go with the workspace's origin. A record of the example goes with whatever people
+ * one of them; a person's card, when it was first filled in with one, and a project kept in Vikha alone, when it was made
+ * with one; a member, when the studio names their email; a status or a type, by a mark its row has from the day the
+ * example added it until a person changes it. Such a type goes first, then such a status, unless a type that is left
+ * names it or work could not start or finish without it. Its tasks and their projects are kept nowhere: they go with the
+ * workspace's origin. A record of the example goes with whatever people
  * changed in it: it hangs on projects and people that are no more, and a payment kept could never be deleted. The page
  * says so before it asks. A record a person added stays as it is.
  */

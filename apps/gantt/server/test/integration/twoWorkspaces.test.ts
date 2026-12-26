@@ -75,6 +75,7 @@ const ROUTES = [
   'POST /api/problems',
   'POST /api/problems/checks',
   'POST /api/problems/marks',
+  'POST /api/projects',
   'POST /api/projects/:id{[a-z0-9]+}',
   'POST /api/refresh',
   'POST /api/sign-out',
@@ -192,7 +193,7 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'POST /api/who': 200, 'PUT /api/settings': 200, 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}': 200 },
     ...{ 'POST /api/costs': 200, 'POST /api/refresh': 409, 'POST /api/errors': 202, 'POST /api/updates/check': 502 },
     ...{ 'PUT /api/updates/channel': 422, 'PUT /api/updates/night': 422 },
-    ...{ 'POST /api/projects/:id{[a-z0-9]+}': 200 },
+    ...{ 'POST /api/projects': 200, 'POST /api/projects/:id{[a-z0-9]+}': 200 },
     ...{ 'GET /api/people/:person/picture': 404, 'PUT /api/profile': 200, 'POST /api/time-off': 200 },
     ...{ 'POST /api/people/:person/card': 200, 'PUT /api/notes': 200 },
     ...{ 'POST /api/problems': 404, 'POST /api/problems/checks': 200, 'POST /api/problems/marks': 200 },
@@ -252,7 +253,7 @@ test(
       costs: ['CO-001', 'CO-002'],
       settings: { motto: 'Acme motto' },
       members: ['lee@acme.example', 'omar@acme.example'],
-      projects: ['Acme Shop'],
+      projects: ['Acme Shop', 'Harbor'],
     });
     assert.deepEqual(run.left, ['Acme Annex', 'Quillbrook Studio']);
   },

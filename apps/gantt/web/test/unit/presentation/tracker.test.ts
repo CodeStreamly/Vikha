@@ -49,11 +49,11 @@ async function refreshed(
   return refreshing(answer)().catch((error: unknown) => String(error));
 }
 
-void test('an empty plan opened with no tracker says so; one still loading, or pulled from a tracker, does not', () => {
+void test('AC1: an empty plan opened with no tracker says so and is ready for a project of Vikha; one still loading, or pulled from a tracker, is neither', () => {
   const { props } = makeWatch();
   assert.deepEqual(
     [NONE, FOUND, 'loading' as const].map((opened) => props(opened)),
-    [{ trackerConnected: false }, { trackerConnected: true }, { trackerConnected: true }],
+    [{ trackerConnected: false, tasksIn: 'vikha' }, { trackerConnected: true }, { trackerConnected: true }],
   );
 });
 

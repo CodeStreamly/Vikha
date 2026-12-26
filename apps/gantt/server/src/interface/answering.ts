@@ -50,6 +50,8 @@ export interface Bound {
     services?: Services;
     access?: Access;
     role?: AccessRole;
+    /** Whether the person makes projects in Vikha itself there. */
+    addsProjects?: boolean;
     place?: Place | null;
     at?: Addressed;
     cookies?: string;
@@ -65,7 +67,7 @@ export interface Bound {
 export type Ctx = Context<Bound, string>;
 
 /** What a guard keeps about a request for the routes after it. */
-type Kept = 'now' | 'signedIn' | 'access' | 'role' | 'services';
+type Kept = 'now' | 'signedIn' | 'access' | 'role' | 'addsProjects' | 'services';
 
 /**
  * What the guard kept about the request under this name.

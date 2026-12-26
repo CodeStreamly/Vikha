@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES, type Access, type GanttPlan, type WorkspaceExport } from '@vikha/domain';
 import { test } from 'vitest';
 import { exported, UnknownProjectError } from '../../src/domain/exporting.ts';
+import { exportRead } from '../../src/interface/exportFile.ts';
 import { makeMovedFrom, makeTwoProjectPlan, makeUnplaced, makeWorkspaceView } from '../exporting.ts';
 import { withCard } from '../../src/domain/keepingCards.ts';
 import { makeAgreement, makeCardSent, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
@@ -77,6 +78,15 @@ test('AC1: a project carries its code and former names, or says it has none, and
     plan.people.map(({ email }) => email),
     ['dana@acme.example', null, null],
   );
+});
+
+test('a project made in Vikha itself says in the file whose it is and its days, and reads back so', () => {
+  const two = makeTwoProjectPlan();
+  const own = { own: true, start: '2026-12-07', deadline: null } as const;
+  const plan = { ...two, projects: two.projects.map((one) => (one.id === 'app' ? { ...one, ...own } : one)) };
+  const file = fileOf(makeRights(), null, plan);
+  assert.deepEqual(file.plan.projects[1], { ...two.projects[1], ...own, code: null, formerNames: [] });
+  assert.deepEqual(exportRead(JSON.stringify(file)).plan.projects, file.plan.projects);
 });
 
 test('#12 AC2: a file names what a colleague agreed to only for one who sees money, a project’s file too', () => {

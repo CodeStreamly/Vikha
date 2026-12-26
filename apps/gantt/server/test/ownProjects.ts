@@ -1,0 +1,59 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Test data of a project made in Vikha itself: «Harbor» as kept, as asked for and as the tracker calls one of its own.
+ *
+ * @remarks
+ * The defaults are pinned by `test/smoke/projectFactories.test.ts`.
+ */
+import { ROLE_TEMPLATES } from '@vikha/domain';
+import type { ProjectChange } from '@vikha/domain';
+import type { Asker } from '../src/application/author.ts';
+import type { ProjectAsked } from '../src/domain/makingProjects.ts';
+import type { KnownProject, ProjectStep } from '../src/domain/projects.ts';
+import { without } from '../src/domain/recording.ts';
+import type { ProjectShown } from '../src/domain/projectShown.ts';
+import type { SourcedTask } from '../src/domain/tasks.ts';
+import { makeKnown, makeProjectChange, originTasks, type Renaming } from './projects.ts';
+
+/** «Harbor», made in Vikha, from 7 Dec 2026 to 26 Feb 2027. */
+export function makeHarbor(over: Partial<KnownProject> = {}): KnownProject {
+  const own = { start: '2026-12-07', deadline: '2027-02-26' };
+  return makeKnown({ id: 'harbor', name: 'Harbor', sources: [], own, ...over });
+}
+
+/** «Harbor» as the page asks for it: no code, no former name. */
+export function makeAsked(over: Partial<ProjectAsked> = {}): ProjectAsked {
+  const days = { start: '2026-12-07', deadline: '2027-02-26' };
+  return { name: 'Harbor', code: null, formerNames: [], ...days, ...over };
+}
+
+/** The change that makes a project, by pm-1, with no reason; any of it may be given. */
+export function makeAdding(over: Partial<ProjectChange> = {}): ProjectChange {
+  return makeProjectChange('project.add', { comment: '', ...over });
+}
+
+/** The line that made «Harbor», with this reason (none unless given). */
+export function makeMade(comment = ''): ProjectStep {
+  const summary = 'New project «Harbor»: start 2026-12-07; deadline 2027-02-26';
+  return { ...makeAdding({ comment, summary }), at: '2026-12-03T14:05' };
+}
+
+/** Dana, who sees every project unless given these. */
+export function makeMaker(projects: Asker['access']['projects'] = 'all'): Asker {
+  return { access: { ...ROLE_TEMPLATES.manager, projects }, email: 'Dana@acme.example' };
+}
+
+/** «Harbor» made in this copy, any of it asked otherwise. */
+export function harborMade({ naming }: Renaming, over: Partial<ProjectAsked> = {}): Promise<ProjectShown> {
+  return naming.add(makeMaker(), makeAsked(over), makeAdding());
+}
+
+/** The website's tasks, and one of a project of the tracker's own called this, under its id there when given one. */
+export function tasksBeside(name: string, id?: string): SourcedTask[] {
+  return originTasks('Acme — Website').map((task) => {
+    if (task.item.key !== 'AC-6') return task;
+    const bare = without(task, ['origin']);
+    return { ...bare, project: name, ...(id === undefined ? {} : { origin: { id, readAs: name } }) };
+  });
+}

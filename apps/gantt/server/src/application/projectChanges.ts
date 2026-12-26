@@ -1,13 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Changing what a project is called in Vikha: its name, its code and the names it had, each change kept with who, when
- * and why, and put back from its history.
+ * Making a project in Vikha itself, and changing one: its name, its code and the names it had, and an own one's days,
+ * each change kept with who, when and why, and put back from its history.
  */
 import type { ProjectChange } from '@vikha/domain';
 import { changedProject, pickedOut, type NamingAsked } from '../domain/changingProjects.ts';
-import { knownWith, projectShown, type ProjectShown } from '../domain/projects.ts';
+import { madeProject, type ProjectAsked, type ProjectMade } from '../domain/makingProjects.ts';
+import { knownWith } from '../domain/projects.ts';
+import { projectShown, type ProjectShown } from '../domain/projectShown.ts';
 import { isProjectReached } from '../domain/seen.ts';
+import type { Asker } from './author.ts';
 import { NotFoundError, type Books, type OpenedAmong } from './money.ts';
 import type { ProjectsStore } from './ports.ts';
 
@@ -45,6 +48,24 @@ export class ProjectsService {
       store.change(opened, (known) =>
         changedProject(pickedOut(knownWith(known, plan.projects), opened.id), asked, { ...at, keptUnder }),
       ),
+    );
+    return projectShown(saved);
+  }
+
+  /**
+   * Make a project in Vikha itself, with no project of a tracker behind it; one who sees only chosen projects sees it
+   * among them from now on, and nobody else's access changes.
+   *
+   * @throws RefusedError (its message goes to the form).
+   */
+  async add({ access, email }: Asker, asked: ProjectAsked, change: ProjectMade): Promise<ProjectShown> {
+    const { store, plans, clock } = this.#books;
+    const { plan } = await plans.last();
+    const people = new Set(plan.people.map(({ id }) => id));
+    const at = { change, people, projects: access.projects, at: clock.minute() };
+    const maker = access.projects === 'all' ? null : (email?.toLowerCase() ?? null);
+    const saved = await plans.rebuiltAfter((keptUnder) =>
+      store.add((known) => madeProject(knownWith(known, plan.projects), asked, { ...at, keptUnder }), maker),
     );
     return projectShown(saved);
   }

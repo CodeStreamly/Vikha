@@ -19,6 +19,7 @@
 import {
   accessOf,
   canDo,
+  mayAddProjects,
   mayNameProjects,
   ROLE_TEMPLATES,
   type Access,
@@ -82,6 +83,9 @@ const NEEDS: readonly Need[] = [
 /** The answer to a person who is not in the workspace. */
 const NOT_IN = 'You are not in this workspace';
 
+/** What a route that reads who asks before anybody judged them is told it is not behind. */
+const GUARD = 'the rights guard';
+
 /** What the request needs, by its method and its path as the router matches it. */
 function needOf(c: Ctx): Need | undefined {
   return NEEDS.find((need) => (need.method === '*' || need.method === c.req.method) && need.path.test(c.req.path));
@@ -123,6 +127,7 @@ function rightsGuard(first: Services): MiddlewareHandler<Bound> {
     if (member !== null) {
       c.set('access', accessOf(member));
       c.set('role', member.role);
+      c.set('addsProjects', mayAddProjects(member));
     }
     return next();
   };
@@ -140,7 +145,7 @@ function isOfNobody(c: Ctx, services: Services): boolean {
  * @throws Error when sign-in is set up and the guard did not run before the route: a closed route needs it.
  */
 export function accessIn(c: Ctx, services: Services): Access {
-  return isOfNobody(c, services) ? ROLE_TEMPLATES.owner : keptBy(c, 'access', 'the rights guard');
+  return isOfNobody(c, services) ? ROLE_TEMPLATES.owner : keptBy(c, 'access', GUARD);
 }
 
 /**
@@ -149,10 +154,10 @@ export function accessIn(c: Ctx, services: Services): Access {
  * @throws Error as {@link accessIn}.
  */
 export function roleOfAsker(c: Ctx, services: Services): AccessRole {
-  return isOfNobody(c, services) ? 'owner' : keptBy(c, 'role', 'the rights guard');
+  return isOfNobody(c, services) ? 'owner' : keptBy(c, 'role', GUARD);
 }
 
-/** A change of what a project is called, by one who may not make it: refused, saying why. */
+/** A project made, or a change of what one is called, by one who may not: refused, saying why. */
 export class NamingRefusedError extends Error {}
 
 /**
@@ -168,6 +173,20 @@ export function namingAccessIn(
   const access = accessIn(c, services);
   if (!mayNameProjects(access)) throw new NamingRefusedError(reason);
   return access;
+}
+
+/**
+ * Whom the request comes from, who makes projects in Vikha itself.
+ *
+ * @security making a project - the owner's and a manager's alone, whatever else a person may edit
+ *
+ * @throws NamingRefusedError when they do not.
+ */
+export function makerIn(c: Ctx, services: Services): Asker {
+  if (!isOfNobody(c, services) && !keptBy(c, 'addsProjects', GUARD)) {
+    throw new NamingRefusedError('Only the owner and the managers of this workspace make projects');
+  }
+  return askerIn(c, services);
 }
 
 /** Whom the request asks for: their access, and the email they are known by (null: the copy's owner). */

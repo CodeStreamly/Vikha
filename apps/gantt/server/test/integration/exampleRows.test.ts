@@ -3,8 +3,8 @@
 /**
  * The example's rows deleted on a real PostgreSQL, in the transaction that keeps the workspace without it: its
  * payments with all they hold, its procurements with their history (deleted ones too), its members and its planning
- * rates, what it decided about its problems, the time off its people asked for, their cards, what its members chose to be known by; a
- * person's own rows, and another workspace's, stay.
+ * rates, what it decided about its problems, the time off its people asked for, their cards, what its members chose to
+ * be known by, its own project; a person's own rows, and another workspace's, stay.
  */
 import assert from 'node:assert/strict';
 import { workspaceMember, type CostAction } from '@vikha/domain';
@@ -18,6 +18,7 @@ import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbCards } from '../../src/infrastructure/database/personCards.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbProfiles } from '../../src/infrastructure/database/profiles.ts';
+import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
@@ -26,6 +27,7 @@ import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { makeCardFields, makeCardStep } from '../cards.ts';
 import { makeDecisionChange } from '../decisions.ts';
 import { makeEmail, makeLogEntry, makeReceipt, makeStoredFee, makeStoredTool } from '../factories.ts';
+import { makeHarbor, makeMade } from '../ownProjects.ts';
 import { importedDoc, storedPayment } from '../support.ts';
 import { makeDeciding, makeKeptTimeOff, makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { makeKey, makeWorkspaceDraft } from '../workspaces.ts';
@@ -91,6 +93,7 @@ async function plantExample(db: Kysely<Database>, id: string): Promise<void> {
   await decide(db, id, 'Set up');
   await askLeave(db, id, 'Set up');
   await fillCard(db, id, { person: 'acct-nadia', comment: 'Set up' });
+  await new DbProjects(db, scopeFor(id)).add(() => ({ project: makeHarbor(), step: makeMade('Set up') }), null);
 }
 
 /** A person's own rows beside them: a payment, a fee paid for it and for one of the example's, a member. */
@@ -106,6 +109,8 @@ async function plantOwn(db: Kysely<Database>, id: string): Promise<void> {
   await decide(db, id, 'Ours');
   await askLeave(db, id, 'Ours');
   await fillCard(db, id, { person: 'dev-1', comment: 'Ours' });
+  const pier = makeHarbor({ id: 'pier', name: 'Pier' });
+  await new DbProjects(db, scopeFor(id)).add(() => ({ project: pier, step: makeMade('Ours') }), null);
 }
 
 /** What the workspace holds: its payments, its procurements' ids ever given, its fees' payments, members and rates. */
@@ -179,6 +184,14 @@ test('AC5: what the example’s member chose to be known by goes with them, and 
   );
 });
 
+test('the project the example made in Vikha goes with its history, and one a person made stays', async () => {
+  const left = await leftInAcme((db, acme) => new DbProjects(db, scopeFor(acme)).all());
+  assert.deepEqual(
+    left.map(({ id, log = [] }) => [id, log.map(({ comment }) => comment)]),
+    [['pier', ['Ours']]],
+  );
+});
+
 test('AC5: with no payment left the planning rates go too, and another workspace keeps every row', async () => {
   await withMigrated(async (db) => {
     const [acme, lumen] = await twoWorkspaces(db);
@@ -213,6 +226,6 @@ test('AC5: an example of one payment and one of three leave in the same number o
     await plantExample(db, acme);
     const one = await queriesOf(db, (counting) => clear(counting, acme, ['PL-1']));
     const rest = await queriesOf(db, (counting) => clear(counting, acme, PAYMENTS));
-    assert.deepEqual([one, rest], [18, 18]);
+    assert.deepEqual([one, rest], [19, 19]);
   });
 });

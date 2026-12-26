@@ -65,7 +65,7 @@ void test('any other answer is refused with its status', async () => {
     [500, { error: 'boom', ways: [] }],
     [200, { ways: ['google'] }],
     [200, { person: { name: 'Dana', email: 7, member: null }, ways: [] }],
-    [200, { person: { name: 'Dana', email: 'x', member: 3, role: 'owner' }, ways: [] }],
+    [200, { person: { ...makeSignedInPerson(), member: 3 }, ways: [] }],
     [401, { error: 'Sign in first', ways: [7] }],
     [401, { error: 'Enter first', ways: ['name'], empty: false, names: 'Dana' }],
     [401, { error: 'Enter first', ways: ['name'], empty: false, names: ['Dana', 7] }],

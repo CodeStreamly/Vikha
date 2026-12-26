@@ -147,6 +147,11 @@ void test('#457: whoever entered is handed their own row, on the team or off it,
   );
 });
 
+void test('#136 AC6: a project of their own is offered only to one the server says makes them', () => {
+  const [may, mayNot] = [makeSignedInHere({ newProjects: true }), makeSignedInHere()];
+  assert.deepEqual([whoProps(may).newProjects, whoProps(mayNot).newProjects], [true, false]);
+});
+
 void test('#453: a sign-in they came back from refused is one failed message over the plan; none, no message', () => {
   const [refused, fine] = [whoProps(makeSignedInHere({ refusal: 'Cancelled' })), whoProps(makeSignedInHere())];
   assert.deepEqual([refused.notice, 'notice' in fine], [{ id: 'signIn', text: 'Cancelled', kind: 'failed' }, false]);

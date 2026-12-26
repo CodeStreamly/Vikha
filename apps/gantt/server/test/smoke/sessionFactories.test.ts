@@ -24,7 +24,7 @@ test("the owner's session is Dana's, both ways offered, the copy not empty, no n
       [
         200,
         {
-          person: { ...DANA, member: 'dev-1', role: 'owner', rights: OWNERS },
+          person: { ...DANA, member: 'dev-1', role: 'owner', rights: OWNERS, newProjects: true },
           ways: ['google', 'name'],
           empty: false,
           names: [],
@@ -44,10 +44,10 @@ test('Omar’s account is his own, vouched for by Google; an override changes on
   assert.notEqual(makeOmar(), makeOmar());
 });
 
-test('the person named is Dana (dev-1), the owner, no photo; an override changes its field; fresh each call', () => {
+test('the person named is Dana (dev-1), the owner, who makes projects, no photo; an override changes its field; fresh each call', () => {
   assert.deepEqual(
     [makePersonNamed(), makePersonNamed({ role: 'member' })['role'], makePersonNamed() === makePersonNamed()],
-    [{ ...makeViewerNamed(), rights: OWNERS }, 'member', false],
+    [{ ...makeViewerNamed(), rights: OWNERS, newProjects: true }, 'member', false],
   );
 });
 

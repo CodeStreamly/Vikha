@@ -83,25 +83,29 @@ const [STATUS_REMOVAL, TYPE_REMOVAL] = [
 /** For whom an agent makes a change, and why. */
 const WHY = z.object(AUTHOR);
 
+/** A change as an agent asks for it: for whom, why and what. */
+type Asked = z.infer<typeof WHY> & { readonly said: WorkSaid };
+
 /**
- * Make the change in the name of the person the agent acts for: known by their email, as a change of theirs on the page
- * is; for the workspace's key by the person of the plan the agent names.
+ * The person a change is made in the name of: the one the agent acts for, known by their email, as a change of theirs on
+ * the page is; for the workspace's key the person of the plan the agent names.
  *
  * @throws RefusedError when the agent holds the key and names nobody of the plan.
  */
-async function changed(
-  services: Services,
-  caller: Caller,
-  { by: named, comment, said }: z.infer<typeof WHY> & { readonly said: WorkSaid },
-): Promise<unknown> {
-  const { person, access } = caller;
-  const by = person?.email ?? (await authorOf(services.workspace, null, named));
-  if (person === null) {
-    const people = new Set((await services.plan.last()).plan.people.map(({ id }) => id));
-    const problem = reasonProblem({ action: said.action, by, comment, summary: '' }, people);
-    if (problem !== null) throw new RefusedError(problem);
-  }
-  return changeSaidWork(services, said, { by, comment, lead: byAgent(caller), projects: access.projects });
+async function signerOf(services: Services, { person }: Caller, { by: named, comment, said }: Asked): Promise<string> {
+  if (person !== null) return person.email;
+  const by = await authorOf(services.workspace, null, named);
+  const people = new Set((await services.plan.last()).plan.people.map(({ id }) => id));
+  const problem = reasonProblem({ action: said.action, by, comment }, people);
+  if (problem !== null) throw new RefusedError(problem);
+  return by;
+}
+
+/** Make the change in the name of its person; the lists after it. */
+async function changed(services: Services, caller: Caller, asked: Asked): Promise<unknown> {
+  const by = await signerOf(services, caller, asked);
+  const why = { by, comment: asked.comment, lead: byAgent(caller), projects: caller.access.projects };
+  return changeSaidWork(services, asked.said, why);
 }
 
 /** What a tool is called, by an agent and by a person, and what it says it does. */

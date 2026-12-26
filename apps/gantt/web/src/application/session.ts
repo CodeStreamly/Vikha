@@ -17,7 +17,8 @@ export type WorkspaceRole = 'owner' | 'member';
 /**
  * The person signed in: their name, email (null when they entered by name), their id in the team (null when the team
  * has nobody with that email), their role in the workspace, their account's photo (null when it has none, or they
- * entered by name) and what they may do in the workspace (null when they are in none), as the server says it.
+ * entered by name), what they may do in the workspace (null when they are in none) and, only for one who may, that they
+ * make projects in it, as the server says it.
  */
 export interface SignedInPerson {
   readonly name: string;
@@ -26,6 +27,7 @@ export interface SignedInPerson {
   readonly role: WorkspaceRole;
   readonly picture: string | null;
   readonly rights: MemberRights | null;
+  readonly newProjects?: true;
 }
 
 /**

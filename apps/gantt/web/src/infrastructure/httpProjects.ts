@@ -1,31 +1,36 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The local server's endpoint of a project's names (`apps/gantt/server/src/interface/money.ts`) as the page's ProjectsStore. */
+/** The local server's endpoints of the projects (`apps/gantt/server/src/interface/money.ts`) as the page's ProjectsStore. */
 import type { GanttProject } from '@vikha/domain';
-import type { ProjectsStore } from '../application/projects.ts';
+import type { ProjectsStore, WindowProject } from '../application/projects.ts';
 import { answered, holds, jsonRequest, type Fetch } from './serverAnswer.ts';
 
-/** What the endpoint answers: the project as kept, or why it was refused. */
+/** What the endpoints answer: the project as kept, or why it was refused. */
 interface Kept {
-  project: Partial<GanttProject>;
+  project: Partial<GanttProject> & Pick<GanttProject, 'id'>;
   error?: string;
 }
 
+/** What the window says of the project: what it is called and, for one made in Vikha, its days. */
+function saidOf({ name, code, formerNames, own, start, deadline }: WindowProject): object {
+  return { name, code: code ?? null, formerNames, ...(own === true ? { start, deadline } : {}) };
+}
+
 /**
- * The projects' names over HTTP: posted whole with the change, over the length of the history they were opened with.
+ * The projects over HTTP: posted whole with the change, a kept one over the length of the history it was opened with.
  *
  * @remarks
  * What was before the change is the server's to say, so the window's own `before` is not sent; a step put back is sent
  * as its place in the history alone.
  */
 export function httpProjects(fetchFn: Fetch<'POST'>): ProjectsStore {
+  const kept = async (path: string, body: object): Promise<Kept['project']> =>
+    (await answered(await fetchFn(path, jsonRequest('POST', body)), holds<Kept>('project'))).project;
   return {
-    rename: async (id, { name, code, formerNames, log = [] }, { before: _before, step, ...change }) => {
-      const asked =
-        change.action === 'project.restore' ? { step } : { project: { name, code: code ?? null, formerNames } };
-      const sent = jsonRequest('POST', { ...asked, seen: log.length, change });
-      return (await answered(await fetchFn(`/api/projects/${encodeURIComponent(id)}`, sent), holds<Kept>('project')))
-        .project;
+    add: (project, change) => kept('/api/projects', { project: saidOf(project), change }),
+    rename: (id, project, { before: _before, step, ...change }) => {
+      const asked = change.action === 'project.restore' ? { step } : { project: saidOf(project) };
+      return kept(`/api/projects/${encodeURIComponent(id)}`, { ...asked, seen: project.log?.length ?? 0, change });
     },
   };
 }

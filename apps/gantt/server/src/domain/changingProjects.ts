@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Changing what a project is called in Vikha: its name, its code and the names it had.
+ * Changing a project in Vikha: its name, its code and the names it had, and the days of one made in Vikha itself.
  *
  * @remarks
  * What was before is read from the project as kept and what changed is told by the server, never taken from the page.
@@ -15,30 +15,28 @@
  * names give or its name now reads as, nor one payments or procurements are kept under (`projectClaims.ts`); the name
  * a project leaves is held to the same
  */
-import type { FormerName, IsoDate, ProjectChange, ProjectNaming } from '@vikha/domain';
+import type { FormerName, IsoDate, ProjectBefore, ProjectChange, ProjectDays, ProjectNaming } from '@vikha/domain';
+import { codeSaid, formerBeside, refuseNaming } from './namingChecks.ts';
+import { daysAsked } from './ownDays.ts';
 import { claimRefusal, type Claim, type ClaimedBeside } from './projectClaims.ts';
 import { StepGoneError } from './namingRefusals.ts';
 import { canKeepName, isAmong, isCalled, isSameName } from './projectNames.ts';
 import type { KnownProject, ProjectStep } from './projects.ts';
-import { FieldRefusedError, logged, reasonProblem, RefusedError } from './recording.ts';
-import { filled } from './values.ts';
-
-/** The longest name a project takes. */
-const MAX_NAME = 200;
-
-/** The most former names a project takes. */
-const MAX_FORMER = 100;
+import { logged, reasonProblem, RefusedError } from './recording.ts';
+import { changesOf } from './projectWords.ts';
 
 /** Why the history says a name was remembered: the payment's own reason stays with those who see its money. */
 const REMEMBERED = 'Remembered as a payment under this name was assigned to the project';
 
-/** A project's code as kept: letters and digits, with a dash or an underscore inside or at its end. */
-const CODE = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,9}$/u;
+/** What the page changes of a project: of what it is called, the former names whole, and of an own one's days. */
+interface PartsAsked extends Readonly<Partial<ProjectDays>> {
+  readonly name?: string;
+  readonly code?: string | null;
+  readonly formerNames?: readonly string[];
+}
 
-/** What the page asks for: what it changes of the naming, the former names whole; or the line to go back before. */
-export type NamingAsked =
-  | { readonly name?: string; readonly code?: string | null; readonly formerNames?: readonly string[] }
-  | { readonly step: number };
+/** What the page asks for: what it changes; or the line to go back before. */
+export type NamingAsked = PartsAsked | { readonly step: number };
 
 /**
  * A change of a project and what it is checked against: the plan's people, the projects its person sees, the ids
@@ -61,9 +59,9 @@ export interface ChangedProject {
   readonly step: ProjectStep;
 }
 
-/** What the project is called now. */
-function namingOf({ name, code, formerNames }: KnownProject): ProjectNaming {
-  return { name, code: code ?? null, formerNames: [...formerNames] };
+/** What the project is called now, with an own one's days. */
+function stateOf({ name, code, formerNames, own }: KnownProject): ProjectBefore {
+  return { name, code: code ?? null, formerNames: [...formerNames], ...own };
 }
 
 /** The name a renamed project leaves, with today; none when it may not keep it beside the others, or by its person. */
@@ -76,9 +74,7 @@ function leftBy(beside: ClaimedBeside, today: IsoDate): FormerName[] {
 
 /** The names the project had once it is called `name`: these, but for its name now, and the one it leaves if renamed. */
 function formerOf(held: string, { name, formerNames }: ProjectNaming, left: readonly FormerName[]): FormerName[] {
-  return [...formerNames.filter((former) => !isSameName(former.name, held)), ...left]
-    .filter((former) => !isSameName(former.name, name))
-    .filter((former, at, all) => all.findIndex((one) => isSameName(one.name, former.name)) === at);
+  return formerBeside(name, [...formerNames.filter((former) => !isSameName(former.name, held)), ...left]);
 }
 
 /** The former names asked for, each as the project holds it, or with no day when it is given by hand. */
@@ -89,32 +85,32 @@ function saidOf(held: KnownProject, asked: readonly string[]): FormerName[] {
 }
 
 /**
- * What the project was called before the line of its history at this place, and when that line was written.
+ * What the project was before the line of its history at this place, and when that line was written.
  *
- * @throws StepGoneError when its history has no such line.
+ * @throws StepGoneError when its history has no such line, or the line made the project.
  */
-function lineBefore(held: KnownProject, step: number): ProjectStep {
-  const line = held.log?.[step];
-  if (line === undefined) throw new StepGoneError();
-  return line;
+function lineBefore(held: KnownProject, step: number): Required<Pick<ProjectStep, 'at' | 'before'>> {
+  const { at, before } = held.log?.[step] ?? {};
+  if (at === undefined || before === undefined) throw new StepGoneError();
+  return { at, before };
 }
 
-/** What the project is to be called, whole, and the words its summary starts with. */
-function askedOf(beside: ClaimedBeside, asked: NamingAsked, today: IsoDate): readonly [ProjectNaming, string] {
+/** What the project is to be, whole, and the words its summary starts with. */
+function askedOf(beside: ClaimedBeside, asked: NamingAsked, today: IsoDate): readonly [ProjectBefore, string] {
   const { held } = beside;
   const left = leftBy(beside, today);
   if ('step' in asked) {
     const { at, before } = lineBefore(held, asked.step);
     const since = held.formerNames.filter(({ until }) => until !== null);
     const formerNames = formerOf(held.name, { ...before, formerNames: [...before.formerNames, ...since] }, left);
-    return [{ ...before, formerNames }, `Restored as before ${at.replace('T', ' ')}`];
+    return [{ ...held.own, ...before, formerNames }, `Restored as before ${at.replace('T', ' ')}`];
   }
-  const now = namingOf(held);
+  const now = stateOf(held);
   const name = (asked.name ?? now.name).trim();
-  const code = asked.code === undefined ? now.code : filled(asked.code?.trim().toUpperCase());
+  const code = asked.code === undefined ? now.code : codeSaid(asked.code);
   const formerNames = asked.formerNames === undefined ? now.formerNames : saidOf(held, asked.formerNames);
   const former = formerOf(held.name, { name, code, formerNames }, left);
-  return [{ name, code, formerNames: former }, 'Project changed'];
+  return [{ name, code, formerNames: former, ...daysAsked(held, asked) }, 'Project changed'];
 }
 
 /** The names and the code the project does not have yet, nor had. */
@@ -125,55 +121,6 @@ function claimsOf(held: KnownProject, { name, code, formerNames }: ProjectNaming
     ...(name === held.name ? [] : [{ field: 'name', said: name } as const]),
     ...(code === null || code === held.code ? [] : [{ field: 'code', said: code } as const]),
     ...fresh.map((former) => ({ field: 'formerNames', said: former.name }) as const),
-  ];
-}
-
-/** What is wrong with the name or the code itself; null when nothing is. */
-function shapeProblem({ field, said }: Claim): string | null {
-  if (field === 'code') return CODE.test(said) ? null : 'the code takes 1 to 10 letters and digits, with no spaces';
-  return said === '' || said.length > MAX_NAME ? 'a name takes 1 to 200 characters' : null;
-}
-
-/**
- * Refuse a naming the project cannot take.
- *
- * @throws FieldRefusedError naming the field.
- */
-function checked(next: ProjectNaming, beside: ClaimedBeside): void {
-  const { held } = beside;
-  for (const claim of claimsOf(held, next)) {
-    const problem = shapeProblem(claim);
-    const refusal = problem === null ? claimRefusal(claim, beside) : new FieldRefusedError(claim.field, problem);
-    if (refusal !== null) throw refusal;
-  }
-  if (next.formerNames.length > Math.max(MAX_FORMER, held.formerNames.length)) {
-    throw new FieldRefusedError('formerNames', 'a project takes up to 100 former names');
-  }
-}
-
-/** The former names of the first that are not the same in the second, as the summary lists them. */
-function namesBeside(names: readonly FormerName[], others: readonly FormerName[]): string {
-  const more = names.filter(({ name, until }) => !others.some((one) => one.name === name && one.until === until));
-  return more.map(({ name }) => `«${name}»`).join(', ');
-}
-
-/** What is said of the name a renamed project leaves when it may not keep it; nothing when it keeps it. */
-function leftOutOf(was: ProjectNaming, { name, formerNames }: ProjectNaming): string[] {
-  const isKept = isSameName(was.name, name) || isAmong(formerNames, was.name);
-  return isKept ? [] : [`«${was.name}» not kept among the former names, as it leads to another project`];
-}
-
-/** What changed from the first naming to the second, in words. */
-function changesOf(was: ProjectNaming, is: ProjectNaming): string[] {
-  const code = (naming: ProjectNaming): string => (naming.code === null ? 'none' : `«${naming.code}»`);
-  const added = namesBeside(is.formerNames, was.formerNames);
-  const removed = namesBeside(was.formerNames, is.formerNames);
-  return [
-    ...(is.name === was.name ? [] : [`name «${was.name}» → «${is.name}»`]),
-    ...(is.code === was.code ? [] : [`code ${code(was)} → ${code(is)}`]),
-    ...(added === '' ? [] : [`former names added: ${added}`]),
-    ...(removed === '' ? [] : [`former names removed: ${removed}`]),
-    ...leftOutOf(was, is),
   ];
 }
 
@@ -220,12 +167,13 @@ export function changedProject(among: PickedOut, asked: NamingAsked, changing: P
   if (problem !== null) throw new RefusedError(problem);
   const beside = { held, others, projects, keptUnder };
   const [next, heading] = askedOf(beside, asked, today);
-  checked(next, beside);
-  const before = namingOf(held);
+  refuseNaming(claimsOf(held, next), next.formerNames.length, beside);
+  const before = stateOf(held);
   const changes = changesOf(before, next);
   if (changes.length === 0) throw new RefusedError('Nothing to change: the project is already called so.');
   const step = { ...logged({ ...change, summary: `${heading}: ${changes.join('; ')}` }, at), before };
   const { id, sources, log = [] } = held;
-  const { name, code, formerNames } = next;
-  return { project: { id, name, sources, formerNames, ...(code === null ? {} : { code }), log }, step };
+  const { name, code, formerNames, start, deadline = null } = next;
+  const own = start === undefined ? {} : { own: { start, deadline } };
+  return { project: { id, name, sources, formerNames, ...(code === null ? {} : { code }), ...own, log }, step };
 }

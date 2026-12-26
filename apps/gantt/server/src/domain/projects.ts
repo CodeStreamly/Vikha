@@ -17,21 +17,26 @@
  * A payment or a procurement is kept under a project's id. One under the id of a project of the plan is that
  * project's, whatever the others are or were called; a project of its name alone is kept as one of its own once a
  * former name of another gives its id.
+ *
+ * A project made in Vikha itself is no source's: no task is ever its own, and one a source calls the same is another
+ * project, under an id the own one neither has nor had.
  */
-import type { GanttProject, IsoDate, LogEntry, ProjectAction, ProjectNaming } from '@vikha/domain';
+import type { GanttProject, IsoDate, LogEntry, ProjectAction, ProjectBefore, ProjectDays } from '@vikha/domain';
 import { canKeepName, idsBefore, idsOf, isAmong, isSameName, slug, type NamedProject } from './projectNames.ts';
 import type { ProjectSource, SeenProject } from './sourcedProjects.ts';
 import type { SourcedTask } from './tasks.ts';
 import { filled } from './values.ts';
 
-/** A line of a project's history, with what the project was called before it. */
+/** A line of a project's history, with what the project was before it; the line that made it has nothing before. */
 export interface ProjectStep extends LogEntry<ProjectAction> {
-  readonly before: ProjectNaming;
+  readonly before?: ProjectBefore;
 }
 
 /** A project the workspace knows: what it is told by, its sources and its history. */
 export interface KnownProject extends NamedProject {
   readonly sources: readonly ProjectSource[];
+  /** The days of one made in Vikha itself, which has no source; absent for any other. */
+  readonly own?: Readonly<ProjectDays>;
   /** What people changed of the above in Vikha, oldest first; absent when nobody did. */
   readonly log?: readonly ProjectStep[];
 }
@@ -84,9 +89,9 @@ function allReadAgain(
   });
 }
 
-/** An id no project has or had: made from the name, with a number after it when it is taken. */
-function freeId(name: string, known: readonly KnownProject[]): string {
-  const taken = new Set(known.flatMap(idsOf));
+/** An id no project has or had, and none of these beside: made from the name, with a number after it when it is taken. */
+export function freeId(name: string, known: readonly KnownProject[], beside: ReadonlySet<string> = new Set()): string {
+  const taken = new Set([...known.flatMap(idsOf), ...beside]);
   const first = slug(name);
   let id = first;
   for (let next = 2; taken.has(id); next += 1) id = `${first}${String(next)}`;
@@ -94,21 +99,22 @@ function freeId(name: string, known: readonly KnownProject[]): string {
 }
 
 /**
- * The names the task source gave the project: its sources' names, or for one of no source the name it had before
- * anyone changed it in Vikha.
+ * The names the task source gave a project that came from it: its sources' names, or for one of no source the name it
+ * had before anyone changed it in Vikha.
  */
 function givenNames({ name, sources, log = [] }: KnownProject): readonly string[] {
-  return sources.length > 0 ? sources.map((source) => source.name) : [log[0]?.before.name ?? name];
+  return sources.length > 0 ? sources.map((source) => source.name) : [log[0]?.before?.name ?? name];
 }
 
 /** The only project the task source called so; null when there is none, or more than one. */
 function givenName(known: readonly KnownProject[], name: string): KnownProject | null {
-  return onlyOne(known.filter((project) => givenNames(project).some((given) => isSameName(given, name))));
+  const came = known.filter(({ own }) => own === undefined);
+  return onlyOne(came.filter((project) => givenNames(project).some((given) => isSameName(given, name))));
 }
 
-/** The project that got its id from this name, whatever it is called now. */
+/** The project of the task source that got its id from this name, whatever it is called now. */
 function firstNamed(known: readonly KnownProject[], name: string): KnownProject | null {
-  return known.find(({ id }) => id === slug(name)) ?? null;
+  return known.find(({ id, own }) => own === undefined && id === slug(name)) ?? null;
 }
 
 /**
@@ -154,6 +160,17 @@ function onlyNamed({ id, name }: Pick<KnownProject, 'id' | 'name'>): KnownProjec
   return { id, name, sources: [], formerNames: [] };
 }
 
+/** The id of a project that is only its name: the one the name makes, unless a project made in Vikha has or had it. */
+function idAlone(name: string, known: readonly KnownProject[]): string {
+  const id = slug(name);
+  return known.some((one) => one.own !== undefined && idsOf(one).includes(id)) ? freeId(name, known) : id;
+}
+
+/** The project of this name when nothing but the name tells it, as `projectOf` says. */
+function namedAlone(known: readonly KnownProject[], name: string): KnownProject {
+  return givenName(known, name) ?? firstNamed(known, name) ?? onlyNamed({ id: idAlone(name, known), name });
+}
+
 /**
  * The project a task names: a known one by its source, else the only one the task source called so, else the one that
  * got its id from the name, whatever it is called now, else one that is only its name.
@@ -164,8 +181,7 @@ export function projectOf(known: readonly KnownProject[]): (task: SourcedTask) =
     const name = filled(project);
     if (name === null) return null;
     const sourced = origin === undefined ? undefined : bySource.get(origin.id);
-    const found = sourced ?? givenName(known, name);
-    return found ?? firstNamed(known, name) ?? onlyNamed({ id: slug(name), name });
+    return sourced ?? namedAlone(known, name);
   };
 }
 
@@ -185,7 +201,8 @@ export function knownWith(known: readonly KnownProject[], shown: readonly GanttP
 }
 
 /**
- * The projects known, and those these tasks name by the name alone whose id a former name of a known one gives.
+ * The projects known, and those these tasks name by the name alone whose id a former name of a known one gives, or
+ * gave way to a project made in Vikha.
  *
  * @remarks
  * Kept from then on, such a project has its id for its own, so what is kept under the id stays its own when the tasks
@@ -196,22 +213,12 @@ export function withNamedAlone(known: readonly KnownProject[], tasks: readonly S
   const of = projectOf(known);
   const alone = tasks
     .flatMap((task) => of(task) ?? [])
-    .filter((project) => given.has(project.id) && !known.includes(project));
-  return [...known, ...new Map(alone.map((project) => [project.id, project])).values()];
-}
-
-/** What a project of the chart says of itself: what it is called, the names it had and its history. */
-export type ProjectShown = Omit<GanttProject, 'priority' | 'team'>;
-
-/** The project as the chart names it; what it has none of is left out. */
-export function projectShown({ id, name, code, formerNames, log = [] }: KnownProject): ProjectShown {
-  return {
-    id,
-    name,
-    ...(code === undefined ? {} : { code }),
-    ...(formerNames.length > 0 ? { formerNames: [...formerNames] } : {}),
-    ...(log.length > 0 ? { log: log.map((line, step) => ({ ...line, before: { ...line.before, step } })) } : {}),
-  };
+    .filter((project) => !known.includes(project))
+    .filter(({ id, name }) => given.has(id) || id !== slug(name));
+  return [...new Set(alone.map(({ name }) => name))].reduce<readonly KnownProject[]>((all, name) => {
+    const project = namedAlone(all, name);
+    return all.includes(project) ? all : [...all, project];
+  }, known);
 }
 
 /** The first group that holds any project, when it holds one alone; null when none does, or that one holds several. */

@@ -61,7 +61,7 @@ async function shopsCopy(second = makeSecond()): Promise<Renaming> {
 function secondOf({ projects }: Renaming): unknown[] {
   return projects.known
     .filter(({ id }) => id === 'acmewebsite2')
-    .map(({ name, formerNames, log = [] }) => [name, formerNames, log.map(({ before }) => before.name)]);
+    .map(({ name, formerNames, log = [] }) => [name, formerNames, log.map(({ before }) => before?.name)]);
 }
 
 /** The projects the plan's payments are of. */

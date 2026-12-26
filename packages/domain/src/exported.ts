@@ -28,8 +28,14 @@ interface ExportedPerson extends Omit<GanttPerson, 'picture' | 'named' | 'nameOn
   email: string | null;
 }
 
-/** A project and what it is called: its short code (null: none) and the names it had, each with the day it stopped. */
-interface ExportedProject extends Pick<GanttProject, 'id' | 'name' | 'priority' | 'team'> {
+/**
+ * A project and what it is called: its short code (null: none) and the names it had, each with the day it stopped; one
+ * kept in Vikha alone says so, with its days.
+ */
+interface ExportedProject extends Pick<
+  GanttProject,
+  'id' | 'name' | 'priority' | 'team' | 'own' | 'start' | 'deadline'
+> {
   code: string | null;
   formerNames: { name: string; until: IsoDate | null }[];
 }

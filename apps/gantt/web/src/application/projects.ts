@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Changing what a project is called: the save of the project's window (GanttApp's onProjectSave).
+ * Making a project in Vikha itself and changing one: the save of the project's window (GanttApp's onProjectSave).
  *
  * @remarks
  * A project is known by its id, so its payments and tasks stay on it; what changed and the day the old name stopped are
@@ -52,24 +52,21 @@ export class StepGoneError extends Error {
   }
 }
 
-/** Where what the projects are called is kept. */
+/** Where the projects made in Vikha, and what every project is called, are kept. */
 export interface ProjectsStore {
-  /** Keep the project's name, code and former names, or put back what a step changed; resolves to it as kept, rejects with the reason to show. */
+  /** Make the project; resolves to it as kept, with its id, rejects with the reason to show. */
+  add(project: WindowProject, change: WindowProjectChange): Promise<Partial<GanttProject> & Pick<GanttProject, 'id'>>;
+  /** Keep the project's name, code, former names and own days, or put back what a step changed; resolves to it as kept, rejects with the reason to show. */
   rename(id: string, project: WindowProject, change: WindowProjectChange): Promise<Partial<GanttProject>>;
 }
 
-/**
- * Keep what the window changed; resolves to the whole project, which GanttApp puts in place of the one it held.
- *
- * @knownIssue scope - who may change the settings is offered a new project while assigning a payment, which Vikha does
- * not keep yet: it is refused with its reason (#136)
- */
+/** Keep what the window made or changed; resolves to the whole project, which GanttApp puts in place of the one it held. */
 export async function saveProject(
   store: ProjectsStore,
   project: WindowProject,
   change: WindowProjectChange,
 ): Promise<WindowProject & { readonly id: string }> {
   const { id } = project;
-  if (id === null) throw new Error('A project of its own is not kept in Vikha yet: make it in the tracker');
+  if (id === null) return { ...project, ...(await store.add(project, change)) };
   return { ...project, ...(await store.rename(id, project, change)), id };
 }

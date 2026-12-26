@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The routes that write: the settings, money received, a payment's terms, procurements and fees, what a project is called, NBU rates, and the page's reports.
+ * The routes that write: the settings, money received, a payment's terms, procurements and fees, a project made and what one is called, NBU rates, and the page's reports.
  */
 import type { Hono } from 'hono';
 import { isDay } from '../domain/days.ts';
 import { NotFoundError, type PaymentsService } from '../application/money.ts';
-import { projectSave } from './projectBodies.ts';
+import { projectAdd, projectSave } from './projectBodies.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
 import { RefusedError } from '../domain/recording.ts';
@@ -20,7 +20,7 @@ import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson } from './signIn.ts';
 import { authorOf, type Asker } from '../application/author.ts';
 import { keepSettings, readSettings, type SettingsSources } from '../application/sharedSettings.ts';
-import { accessIn, askerIn, namingAccessIn, NamingRefusedError } from './rights.ts';
+import { accessIn, askerIn, makerIn, namingAccessIn, NamingRefusedError } from './rights.ts';
 
 /** A currency code. */
 const CURRENCY = /^[A-Z]{3,5}$/u;
@@ -196,11 +196,22 @@ function savedProject(c: Ctx, services: Services, id: string): Promise<Response>
   });
 }
 
-/** The records a person keeps: a payment's receipts and terms, the procurements, and what a project is called. */
+/** A project made in Vikha itself, recorded by the person the request comes from, who sees it from now on. */
+function madeProject(c: Ctx, services: Services): Promise<Response> {
+  const saving = { name: 'project', what: 'new project', missing: 'project' } as const;
+  return saved(c, saving, async (text) => {
+    const maker = makerIn(c, services);
+    const { project, change } = projectAdd(text);
+    return services.projects.add(maker, project, await authored(c, services, change));
+  });
+}
+
+/** The records a person keeps: a payment's receipts and terms, the procurements, the projects and what they are called. */
 function recordRoutes(app: Hono<Bound>): void {
   app.post('/api/payments/:id{[A-Za-z0-9._-]{1,64}}', (c) => savedPayment(c, servicesIn(c), c.req.param('id')));
-  app.post('/api/costs', (c) => savedCost(c, servicesIn(c)));
   app.post('/api/projects/:id{[a-z0-9]+}', (c) => savedProject(c, servicesIn(c), c.req.param('id')));
+  app.post('/api/projects', (c) => madeProject(c, servicesIn(c)));
+  app.post('/api/costs', (c) => savedCost(c, servicesIn(c)));
 }
 
 /** The routes that write, and the rates; `services` are the copy's first workspace's. */

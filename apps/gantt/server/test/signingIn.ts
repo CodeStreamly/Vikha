@@ -170,9 +170,9 @@ export function makeViewerNamed(over: Readonly<Record<string, unknown>> = {}): R
   return { ...shown, member: 'dev-1', role: 'owner', ...over };
 }
 
-/** The person a session names: Dana as the workspace knows her, with what she may do; `over` changes some of it. */
+/** The person a session names: Dana, the workspace's owner, with what she may do, making projects too; `over` changes some of it. */
 export function makePersonNamed(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
-  return { ...makeViewerNamed(), rights: OWNERS, ...over };
+  return { ...makeViewerNamed(), rights: OWNERS, newProjects: true, ...over };
 }
 
 /**

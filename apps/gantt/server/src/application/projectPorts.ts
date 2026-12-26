@@ -23,4 +23,14 @@ export interface ProjectsStore {
    * @throws ConflictError when its history grew since the change was opened; whatever `change` throws, nothing kept.
    */
   change(opened: Opened, change: (known: readonly KnownProject[]) => ChangedProject): Promise<KnownProject>;
+  /**
+   * Keep the project `make` makes beside those kept, read again after any other change, with the first line of its
+   * history, and open it to its maker (null: to nobody), in one transaction.
+   *
+   * @remarks
+   * The maker is known by their email in lower case; one who sees every project needs nothing opened.
+   *
+   * @throws whatever `make` throws, nothing kept.
+   */
+  add(make: (known: readonly KnownProject[]) => ChangedProject, maker: string | null): Promise<KnownProject>;
 }

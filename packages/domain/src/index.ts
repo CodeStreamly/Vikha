@@ -63,6 +63,7 @@ export {
   ACCESS_AREAS,
   accessOf,
   canDo,
+  mayAddProjects,
   mayNameProjects,
   reachesNoFurther,
   ROLE_TEMPLATES,

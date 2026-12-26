@@ -4,6 +4,7 @@
 import type { AccessRole, GanttCost, GanttReceipt, ProblemRule, WorkAdding } from '@vikha/domain';
 import type { CardSent } from '../domain/keepingCards.ts';
 import type { TimeOffSent } from '../domain/keepingTimeOff.ts';
+import type { ProjectAsked } from '../domain/makingProjects.ts';
 import type { Picture } from '../domain/profile.ts';
 import type { RawPayment, RawPaymentsDoc } from '../domain/raw.ts';
 import type { TeamToml } from '../domain/team.ts';
@@ -65,6 +66,8 @@ export interface DemoContent {
   requests(day: string): readonly DemoRequest[];
   /** The cards its people have on that day. */
   cards(day: string): readonly DemoCard[];
+  /** The projects it keeps in Vikha alone on that day. */
+  projects(day: string): readonly ProjectAsked[];
   /** The rule of the check the studio switched off, and of the problem it said is not one. */
   readonly decided: { readonly off: ProblemRule; readonly dismissed: ProblemRule };
   /** The statuses and types it added to those every workspace starts with. */

@@ -46,6 +46,12 @@ function takenRefusal({ field, said }: Claim, { others, projects }: ClaimedBesid
   return new NameTakenError(field, said, holder ?? null);
 }
 
+/** The refusal of a name that reads as an id of another project, named when the person sees it. */
+function sharedRefusal({ field, said }: Claim, seen: KnownProject | undefined): FieldRefusedError {
+  const whose = seen === undefined ? 'another project' : `«${seen.name}»`;
+  return new FieldRefusedError(field, `«${said}» would share its address with ${whose}`);
+}
+
 /** The refusal of a name one who does not see every project may not give, by the id it reads as; null when they may. */
 function addressRefusal(
   { field, said }: Claim,
@@ -56,12 +62,24 @@ function addressRefusal(
   const isOwn = idsOf(held).includes(id);
   const holders = others.filter((other) => idsOf(other).includes(id) || (!isOwn && idRead(other.name) === id));
   if (holders.length === 0 && (isOwn || !keptUnder.has(id))) return null;
-  const seen = seenOf(holders, projects);
-  const whose = seen === undefined ? 'another project' : `«${seen.name}»`;
-  return new FieldRefusedError(field, `«${said}» would share its address with ${whose}`);
+  return sharedRefusal({ field, said }, seenOf(holders, projects));
+}
+
+/**
+ * The refusal of a former name typed for a project made in Vikha that reads as an id of another; null when it may be
+ * had.
+ *
+ * @remarks
+ * A project of the task source is told by the id its name makes: one of ours that had the same id would push it onto a
+ * new one, and what is kept under its own would stay behind.
+ */
+function pushingRefusal({ field, said }: Claim, { held, others, projects }: ClaimedBeside): FieldRefusedError | null {
+  const id = field === 'formerNames' && held.own !== undefined ? idRead(said) : null;
+  const holders = others.filter((other) => id !== null && idsOf(other).includes(id));
+  return holders.length === 0 ? null : sharedRefusal({ field, said }, seenOf(holders, projects));
 }
 
 /** The refusal of a name or a code the project may not newly have beside the others; null when it may. */
 export function claimRefusal(claim: Claim, beside: ClaimedBeside): FieldRefusedError | null {
-  return takenRefusal(claim, beside) ?? addressRefusal(claim, beside);
+  return takenRefusal(claim, beside) ?? addressRefusal(claim, beside) ?? pushingRefusal(claim, beside);
 }

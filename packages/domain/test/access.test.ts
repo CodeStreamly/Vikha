@@ -11,6 +11,7 @@ import {
   ACCESS_AREAS,
   accessOf,
   canDo,
+  mayAddProjects,
   mayNameProjects,
   reachesNoFurther,
   seesProject,
@@ -116,6 +117,17 @@ test('the projects are named by one who may edit the chart or the settings: the 
     byHand.map((areas) => mayNameProjects(accessOf(makeMember('member', { areas })))),
     [true, true, false],
   );
+});
+
+test('a project is made in Vikha by the owner and a manager who is in, whatever else a person may edit', () => {
+  const roles = ['owner', 'manager', 'member', 'finance', 'client'] as const;
+  const areas = { chart: 'edit', settings: 'edit' } as const;
+  assert.deepEqual(
+    roles.filter((role) => mayAddProjects(makeMember(role, { areas }))),
+    ['owner', 'manager'],
+  );
+  const out = [null, makeMember('owner', {}, 'left'), makeMember('manager', {}, 'invited')];
+  assert.deepEqual(out.map(mayAddProjects), [false, false, false]);
 });
 
 test('a member is in, with nothing changed by hand, unless told otherwise', () => {

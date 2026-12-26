@@ -91,7 +91,7 @@ const AWAY = z.object({
   log: z.array(AWAY_LINE).exactOptional(),
 });
 
-/** A project and what it is called. */
+/** A project and what it is called; one kept in Vikha alone says so, with its days. */
 const PROJECT = z.object({
   id: SAID,
   name: SAID,
@@ -99,6 +99,9 @@ const PROJECT = z.object({
   team: TEXTS,
   code: TEXT,
   formerNames: z.array(z.object({ name: SAID, until: TEXT })),
+  own: z.literal(true).exactOptional(),
+  start: SAID.exactOptional(),
+  deadline: TEXT.exactOptional(),
 });
 
 /** A change of a task's day. */

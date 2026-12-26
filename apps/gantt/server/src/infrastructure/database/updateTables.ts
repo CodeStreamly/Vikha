@@ -179,19 +179,25 @@ export interface InvitationTables {
 /** A jsonb column: any value read (validated by its reader), JSON text written. */
 type Json = ColumnType<unknown, string, string>;
 
-/** One project of a workspace: its id on the chart, its name, its sources and the names it had. */
+/** A jsonb column that may hold nothing. */
+type JsonOrNull = ColumnType<unknown, string | null, string | null>;
+
+/** One project of a workspace: its id on the chart, its name, its sources, the names it had and an own one's days. */
 interface ProjectsTable extends ChangingColumns {
   project: string;
   name: string;
   sources: Json;
   former_names: Json;
   code: string | null;
+  is_own: Defaulted<boolean>;
+  first_day: string | null;
+  deadline: string | null;
 }
 
 /** One change of what a project is called, at its place in the project's history. */
 interface ProjectLogTable extends HistoryColumns {
   project: string;
-  naming_before: Json;
+  naming_before: JsonOrNull;
 }
 
 /** The projects' tables by name. */

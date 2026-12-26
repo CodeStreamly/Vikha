@@ -141,6 +141,15 @@ export function mayNameProjects({ areas }: Access): boolean {
   return areas.chart === 'edit' || areas.settings === 'edit';
 }
 
+/**
+ * Whether the person makes projects in Vikha itself: the workspace's owner or a manager of it, one who is in.
+ *
+ * @security making a project - apart from the right to edit the chart, which does not give it
+ */
+export function mayAddProjects(member: MemberRights | null): boolean {
+  return member?.state === 'active' && (member.role === 'owner' || member.role === 'manager');
+}
+
 /** Whether the person sees the project: only one who is in, and only one of their projects. */
 export function seesProject(member: WorkspaceMember | null, project: string): boolean {
   if (member?.state !== 'active') return false;

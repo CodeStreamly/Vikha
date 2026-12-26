@@ -8,12 +8,13 @@ import { dropExampleWork } from './work.ts';
 
 /**
  * Delete the example's rows of the workspace: its procurements, deleted ones too, with their history; its payments
- * with all they hold; what it decided about its problems; the time off its people asked for; the cards first filled in with it; the statuses and types it added that nobody changed since; its members, with what they chose to be known by; and the
+ * with all they hold; what it decided about its problems; the time off its people asked for; the cards first filled in with it;
+ * the projects made with it; the statuses and types it added that nobody changed since; its members, with what they chose to be known by; and the
  * planning rates once no payment is left.
  *
  * @remarks
  * A person's own fee stays and names only the payments that stay. A payment's invoices, receipts and history go by
- * their keys (`on delete cascade`), and so does the history of time off and of a card; a procurement's history has none, so it is deleted last, once the procurements
+ * their keys (`on delete cascade`), and so does the history of time off, of a card and of a project; a procurement's history has none, so it is deleted last, once the procurements
  * found by it are gone.
  */
 export async function deleteExample({ db, scope }: In, gone: ExampleRows): Promise<void> {
@@ -37,6 +38,8 @@ export async function deleteExample({ db, scope }: In, gone: ExampleRows): Promi
     WHERE workspace_id = ${scope} AND position = 0 AND comment ~ ${reason})`.execute(db);
   await sql`DELETE FROM person_cards WHERE workspace_id = ${scope} AND person IN (SELECT person FROM person_card_log
     WHERE workspace_id = ${scope} AND position = 0 AND comment ~ ${reason})`.execute(db);
+  await sql`DELETE FROM projects WHERE workspace_id = ${scope} AND project IN (SELECT project FROM project_log
+    WHERE workspace_id = ${scope} AND action = 'project.add' AND comment ~ ${reason})`.execute(db);
   await dropExampleWork({ db, scope });
   for (const table of ['workspace_members', 'profiles'] as const) {
     await sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${scope} AND email = ANY(${members}::text[])`.execute(

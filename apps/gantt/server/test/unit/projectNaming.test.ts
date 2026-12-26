@@ -9,7 +9,8 @@ import { test } from 'vitest';
 import { ConflictError } from '../../src/domain/conflict.ts';
 import { NotFoundError } from '../../src/application/money.ts';
 import type { NamingAsked } from '../../src/domain/changingProjects.ts';
-import { knownWith, projectNamed, projectOf, projectShown } from '../../src/domain/projects.ts';
+import { knownWith, projectNamed, projectOf } from '../../src/domain/projects.ts';
+import { projectShown } from '../../src/domain/projectShown.ts';
 import { makeCalendar, makeCalendarSources } from '../calendars.ts';
 import { makeTimeOff } from '../factories.ts';
 import {
@@ -61,7 +62,7 @@ test('AC2: a step is put back over the version it was opened on, as a line of it
   await change(copy, { name: 'Acme Shop' });
   const back = await change(copy, { step: 0 }, 1);
   assert.deepEqual(
-    [back.name, back.formerNames, back.log?.map(({ action, before }) => [action, before.name, before.step])],
+    [back.name, back.formerNames, back.log?.map(({ action, before }) => [action, before?.name, before?.step])],
     [
       'Acme — Website',
       [{ name: 'Acme Shop', until: '2026-12-03' }],

@@ -5,7 +5,7 @@
  *
  * @remarks
  * An item's project is the one the task names (`projects.ts`), else its parent chain's; its epic is the nearest epic up the chain. Only
- * items with a project are drawn. What an item blocks is named only among the items read; what blocks it (`blockedBy`)
+ * items with a project are drawn, and a project made in Vikha itself is there with none. What an item blocks is named only among the items read; what blocks it (`blockedBy`)
  * comes from those same links, and from the source's word on the item itself for a blocker not read, kept by its key
  * alone. Projects come by priority, 10 first, then by name. Hours logged are every worklog on the drawn items, however
  * long ago, by its author, on the day it started: earned value counts every task done since its work began, so its
@@ -16,7 +16,8 @@ import { roundHalfEven, type GanttItem, type GanttPlan, type GanttProject, type 
 import { byKeys, byText } from './days.ts';
 import { daysAway, people } from './people.ts';
 import { historyStartOf } from './planDates.ts';
-import { projectOf, projectShown, type KnownProject } from './projects.ts';
+import { projectOf, type KnownProject } from './projects.ts';
+import { projectShown } from './projectShown.ts';
 import type { SourcedTask } from './tasks.ts';
 import type { Team } from './team.ts';
 
@@ -60,7 +61,7 @@ function placed({ tasks, known = [] }: Sources): readonly [Map<string, GanttItem
   const own = projectOf(known);
   const found = new Map(tasks.map((task) => [task.item.key, { task, own: own(task) }]));
   const items = new Map<string, GanttItem>();
-  const named = new Map<string, KnownProject>();
+  const named = new Map(known.filter((project) => project.own !== undefined).map((project) => [project.id, project]));
   for (const [key, { task }] of found) {
     const [project, epic] = walk(key, new Set(), found);
     items.set(key, { ...task.item, project: project?.id ?? null, epic: epic === key ? null : epic });

@@ -74,17 +74,17 @@ interface Recording {
 
 /**
  * The changes that ask no reason, since their summary says it all: the «Undo» of a delete, money not come, a check
- * switched, a problem taken back, a mark on a task, a person's card, and time off, whose decline has a reason of its own.
+ * switched, a problem taken back, a mark on a task, a person's card, a project made, and time off, whose decline has a reason of its own.
  */
 const SELF_TOLD: ReadonlySet<string> = new Set([
-  ...['receipt.restore', 'cost.restore'],
+  ...['receipt.restore', 'cost.restore', 'project.add'],
   ...['payment.notCome', 'payment.unsaid'],
   ...['check.off', 'check.on', 'check.keep', 'problem.return', 'item.mark', 'person.edit'],
   ...TIME_OFF_ACTIONS,
 ]);
 
 /** What is wrong with who makes a change or with why; null when nothing is. */
-export function reasonProblem(change: Change<string>, people: ReadonlySet<string>): string | null {
+export function reasonProblem(change: Omit<Change<string>, 'summary'>, people: ReadonlySet<string>): string | null {
   if (!people.has(change.by)) return 'who enters it is not a person of the plan';
   const isReasonMissing = change.comment.trim() === '' && !SELF_TOLD.has(change.action);
   return isReasonMissing || change.comment.length > MAX_COMMENT

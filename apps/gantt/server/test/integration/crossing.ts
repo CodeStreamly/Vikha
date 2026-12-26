@@ -19,6 +19,8 @@ import {
   toolCalls,
   writeEverything,
 } from './acmeCalls.ts';
+import { posted } from '../authorizing.ts';
+import { makeAdding, makeAsked } from '../ownProjects.ts';
 import { connectEverything, manageConnections } from './acmeClients.ts';
 import { AcmeBrowser, acmeHeld, seedAcme, wiredCopy, type Called, type WiredCopy } from './acmeCopy.ts';
 import { withMigrated } from './databases.ts';
@@ -72,6 +74,8 @@ async function crossing(db: Kysely<Database>, copy: WiredCopy): Promise<Crossing
   const browser = new AcmeBrowser(copy.app);
   await readEverything(browser);
   await writeEverything(browser);
+  const made = { project: makeAsked(), change: makeAdding() };
+  await browser.send('POST /api/projects', posted('/api/projects', made));
   await inviteEverything(browser);
   await connectEverything(browser, quillbrook);
   await manageConnections(browser, quillbrook);

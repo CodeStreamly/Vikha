@@ -31,7 +31,7 @@ function makeStores(over: Partial<Stores>): Stores {
   return {
     money: { save: unused, rate: unused, keep: unused },
     decisions: { check: unused, problem: unused, mark: unused },
-    projects: { rename: unused },
+    projects: { add: unused, rename: unused },
     timeOff: { save: unused },
     cards: { save: unused },
     profile: { picture: unused, keep: unused },
@@ -91,7 +91,7 @@ void test('a project GanttApp saves reaches the projects’ store by its id, and
   const { handed, save } = fakeSave({ name: 'Acme Shop', code: 'SHOP' });
   const project = { id: 'acme', name: 'Shop', own: true, formerNames: [] };
   const change = { action: 'project.edit', ...SAID } as const;
-  const saved = await saving({ projects: { rename: save } }).onProjectSave(project, change);
+  const saved = await saving({ projects: { add: unused, rename: save } }).onProjectSave(project, change);
   assert.deepEqual(handed, [['acme', project, change]]);
   assert.deepEqual(saved, { id: 'acme', name: 'Acme Shop', code: 'SHOP', own: true, formerNames: [] });
 });

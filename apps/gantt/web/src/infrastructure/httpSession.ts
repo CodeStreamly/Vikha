@@ -76,7 +76,9 @@ function personOf(body: unknown): SignedInPerson | null {
     fieldOf(person, 'picture'),
   ];
   if (typeof name !== 'string' || !isTextOrNull(email) || role === null) return null;
-  return isTextOrNull(member) && isTextOrNull(picture) ? { name, email, member, role, picture, rights } : null;
+  if (!isTextOrNull(member) || !isTextOrNull(picture)) return null;
+  const makes = fieldOf(person, 'newProjects') === true ? { newProjects: true as const } : {};
+  return { name, email, member, role, picture, rights, ...makes };
 }
 
 /** The copy's own address, when the answer says no workspace has the one asked at; else null. */

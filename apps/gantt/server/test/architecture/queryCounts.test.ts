@@ -118,6 +118,7 @@ const LISTED = [
   'DbPayments.keepReceipts',
   'DbPayments.load',
   'DbProfiles.all',
+  'DbProjects.add',
   'DbProjects.all',
   'DbProjects.change',
   'DbProjects.keep',

@@ -25,7 +25,7 @@ import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { NodeSecrets } from '../../src/infrastructure/secrets.ts';
 import { makeEmail, makeIssuedToken, makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
 import { makeSentInvitation } from '../inviting.ts';
-import { makeKnown, makeProjectStep } from '../projects.ts';
+import { makeKnown, makeProjectStep, makeSites } from '../projects.ts';
 import { importedDoc, storedPayment } from '../support.ts';
 import { makeKey, makeTeamToml, makeWorkspaceDraft } from '../workspaces.ts';
 import { issued } from './agentGrants.ts';
@@ -211,8 +211,7 @@ test('AC3: starting a grant and turning its refresh token take as many queries f
 test('a project is changed in the same number of queries beside one and beside twenty', async () => {
   await withWorkspace(async (db) => {
     const run = async (count: number): Promise<number> => {
-      const others = Array.from({ length: count }, (_, n) => makeKnown({ id: `site${String(n)}` }));
-      await new DbProjects(db, COPY_WORKSPACE).keep(() => others);
+      await new DbProjects(db, COPY_WORKSPACE).keep(() => makeSites(count));
       const changed = { project: makeKnown({ id: `new${String(count)}` }), step: makeProjectStep() };
       const opened = { id: changed.project.id, seen: 0 };
       return queriesOf(db, (counting) => new DbProjects(counting, COPY_WORKSPACE).change(opened, () => changed));
@@ -225,8 +224,7 @@ test('assigning a payment with its name remembered takes as many queries among o
   await withWorkspace(async (db) => {
     await new DbPayments(db, COPY_WORKSPACE).load(makePayments(1, 2), '2026-12-01T10:00');
     const run = async (id: string, count: number): Promise<number> => {
-      const others = Array.from({ length: count }, (_, n) => makeKnown({ id: `site${String(n)}` }));
-      await new DbProjects(db, COPY_WORKSPACE).keep(() => others);
+      await new DbProjects(db, COPY_WORKSPACE).keep(() => makeSites(count));
       const terms = termsOf(storedPayment('PL-1'));
       const step = { ...makeLogEntry('payment.assign', { summary: 'Assigned', comment: 'annex' }), before: terms };
       const named = { project: makeKnown({ id: `new${String(count)}` }), step: makeProjectStep() };

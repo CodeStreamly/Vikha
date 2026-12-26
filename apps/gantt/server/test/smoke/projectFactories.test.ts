@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { makeAdding, makeAsked, makeHarbor, makeMade, makeMaker, tasksBeside } from '../ownProjects.ts';
 import {
   keptUnderId,
   makeChanging,
@@ -93,6 +94,22 @@ test('a task of no project gets no source; the others are named and read as give
       [null, undefined],
     ],
   );
+});
+
+test('«Harbor» is a project made in Vikha, asked for with no code or reason by one who sees every project', () => {
+  const own = { start: '2026-12-07', deadline: '2027-02-26' };
+  assert.deepEqual(makeHarbor(), { id: 'harbor', name: 'Harbor', sources: [], formerNames: [], own });
+  assert.deepEqual(makeAsked(), { name: 'Harbor', code: null, formerNames: [], ...own });
+  assert.deepEqual([makeAdding().action, makeAdding().comment], ['project.add', '']);
+  assert.deepEqual([makeMade().comment, makeMade('asked').comment, makeMade().at], ['', 'asked', '2026-12-03T14:05']);
+  assert.deepEqual([makeMaker().access.projects, makeMaker([]).access.projects], ['all', []]);
+});
+
+test('the tracker’s own project beside the website comes with its id only when given one', () => {
+  const origins = [tasksBeside('Pier'), tasksBeside('Pier', 't-9')].map((tasks) =>
+    tasks.flatMap(({ project, origin }) => (project === 'Pier' ? [origin ?? null] : [])),
+  );
+  assert.deepEqual(origins, [[null], [{ id: 't-9', readAs: 'Pier' }]]);
 });
 
 test('the store in memory keeps what is learned and counts it; the copy starts with it empty', async () => {

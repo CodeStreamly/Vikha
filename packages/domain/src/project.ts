@@ -18,24 +18,41 @@ export interface ProjectNaming {
   formerNames: FormerName[];
 }
 
-/** What a person does to what a project is called: changes it, or puts back what it was before a line of its history. */
-export type ProjectAction = 'project.edit' | 'project.restore';
-
-/** What the page sends with a change of what a project is called. */
-export type ProjectChange = Change<ProjectAction>;
-
-/** A line of a project's history: what it was called before it, and its place in the history to go back before. */
-export interface ProjectLogEntry extends LogEntry<ProjectAction> {
-  before: ProjectNaming & { step: number };
+/** When a project kept in Vikha alone starts and is due, each `YYYY-MM-DD`; the deadline null when it has none. */
+export interface ProjectDays {
+  start: string;
+  deadline: string | null;
 }
 
-/** A project of the plan. */
-export interface GanttProject {
+/** What a project was before a change: what it was called and, for one kept in Vikha alone, its days. */
+export interface ProjectBefore extends ProjectNaming, Partial<ProjectDays> {}
+
+/**
+ * What a person does to a project: makes one in Vikha alone, changes what it is called (and an own one's days), or puts
+ * back what it was before a line of its history.
+ */
+export type ProjectAction = 'project.add' | 'project.edit' | 'project.restore';
+
+/** What the page sends with a change of a project. */
+export type ProjectChange = Change<ProjectAction>;
+
+/**
+ * A line of a project's history: what it was before it, and its place in the history to go back before; the line that
+ * made the project has nothing before it.
+ */
+export interface ProjectLogEntry extends LogEntry<ProjectAction> {
+  before?: ProjectBefore & { step: number };
+}
+
+/** A project of the plan; `start` and `deadline` are there for one kept in Vikha alone. */
+export interface GanttProject extends Partial<ProjectDays> {
   /** Stays when the project is renamed, in the tracker that names it or in Vikha. */
   id: string;
   name: string;
   priority: number;
   team: string[];
+  /** Kept in Vikha alone, with no project of a tracker behind it; absent for any other. */
+  own?: true;
   /** Its short code; absent when it has none. */
   code?: string;
   /** The names it had, the last to stop at the end; absent when it had none. */

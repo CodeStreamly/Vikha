@@ -2,15 +2,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A project's names saved over HTTP, as GanttApp's window hands them back: posted over the history they were opened
- * with, answered as the whole project, and a refusal back with the server's reason.
+ * with, answered as the whole project, and a refusal back with the server's reason; a project made in Vikha itself, and who
+ * is told that they make one.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ConflictError } from '../../src/application/ports.ts';
 import { saveProject, type WindowProject, type WindowProjectChange } from '../../src/application/projects.ts';
+import { savePayment } from '../../src/application/payments.ts';
+import { httpPayments } from '../../src/infrastructure/httpPayments.ts';
 import { httpProjects } from '../../src/infrastructure/httpProjects.ts';
 import { fieldOf } from '../../src/infrastructure/serverAnswer.ts';
-import { fakeServer } from '../fixtures.ts';
+import { httpSession } from '../../src/infrastructure/httpSession.ts';
+import { fakeServer, makePayment } from '../fixtures.ts';
+import { makeSignedInPerson } from '../signingIn.ts';
 
 /** The website as the window hands it back renamed: its place in the portfolio and its history of one line with it. */
 function makeWindowProject(over: Partial<WindowProject> = {}): WindowProject {
@@ -97,9 +102,65 @@ void test('a refused rename is said with the server’s reason, one over a newer
   await assert.rejects(saving(409, 'The project changed'), ConflictError);
 });
 
-void test('a new project is refused with what to do instead, and nothing is sent', async () => {
-  const server = fakeServer(200, {});
-  const saving = saveProject(httpProjects(server.fetchFn), makeWindowProject({ id: null }), makeWindowChange());
-  await assert.rejects(saving, /make it in the tracker/);
-  assert.deepEqual(server.calls, []);
+/** «Harbor» as the window hands it over new: no id, no code said, its days. */
+function makeNewProject(): WindowProject {
+  const days = { start: '2026-12-07', deadline: null };
+  return { id: null, name: 'Harbor', code: '', own: true, formerNames: [], ...days };
+}
+
+/** The change that makes it, which the window asks no reason for. */
+const MAKING = { action: 'project.add', comment: '', summary: 'New project «Harbor»' } as const;
+
+void test('#136 AC1: a new project is posted with its days and no history, and comes back with the id it was given', async () => {
+  const kept = { ...makeNewProject(), id: 'harbor2', log: [{}] };
+  const { formerNames: _names, ...told } = kept;
+  const server = fakeServer(200, { project: told });
+  const saved = await saveProject(httpProjects(server.fetchFn), makeNewProject(), MAKING);
+  assert.deepEqual(saved, kept);
+  const project = '{"name":"Harbor","code":"","formerNames":[],"start":"2026-12-07","deadline":null}';
+  assert.deepEqual(server.calls, [`POST /api/projects {"project":${project},"change":${JSON.stringify(MAKING)}}`]);
+});
+
+void test('#136 AC2: a payment under an unknown project is assigned to the one made for it, by the id the server gave it', async () => {
+  const payment = makePayment({ id: 'PL-3' });
+  const server = fakeServer(200, { project: { id: 'harbor2', name: 'Harbor' }, payment });
+  const { id: project } = await saveProject(httpProjects(server.fetchFn), makeNewProject(), MAKING);
+  const assigning = { action: 'payment.assign', by: 'dev-1', comment: 'theirs', summary: 's' } as const;
+  await savePayment(httpPayments(server.fetchFn), { ...payment, project }, assigning);
+  assert.deepEqual(
+    server.calls.map((call) => /^POST (\S+) \{"\w+":\{"(?:name|project)":"(\w+)"/u.exec(call)?.slice(1)),
+    [
+      ['/api/projects', 'Harbor'],
+      ['/api/payments/PL-3', 'harbor2'],
+    ],
+  );
+});
+
+void test('#136 AC4: a project made in Vikha is posted with its days when it changes, and one of the tracker without', async () => {
+  const server = fakeServer(200, { project: { id: 'harbor' } });
+  const store = httpProjects(server.fetchFn);
+  const days = { start: '2026-12-14', deadline: '2027-02-26' };
+  await saveProject(store, makeWindowProject({ own: true, ...days }), makeWindowChange());
+  await saveProject(store, makeWindowProject(days), makeWindowChange());
+  assert.deepEqual(
+    server.calls.map((call) => /"formerNames":\[.*?\](.*?)\}/u.exec(call)?.[1]),
+    [',"start":"2026-12-14","deadline":"2027-02-26"', ''],
+  );
+});
+
+void test('#136 AC5: a new project’s name another has is refused as at a rename, with its kind', async () => {
+  const { fetchFn } = fakeServer(422, { error: 'taken', kind: 'name-taken', name: 'Harbor' });
+  const refusal: unknown = await saveProject(httpProjects(fetchFn), makeNewProject(), MAKING).catch(
+    (error: unknown) => error,
+  );
+  assert.deepEqual([fieldOf(refusal, 'kind'), fieldOf(refusal, 'name')], ['name-taken', 'Harbor']);
+});
+
+void test('#136 AC6: that a person makes projects is read only when the server says so', async () => {
+  const told = [true, false, 'yes', undefined].map(async (newProjects) => {
+    const person = { ...makeSignedInPerson(), newProjects };
+    const read = await httpSession(fakeServer(200, { person, ways: [] }).fetchFn).read();
+    return read.person !== null && 'newProjects' in read.person ? read.person.newProjects : null;
+  });
+  assert.deepEqual(await Promise.all(told), [true, null, null, null]);
 });

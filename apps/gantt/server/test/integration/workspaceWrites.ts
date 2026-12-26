@@ -34,6 +34,7 @@ import { makeCardFields, makeCardStep } from '../cards.ts';
 import { makeCheckDecision, makeDismissed } from '../decisions.ts';
 import { CALLBACK, makeEmail, makeIssuedCode, makeIssuedToken, makeLogEntry } from '../factories.ts';
 import { digestOf, makeSentInvitation } from '../inviting.ts';
+import { makeHarbor, makeMade } from '../ownProjects.ts';
 import { makeKnown, makeProjectStep } from '../projects.ts';
 import { makeDeciding, makeKeptTimeOff, makeSentTimeOff } from '../timeOff.ts';
 import { makeStatusAdded, makeTypeAdded } from '../work.ts';
@@ -116,6 +117,7 @@ export function namesAndInvitations(db: Kysely<Database>, id: string): Write[] {
   return [
     ['projects learned', () => projects.keep(() => [makeKnown()])],
     ['project renamed', () => projects.change({ id: 'acmewebsite', seen: 0 }, () => changed)],
+    ['project made', () => projects.add(() => ({ project: makeHarbor(), step: makeMade() }), null)],
     ...listsChanged(db, id),
     ['invitation', () => new DbInvitations(db).send(id, makeSentInvitation('one'))],
     ['invitation used', () => new DbInvitations(db).redeem(digestOf('one'), 1_900_000_000)],

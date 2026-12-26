@@ -22,7 +22,7 @@
  * name's: there every name gets 403 with `reason: "account-only"`, and so does, at the copy's own address, a name that
  * is in such workspaces alone.
  */
-import type { MemberRights } from '@vikha/domain';
+import { mayAddProjects, type MemberRights } from '@vikha/domain';
 import type { Hono, MiddlewareHandler } from 'hono';
 import type { KeptName } from '../application/signInPorts.ts';
 import type { Entered } from '../application/workspacePorts.ts';
@@ -50,12 +50,17 @@ export const FORGOTTEN = cookie(WHO, '', { path: '/', seconds: 0 });
 /** The answer to a request a copy without sign-in gets on a public host name. */
 const NOT_HERE = 'This copy has no sign-in set up, so it opens only on its own machine';
 
+/** That the person makes projects in Vikha itself; absent for one who does not. */
+interface NewProjects {
+  readonly newProjects?: true;
+}
+
 /** A person as the page is told them: their address, null when they entered by name (#377), and their own rights. */
-type Told<P> = Omit<P, 'email'> & { readonly email: string | null; readonly rights: MemberRights | null };
+type Told<P> = Omit<P, 'email'> & { readonly email: string | null; readonly rights: MemberRights | null } & NewProjects;
 
 /**
  * The person as the page is told them, with what they may do in this workspace, as their own row of its access has it:
- * null for one who is not in it.
+ * null for one who is not in it; and whether they make projects.
  *
  * @security the rights are of the person told alone - one who may not see the people is told nobody else's
  */
@@ -65,7 +70,12 @@ export async function toldOf<P extends { readonly email: string }>(
 ): Promise<Told<P>> {
   const member = await team.memberOf(person.email);
   const rights = member === null ? null : { role: member.role, access: member.access, state: member.state };
-  return { ...person, email: mailboxOf(person.email), rights };
+  return {
+    ...person,
+    email: mailboxOf(person.email),
+    rights,
+    ...(mayAddProjects(member) ? { newProjects: true } : {}),
+  };
 }
 
 /** The person entering by this name: at a workspace's address only one already in it, elsewhere anyone. */
