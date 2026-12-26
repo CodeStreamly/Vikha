@@ -29,6 +29,7 @@ import type { VersionProps } from './versionProps.ts';
 import type { openSetup } from './workspaceSetup.ts';
 import type { Host } from './host.ts';
 import { helpProps, type HelpDeps } from './helpProps.ts';
+import { momentsIn } from './moments.ts';
 import { savedThrough, type SavingProps } from './savingProps.ts';
 
 /** What the page needs from the composition root: the window it lives in, today, and the use cases it calls. */
@@ -139,6 +140,7 @@ export function mountPage(
       ...entering.props({ opened, signedIn: deps.signedIn, redraw }),
       support: SUPPORT,
     };
-    root.render(React.createElement(Vikha.GanttApp, kept(opened, withMembers(props, deps.team()))));
+    const told = { ...props, ...momentsIn(props) };
+    root.render(React.createElement(Vikha.GanttApp, kept(opened, withMembers(told, deps.team()))));
   };
 }

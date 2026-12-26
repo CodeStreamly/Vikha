@@ -62,6 +62,7 @@ import { httpWaitingInvitations } from './infrastructure/httpWaitingInvitations.
 import { EnteredWorkspaces } from './application/enteredWorkspaces.ts';
 import { readWorkspaces } from './application/workspaces.ts';
 import { stepsAddress } from './presentation/workspaceSteps.ts';
+import { minuteIn } from './domain/wallClock.ts';
 import { mountNoWorkspace } from './presentation/noWorkspace.ts';
 import { ownerActsIn } from './presentation/deleting.ts';
 import { httpWorkspace } from './infrastructure/httpWorkspace.ts';
@@ -175,7 +176,7 @@ function openPlan(session: PageSession, entered: Entered): void {
   const workspace = ownedWorkspace(session, entered.workspaces.rows());
   const key = { source: httpAgentKey(fetchHere), workspace, reporter, redraw: switcherWiring.redraw };
   const clients = openConnectionsPart(connections, key);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = minuteIn(new Date(), new Intl.DateTimeFormat().resolvedOptions().timeZone).slice(0, 10);
   const people = openTeam(new MembersKeeper(members, session.person), reporter, readsMembers(session));
   const owner = session.person?.role === 'owner' ? ownerActsIn(window, entered.workspaces, deleting) : null;
   const setup = openSetup(setups, reporter, { owner, letIn });

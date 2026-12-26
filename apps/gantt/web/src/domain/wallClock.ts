@@ -14,3 +14,10 @@ export function minuteIn(moment: Date, timeZone: string): string {
   );
   return `${[year, month, day].join('-')}T${[hour, minute].join(':')}`;
 }
+
+/** A moment written with its zone, as the zone's clock shows it to the second, `2026-12-03T14:05:09`; no moment as it is. */
+export function wallTimeOf(moment: string, timeZone: string): string {
+  const date = new Date(moment);
+  if (Number.isNaN(date.getTime())) return moment;
+  return `${minuteIn(date, timeZone)}:${String(date.getUTCSeconds()).padStart(2, '0')}`;
+}
