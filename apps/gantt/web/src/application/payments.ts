@@ -13,7 +13,23 @@ import { orReported } from './fallback.ts';
 import type { ErrorReporter, PaymentsStore } from './ports.ts';
 
 /** Why an invoice written down, corrected or removed in a payment's window is not saved. */
-const NOT_KEPT = 'Vikha does not keep changes of an invoice yet';
+const NO_INVOICES = 'Vikha does not keep changes of an invoice yet';
+
+/** Why a payment added, taken out or put back is not saved. */
+const NOT_ADDED = 'Vikha does not add a payment or take one out yet';
+
+/** Why a payment's own terms are not saved while they are not settled. */
+const NOT_SETTLED = 'Vikha does not keep a payment in question or with no amount yet';
+
+/** The steps of a payment the server has no way to keep. */
+const ADDING: ReadonlySet<PaymentChange['action']> = new Set(['payment.add', 'payment.out', 'payment.back']);
+
+/** Why this save would be lost or refused by the server, or null when it keeps it. */
+function whyNotKept({ amount, question }: WindowPayment, action: PaymentChange['action']): string | null {
+  if (action.startsWith('invoice.')) return NO_INVOICES;
+  if (ADDING.has(action)) return NOT_ADDED;
+  return amount === null || (question ?? null) !== null ? NOT_SETTLED : null;
+}
 
 /**
  * Keep the receipts or the new terms; the saved payment (with its log) or the server's reason, which the form shows.
@@ -23,13 +39,16 @@ const NOT_KEPT = 'Vikha does not keep changes of an invoice yet';
  *
  * @knownIssue scope - who may change a payment is offered to add, correct and remove its invoices, which Vikha does not
  * keep yet (#567): each is refused with that reason
+ * @knownIssue scope - who may change payments is offered to add one, to take one out and to put one in question or
+ * without an amount, which Vikha does not keep yet (#564): each is refused with that reason
  */
 export function savePayment(
   store: PaymentsStore,
   payment: WindowPayment,
   change: PaymentChange,
 ): Promise<WindowPayment> {
-  if (change.action.startsWith('invoice.')) return Promise.reject(new Error(NOT_KEPT));
+  const why = whyNotKept(payment, change.action);
+  if (why !== null) return Promise.reject(new Error(why));
   return store.save(payment, change);
 }
 

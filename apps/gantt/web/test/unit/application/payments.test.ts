@@ -50,19 +50,52 @@ void test("the server's refusal reaches the form as the rejection", async () => 
   );
 });
 
-void test('a change of an invoice is refused with its reason, and nothing goes to the store', async () => {
-  const sent: string[] = [];
-  const invoices = store(
+/** A store that writes to `sent` each action it is given to keep. */
+function storeInto(sent: string[]): PaymentsStore {
+  return store(
     () => Promise.resolve(1),
     (p, { action }) => {
       sent.push(action);
       return Promise.resolve(p);
     },
   );
-  await assert.rejects(savePayment(invoices, payment, { ...change, action: 'invoice.add' }), {
+}
+
+void test('a change of an invoice is refused with its reason, and nothing goes to the store', async () => {
+  const sent: string[] = [];
+  await assert.rejects(savePayment(storeInto(sent), payment, { ...change, action: 'invoice.add' }), {
     message: 'Vikha does not keep changes of an invoice yet',
   });
   assert.deepEqual(sent, []);
+});
+
+for (const action of ['payment.add', 'payment.out', 'payment.back'] as const) {
+  void test(`a payment added, taken out or put back is refused with its reason, nothing sent: ${action}`, async () => {
+    const sent: string[] = [];
+    await assert.rejects(savePayment(storeInto(sent), payment, { ...change, action }), {
+      message: 'Vikha does not add a payment or take one out yet',
+    });
+    assert.deepEqual(sent, []);
+  });
+}
+
+const unsettled: readonly (readonly [string, Partial<GanttPayment>])[] = [
+  ['in question', { question: { on: 'the client signs' } }],
+  ['with no amount agreed', { amount: null }],
+];
+for (const [what, terms] of unsettled) {
+  void test(`a payment ${what} is refused with its reason, nothing sent, so it never looks saved`, async () => {
+    const sent: string[] = [];
+    const save = savePayment(storeInto(sent), { ...payment, ...terms }, { ...change, action: 'payment.edit' });
+    await assert.rejects(save, { message: 'Vikha does not keep a payment in question or with no amount yet' });
+    assert.deepEqual(sent, []);
+  });
+}
+
+void test('the terms of a payment that has its amount and is in no question go to the store', async () => {
+  const sent: string[] = [];
+  await savePayment(storeInto(sent), { ...payment, question: null }, { ...change, action: 'payment.edit' });
+  assert.deepEqual(sent, ['payment.edit']);
 });
 
 void test('the official rate, null when it has none, null when it did not answer, which is reported', async () => {
