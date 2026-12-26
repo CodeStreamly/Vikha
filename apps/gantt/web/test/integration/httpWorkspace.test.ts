@@ -47,6 +47,20 @@ void test("each refusal the server gives is a RequestRefusedError with the serve
   ]);
 });
 
+void test('a delete at an address that is no workspace’s any more is told apart from every other not found', async () => {
+  const error = 'There is no workspace at this address';
+  const gone = fakeServer(404, { error, reason: 'no-workspace', home: 'https://vikha.local' });
+  assert.equal(await httpWorkspace(gone.fetchFn).remove('Acme'), null);
+  const others: [number, object][] = [
+    [404, { error: 'Not Found' }],
+    [500, { error, reason: 'no-workspace' }],
+  ];
+  const outcomes = await outcomesOf(others, ([status, body]) =>
+    httpWorkspace(fakeServer(status, body).fetchFn).remove('Acme'),
+  );
+  assert.deepEqual(outcomes, ['HTTP 404', 'HTTP 500']);
+});
+
 void test('a failure of the server is an Error with its status, never a refusal', async () => {
   await assert.rejects(
     httpWorkspace(fakeServer(500, { error: 'Something went wrong on the server' }).fetchFn).remove('Acme'),

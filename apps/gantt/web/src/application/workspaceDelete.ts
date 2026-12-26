@@ -131,10 +131,15 @@ const REFUSED = { kind: RequestRefusedError, action: 'delete the workspace' };
  * @remarks
  * Rejects when it was not deleted, so the form says why and stays; a failure that is not the server's refusal is
  * also reported. The address of a workspace deleted at its own is no workspace's any more, so the session read again
- * there says where the copy's own is.
+ * there says where the copy's own is. One that is gone already, deleted elsewhere since the page was opened, leaves the
+ * browser at the start of the same address, which says that no workspace is there and leads to the copy's own.
  */
 export async function deleteWorkspace(ports: DeletePorts, { name }: { readonly name: string }): Promise<Deleted> {
   const isLast = await reportedUnless(ports.reporter, REFUSED, () => ports.workspace.remove(name));
+  if (isLast === null) {
+    ports.go(START);
+    return { ok: true, last: false };
+  }
   const { home = '' } = await readSession(ports.session, ports.reporter);
   ports.go(`${home}${START}`);
   return { ok: true, last: isLast };

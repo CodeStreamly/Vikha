@@ -19,10 +19,13 @@ import {
   makeWorkspaceRow,
 } from '../../signingIn.ts';
 
-/** A workspace server that deletes the copy's last, or refuses or fails with this error; the names it was given. */
-function fakeWorkspace(failure: Error | null = null): WorkspaceServer & { readonly names: string[] } {
+/** A workspace server that answers a delete so, the copy's last unless told, or fails with this error; the names it was given. */
+function fakeWorkspace(
+  failure: Error | null = null,
+  isLast: boolean | null = true,
+): WorkspaceServer & { readonly names: string[] } {
   const { names, call } = fakeNamedCall(failure);
-  return { names, remove: (name) => call(name).then(() => true) };
+  return { names, remove: (name) => call(name).then(() => isLast) };
 }
 
 /** What opening the page did: where it sent the browser, whom it asked to sign in, what it reported. */
@@ -121,8 +124,8 @@ void test('a session that cannot be read is reported and the person is sent to t
 });
 
 /** Acme's delete, answered with this failure (null: deleted), the session then read; where it went and what it did. */
-function makeDeleting(failure: Error | null, session: PageSession | Error = SIGNED_IN) {
-  const [workspace, went, seen] = [fakeWorkspace(failure), [] as string[], reporter()];
+function makeDeleting(failure: Error | null, session: PageSession | Error = SIGNED_IN, isLast: boolean | null = true) {
+  const [workspace, went, seen] = [fakeWorkspace(failure, isLast), [] as string[], reporter()];
   const ports = { workspace, session: fakeSession(session), reporter: seen, go: (url: string) => went.push(url) };
   return { remove: () => deleteWorkspace(ports, { name: 'Acme' }), names: workspace.names, went, seen };
 }
@@ -141,6 +144,12 @@ void test('#709: deleted at its own address, which is nobody’s then, it leaves
     [gone.went, unread.went, unread.seen.reports],
     [['https://vikha.local/'], ['/'], [['HTTP 502', { action: 'read the session' }]]],
   );
+});
+
+void test('a workspace that is gone already leaves the browser at the start of its address, which says so', async () => {
+  const nowhere = { person: null, ways: [], names: [], home: 'https://vikha.local' };
+  const { remove, went, seen } = makeDeleting(null, nowhere, null);
+  assert.deepEqual([await remove(), went, seen.reports], [{ ok: true, last: false }, ['/'], []]);
 });
 
 void test("the server's refusal rejects for the form to say, sends nobody anywhere and reports nothing", async () => {

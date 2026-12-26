@@ -96,6 +96,14 @@ function failure(reason: string, body: unknown): Error {
   return new Error(reason, { cause: fieldOf(body, 'unreadable') });
 }
 
+/** The status of an answer at an address that is no workspace's, which every other thing not found shares. */
+const NOT_FOUND = 404;
+
+/** Whether the answer says that no workspace has the address asked at. */
+export function isNowhere(status: number, body: unknown): boolean {
+  return status === NOT_FOUND && fieldOf(body, 'reason') === 'no-workspace';
+}
+
 /** The answer's body, or why it could not be read, which holds none of an answer's fields. */
 export function bodyOf(reply: Reply): Promise<unknown> {
   return reply.json().catch((unreadable: unknown) => ({ unreadable }));

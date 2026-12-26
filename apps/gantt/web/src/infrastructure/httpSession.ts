@@ -23,7 +23,7 @@ import type {
   WorkspaceRole,
 } from '../application/session.ts';
 import { rightsOf } from './httpMembers.ts';
-import { fieldOf, isTextOrNull, textOf } from './serverAnswer.ts';
+import { fieldOf, isNowhere, isTextOrNull, textOf } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
 /** The status of a request from nobody signed in. */
@@ -31,9 +31,6 @@ const UNAUTHORIZED = 401;
 
 /** The status to a person not in the workspace at the address, and to somebody in none. */
 const FORBIDDEN = 403;
-
-/** The status at an address no workspace has. */
-const NOT_FOUND = 404;
 
 /** The status of a sign-out done. */
 const NO_CONTENT = 204;
@@ -83,9 +80,7 @@ function personOf(body: unknown): SignedInPerson | null {
 
 /** The copy's own address, when the answer says no workspace has the one asked at; else null. */
 function homeOf(reply: Reply, body: unknown): string | null {
-  const home = fieldOf(body, 'home');
-  const isNowhere = reply.status === NOT_FOUND && fieldOf(body, 'reason') === 'no-workspace';
-  return isNowhere && typeof home === 'string' ? home : null;
+  return isNowhere(reply.status, body) ? textOf(body, 'home') : null;
 }
 
 /** Who the answer refuses as not in the workspace at the address, and why; null when it refuses nobody so. */
