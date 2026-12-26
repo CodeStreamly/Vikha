@@ -150,12 +150,12 @@ void test('#386 AC1, AC3: a name in no workspace is shown the steps at once, and
   );
 });
 
-void test('#386 AC1: an account in none is asked how it is seen too', async () => {
+void test('#764 AC5: an account in none is not asked for the name its sign-in gave', async () => {
   const { asides, made } = makeAsides([]);
   await asides.wait(makeInNone({ waiting: { name: 'Omar', email: makeEmail('omar'), canAdd: true } }));
   assert.deepEqual(
     made.map(({ steps }) => steps),
-    [['company', 'you', 'start']],
+    [['company', 'start']],
   );
 });
 

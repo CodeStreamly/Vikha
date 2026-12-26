@@ -18,9 +18,9 @@ paths:
 - **A workspace is a company**: its projects, people and settings, worked in only at its own address (`acme.vikha.local`
   on a local copy, `acme.<Vikha's own domain>` in the hosted Vikha): the copy's own leads a person there and opens none
   (#709). The owner may change it; the old one leads to the new until another takes it (#385, #387).
-- **Making a workspace** asks step by step for the company's name, its address, the person and the first teammates,
-  and ends with a choice: start from the example (the invented seed data, deleted in one action) or empty (#386).
-  Whoever is new to a copy and may make one meets these steps at once; nothing is made before the last.
+- **Making a workspace** asks step by step for the company's name, its address, the person unless their sign-in names
+  them, and the first teammates, and ends with a choice: the example (invented data, deleted in one action) or empty
+  (#386). Whoever is new to a copy and may make one meets these steps at once; nothing is made before the last.
 - **A person's own settings are apart from the workspace's**: each has its own menu and its own window (#397).
 - **Who owns a copy:** whoever makes the first workspace of a copy that holds none. A workspace with no owner yet (from
   before owners) goes, on a server, to the first of its team who signs in; on its own machine, to the first who enters,
@@ -28,8 +28,8 @@ paths:
 - One account can belong to several workspaces: its own (owner) and others' (invited), and moves between them in the
   switcher, never by looking for an address. The owner sees everything.
 - **The switcher lists every workspace this browser has entered**, each under its own sign-in (a name on a local
-  copy, a Google account), as Slack does; a row whose sign-in ran out leads to signing in again. «Add» in the
-  switcher makes a new empty workspace owned by the person, without signing out.
+  copy, a Google account), as Slack does; a row whose sign-in ran out leads to signing in again. «Add» there makes a
+  new workspace without leaving the address or signing out, owned by the account the person chooses (#767).
 - Access is **flexible, per person**: a role is only a template; rights are set per area (tasks, chart, load, time
   off, money, people, settings), per project, view or edit. Two developers may see different things.
 - **What belongs to the whole workspace** (a check, an automation, a problem of no single project, its own settings) is

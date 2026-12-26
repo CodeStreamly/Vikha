@@ -66,17 +66,42 @@ void test('AC3: one who entered by name is not asked for it again, and no step i
   );
 });
 
-void test('#393 AC1: one with an account is asked how they are seen, filled in from it, and the workspace is made so', async () => {
-  const picture = 'https://photos.example/nadia.png';
-  const { props, steps } = makeSteps(null, { account: { email: makeEmail('nadia'), picture } });
-  await props?.onFinish(makeFinished({ person: { name: 'Nadia Berg', picture } }));
+void test('#764 AC5: one with an account is not asked how they are seen: the workspace is made with its name and photo', async () => {
+  const account = { email: makeEmail('nadia'), picture: 'https://photos.example/nadia.png' };
+  const { props, steps } = makeSteps(null, { account });
+  await props?.onFinish(makeFinished());
+  assert.deepEqual(
+    [props?.steps, steps],
+    [
+      ['company', 'start'],
+      ['add Lumen Works at lumen-works, empty, seen as Nadia with account', 'to /'],
+    ],
+  );
+});
+
+void test('#764 AC5: an account that gives no name is asked for one, and the workspace is made as they answer', async () => {
+  const email = makeEmail('nadia');
+  const { props, steps } = makeSteps(null, { account: { email, name: email } });
+  await props?.onFinish(makeFinished({ person: { name: 'Nadia Berg', picture: null } }));
   assert.deepEqual(
     [props?.steps, props?.person, steps[0]],
     [
       ['company', 'you', 'start'],
-      { name: 'Nadia', picture },
+      { name: email, picture: null },
       'add Lumen Works at lumen-works, empty, seen as Nadia Berg with account',
     ],
+  );
+});
+
+void test('#764 AC5: an account’s address in place of its name is no name, in whatever case either is written', () => {
+  const [small, capital] = [makeEmail('nadia'), makeEmail('nadia').toUpperCase()];
+  const accounts = [
+    { email: small, name: capital },
+    { email: capital, name: small },
+  ];
+  assert.deepEqual(
+    accounts.map((account) => makeSteps(null, { account }).props?.steps?.includes('you')),
+    [true, true],
   );
 });
 

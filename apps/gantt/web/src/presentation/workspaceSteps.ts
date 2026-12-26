@@ -9,9 +9,9 @@
  * The address carries the view the person was at behind its `#`, and leaving goes back to it.
  */
 import type { ReactElement } from 'react';
-import type { WorkspaceStep, WorkspaceStepsProps } from '../../../design-system/index.d.ts';
+import type { NewWorkspace, WorkspaceStep, WorkspaceStepsProps } from '../../../design-system/index.d.ts';
 import type { ErrorReporter } from '../application/ports.ts';
-import { faceOf } from '../application/profile.ts';
+import { faceOf, type SentFace } from '../application/profile.ts';
 import type { SignedInPerson } from '../application/session.ts';
 import {
   addWorkspace,
@@ -22,14 +22,28 @@ import {
 } from '../application/workspaces.ts';
 import { mountInLook, type PageHost } from './viewersLook.ts';
 
+/** Who makes the workspace. */
+type Maker = Pick<SignedInPerson, 'name' | 'email' | 'picture'>;
+
+/** Whether the sign-in names the person: by the name entered or the account's; one with none has its address there. */
+function isNamed({ name, email }: Maker): boolean {
+  return name.toLowerCase() !== email?.toLowerCase();
+}
+
 /**
  * The steps there are: the company with its address, how the person is seen in it, then the example or an empty start.
  *
  * @remarks
- * One who entered by name is seen by that name, so they are not asked; nobody can be invited yet, so that is no step.
+ * One whose sign-in names them is seen so, and is not asked (#764); nobody can be invited yet, so that is no step.
  */
-function stepsFor({ email }: Pick<SignedInPerson, 'email'>): WorkspaceStep[] {
-  return email === null ? ['company', 'start'] : ['company', 'you', 'start'];
+function stepsFor(maker: Maker): WorkspaceStep[] {
+  return isNamed(maker) ? ['company', 'start'] : ['company', 'you', 'start'];
+}
+
+/** How the person is seen in the workspace made: as they answered, else as their account names them; null for a name. */
+function seenAs(answered: NewWorkspace['person'], { name, email, picture }: Maker): SentFace | null {
+  if (answered !== null) return faceOf(answered, picture);
+  return email === null ? null : faceOf({ name, picture }, picture);
 }
 
 /** The part of the window the steps mount into: `#root`, the viewer's look, React, WorkspaceSteps and the address. */
@@ -39,7 +53,7 @@ type StepsHost = PageHost<{ readonly WorkspaceSteps: (props: WorkspaceStepsProps
 
 /** What the steps need: who makes the workspace, those the browser entered, the server that makes it, and where a failure goes. */
 interface StepsDeps {
-  readonly person: Pick<SignedInPerson, 'name' | 'email' | 'picture'>;
+  readonly person: Maker;
   /** Null when they could not be read. */
   readonly rows: readonly WorkspaceRow[] | null;
   /** The copy's own address, when the steps are opened at a workspace's. */
@@ -82,10 +96,8 @@ export function mountSteps(
     ending: endingOf(rows) ?? `.${own}`,
     person: { name: person.name, picture: person.picture },
     onCheckAddress: (address) => askAddress({ source, reporter }, address),
-    onFinish: ({ name, address, start, person: face }) => {
-      const seen = face === null ? null : faceOf(face, person.picture);
-      return addWorkspace({ source, reporter, go }, { name, address, start, person: seen });
-    },
+    onFinish: ({ name, address, start, person: answered }) =>
+      addWorkspace({ source, reporter, go }, { name, address, start, person: seenAs(answered, person) }),
     onCancel: () => {
       go(leavesTo ?? `/${hash}`);
     },
