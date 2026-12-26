@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.19.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.18.0...vikha-v0.19.0) (2026-12-26)
+
+
+### Features
+
+* **#129:** a project's earlier name is put back, and a refused name says which project has it ([51d3d5e](https://github.com/CodeStreamly/Vikha/commit/51d3d5ef4f73f7efe9814b81e549f31493830ce3)), closes [#129](https://github.com/CodeStreamly/Vikha/issues/129)
+* **#136:** a project is made in Vikha itself, with no project in the tracker ([f0547e4](https://github.com/CodeStreamly/Vikha/commit/f0547e49bb3b1cdc8af6ad04d8e22c229e834e18)), closes [#136](https://github.com/CodeStreamly/Vikha/issues/136)
+* **#241:** a workspace keeps its own statuses and types of work ([8618609](https://github.com/CodeStreamly/Vikha/commit/861860914495d72fdf3d5a786b4414be13bfb84a)), closes [#241](https://github.com/CodeStreamly/Vikha/issues/241)
+* **#241:** an agent reads and changes the workspace's statuses and types over MCP ([bb013be](https://github.com/CodeStreamly/Vikha/commit/bb013be45c31d039f27e760007793aa54cbc33fe)), closes [#241](https://github.com/CodeStreamly/Vikha/issues/241)
+* **#241:** the settings' page adds, renames and removes the workspace's statuses and types ([ab87757](https://github.com/CodeStreamly/Vikha/commit/ab87757ed7442fac449fb426fd4a25c085acb3d4)), closes [#241](https://github.com/CodeStreamly/Vikha/issues/241)
+* **#770:** one connection of an agent opens the workspaces its person chose ([377783d](https://github.com/CodeStreamly/Vikha/commit/377783d94e48518d9299ca62a80fad2a945c4ead)), closes [#770](https://github.com/CodeStreamly/Vikha/issues/770)
+
+
+### Bug Fixes
+
+* **#136:** the example deleted takes its projects out of what people see ([aa7ea0e](https://github.com/CodeStreamly/Vikha/commit/aa7ea0e6fc737ef1fb83f7d78e527443105fa82c)), closes [#136](https://github.com/CodeStreamly/Vikha/issues/136)
+* **#497:** whoever makes a company is on its team, so its owner makes the first project ([6222839](https://github.com/CodeStreamly/Vikha/commit/6222839ed9053af12fec69663e6891f314446d5e)), closes [#497](https://github.com/CodeStreamly/Vikha/issues/497)
+* **#564:** «Add payment» opens in a company with no payment yet ([64dd780](https://github.com/CodeStreamly/Vikha/commit/64dd7802050dd27b1b3372943c9c1ffd7e90bfac)), closes [#564](https://github.com/CodeStreamly/Vikha/issues/564)
+* **#786:** a person keeps the role and the projects they are given ([d901834](https://github.com/CodeStreamly/Vikha/commit/d90183444e9bd97b856acc8007874aa7221e9a12)), closes [#786](https://github.com/CodeStreamly/Vikha/issues/786)
+* a link to a record opens it, however late the plan comes ([43cda41](https://github.com/CodeStreamly/Vikha/commit/43cda41799a371d25129031523bd78230057938f))
+* a migration that lets a column be empty is no breaking change ([a56abeb](https://github.com/CodeStreamly/Vikha/commit/a56abeba613ec4903d1f254cc40b3fc30a9808c1))
+* an answer nobody waits for any more is let go ([3d0cb41](https://github.com/CodeStreamly/Vikha/commit/3d0cb4167bf8ada469086401f1c8f30a757eae44))
+* an open page asks about a new version as soon as the person comes back to it ([8c7a815](https://github.com/CodeStreamly/Vikha/commit/8c7a815db51943fcb7364b1431abf01d7a6750cc))
+
 ## [0.18.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.17.0...vikha-v0.18.0) (2026-12-26)
 
 
