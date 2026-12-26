@@ -10,6 +10,7 @@ import type { WorkspaceMember as ServerMember } from '@vikha/domain';
 import { MembersKeeper, ownRow } from '../../../src/application/members.ts';
 import type { MembersStore } from '../../../src/application/ports.ts';
 import { makeEmail } from '../../fixtures.ts';
+import { asTold } from '../../inviting.ts';
 import { makeRights } from '../../signingIn.ts';
 
 /** Omar on no card of the team, finance, as the server sends him. */
@@ -48,7 +49,7 @@ async function rowsFor(
   viewer: { readonly email: string | null; readonly member: string | null },
   listed: ServerMember[],
 ): Promise<(string | undefined)[][]> {
-  const rows = await new MembersKeeper(makeStore(listed), viewer).read();
+  const rows = await new MembersKeeper(makeStore(listed), asTold, viewer).read();
   return rows.map(({ person, email, role }) => [person ?? 'off the team', email, role]);
 }
 
@@ -62,7 +63,7 @@ const [DANAS, OMARS, LINAS] = [
 void test('AC2: a change of one off the team is sent for their address, whatever its case, and answered under it', async () => {
   const kept = makeOmar({ role: 'client', access: { projects: ['site'] } });
   const store = makeStore([makeLina(), makeOmar()], [makeLina(), kept]);
-  const keeper = new MembersKeeper(store);
+  const keeper = new MembersKeeper(store, asTold);
   await keeper.read();
   const asked = { person: null, email: makeEmail('Omar'), role: 'client', state: 'active' } as const;
   const saved = await keeper.save({ ...asked, access: { projects: ['site'] } }, CHANGE);
@@ -77,11 +78,11 @@ void test('AC2: a change of one off the team is sent for their address, whatever
 
 void test('AC3: a save answered once the card is on the team keeps the row it was made on; the next read names it', async () => {
   const onTeam = makeOmar({ person: 'dev-7' });
-  const keeper = new MembersKeeper(makeStore([makeOmar()], [onTeam]));
+  const keeper = new MembersKeeper(makeStore([makeOmar()], [onTeam]), asTold);
   await keeper.read();
   const row = { person: null, email: makeEmail('omar'), role: 'finance', state: 'active' } as const;
   const saved = await keeper.save(row, CHANGE);
-  const next = await new MembersKeeper(makeStore([onTeam])).read();
+  const next = await new MembersKeeper(makeStore([onTeam]), asTold).read();
   assert.deepEqual(
     [saved, next],
     [{ ...row, access: {} }, [{ person: 'dev-7', role: 'finance', access: {}, state: 'active' }]],

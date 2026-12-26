@@ -25,6 +25,12 @@ function makeRoster(kept: Roster['kept'] = []): Roster {
   return { owner: makeEmail('nadia'), team: teamFrom(makeSeedTeam()), kept };
 }
 
+/** Omar as he is kept once invited to the pier's project alone, to see its money. */
+function makeOmarOfPier() {
+  const access = { projects: ['pier'] };
+  return workspaceMember({ email: makeEmail('omar'), person: null, role: 'finance', access, state: 'invited' });
+}
+
 test('AC1: the link is the invitation’s page with the token as its fragment, and lives seven days', () => {
   assert.deepEqual(
     [invitationLink('https://vikha.local', 'token-1'), INVITED_FOR],
@@ -43,6 +49,38 @@ test('AC1: the invited member is kept invited, by their lower-case email, as the
       workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'member', state: 'invited' }),
     ],
   );
+});
+
+test('the invited member has the access given, its projects and areas with it', () => {
+  const given = { role: 'finance', access: { areas: { load: 'none' }, projects: ['pier'] } } as const;
+  const member = invitedMember(makeRoster(), makeEmail('nadia'), makeInvitee({ given }));
+  assert.deepEqual(member, { email: makeEmail('omar'), person: null, ...given, state: 'invited' });
+});
+
+test('whoever is sent a link again keeps the access they have; one nobody invited is given none', () => {
+  const omar = makeOmarOfPier();
+  const again = makeInvitee({ given: null });
+  assert.deepEqual(invitedMember(makeRoster([omar]), makeEmail('nadia'), again), omar);
+  assert.throws(() => invitedMember(makeRoster(), makeEmail('nadia'), again), {
+    name: 'RefusedError',
+    message: 'Nobody at this address was invited yet; invite them with a role',
+  });
+});
+
+test('nobody is invited to more projects than the one who invites sees', () => {
+  const access = { areas: { people: 'edit' }, projects: ['pier'] } as const;
+  const dana = workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'member', access });
+  const asked = [{ projects: ['pier'] }, { projects: ['pier', 'harbor'] }, {}];
+  const told = asked.map((given) => {
+    try {
+      const invitee = makeInvitee({ given: { role: 'member', access: given } });
+      return invitedMember(makeRoster([dana]), makeEmail(), invitee).access;
+    } catch (error: unknown) {
+      return String(error);
+    }
+  });
+  const refused = 'NotAllowedError: Nobody grants more than they hold themselves';
+  assert.deepEqual(told, [{ projects: ['pier'] }, refused, refused]);
 });
 
 test('AC2: an open invitation opens until its last second', () => {
@@ -86,9 +124,12 @@ test('AC7: somebody who may not edit the team invites nobody', () => {
 
 test('AC7: a manager gives no more than they hold: nobody is invited as the owner', () => {
   const dana = workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'manager' });
-  assert.throws(() => invitedMember(makeRoster([dana]), makeEmail(), makeInvitee({ role: 'owner' })), {
-    name: 'NotAllowedError',
-  });
+  assert.throws(
+    () => invitedMember(makeRoster([dana]), makeEmail(), makeInvitee({ given: { role: 'owner', access: {} } })),
+    {
+      name: 'NotAllowedError',
+    },
+  );
 });
 
 test('AC7: somebody in the workspace already is not invited again', () => {

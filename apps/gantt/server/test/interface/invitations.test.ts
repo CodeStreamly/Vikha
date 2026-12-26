@@ -122,12 +122,20 @@ test('AC1: the owner invites Omar and gets his link once; «Team and access» li
   assert.partialDeepStrictEqual(listed.body, { members: [{ role: 'owner' }, member] });
 });
 
+test('Omar invited to one project is kept with that one, and a link sent again changes nothing of it', async () => {
+  const { dana } = await makeInvitingApp();
+  const kept = { role: 'finance', access: { projects: ['pier'] } } as const;
+  await dana.post('/api/invitations', makeInvitee({ given: kept }));
+  assert.equal((await dana.post('/api/invitations', makeInvitee({ given: null }))).status, 201);
+  assert.partialDeepStrictEqual((await dana.open('/api/members')).body, { members: [{ role: 'owner' }, kept] });
+});
+
 test('AC2: the link shows nobody signed in what it opens, then the browser reads it again with no token', async () => {
   const { dana, omar } = await makeInvitingApp();
   await dana.post('/api/invitations', makeInvitee());
   const read = await omar.post('/api/invitations/read', { token: 'secret-1' });
-  const { name, email, role } = makeInvitee();
-  const shown = { workspace: { name: 'Acme' }, name, email, role };
+  const { name, email } = makeInvitee();
+  const shown = { workspace: { name: 'Acme' }, name, email, role: 'member' };
   assert.deepEqual([read.status, read.body], [200, { ...shown, by: 'Dana', expires: '2027-01-22T08:00:00.000Z' }]);
   assert.deepEqual([omar.jar.get('vikha_invite'), await omar.post('/api/invitations/read', {})], ['secret-1', read]);
 });
@@ -256,7 +264,12 @@ test('AC7: a member who may not edit the team invites nobody', async () => {
 
 test('AC7: an invitation is asked for with a name, an address and a role to give: 400 without', async () => {
   const { dana, store } = await makeInvitingApp();
-  const wrong = [makeInvitee({ name: ' ' }), makeInvitee({ email: 'omar' }), makeInvitee({ role: 'owner' }), {}];
+  const wrong = [
+    makeInvitee({ name: ' ' }),
+    makeInvitee({ email: 'omar' }),
+    makeInvitee({ given: { role: 'owner', access: {} } }),
+    {},
+  ];
   const statuses: (number | string)[] = [];
   for (const body of wrong) statuses.push((await dana.post('/api/invitations', body)).status);
   assert.deepEqual([statuses, store.held], [[400, 400, 400, 400], []]);

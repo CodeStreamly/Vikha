@@ -9,7 +9,12 @@ import { test } from 'node:test';
 import type { WorkspaceMember as ServerMember } from '@vikha/domain';
 import { MembersKeeper, openMembers } from '../../../src/application/members.ts';
 import type { MembersStore } from '../../../src/application/ports.ts';
+import { outcomesOf } from '../../calls.ts';
+import { openDesignSystem } from '../../designSystem.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
+import { asTold } from '../../inviting.ts';
+
+const { GanttRoles } = await openDesignSystem();
 
 /** A server member: Dana on the team as `dev-1`, a member, unless told otherwise. */
 function makeServerMember(over: Partial<ServerMember> = {}): ServerMember {
@@ -35,7 +40,7 @@ void test('AC1: members are shown by their place on the team; one off the team b
     makeServerMember(),
     makeServerMember({ email: 'omar@acme.example', person: null, state: 'invited' }),
   ]);
-  assert.deepEqual(await new MembersKeeper(store).read(), [
+  assert.deepEqual(await new MembersKeeper(store, asTold).read(), [
     { person: 'pm-1', role: 'owner', access: {}, state: 'active' },
     { person: 'dev-1', role: 'member', access: {}, state: 'active' },
     { person: null, email: 'omar@acme.example', role: 'member', access: {}, state: 'invited' },
@@ -44,7 +49,7 @@ void test('AC1: members are shown by their place on the team; one off the team b
 
 void test('a change is sent as the person’s access by their email, with its summary as why, and the kept one returned', async () => {
   const store = fakeMembers([makeServerMember()]);
-  const keeper = new MembersKeeper(store);
+  const keeper = new MembersKeeper(store, asTold);
   await keeper.read();
   const saved = await keeper.save(
     { person: 'dev-1', role: 'finance', access: { areas: { money: 'view' } }, state: 'active' },
@@ -59,9 +64,26 @@ void test('a change is sent as the person’s access by their email, with its su
   );
 });
 
+void test('a save sends the role and the projects chosen in the form, and nothing of an access it cannot keep', async () => {
+  const store = fakeMembers([makeServerMember()]);
+  const keeper = new MembersKeeper(store, GanttRoles);
+  const listed = await keeper.read();
+  const given = ['finance', 'sponsor'].flatMap((role) =>
+    listed.map((dana) => GanttRoles.edit.give(dana, [{ role, projects: ['pier'] }], [])),
+  );
+  const change = { action: 'member.edit', comment: '', summary: 'Dana changed' } as const;
+  const told = await outcomesOf(given, (member) => keeper.save(member, change));
+  const kept = { role: 'finance', access: { projects: ['pier'] } } as const;
+  assert.deepEqual(store.saved, [[makeServerMember(kept), 'Dana changed']]);
+  assert.deepEqual(told, [
+    'read',
+    'Vikha keeps one role for a person yet: manager, member or finance; nothing was changed',
+  ]);
+});
+
 void test('a comment, when given, is the why; a person the server did not list is refused', async () => {
   const store = fakeMembers([makeServerMember()]);
-  const keeper = new MembersKeeper(store);
+  const keeper = new MembersKeeper(store, asTold);
   await keeper.read();
   await keeper.save(
     { person: 'dev-1', role: 'member', state: 'left' },
@@ -80,7 +102,7 @@ void test('a comment, when given, is the why; a person the server did not list i
 void test('a change of one invited since the last read is kept: the server lists them already', async () => {
   const listed = [makeServerMember()];
   const store = fakeMembers(listed);
-  const keeper = new MembersKeeper(store);
+  const keeper = new MembersKeeper(store, asTold);
   await keeper.read();
   const invited = makeServerMember({ email: makeEmail('omar'), person: null, state: 'invited' });
   listed.push(invited);
@@ -94,7 +116,7 @@ void test('a change of one invited since the last read is kept: the server lists
 
 void test('a list the server cannot give is reported, and no «Team and access» is offered', async () => {
   const kept = reporter();
-  assert.equal(await openMembers(new MembersKeeper(fakeMembers([], true)), kept), null);
+  assert.equal(await openMembers(new MembersKeeper(fakeMembers([], true), asTold), kept), null);
   assert.deepEqual(kept.reports, [['offline', { action: 'read the workspace’s members' }]]);
 });
 
@@ -103,7 +125,7 @@ void test('a person the server no longer lists after the save is refused, not sh
     list: () => Promise.resolve([makeServerMember()]),
     save: () => Promise.resolve([]),
   };
-  const keeper = new MembersKeeper(store);
+  const keeper = new MembersKeeper(store, asTold);
   await keeper.read();
   await assert.rejects(
     keeper.save(
@@ -120,7 +142,7 @@ void test('the save answers the person as the server kept them, found among the 
     list: () => Promise.resolve([nadia, makeServerMember()]),
     save: () => Promise.resolve([nadia, makeServerMember({ role: 'client', access: { projects: ['site'] } })]),
   };
-  const keeper = new MembersKeeper(store);
+  const keeper = new MembersKeeper(store, asTold);
   const shownAtFirst = await keeper.read();
   const saved = await keeper.save(
     { person: 'dev-1', role: 'client', access: { projects: 'all' }, state: 'active' },
@@ -137,14 +159,14 @@ void test('the save answers the person as the server kept them, found among the 
 
 void test('a member who sees every project is shown seeing all of them', async () => {
   const store = fakeMembers([makeServerMember({ access: { projects: 'all' } })]);
-  assert.deepEqual(await new MembersKeeper(store).read(), [
+  assert.deepEqual(await new MembersKeeper(store, asTold).read(), [
     { person: 'dev-1', role: 'member', access: { projects: 'all' }, state: 'active' },
   ]);
 });
 
 void test('a member with no place on the team is refused by their email, never matched to another one off the team', async () => {
   const store = fakeMembers([makeServerMember({ email: 'omar@acme.example', person: null, state: 'invited' })]);
-  const keeper = new MembersKeeper(store);
+  const keeper = new MembersKeeper(store, asTold);
   await keeper.read();
   await assert.rejects(
     keeper.save(
@@ -164,9 +186,8 @@ void test('a member with no place on the team is refused by their email, never m
 });
 
 void test('members read again are taken up only when asked: until then a change goes over the ones before', async () => {
-  const kept = [makeServerMember()];
-  const store = fakeMembers(kept);
-  const keeper = new MembersKeeper(store);
+  const store = fakeMembers([makeServerMember()]);
+  const keeper = new MembersKeeper(store, asTold);
   await keeper.read();
   store.list = () => Promise.resolve([makeServerMember({ email: 'omar@acme.example', role: 'client' })]);
   const take = await keeper.again();

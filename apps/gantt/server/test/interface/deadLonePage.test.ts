@@ -109,7 +109,7 @@ test('an invitation made through a kept sign-in beside a dead lone session names
   const copy = await waitingCopy();
   holding(copy, NET, [heldAs(copy, makeSignedIn())], 'workspace-1');
   givenDead(copy.browser, NET);
-  const body = { email: makeEmail('nora'), role: 'member', name: 'Nora' };
+  const body = { email: makeEmail('nora'), given: { role: 'member', access: {} }, name: 'Nora' };
   const sent = await copy.browser.ask(`${NET}/api/invitations`, { method: 'POST', body });
   const link = said(sent).link ?? '';
   assert.deepEqual([sent.status, link.slice(0, link.indexOf('#'))], [201, 'https://acme.vikha.acme.example/invite']);

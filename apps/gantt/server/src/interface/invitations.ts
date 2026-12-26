@@ -23,7 +23,7 @@ import { INVITE_PAGE, InvitationRefused, invitationLink, type InvitationRefusal 
 import { NotAllowedError } from '../domain/members.ts';
 import { renewedBefore } from './addressedPerson.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
-import { read } from './bodies.ts';
+import { ACCESS_GIVEN, read } from './bodies.ts';
 import { inviteKept, inviteLine, NO_INVITE } from './inviteCookie.ts';
 import { joining } from './leftSignIns.ts';
 import { loneStanding } from './loneSession.ts';
@@ -37,18 +37,21 @@ import { signedInPerson } from './signIn.ts';
 import { cameThrough, withCookies } from './switcher.ts';
 import { cameInto } from './visits.ts';
 
-/** The largest body taken: 4 KB. */
-const LIMIT = 4 * 1024;
+/** The largest body taken: 64 KB, a person with every project named. */
+const LIMIT = 64 * 1024;
 
 /** The copy's own page, which shows the invitation at its address. */
 const PAGE = { path: '/index.html', what: 'page for an invitation' };
 
-/** Whom an invitation is for. */
+/** Whom an invitation is for, and the access they are given; null for one sent a link again, who keeps theirs. */
 const INVITE = z
   .object({
     name: z.string().trim().min(1).max(200),
     email: z.email().max(320),
-    role: z.enum(['manager', 'member', 'finance', 'client']),
+    given: z
+      .object({ role: z.enum(['manager', 'member', 'finance', 'client']), access: ACCESS_GIVEN })
+      .strict()
+      .nullable(),
   })
   .strict();
 

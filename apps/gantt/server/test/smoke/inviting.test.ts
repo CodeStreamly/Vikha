@@ -30,9 +30,9 @@ test('an invitation sent is Omar’s as finance from Dana, kept by its token’s
 
 test('an override changes only its field', () => {
   assert.deepEqual(
-    [makeInvitee({ role: 'finance' }), makeKeptInvitation({ isUsed: true })],
+    [makeInvitee({ given: null }), makeKeptInvitation({ isUsed: true })],
     [
-      { ...makeInvitee(), role: 'finance' },
+      { ...makeInvitee(), given: null },
       { ...makeKeptInvitation(), isUsed: true },
     ],
   );

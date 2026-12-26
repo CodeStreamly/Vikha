@@ -117,6 +117,14 @@ export function rightsChange(text: string): AgentRights {
   return read(RIGHTS_CHANGE, text).rights;
 }
 
+/** The areas and projects changed by hand over a role. */
+export const ACCESS_GIVEN = z
+  .object({
+    areas: z.partialRecord(z.enum(ACCESS_AREAS), z.enum(['none', 'view', 'edit'])).optional(),
+    projects: z.union([z.literal('all'), z.array(z.string().min(1).max(200)).max(500)]).optional(),
+  })
+  .strict();
+
 /** A person's access as the page sends it: their role, the areas and projects changed by hand, their state. */
 const MEMBER_SAVE = z
   .object({
@@ -125,12 +133,7 @@ const MEMBER_SAVE = z
         email: z.email().max(320),
         person: z.string().min(1).max(200).nullable(),
         role: z.enum(['owner', 'manager', 'member', 'finance', 'client']),
-        access: z
-          .object({
-            areas: z.partialRecord(z.enum(ACCESS_AREAS), z.enum(['none', 'view', 'edit'])).optional(),
-            projects: z.union([z.literal('all'), z.array(z.string().min(1).max(200)).max(500)]).optional(),
-          })
-          .strict(),
+        access: ACCESS_GIVEN,
         state: z.enum(['invited', 'active', 'left']),
       })
       .strict(),

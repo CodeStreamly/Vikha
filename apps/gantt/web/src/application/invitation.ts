@@ -7,16 +7,21 @@
  * @security the token of an invitation - it is handed to the server once and kept nowhere on the page, in no report
  * either
  */
-import type { AccessRole, IsoDate, WorkspaceMember } from '@vikha/domain';
+import type { AccessRole, IsoDate, MemberRights, WorkspaceMember } from '@vikha/domain';
 import type { GanttAppProps, WorkspaceMember as ListedMember } from '../../../design-system/index.d.ts';
+import { shownAs } from './members.ts';
 import type { ErrorReporter } from './ports.ts';
 import { reportedUnless } from './reporting.ts';
+import { accessKept, type RolesReading } from './rolesKept.ts';
 
-/** Whom an invitation is for: their name, the address they are to sign in with, and their role. */
+/**
+ * Whom an invitation is for: their name, the address they are to sign in with, and the access they are given; null for
+ * one sent a link again, who keeps the access they have.
+ */
 interface Invitee {
   readonly name: string;
   readonly email: string;
-  readonly role: AccessRole;
+  readonly given: Pick<MemberRights, 'role' | 'access'> | null;
 }
 
 /** A person invited: the member the server keeps, and the link, shown this once, with the last day it works. */
@@ -61,6 +66,11 @@ export interface InvitationPorts {
   readonly reporter: ErrorReporter;
 }
 
+/** The ports with GanttApp's reading of a member by roles, which its form says an access in. */
+interface InvitingPorts extends InvitationPorts {
+  readonly roles: RolesReading;
+}
+
 /** «Invite» and «Send again» as GanttApp takes them. */
 type Inviting = Required<Pick<GanttAppProps, 'onInvite' | 'onInviteAgain'>>;
 
@@ -70,22 +80,27 @@ type Inviting = Required<Pick<GanttAppProps, 'onInvite' | 'onInviteAgain'>>;
  * @remarks
  * The server takes one person at a time, so the addresses go one after another, and the first refused stops the rest and
  * rejects with the server's reason. Those invited before it stay so; inviting them again only makes a new link. The form
- * asks for no name, so the address stands for it. The server sends no mail: the links are the person's to send.
+ * asks for no name, so the address stands for it. The server sends no mail: the links are the person's to send. An
+ * access the server has no way to keep is refused before anybody is invited (`rolesKept.ts`); whoever is sent a link
+ * again keeps the access they have.
  */
-export function inviting({ server, reporter }: InvitationPorts, today: IsoDate): Inviting {
+export function inviting({ server, reporter, roles }: InvitingPorts, today: IsoDate): Inviting {
   const expected = { kind: InvitationRefusedError, action: 'invite a person' };
-  const invite = async (email: string, role: AccessRole, by: string | null): Promise<ListedMember> => {
-    const sent = await reportedUnless(reporter, expected, () => server.invite({ name: email, email, role }));
-    const { person, state } = sent.member;
-    return { person, email: sent.member.email, role, state, by, invited: today, until: sent.until, link: sent.link };
+  const invite = async (invitee: Invitee, by: string | null): Promise<ListedMember> => {
+    const { member, until, link } = await reportedUnless(reporter, expected, () => server.invite(invitee));
+    return { ...shownAs({ member: member.person, email: member.email }, member), by, invited: today, until, link };
   };
   return {
-    onInvite: ({ emails, role }, { by }) =>
-      emails.reduce<Promise<ListedMember[]>>(
-        async (before, email) => [...(await before), await invite(email, role, by)],
+    onInvite: async ({ emails, ...chosen }, { by }) => {
+      const given = accessKept(chosen, null, roles);
+      return emails.reduce<Promise<ListedMember[]>>(
+        async (before, email) => [...(await before), await invite({ name: email, email, given }, by)],
         Promise.resolve([]),
-      ),
-    onInviteAgain: ({ email, role }, { by }) =>
-      email === undefined ? Promise.reject(new Error('They have no e-mail to be invited by')) : invite(email, role, by),
+      );
+    },
+    onInviteAgain: ({ email }, { by }) =>
+      email === undefined
+        ? Promise.reject(new Error('They have no e-mail to be invited by'))
+        : invite({ name: email, email, given: null }, by),
   };
 }

@@ -6,9 +6,13 @@
 import type { WorkspaceMember } from '@vikha/domain';
 import type { Invited as Asked } from '../../design-system/index.d.ts';
 import type { InvitationServer, Invited, OpenInvitation } from '../src/application/invitation.ts';
+import type { RolesReading } from '../src/application/rolesKept.ts';
 import type { WaitingInvitation, WaitingInvitationSource } from '../src/application/waitingInvitations.ts';
 import { fakeNamedCall } from './calls.ts';
 import { makeEmail } from './fixtures.ts';
+
+/** A member as they are told, for a test whose changes say no roles. */
+export const asTold: RolesReading = { kept: (member) => member };
 
 /** Omar's invitation to Acme as a member, sent by Dana; `over` changes some of it. */
 export function makeOpenInvitation(over: Partial<OpenInvitation> = {}): OpenInvitation {
@@ -20,9 +24,10 @@ export function makeInvitedMember(over: Partial<WorkspaceMember> = {}): Workspac
   return { email: makeEmail('omar'), person: null, role: 'member', access: {}, state: 'invited', ...over };
 }
 
-/** What «Invite» sends for these addresses: members, with no role and no exception on a project. */
-export function makeAsked(emails: readonly string[]): Asked {
-  return { emails: [...emails], role: 'member', roles: [], except: [] };
+/** What «Invite» sends for these addresses: members of every project, with no exception; `over` changes some of it. */
+export function makeAsked(emails: readonly string[], over: Partial<Asked> = {}): Asked {
+  const roles = [{ role: 'member', projects: 'all' as const }];
+  return { emails: [...emails], role: 'member', roles, except: [], ...over };
 }
 
 /** The link the server made for Omar, shown once. */
@@ -51,13 +56,14 @@ export function fakeInvitations(answers: Answers = {}): {
     await done;
     return answer;
   };
-  const invited = (email: string): Invited => ({
-    member: makeInvitedMember({ email }),
+  const invited = (email: string, given: Partial<WorkspaceMember>): Invited => ({
+    member: makeInvitedMember({ email, ...given }),
     link: LINK,
     until: '2026-12-10',
   });
   const server: InvitationServer = {
-    invite: ({ name, email, role }) => told(`invite ${name} ${email} ${role}`, invited(email), answers.invite),
+    invite: ({ name, email, given }) =>
+      told(`invite ${name} ${email} ${JSON.stringify(given)}`, invited(email, given ?? {}), answers.invite),
     read: (token) => told(`read ${token ?? 'the one kept'}`, makeOpenInvitation(), answers.read),
     accept: () => told('accept', undefined, answers.accept),
   };

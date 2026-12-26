@@ -18,6 +18,7 @@ import { workspaceSetupProps } from '../../../src/presentation/workspaceSetup.ts
 import { FakeCopySignIn, makeInUse, makeSaved } from '../../copySignIn.ts';
 import { makeDrawn, makeHost, makePageDeps } from '../../drawing.ts';
 import { makePayment, makeShared, plan, reporter, source } from '../../fixtures.ts';
+import { asTold } from '../../inviting.ts';
 import { makeSettingsServer } from '../../settingsServer.ts';
 import { fakeProblems, makeWorkspaceView } from '../../settingUp.ts';
 import { fakeWorkspaceSource } from '../../signingIn.ts';
@@ -35,7 +36,7 @@ async function makeFollowing() {
     clearExample: unused,
   };
   const setup = new WorkspaceSetupKeeper(views, { settings, reporter: reporter() });
-  const team = openTeam(new MembersKeeper({ list: unused, save: unused }), reporter(), false);
+  const team = openTeam(new MembersKeeper({ list: unused, save: unused }, asTold), reporter(), false);
   const started: PageState = [{ plan: plan(), strip: '', state: 'ready' }, await settings.read()];
   const problems = new ProblemsKeeper(fakeProblems({ to: 'github' }, { to: 'off' }, { to: 'github' }));
   const signIns = new FakeCopySignIn(makeSaved());

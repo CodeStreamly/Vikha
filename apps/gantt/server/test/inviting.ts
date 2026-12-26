@@ -18,15 +18,15 @@ import { MemoryBelonging } from './memoryWorkspaces.ts';
 import { MemoryMembers, openKeptCopy, type MemoryCopy } from './copying.ts';
 import { makeEmail } from './factories.ts';
 
-/** Omar as Dana types him: a member. */
+/** Omar as Dana types him: given a member's access. */
 export function makeInvitee(over: Partial<Invitee> = {}): Invitee {
-  return { name: 'Omar Reed', email: makeEmail('omar'), role: 'member', ...over };
+  return { name: 'Omar Reed', email: makeEmail('omar'), given: { role: 'member', access: {} }, ...over };
 }
 
 /** Omar's open invitation into Acme, sent by Dana, running out at the second 2000. */
 export function makeKeptInvitation(over: Partial<KeptInvitation> = {}): KeptInvitation {
   return {
-    ...makeInvitee(),
+    ...{ name: 'Omar Reed', email: makeEmail('omar'), role: 'member' },
     ...{ workspace: { id: 'workspace-1', name: 'Acme' }, by: 'Dana', expiresAt: 2000 },
     ...{ isUsed: false, isWithdrawn: false, state: 'invited' },
     ...over,

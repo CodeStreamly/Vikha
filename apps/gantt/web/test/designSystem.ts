@@ -17,7 +17,10 @@ interface DesignSystem
   extends
     Omit<Host['Vikha'], 'GanttSettings'>,
     Omit<LookHost['Vikha'], 'GanttSettings'>,
-    Pick<Window['Vikha'], 'AgentKeyRows' | 'GanttInvite' | 'InvitePage' | 'ToneText' | 'useI18n'> {
+    Pick<
+      Window['Vikha'],
+      'AgentKeyRows' | 'GanttClient' | 'GanttInvite' | 'GanttRoles' | 'InvitePage' | 'ToneText' | 'useI18n'
+    > {
   readonly GanttSettings: Host['Vikha']['GanttSettings'] & {
     readonly load: LookHost['Vikha']['GanttSettings']['load'];
     readonly save: LookHost['Vikha']['GanttSettings']['save'];

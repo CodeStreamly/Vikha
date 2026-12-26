@@ -8,7 +8,7 @@
  * The role is not the invitation's own: it stays with the invited member, so a role or right changed before they join
  * is the one they join with.
  */
-import { workspaceMember, type AccessRole, type MemberState, type WorkspaceMember } from '@vikha/domain';
+import type { AccessRole, MemberState, WorkspaceMember } from '@vikha/domain';
 import { changeMember, memberFor, type Roster } from './members.ts';
 import { RefusedError } from './recording.ts';
 import { memberByEmail } from './team.ts';
@@ -33,14 +33,19 @@ export function invitationLink(origin: string, token: string): string {
 }
 
 /** Whom the invitation is for, as the person who invites typed it. */
-export interface Invitee {
+interface Addressee {
   readonly name: string;
   readonly email: string;
-  readonly role: AccessRole;
+}
+
+/** Whom an invitation is asked for, and the access they are given; null for whoever keeps the one they have. */
+export interface Invitee extends Addressee {
+  readonly given: Pick<WorkspaceMember, 'role' | 'access'> | null;
 }
 
 /** An invitation as its link shows it: the workspace, whom it is for, their role as set now, and who sent it. */
-export interface Invitation extends Invitee {
+export interface Invitation extends Addressee {
+  readonly role: AccessRole;
   readonly workspace: { readonly id: string; readonly name: string };
   /** The name of the person who sent it. */
   readonly by: string;
@@ -118,14 +123,19 @@ export function alreadyIn(): RefusedError {
 }
 
 /**
- * The member an invitation by the asker, by their email, keeps: invited, with the role and nothing changed by hand.
+ * The member an invitation by the asker, by their email, keeps: invited, with the access given, else the one they have.
  *
  * @throws NotAllowedError when the asker may not give that access (`changeMember`); RefusedError when the person is in
- * the workspace already.
+ * the workspace already, or is given no access and has none.
+ * @security the access of whoever is invited - kept from the first moment as it was given, never as the role's template
+ * in its place
  */
-export function invitedMember(roster: Roster, by: string, { email, role }: Invitee): WorkspaceMember {
-  const person = memberByEmail(roster.team, email);
-  const member = changeMember(roster, by, workspaceMember({ email, person, role, state: 'invited' }));
-  if (memberFor(roster, email)?.state === 'active') throw alreadyIn();
+export function invitedMember(roster: Roster, by: string, { email, given }: Invitee): WorkspaceMember {
+  const [before, person] = [memberFor(roster, email), memberByEmail(roster.team, email)];
+  const held = given ?? before;
+  if (held === null) throw new RefusedError('Nobody at this address was invited yet; invite them with a role');
+  const { role, access } = held;
+  const member = changeMember(roster, by, { email, person, role, access, state: 'invited' });
+  if (before?.state === 'active') throw alreadyIn();
   return member;
 }

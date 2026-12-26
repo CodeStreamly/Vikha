@@ -10,6 +10,7 @@ import { openTeam, refreshing, withMembers } from '../../../src/presentation/mem
 import { MembersKeeper } from '../../../src/application/members.ts';
 import type { MembersStore } from '../../../src/application/ports.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
+import { asTold } from '../../inviting.ts';
 
 /** GanttApp's props with the empty plan of 3 Dec 2026, refreshing refused. */
 function makeProps(): GanttAppProps {
@@ -90,7 +91,7 @@ function rolesIn(team: ReturnType<typeof openTeam>): (string | undefined)[] | nu
 }
 
 void test('«Team and access» shows the members read, then those a save left, then those read again once taken up', async () => {
-  const team = openTeam(new MembersKeeper(fakeStore('member', 'finance', 'client')), reporter(), true);
+  const team = openTeam(new MembersKeeper(fakeStore('member', 'finance', 'client'), asTold), reporter(), true);
   const shown = [rolesIn(team)];
   await team.opened;
   shown.push(rolesIn(team));
@@ -105,7 +106,7 @@ void test('«Team and access» shows the members read, then those a save left, t
 });
 
 void test('members the person was not given are never asked for again', async () => {
-  const team = openTeam(new MembersKeeper(fakeStore('member')), reporter(), false);
+  const team = openTeam(new MembersKeeper(fakeStore('member'), asTold), reporter(), false);
   await team.opened;
   (await team.again())();
   assert.equal(rolesIn(team), null);

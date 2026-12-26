@@ -31,10 +31,11 @@ void test('an invitation that waits is Omar’s to Acme (ws-1), which has no ico
   });
 });
 
-void test('what «Invite» sends is its addresses as members, with no role and no exception, in a list of its own', () => {
+void test('what «Invite» sends is its addresses as members of every project, with no exception, in a list of its own', () => {
   const emails = [makeEmail('omar')];
   const asked = makeAsked(emails);
-  assert.deepEqual(asked, { emails: ['omar@acme.example'], role: 'member', roles: [], except: [] });
+  const roles = [{ role: 'member', projects: 'all' }];
+  assert.deepEqual(asked, { emails: ['omar@acme.example'], role: 'member', roles, except: [] });
   assert.notEqual(asked.emails, emails);
 });
 

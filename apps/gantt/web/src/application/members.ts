@@ -12,6 +12,7 @@ import type { MemberRights, WorkspaceMember as ServerMember } from '@vikha/domai
 import type { MemberAccess, MemberChange, WorkspaceMember } from '../../../design-system/index.d.ts';
 import { orReported } from './fallback.ts';
 import type { ErrorReporter, MembersStore } from './ports.ts';
+import { accessKept, type RolesReading } from './rolesKept.ts';
 import type { SignedInPerson } from './session.ts';
 
 /** The areas and projects changed by hand, as GanttApp holds them. */
@@ -26,7 +27,7 @@ function accessShown({ areas, projects }: ServerMember['access']): MemberAccess 
 type Looking = Pick<SignedInPerson, 'email' | 'member'>;
 
 /** Rights as GanttApp shows them: under a place on the team, or under an email while there is none. */
-function shownAs({ email, member }: Looking, { role, access, state }: MemberRights): WorkspaceMember {
+export function shownAs({ email, member }: Looking, { role, access, state }: MemberRights): WorkspaceMember {
   const named = member === null && email !== null ? { email } : {};
   return { person: member, ...named, role, access: accessShown(access), state };
 }
@@ -66,12 +67,17 @@ function recordIn(listed: readonly ServerMember[], { person, email }: WorkspaceM
 /** The workspace's members, read and changed, the last list the server gave remembered. */
 export class MembersKeeper {
   readonly #store: MembersStore;
+  readonly #roles: RolesReading;
   readonly #looking: Looking | null;
   #kept: readonly ServerMember[] = [];
 
-  /** A keeper over the store, for this person looking; null when nobody is known, who is shown the list as it is. */
-  constructor(store: MembersStore, looking: Looking | null = null) {
+  /**
+   * A keeper over the store, reading a form's roles by `roles`, for this person looking; null when nobody is known,
+   * who is shown the list as it is.
+   */
+  constructor(store: MembersStore, roles: RolesReading, looking: Looking | null = null) {
     this.#store = store;
+    this.#roles = roles;
     this.#looking = looking;
   }
 
@@ -94,11 +100,13 @@ export class MembersKeeper {
    *
    * @remarks
    * The answer is of the row the change was made on, even when the person's card came or went meanwhile: GanttApp puts
-   * it in that row's place, and would add a second one for another. Rejects when the server no longer lists them.
+   * it in that row's place, and would add a second one for another. Rejects when the server no longer lists them, and
+   * with nothing sent when it has no way to keep the access chosen (`rolesKept.ts`).
    */
   async save(member: WorkspaceMember, change: MemberChange): Promise<WorkspaceMember> {
     const before = recordIn(this.#kept, member) ?? (await this.#recordNow(member));
-    const sent: ServerMember = { ...before, role: member.role, access: member.access ?? {}, state: member.state };
+    const given = accessKept(member, shown(before), this.#roles);
+    const sent: ServerMember = { ...before, ...given, state: member.state };
     this.#kept = await this.#store.save(sent, change.comment === '' ? change.summary : change.comment);
     const after = this.#kept.find((one) => one.email === sent.email);
     if (after === undefined) throw new Error(`The server no longer lists ${member.person ?? sent.email}`);

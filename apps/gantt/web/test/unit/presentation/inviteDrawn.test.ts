@@ -71,7 +71,8 @@ void test('AC5: only an address that reads as one is sent an invitation', () => 
 });
 
 void test('AC6: the same address invited twice is one person in «Team and access», with the last link', async () => {
-  const { onInvite } = inviting({ server: fakeInvitations().server, reporter: reporter() }, '2026-12-03');
+  const ports = { server: fakeInvitations().server, reporter: reporter(), roles: vikha.GanttRoles };
+  const { onInvite } = inviting(ports, '2026-12-03');
   const emails = [makeEmail('omar')];
   const [first, again] = [
     await onInvite(makeAsked(emails), { by: 'dev-1' }),
