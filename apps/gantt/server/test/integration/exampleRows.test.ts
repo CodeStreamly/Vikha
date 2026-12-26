@@ -7,7 +7,7 @@
  * be known by, its own project; a person's own rows, and another workspace's, stay.
  */
 import assert from 'node:assert/strict';
-import { workspaceMember, type CostAction } from '@vikha/domain';
+import { seesProject, workspaceMember, type CostAction } from '@vikha/domain';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import type { WorkspaceEntry } from '../../src/application/workspacePorts.ts';
@@ -192,6 +192,27 @@ test('the project the example made in Vikha goes with its history, and one a per
   );
 });
 
+test('whoever was let into the example’s projects keeps only their own, and a later project of the same name is closed to them', async () => {
+  const [access, still, later] = await withMigrated(async (db) => {
+    const [acme] = await twoWorkspaces(db);
+    await plantExample(db, acme);
+    await plantOwn(db, acme);
+    const given = { projects: ['pier', 'harbor', 'lighthouse'] };
+    const member = workspaceMember({ email: makeEmail('omar'), person: null, role: 'member', access: given });
+    await new DbMembers(db).keep(acme, { member, by: makeEmail(), note: '' });
+    await clear(db, acme, PAYMENTS);
+    const store = new DbProjects(db, scopeFor(acme));
+    const added = await store.add(() => ({ project: makeHarbor(), step: makeMade('Ours') }), null);
+    const kept = await new DbMembers(db).kept(acme);
+    return [
+      kept.map((one) => one.access),
+      kept.map((one) => seesProject(one, 'pier')),
+      kept.map((one) => seesProject(one, added.id)),
+    ];
+  });
+  assert.deepEqual([access, still, later], [[{ projects: ['pier'] }], [true], [false]]);
+});
+
 test('AC5: with no payment left the planning rates go too, and another workspace keeps every row', async () => {
   await withMigrated(async (db) => {
     const [acme, lumen] = await twoWorkspaces(db);
@@ -226,6 +247,6 @@ test('AC5: an example of one payment and one of three leave in the same number o
     await plantExample(db, acme);
     const one = await queriesOf(db, (counting) => clear(counting, acme, ['PL-1']));
     const rest = await queriesOf(db, (counting) => clear(counting, acme, PAYMENTS));
-    assert.deepEqual([one, rest], [19, 19]);
+    assert.deepEqual([one, rest], [20, 20]);
   });
 });
