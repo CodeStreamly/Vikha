@@ -13,7 +13,7 @@ import { Socket } from 'node:net';
 import { workspaceMember, type CostAction } from '@vikha/domain';
 import { sql, type Kysely } from 'kysely';
 import { test, vi } from 'vitest';
-import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
+import { DbAgentConnections } from '../../src/infrastructure/database/agentConnections.ts';
 import { changing, DbChanges, listenerAt, tellChanged } from '../../src/infrastructure/database/changes.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
@@ -188,10 +188,13 @@ test('AC3: a call a client makes tells nothing', async () => {
   await withMigrated(async (db, url) => {
     await whileHearing(url, async (changes) => {
       const ids = await twoWorkspaces(db);
-      const agents = new DbAgentAccess(db, scopeFor(ids[0]));
+      const agents = new DbAgentConnections(db);
       let grant = '';
-      await timesTold({ db, changes }, ids, async () => (grant = await letIn(agents)));
-      assert.equal(await timesTold({ db, changes }, ids, () => agents.used(grant, 1_800_000_600)), 0);
+      await timesTold({ db, changes }, ids, async () => (grant = await letIn(db, ids[0])));
+      assert.equal(
+        await timesTold({ db, changes }, ids, () => agents.used({ id: grant, workspace: ids[0] }, 1_800_000_600)),
+        0,
+      );
     });
   });
 });

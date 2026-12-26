@@ -13,18 +13,18 @@
  */
 import { sql, type ExpressionBuilder, type Expression, type SelectQueryBuilder, type SqlBool } from 'kysely';
 import type { Belonging } from '../../application/workspacePorts.ts';
-import { DbStore } from './queries.ts';
+import { DbStore, type Db } from './queries.ts';
 import type { Database } from './schema.ts';
 
 /** Whether the workspace of the row is owned by this email, lower case, the owner's own, their account's or the one of the name given back to them. */
-function ownedBy(email: string): Expression<SqlBool> {
+function ownedBy(email: Expression<string>): Expression<SqlBool> {
   return sql<SqlBool>`(coalesce(workspaces.settings->>'owner' = ${email}, false)
     OR coalesce(workspaces.settings->>'ownerAccount' = ${email}, false)
     OR coalesce(workspaces.settings->>'ownerName' = ${email}, false))`;
 }
 
 /** Whether the workspace's team names this email, lower case: its settings' people, when they are a list. */
-function onTeam(email: string): Expression<SqlBool> {
+function onTeam(email: Expression<string>): Expression<SqlBool> {
   const people = sql`workspaces.settings->'team'->'person'`;
   return sql<SqlBool>`EXISTS (SELECT 1 FROM jsonb_array_elements(
       CASE WHEN jsonb_typeof(${people}) = 'array' THEN ${people} ELSE '[]'::jsonb END) AS person
@@ -34,7 +34,7 @@ function onTeam(email: string): Expression<SqlBool> {
 /** The rows of the workspace kept for this email, lower case, in these states. */
 function rowsIn(
   eb: ExpressionBuilder<Database, 'workspaces'>,
-  email: string,
+  email: Expression<string>,
   active: boolean,
 ): SelectQueryBuilder<Database, 'workspace_members', { email: string }> {
   return eb
@@ -46,16 +46,25 @@ function rowsIn(
 }
 
 /** Whether the workspace of the row is this email's: they own it, their row is active, or its team names them with no other row. */
-function theirs(eb: ExpressionBuilder<Database, 'workspaces'>, email: string): Expression<SqlBool> {
+function theirs(eb: ExpressionBuilder<Database, 'workspaces'>, email: Expression<string>): Expression<SqlBool> {
   const named = eb.and([onTeam(email), eb.not(eb.exists(rowsIn(eb, email, false)))]);
   return eb.or([ownedBy(email), eb.exists(rowsIn(eb, email, true)), named]);
+}
+
+/** The workspace with this id when it is this email's, lower case, as a query. */
+export function belongingTo(db: Db, id: string, email: Expression<string>): Expression<unknown> {
+  return db
+    .selectFrom('workspaces')
+    .select('workspaces.id')
+    .where('workspaces.id', '=', id)
+    .where((eb) => theirs(eb, email));
 }
 
 /** The workspaces people belong to, read from the workspaces, their teams and their members. */
 export class DbBelonging extends DbStore implements Belonging {
   /** Every workspace the person belongs to, by id: the ones they own first, each group the oldest first. */
   async allOf(email: string): Promise<string[]> {
-    const wanted = email.toLowerCase();
+    const wanted = sql<string>`${email.toLowerCase()}`;
     const rows = await this.db
       .selectFrom('workspaces')
       .select('workspaces.id')

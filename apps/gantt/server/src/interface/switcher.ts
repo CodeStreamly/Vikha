@@ -34,26 +34,25 @@
  */
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import type { HeldSignIn, KeptSignIn, SignInWay } from '../application/switcher.ts';
+import type { KeptSignIn } from '../application/switcher.ts';
 import type { Entered } from '../application/workspacePorts.ts';
 import type { ProfileChange } from '../domain/profile.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
+import { holding } from './heldSignIns.ts';
 import { loneStanding } from './loneSession.ts';
 import { notMade } from './makingWorkspaces.ts';
 import { lastPerName } from './passedOn.ts';
 import { urlField } from './places.ts';
 import { PROFILE_LIMIT } from './profileBodies.ts';
 import { bodyAnswered } from './refusals.ts';
-import { isOfDeadLone, lonePerson } from './requestPerson.ts';
+import { isOfDeadLone } from './requestPerson.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import {
-  askedOfEach,
   chosenSignIn,
   doorsOf,
   enteringLines,
   keptSignIns,
   openLine,
-  personBy,
   renewedWay,
   takenOver,
   type Doors,
@@ -69,34 +68,6 @@ const ADD_LIMIT = LIMIT + PROFILE_LIMIT;
 
 /** What a switch sends: the workspace to open. */
 const SWITCH = z.object({ workspace: z.string().min(1).max(64) }).strict();
-
-/** A browser's sign-in checked now: as kept (null: the lone session), and as the switcher meets it. */
-interface Checked {
-  readonly kept: KeptSignIn | null;
-  readonly held: HeldSignIn;
-}
-
-/** Whose the switcher shows a sign-in to be: the account's email, or the name entered, which has no address (#377). */
-function whoseOf(way: SignInWay): Pick<HeldSignIn, 'email' | 'name'> {
-  return way.kind === 'name' ? { email: null, name: way.name } : { email: way.email, name: null };
-}
-
-/** A kept sign-in checked now: who it names, and it as kept with its session renewed. */
-async function checked(c: Ctx, doors: Doors, signIn: KeptSignIn): Promise<Checked> {
-  const known = await personBy(c, signIn, doors);
-  const renewed = known?.renewed ?? null;
-  const held = { person: known?.person ?? null, ...whoseOf(signIn.way), entered: signIn.entered };
-  return { kept: { ...signIn, way: renewedWay(signIn.way, renewed) }, held };
-}
-
-/** Every sign-in the browser keeps, checked now, the lone session last. */
-async function holding(c: Ctx, doors: Doors): Promise<readonly Checked[]> {
-  const each = await askedOfEach(c, (signIn) => checked(c, doors, signIn));
-  const lone = await lonePerson(c, null);
-  if (lone === null) return each;
-  const { person } = lone;
-  return [...each, { kept: null, held: { person, email: person.email, name: null, entered: [] } }];
-}
 
 /** An answer with these cookies set, the last line for each cookie only. */
 export function withCookies(answer: Response, lines: readonly string[]): Response {
@@ -127,9 +98,9 @@ async function switched(c: Ctx, at: { doors: Doors; served: ServedWorkspaces }, 
     id,
   );
   if (found === null) return json(c, 403, { error: 'No sign-in of this browser belongs to that workspace' });
-  const { at: place, email } = found;
+  const { at: place, person } = found;
   const workspace = { id, name: found.workspace.name };
-  await cameInto(at.served, workspace, email);
+  await cameInto(at.served, workspace, person.email);
   const answer = json(c, 200, { workspace, ...urlField(c, found.workspace.address) });
   return withCookies(answer, openedLines(checked[place]?.kept ?? null, workspace));
 }

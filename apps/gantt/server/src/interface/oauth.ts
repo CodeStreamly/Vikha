@@ -8,19 +8,18 @@
  * The copy's address is the one the request came to: `http` on this machine (127.0.0.1, localhost), `https` on any
  * other allowed host, which the copy is served on behind its proxy. The SDK builds the protected-resource document
  * and checks the issuer; the authorization server is the copy's own (the SDK's v1 server helpers are frozen for
- * Express only). A client registers with the copy; its tokens come from the workspace it was allowed in, the one its
- * code or refresh token is of. Answers follow RFC 6749 §5.2 and RFC 7591 §3.2: `{error, error_description}`, never cached.
+ * Express only). A client registers with the copy, and its tokens are the copy's too: they are of its connection,
+ * whichever workspaces that works in. Answers follow RFC 6749 §5.2 and RFC 7591 §3.2: `{error, error_description}`, never cached.
  */
 import { buildOAuthProtectedResourceMetadata, type OAuthMetadata } from '@modelcontextprotocol/server';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { AccessRefused, AGENT_RIGHTS } from '../domain/access.ts';
 import { RefusedError } from '../domain/recording.ts';
-import type { TokenAsk, Tokens } from '../application/tokens.ts';
+import type { TokenAsk, Tokens, TokenService } from '../application/tokens.ts';
 import { json, siteOrigin, withBody, type Bound, type Ctx } from './answering.ts';
-import { keyDigest } from './agentKey.ts';
 import { firstLine, isMalformed } from './bodies.ts';
-import type { ServedWorkspaces, Services } from './services.ts';
+import type { ServedWorkspaces } from './services.ts';
 
 /** The largest registration or token request taken: 16 KB. */
 const LIMIT = 16 * 1024;
@@ -113,21 +112,10 @@ function tokenAskOf(form: URLSearchParams): TokenAsk {
   });
 }
 
-/**
- * The services of the workspace the code or the refresh token sent is of; those clients register in when no workspace
- * keeps it, which then refuse it.
- */
-async function issuerOf(served: ServedWorkspaces, grantType: string | null, ask: TokenAsk): Promise<Services> {
-  const isRefresh = grantType === 'refresh_token';
-  const sent = isRefresh ? ask.refreshToken : ask.code;
-  const found = sent === undefined ? null : await served.forCredential(isRefresh ? 'token' : 'code', keyDigest(sent));
-  return found ?? (await served.registry());
-}
-
-/** The tokens the request asks these services for; null for a grant type the copy does not offer. */
-async function givenBy(services: Services, grantType: string | null, ask: TokenAsk): Promise<Tokens | null> {
-  if (grantType === 'authorization_code') return services.tokens.exchange(ask);
-  return grantType === 'refresh_token' ? services.tokens.refresh(ask) : null;
+/** The tokens the request asks for; null for a grant type the copy does not offer. */
+async function givenBy(tokens: TokenService, grantType: string | null, ask: TokenAsk): Promise<Tokens | null> {
+  if (grantType === 'authorization_code') return tokens.exchange(ask);
+  return grantType === 'refresh_token' ? tokens.refresh(ask) : null;
 }
 
 /** Answer a token request's form: the tokens, or the OAuth error. */
@@ -135,7 +123,7 @@ async function token(c: Ctx, served: ServedWorkspaces, form: URLSearchParams): P
   const grantType = form.get('grant_type');
   const ask = tokenAskOf(form);
   try {
-    const tokens = await givenBy(await issuerOf(served, grantType, ask), grantType, ask);
+    const tokens = await givenBy(served.first().tokens, grantType, ask);
     if (tokens !== null) return tokensAnswer(c, tokens);
     return refused(c, 'unsupported_grant_type', 'Only authorization_code and refresh_token are offered');
   } catch (error: unknown) {

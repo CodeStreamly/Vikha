@@ -25,6 +25,7 @@ const RUN = 60_000;
 const ROUTES = [
   'ALL /mcp',
   'DELETE /api/connections/:grant{[A-Za-z0-9-]{1,64}}',
+  'DELETE /api/connections/:grant{[A-Za-z0-9-]{1,64}}/everywhere',
   'DELETE /api/copy/sign-in',
   'DELETE /api/copy/sign-in/trial',
   'DELETE /api/workspace/example',
@@ -90,6 +91,7 @@ const ROUTES = [
   'POST /mcp/register',
   'POST /mcp/token',
   'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}',
+  'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}/places',
   'PUT /api/copy/sign-in',
   'PUT /api/match',
   'PUT /api/members',
@@ -123,6 +125,14 @@ const TOOL_NAMES = [
   'start_update',
   'switch_check',
 ];
+
+/**
+ * The consent window opened for the app Quillbrook let in: the one answer that tells the name that app gave itself.
+ *
+ * @remarks
+ * A client is looked for in the whole copy by its id, since the workspace it registered in may be gone.
+ */
+const NAMED_CLIENT = "GET /mcp/consent of Quillbrook's client";
 
 /** Every table that holds a workspace's rows. */
 const TABLES = [
@@ -179,9 +189,13 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'POST /api/invitations': 201, 'POST /api/invitations/read': 200, 'POST /api/invitations/accept': 403 },
     ...{ 'POST /api/invitations/accept-open': 403 },
     ...{ 'POST /mcp/register': 201, 'POST /mcp/consent': 200, 'POST /mcp/token': 200 },
-    ...{ "GET /mcp/consent of Quillbrook's client": 401 },
+    ...{ [NAMED_CLIENT]: 200 },
     ...{ "PUT Quillbrook's grant": 404, "DELETE Quillbrook's grant": 404 },
     ...{ 'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}': 200 },
+    ...{ "PUT Quillbrook's places": 404, "DELETE Quillbrook's everywhere": 404 },
+    ...{ 'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}/places': 200 },
+    ...{ 'PUT places with Quillbrook': 409 },
+    ...{ 'DELETE /api/connections/:grant{[A-Za-z0-9-]{1,64}}/everywhere': 200 },
     ...{ 'POST /api/sign-out': 204, 'POST /api/workspace/delete': 204, 'DELETE /api/workspace/example': 422 },
     ...{ 'POST /api/workspace/calendar': 409, 'GET /api/workspace/calendar': 404, 'POST /api/workspace/tracker': 422 },
     ...{ 'GET /api/copy/sign-in': 404, 'GET /auth/trial': 404, 'PUT /api/copy/sign-in': 404 },
@@ -207,11 +221,11 @@ test(
 );
 
 test(
-  "no answer to Acme's person or agent holds anything of Quillbrook's, planted in every workspace table",
+  "no answer to Acme's person or agent holds anything of Quillbrook's, planted in every workspace table, but its app's name",
   async () => {
     const run = await crossed();
     assert.deepEqual([run.tables, run.emptyBefore], [TABLES, []]);
-    assert.deepEqual(run.leaks, []);
+    assert.deepEqual(run.leaks, [NAMED_CLIENT]);
   },
   RUN,
 );

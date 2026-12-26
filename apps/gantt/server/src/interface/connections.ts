@@ -10,15 +10,20 @@
  * a person, which works with the owner's access until someone allows the client again). At a workspace's own address the
  * list comes with `home`, the copy's own, where a client of any workspace connects (`places.ts`). `PUT /api/connections/<id>` with
  * `{"rights": "read" | "propose"}` and `DELETE /api/connections/<id>` answer the list after the change; 404 when no
- * client is connected by that id, 400 for a body that is not a change of rights.
+ * client is connected by that id, 400 for a body that is not a change of rights. Both change this workspace alone: a
+ * client that works in others too goes on there.
+ *
+ * A client the person signed in let in comes with `places`, every workspace their browser knows with the client's rights
+ * in it, and with `elsewhere: true` when it works in others besides (`connectionPlaces.ts`, where both are changed).
  */
 import type { Hono } from 'hono';
 import { NotFoundError } from '../application/money.ts';
 import type { Connection } from '../domain/access.ts';
 import { json, withBody, type Bound, type Ctx } from './answering.ts';
 import { invalid, isMalformed, MAX_BODY, rightsChange } from './bodies.ts';
+import { endedEverywhere, movedAs, placesOfTheirs } from './connectionPlaces.ts';
 import { homeField } from './places.ts';
-import type { Services } from './services.ts';
+import type { ServedWorkspaces, Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { accessIn } from './rights.ts';
 
@@ -50,13 +55,38 @@ function shown(client: Connection, isPersonSeen: boolean): Record<string, unknow
   };
 }
 
-/** The connected clients after the change with 200, or what the page shows for a change that could not be made. */
-async function changed(c: Ctx, services: Services, change: () => Promise<void>): Promise<Response> {
+/** The client of the grant given the rights the body sets; nothing to answer itself. */
+async function rightsSet(services: Services, grant: string, text: string): Promise<null> {
+  await services.connections.change(grant, rightsChange(text));
+  return null;
+}
+
+/** The client of the grant disconnected; nothing to answer itself. */
+async function disconnected(services: Services, grant: string): Promise<null> {
+  await services.connections.revoke(grant);
+  return null;
+}
+
+/** What is asked of the clients of the workspace served, whichever others the copy has. */
+interface Asked {
+  readonly c: Ctx;
+  readonly served: ServedWorkspaces;
+  readonly services: Services;
+}
+
+/**
+ * The connected clients after the change with 200, or what the page shows for a change that could not be made: what the
+ * change answers itself, if anything.
+ */
+async function changed({ c, served, services }: Asked, change: () => Promise<Response | null>): Promise<Response> {
   try {
-    await change();
+    const refused = await change();
+    if (refused !== null) return refused;
     const isPersonSeen = accessIn(c, services).areas.people !== 'none';
     const clients = await services.connections.list();
-    return json(c, 200, { clients: clients.map((client) => shown(client, isPersonSeen)), ...homeField(c) });
+    const places = await placesOfTheirs(c, served, clients);
+    const rows = clients.map((client) => ({ ...shown(client, isPersonSeen), ...places.get(client.grant) }));
+    return json(c, 200, { clients: rows, ...homeField(c) });
   } catch (error: unknown) {
     if (isMalformed(error)) return json(c, 400, { error: invalid('change of rights', error) });
     if (error instanceof NotFoundError) return json(c, 404, { error: NOT_CONNECTED });
@@ -64,27 +94,16 @@ async function changed(c: Ctx, services: Services, change: () => Promise<void>):
   }
 }
 
-/** A change of a grant's rights: the grant, and the body that sets them. */
-interface RightsAsked {
-  readonly grant: string;
-  readonly text: string;
-}
-
-/** The client of the grant given the rights the body sets, and the connected clients after. */
-function rightsSet(c: Ctx, services: Services, asked: RightsAsked): Promise<Response> {
-  return changed(c, services, () => services.connections.change(asked.grant, rightsChange(asked.text)));
-}
-
-/** The client of the grant disconnected, and the connected clients after. */
-function disconnected(c: Ctx, services: Services, grant: string): Promise<Response> {
-  return changed(c, services, () => services.connections.revoke(grant));
-}
-
 /** The routes of Settings → Connections, in the workspace each request is served from. */
-export function connectionRoutes(app: Hono<Bound>): void {
-  app.get('/api/connections', async (c) => changed(c, servicesIn(c), () => Promise.resolve()));
+export function connectionRoutes(app: Hono<Bound>, served: ServedWorkspaces): void {
+  const asked = (c: Ctx): Asked => ({ c, served, services: servicesIn(c) });
+  app.get('/api/connections', (c) => changed(asked(c), () => Promise.resolve(null)));
   app.put(GRANT, (c) =>
-    withBody(c, MAX_BODY, (text) => rightsSet(c, servicesIn(c), { grant: c.req.param('grant'), text })),
+    withBody(c, MAX_BODY, (text) => changed(asked(c), () => rightsSet(servicesIn(c), c.req.param('grant'), text))),
   );
-  app.delete(GRANT, (c) => disconnected(c, servicesIn(c), c.req.param('grant')));
+  app.delete(GRANT, (c) => changed(asked(c), () => disconnected(servicesIn(c), c.req.param('grant'))));
+  app.put(`${GRANT}/places`, (c) =>
+    withBody(c, MAX_BODY, (text) => changed(asked(c), () => movedAs(c, served, { grant: c.req.param('grant'), text }))),
+  );
+  app.delete(`${GRANT}/everywhere`, (c) => changed(asked(c), () => endedEverywhere(c, served, c.req.param('grant'))));
 }

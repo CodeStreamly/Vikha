@@ -42,9 +42,13 @@ export interface GrantPerson {
   readonly name: string;
 }
 
-/** What a person allowed a client: its rights on this resource, until revoked. */
+/** What a person allowed a client in one workspace: its rights there on this resource, until revoked. */
 export interface Grant {
   readonly id: string;
+  /** The workspace the client works in by it. */
+  readonly workspace: string;
+  /** The connection it is of: the grants of a client let into several workspaces at once share it. */
+  readonly connection: string;
   readonly client: string;
   readonly rights: AgentRights;
   /** The MCP entry the client's tokens are for (RFC 8707), `https://<copy>/mcp`. */
@@ -67,42 +71,54 @@ export interface Connection {
   readonly person: GrantPerson | null;
 }
 
+/** What a one-time code brings a client in one workspace: rights as this person, or, with none, the end of what it had. */
+export interface CodePlace {
+  readonly workspace: string;
+  readonly rights: AgentRights | null;
+  /** The person who allowed the client; null on a copy without sign-in. */
+  readonly person: GrantPerson | null;
+}
+
 /** A one-time code as kept: its digest, what it was issued for, and the PKCE challenge it must answer. */
 export interface IssuedCode {
   readonly digest: string;
+  /** The connection it starts. */
+  readonly connection: string;
   readonly client: string;
   readonly redirectUri: string;
   /** The S256 challenge the client sent: base64url of the verifier's SHA-256. */
   readonly challenge: string;
   readonly resource: string;
-  readonly rights: AgentRights;
   readonly expiresAt: number;
-  /** The person who allowed the client; null on a copy without sign-in. */
-  readonly person: GrantPerson | null;
+  /** The workspaces it was issued for, each once. */
+  readonly places: readonly CodePlace[];
 }
 
-/** A code as kept: as issued, and the grant it started once exchanged (null before). */
+/** A code as kept: as issued, and whether it was exchanged already. */
 export interface KeptCode extends IssuedCode {
-  readonly grant: string | null;
+  readonly isUsed: boolean;
 }
 
 /** A token's kind: the one that calls `/mcp`, or the one that gets new tokens. */
 type TokenKind = 'access' | 'refresh';
 
-/** A token as issued: its digest, its grant, its kind and when it stops working. */
+/** A token as issued: its digest, its kind and when it stops working. */
 export interface IssuedToken {
   readonly digest: string;
-  readonly grant: string;
   readonly kind: TokenKind;
   readonly expiresAt: number;
 }
 
-/** A token as kept: its kind and end, whether it or its grant was revoked, and the grant it belongs to. */
-export interface KeptToken {
+/**
+ * A token as kept: its kind and end, the connection, client and resource it is of, and each grant it works for still.
+ *
+ * @remarks
+ * One that was revoked, or whose every grant was, works for none.
+ */
+export interface KeptToken extends Pick<Grant, 'connection' | 'client' | 'resource'> {
   readonly kind: TokenKind;
   readonly expiresAt: number;
-  readonly isRevoked: boolean;
-  readonly grant: Grant;
+  readonly grants: readonly Grant[];
 }
 
 /**
@@ -170,6 +186,11 @@ export function isChallenge(text: string): boolean {
 /** A PKCE verifier: 43 to 128 unreserved characters (RFC 7636 §4.1). */
 export function isVerifier(text: string): boolean {
   return /^[A-Za-z0-9._~-]{43,128}$/u.test(text);
+}
+
+/** The widest of these rights, which a connection's tokens carry; each workspace's own are its grant's. */
+export function widest(rights: readonly AgentRights[]): AgentRights {
+  return rights.includes('propose') ? 'propose' : 'read';
 }
 
 /** The scope a grant's tokens carry: `read`, or `read propose`. */

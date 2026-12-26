@@ -20,6 +20,8 @@ import type { Services } from './services.ts';
 export interface AgentPlace {
   readonly services: Services;
   readonly caller: Caller;
+  /** Note that the agent's client called here now, which the workspace's Settings show; nothing for its key. */
+  readonly noteUse: () => Promise<void>;
 }
 
 /** Every workspace an agent works in: one at least. */
@@ -53,10 +55,15 @@ export function meantBy<P extends Placed>(places: readonly P[], address: string 
   return places.find((place) => namedIn(place)?.address === address.toLowerCase()) ?? null;
 }
 
+/** Where the client works, by address and name. */
+export function worksIn(places: readonly Placed[]): string {
+  const named = places.flatMap((place) => namedIn(place) ?? []);
+  return `It works in ${named.map((one) => `${one.address} ("${one.name}")`).join(', ')}.`;
+}
+
 /** Why a call that means none of these workspaces did nothing, and which ones it may name. */
 export function whyNowhere(places: readonly Placed[], address: string | undefined): string {
-  const named = places.flatMap((place) => namedIn(place) ?? []);
-  const works = `Nothing was done. It works in ${named.map((one) => `${one.address} ("${one.name}")`).join(', ')}.`;
+  const works = `Nothing was done. ${worksIn(places)}`;
   return address === undefined
     ? `This client works in several workspaces: name one in "workspace" by its address. ${works}`
     : `This client does not work in the workspace "${address}". ${works} A person adds a workspace in Settings → Connections.`;
@@ -74,7 +81,13 @@ function signed(place: AgentPlace, answer: Answer | InputRequiredResult): Answer
   return { ...answer, content: [...answer.content, { type: 'text', text: JSON.stringify({ workspace }) }] };
 }
 
-/** Run the tool in the workspace the call means and say which one it was; in none, when it means none of these. */
+/**
+ * Run the tool in the workspace the call means and say which one it was; in none, when it means none of these.
+ *
+ * @remarks
+ * A client in several workspaces is noted as used in the one it called; one in a single workspace is by whatever it
+ * asks of the entry (`mcp.ts`).
+ */
 export async function inPlace(
   places: AgentPlaces,
   sent: unknown,
@@ -82,7 +95,9 @@ export async function inPlace(
 ): Promise<Answer | InputRequiredResult> {
   const { workspace } = MEANT.parse(sent);
   const place = meantBy(places, workspace);
-  return place === null ? refusal(whyNowhere(places, workspace)) : signed(place, await work(place));
+  if (place === null) return refusal(whyNowhere(places, workspace));
+  if (places.length > 1) await place.noteUse();
+  return signed(place, await work(place));
 }
 
 /** What an agent may do in each of its workspaces, and for whom: a person's name, null for the workspace's owner. */

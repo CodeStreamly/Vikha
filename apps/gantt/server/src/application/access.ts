@@ -18,10 +18,10 @@ import {
   MOST_REDIRECTS,
   redirectProblem,
   type AgentClient,
-  type AgentRights,
-  type GrantPerson,
+  type CodePlace,
+  type Grant,
 } from '../domain/access.ts';
-import type { AgentAccessStore, Moment, Secrets } from './ports.ts';
+import type { AgentAccessStore, AgentConnections, Moment, Secrets } from './ports.ts';
 
 /** What a client sends to register: its name and the redirect URIs it will use. */
 export interface Registration {
@@ -46,9 +46,10 @@ export interface Asked {
   readonly state: string | null;
 }
 
-/** What the access use cases need: the store, the secrets and now. */
+/** What the access use cases need: a workspace's store, the copy's connections, the secrets and now. */
 export interface AccessParts {
   readonly store: AgentAccessStore;
+  readonly whole: AgentConnections;
   readonly secrets: Secrets;
   readonly moment: Moment;
 }
@@ -70,8 +71,8 @@ export function isOurResource(given: string | undefined, resource: string): bool
 }
 
 /** The client and its redirect URI, or a refusal the person sees: neither may be in doubt before a redirect. */
-async function clientOf(store: AgentAccessStore, ask: AuthorizationAsk): Promise<[AgentClient, string]> {
-  const client = ask.clientId === undefined ? null : await store.client(ask.clientId);
+async function clientOf(whole: AgentConnections, ask: AuthorizationAsk): Promise<[AgentClient, string]> {
+  const client = ask.clientId === undefined ? null : await whole.client(ask.clientId);
   if (client === null) throw new AccessRefused('invalid_client', 'This client is not registered with the copy');
   const uri = ask.redirectUri;
   if (uri === undefined || !isRegisteredRedirect(client.redirectUris, uri)) {
@@ -125,7 +126,7 @@ export class AgentAccess {
    * that hands the refusal back to the client.
    */
   async check(ask: AuthorizationAsk, resource: string): Promise<Asked> {
-    const [client, redirectUri] = await clientOf(this.#parts.store, ask);
+    const [client, redirectUri] = await clientOf(this.#parts.whole, ask);
     const state = ask.state ?? null;
     const challenge = challengeOf(ask, resource);
     if (typeof challenge !== 'string') {
@@ -139,24 +140,31 @@ export class AgentAccess {
     return { client, redirectUri, challenge, resource, state };
   }
 
+  /** Every workspace this client works in now, by whoever let it in there. */
+  standing(client: string): Promise<Grant[]> {
+    return this.#parts.whole.ofClient(client);
+  }
+
   /**
-   * The person allowed the client these rights in this workspace: the workspace keeps the client, unless it does
-   * already, and a one-time code naming the person (none on a copy without sign-in); the address that hands the code
-   * over is given.
+   * The person allowed the client into these workspaces, each with its rights and who allowed it there (nobody on a
+   * copy without sign-in): one one-time code for them all is kept, and the address that hands it over is given.
+   *
+   * @remarks
+   * Nothing changes in any of them until the client exchanges the code; then it also leaves the ones named without
+   * rights.
    */
-  async allow(asked: Asked, rights: AgentRights, person: GrantPerson | null): Promise<string> {
-    const { secrets, store, moment } = this.#parts;
-    await store.addClient(asked.client);
+  async allow(asked: Asked, places: readonly CodePlace[]): Promise<string> {
+    const { secrets, whole, moment } = this.#parts;
     const code = secrets.secret();
-    await store.keepCode({
+    await whole.keepCode(asked.client, {
       digest: secrets.digest(code),
+      connection: secrets.id(),
       client: asked.client.id,
       redirectUri: asked.redirectUri,
       challenge: asked.challenge,
       resource: asked.resource,
-      rights,
       expiresAt: moment.seconds() + CODE_SECONDS,
-      person,
+      places,
     });
     return backTo(asked, { code });
   }

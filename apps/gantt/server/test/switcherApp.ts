@@ -38,6 +38,8 @@ export interface Around {
   readonly served?: Partial<Services>;
   /** What a workspace made here differs in. */
   readonly made?: Partial<Services>;
+  /** What Quillbrook's services differ in from those a request is served. */
+  readonly quillbrook?: Partial<Services>;
   /** The host names and patterns answered besides the machine's own; none by default. */
   readonly hosts?: readonly string[];
 }
@@ -77,15 +79,16 @@ export async function switcherApp(over: Partial<Services> = {}, around: Around =
   const first = { ...base, entry: new EntryService(base.workspace, named), ...over };
   const acme = { ...first, ...around.served };
   const { copy } = await openCopy(
-    new MemoryWorkspaces({ ...makeKeptWorkspace({ name: 'Quillbrook' }), id: 'quill-1' }),
+    new MemoryWorkspaces({ ...makeKeptWorkspace({ name: 'Quillbrook' }), id: 'quill-1', address: 'quillbrook' }),
   );
   const beside = new Map([
-    ['quill-1', { ...acme, workspace: copy }],
+    ['quill-1', { ...acme, workspace: copy, ...around.quillbrook }],
     ['made-1', { ...acme, ...around.made }],
   ]);
   const served = {
     ...oneWorkspace(first),
     forPerson: (_: string, asked: string | null) => Promise.resolve(beside.get(asked ?? '') ?? acme),
+    of: (id: string) => Promise.resolve(id === 'workspace-1' ? first : (beside.get(id) ?? null)),
     at: (address: string) => Promise.resolve(ledTo(address)),
     switcher: new WorkspaceSwitcher(workspaces),
   };

@@ -27,7 +27,7 @@ import {
 import { CALLBACK, makeAgentCost } from '../factories.ts';
 import { Connections } from '../../src/application/connections.ts';
 import type { Connection } from '../../src/domain/access.ts';
-import { makeAccess } from '../access.ts';
+import { makeConnectionParts } from '../access.ts';
 import { ask, folder, KeptReports, running, services } from '../serving.ts';
 
 /** Connections whose store has gone: listing them fails as a lost table would. */
@@ -126,7 +126,7 @@ test('AC4: an unknown client is answered 404 with a reason a person reads, and r
 
 test('a list that cannot be read is answered 500 and reported, never as an empty list', async () => {
   const [root, reporter] = [folder(), new KeptReports()];
-  const broken = { ...(await services(root, reporter)), connections: new BrokenConnections(makeAccess().store) };
+  const broken = { ...(await services(root, reporter)), connections: new BrokenConnections(makeConnectionParts()) };
   const answer = await running(broken, root, (url) => ask(`${url}/api/connections`));
   assert.deepEqual(
     [answer.status, reporter.reports.map(([error]) => String(error))],

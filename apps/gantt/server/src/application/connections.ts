@@ -1,25 +1,29 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The copy's connected AI clients, as Settings → Connections shows them: listed, given other rights, disconnected.
+ * A workspace's connected AI clients, as Settings → Connections shows them: listed, given other rights, disconnected
+ * there, and moved between the workspaces of the person who let them in.
  *
  * @remarks
  * A client's rights are read from its grant on every call, so a change holds for the tokens it already has, and a
- * disconnected client's tokens are refused from the next call on.
+ * disconnected client's tokens are refused from the next call on, or go on in the workspaces it still works in.
  */
-import type { AgentRights, Connection } from '../domain/access.ts';
+import type { AgentRights, Connection, Grant } from '../domain/access.ts';
 import { AgentAccess, type AccessParts } from './access.ts';
-import type { AgentAccessStore } from './ports.ts';
+import type { PlacesMove } from './accessPorts.ts';
+import type { AgentAccessStore, AgentConnections, Moment } from './ports.ts';
 import { TokenService } from './tokens.ts';
 import { NotFoundError } from './money.ts';
 
-/** Listing, changing and disconnecting the clients the copy let in. */
+/** Listing, changing and disconnecting the clients let into a workspace, and moving one between workspaces. */
 export class Connections {
   readonly #store: AgentAccessStore;
+  readonly #whole: AgentConnections;
+  readonly #moment: Moment;
 
-  /** Over this store. */
-  constructor(store: AgentAccessStore) {
-    this.#store = store;
+  /** Over the workspace's store, the copy's connections and now. */
+  constructor({ store, whole, moment }: Pick<AccessParts, 'store' | 'whole' | 'moment'>) {
+    [this.#store, this.#whole, this.#moment] = [store, whole, moment];
   }
 
   /** Every connected client, the first connected first. */
@@ -44,6 +48,21 @@ export class Connections {
   async revoke(grant: string): Promise<void> {
     if (!(await this.#store.revokeGrant(grant))) throw new NotFoundError(grant);
   }
+
+  /** Every live grant of the connections these grants are of, in whichever workspaces. */
+  beside(grants: readonly string[]): Promise<Grant[]> {
+    return this.#whole.beside(grants);
+  }
+
+  /** Move a connection to another set of workspaces, at once; false, changing nothing, when it stood elsewhere. */
+  move(asked: Omit<PlacesMove, 'at'>): Promise<boolean> {
+    return this.#whole.move({ ...asked, at: this.#moment.seconds() });
+  }
+
+  /** End a connection in every workspace it works in: every token of it, and its person's every code that waits, stops working. */
+  end(connection: string): Promise<void> {
+    return this.#whole.disconnect(connection);
+  }
 }
 
 /** Every use case of letting AI clients in, over the same store, secrets and clock. */
@@ -52,5 +71,5 @@ export function agentAccessOver(parts: AccessParts): {
   readonly tokens: TokenService;
   readonly connections: Connections;
 } {
-  return { access: new AgentAccess(parts), tokens: new TokenService(parts), connections: new Connections(parts.store) };
+  return { access: new AgentAccess(parts), tokens: new TokenService(parts), connections: new Connections(parts) };
 }

@@ -9,40 +9,45 @@
  * The PKCE pair is RFC 7636 Appendix B's. The clock stands still at 15 Jan 2027 unless a test moves it.
  */
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { test } from 'vitest';
 import { AgentAccess } from '../../src/application/access.ts';
-import type { Connection, Grant, GrantPerson, IssuedToken } from '../../src/domain/access.ts';
+import type { Connection, GrantPerson } from '../../src/domain/access.ts';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
+import { DbAgentConnections } from '../../src/infrastructure/database/agentConnections.ts';
+import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { NodeSecrets } from '../../src/infrastructure/secrets.ts';
-import { StoppedMoment } from '../access.ts';
+import { makeCodePlace, StoppedMoment } from '../access.ts';
 import {
   CALLBACK,
+  makeAgentClient,
   makeConnection,
-  makeGrant,
   makeGrantPerson,
   makeIssuedCode,
+  makeIssuedToken,
   makeRegistration,
   makeTokenAsk,
   RESOURCE,
 } from '../factories.ts';
 import { issued, PAIR } from './agentGrants.ts';
-import { COPY_WORKSPACE, queriesOf, withWorkspace } from './databases.ts';
+import { COPY_WORKSPACE, copyWorkspaceId, queriesOf, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
 
 test('a registered client is read back with its name and redirect URIs; an id that is no UUID, or of no client, finds none, and so does an unknown code', async () => {
   await withWorkspace(async (db) => {
-    const store = new DbAgentAccess(db, COPY_WORKSPACE);
-    const client = await new AgentAccess({ store, secrets: new NodeSecrets(), moment: new StoppedMoment() }).register(
+    const [store, whole] = [new DbAgentAccess(db, COPY_WORKSPACE), new DbAgentConnections(db)];
+    const access = new AgentAccess({ store, whole, secrets: new NodeSecrets(), moment: new StoppedMoment() });
+    const client = await access.register(
       makeRegistration({ redirectUris: [CALLBACK, 'https://agent.acme.example/cb'] }),
     );
     assert.deepEqual(
       [
-        await store.client(client.id),
-        await store.client(client.id.toUpperCase()),
-        await store.client('client-1'),
-        await store.client(`0${client.id}`),
-        await store.client(`${client.id}0`),
-        await store.client(client.id.replace(/^.{8}/u, '00000000')),
-        await store.code('b'.repeat(64)),
+        await whole.client(client.id),
+        await whole.client(client.id.toUpperCase()),
+        await whole.client('client-1'),
+        await whole.client(`0${client.id}`),
+        await whole.client(`${client.id}0`),
+        await whole.client(client.id.replace(/^.{8}/u, '00000000')),
+        await whole.code('b'.repeat(64)),
       ],
       [
         { id: client.id, name: 'Acme Agent', redirectUris: [CALLBACK, 'https://agent.acme.example/cb'] },
@@ -57,10 +62,24 @@ test('a registered client is read back with its name and redirect URIs; an id th
   });
 });
 
+test('AC6: a client goes on asking to be let in once the workspace it registered in is gone', async () => {
+  await withMigrated(async (db) => {
+    const [acme, lumen] = await twoWorkspaces(db);
+    const [store, whole] = [new DbAgentAccess(db, scopeFor(acme)), new DbAgentConnections(db)];
+    const access = new AgentAccess({ store, whole, secrets: new NodeSecrets(), moment: new StoppedMoment() });
+    const client = makeAgentClient({ id: randomUUID() });
+    const places = [makeCodePlace({ workspace: lumen })];
+    await whole.keepCode(client, makeIssuedCode({ client: client.id, connection: randomUUID(), places }));
+    const ask = { responseType: 'code', clientId: client.id, redirectUri: CALLBACK, resource: RESOURCE };
+    const asked = await access.check({ ...ask, challenge: 'c'.repeat(43), challengeMethod: 'S256' }, RESOURCE);
+    assert.deepEqual(asked.client, client);
+  });
+});
+
 /** A code allowed by this person (nobody unless given) kept, exchanged and its access token verified. */
 async function exchanged(db: Parameters<Parameters<typeof withWorkspace>[0]>[0], person: GrantPerson | null = null) {
-  const { tokens, store, code, client } = await issued(db, person);
-  const kept = await store.code(new NodeSecrets().digest(code));
+  const { tokens, store, whole, code, client } = await issued(db, person);
+  const kept = await whole.code(new NodeSecrets().digest(code));
   const given = await tokens.exchange(makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier }));
   return { store, kept, given, verified: await tokens.verify(given.access, RESOURCE) };
 }
@@ -70,10 +89,10 @@ test('a code is kept with its expiry and becomes tokens that call for an hour, n
     const { store, kept, given, verified } = await exchanged(db);
     const listed = (await store.connections()).map((connection) => connection.person);
     assert.deepEqual(
-      [kept?.expiresAt, kept?.grant, given.scope, verified?.expiresAt, verified?.grant.rights],
-      [1_800_000_300, null, 'read propose', 1_800_003_600, 'propose'],
+      [kept?.expiresAt, kept?.isUsed, given.scope, verified?.expiresAt, verified?.rights],
+      [1_800_000_300, false, 'read propose', 1_800_003_600, 'propose'],
     );
-    assert.deepEqual([kept?.person, verified?.grant.person, listed], [null, null, [null]]);
+    assert.deepEqual([kept?.places[0]?.person, verified?.grants[0]?.person, listed], [null, null, [null]]);
   });
 });
 
@@ -81,7 +100,11 @@ test('a code allowed by a person starts a grant that names them, read back with 
   await withWorkspace(async (db) => {
     const { store, kept, verified } = await exchanged(db, makeGrantPerson());
     assert.deepEqual(
-      [kept?.person, verified?.grant.person, (await store.connections()).map((connection) => connection.person)],
+      [
+        kept?.places[0]?.person,
+        verified?.grants[0]?.person,
+        (await store.connections()).map((connection) => connection.person),
+      ],
       [makeGrantPerson(), makeGrantPerson(), [makeGrantPerson()]],
     );
   });
@@ -111,54 +134,49 @@ test('a refresh token turns once; sent again it revokes the grant, so the newer 
     const next = await tokens.refresh(refreshing);
     const before = await tokens.verify(next.access, RESOURCE);
     await assert.rejects(tokens.refresh(refreshing), /The refresh token was used or revoked/u);
-    assert.deepEqual([before?.grant.client, await tokens.verify(next.access, RESOURCE)], [client, null]);
+    assert.deepEqual([before?.client, await tokens.verify(next.access, RESOURCE)], [client, null]);
   });
 });
 
 test('a code redeemed a second time keeps nothing: neither its grant nor its tokens', async () => {
   await withWorkspace(async (db) => {
-    const store = new DbAgentAccess(db, COPY_WORKSPACE);
-    const { client } = await issued(db);
-    const secrets = new NodeSecrets();
-    await store.keepCode(makeIssuedCode({ client }));
-    const grant = (id: string): Grant => makeGrant({ id, client, connectedAt: 1 });
-    const token = (digest: string, id: string): IssuedToken => ({ digest, grant: id, kind: 'access', expiresAt: 1 });
-    const [first, second] = [secrets.id(), secrets.id()];
+    const { whole, store, client } = await issued(db);
+    const places = [makeCodePlace({ workspace: await copyWorkspaceId(db) })];
+    await whole.keepCode(makeAgentClient({ id: client }), makeIssuedCode({ client, connection: client, places }));
+    const [first, second] = [makeIssuedToken(1), makeIssuedToken(2)];
     const redeemed = [
-      await store.redeem('a'.repeat(64), grant(first), [token('b'.repeat(64), first)]),
-      await store.redeem('a'.repeat(64), grant(second), [token('c'.repeat(64), second)]),
+      await whole.redeem('a'.repeat(64), 1_800_000_000, [first]),
+      await whole.redeem('a'.repeat(64), 1_800_000_000, [second]),
     ];
-    const grants = await db.selectFrom('agent_grants').select('id').where('id', 'in', [first, second]).execute();
     assert.deepEqual(
       [
         redeemed,
-        grants.map((row) => row.id),
-        (await store.code('a'.repeat(64)))?.grant,
-        await store.token('c'.repeat(64)),
+        (await store.connections()).length,
+        (await whole.code('a'.repeat(64)))?.isUsed,
+        await whole.token(second.digest),
       ],
-      [[true, false], [first], first, null],
+      [[['read'], []], 1, true, null],
     );
   });
 });
 
 test('a refresh token turns once and an access token never; a refused turn keeps no new token', async () => {
   await withWorkspace(async (db) => {
-    const { tokens, store, code, client } = await issued(db);
+    const { tokens, whole, code, client } = await issued(db);
     const secrets = new NodeSecrets();
     const given = await tokens.exchange(makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier }));
-    const grant = (await store.token(secrets.digest(given.refresh)))?.grant.id ?? '';
-    const next = (digest: string): IssuedToken[] => [{ digest, grant, kind: 'refresh', expiresAt: 1_900_000_000 }];
+    const next = [1, 2, 3].map((n) => makeIssuedToken(n, { kind: 'refresh' }));
     const turns = [
-      await store.rotate(secrets.digest(given.access), next('d'.repeat(64))),
-      await store.rotate(secrets.digest(given.refresh), next('e'.repeat(64))),
-      await store.rotate(secrets.digest(given.refresh), next('f'.repeat(64))),
+      await whole.rotate(secrets.digest(given.access), next.slice(0, 1)),
+      await whole.rotate(secrets.digest(given.refresh), next.slice(1, 2)),
+      await whole.rotate(secrets.digest(given.refresh), next.slice(2)),
     ];
-    const kept = await Promise.all(['d', 'e', 'f'].map(async (c) => (await store.token(c.repeat(64)))?.isRevoked));
+    const kept = await Promise.all(next.map(async ({ digest }) => (await whole.token(digest))?.grants.length));
     assert.deepEqual(
       [turns, kept],
       [
-        [false, true, false],
-        [undefined, false, undefined],
+        [[], ['propose'], []],
+        [undefined, 1, undefined],
       ],
     );
   });
@@ -173,10 +191,11 @@ test('a connected client is listed, used, given other rights and disconnected; a
   await withWorkspace(async (db) => {
     const { tokens, store, code, client } = await issued(db);
     const given = await tokens.exchange(makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier }));
-    const grant = (await tokens.verify(given.access, RESOURCE))?.grant.id ?? '';
+    const grant = (await tokens.verify(given.access, RESOURCE))?.grants[0]?.id ?? '';
+    await tokens.called({ id: grant, workspace: await copyWorkspaceId(db) });
     const listed = await store.connections();
     const changed = [await store.setRights(grant, 'read'), await store.setRights('client-9', 'read')];
-    const rights = (await tokens.verify(given.access, RESOURCE))?.grant.rights;
+    const rights = (await tokens.verify(given.access, RESOURCE))?.rights;
     const revoked = [
       await store.revokeGrant(grant),
       await store.revokeGrant(grant),
@@ -191,8 +210,10 @@ test('a connected client is listed, used, given other rights and disconnected; a
 
 test('the schema keeps codes as SHA-256 in hex only', async () => {
   await withWorkspace(async (db) => {
-    const { store, client } = await issued(db);
-    await assert.rejects(store.keepCode(makeIssuedCode({ digest: 'secret', client })), /agent_codes_digest_check/u);
+    const { whole, client } = await issued(db);
+    const places = [makeCodePlace({ workspace: await copyWorkspaceId(db) })];
+    const code = makeIssuedCode({ digest: 'secret', client, connection: client, places });
+    await assert.rejects(whole.keepCode(makeAgentClient({ id: client }), code), /agent_codes_digest_check/u);
   });
 });
 

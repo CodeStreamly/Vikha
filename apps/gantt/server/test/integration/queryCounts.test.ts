@@ -8,13 +8,12 @@
  * database it is given (`queriesOf`), unchanged.
  */
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { workspaceMember, type CostAction, type LogEntry } from '@vikha/domain';
 import { sql } from 'kysely';
 import { test } from 'vitest';
 import type { IssuedToken } from '../../src/domain/access.ts';
 import { termsOf } from '../../src/domain/stored.ts';
-import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
+import { DbAgentConnections } from '../../src/infrastructure/database/agentConnections.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
@@ -24,7 +23,7 @@ import { DbTeam } from '../../src/infrastructure/database/team.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { NodeSecrets } from '../../src/infrastructure/secrets.ts';
-import { makeEmail, makeGrant, makeIssuedToken, makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
+import { makeEmail, makeIssuedToken, makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
 import { makeSentInvitation } from '../inviting.ts';
 import { makeKnown, makeProjectStep } from '../projects.ts';
 import { importedDoc, storedPayment } from '../support.ts';
@@ -164,7 +163,7 @@ test('AC3: keeping a team of one person and of twenty take the same number of qu
       queriesOf(db, (counting) =>
         new DbWorkspaces(counting, new Sealer(makeKey())).keepTeam(id, makeTeamToml({ person: makePeople(count) })),
       );
-    assert.deepEqual([await keep(1), await keep(20)], [2, 2]);
+    assert.deepEqual([await keep(1), await keep(20)], [5, 5]);
   });
 });
 
@@ -187,32 +186,25 @@ test('AC2: deleting a procurement with one step in its log and with twenty takes
   });
 });
 
-/** Tokens numbered from `from` to `to` under this grant, the first a refresh token. */
-function makeTokens(from: number, to: number, grant: string): IssuedToken[] {
+/** Tokens numbered from `from` to `to`, the first a refresh token. */
+function makeTokens(from: number, to: number): IssuedToken[] {
   return Array.from({ length: to - from + 1 }, (_, n) =>
-    makeIssuedToken(from + n, { grant, kind: n === 0 ? 'refresh' : 'access' }),
+    makeIssuedToken(from + n, { kind: n === 0 ? 'refresh' : 'access' }),
   );
 }
 
 test('AC3: starting a grant and turning its refresh token take as many queries for one token as twenty', async () => {
   await withWorkspace(async (db) => {
-    const counted = (call: (store: DbAgentAccess) => Promise<unknown>): Promise<number> =>
-      queriesOf(db, (counting) => call(new DbAgentAccess(counting, COPY_WORKSPACE)));
-    const started = async (from: number, to: number): Promise<{ count: number; grant: string }> => {
-      const { client, code } = await issued(db);
-      const grant = makeGrant({ id: randomUUID(), client });
-      const digest = new NodeSecrets().digest(code);
-      return {
-        count: await counted((store) => store.redeem(digest, grant, makeTokens(from, to, grant.id))),
-        grant: grant.id,
-      };
+    const counted = (call: (whole: DbAgentConnections) => Promise<unknown>): Promise<number> =>
+      queriesOf(db, (counting) => call(new DbAgentConnections(counting)));
+    const started = async (from: number, to: number): Promise<number> => {
+      const digest = new NodeSecrets().digest((await issued(db)).code);
+      return counted((whole) => whole.redeem(digest, 1_800_000_000, makeTokens(from, to)));
     };
-    const turned = (refresh: number, grant: string, from: number, to: number): Promise<number> =>
-      counted((store) => store.rotate(makeIssuedToken(refresh).digest, makeTokens(from, to, grant)));
-    const one = await started(1, 1);
-    const twenty = await started(2, 21);
-    const turns = [await turned(1, one.grant, 22, 22), await turned(2, twenty.grant, 23, 42)];
-    assert.deepEqual([one.count, twenty.count, ...turns], [4, 4, 2, 2]);
+    const turned = (refresh: number, from: number, to: number): Promise<number> =>
+      counted((whole) => whole.rotate(makeIssuedToken(refresh).digest, makeTokens(from, to)));
+    const counts = [await started(1, 1), await started(2, 21), await turned(1, 22, 22), await turned(2, 23, 42)];
+    assert.deepEqual(counts, [9, 9, 5, 5]);
   });
 });
 

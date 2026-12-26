@@ -35,6 +35,11 @@ export async function tellChanged({ db, scope }: Telling): Promise<void> {
   await sql`SELECT pg_notify(${CHANNEL}, (${scope})::text)`.execute(db);
 }
 
+/** Tell that something a page shows changed in each of these workspaces, once this transaction commits. */
+export async function tellEach(db: Transaction<Database>, workspaces: readonly string[]): Promise<void> {
+  await sql`SELECT pg_notify(${CHANNEL}, id) FROM unnest(${[...workspaces]}::text[]) AS told(id)`.execute(db);
+}
+
 /** Write what a page shows of the workspace in one transaction that also tells it changed; what the write answers. */
 export function changing<T>(at: Telling, write: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
   return at.db.transaction().execute(async (trx) => {

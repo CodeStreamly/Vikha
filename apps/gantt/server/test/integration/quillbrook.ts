@@ -25,6 +25,7 @@ import { DbProfiles } from '../../src/infrastructure/database/profiles.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor, type Scope } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
+import { DbAgentConnections } from '../../src/infrastructure/database/agentConnections.ts';
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
 import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
@@ -152,17 +153,20 @@ async function quillbrookDecisions(db: Kysely<Database>, scope: Scope): Promise<
 }
 
 /** Quillbrook's settings, agent key and a client it allowed, with a code exchanged for tokens on the copy's entry. */
-async function quillbrookAgents(db: Kysely<Database>, scope: Scope): Promise<Omit<Planted, 'id'>> {
-  const stores = workspaceStores(db, scope);
+async function quillbrookAgents(db: Kysely<Database>, id: string): Promise<Omit<Planted, 'id'>> {
+  const stores = workspaceStores(db, scopeFor(id));
   await stores.settings.keep('{"motto": "Quillbrook motto"}', null);
   const line = { by: makeEmail('zora'), comment: '', summary: 'Quillbrook key issued' };
   await stores.agentKeys.add(keyDigest(QUILLBROOK_KEY), { by: 'Zora Quillbrook', line });
-  const parts = { store: stores.access, secrets: new NodeSecrets(), moment: new SystemMoment() };
+  const whole = new DbAgentConnections(db);
+  const parts = { store: stores.access, whole, secrets: new NodeSecrets(), moment: new SystemMoment() };
   const access = new AgentAccess(parts);
   const client = (await access.register(makeRegistration({ name: 'Quillbrook Agent' }))).id;
   const ask = makeAuthorizationAsk({ clientId: client, challenge: PAIR.challenge, resource: COPY_ENTRY });
   const person = makeGrantPerson({ name: 'Zora Quillbrook' });
-  const redirect = await access.allow(await access.check(ask, COPY_ENTRY), 'propose', person);
+  const redirect = await access.allow(await access.check(ask, COPY_ENTRY), [
+    { workspace: id, rights: 'propose', person },
+  ]);
   const code = new URL(redirect).searchParams.get('code') ?? '';
   const exchange = makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier, resource: COPY_ENTRY });
   await new TokenService(parts).exchange(exchange);
@@ -188,7 +192,7 @@ export async function plantQuillbrook(db: Kysely<Database>): Promise<Planted> {
   await quillbrookDecisions(db, scope);
   await quillbrookLeave(db, scope);
   await quillbrookCard(db, scope);
-  const agents = await quillbrookAgents(db, scope);
+  const agents = await quillbrookAgents(db, id);
   const member = workspaceMember({ email: makeEmail('omar'), person: 'quillbrook-1', role: 'manager' });
   await new DbMembers(db).keep(id, { member, by: makeEmail('zora'), note: 'Quillbrook hire' });
   await new DbProfiles(db, scope).keep(makeEmail(), { name: 'Dana Quillbrook' });

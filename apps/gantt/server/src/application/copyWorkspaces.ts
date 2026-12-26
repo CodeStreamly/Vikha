@@ -10,7 +10,7 @@
  * copy's first, where the rights guard lets in only its members. The copy's first is the one made while the copy holds
  * none, the environment and the team file speak for, and the background jobs serve until they follow a
  * workspace of their own. A workspace entered by its owner's account alone (#768) is no name's, the first included.
- * An agent is served from the workspace its credential is of (`accessPorts.ts`).
+ * An agent is served from a workspace its credential is of (`accessPorts.ts`).
  *
  * @security the request's workspace - a person never reaches a workspace they do not belong to
  */

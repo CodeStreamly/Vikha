@@ -11,6 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { z } from 'zod';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { KeptSignIn } from '../../src/application/switcher.ts';
 import { signInLine } from '../../src/interface/signInCookies.ts';
@@ -149,6 +150,26 @@ test('#388: a sign-in whose person has yet to choose serves the browser only whi
     named.push(emailIn((await browser({ path: '/api/session' }))[1]));
   }
   assert.deepEqual(named, ['dana@acme.example', 'omar@acme.example']);
+});
+
+test('AC1: beside a kept sign-in that belongs there too, the lone session lists only what is left', async () => {
+  const identities = new MemoryIdentities();
+  identities.live.set('access-1', makeSignedIn());
+  identities.live.set('access-9', makeSignedIn({ id: 'person-9', email: makeEmail('omar'), name: 'Omar' }));
+  const way = { kind: 'account', session: makeSession({ access: 'access-9' }), email: makeEmail('omar') } as const;
+  const [name, value] = keptCookie(makeKeptSignIn({ slot: DANA_SLOT, way, entered: [] }));
+  const { belonging, door } = await openKeptCopy();
+  for (const person of ['dana', 'omar']) belonging.theirs.set(makeEmail(person), ['workspace-1']);
+  const signIn = new SignInService(identities, new CountingSecrets(), door);
+  const others = { ...DANA_IN, [makeEmail('omar')]: [makeMembership({ id: 'workspace-1' })] };
+  const browser = await browserOn({ signIn }, { vikha_access: 'access-1', [name]: value }, { others });
+  const { workspaces } = z
+    .object({ workspaces: z.array(z.object({ email: z.string() })) })
+    .parse(await listed(browser));
+  assert.deepEqual(
+    workspaces.map(({ email }) => email),
+    [makeEmail('omar'), makeEmail()],
+  );
 });
 
 test('AC1: the lone session, carried by its refresh token alone, is renewed where it was kept', async () => {

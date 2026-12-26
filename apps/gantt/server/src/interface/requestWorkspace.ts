@@ -9,7 +9,7 @@
  * Runs after the session guard and before the rights guard, which then finds the person in that workspace. A request
  * nobody signed in for (the page's files, the session's own route), on a server a request to what acts on the whole
  * copy (its updates), and every request of a copy without sign-in that names nobody are served from the copy's first
- * workspace. An agent's call is served from the workspace its credential is of (`mcp.ts`), whatever is found here. A
+ * workspace. An agent's call is served from a workspace its credential is of (`mcp.ts`), whatever is found here. A
  * person who does not belong to the workspace asked for is served their own, never that one.
  *
  * At a workspace's own address (`places.ts`) nothing else is served: a person who is not in it is refused there.
@@ -164,6 +164,6 @@ export function oneWorkspace(services: Services): ServedWorkspaces {
   };
   const of = (id: string): Promise<Services | null> =>
     Promise.resolve(services.workspace.held()?.id === id ? services : null);
-  const ways = { forPerson: only, forCredential: only, registry: only };
+  const ways = { forPerson: only, forKey: only, registry: only };
   return { first: () => services, ...ways, at, enteredLast, of, switcher };
 }

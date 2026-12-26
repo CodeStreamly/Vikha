@@ -86,7 +86,7 @@ export interface HeldSignIn {
 }
 
 /** One row of the switcher: the workspace, the email it is entered with, the role there (null: ran out). */
-interface SwitcherRow {
+export interface SwitcherRow {
   readonly id: string;
   readonly name: string;
   /** The workspace's own part of its address; null when the sign-in ran out: a browser remembers only the name. */
@@ -136,20 +136,20 @@ export class WorkspaceSwitcher {
   }
 
   /**
-   * Which of the browser's sign-ins enters this workspace, and its person's email: the first that entered it, else the
+   * Which of the browser's sign-ins enters this workspace, and its person: the first that entered it, else the
    * first live one whose person belongs to it; null when none does, a sign-in that ran out included.
    */
   async enteredBy(
     held: readonly HeldSignIn[],
     id: string,
-  ): Promise<{ readonly at: number; readonly email: string; readonly workspace: Membership } | null> {
+  ): Promise<{ readonly at: number; readonly person: SignedIn; readonly workspace: Membership } | null> {
     const entered = held.findIndex((signIn) => signIn.entered.some((workspace) => workspace.id === id));
     const order = entered < 0 ? held.map((_, at) => at) : [entered];
     for (const at of order) {
-      const email = held[at]?.person?.email;
-      if (email === undefined) continue;
-      const workspace = await this.#workspaces.memberIn(id, email);
-      if (workspace !== null) return { at, email, workspace };
+      const person = held[at]?.person ?? null;
+      if (person === null) continue;
+      const workspace = await this.#workspaces.memberIn(id, person.email);
+      if (workspace !== null) return { at, person, workspace };
     }
     return null;
   }

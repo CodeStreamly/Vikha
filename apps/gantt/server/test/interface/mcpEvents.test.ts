@@ -108,7 +108,9 @@ test('a subscription that reaches the events without the client the route verifi
   const served = await services(folder(), new KeptReports());
   const events = planEventsExtension(oneWorkspace(served), () => undefined);
   const caller = makeCaller({ mayPropose: false, isOwner: false });
-  const handler = createMcpHandler(() => agentServer([{ services: served, caller }], [events]));
+  const handler = createMcpHandler(() =>
+    agentServer([{ services: served, caller, noteUse: () => Promise.resolve() }], [events]),
+  );
   const following = await eventsClient((request) => handler.fetch(request));
   await assert.rejects(following.subscribe({ name: 'milestone.late', delivery: 'poll' }), {
     message: 'The plan’s events are followed by a verified client',

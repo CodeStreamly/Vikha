@@ -156,6 +156,12 @@ export function withMigrated<T>(body: (db: Kysely<Database>, url: string) => Pro
  */
 export const COPY_WORKSPACE: Scope = sql<string>`(SELECT id FROM workspaces ORDER BY created_at LIMIT 1)`;
 
+/** The id of the workspace `COPY_WORKSPACE` finds. */
+export async function copyWorkspaceId(db: Kysely<Database>): Promise<string> {
+  const { id } = await db.selectFrom('workspaces').select('id').orderBy('created_at').executeTakeFirstOrThrow();
+  return id;
+}
+
 /**
  * Run the body against a migrated database that holds the workspace Acme, its id handed on.
  *

@@ -9,16 +9,18 @@
  * stateless way), answered as one JSON body or, when the exchange needs it, an event stream. The SDK's bearer check
  * (`verifyBearerToken`) runs the copy's verifier and answers a refusal as MCP authorization says: 401 with a Bearer
  * challenge naming the protected-resource metadata, so a client finds the copy's sign-in by itself, and no tool runs.
- * Any token that works is let in while the person who allowed its grant is in the workspace; the tools then follow its
- * scopes and that person's access now ({@link agentServer}, `agentReach.ts`): a client allowed to read only is refused
+ * Any token that works is let in while the person who allowed its grant is in the workspace; the tools then follow that
+ * grant's rights and that person's access now ({@link agentServer}, `agentReach.ts`): a client allowed to read only is refused
  * every tool that records, and one allowed by a person without the money right reads no money. The workspace's agent
  * key stays the owner's access.
  *
- * Every call is served from the workspace its credential is of (`agentReach.ts`): the one a person allowed the client
- * in, or the one the key was issued for. Neither the workspace open on the page nor anything else in the request
- * changes it, save that at a workspace's own address (`places.ts`) a credential of another is refused; a deleted workspace takes its credentials with it.
+ * Every call is served from a workspace its credential is of (`agentReach.ts`): one of those a person allowed the client
+ * in, which the call names when there are several (`agentPlaces.ts`), or the one the key was issued for. The workspace
+ * open on the page changes nothing. At a workspace's own address (`places.ts`) the client works in that one alone, and
+ * a credential that is not of it is refused; a deleted workspace takes its part of each credential with it. The scopes
+ * told are the widest of the client's rights; what it may do in each workspace is that grant's own.
  *
- * @security every call of an agent - it reaches the workspace its credential is of, as its person may there now
+ * @security every call of an agent - it reaches the workspaces its credential is of, as their people may there now
  */
 import {
   bearerAuthChallengeResponse,
@@ -31,7 +33,7 @@ import {
   type OAuthTokenVerifier,
 } from '@modelcontextprotocol/server';
 import type { Hono } from 'hono';
-import type { Verified } from '../application/tokens.ts';
+import type { TokenService } from '../application/tokens.ts';
 import { scopeOf, type AgentRights } from '../domain/access.ts';
 import { planEventsExtension } from './agentEvents.ts';
 import { hasAgentKey, keyDigest } from './agentKey.ts';
@@ -44,7 +46,7 @@ import { isOwnerOfCopy } from './copyOwner.ts';
 import { isLocalCopy } from './hosts.ts';
 import { resourceOf } from './oauth.ts';
 import { isOfAnother } from './places.ts';
-import type { ServedWorkspaces, Services } from './services.ts';
+import type { ServedWorkspaces } from './services.ts';
 
 /** The client a workspace's key stands for. */
 const KEY_CLIENT = 'agent-key';
@@ -65,11 +67,6 @@ const LEFT =
 /** Why a credential of one workspace is refused at the address of another. */
 const ANOTHER = "This credential is of another workspace: use that one's address, or the copy's own";
 
-/** The grant of the access token as the workspace that keeps it verifies it; null for one that does not work. */
-function verifiedBy(services: Services, token: string, resource: URL): Promise<Verified | null> {
-  return services.tokens.verify(token, resource.href);
-}
-
 /** The holder of the workspace's agent key: the owner's, which never expires (a new key replaces it). */
 function keyHolder(token: string, resource: URL): AuthInfo {
   const extra = { principal: keyPrincipal(token) };
@@ -84,20 +81,30 @@ function keyHolder(token: string, resource: URL): AuthInfo {
  * The principal rides in `extra`: the route finds the workspace and the reach by it, and the plan's events key a
  * subscription by it and check it with again.
  */
-function verifierFor(served: ServedWorkspaces, resource: URL): OAuthTokenVerifier {
+function verifierFor(c: Ctx, served: ServedWorkspaces, resource: URL): OAuthTokenVerifier {
   return {
     verifyAccessToken: async (token: string): Promise<AuthInfo> => {
-      const digest = keyDigest(token);
-      const keyed = await served.forCredential('key', digest);
+      const tokens: TokenService = served.first().tokens;
+      const keyed = await served.forKey(keyDigest(token));
       if (keyed !== null && (await hasAgentKey(`Bearer ${token}`, keyed.agentKeys))) return keyHolder(token, resource);
-      const granted = await served.forCredential('token', digest);
-      const verified = granted === null ? null : await verifiedBy(granted, token, resource);
+      const verified = await tokens.verify(token, resource.href);
       if (verified === null) throw new OAuthError(OAuthErrorCode.InvalidToken, WHY);
-      const { grant, expiresAt } = verified;
-      const extra = { principal: tokenPrincipal(verified.digest) };
-      return { token, clientId: grant.client, scopes: scopesOf(grant.rights), expiresAt, resource, extra };
+      const { client, rights, expiresAt } = verified;
+      const extra = { principal: tokenPrincipal(verified.digest, c.get('at')?.id) };
+      return { token, clientId: client, scopes: scopesOf(rights), expiresAt, resource, extra };
     },
   };
+}
+
+/** Where the credential's agent works at this address: one place at least, the call noted when it is the only one. */
+async function placesOf(c: Ctx, served: ServedWorkspaces, verified: AuthInfo): Promise<AgentPlaces> {
+  const opened = await openedBy(served, principalIn(verified));
+  const [first, ...others] = opened.filter(({ services }) => !isOfAnother(c, services));
+  if (first === undefined) throw new OAuthError(OAuthErrorCode.InvalidToken, opened.length === 0 ? LEFT : ANOTHER);
+  const placed = (one: OpenedWorkspace): AgentPlace => placeOf(c, served, [verified, one]);
+  const only = placed(first);
+  if (others.length === 0) await only.noteUse();
+  return [only, ...others.map(placed)];
 }
 
 /** The verified credential with where its agent works, or the SDK's challenge answer, with the request's id on it. */
@@ -108,15 +115,11 @@ async function admitted(c: Ctx, served: ServedWorkspaces): Promise<[AuthInfo, Ag
   try {
     if (header !== undefined && !/^Bearer \S+$/u.test(header)) throw new OAuthError(OAuthErrorCode.InvalidToken, WHY);
     const verified = await verifyBearerToken(header ?? null, {
-      verifier: verifierFor(served, resource),
+      verifier: verifierFor(c, served, resource),
       expectedResource: resource,
       resourceMetadataUrl,
     });
-    const opened = await openedBy(served, principalIn(verified));
-    const [first, ...others] = opened.filter(({ services }) => !isOfAnother(c, services));
-    if (first === undefined) throw new OAuthError(OAuthErrorCode.InvalidToken, opened.length === 0 ? LEFT : ANOTHER);
-    const placed = (one: OpenedWorkspace): AgentPlace => placeOf(c, served, [verified, one]);
-    return [verified, [placed(first), ...others.map(placed)]];
+    return [verified, await placesOf(c, served, verified)];
   } catch (error: unknown) {
     if (!(error instanceof OAuthError)) throw error;
     const answer = bearerAuthChallengeResponse(error, { resourceMetadataUrl });
@@ -144,7 +147,11 @@ function isCopyReachedFrom(c: Ctx, served: ServedWorkspaces, { services }: Opene
  * A key carries no person, so on a server its holder is never the copy's owner.
  */
 function placeOf(c: Ctx, served: ServedWorkspaces, [authInfo, opened]: [AuthInfo, OpenedWorkspace]): AgentPlace {
-  const { services, reach, rights } = opened;
+  const { services, reach, rights, grant } = opened;
+  const noteUse = async (): Promise<void> => {
+    const tokens: TokenService = services.tokens;
+    if (grant !== null) await tokens.called(grant);
+  };
   const asking = { email: reach.person?.email ?? null, isAllowedHere: true };
   const caller: Caller = {
     mayPropose: rights === 'propose',
@@ -154,7 +161,7 @@ function placeOf(c: Ctx, served: ServedWorkspaces, [authInfo, opened]: [AuthInfo
     entry: resourceOf(c),
     ...reach,
   };
-  return { services, caller };
+  return { services, caller, noteUse };
 }
 
 /**

@@ -10,6 +10,7 @@ import type { WorkspaceEntry } from '../../application/workspacePorts.ts';
 import type { TeamToml } from '../../domain/team.ts';
 import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/workspace.ts';
 import { AddressTakenError } from '../../domain/workspaceAddress.ts';
+import { endedWithoutWay } from './agentEnds.ts';
 import { changing } from './changes.ts';
 import { deleteExample } from './exampleRows.ts';
 import { isNone, NO_SECRETS, SECRETS, SETTINGS, settingsText } from './keptWorkspace.ts';
@@ -49,6 +50,16 @@ const WORKSPACE_TABLES = [
 interface Row extends Pick<Workspace, 'id' | 'name' | 'address'> {
   readonly settings: unknown;
   readonly secrets: string | null;
+}
+
+/** A key of a workspace's settings and its value. */
+type Setting = readonly [key: string, value: unknown];
+
+/** Keep the setting of the workspace, where `when` holds: its id then. */
+function settingKept([key, value]: Setting, id: string, when = sql`TRUE`): RawBuilder<unknown> {
+  return sql`UPDATE workspaces SET updated_at = now(),
+      settings = jsonb_set(settings, ARRAY[${key}::text], ${JSON.stringify(value)}::jsonb)
+    WHERE id = ${id}::uuid AND ${when} RETURNING id`;
 }
 
 /** The workspaces in the database. */
@@ -140,9 +151,14 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     });
   }
 
-  /** Keep this team in the workspace, in place of the one it holds. */
+  /**
+   * Keep this team in the workspace, in place of the one it holds.
+   *
+   * @remarks
+   * Whoever has no way into it any more takes the AI clients they let in there out of it, as one who leaves does.
+   */
   async keepTeam(id: string, team: TeamToml): Promise<void> {
-    await this.#keepIn(id, ['team', team]);
+    await this.#changing(id, (trx) => endedWithoutWay(trx, id, () => settingKept(['team', team], id).execute(trx)));
   }
 
   /** Keep the day the demo was last caught up to. */
@@ -176,11 +192,8 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
   }
 
   /** Keep the value under this key of the workspace's settings, where `when` holds; whether it did. */
-  async #keepIn(id: string, [key, value]: readonly [string, unknown], when = sql`TRUE`): Promise<boolean> {
-    const settings = sql`jsonb_set(settings, ARRAY[${key}::text], ${JSON.stringify(value)}::jsonb)`;
-    const update = sql`UPDATE workspaces SET settings = ${settings}, updated_at = now()
-      WHERE id = ${id}::uuid AND ${when} RETURNING id`;
-    return (await this.#changing(id, (trx) => update.execute(trx))).rows.length > 0;
+  async #keepIn(id: string, setting: Setting, when = sql`TRUE`): Promise<boolean> {
+    return (await this.#changing(id, (trx) => settingKept(setting, id, when).execute(trx))).rows.length > 0;
   }
 
   /** The tokens sealed with the copy's key; null when none is set. */

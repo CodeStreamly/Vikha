@@ -5,8 +5,10 @@
  * access token checked when it calls.
  *
  * @remarks
- * A code works once and a refresh token works once (OAuth 2.1 §4.3.1, rotation for a public client): one presented a
- * second time revokes the whole grant, since only a thief or a broken client sends it again.
+ * A code and a token are of a connection, which may work in several workspaces, each by a grant of its own: a token
+ * works while one of its grants does, and carries the widest rights of them. A code works once and a refresh token works
+ * once (OAuth 2.1 §4.3.1, rotation for a public client): one presented a second time ends the whole connection, since
+ * only a thief or a broken client sends it again.
  */
 import {
   ACCESS_SECONDS,
@@ -14,6 +16,8 @@ import {
   isVerifier,
   REFRESH_SECONDS,
   scopeOf,
+  widest,
+  type AgentRights,
   type Grant,
   type IssuedToken,
   type KeptCode,
@@ -31,9 +35,15 @@ export interface Tokens {
   readonly scope: string;
 }
 
-/** An access token found good: its grant, when it stops working, and its digest, by which it is checked again. */
+/**
+ * An access token found good: its client, each grant it works for with the widest rights of them, when it stops
+ * working, and its digest, by which it is checked again.
+ */
 export interface Verified {
-  readonly grant: Grant;
+  readonly client: string;
+  readonly resource: string;
+  readonly rights: AgentRights;
+  readonly grants: readonly Grant[];
   readonly expiresAt: number;
   readonly digest: string;
 }
@@ -52,7 +62,7 @@ function badGrant(description: string): AccessRefused {
   return new AccessRefused('invalid_grant', description);
 }
 
-/** Refuse a request that names another resource than the grant's. */
+/** Refuse a request that names another resource than the connection's. */
 function mustBeOurs(ask: TokenAsk, resource: string): void {
   if (!isOurResource(ask.resource, resource)) throw new AccessRefused('invalid_target', 'Another resource');
 }
@@ -84,26 +94,15 @@ export class TokenService {
     this.#parts = parts;
   }
 
-  /** New tokens for the grant: handed out, and kept as their digests. */
-  #mint(grant: Grant): [Tokens, IssuedToken[]] {
-    const { secrets, moment } = this.#parts;
-    const [access, refresh, now] = [secrets.secret(), secrets.secret(), moment.seconds()];
-    const kept: IssuedToken[] = [
-      { digest: secrets.digest(access), grant: grant.id, kind: 'access', expiresAt: now + ACCESS_SECONDS },
-      { digest: secrets.digest(refresh), grant: grant.id, kind: 'refresh', expiresAt: now + REFRESH_SECONDS },
-    ];
-    return [{ access, refresh, expiresIn: ACCESS_SECONDS, scope: scopeOf(grant.rights) }, kept];
-  }
-
   /** The registered client that sends the request. */
   async #client(ask: TokenAsk): Promise<void> {
-    const client = ask.clientId === undefined ? null : await this.#parts.store.client(ask.clientId);
+    const client = ask.clientId === undefined ? null : await this.#parts.whole.client(ask.clientId);
     if (client === null) throw new AccessRefused('invalid_client', 'This client is not registered with the copy');
   }
 
-  /** Revoke the grant, if there is one, and refuse: a code or a refresh token sent a second time. */
-  async #usedAgain(grant: string | null, what: string): Promise<never> {
-    if (grant !== null) await this.#parts.store.revokeGrant(grant);
+  /** End the connection and refuse: a code or a refresh token sent a second time. */
+  async #usedAgain(connection: string, what: string): Promise<never> {
+    await this.#parts.whole.end(connection);
     throw badGrant(what);
   }
 
@@ -120,23 +119,25 @@ export class TokenService {
     return found === null ? null : [digest, found];
   }
 
-  /** New tokens of the grant, kept by `keep`; when it keeps nothing, the code or refresh token was used: `used`. */
-  async #handOut(
-    grant: Grant,
-    keep: (kept: IssuedToken[]) => Promise<boolean>,
-    used: () => Promise<never>,
-  ): Promise<Tokens> {
-    const [tokens, kept] = this.#mint(grant);
-    return (await keep(kept)) ? tokens : used();
+  /** New tokens, kept as their digests by `keep` for the rights it answers; null when it keeps nothing. */
+  async #handOut(keep: (kept: IssuedToken[]) => Promise<readonly AgentRights[]>): Promise<Tokens | null> {
+    const { secrets, moment } = this.#parts;
+    const [access, refresh, now] = [secrets.secret(), secrets.secret(), moment.seconds()];
+    const rights = await keep([
+      { digest: secrets.digest(access), kind: 'access', expiresAt: now + ACCESS_SECONDS },
+      { digest: secrets.digest(refresh), kind: 'refresh', expiresAt: now + REFRESH_SECONDS },
+    ]);
+    if (rights.length === 0) return null;
+    return { access, refresh, expiresIn: ACCESS_SECONDS, scope: scopeOf(widest(rights)) };
   }
 
-  /** The code the request may exchange, with its digest; a code sent a second time revokes its grant. */
+  /** The code the request may exchange, with its digest; a code sent a second time ends its connection. */
   async #usableCode(ask: TokenAsk): Promise<[string, KeptCode]> {
-    const { store, secrets, moment } = this.#parts;
-    const found = await this.#lookUp(ask, ask.code, async (key) => store.code(key));
+    const { whole, secrets, moment } = this.#parts;
+    const found = await this.#lookUp(ask, ask.code, async (key) => whole.code(key));
     if (found === null) throw badGrant('The code is unknown');
     const [digest, code] = found;
-    if (code.grant !== null) return this.#usedAgain(code.grant, USED_CODE);
+    if (code.isUsed) return this.#usedAgain(code.connection, USED_CODE);
     const problem = codeProblem(code, ask, {
       challenge: (verifier) => secrets.challenge(verifier),
       now: moment.seconds(),
@@ -147,62 +148,59 @@ export class TokenService {
   }
 
   /**
-   * Exchange a one-time code and its PKCE verifier for the grant's first tokens.
+   * Exchange a one-time code and its PKCE verifier for the first tokens of its connection.
    *
    * @throws AccessRefused `invalid_client`, `invalid_grant` (unknown, expired, used, another redirect URI or a
    * verifier that does not match) or `invalid_target`.
    */
   async exchange(ask: TokenAsk): Promise<Tokens> {
     const [digest, code] = await this.#usableCode(ask);
-    const { store, secrets } = this.#parts;
-    const { client, rights, resource, person } = code;
-    const grant = { id: secrets.id(), client, rights, resource, connectedAt: this.#parts.moment.seconds(), person };
-    return this.#handOut(
-      grant,
-      async (kept) => store.redeem(digest, grant, kept),
-      async () => this.#usedAgain((await store.code(digest))?.grant ?? null, USED_CODE),
-    );
+    const { whole, moment } = this.#parts;
+    const tokens = await this.#handOut((kept) => whole.redeem(digest, moment.seconds(), kept));
+    return tokens ?? this.#usedAgain(code.connection, USED_CODE);
   }
 
   /**
-   * Turn a refresh token into new tokens of its grant; the one sent stops working.
+   * Turn a refresh token into new tokens of its connection; the one sent stops working.
    *
    * @throws AccessRefused `invalid_client`, `invalid_grant` (unknown, expired, revoked or used) or `invalid_target`.
    */
   async refresh(ask: TokenAsk): Promise<Tokens> {
-    const { store, moment } = this.#parts;
-    const found = await this.#lookUp(ask, ask.refreshToken, async (key) => store.token(key));
+    const { whole, moment } = this.#parts;
+    const found = await this.#lookUp(ask, ask.refreshToken, async (key) => whole.token(key));
     if (found === null) throw badGrant(UNKNOWN_REFRESH);
     const [digest, kept] = found;
-    if (kept.kind !== 'refresh' || kept.grant.client !== ask.clientId) throw badGrant(UNKNOWN_REFRESH);
-    if (kept.isRevoked) return this.#usedAgain(kept.grant.id, USED_REFRESH);
+    if (kept.kind !== 'refresh' || kept.client !== ask.clientId) throw badGrant(UNKNOWN_REFRESH);
+    if (kept.grants.length === 0) return this.#usedAgain(kept.connection, USED_REFRESH);
     if (kept.expiresAt <= moment.seconds()) throw badGrant('The refresh token has expired');
-    mustBeOurs(ask, kept.grant.resource);
-    return this.#handOut(
-      kept.grant,
-      async (issued) => store.rotate(digest, issued),
-      async () => this.#usedAgain(kept.grant.id, USED_REFRESH),
-    );
+    mustBeOurs(ask, kept.resource);
+    const tokens = await this.#handOut((issued) => whole.rotate(digest, issued));
+    return tokens ?? this.#usedAgain(kept.connection, USED_REFRESH);
   }
 
-  /** The grant of an access token that works for this resource now, noted as used now; null for any other token. */
+  /** What an access token that works for this resource now opens; null for any other token. */
   async verify(token: string, resource: string): Promise<Verified | null> {
     const verified = await this.stillGood(this.#parts.secrets.digest(token));
-    if (verified === null || !isOurResource(verified.grant.resource, resource)) return null;
-    await this.#parts.store.used(verified.grant.id, this.#parts.moment.seconds());
-    return verified;
+    return verified !== null && isOurResource(verified.resource, resource) ? verified : null;
+  }
+
+  /** The client called now in the workspace of this grant, which Settings there shows. */
+  async called(grant: Pick<Grant, 'id' | 'workspace'>): Promise<void> {
+    await this.#parts.whole.used(grant, this.#parts.moment.seconds());
   }
 
   /**
-   * The grant of the access token with this digest while it still works; null once it does not.
+   * What the access token with this digest opens while it still works; null once it does not.
    *
    * @remarks
-   * Works means not revoked, its grant not revoked, and not expired. A long call (a push stream) asks it again and
+   * Works means not revoked, a grant of it not revoked, and not expired. A long call (a push stream) asks it again and
    * again.
    */
   async stillGood(digest: string): Promise<Verified | null> {
-    const kept = await this.#parts.store.token(digest);
-    const isGood = kept?.kind === 'access' && !kept.isRevoked && kept.expiresAt > this.#parts.moment.seconds();
-    return isGood ? { grant: kept.grant, expiresAt: kept.expiresAt, digest } : null;
+    const kept = await this.#parts.whole.token(digest);
+    if (kept?.kind !== 'access' || kept.expiresAt <= this.#parts.moment.seconds()) return null;
+    const { client, resource, grants, expiresAt } = kept;
+    if (grants.length === 0) return null;
+    return { client, resource, rights: widest(grants.map((grant) => grant.rights)), grants, expiresAt, digest };
   }
 }

@@ -107,10 +107,11 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   agentKeyRoutes(app, served);
   const reads = [rightsRoutes, memberRoutes, invitationRoutes, matchRoutes, planRoutes, changeRoutes, exportRoutes];
   const own = [decisionRoutes, timeOffRoutes, cardRoutes, profileRoutes];
-  const routes = [...reads, moneyRoutes, ...own, updateRoutes, connectionRoutes, signInSetupRoutes, signInTrialRoutes];
+  const routes = [...reads, moneyRoutes, ...own, updateRoutes, signInSetupRoutes, signInTrialRoutes];
   routes.forEach((add) => {
     add(app, services);
   });
+  connectionRoutes(app, served);
   oauthRoutes(app, served);
   consentRoutes(app, served, site);
   workspaceRoutes(app, site);

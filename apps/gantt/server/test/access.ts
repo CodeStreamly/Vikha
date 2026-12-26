@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Fakes for letting outside AI clients in: the store in memory, secrets that count up, and a clock that stands still
+ * Fakes for letting outside AI clients in: the store in memory (`memoryAccess.ts`), secrets that count up, and a clock that stands still
  * until a test moves it.
  *
  * @remarks
@@ -12,20 +12,12 @@ import assert from 'node:assert/strict';
 import type { AgentAccess } from '../src/application/access.ts';
 import type { AccessParts } from '../src/application/access.ts';
 import { agentAccessOver, type Connections } from '../src/application/connections.ts';
-import type { AgentAccessStore, Moment, Secrets } from '../src/application/ports.ts';
+import type { Moment, Secrets } from '../src/application/ports.ts';
 import type { TokenService } from '../src/application/tokens.ts';
-import {
-  AccessRefused,
-  type AgentClient,
-  type AgentRights,
-  type Connection,
-  type Grant,
-  type IssuedCode,
-  type IssuedToken,
-  type KeptCode,
-  type KeptToken,
-} from '../src/domain/access.ts';
+import { AccessRefused, type AgentClient, type CodePlace, type KeptToken } from '../src/domain/access.ts';
 import { RefusedError } from '../src/domain/recording.ts';
+import { makeTokenAsk } from './factories.ts';
+import { MemoryAccess } from './memoryAccess.ts';
 
 /** Secrets that count up: `client-1`, `secret-1`, and digests anyone can read. */
 export class CountingSecrets implements Secrets {
@@ -67,125 +59,6 @@ export class StoppedMoment implements Moment {
   /** The second it stands at. */
   seconds(): number {
     return this.at;
-  }
-}
-
-/** A token in memory: as issued, and whether it was revoked by itself. */
-interface MemoryToken extends IssuedToken {
-  isRevoked: boolean;
-}
-
-/** A grant in memory: as started, whether it was revoked and when it was last used. */
-type MemoryGrant = Grant & { isRevoked: boolean; lastUsedAt: number | null };
-
-/** The clients, codes, grants and tokens in memory, each change all at once as the database's transactions are. */
-export class MemoryAccess implements AgentAccessStore {
-  readonly clients = new Map<string, AgentClient>();
-  readonly codes = new Map<string, IssuedCode & { grant: string | null }>();
-  readonly grants = new Map<string, MemoryGrant>();
-  readonly tokens = new Map<string, MemoryToken>();
-
-  /** Keep the client. */
-  addClient(client: AgentClient): Promise<void> {
-    this.clients.set(client.id, client);
-    return Promise.resolve();
-  }
-
-  /** The client, or null. */
-  client(id: string): Promise<AgentClient | null> {
-    return Promise.resolve(this.clients.get(id) ?? null);
-  }
-
-  /** Keep the code, not redeemed. */
-  keepCode(code: IssuedCode): Promise<void> {
-    this.codes.set(code.digest, { ...code, grant: null });
-    return Promise.resolve();
-  }
-
-  /** The code with the grant it started, or null. */
-  code(digest: string): Promise<KeptCode | null> {
-    const kept = this.codes.get(digest);
-    if (kept === undefined) return Promise.resolve(null);
-    return Promise.resolve(kept);
-  }
-
-  /** Start the grant and keep the tokens unless the code was redeemed. */
-  redeem(code: string, grant: Grant, tokens: readonly IssuedToken[]): Promise<boolean> {
-    const kept = this.codes.get(code);
-    if (kept?.grant !== null) return Promise.resolve(false);
-    this.codes.set(code, { ...kept, grant: grant.id });
-    this.grants.set(grant.id, { ...grant, isRevoked: false, lastUsedAt: null });
-    return this.#keep(tokens);
-  }
-
-  /** The token with its grant, revoked when either is, or null. */
-  token(digest: string): Promise<KeptToken | null> {
-    const kept = this.tokens.get(digest);
-    const grant = kept === undefined ? undefined : this.grants.get(kept.grant);
-    if (kept === undefined || grant === undefined) return Promise.resolve(null);
-    const { id, client, rights, resource, connectedAt, person } = grant;
-    const isEitherRevoked = kept.isRevoked || grant.isRevoked;
-    const kind = kept.kind;
-    return Promise.resolve({
-      kind,
-      expiresAt: kept.expiresAt,
-      isRevoked: isEitherRevoked,
-      grant: { id, client, rights, resource, connectedAt, person },
-    });
-  }
-
-  /** Revoke the refresh token and keep the new ones unless it was revoked. */
-  rotate(refresh: string, tokens: readonly IssuedToken[]): Promise<boolean> {
-    const kept = this.tokens.get(refresh);
-    if (kept?.isRevoked !== false) return Promise.resolve(false);
-    kept.isRevoked = true;
-    return this.#keep(tokens);
-  }
-
-  /** Keep the tokens, none revoked. */
-  #keep(tokens: readonly IssuedToken[]): Promise<boolean> {
-    for (const token of tokens) this.tokens.set(token.digest, { ...token, isRevoked: false });
-    return Promise.resolve(true);
-  }
-
-  /** Revoke the grant; false when it was not live. */
-  revokeGrant(id: string): Promise<boolean> {
-    return this.#live(id, (grant) => ({ ...grant, isRevoked: true }));
-  }
-
-  /** Every live grant with its client's name, in the order they started. */
-  connections(): Promise<Connection[]> {
-    const live = [...this.grants.values()].filter((grant) => !grant.isRevoked);
-    return Promise.resolve(
-      live.map((grant) => ({
-        grant: grant.id,
-        name: this.clients.get(grant.client)?.name ?? '',
-        connectedAt: grant.connectedAt,
-        lastUsedAt: grant.lastUsedAt,
-        rights: grant.rights,
-        person: grant.person,
-      })),
-    );
-  }
-
-  /** Give the live grant these rights; false when it is not live. */
-  setRights(id: string, rights: AgentRights): Promise<boolean> {
-    return this.#live(id, (grant) => ({ ...grant, rights }));
-  }
-
-  /** The grant was used at this moment. */
-  used(id: string, at: number): Promise<void> {
-    const grant = this.grants.get(id);
-    if (grant !== undefined) this.grants.set(id, { ...grant, lastUsedAt: at });
-    return Promise.resolve();
-  }
-
-  /** Change the live grant of this id; false when there is none. */
-  #live(id: string, change: (grant: MemoryGrant) => MemoryGrant): Promise<boolean> {
-    const grant = this.grants.get(id);
-    if (grant === undefined || grant.isRevoked) return Promise.resolve(false);
-    this.grants.set(id, change(grant));
-    return Promise.resolve(true);
   }
 }
 
@@ -240,6 +113,28 @@ export function makeAccess(store: MemoryAccess = new MemoryAccess()): {
   readonly moment: StoppedMoment;
 } {
   const moment = new StoppedMoment();
-  const parts: AccessParts = { store, secrets: new CountingSecrets(), moment };
+  const parts: AccessParts = { store, whole: store, secrets: new CountingSecrets(), moment };
   return { ...agentAccessOver(parts), store, moment };
+}
+
+/** What the clients of a workspace are listed and moved by, over an empty store. */
+export function makeConnectionParts(): Pick<AccessParts, 'store' | 'whole' | 'moment'> {
+  const store = new MemoryAccess();
+  return { store, whole: store, moment: new StoppedMoment() };
+}
+
+/** The first workspace as a code lets a client into it: to read, by nobody, unless changed. */
+export function makeCodePlace(over: Partial<CodePlace> = {}): CodePlace {
+  return { workspace: 'workspace-1', rights: 'read', person: null, ...over };
+}
+
+/** The refusal the promise rejects with, as its code and description. */
+export async function refusedAs(promise: Promise<unknown>): Promise<[string, string]> {
+  const refused = await refusalOf(promise);
+  return [refused.code, refused.message];
+}
+
+/** The refresh the first client sends with this refresh token. */
+export function refreshing(token: string): ReturnType<typeof makeTokenAsk> {
+  return makeTokenAsk({ code: undefined, verifier: undefined, refreshToken: token });
 }

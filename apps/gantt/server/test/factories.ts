@@ -10,8 +10,8 @@
  */
 import { moneyOf, type LogEntry } from '@vikha/domain';
 import type { AuthorizationAsk, Registration } from '../src/application/access.ts';
-import type { TokenAsk } from '../src/application/tokens.ts';
-import type { Connection, Grant, GrantPerson, IssuedCode, IssuedToken } from '../src/domain/access.ts';
+import type { TokenAsk, Verified } from '../src/application/tokens.ts';
+import type { AgentClient, Connection, Grant, GrantPerson, IssuedCode, IssuedToken } from '../src/domain/access.ts';
 import type { StoredCost, StoredReceipt } from '../src/domain/stored.ts';
 import type { Team } from '../src/domain/team.ts';
 import type { TimeOff } from '../src/domain/timeOff.ts';
@@ -215,6 +215,8 @@ export function makeGrantPerson(over: Partial<GrantPerson> = {}): GrantPerson {
 export function makeGrant(over: Partial<Grant> = {}): Grant {
   return {
     id: 'client-2',
+    workspace: 'workspace-1',
+    connection: 'client-2',
     client: 'client-1',
     rights: 'read',
     resource: RESOURCE,
@@ -241,22 +243,39 @@ export function makeConnection(over: Partial<Connection> = {}): Connection {
 export function makeIssuedCode(over: Partial<IssuedCode> = {}): IssuedCode {
   return {
     digest: 'a'.repeat(64),
+    connection: 'client-2',
     client: 'client-1',
     redirectUri: CALLBACK,
     challenge: 'c'.repeat(43),
     resource: RESOURCE,
-    rights: 'read',
     expiresAt: 1_800_000_300,
-    person: null,
+    places: [{ workspace: 'workspace-1', rights: 'read', person: null }],
     ...over,
   };
 }
 
-/** The `n`th access token of the first grant, kept as a SHA-256 (`n` in hex), until 15 Jan 2027 plus an hour. */
+/** What the first access token opens: the first workspace, to read, for an hour, unless changed. */
+export function makeVerified(over: Partial<Verified> = {}): Verified {
+  return {
+    client: 'client-1',
+    resource: RESOURCE,
+    rights: 'read',
+    grants: [makeGrant()],
+    expiresAt: 1_800_003_600,
+    digest: 'sha:secret-2',
+    ...over,
+  };
+}
+
+/** The Acme Agent as it registered, unless changed. */
+export function makeAgentClient(over: Partial<AgentClient> = {}): AgentClient {
+  return { id: 'client-1', name: 'Acme Agent', redirectUris: [CALLBACK], ...over };
+}
+
+/** The `n`th access token of the first client, kept as a SHA-256 (`n` in hex), until 15 Jan 2027 plus an hour. */
 export function makeIssuedToken(n = 1, over: Partial<IssuedToken> = {}): IssuedToken {
   return {
     digest: n.toString(16).padStart(64, '0'),
-    grant: 'client-2',
     kind: 'access',
     expiresAt: 1_800_003_600,
     ...over,

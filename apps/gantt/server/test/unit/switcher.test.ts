@@ -159,12 +159,12 @@ test('AC5: a workspace no live sign-in of the browser belongs to is entered by n
     null,
     {
       at: 1,
-      email: 'omar@acme.example',
+      person: makeSignedIn({ id: 'person-2', email: makeEmail('omar'), name: 'Omar' }),
       workspace: { id: 'lumen-1', name: 'Lumen Works', address: 'lumen-works', logo: null, role: 'member' },
     },
     {
       at: 0,
-      email: 'dana@acme.example',
+      person: makeSignedIn(),
       workspace: { id: 'quill-1', name: 'Quillbrook', address: 'quill', logo: null, role: 'manager' },
     },
   ]);
@@ -268,7 +268,7 @@ test('AC2: a workspace is opened through the sign-in that entered it among other
   const browser = [makeHeldSignIn(), makeHeldSignIn({ person: omar, entered: [makeEntered({ id: 'gone-1' }), LUMEN] })];
   assert.deepEqual(await new WorkspaceSwitcher(copy).enteredBy(browser, 'lumen-1'), {
     at: 1,
-    email: 'omar@acme.example',
+    person: omar,
     workspace: { id: 'lumen-1', name: 'Lumen Works', address: 'lumen-works', logo: null, role: 'member' },
   });
 });

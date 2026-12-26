@@ -18,7 +18,7 @@ import {
   type WorkspaceMember,
 } from '@vikha/domain';
 import { isRegisteredRedirect, type AgentRights } from '../../src/domain/access.ts';
-import { makeAccess } from '../access.ts';
+import { makeAccess, makeCodePlace } from '../access.ts';
 import { beyond, drawnMember, LEVELS, PROJECTS } from '../drawnAccess.ts';
 import { makeAuthorizationAsk, makeGrantPerson, makeRegistration, makeTokenAsk, RESOURCE } from '../factories.ts';
 
@@ -77,14 +77,16 @@ test.prop([agentRights, fc.array(agentRights, { maxLength: 3 }), fc.nat({ max: 3
   async (allowed, changes, renewals) => {
     const { access, tokens, connections } = makeAccess();
     await access.register(makeRegistration());
-    await access.allow(await access.check(makeAuthorizationAsk(), RESOURCE), allowed, makeGrantPerson());
+    await access.allow(await access.check(makeAuthorizationAsk(), RESOURCE), [
+      makeCodePlace({ rights: allowed, person: makeGrantPerson() }),
+    ]);
     let held = await tokens.exchange(makeTokenAsk());
     for (const rights of changes) await connections.change('client-2', rights);
     for (let turn = 0; turn < renewals; turn += 1) {
       held = await tokens.refresh({ clientId: 'client-1', refreshToken: held.refresh });
     }
     const verified = await tokens.verify(held.access, RESOURCE);
-    assert.deepEqual([verified?.grant.rights, verified?.grant.person], [changes.at(-1) ?? allowed, makeGrantPerson()]);
+    assert.deepEqual([verified?.rights, verified?.grants[0]?.person], [changes.at(-1) ?? allowed, makeGrantPerson()]);
   },
 );
 

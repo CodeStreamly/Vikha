@@ -10,29 +10,24 @@
  * person enters by name.
  */
 import { z } from 'zod';
-import { makeAgentCost, makeAgentReceipt, makeEmail, CALLBACK } from '../factories.ts';
+import { makeAgentCost, makeAgentReceipt, makeEmail } from '../factories.ts';
 import { makeInvitee } from '../inviting.ts';
 import { TOOLS } from '../agent.ts';
 import { makeDecisionChange } from '../decisions.ts';
 import { makeProjectChange } from '../projects.ts';
-import { authorizeQuery, callWith, exchangeFields, posted, toCopy, tokenRequest, toolsWith } from '../authorizing.ts';
+import { callWith, posted, toCopy, toolsWith } from '../authorizing.ts';
 import { SAVE } from '../signInTrials.ts';
 import { makeFee } from '../support.ts';
 import { makeCardChange, makeCardSent } from '../cards.ts';
 import { makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { makeWorkspaceChange } from '../workspaces.ts';
 import { ACME_KEY, type AcmeBrowser } from './acmeCopy.ts';
-import { ANSWERS, PAIR } from './agentGrants.ts';
-import type { Planted } from './quillbrook.ts';
 
 /** The path of a workspace's agent key. */
 const KEY = '/api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key';
 
 /** The route of a payment's receipts. */
 const PAYMENT = 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}';
-
-/** A connected client's route, after its method. */
-const GRANT = '/api/connections/:grant{[A-Za-z0-9-]{1,64}}';
 
 /** The windows at an address of their own that only show themselves. */
 const WINDOWS = ['/workspace/delete', '/connect', '/invite', '/auth/calendar'];
@@ -66,14 +61,11 @@ const READS: readonly (readonly [string, string])[] = [
   ['GET /auth/trial', '/auth/trial'],
 ];
 
-/** The connected clients as Settings lists them. */
-const CONNECTED = z.object({ clients: z.array(z.object({ id: z.string() })) });
-
 /** A `tools/list` answer. */
 const LISTED = z.object({ result: TOOLS });
 
 /** A JSON request with this method to the path. */
-function sent(method: string, path: string, value: unknown): Request {
+export function sent(method: string, path: string, value: unknown): Request {
   const body = JSON.stringify(value);
   const headers = { 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(body)) };
   return toCopy(path, { method, body, headers });
@@ -197,43 +189,6 @@ export async function inviteEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('GET /api/invitations', toCopy('/api/invitations'));
   const open = { workspace: 'quillbrook', email: lee.email };
   await browser.send('POST /api/invitations/accept-open', posted('/api/invitations/accept-open', open));
-}
-
-/** Register Acme's client, allow it and exchange its code; then ask with Quillbrook's client. */
-export async function connectEverything(browser: AcmeBrowser, quillbrook: Planted): Promise<void> {
-  const registration = { client_name: 'Acme Agent', redirect_uris: [CALLBACK] };
-  const registered = await browser.send('POST /mcp/register', posted('/mcp/register', registration));
-  const client = ANSWERS.registered.parse(JSON.parse(registered)).client_id;
-  const query = authorizeQuery({ client_id: client, code_challenge: PAIR.challenge });
-  await browser.send('GET /mcp/authorize', toCopy(`/mcp/authorize?${query}`));
-  const shown = await browser.send('GET /mcp/consent', toCopy(`/mcp/consent?${query}`));
-  const { workspace } = ANSWERS.shown.parse(JSON.parse(shown));
-  const answer = { request: query, answer: 'allow', rights: 'propose', workspace };
-  const allowed = ANSWERS.allowed.parse(
-    JSON.parse(await browser.send('POST /mcp/consent', posted('/mcp/consent', answer))),
-  );
-  const code = new URL(allowed.redirect).searchParams.get('code') ?? '';
-  await browser.send(
-    'POST /mcp/token',
-    tokenRequest(exchangeFields({ client_id: client, code, code_verifier: PAIR.verifier })),
-  );
-  const theirs = authorizeQuery({ client_id: quillbrook.client, code_challenge: PAIR.challenge });
-  await browser.send('GET /mcp/consent', toCopy(`/mcp/consent?${theirs}`), "GET /mcp/consent of Quillbrook's client");
-}
-
-/**
- * List the connected clients, change and disconnect Quillbrook's by its grant, change Acme's own, ask to open
- * Quillbrook.
- */
-export async function manageConnections(browser: AcmeBrowser, quillbrook: Planted): Promise<void> {
-  const listed = await browser.send('GET /api/connections', toCopy('/api/connections'), 'GET /api/connections after');
-  const ours = CONNECTED.parse(JSON.parse(listed)).clients[0]?.id ?? '';
-  const theirs = `/api/connections/${quillbrook.grant}`;
-  await browser.send(`PUT ${GRANT}`, sent('PUT', theirs, { rights: 'read' }), "PUT Quillbrook's grant");
-  await browser.send(`DELETE ${GRANT}`, toCopy(theirs, { method: 'DELETE' }), "DELETE Quillbrook's grant");
-  await browser.send(`PUT ${GRANT}`, sent('PUT', `/api/connections/${ours}`, { rights: 'read' }));
-  const opening = sent('PUT', '/api/session', { workspace: quillbrook.id });
-  await browser.send('PUT /api/session', opening, 'PUT /api/session to Quillbrook');
 }
 
 /**

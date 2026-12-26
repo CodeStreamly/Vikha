@@ -195,9 +195,8 @@ export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}):
     const held = await workspaces.of(id);
     return held === null ? null : over(held);
   };
-  const forCredential = async (_kind: unknown, digest: string): Promise<Services | null> =>
-    of(keys.keeping(digest) ?? '');
-  const served = { ...oneWorkspace(acme), forPerson, of, forCredential, switcher: new WorkspaceSwitcher(workspaces) };
+  const forKey = async (digest: string): Promise<Services | null> => of(keys.keeping(digest) ?? '');
+  const served = { ...oneWorkspace(acme), forPerson, of, forKey, switcher: new WorkspaceSwitcher(workspaces) };
   const app = makeApp(acme, { static: root, hosts: new Set([host]) }, served);
   const agentWith = (key: string): Fetch => holdingKey(app, key);
   const agentOf = (workspace: 'acme' | 'lumen'): Fetch => agentWith(`${workspace}-k3y`);

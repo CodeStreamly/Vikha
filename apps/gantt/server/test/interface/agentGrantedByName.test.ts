@@ -10,7 +10,7 @@ import { TokenService } from '../../src/application/tokens.ts';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { openedBy, tokenPrincipal } from '../../src/interface/agentReach.ts';
 import { openEntered } from '../entering.ts';
-import { makeGrant, makeGrantPerson } from '../factories.ts';
+import { makeGrant, makeGrantPerson, makeVerified } from '../factories.ts';
 
 test('an agent granted by a name works on in a workspace no name opens, with that person’s access', async () => {
   const { served } = await openEntered();
@@ -18,10 +18,10 @@ test('an agent granted by a name works on in a workspace no name opens, with tha
   assert.ok(services);
   const person = makeGrantPerson({ email: nameEmail('Omar') });
   const stillGood: TokenService['stillGood'] = (digest) =>
-    Promise.resolve({ grant: makeGrant({ person }), expiresAt: 2_000_000_000, digest });
+    Promise.resolve(makeVerified({ grants: [makeGrant({ person })], digest }));
   const tokens: TokenService = Object.assign(Object.create(TokenService.prototype) as TokenService, { stillGood });
-  const forCredential = (): Promise<typeof services> => Promise.resolve({ ...services, tokens });
-  const opened = await openedBy({ ...served, forCredential }, tokenPrincipal('digest-1'));
+  const first = (): typeof services => ({ ...services, tokens });
+  const opened = await openedBy({ ...served, first }, tokenPrincipal('digest-1'));
   assert.deepEqual(
     opened.map(({ reach }) => reach.person?.email),
     [nameEmail('Omar')],

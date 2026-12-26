@@ -11,6 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { makePlaceRow } from '../lettingIn.ts';
 import { z } from 'zod';
 import { CALLED } from '../agent.ts';
 import { authorizeQuery, callWith, read, readCall, toCopy, toolsWith } from '../authorizing.ts';
@@ -150,9 +151,10 @@ test('a member may answer the consent window: what it asks is shown to her, not 
   const asked = await read(await client.fetch(fromDana(toCopy(`/mcp/consent?${authorizeQuery()}`))));
   const workspaces = [{ id: 'workspace-1', name: 'Acme' }];
   const { name, email } = makeSignedIn();
+  const places = [makePlaceRow({ email, person: null, role: 'member', rights: 'read' })];
   assert.deepEqual(asked, [
     200,
-    { client: { name: 'Acme Agent' }, person: { name, email }, workspaces, workspace: 'workspace-1' },
+    { client: { name: 'Acme Agent' }, person: { name, email }, workspaces, workspace: 'workspace-1', places },
   ]);
 });
 
@@ -175,8 +177,9 @@ test('a client of a person limited to other projects reads none of their payment
 test('the person is named by the email of their sign-in in lower case, as the workspace knows them', async () => {
   const client = await danasClient('read', { owner: makeEmail(), signedIn: { email: makeEmail().toUpperCase() } });
   const [, listed] = await read(await client.fetch(fromDana(toCopy('/api/connections'))));
-  const allowedBy = z.object({ clients: z.array(z.object({ allowedBy: z.unknown() })) }).parse(listed);
-  assert.deepEqual(allowedBy.clients[0]?.allowedBy, makeGrantPerson());
+  const list = z.object({ clients: z.array(z.object({ allowedBy: z.unknown(), places: z.unknown() })) });
+  const [{ allowedBy, places } = {}] = list.parse(listed).clients;
+  assert.deepEqual([allowedBy, Array.isArray(places)], [makeGrantPerson(), true]);
 });
 
 test('who allowed a client is told only to one who may see the people of the workspace', async () => {

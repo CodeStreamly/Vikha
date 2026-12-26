@@ -5,9 +5,11 @@
  *
  * @remarks
  * The workspaces' agent keys and the outside AI clients with their grants, codes and tokens; `schema.ts` joins them
- * into the database.
+ * into the database. A grant is read the same way over one workspace and over all of the copy's: a moment as seconds
+ * since the epoch, a person as one JSON object.
  */
-import type { ColumnType, Generated } from 'kysely';
+import { sql, type ColumnType, type Generated, type RawBuilder } from 'kysely';
+import type { Grant, GrantPerson } from '../../domain/access.ts';
 
 /** A column the database fills unless given. */
 type Defaulted<T> = ColumnType<T, T | undefined, T>;
@@ -34,12 +36,14 @@ interface AgentClientsTable {
   created_at: Defaulted<string>;
 }
 
-/** What a person allowed a client: its rights on the MCP entry, until revoked. */
+/** What a person allowed a client in a workspace: its rights there on the MCP entry, until revoked. */
 interface AgentGrantsTable {
   /** The workspace the row belongs to. */
   workspace_id: string;
   id: string;
   agent_client_id: string;
+  /** The connection it is of: the grants of a client let into several workspaces at once share it (#770). */
+  connection_id: Generated<string>;
   rights: 'read' | 'propose';
   resource: string;
   created_at: Defaulted<string>;
@@ -51,13 +55,17 @@ interface AgentGrantsTable {
   person_name: Defaulted<string | null>;
 }
 
-/** A one-time code, as its SHA-256; it starts its grant once. */
+/** A workspace of a one-time code, as its SHA-256: once exchanged it starts a grant there, or ends the client's. */
 interface AgentCodesTable {
   /** The workspace the row belongs to. */
   workspace_id: string;
   id: Generated<string>;
   digest: string;
   agent_client_id: string;
+  /** The connection the code starts, the same in each of its workspaces. */
+  connection_id: Generated<string>;
+  /** Whether the client leaves the workspace: its rights are given to nobody then. */
+  is_leaving: Defaulted<boolean>;
   redirect_uri: string;
   challenge: string;
   resource: string;
@@ -70,7 +78,7 @@ interface AgentCodesTable {
   updated_at: Defaulted<string | null>;
 }
 
-/** An access or a refresh token of a grant, as its SHA-256. */
+/** An access or a refresh token of a grant, as its SHA-256: the same in each workspace of the connection. */
 interface AgentTokensTable {
   /** The workspace the row belongs to. */
   workspace_id: string;
@@ -91,4 +99,26 @@ export interface AgentTables {
   agent_grants: AgentGrantsTable;
   agent_codes: AgentCodesTable;
   agent_tokens: AgentTokensTable;
+}
+
+/** Whether the text is a UUID, the form every id in these tables has. */
+export function isUuid(text: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(text);
+}
+
+/** The person a code or a grant of this alias names, read as one `person` column: an object, or null for nobody. */
+export function personOf(alias: 'c' | 'g'): RawBuilder<GrantPerson | null> {
+  const [email, name] = [sql.ref(`${alias}.person_email`), sql.ref(`${alias}.person_name`)];
+  return sql<GrantPerson | null>`CASE WHEN ${email} IS NULL THEN NULL
+    ELSE json_build_object('email', ${email}, 'name', ${name}) END AS person`;
+}
+
+/** The columns of a grant, of the table read as `g`. */
+export const GRANT_COLUMNS = sql`g.id::text AS id, g.workspace_id::text AS workspace,
+  g.connection_id::text AS connection, g.agent_client_id::text AS client, g.rights, g.resource,
+  extract(epoch FROM g.created_at)::float8 AS "connectedAt", ${personOf('g')}`;
+
+/** The grant alone, of a row that reads more beside it. */
+export function grantOf({ id, workspace, connection, client, rights, resource, connectedAt, person }: Grant): Grant {
+  return { id, workspace, connection, client, rights, resource, connectedAt, person };
 }

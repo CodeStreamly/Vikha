@@ -10,7 +10,7 @@ import type { Team } from '../domain/team.ts';
 import type { UpdateProgress } from '../domain/updates.ts';
 import type { Opened } from './paymentPorts.ts';
 
-export type { AgentAccessStore, Moment, ReturnMarks, Secrets } from './accessPorts.ts';
+export type { AgentAccessStore, AgentConnections, Moment, ReturnMarks, Secrets } from './accessPorts.ts';
 export type { CalendarAccounts, CalendarRefused, CalendarsGiven } from './calendarPorts.ts';
 export type { ChangeFeed } from './changePorts.ts';
 export type { DecisionsStore, KeptDecisions } from './decisionPorts.ts';

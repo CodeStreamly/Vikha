@@ -39,6 +39,7 @@ import { invitationsOver } from './infrastructure/database/invitations.ts';
 import { DbMembers } from './infrastructure/database/members.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
+import { DbAgentConnections } from './infrastructure/database/agentConnections.ts';
 import { workspaceStores } from './infrastructure/database/stores.ts';
 import { DbVisits } from './infrastructure/database/visits.ts';
 import { STUDIO } from './infrastructure/demo/content.ts';
@@ -55,7 +56,7 @@ export type CopyWide = Pick<
 >;
 
 /** A workspace's own stores: its settings, its agent key and its agents' access. */
-type Own = ReturnType<typeof workspaceStores>;
+type Own = ReturnType<typeof workspaceStores> & { readonly whole: DbAgentConnections };
 
 /**
  * The stores of the workspace the copy's workspace holds at each call.
@@ -64,7 +65,8 @@ type Own = ReturnType<typeof workspaceStores>;
  * Made at each call: they keep no state but the database's, so the stores of a workspace held since are never missed.
  */
 function heldOwn(db: Kysely<Database>, workspace: CopyWorkspace): () => Own {
-  return () => workspaceStores(db, scopeFor(workspace.held()?.id ?? null));
+  const whole = new DbAgentConnections(db);
+  return () => ({ ...workspaceStores(db, scopeFor(workspace.held()?.id ?? null)), whole });
 }
 
 /** The settings of the workspace the copy's workspace holds at each call. */
@@ -107,9 +109,9 @@ interface Followed {
   readonly feed: ChangeFeed;
 }
 
-/** The use cases of the agents' access to the workspace with these stores. */
-function accessServed({ access: store }: Own): Pick<Services, 'access' | 'tokens' | 'connections'> {
-  return agentAccessOver({ store, secrets: new NodeSecrets(), moment: new SystemMoment() });
+/** The use cases of the agents' access to the workspace with these stores, over the copy's connections. */
+function accessServed({ access: store, whole }: Own): Pick<Services, 'access' | 'tokens' | 'connections'> {
+  return agentAccessOver({ store, whole, secrets: new NodeSecrets(), moment: new SystemMoment() });
 }
 
 /** Following what changes in the workspace, over its plan as last built and the connections it holds at each call. */

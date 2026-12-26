@@ -1,41 +1,104 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What letting outside AI clients and people in needs from outside: the store, secrets, now and marks; `ports.ts` hands them on. */
-import type { AgentClient, Connection, Grant, IssuedCode, IssuedToken, KeptCode, KeptToken } from '../domain/access.ts';
+import type {
+  AgentClient,
+  AgentRights,
+  Connection,
+  Grant,
+  GrantPerson,
+  IssuedCode,
+  IssuedToken,
+  KeptCode,
+  KeptToken,
+} from '../domain/access.ts';
 
-/** The outside AI clients the copy let in: clients, grants, one-time codes and tokens (codes and tokens as digests). */
+/** The outside AI clients let into one workspace: the clients it keeps, and their grants there. */
 export interface AgentAccessStore {
   /** Keep a client that registered; one kept already stays as it is. */
   addClient(client: AgentClient): Promise<void>;
-  /** The client with this id; null when none registered with it. */
-  client(id: string): Promise<AgentClient | null>;
-  /** Keep a one-time code just issued. */
-  keepCode(code: IssuedCode): Promise<void>;
-  /** The code with this digest, redeemed or not; null when none was issued. */
-  code(digest: string): Promise<KeptCode | null>;
-  /** Start the grant and keep its first tokens for the code, at once; false, keeping nothing, if it was redeemed. */
-  redeem(code: string, grant: Grant, tokens: readonly IssuedToken[]): Promise<boolean>;
-  /** The token with this digest, with its grant; null when none was issued. */
-  token(digest: string): Promise<KeptToken | null>;
-  /** Revoke the refresh token and keep the new ones of its grant at once; false, keeping nothing, if it was revoked. */
-  rotate(refresh: string, tokens: readonly IssuedToken[]): Promise<boolean>;
-  /** Revoke the grant with every token of it; false when no grant of this id was live. */
+  /**
+   * End the grant with every token of it, and what a code of its client and person that waits to be redeemed would give
+   * in the workspace; false when no grant of this id was live.
+   */
   revokeGrant(id: string): Promise<boolean>;
   /** Every live grant with its client's name, the oldest first. */
   connections(): Promise<Connection[]>;
   /** Give the live grant these rights; false when no grant of this id is live. */
   setRights(id: string, rights: Connection['rights']): Promise<boolean>;
-  /** A token of the grant called the MCP entry at this moment. */
-  used(id: string, at: number): Promise<void>;
 }
 
-/** What an agent holds: the workspace's agent key, a token of a grant, or a one-time code. */
-export type CredentialKind = 'key' | 'token' | 'code';
+/** What a client may do in one workspace. */
+export interface PlaceRights {
+  readonly workspace: string;
+  readonly rights: AgentRights;
+}
 
-/** Which of the copy's workspaces the agents' credentials are of. */
+/**
+ * Another set of workspaces for a live connection: who acts in each workspace they know, where the client stood there
+ * by what they saw, and where it works from now on.
+ *
+ * @remarks
+ * What is known holds every workspace of the other two. A workspace of the connection that is not known stays as it is.
+ */
+export interface PlacesMove {
+  readonly connection: string;
+  readonly known: readonly { readonly workspace: string; readonly person: GrantPerson }[];
+  readonly was: readonly PlaceRights[];
+  readonly to: readonly PlaceRights[];
+  /** When it is made, in seconds since the epoch. */
+  readonly at: number;
+}
+
+/** The connections of outside AI clients over all of the copy's workspaces, each with its codes and tokens (as digests). */
+export interface AgentConnections {
+  /** The client with this id, whichever workspace keeps it; null when none registered with the copy by it. */
+  client(id: string): Promise<AgentClient | null>;
+  /** Keep a one-time code just issued, and its client in each workspace the code is for. */
+  keepCode(client: AgentClient, code: IssuedCode): Promise<void>;
+  /** The code with this digest, redeemed or not; null when none was issued. */
+  code(digest: string): Promise<KeptCode | null>;
+  /**
+   * Let the client into the workspaces of the code and keep its first tokens there, at once: the rights it has in each.
+   *
+   * @remarks
+   * What the same client had there by the same people ends, in the workspaces it leaves too, and what else those
+   * connections gave goes on in the new one (`domain/replacing.ts`). No rights, changing nothing, if the code was
+   * redeemed or lets the client in nowhere any more.
+   */
+  redeem(code: string, at: number, tokens: readonly IssuedToken[]): Promise<AgentRights[]>;
+  /** The token with this digest, with each grant it works for; null when none was issued. */
+  token(digest: string): Promise<KeptToken | null>;
+  /**
+   * Revoke the refresh token and keep the new ones in each workspace its connection works in, at once: its rights
+   * there; none, keeping nothing, if it was revoked.
+   */
+  rotate(refresh: string, tokens: readonly IssuedToken[]): Promise<AgentRights[]>;
+  /** End the connection: every grant of it, in every workspace. */
+  end(connection: string): Promise<void>;
+  /** End it as its person asks: no code of theirs for the client that waits to be redeemed lets it in anywhere either. */
+  disconnect(connection: string): Promise<void>;
+  /** A token called the MCP entry for this grant at this moment. */
+  used(grant: Pick<Grant, 'id' | 'workspace'>, at: number): Promise<void>;
+  /** Every live grant of this client, whoever allowed it. */
+  ofClient(client: string): Promise<Grant[]>;
+  /** Every live grant of the connections these grants are of. */
+  beside(grants: readonly string[]): Promise<Grant[]>;
+  /**
+   * Move the live connection to this set of workspaces, at once; false, changing nothing, when it stood elsewhere or one
+   * of them is gone.
+   *
+   * @remarks
+   * What the same client had by the same person in a workspace added ends; a code that waits gives nothing in one taken
+   * out.
+   */
+  move(asked: PlacesMove): Promise<boolean>;
+}
+
+/** Which of the copy's workspaces the agents' keys are of, and its oldest one. */
 export interface AgentWorkspaces {
-  /** The id of the workspace the credential kept as this digest is of; null when none is kept. */
-  of(kind: CredentialKind, digest: string): Promise<string | null>;
+  /** The id of the workspace whose agent key is kept as this digest; null when none is. */
+  of(digest: string): Promise<string | null>;
   /** The id of the copy's oldest workspace, whoever made it; null when the copy holds none. */
   oldest(): Promise<string | null>;
 }

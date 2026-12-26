@@ -11,14 +11,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { NotFoundError } from '../../src/application/money.ts';
-import { makeAccess } from '../access.ts';
-import { makeAuthorizationAsk, makeRegistration, makeTokenAsk, RESOURCE } from '../factories.ts';
+import { makeAccess, makeCodePlace } from '../access.ts';
+import {
+  makeAuthorizationAsk,
+  makeGrant,
+  makeGrantPerson,
+  makeRegistration,
+  makeTokenAsk,
+  RESOURCE,
+} from '../factories.ts';
 
 /** The use cases after the person allowed the Acme Agent to read and it took its first tokens. */
 async function connected(): Promise<ReturnType<typeof makeAccess>> {
   const made = makeAccess();
   await made.access.register(makeRegistration());
-  await made.access.allow(await made.access.check(makeAuthorizationAsk(), RESOURCE), 'read', null);
+  await made.access.allow(await made.access.check(makeAuthorizationAsk(), RESOURCE), [makeCodePlace()]);
   await made.tokens.exchange(makeTokenAsk());
   return made;
 }
@@ -44,7 +51,7 @@ test('a connected client is listed with its name, when it was connected, never u
 test('a call with the access token is the moment the client was last used', async () => {
   const { connections, tokens, moment } = await connected();
   moment.at = 1_800_000_600;
-  await tokens.verify('secret-2', RESOURCE);
+  await tokens.called(makeGrant());
   assert.deepEqual(
     (await connections.list()).map((client) => client.lastUsedAt),
     [1_800_000_600],
@@ -55,10 +62,7 @@ test('a change of rights holds for the access token already handed out', async (
   const { connections, tokens } = await connected();
   await connections.change('client-2', 'propose');
   assert.deepEqual(
-    [
-      (await connections.list()).map((client) => client.rights),
-      (await tokens.verify('secret-2', RESOURCE))?.grant.rights,
-    ],
+    [(await connections.list()).map((client) => client.rights), (await tokens.verify('secret-2', RESOURCE))?.rights],
     [['propose'], 'propose'],
   );
 });
@@ -80,5 +84,20 @@ test('a client never connected, or disconnected already, can be neither changed 
       await rejectionOf(connections.revoke('client-2')),
     ],
     ['NotFoundError: client-9', 'NotFoundError: client-9', 'NotFoundError: client-2', 'NotFoundError: client-2'],
+  );
+});
+
+test('AC5: a workspace added is connected from the moment it was added, the others from when they were', async () => {
+  const { connections, store, moment } = await connected();
+  moment.at += 600;
+  const was = [{ workspace: 'workspace-1', rights: 'read' }] as const;
+  const known = [{ workspace: 'quill-1', person: makeGrantPerson() }];
+  await connections.move({ connection: 'client-2', known, was: [], to: [{ ...was[0], workspace: 'quill-1' }] });
+  assert.deepEqual(
+    (await store.ofClient('client-1')).map(({ workspace, connectedAt }) => [workspace, connectedAt]),
+    [
+      ['workspace-1', 1_800_000_000],
+      ['quill-1', 1_800_000_600],
+    ],
   );
 });

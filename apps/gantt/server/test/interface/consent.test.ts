@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { app } from '../agent.ts';
 import { CALLBACK } from '../factories.ts';
+import { makePlaceRow } from '../lettingIn.ts';
 import {
   allowedOver,
   callWith,
@@ -97,6 +98,7 @@ test('AC6: the window is told the client’s name and the workspace it would wor
       person: null,
       workspaces: [{ id: 'workspace-1', name: 'Acme' }],
       workspace: 'workspace-1',
+      places: [makePlaceRow({ person: null })],
     },
   ]);
 });

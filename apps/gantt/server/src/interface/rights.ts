@@ -8,7 +8,8 @@
  * Runs after the session guard. A person not in the workspace (a stranger, invited and not in yet, or one who left)
  * gets 403 on every closed route; so does a person entered by name on a copy without sign-in, each name a person of
  * its own (#379). A request of such a copy that names nobody is its owner's, as before people signed in. The routes read the access found here (`accessIn`); the plan goes out narrowed
- * to it (`domain/seen.ts`). Anyone in the workspace may allow an AI client: its grant carries them, and its agent
+ * to it (`domain/seen.ts`). Anyone in the workspace but one whose role there is
+ * `client` may allow an AI client: its grant carries them, and its agent
  * reads with their access (`agentReach.ts`).
  *
  * A route that changes what the whole copy shares (`copys`) needs its right in the workspace the person is in on the

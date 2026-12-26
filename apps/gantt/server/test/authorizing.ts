@@ -13,9 +13,10 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { makeApp } from '../src/interface/http.ts';
-import { makeAccess, type MemoryAccess } from './access.ts';
+import { makeAccess } from './access.ts';
 import type { Fetch } from './agent.ts';
 import { CALLBACK, VERIFIER } from './factories.ts';
+import type { MemoryAccess } from './memoryAccess.ts';
 import { folder, KeptReports, services } from './serving.ts';
 
 /** The copy's MCP entry as these tests reach it. */
@@ -143,4 +144,18 @@ export function isErrorOf(answer: unknown): boolean | undefined {
 /** The status and the JSON body of an answer. */
 export async function read(answer: Response): Promise<[number, unknown]> {
   return [answer.status, await answer.json()];
+}
+
+/** The answer the MCP entry at this address gives a client that calls this method with its token or key. */
+export async function askedAt(
+  app: { fetch(request: Request): Response | Promise<Response> },
+  { origin, token }: { readonly origin: string; readonly token: string },
+  call: { readonly method: string; readonly params: Readonly<Record<string, unknown>> },
+): Promise<Response> {
+  const body = JSON.stringify({ jsonrpc: '2.0', id: 1, ...call });
+  const headers = {
+    ...{ Host: new URL(origin).host, Authorization: `Bearer ${token}`, 'Content-Length': String(body.length) },
+    ...{ 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+  };
+  return app.fetch(new Request(`${origin}/mcp`, { method: 'POST', body, headers }));
 }

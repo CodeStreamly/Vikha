@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import type { Parts } from '../../src/application/copyParts.ts';
 import type { Services } from '../../src/interface/services.ts';
 import { makeNewcomer } from '../copying.ts';
-import { makeAuthorizationAsk, RESOURCE } from '../factories.ts';
+import { makeAuthorizationAsk, makeRegistration, RESOURCE } from '../factories.ts';
 import { serveEmpty } from '../servingEmpty.ts';
 import { takeIntoUse } from '../signInClients.ts';
 
@@ -40,11 +40,11 @@ test('the plan, the books and the records served are those of the workspace held
   assert.deepEqual([before, areThose(served, memory.copy.parts()), served.plan === empty.plans], [ALL, ALL, false]);
 });
 
-test('letting AI clients in, their tokens and their list are read for the workspace held now', async () => {
+test('an AI client is registered in, and the clients listed of, the workspace held now; a token is the whole copy’s', async () => {
   const { memory, served, read } = await serveEmpty();
   const readFor = async (): Promise<unknown[]> => {
     read.length = 0;
-    await assert.rejects(served.access.check(ASK, RESOURCE), { name: 'AccessRefused' });
+    await served.access.register(makeRegistration());
     await served.tokens.stillGood('digest-1');
     await served.connections.list();
     return [...read];
@@ -54,8 +54,8 @@ test('letting AI clients in, their tokens and their list are read for the worksp
   assert.deepEqual(
     [before, await readFor()],
     [
-      [null, null, null],
-      ['workspace-2', 'workspace-2', 'workspace-2'],
+      [null, 'digest-1', null],
+      ['workspace-2', 'digest-1', 'workspace-2'],
     ],
   );
 });

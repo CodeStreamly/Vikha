@@ -4,7 +4,6 @@
  * What the HTTP server answers with: the use cases, the settings, the product's version and build, the reporter.
  */
 import type { AgentAccess } from '../application/access.ts';
-import type { CredentialKind } from '../application/accessPorts.ts';
 import type { AgentKeyService } from '../application/agentKey.ts';
 import type { AgentKeys } from '../application/agentKeyPorts.ts';
 import type { ChangesService } from '../application/changes.ts';
@@ -54,7 +53,7 @@ export interface Services extends ServedParts {
   readonly agentKey: AgentKeyService;
   /** Outside AI clients: registration, the request a person allows or cancels. */
   readonly access: AgentAccess;
-  /** Outside AI clients' tokens: issued, refreshed, checked. */
+  /** Outside AI clients' tokens: issued, refreshed, checked, over all of the copy's workspaces. */
   readonly tokens: TokenService;
   /** The connected AI clients: listed, given other rights, disconnected. */
   readonly connections: Connections;
@@ -104,12 +103,12 @@ export interface ServedWorkspaces {
   /** The services of the workspace with this id, whoever asks; null when there is none by it. */
   of(id: string): Promise<Services | null>;
   /**
-   * The services of the workspace an agent's credential is of, by the SHA-256 it is kept as; null when none keeps it.
+   * The services of the workspace an agent key is of, by the SHA-256 it is kept as; null when none keeps it.
    *
    * @remarks
-   * Whether the credential still works is for those services to say.
+   * Whether the key still works is for those services to say.
    */
-  forCredential(kind: CredentialKind, digest: string): Promise<Services | null>;
+  forKey(digest: string): Promise<Services | null>;
   /**
    * The services of the workspace AI clients register in, before a person allows one in a workspace of theirs: the
    * copy's first, else its oldest.

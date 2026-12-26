@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** Each workspace of the copy as the server serves it: by the person who asks, an agent's credential or its address. */
-import type { AgentWorkspaces, CredentialKind } from './application/accessPorts.ts';
+/** Each workspace of the copy as the server serves it: by the person who asks, an agent's key or its address. */
+import type { AgentWorkspaces } from './application/accessPorts.ts';
 import type { CopyWorkspaces } from './application/copyWorkspaces.ts';
 import { WorkspaceSwitcher } from './application/switcher.ts';
 import type { CopyWorkspace } from './application/workspace.ts';
@@ -22,7 +22,7 @@ export class ServedCopy implements ServedWorkspaces {
   readonly #addresses: WorkspaceAddresses;
   readonly switcher: WorkspaceSwitcher;
 
-  /** Over these workspaces, each one's services made this way, found by an agent's credential or by an address. */
+  /** Over these workspaces, each one's services made this way, found by an agent's key or by an address. */
   constructor(
     workspaces: CopyWorkspaces,
     make: (workspace: CopyWorkspace) => Services,
@@ -60,9 +60,9 @@ export class ServedCopy implements ServedWorkspaces {
     return this.#held(id);
   }
 
-  /** The services of the workspace the agent's credential is of; null when no workspace keeps it. */
-  async forCredential(kind: CredentialKind, digest: string): Promise<Services | null> {
-    return this.#held(await this.#agents.of(kind, digest));
+  /** The services of the workspace the agent key is of; null when no workspace keeps it. */
+  async forKey(digest: string): Promise<Services | null> {
+    return this.#held(await this.#agents.of(digest));
   }
 
   /** The services of the workspace AI clients register in: the copy's first, else its oldest. */

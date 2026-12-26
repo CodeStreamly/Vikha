@@ -70,8 +70,8 @@ test("one workspace's settings, agent key and agents are not read through anothe
     const client = { id: randomUUID(), ...makeRegistration() };
     await ours.access.addClient(client);
     const seen = [await theirs.settings.read(), await theirs.agentKeys.digest(), await theirs.agentKeys.kept()];
-    assert.deepEqual([...seen, await theirs.access.client(client.id)], [null, null, null, null]);
-    assert.deepEqual([await ours.agentKeys.digest(), (await ours.access.client(client.id))?.id], [DIGEST, client.id]);
+    const { rows } = await sql`select workspace_id::text as kept from agent_clients`.execute(db);
+    assert.deepEqual([seen, await ours.agentKeys.digest(), rows], [[null, null, null], DIGEST, [{ kept: acme }]]);
   });
 });
 

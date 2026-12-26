@@ -8,14 +8,17 @@ import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { isChallenge, isVerifier, redirectProblem } from '../../src/domain/access.ts';
+import { makeCodePlace, makeConnectionParts } from '../access.ts';
 import { makeCaller } from '../agent.ts';
 import {
+  makeAgentClient,
   makeAuthorizationAsk,
   makeGrant,
   makeGrantPerson,
   makeIssuedCode,
   makeRegistration,
   makeTokenAsk,
+  makeVerified,
 } from '../factories.ts';
 
 test('a registration is the Acme Agent with one callback on its own machine, which the domain lets it register', () => {
@@ -62,16 +65,16 @@ test('a token ask exchanges the first code with a verifier of the PKCE shape', (
   );
 });
 
-test('an issued code is read only, kept as a SHA-256 in hex, for five minutes from the stopped clock, by nobody', () => {
+test('an issued code lets into the first workspace to read, kept as a SHA-256 in hex, for five minutes from the stopped clock, by nobody', () => {
   assert.deepEqual(makeIssuedCode(), {
     digest: 'a'.repeat(64),
+    connection: 'client-2',
     client: 'client-1',
     redirectUri: 'http://localhost:4100/callback',
     challenge: 'c'.repeat(43),
     resource: 'https://vikha.acme.example/mcp',
-    rights: 'read',
     expiresAt: 1_800_000_300,
-    person: null,
+    places: [{ workspace: 'workspace-1', rights: 'read', person: null }],
   });
 });
 
@@ -81,6 +84,8 @@ test("a grant is the first client's, read only, on the copy's MCP entry, started
     [
       {
         id: 'client-2',
+        workspace: 'workspace-1',
+        connection: 'client-2',
         client: 'client-1',
         rights: 'read',
         resource: 'https://vikha.acme.example/mcp',
@@ -119,4 +124,51 @@ test('a caller holds the key of the copy’s first workspace as its owner, unles
     ],
   );
   assert.deepEqual([makeCaller({ canReachCopy: false }).canReachCopy, makeCaller().entry === entry], [false, false]);
+});
+
+test('a place of a code is the first workspace to read, by nobody, fresh each call, a field overridden alone', () => {
+  assert.deepEqual(
+    [makeCodePlace(), makeCodePlace() === makeCodePlace(), makeCodePlace({ rights: null })],
+    [
+      { workspace: 'workspace-1', rights: 'read', person: null },
+      false,
+      { workspace: 'workspace-1', rights: null, person: null },
+    ],
+  );
+});
+
+test('a verified token is the first client’s, to read in the first workspace for an hour, a field overridden alone', () => {
+  const plain = makeVerified();
+  assert.deepEqual(
+    [plain, plain === makeVerified(), makeVerified({ rights: 'propose' })],
+    [
+      {
+        ...{ client: 'client-1', resource: 'https://vikha.acme.example/mcp', rights: 'read' },
+        ...{ grants: [makeGrant()], expiresAt: 1_800_003_600, digest: 'sha:secret-2' },
+      },
+      false,
+      { ...plain, rights: 'propose' },
+    ],
+  );
+});
+
+test('an AI client is the Acme Agent as it registered, fresh each call, a field overridden alone', () => {
+  const agent = makeAgentClient();
+  assert.deepEqual(
+    [agent, agent === makeAgentClient(), makeAgentClient({ id: 'client-9' })],
+    [
+      { id: 'client-1', name: 'Acme Agent', redirectUris: ['http://localhost:4100/callback'] },
+      false,
+      { ...agent, id: 'client-9' },
+    ],
+  );
+});
+
+test('the parts of a workspace’s connections are one empty store for both ports and the stopped clock, fresh each call', async () => {
+  const parts = makeConnectionParts();
+  assert.deepEqual(
+    [await parts.store.connections(), Object.is(parts.store, parts.whole), parts.moment.seconds()],
+    [[], true, 1_800_000_000],
+  );
+  assert.notEqual(parts.store, makeConnectionParts().store);
 });

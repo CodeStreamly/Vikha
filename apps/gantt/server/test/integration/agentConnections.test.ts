@@ -1,0 +1,127 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * One connection of an AI client over two workspaces on a real PostgreSQL: started, renewed, used and ended, each
+ * workspace with its own rights and person, its rows leaving with it alone.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
+import { scopeFor } from '../../src/infrastructure/database/queries.ts';
+import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
+import { Sealer } from '../../src/infrastructure/sealing.ts';
+import { makeCodePlace } from '../access.ts';
+import { makeGrantPerson, makeIssuedToken } from '../factories.ts';
+import { makeKey } from '../workspaces.ts';
+import { withMigrated } from './databases.ts';
+import { digestOf, inBoth, makeOmar, NOW } from './letIn.ts';
+
+test('AC2: one code starts a grant in each workspace with its own rights, and one token works in all of them', async () => {
+  await withMigrated(async (db) => {
+    const { client, connection, acme, lumen } = await inBoth(db);
+    const token = await client.whole.token(digestOf(1));
+    assert.deepEqual(
+      [token?.connection, new Map(token?.grants.map((grant) => [grant.workspace, grant.rights]))],
+      [
+        connection,
+        new Map([
+          [acme, 'propose'],
+          [lumen, 'read'],
+        ]),
+      ],
+    );
+    assert.deepEqual(await client.stands(), ['Acme propose Dana', 'Lumen Works read Dana']);
+  });
+});
+
+test('AC5: a second code takes the client out of the workspace it leaves, and the tokens it had are over', async () => {
+  await withMigrated(async (db) => {
+    const { client, acme, lumen } = await inBoth(db);
+    const person = makeGrantPerson();
+    await client.into(
+      [
+        makeCodePlace({ workspace: acme, rights: null, person }),
+        makeCodePlace({ workspace: lumen, rights: 'propose', person }),
+      ],
+      3,
+    );
+    assert.deepEqual(
+      [await client.stands(), await client.worksIn(1), await client.worksIn(3)],
+      [['Lumen Works propose Dana'], 0, 1],
+    );
+  });
+});
+
+test('a code of one person ends nothing the same client has by another', async () => {
+  await withMigrated(async (db) => {
+    const { client, acme } = await inBoth(db);
+    await client.into([makeCodePlace({ workspace: acme, person: makeOmar() })], 3);
+    assert.deepEqual(await client.stands(), ['Acme propose Dana', 'Acme read Omar', 'Lumen Works read Dana']);
+  });
+});
+
+test('a refresh token turns once over the whole connection, and its next tokens work in every workspace', async () => {
+  await withMigrated(async (db) => {
+    const { client } = await inBoth(db);
+    const turns = [
+      await client.whole.rotate(digestOf(2), [makeIssuedToken(3)]),
+      await client.whole.rotate(digestOf(2), [makeIssuedToken(4)]),
+    ];
+    assert.deepEqual(
+      [turns.map((rights) => rights.toSorted()), await client.worksIn(3), await client.worksIn(4)],
+      [[['propose', 'read'], []], 2, null],
+    );
+  });
+});
+
+test('AC6: disconnected in one workspace the client works on in the other, and its refresh token renews it there alone', async () => {
+  await withMigrated(async (db) => {
+    const { client, acme } = await inBoth(db);
+    const store = new DbAgentAccess(db, scopeFor(acme));
+    await store.revokeGrant((await store.connections())[0]?.grant ?? '');
+    assert.deepEqual(
+      [await client.worksIn(1), await client.whole.rotate(digestOf(2), [makeIssuedToken(3)]), await client.stands()],
+      [1, ['read'], ['Lumen Works read Dana']],
+    );
+  });
+});
+
+test('AC6: a workspace deleted takes only its own rows of the connection', async () => {
+  await withMigrated(async (db) => {
+    const { client, acme } = await inBoth(db);
+    await new DbWorkspaces(db, new Sealer(makeKey())).wipe(acme);
+    assert.deepEqual([await client.stands(), await client.worksIn(1)], [['Lumen Works read Dana'], 1]);
+  });
+});
+
+test('ended, the connection works nowhere, and the same client’s other one goes on', async () => {
+  await withMigrated(async (db) => {
+    const { client, connection, acme } = await inBoth(db);
+    await client.into([makeCodePlace({ workspace: acme, person: makeOmar() })], 3);
+    await client.whole.end(connection);
+    assert.deepEqual([await client.stands(), await client.worksIn(1)], [['Acme read Omar'], 0]);
+  });
+});
+
+test('a call is marked in the one workspace it was made in', async () => {
+  await withMigrated(async (db) => {
+    const { client, acme, lumen } = await inBoth(db);
+    const grants = await client.whole.ofClient(client.client.id);
+    const [one] = grants.filter((grant) => grant.workspace === lumen);
+    assert.ok(one !== undefined);
+    await client.whole.used(one, NOW + 60);
+    const used = async (id: string) => (await new DbAgentAccess(db, scopeFor(id)).connections())[0]?.lastUsedAt;
+    assert.deepEqual([await used(acme), await used(lumen)], [null, NOW + 60]);
+  });
+});
+
+test('the grants beside one are those of its connection, and of no other', async () => {
+  await withMigrated(async (db) => {
+    const { client, acme } = await inBoth(db);
+    const other = await client.into([makeCodePlace({ workspace: acme, person: makeOmar() })], 3);
+    const all = await client.whole.ofClient(client.client.id);
+    const [theirs] = all.filter((grant) => grant.connection === other);
+    const beside = await client.whole.beside([theirs?.id ?? '']);
+    assert.deepEqual([all.length, beside], [3, [theirs]]);
+  });
+});

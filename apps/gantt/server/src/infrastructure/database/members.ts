@@ -11,6 +11,7 @@ import { ACCESS_AREAS, workspaceMember, type WorkspaceMember } from '@vikha/doma
 import { sql, type RawBuilder, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { MemberChange, MembersStore } from '../../application/ports.ts';
+import { endedWithPerson } from './agentEnds.ts';
 import { changing } from './changes.ts';
 import { DbStore, scopeFor } from './queries.ts';
 import type { Database } from './schema.ts';
@@ -95,9 +96,17 @@ export class DbMembers extends DbStore implements MembersStore {
     return rows.map((row) => workspaceMember(MEMBER_ROW.parse(row)));
   }
 
-  /** Keep the member in place of the one kept with their email, saying who and why. */
+  /**
+   * Keep the member in place of the one kept with their email, saying who and why.
+   *
+   * @remarks
+   * One who left takes the AI clients they let into the workspace out of it, so joining again opens it to none of them.
+   */
   async keep(workspace: string, change: MemberChange): Promise<void> {
     const row = memberRow(workspace, change);
-    await changing({ db: this.db, scope: scopeFor(workspace) }, (trx) => keptRow(trx, row));
+    await changing({ db: this.db, scope: scopeFor(workspace) }, async (trx) => {
+      if (row.state === 'left') await endedWithPerson(trx, workspace, row.email);
+      await keptRow(trx, row);
+    });
   }
 }

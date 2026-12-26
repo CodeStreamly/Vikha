@@ -15,6 +15,7 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 import { authorizeQuery, callWith, exchangeFields, posted, toCopy, tokenRequest } from '../authorizing.ts';
+import { makePlaceRow } from '../lettingIn.ts';
 import { CALLBACK } from '../factories.ts';
 import { eventsClient } from '../asking.ts';
 import { firstOf } from '../following.ts';
@@ -76,13 +77,16 @@ test(
       const after = await asking(on, on.ids.quillbrook, toCopy(path));
       const acme = { id: on.ids.acme, name: 'Workspace' };
       const quillbrook = { id: on.ids.quillbrook, name: 'Quillbrook Studio' };
-      const client = { name: 'Acme Agent' };
-      const person = { name: 'Dana', email: null };
+      const shown = { client: { name: 'Acme Agent' }, person: { name: 'Dana', email: null } };
+      const places = [
+        makePlaceRow({ ...acme, person: 'Dana' }),
+        makePlaceRow({ ...quillbrook, person: 'Dana', role: 'manager' }),
+      ];
       return {
         given: [before, after].map((answer): unknown => JSON.parse(answer.body)),
         expected: [
-          { client, person, workspaces: [acme], workspace: acme.id },
-          { client, person, workspaces: [acme, quillbrook], workspace: quillbrook.id },
+          { ...shown, workspaces: [acme], workspace: acme.id, places: places.slice(0, 1) },
+          { ...shown, workspaces: [acme, quillbrook], workspace: quillbrook.id, places },
         ],
       };
     });

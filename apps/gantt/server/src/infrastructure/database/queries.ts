@@ -18,6 +18,13 @@ import type { Database } from './schema.ts';
 /** A query over the database or a transaction. */
 export type Db = Kysely<Database> | Transaction<Database>;
 
+/** The ids of what a query finds, once this one made of it ran in the transaction. */
+export function idsBy(
+  made: (found: RawBuilder<unknown>) => RawBuilder<{ readonly id: string }>,
+): (trx: Transaction<Database>, found: RawBuilder<unknown>) => Promise<string[]> {
+  return async (trx, found) => (await made(found).execute(trx)).rows.map(({ id }) => id);
+}
+
 /** Who owns rows: a payment or a procurement. */
 type Owner = 'payment' | 'cost';
 

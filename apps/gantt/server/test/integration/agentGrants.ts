@@ -11,9 +11,10 @@ import { AgentAccess } from '../../src/application/access.ts';
 import { TokenService } from '../../src/application/tokens.ts';
 import type { GrantPerson } from '../../src/domain/access.ts';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
-import { COPY_WORKSPACE } from './databases.ts';
+import { DbAgentConnections } from '../../src/infrastructure/database/agentConnections.ts';
+import { COPY_WORKSPACE, copyWorkspaceId } from './databases.ts';
 import { NodeSecrets } from '../../src/infrastructure/secrets.ts';
-import { StoppedMoment } from '../access.ts';
+import { makeCodePlace, StoppedMoment } from '../access.ts';
 import { makeAuthorizationAsk, makeRegistration, RESOURCE } from '../factories.ts';
 import type { withWorkspace } from './databases.ts';
 
@@ -38,17 +39,20 @@ export async function issued(
 ): Promise<{
   readonly tokens: TokenService;
   readonly store: DbAgentAccess;
+  readonly whole: DbAgentConnections;
   readonly code: string;
   readonly client: string;
 }> {
   const parts = {
     store: new DbAgentAccess(db, COPY_WORKSPACE),
+    whole: new DbAgentConnections(db),
     secrets: new NodeSecrets(),
     moment: new StoppedMoment(),
   };
   const access = new AgentAccess(parts);
   const client = (await access.register(makeRegistration())).id;
   const asked = await access.check(makeAuthorizationAsk({ clientId: client, challenge: PAIR.challenge }), RESOURCE);
-  const code = new URL(await access.allow(asked, 'propose', person)).searchParams.get('code') ?? '';
-  return { tokens: new TokenService(parts), store: parts.store, code, client };
+  const place = makeCodePlace({ workspace: await copyWorkspaceId(db), rights: 'propose', person });
+  const code = new URL(await access.allow(asked, [place])).searchParams.get('code') ?? '';
+  return { tokens: new TokenService(parts), store: parts.store, whole: parts.whole, code, client };
 }

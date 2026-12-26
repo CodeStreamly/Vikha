@@ -13,25 +13,30 @@
  * A request whose client or redirect URI is in doubt is answered here, to the person, never redirected (OAuth 2.1
  * §4.1.2.1); any other refusal goes back to the client with its state. The window is never framed (RFC 9700 §4.16).
  * The answer is a JSON post from the copy's own page: a page on another site cannot send it (the Origin check and
- * the preflight its content type needs, which the server never grants). Anyone in the workspace may allow a client:
- * the code, and the grant it starts, carry the person signed in, whose access its agent then reads with
+ * the preflight its content type needs, which the server never grants). Anyone in the workspace but one whose role there
+ * is `client` may allow a client: the code, and the grant it starts, carry the person signed in, whose access its agent then reads with
  * (`agentReach.ts`); a copy without sign-in records nobody, and its agent works with the owner's access.
  *
- * The window lists every workspace the person belongs to, the one open on the page first chosen, and the client is
- * allowed in the one its answer names: the code, its grant and every token after it are kept in that workspace alone,
- * so what is open on the page later changes nothing. A client registers with the copy, before anybody chose.
+ * The window is told every workspace the browser knows (`places`, the rows of `clientPlaces.ts`), and the client is let
+ * into the ones its answer names, `{"request", "answer": "allow", "workspaces": [{"id", "rights"}]}`: all of them at
+ * once, each with its rights and for the person signed in there, or none (`consentPlaces.ts`). `workspaces` are those
+ * the person signed in belongs to and may let a client into, for an answer that names one, `{"request", "answer": "allow", "rights", "workspace"}`:
+ * it lets the client into that one, 403 where the person's role is `client`, and it goes on in the others as it was. What is open on the page later changes nothing.
+ * A client registers with the copy, before anybody chose.
  *
- * @security the workspace an AI client is allowed in - one the person who allows it is an active member of, no other
+ * @security the workspaces an AI client is allowed in - ones the person who allows it is an active member of, no other
  */
 import type { Hono } from 'hono';
 import { CONSENT_PAGE } from '@vikha/domain';
 import { z } from 'zod';
 import { cancelled, type Asked, type AuthorizationAsk } from '../application/access.ts';
-import type { Entered } from '../application/workspacePorts.ts';
+import type { Membership } from '../application/workspacePorts.ts';
 import { AccessRefused, type GrantPerson } from '../domain/access.ts';
 import { mailboxOf } from '../domain/enteredNames.ts';
 import { json, sent, withBody, type Bound, type Ctx } from './answering.ts';
 import { firstLine, isMalformed } from './bodies.ts';
+import { CHOICE, placesIn, shownPlace } from './clientPlaces.ts';
+import { letInto, offeredTo } from './consentPlaces.ts';
 import { fieldsOf, refused, resourceOf } from './oauth.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import type { ServedWorkspaces, Services, Site } from './services.ts';
@@ -40,8 +45,8 @@ import { ownPage } from './pages.ts';
 /** The page that holds the consent window, in the page's folder. */
 const WINDOW = { path: '/consent.html', what: 'consent page' };
 
-/** The largest answer taken: 8 KB. */
-const LIMIT = 8 * 1024;
+/** The largest answer taken: 16 KB. */
+const LIMIT = 16 * 1024;
 
 /** Allow: the request as the window got it, the rights and the workspace chosen (it may go unsaid when there is one). */
 const ALLOW = z
@@ -53,14 +58,29 @@ const ALLOW = z
   })
   .strict();
 
-/** The person's answer: Allow, or Cancel with the request as the window got it. */
-const ANSWER = z.union([ALLOW, z.object({ request: z.string().max(4096), answer: z.literal('cancel') }).strict()]);
+/** Allow in every workspace chosen, each with its rights. */
+const ALLOW_IN = z
+  .object({ request: z.string().max(4096), answer: z.literal('allow'), workspaces: CHOICE.min(1) })
+  .strict();
+
+/** The person's answer: Allow in one workspace or in several, or Cancel with the request as the window got it. */
+const ANSWER = z.union([
+  ALLOW,
+  ALLOW_IN,
+  z.object({ request: z.string().max(4096), answer: z.literal('cancel') }).strict(),
+]);
 
 /** The answer to an Allow that names no workspace while the person is in several, or in none. */
 const CHOOSE = 'Choose the workspace the client may work in';
 
 /** The answer to an Allow for a workspace the person is not in. */
 const NOT_IN = 'You are not in this workspace';
+
+/** The answer to an Allow for a workspace where the person's role is client. */
+const NOT_BY_ROLE = 'Your role in this workspace is client, and a client lets no app into it: ask its owner';
+
+/** A workspace an answer may name, and the role there of whoever answers. */
+type Choice = Pick<Membership, 'id' | 'name' | 'role'>;
 
 /** The authorization request a query string holds (OAuth 2.1 §4.1.1, RFC 7636, RFC 8707). */
 function askOf(query: string): AuthorizationAsk {
@@ -73,6 +93,11 @@ function askOf(query: string): AuthorizationAsk {
     state: 'state',
     resource: 'resource',
   });
+}
+
+/** Whether the person's role in the workspace lets a client into it. */
+function mayLetIn({ role }: Choice): boolean {
+  return role !== 'client';
 }
 
 /** The request's query string. */
@@ -99,15 +124,16 @@ function refusedAtAuthorize(c: Ctx, refusal: AccessRefused): Response {
   return answer;
 }
 
-/** The workspaces the client may be allowed in: the person's own, at a workspace's address that one alone, or the copy's first where a request names nobody. */
-async function choicesOf(c: Ctx, served: ServedWorkspaces): Promise<readonly Entered[]> {
+/** The workspaces an answer may name one of: the person's own, at a workspace's address that one alone, or the copy's first where a request names nobody. */
+async function choicesOf(c: Ctx, served: ServedWorkspaces): Promise<readonly Choice[]> {
   const person = c.get('signedIn');
   const at = c.get('at');
   if (person !== undefined) {
     const theirs = await served.switcher.memberships(person.email);
     return at === undefined ? theirs : theirs.filter(({ id }) => id === at.id);
   }
-  return [served.first().workspace.held()].filter((held) => held !== null);
+  const held = served.first().workspace.held();
+  return held === null ? [] : [{ id: held.id, name: held.name, role: 'owner' }];
 }
 
 /** Who is signed in, whose access the client gets: no email for a name typed here; null on a copy without sign-in. */
@@ -116,11 +142,12 @@ function personIn(c: Ctx): { readonly name: string; readonly email: string | nul
   return person === undefined ? null : { name: person.name, email: mailboxOf(person.email) };
 }
 
-/** What the window shows: the client's name, who is signed in, the workspaces to choose from and the one open. */
+/** What the window shows: the client's name, who is signed in, the workspaces to choose from, the one open and the rows. */
 async function shown(c: Ctx, served: ServedWorkspaces, asked: Asked): Promise<Response> {
-  const workspaces = (await choicesOf(c, served)).map(({ id, name }) => ({ id, name }));
+  const workspaces = (await choicesOf(c, served)).filter(mayLetIn).map(({ id, name }) => ({ id, name }));
   const workspace = servicesIn(c).workspace.held()?.id ?? null;
-  return json(c, 200, { client: { name: asked.client.name }, person: personIn(c), workspaces, workspace });
+  const places = (await offeredTo(c, served, asked.client)).map(shownPlace);
+  return json(c, 200, { client: { name: asked.client.name }, person: personIn(c), workspaces, workspace, places });
 }
 
 /** The person signed in who answers, as the grant names them; null on a copy without sign-in. */
@@ -136,6 +163,12 @@ async function chosenIn(c: Ctx, served: ServedWorkspaces, id: string): Promise<S
   return services.workspace.held()?.id === id ? services : null;
 }
 
+/** The id of the workspace the answer names, or of the only one offered, or of the person's only one. */
+function namedIn(answer: z.infer<typeof ALLOW>, choices: readonly Choice[]): string | undefined {
+  const [only, ...more] = choices.some(mayLetIn) ? choices.filter(mayLetIn) : choices;
+  return answer.workspace ?? (more.length === 0 ? only?.id : undefined);
+}
+
 /** The client allowed in the workspace the answer names, or in the person's only one: where the person goes. */
 async function allowed(
   c: Ctx,
@@ -143,11 +176,14 @@ async function allowed(
   [asked, answer]: [Asked, z.infer<typeof ALLOW>],
 ): Promise<Response> {
   const choices = await choicesOf(c, served);
-  const id = answer.workspace ?? (choices.length === 1 ? choices[0]?.id : undefined);
+  const id = namedIn(answer, choices);
   if (id === undefined) return json(c, 400, { error: CHOOSE, redirect: null });
-  const services = choices.some((choice) => choice.id === id) ? await chosenIn(c, served, id) : null;
+  const chosen = choices.find((choice) => choice.id === id);
+  const services = chosen === undefined ? null : await chosenIn(c, served, id);
   if (services === null) return json(c, 403, { error: NOT_IN, redirect: null });
-  return json(c, 200, { redirect: await services.access.allow(asked, answer.rights, answering(c)) });
+  if (chosen !== undefined && !mayLetIn(chosen)) return json(c, 403, { error: NOT_BY_ROLE, redirect: null });
+  const place = { workspace: id, rights: answer.rights, person: answering(c) };
+  return json(c, 200, { redirect: await services.access.allow(asked, [place]) });
 }
 
 /** Where the person goes after their answer: the client's redirect URI with the code, or with access_denied. */
@@ -156,8 +192,9 @@ async function answered(c: Ctx, served: ServedWorkspaces, text: string): Promise
     const answer = ANSWER.parse(JSON.parse(text));
     const asked = await checked(c, served, answer.request);
     if (asked instanceof AccessRefused) return json(c, 400, { error: asked.message, redirect: asked.back });
-    if (answer.answer === 'allow') return await allowed(c, served, [asked, answer]);
-    return json(c, 200, { redirect: cancelled(asked) });
+    if (answer.answer === 'cancel') return json(c, 200, { redirect: cancelled(asked) });
+    if ('workspaces' in answer) return await letInto(c, served, [asked, placesIn(answer.workspaces)]);
+    return await allowed(c, served, [asked, answer]);
   } catch (error: unknown) {
     if (isMalformed(error)) return json(c, 400, { error: firstLine(error), redirect: null });
     throw error;

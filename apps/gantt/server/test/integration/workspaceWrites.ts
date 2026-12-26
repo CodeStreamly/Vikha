@@ -12,6 +12,7 @@ import type { KeptTimeOff } from '@vikha/domain';
 import type { Kysely } from 'kysely';
 import { movedTimeOff, type MovedTimeOff } from '../../src/domain/keepingTimeOff.ts';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
+import { DbAgentConnections } from '../../src/infrastructure/database/agentConnections.ts';
 import { DbDecisions } from '../../src/infrastructure/database/decisions.ts';
 import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
 import { DbCards } from '../../src/infrastructure/database/personCards.ts';
@@ -24,10 +25,11 @@ import { DbAgentKeys } from '../../src/infrastructure/database/agentKeys.ts';
 import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
 import { DbVisits } from '../../src/infrastructure/database/visits.ts';
+import { makeCodePlace } from '../access.ts';
 import { makeKeySet } from '../agentKeys.ts';
 import { makeCardFields, makeCardStep } from '../cards.ts';
 import { makeCheckDecision, makeDismissed } from '../decisions.ts';
-import { CALLBACK, makeEmail, makeGrant, makeIssuedCode, makeLogEntry } from '../factories.ts';
+import { CALLBACK, makeEmail, makeIssuedCode, makeIssuedToken, makeLogEntry } from '../factories.ts';
 import { digestOf, makeSentInvitation } from '../inviting.ts';
 import { makeKnown, makeProjectStep } from '../projects.ts';
 import { makeDeciding, makeKeptTimeOff, makeSentTimeOff } from '../timeOff.ts';
@@ -53,13 +55,12 @@ export function decisionsMade(db: Kysely<Database>, id: string): Write[] {
 }
 
 /** Let a client in as its code is exchanged, its registering and its code telling nothing themselves; the grant's id. */
-export async function letIn(agents: DbAgentAccess): Promise<string> {
-  const [client, grant] = [randomUUID(), randomUUID()];
-  await agents.addClient({ id: client, name: 'Acme Agent', redirectUris: [CALLBACK] });
-  await agents.keepCode(makeIssuedCode({ client }));
-  const token = { digest: 'b'.repeat(64), grant, kind: 'access', expiresAt: 1_800_003_600 } as const;
-  await agents.redeem('a'.repeat(64), makeGrant({ id: grant, client }), [token]);
-  return grant;
+export async function letIn(db: Kysely<Database>, id: string): Promise<string> {
+  const [agents, client, connection] = [new DbAgentConnections(db), randomUUID(), randomUUID()];
+  const code = makeIssuedCode({ client, connection, places: [makeCodePlace({ workspace: id })] });
+  await agents.keepCode({ id: client, name: 'Acme Agent', redirectUris: [CALLBACK] }, code);
+  await agents.redeem(code.digest, 1_800_000_000, [makeIssuedToken(1)]);
+  return grantIn(new DbAgentAccess(db, scopeFor(id)));
 }
 
 /** The id of the one client let in. */
@@ -71,7 +72,7 @@ async function grantIn(agents: DbAgentAccess): Promise<string> {
 export function clientsConnected(db: Kysely<Database>, id: string): Write[] {
   const agents = new DbAgentAccess(db, scopeFor(id));
   return [
-    ['client let in', () => letIn(agents)],
+    ['client let in', () => letIn(db, id)],
     ['client’s rights', async () => agents.setRights(await grantIn(agents), 'propose')],
     ['client disconnected', async () => agents.revokeGrant(await grantIn(agents))],
   ];

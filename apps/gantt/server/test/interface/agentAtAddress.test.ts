@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import { keyDigest } from '../../src/interface/agentKey.ts';
 import { makeAccess } from '../access.ts';
 import { KEY } from '../agent.ts';
-import { authorizeQuery } from '../authorizing.ts';
+import { askedAt, authorizeQuery } from '../authorizing.ts';
 import { CALLBACK } from '../factories.ts';
 import { ACME, enterAt, HOME, hostBrowser, HostBrowser, QUILLBROOK, said } from '../hostBrowser.ts';
 import { MemoryAgentKeys } from '../agentKeys.ts';
@@ -24,12 +24,7 @@ async function listedAt(
   app: { fetch(request: Request): Response | Promise<Response> },
   origin: string,
 ): Promise<readonly [number, boolean]> {
-  const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
-  const headers = {
-    ...{ Host: new URL(origin).host, Authorization: `Bearer ${KEY}`, 'Content-Length': String(body.length) },
-    ...{ 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
-  };
-  const answer = await app.fetch(new Request(`${origin}/mcp`, { method: 'POST', body, headers }));
+  const answer = await askedAt(app, { origin, token: KEY }, { method: 'tools/list', params: {} });
   return [answer.status, answer.headers.get('WWW-Authenticate')?.includes('of another workspace') ?? false];
 }
 

@@ -12,7 +12,7 @@
  * address a client names. A cursor the copy did not give starts the follower from now, told as a gap (`truncated`).
  * A subscription is keyed by the principal of the credential the route verified; one that arrives without it is
  * refused. A subscription is to one workspace, named as a tool's call names it (`agentPlaces.ts`): a client in one may
- * leave it out. Every check reads the credential again with the person behind it (`agentReach.ts`): its events are those
+ * leave it out, and its cursor, which carries the workspace, goes on in that one alone. Every check reads the credential again with the person behind it (`agentReach.ts`): its events are those
  * of that workspace that the person may see now, and a revoked grant, an expired token, a replaced key or a person no longer in the workspace
  * ends a push stream at its next check with the SDK's `forbidden`, and a poll lease at its next poll.
  * The SDK marks the extension experimental: its API may change in a minor release.
@@ -20,20 +20,22 @@
 import {
   EventsError,
   EventsExtension,
-  type CheckContext,
   type EventContext,
   type EventResult,
 } from '@modelcontextprotocol/server/ext/events';
 import { z } from 'zod';
 import type { EventsMark } from '../domain/eventsMark.ts';
 import type { PlanEventName } from '../domain/planEvents.ts';
-import { MEANT, meantBy, whyNowhere } from './agentPlaces.ts';
-import { askerOf, openedBy, principalIn, type OpenedWorkspace } from './agentReach.ts';
+import { MEANT, meantBy, whyNowhere, worksIn } from './agentPlaces.ts';
+import { askerOf, isWithin, openedBy, principalIn, type OpenedWorkspace } from './agentReach.ts';
 import type { ServedWorkspaces } from './services.ts';
 
 /** Why a stream or a lease whose credential no longer holds is ended. */
 const ENDED =
   'This client may no longer follow the plan: its grant was revoked, its token expired, or the person who allowed it left';
+
+/** Why a subscription goes on in no other workspace than the one it was made in. */
+const LEFT = 'This client does not work any more in the workspace this subscription follows: subscribe anew.';
 
 /** A mark as a cursor carries it. */
 const MARK = z.object({ day: z.iso.date(), heard: z.array(z.string()) });
@@ -98,15 +100,25 @@ const EVENTS: readonly { name: PlanEventName; description: string; payload: z.Zo
   },
 ];
 
-/** The mark a cursor carries (its day, then each id heard, a line each); none when this copy did not give it. */
-function markIn(cursor: string): EventsMark | undefined {
-  const [day, ...heard] = Buffer.from(cursor, 'base64url').toString('utf8').split('\n');
-  return MARK.safeParse({ day, heard }).data;
+/** What a cursor carries: a mark, and the workspace it was made in; none is told in one from before it was kept. */
+interface Followed {
+  readonly mark: EventsMark;
+  readonly workspace: string | undefined;
 }
 
-/** The cursor that carries a mark. */
-function cursorOf(mark: EventsMark): string {
-  return Buffer.from([mark.day, ...mark.heard].join('\n'), 'utf8').toString('base64url');
+/** What a cursor carries (its day and its workspace, then each id heard, a line each); null when this copy gave none. */
+function followedIn(cursor: string | null): Followed | null {
+  if (cursor === null) return null;
+  const [first, ...heard] = Buffer.from(cursor, 'base64url').toString('utf8').split('\n');
+  const [day, workspace] = String(first).split(' ');
+  const mark = MARK.safeParse({ day, heard }).data;
+  return mark === undefined ? null : { mark, workspace };
+}
+
+/** The cursor that carries a mark made in this workspace. */
+function cursorOf(mark: EventsMark, workspace: string | undefined): string {
+  const first = [mark.day, workspace].join(' ');
+  return Buffer.from([first, ...mark.heard].join('\n'), 'utf8').toString('base64url');
 }
 
 /** Only a client the route verified follows the plan: a subscription that reaches here without one is refused. */
@@ -114,34 +126,52 @@ function verifiedOnly(ctx: EventContext): void {
   if (ctx.principal === null) throw new EventsError('forbidden', 'The plan’s events are followed by a verified client');
 }
 
-/** Where a subscription follows the plan now: the workspace it names, or the only one the client works in. */
+/** A workspace's id; none once the copy holds it no more. */
+function idOf({ services }: OpenedWorkspace): string | undefined {
+  return services.workspace.held()?.id;
+}
+
+/** The workspace a subscription means: the one it names, else the one its cursor was made in, else the only one. */
+function meantIn(
+  opened: readonly OpenedWorkspace[],
+  named: string | undefined,
+  from: string | undefined,
+): OpenedWorkspace | null {
+  if (named !== undefined || from === undefined) return meantBy(opened, named);
+  return opened.find((one) => idOf(one) === from) ?? null;
+}
+
+/** Where a subscription follows the plan now, by the workspace it names and the one its cursor was made in. */
 async function followedBy(
   served: ServedWorkspaces,
   principal: string | null,
-  workspace: string | undefined,
+  [named, from]: readonly [string | undefined, string | undefined],
 ): Promise<OpenedWorkspace> {
-  const opened = await openedBy(served, principal);
+  const opened = (await openedBy(served, principal)).filter((one) => isWithin(principal, one));
   if (opened.length === 0) throw new EventsError('forbidden', ENDED);
-  const place = meantBy(opened, workspace);
-  if (place === null) throw new EventsError('forbidden', whyNowhere(opened, workspace));
-  return place;
+  const place = meantIn(opened, named, from);
+  if (place !== null) return place;
+  const isLeft = named === undefined && from !== undefined;
+  throw new EventsError('forbidden', isLeft ? `${LEFT} ${worksIn(opened)}` : whyNowhere(opened, named));
 }
 
-/** What happened of this kind in the workspace since the cursor, as the SDK hands it on. */
+/**
+ * What happened of this kind in the workspace since the mark, as the SDK hands it on.
+ *
+ * @remarks
+ * With no mark it begins now: a gap, which the SDK tells only a client that came with a cursor.
+ */
 async function checked(
   opened: OpenedWorkspace,
   name: PlanEventName,
-  at: [CheckContext, string | null],
+  { most, mark }: { readonly most: number | undefined; readonly mark: EventsMark | null },
 ): Promise<EventResult> {
-  const [ctx, cursor] = at;
-  const read = cursor === null ? null : markIn(cursor);
-  const ask = { ...askerOf(opened.reach), most: ctx.maxEvents };
-  const page = await opened.services.planEvents.since(name, read ?? null, ask);
+  const page = await opened.services.planEvents.since(name, mark, { ...askerOf(opened.reach), most });
   return {
     events: page.events.map((event) => ({ eventId: event.id, timestamp: event.at, data: { ...event.data } })),
-    cursor: cursorOf(page.mark),
+    cursor: cursorOf(page.mark, idOf(opened)),
     hasMore: page.hasMore,
-    truncated: read === undefined,
+    truncated: mark === null,
   };
 }
 
@@ -157,8 +187,11 @@ export function planEventsExtension(served: ServedWorkspaces, onerror: (error: E
       inputSchema: MEANT,
       payloadSchema: payload,
       onSubscribe: verifiedOnly,
-      check: async (ctx, { workspace }, cursor) =>
-        checked(await followedBy(served, ctx.principal, workspace), name, [ctx, cursor]),
+      check: async (ctx, { workspace }, cursor) => {
+        const from = followedIn(cursor);
+        const opened = await followedBy(served, ctx.principal, [workspace, from?.workspace]);
+        return checked(opened, name, { most: ctx.maxEvents, mark: from?.mark ?? null });
+      },
     });
   }
   return events;

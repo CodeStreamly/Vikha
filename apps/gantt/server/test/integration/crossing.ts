@@ -12,15 +12,14 @@ import { sql, type Kysely } from 'kysely';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import {
   callEveryTool,
-  connectEverything,
   leaveForGood,
   manageAgentKey,
-  manageConnections,
   inviteEverything,
   readEverything,
   toolCalls,
   writeEverything,
 } from './acmeCalls.ts';
+import { connectEverything, manageConnections } from './acmeClients.ts';
 import { AcmeBrowser, acmeHeld, seedAcme, wiredCopy, type Called, type WiredCopy } from './acmeCopy.ts';
 import { withMigrated } from './databases.ts';
 import { emptyIn, heldBy, namesOf, plantQuillbrook, QUILLBROOK_MARKS, workspaceTables } from './quillbrook.ts';
