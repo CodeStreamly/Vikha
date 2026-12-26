@@ -17,6 +17,10 @@ main's own, or the work of a commit that is listed itself.
   with the main session's fixes, so often in another form. A release's own commit is one that changes the manifest of
   the versions, which only a release writes (`.claude/rules/versioning/who-changes-a-version.md`): it moves the version
   in files whose work it did not take.
+
+Work thrown away on purpose is never taken, so whoever throws it away marks its branch here, at its commit:
+`git update-ref refs/dropped/night/<date>/<name> <commit>`. Nothing of a commit so marked is asked of `main`; a branch
+that went on since is another commit, so it is asked again. `night_tidy.py` takes the mark away with the branch.
 """
 
 from __future__ import annotations
@@ -29,6 +33,7 @@ from night_push import SHOWN
 from night_scan import agrees, answer
 
 MANIFEST = ".release-please-manifest.json"
+DROPPED = "refs/dropped"
 COMMIT = "//"  # before a commit's hash in what git lists: no path in a repository begins with it
 
 
@@ -131,7 +136,10 @@ class Taken:
         return (work.whole & paths(self.root, "diff-tree", "-r", work.tip, self.main)) | earlier
 
     def missing(self, work: Changes) -> str:
-        """The files of the branch main has not taken, with what did not hold of them; "" when it took them all."""
+        """The files of the branch main has not taken, with what did not hold of them; "" when it took them all, or when
+        the branch was given up."""
+        if git(self.root, "for-each-ref", "--points-at", work.tip, DROPPED):
+            return ""
         unlike = self.unlike(work)
         brought = [(work.base, work.whole & unlike)]
         for commit, files in work.commits.items():

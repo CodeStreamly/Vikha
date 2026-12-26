@@ -21,8 +21,16 @@ from nights import (
     stays,
     version_moved,
 )
+from worktrees import NAME
 
 NEXT_DAY = "2026-12-25"
+
+
+def given_up(machine: Machine, name: str, commit: str) -> str:
+    """Mark today's night branch of that name as given up at the commit; the mark's name."""
+    mark = f"refs/dropped/night/{DAY}/{name}"
+    run_git(machine.root, "update-ref", mark, commit)
+    return mark
 
 
 def stashed(machine: Machine) -> str:
@@ -225,3 +233,24 @@ def test_ac1_an_earlier_evening_goes_once_a_later_one_of_the_same_work_is_there(
         gone("agent-1", earlier),
         f"stays   {later}: still rests here: the working copy agent-1",
     ]
+
+
+def test_a_branch_whose_work_was_given_up_goes_with_its_mark_and_stays_once_brought_back(machine: Evening) -> None:
+    commit = machine.night("thrown-away", {"helper.txt": "1\n"})
+    mark = given_up(machine, "thrown-away", commit)
+    assert machine.tidy()[1:] == [gone("thrown-away", commit)]
+    assert run_git(machine.root, "for-each-ref", "--format=%(refname)", mark) == ""
+    machine.publish({"thrown-away": commit})
+    assert machine.left() == stays("thrown-away", not_taken("helper.txt"))
+
+
+def test_a_branch_that_went_on_after_it_was_given_up_stays(machine: Evening) -> None:
+    given_up(machine, "went-on", run_git(machine.root, "rev-parse", "main"))
+    machine.night("went-on", {"helper.txt": "1\n"})
+    assert machine.left() == stays("went-on", not_taken("helper.txt"))
+
+
+def test_a_branch_given_up_while_its_working_copy_is_still_here_stays(machine: Evening) -> None:
+    commit = machine.send_new("helper.txt")
+    given_up(machine, NAME, commit)
+    assert machine.left() == stays(NAME, f"still rests here: the working copy {NAME}")

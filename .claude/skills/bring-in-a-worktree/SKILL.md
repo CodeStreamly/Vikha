@@ -32,4 +32,5 @@ On the owner's Mac, the main session hands each task to the `worker` subagent (`
    only when every file it changed is in `origin/main` as it is, or was changed or written as it is by one of the
    commits named, the pushed commits that brought the work in with the main session's fixes (each a plain commit made
    after the worktree left `main`; with none named, only files as they are count), and otherwise keeps it and names
-   the files not pushed yet.
+   the files not pushed yet. Work thrown away on purpose has its night branch marked with
+   `git update-ref refs/dropped/night/<date>/<name> <commit>`, and the clean-up after a release takes both.

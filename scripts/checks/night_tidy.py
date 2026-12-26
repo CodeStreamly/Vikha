@@ -32,7 +32,7 @@ from pathlib import Path
 from commit_gate import git
 from night_push import HELD, called, changed_files, listed, name_of
 from night_scan import NIGHT, PUBLIC, failure, masked
-from night_taken import Branch, Taken, changes, paths
+from night_taken import DROPPED, Branch, Taken, changes, paths
 from parsing import Unparsed, parse_json
 from tasks_board import Runner
 
@@ -241,5 +241,8 @@ def tidy(root: Path, gh: Runner) -> int:
         print(f"night branches: git failed, nothing was removed: {failure(error)}", file=sys.stderr)
         return 1
     outcomes = [fate for fate in fates if fate.reason] + (removed(root, needless) if needless else [])
+    for fate in outcomes:
+        if not fate.reason:
+            git(root, "update-ref", "-d", f"{DROPPED}/{fate.branch.name}")
     report(outcomes)
     return 1 if any(fate.is_failed for fate in outcomes) else 0
