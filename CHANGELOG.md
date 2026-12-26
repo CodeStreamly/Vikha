@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.17.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.16.0...vikha-v0.17.0) (2026-12-26)
+
+
+### Features
+
+* **#379:** the sign-in lists the names entered with Google beside them, the last used first ([4cb4a6d](https://github.com/CodeStreamly/Vikha/commit/4cb4a6d8de400ae7480a2aea974afabf913e5368)), closes [#379](https://github.com/CodeStreamly/Vikha/issues/379)
+* **#764:** making a workspace no longer asks for a name and photo the account already gives ([5b37969](https://github.com/CodeStreamly/Vikha/commit/5b3796906cec6184f97a45314f46078a8d0fa6e6)), closes [#764](https://github.com/CodeStreamly/Vikha/issues/764)
+* **#766:** on one's own machine the copy's own address leads to the company opened last ([aaba86d](https://github.com/CodeStreamly/Vikha/commit/aaba86dd61242f51a621de21915f6fdda6736cd1)), closes [#766](https://github.com/CodeStreamly/Vikha/issues/766)
+* **#766:** what is outside every company is shown at the company's address too ([0a49fe6](https://github.com/CodeStreamly/Vikha/commit/0a49fe60949e59c4eb762f5fed60b48fc6bf6dff)), closes [#766](https://github.com/CodeStreamly/Vikha/issues/766)
+* **#768:** a company that has its owner's Google account is entered with Google alone ([fc1efec](https://github.com/CodeStreamly/Vikha/commit/fc1efec3c365e3cf792641915e5ddf8004040813)), closes [#768](https://github.com/CodeStreamly/Vikha/issues/768)
+
+
+### Bug Fixes
+
+* **#237:** each workspace keeps its own owner's test of the Google sign-in and is told of no other's ([1191c54](https://github.com/CodeStreamly/Vikha/commit/1191c5420c7683617d634e1ab62454262c265cc8)), closes [#237](https://github.com/CodeStreamly/Vikha/issues/237)
+* **#769:** a database away for a moment is said as such, and never ends the server ([56b9b56](https://github.com/CodeStreamly/Vikha/commit/56b9b5668e3d6445b7d30c4541d628e7c0277d45)), closes [#769](https://github.com/CodeStreamly/Vikha/issues/769)
+* a night branch goes from GitHub once main has its work, whatever is being edited here ([c83e42b](https://github.com/CodeStreamly/Vikha/commit/c83e42b70c6ac74c5a748744dd99a109b23d8188))
+* deleting at the address of a workspace already gone leads back to the start ([2b3951b](https://github.com/CodeStreamly/Vikha/commit/2b3951b22aef3252c1e5b183d3048b24932cd8f3))
+* when a sign-in was set or a version was built is shown on the workspace's clock ([e30e4c6](https://github.com/CodeStreamly/Vikha/commit/e30e4c6a967bb56e51aef1beabdd268fdfdc7e58))
+
 ## [0.16.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.15.0...vikha-v0.16.0) (2026-12-25)
 
 
