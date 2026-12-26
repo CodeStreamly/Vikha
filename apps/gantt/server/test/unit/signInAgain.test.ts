@@ -45,7 +45,11 @@ test('AC4: tried again and passed, it stays the one in use, with who passed it n
 
 test('AC4: tried again and failed, it says why and signs people in as before', async () => {
   const { passed, own, setup } = await triedAgain(undefined, { error: 'access_denied' });
-  const { state, clientId, failure, inUse } = await setup.view({ isOnOwnMachine: true, isByName: true });
+  const { state, clientId, failure, inUse } = await setup.view({
+    isOnOwnMachine: true,
+    isByName: true,
+    knows: () => true,
+  });
   assert.deepEqual([passed, own.inUse()?.tested?.name], [null, 'Dana Reyes']);
   assert.deepEqual(
     [state, clientId, failure, inUse?.clientId],

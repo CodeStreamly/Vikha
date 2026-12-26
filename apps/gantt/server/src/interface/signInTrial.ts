@@ -15,16 +15,19 @@
  *
  * On a copy on its own machine, the account passed by a person who entered by a name becomes the account of their
  * workspace's owner, also where its team names that address: whoever passes holds the account, and Settings says
- * before the trial whose it becomes. A pass that changed something is a line in the history, as each change is.
+ * before the trial whose it becomes. Each workspace there keeps its owner's pass (`domain/ownersPass.ts`), the client
+ * naming only the last of all. A pass that changed something is a line in the history, as each change is.
  *
  * @security the end of a trial - only in the browser that began it, for the person who began it, who may still set the
  * sign-in up; anything else changes nothing
  */
 import type { Hono } from 'hono';
 import type { NotBegun, SignInTrial, TrialAnswer, TrialPass } from '../application/signInTrial.ts';
-import { ownersAccount } from '../domain/ownersAccount.ts';
+import type { CopyWorkspace } from '../application/workspace.ts';
+import { ownersAccount, passKept } from '../domain/ownersAccount.ts';
+import { isSamePass, passOf } from '../domain/ownersPass.ts';
 import { returnPage, START, toldOn } from '../domain/returnPage.ts';
-import { roleIn } from '../domain/workspace.ts';
+import { roleIn, type Workspace } from '../domain/workspace.ts';
 import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { begunLine, NO_BEGUN, type BegunTrial, type TrialBegun } from './begunSignIn.ts';
 import { isOwnerOfCopy } from './copyOwner.ts';
@@ -44,6 +47,9 @@ const NOT_BEGUN = {
 
 /** A pass in the history when all it changed is whose account the workspace's owner enters with. */
 const LINKED = "the owner's account is the one that passed the test";
+
+/** A pass in the history when all it changed is that the workspace keeps it. */
+const PASSED = "the owner's account passed the test";
 
 /** A trial, and the person its answer comes from. */
 interface Finishing {
@@ -118,18 +124,34 @@ function changeIn({ isAnother, movedTo }: TrialPass): string | null {
   return moved === null ? 'switched on' : `switched on, ${moved}`;
 }
 
+/** What a pass that changed nothing of the client is to the workspace it is of, as its history says it; null when nothing. */
+function newsIn(held: Workspace, { account, client }: TrialPass): string | null {
+  if (roleIn(held.settings, account.email) !== 'owner') return LINKED;
+  return isSamePass(held.settings.signInPass, passOf(account, client)) ? null : PASSED;
+}
+
 /**
- * What the pass changed written into the history of the workspace it is of, the account kept as its owner's where they
- * came by a name; nothing where it changed nothing.
+ * On the copy's own machine: the pass kept in the workspace it is of, the account its owner's where they came by a name;
+ * a line in its history says what that changed, and nothing is written where it changed nothing.
  */
-async function changeWritten(c: Ctx, served: ServedWorkspaces, { found, trial, pass }: Passed): Promise<void> {
-  const { person, name } = found;
-  const { workspace } = isLocalCopy(c) ? await served.forPerson(person.email, trial.workspace) : served.first();
-  const { email } = pass.account;
+async function keptIn(workspace: CopyWorkspace, { found, pass }: Passed): Promise<void> {
+  const { account, client } = pass;
   const held = workspace.held();
-  const isLinking = held !== null && roleIn(held.settings, email) !== 'owner';
-  const what = changeIn(pass) ?? (isLinking ? LINKED : null);
-  if (what !== null) await workspace.edit(name === null ? unchanged : ownersAccount(email), setupLine(person, what));
+  const what = changeIn(pass) ?? (held === null ? null : newsIn(held, pass));
+  if (what === null) return;
+  const [linked, kept] = [ownersAccount(account.email), passKept(passOf(account, client))];
+  await workspace.edit((from, fixed) => kept(linked(from, fixed), fixed), setupLine(found.person, what));
+}
+
+/** What the pass changed written where it belongs: in the workspace it is of, on a server in the copy's first alone. */
+async function changeWritten(c: Ctx, served: ServedWorkspaces, passed: Passed): Promise<void> {
+  const { found, trial, pass } = passed;
+  if (isLocalCopy(c)) {
+    await keptIn((await served.forPerson(found.person.email, trial.workspace)).workspace, passed);
+    return;
+  }
+  const what = changeIn(pass);
+  if (what !== null) await served.first().workspace.edit(unchanged, setupLine(found.person, what));
 }
 
 /** What the browser brought back from the provider. */

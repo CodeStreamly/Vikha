@@ -17,7 +17,7 @@ import { HostBrowser } from '../hostBrowser.ts';
 import { makeCopyClient, makeReturns, stopTheClock } from '../ownSignIn.ts';
 import { linesWritten, MACHINE, makeAcme, makeAdministrator, SERVER, sharedCopy } from '../sharedCopy.ts';
 import { AT, makePassing, makeToTry, openSettingUp, type SettingUp } from '../signInClients.ts';
-import { trialOf } from '../signInTrials.ts';
+import { standing, trialOf } from '../signInTrials.ts';
 
 stopTheClock();
 
@@ -119,6 +119,33 @@ for (const host of [SERVER, MACHINE]) {
     assert.deepEqual([shared.copy.store.kept?.settings.ownerAccount, shared.copy.store.log], [undefined, []]);
   });
 }
+
+test('on its own machine each workspace keeps its own owner’s pass, whoever passed after them', async () => {
+  const nadias = await openAs('nadia', MACHINE);
+  const lees = { ...nadias, browser: new HostBrowser(nadias.copy.app) };
+  lees.browser.keep(MACHINE, ['vikha_access=lee-1;', 'vikha_workspace=lumen-1;']);
+  const lines = linesWritten(nadias.copy.store);
+  await tried(nadias, makeEmail('nadia'));
+  for (let pass = 0; pass < 2; pass += 1) await tried(lees, makeEmail('lee'));
+  const read = await Promise.all([nadias, lees].map(({ browser }) => standing(browser, 'state', 'tested')));
+  const passed = { name: 'Dana Reyes', domain: null, at: AT };
+  assert.deepEqual(read, [
+    ['on', { ...passed, email: makeEmail('nadia') }],
+    ['on', { ...passed, email: makeEmail('lee') }],
+  ]);
+  assert.deepEqual(lines, [
+    `Acme, ${makeEmail('nadia')}: Google sign-in: switched on`,
+    `Lumen Works, ${makeEmail('lee')}: Google sign-in: the owner's account passed the test`,
+  ]);
+});
+
+test('on a server a pass is kept with the client alone, in no workspace', async () => {
+  const shared = await openAs('nadia');
+  await tried(shared, makeEmail('nadia'));
+  const { store } = shared.copy;
+  const kept = [store.kept, ...store.beside].map((one) => one?.settings.signInPass);
+  assert.deepEqual([shared.own.inUse()?.tested?.email, kept], [makeEmail('nadia'), [undefined, undefined]]);
+});
 
 test('a session renewed as the trial ends is kept in the browser, and the proof of the trial dropped', async () => {
   const shared = await openAs('dana');

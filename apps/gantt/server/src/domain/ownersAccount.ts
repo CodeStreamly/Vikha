@@ -8,6 +8,7 @@
  * One account, the last the owner proved, kept beside the owner's address in the settings (`workspace.ts`) and read
  * wherever the owner is asked for, through `knownAs`.
  */
+import type { OwnersPass } from './ownersPass.ts';
 import { roleIn } from './workspace.ts';
 import type { WorkspaceEdit } from './workspaceChange.ts';
 
@@ -17,4 +18,9 @@ export function ownersAccount(email: string): WorkspaceEdit {
     if (roleIn(held.settings, email) === 'owner') return held;
     return { ...held, settings: { ...held.settings, ownerAccount: email.toLowerCase() } };
   };
+}
+
+/** The owner's pass of the test of the copy's sign-in kept in the workspace, in place of the one before. */
+export function passKept(pass: OwnersPass): WorkspaceEdit {
+  return (held) => ({ ...held, settings: { ...held.settings, signInPass: pass } });
 }

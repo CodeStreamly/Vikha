@@ -17,8 +17,8 @@ export type SignInAudience = 'company' | 'anyone';
  *
  * @remarks
  * On trial: `saved`, kept and not tried, or its trial not answered; `failed`, its last trial failed, or the copy's key
- * does not open its secret while the one in use signs people in. In use: `on` when somebody passed its trial, which
- * `tested` names, else `saved`. `unreadable`: the copy's key no longer opens the secret of the client shown, so it cannot
+ * does not open its secret while the one in use signs people in. In use: `on` when `tested` names who passed its trial,
+ * else `saved`. `unreadable`: the copy's key no longer opens the secret of the client shown, so it cannot
  * be tried, and nobody new gets in, until the secret is entered again.
  */
 export type CopySignInState = 'none' | 'saved' | 'on' | 'failed' | 'unreadable';
@@ -60,11 +60,14 @@ export interface CopySignIn {
   readonly audience: SignInAudience | null;
   /** The one address the copy registers with the provider, whichever client it keeps. */
   readonly redirect: string;
-  /** The name of who saved the client shown; their address when they have none. */
+  /** The name of who saved the client shown, their address when they have none; null when it is not told to who asks. */
   readonly setBy: string | null;
   /** When they did, ISO 8601 with its zone. */
   readonly setAt: string | null;
-  /** Who passed the trial of the client in use, beside another on trial too; null while none is, or nobody tried it. */
+  /**
+   * Who passed the trial of the client in use, beside another on trial too; null while none is, nobody tried it, or
+   * whoever did is not told to who asks: on a copy on its own machine only the owner of the workspace open is.
+   */
   readonly tested: PassedTrial | null;
   /** Why the last trial of the client shown failed, and when; null unless it did. */
   readonly failure: FailedTrial | null;

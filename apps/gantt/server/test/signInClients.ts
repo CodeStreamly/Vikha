@@ -24,6 +24,7 @@ import type {
   SignInTrials,
   TrialProvider,
 } from '../src/application/signInTrialPorts.ts';
+import type { OwnersPass } from '../src/domain/ownersPass.ts';
 import { CountingSecrets } from './access.ts';
 import { MemoryAccounts } from './connecting.ts';
 import { makeCopyClient, makeGoogle, makeReturns } from './ownSignIn.ts';
@@ -35,6 +36,11 @@ export const AT = '2027-01-15T08:00:00Z';
 /** Dana's account of Acme, as a trial it passed keeps it. */
 export function makePassing(over: Partial<PassingAccount> = {}): PassingAccount {
   return { name: 'Dana Reyes', email: 'dana@acme.example', domain: 'acme.example', ...over };
+}
+
+/** Dana's pass of `client-1` as her workspace keeps it, with these fields changed. */
+export function makeOwnersPass(over: Partial<OwnersPass> = {}): OwnersPass {
+  return { ...makePassing(), client: 'client-1', at: AT, ...over };
 }
 
 /** What a copy on its own machine that keeps no client says to one who entered by name, with these fields changed. */

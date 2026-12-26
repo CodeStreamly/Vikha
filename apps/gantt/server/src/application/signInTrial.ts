@@ -67,6 +67,8 @@ export interface TrialAnswer {
 /** A trial that passed: the account, and what its pass changed of the client in use. */
 export interface TrialPass {
   readonly account: PassingAccount;
+  /** The client in use by it now. */
+  readonly client: ClientInUse;
   /** Whether a client is in use now that was not, another save of the same one too. */
   readonly isAnother: boolean;
   /** The company whose accounts it lets in in place of the one before's; null when no company took another's place. */
@@ -75,6 +77,9 @@ export interface TrialPass {
 
 /** What the provider answers when the person cancelled there (RFC 6749 §4.1.2.1). */
 const CANCELLED = 'access_denied';
+
+/** Told where only a company's accounts may sign in; whose account it was is not said, for every workspace reads it. */
+const OF_NO_COMPANY = "The account is of no company; sign in with a company's account, or let any account in";
 
 /** Told to a person signed in to the copy who came back with another account. */
 const OTHER_ACCOUNT = 'Sign in with the account you are signed in to Vikha with';
@@ -94,8 +99,7 @@ function judged(
   as: string | null,
 ): PassingAccount | TrialFailure {
   if (audience === 'company' && account.domain === null) {
-    const reason = `${account.email} is of no company; sign in with a company's account, or let any account in`;
-    return { kind: 'otherCompany', reason };
+    return { kind: 'otherCompany', reason: OF_NO_COMPANY };
   }
   if (unvouched !== null) return { kind: 'unaccepted', reason: unvouched };
   const isAnother = as !== null && as.toLowerCase() !== account.email.toLowerCase();
@@ -129,7 +133,7 @@ function companyOf(client: ClientInUse | null): string | null {
 function passOf(account: PassingAccount, before: ClientInUse | null, now: ClientInUse): TrialPass {
   const [from, to] = [companyOf(before), companyOf(now)];
   const isAnother = before === null || !isSameSave(before, now);
-  return { account, isAnother, movedTo: from === null || from === to ? null : to };
+  return { account, client: now, isAnother, movedTo: from === null || from === to ? null : to };
 }
 
 /** Trying the client on trial, or the one in use while none is, with a sign-in. */

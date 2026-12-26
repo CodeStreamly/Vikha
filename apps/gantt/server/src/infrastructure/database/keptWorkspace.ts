@@ -34,6 +34,12 @@ const CONNECTED = z.object({
   by: z.string(),
 });
 
+/** The owner's last pass of the test of the copy's sign-in. */
+const SIGN_IN_PASS = z.object({
+  ...{ client: z.string(), name: z.string(), email: z.string() },
+  ...{ domain: z.string().nullable(), at: z.string() },
+});
+
 /** The projects chosen and what a project is, as the one project kept before `projects` means them. */
 function choiceBefore(project: string, fields: TrackerFields | undefined): Pick<TrackerSettings, 'projects' | 'way'> {
   if (project === '') return { projects: [] };
@@ -64,6 +70,7 @@ export const SETTINGS: z.ZodType<WorkspaceSettings> = z.object({
   origin: z.enum(['environment', 'demo', 'made']).optional(),
   owner: z.string().optional(),
   ownerAccount: z.string().optional(),
+  signInPass: SIGN_IN_PASS.optional(),
   madeOn: z.iso.date().optional(),
   caughtUpTo: z.iso.date().optional(),
   ai: AI.optional(),

@@ -5,7 +5,8 @@
  * it asks, an answer that is not its own and one that cannot begin, each leaving the client in use as it was.
  *
  * @remarks
- * Ola's copy, her browser and her trials are `test/signInTrials.ts`'s.
+ * Ola's copy, her browser and her trials are `test/signInTrials.ts`'s. Dana tried the client in use there, so to Ola it
+ * is one not tried.
  */
 import assert from 'node:assert/strict';
 import type { TrialFailure } from '@vikha/domain';
@@ -169,7 +170,7 @@ test('an answer that comes once its client was dropped, or saved again, changes 
   const again = await begun(olas.browser);
   await olas.browser.ask(`${HOME}/api/copy/sign-in/trial`, { method: 'DELETE' });
   const dropped = await olas.browser.ask(backWith(again.query));
-  assert.deepEqual([replaced.to, dropped.to, await standing(olas.browser, 'state')], [PAGE, PAGE, ['on']]);
+  assert.deepEqual([replaced.to, dropped.to, await standing(olas.browser, 'state')], [PAGE, PAGE, ['saved']]);
 });
 
 test('no client kept, or one whose secret does not open, begins no trial: the browser ends where it was, told so', async () => {
@@ -214,7 +215,7 @@ test('#430 AC4, AC5: the client in use tried again is as it was until the browse
   const { query } = await begun(browser, trialOf('client-1', settings));
   const left = await standing(browser, 'state', 'failure');
   const ended = await browser.ask(backWith(query, { error: 'access_denied' }));
-  assert.deepEqual([query.get('client_id'), left, ended.to], ['client-1', ['on', null], settings]);
+  assert.deepEqual([query.get('client_id'), left, ended.to], ['client-1', ['saved', null], settings]);
   assert.deepEqual(await standing(browser, 'state', 'clientId', 'failure', 'inUse'), [
     ...['failed', 'client-1', { kind: 'cancelled', reason: '', at: AT }],
     { clientId: 'client-1', audience: 'company' },

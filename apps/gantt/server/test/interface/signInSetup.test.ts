@@ -191,20 +191,40 @@ for (const [who, name, host, left] of [
   });
 }
 
-for (const [who, name, host] of [
-  ['on a server the copy’s owner', 'nadia', SERVER],
-  ['on its own machine the owner of the first workspace', 'nadia', MACHINE],
-  ['on its own machine the owner of another workspace', 'lee', MACHINE],
+for (const [who, name, host, triedByDana] of [
+  ['on a server the copy’s owner', 'nadia', SERVER, 'on'],
+  ['on its own machine the owner of the first workspace', 'nadia', MACHINE, 'saved'],
+  ['on its own machine the owner of another workspace', 'lee', MACHINE, 'saved'],
 ] as const) {
   test(`#430 AC1: ${who} sets the sign-in up`, async () => {
     const { answers, left } = await allFour(name, host);
     const states = answers.map(([status, view]) => [status, ...fieldsOf(view, 'state', 'willLinkOwner')]);
     assert.deepEqual(
       [states, left],
-      [['saved', 'saved', 'on', 'none'].map((state) => [200, state, false]), [undefined, undefined]],
+      [['saved', 'saved', triedByDana, 'none'].map((state) => [200, state, false]), [undefined, undefined]],
     );
   });
 }
+
+test('on its own machine an owner reads of whoever saved and tried the client only when it was them', async () => {
+  const [by, at] = ['nadia', '2027-01-15T08:00:00Z'];
+  const client = makeCopyClient({ set: { by, at }, tested: { name: by, email: makeEmail(by), at } });
+  const readBy = async (who: 'nadia' | 'lee', host: string): Promise<unknown[]> => {
+    const { setup } = await openSettingUp(client);
+    const { send } = await sharedCopy(host, { signInSetup: setup });
+    const [, view] = await send(who, ['GET', '/api/copy/sign-in']);
+    return [...fieldsOf(view, 'state', 'setBy', 'setAt'), JSON.stringify(view).includes(makeEmail(by))];
+  };
+  assert.deepEqual(await readBy('nadia', MACHINE), ['on', by, at, true]);
+  assert.deepEqual(await readBy('lee', MACHINE), ['saved', null, at, false]);
+});
+
+test('on a server the copy’s owner reads who saved and tried the client, whoever they are', async () => {
+  const { setup } = await openSettingUp(makeCopyClient());
+  const { send } = await sharedCopy(SERVER, { signInSetup: setup });
+  const [, view] = await send('nadia', ['GET', '/api/copy/sign-in']);
+  assert.deepEqual(fieldsOf(view, 'state', 'setBy'), ['on', 'Dana']);
+});
 
 test('nobody signed in, or entered, and an agent with its key, reach none of the routes', async () => {
   const [open, closed] = [await openChangingCopy(), await openChangingCopy(makeCopyClient())];

@@ -4,9 +4,16 @@
  * Setting up the copy's own sign-in (#237): a client saved on trial, the one in use changed by nothing but a trial that
  * passed (`signInTrial.ts`) or its removal, and both read as Settings shows them.
  *
+ * @remarks
+ * The client is the whole copy's, and on a copy on its own machine each workspace is another person's: of whoever saved
+ * or tried it one is told only what is their own, so no workspace shows the account of another's owner. The client names
+ * only whoever passed its trial last; past another's pass one reads the pass their own workspace keeps (`ownersPass.ts`),
+ * and without one the client is, to them, one not tried.
+ *
  * @security the client's secret - kept as it comes, sealed by the store, and in nothing that is read back
  */
 import type { CopySignIn, CopySignInSave } from '@vikha/domain';
+import { passStanding, type OwnersPass } from '../domain/ownersPass.ts';
 import { SignInTrial, type TrialParts } from './signInTrial.ts';
 import type { ClientInUse, ClientSet, KeptTrial } from './signInTrialPorts.ts';
 
@@ -14,6 +21,10 @@ import type { ClientInUse, ClientSet, KeptTrial } from './signInTrialPorts.ts';
 interface SetupAsker {
   readonly isOnOwnMachine: boolean;
   readonly isByName: boolean;
+  /** Whether they may be told of this person, by the name or the address they are known by. */
+  readonly knows: (who: string) => boolean;
+  /** The pass their workspace keeps of its owner; none unless it does. */
+  readonly passed?: OwnersPass | undefined;
 }
 
 /** The fields of the client shown. */
@@ -46,8 +57,8 @@ function trialShown(trial: KeptTrial, inUse: ClientInUse | null): Shown {
 }
 
 /** The client in use, as it is shown while none is on trial: `on` names who passed its trial, so one nobody tried is `saved`. */
-function inUseShown(client: ClientInUse): Shown {
-  const state = client.tested === null ? 'saved' : 'on';
+function inUseShown(client: ClientInUse, tested: ClientInUse['tested']): Shown {
+  const state = tested === null ? 'saved' : 'on';
   const audience = client.audience.kind;
   const shown = { clientId: client.id, audience, failure: null, ...setOf(client.set) };
   return { state: client.secret() === null ? 'unreadable' : state, ...shown };
@@ -59,11 +70,22 @@ function inUseShown(client: ClientInUse): Shown {
  * @knownIssue defect - while a client is on trial, nothing says that the secret of the one in use no longer opens, so
  * the page says people sign in with it while nobody new can (#751)
  */
-function used(client: ClientInUse | null): Pick<CopySignIn, 'tested' | 'inUse'> {
+function used(client: ClientInUse | null, tested: ClientInUse['tested']): Pick<CopySignIn, 'tested' | 'inUse'> {
   if (client === null) return { tested: null, inUse: null };
-  const { id, audience, tested } = client;
+  const { id, audience } = client;
   const domain = audience.kind === 'company' ? audience.domain : null;
   return { tested: tested === null ? null : { ...tested, domain }, inUse: { clientId: id, audience: audience.kind } };
+}
+
+/** Somebody as they are kept, when the asker may be told of them; null otherwise, as for nobody. */
+function toldOf<T>(somebody: T | null, isKnown: (one: T) => boolean): T | null {
+  return somebody !== null && isKnown(somebody) ? somebody : null;
+}
+
+/** Who passed the trial of the client in use, as the asker is told: the last who did, else their own workspace's owner. */
+function testedFor(client: ClientInUse | null, { knows, passed }: SetupAsker): ClientInUse['tested'] {
+  if (client === null) return null;
+  return toldOf(client.tested, ({ email }) => knows(email)) ?? passStanding(passed, client);
 }
 
 /** The copy's own sign-in, set up by who may (`interface/signInSetup.ts`). */
@@ -79,13 +101,17 @@ export class SignInSetup {
   }
 
   /** How the copy's own sign-in stands, as Settings shows it to this asker. */
-  async view({ isOnOwnMachine, isByName }: SetupAsker): Promise<CopySignIn> {
+  async view(asker: SetupAsker): Promise<CopySignIn> {
+    const { isOnOwnMachine, isByName, knows } = asker;
     const { own, trials, returns } = this.#parts;
     const [inUse, trial] = [own.inUse(), await trials.kept()];
-    const beside = inUse === null ? NONE : inUseShown(inUse);
+    const tested = testedFor(inUse, asker);
+    const beside = inUse === null ? NONE : inUseShown(inUse, tested);
+    const shown = trial === null ? beside : trialShown(trial, inUse);
     return {
-      ...(trial === null ? beside : trialShown(trial, inUse)),
-      ...used(inUse),
+      ...shown,
+      setBy: toldOf(shown.setBy, knows),
+      ...used(inUse, tested),
       redirect: returns.registered(),
       willLinkOwner: isOnOwnMachine && isByName,
       otherWays: { byName: isOnOwnMachine, company: false },

@@ -69,9 +69,21 @@ async function forOwner(c: Ctx, first: Services, use: (setting: Setting) => Prom
   return use({ setup, person });
 }
 
-/** How the copy's sign-in stands, as the one who asks reads it. */
-function viewOf(c: Ctx, setup: SignInSetup): Promise<CopySignIn> {
-  return setup.view({ isOnOwnMachine: isLocalCopy(c), isByName: c.get('signedInBy')?.way.kind === 'name' });
+/**
+ * How the copy's sign-in stands, as the one who asks reads it: on its own machine they are told of themselves alone, by
+ * their name and by each address the workspace served knows its owner by, past another's pass by their own; on a server, whose copy is one company's, of
+ * everybody.
+ */
+function viewOf(c: Ctx, { setup, person }: Setting): Promise<CopySignIn> {
+  const isOnOwnMachine = isLocalCopy(c);
+  const { workspace } = servicesIn(c);
+  const isThem = (who: string): boolean => who === person.name || workspace.roleOf(who) === 'owner';
+  return setup.view({
+    isOnOwnMachine,
+    isByName: c.get('signedInBy')?.way.kind === 'name',
+    knows: (who) => !isOnOwnMachine || isThem(who),
+    passed: workspace.held()?.settings.signInPass,
+  });
 }
 
 /** A change of the copy's sign-in as a line in a workspace's history: by whom, and what they did. */
@@ -91,11 +103,12 @@ async function written(c: Ctx, first: Services, { by, what }: { by: SignedIn; wh
 }
 
 /** `PUT /api/copy/sign-in`: the client put on trial, answered with how the sign-in stands after it. */
-function saved(c: Ctx, first: Services, { setup, person }: Setting): Promise<Response> {
+function saved(c: Ctx, first: Services, setting: Setting): Promise<Response> {
+  const { setup, person } = setting;
   return bodyAnswered(c, { limit: MAX_BODY, forbidding: null }, async (text) => {
     if (!(await setup.save(read(SAVE, text), person.name))) return json(c, 400, { error: NO_SECRET });
     await written(c, first, { by: person, what: 'client saved' });
-    return json(c, 200, await viewOf(c, setup));
+    return json(c, 200, await viewOf(c, setting));
   });
 }
 
@@ -114,15 +127,15 @@ const REMOVE: Forgetting = { forget: (setup) => setup.remove(), what: 'removed' 
 /** A delete's answer: how the sign-in stands after it; nothing is written where there was nothing to forget. */
 function forgetting(first: Services, { forget, what }: Forgetting): (c: Ctx) => Promise<Response> {
   return (c) =>
-    forOwner(c, first, async ({ setup, person }) => {
-      if (await forget(setup)) await written(c, first, { by: person, what });
-      return json(c, 200, await viewOf(c, setup));
+    forOwner(c, first, async (setting) => {
+      if (await forget(setting.setup)) await written(c, first, { by: setting.person, what });
+      return json(c, 200, await viewOf(c, setting));
     });
 }
 
 /** The routes that set up the copy's own sign-in, `first` the services of the copy's first workspace. */
 export function signInSetupRoutes(app: Hono<Bound>, first: Services): void {
-  app.get('/api/copy/sign-in', (c) => forOwner(c, first, async ({ setup }) => json(c, 200, await viewOf(c, setup))));
+  app.get('/api/copy/sign-in', (c) => forOwner(c, first, async (setting) => json(c, 200, await viewOf(c, setting))));
   app.put('/api/copy/sign-in', (c) => forOwner(c, first, (setting) => saved(c, first, setting)));
   app.delete('/api/copy/sign-in/trial', forgetting(first, DROP));
   app.delete('/api/copy/sign-in', forgetting(first, REMOVE));

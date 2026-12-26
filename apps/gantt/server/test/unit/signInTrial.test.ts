@@ -166,7 +166,7 @@ test('a client refused at the exchange keeps the provider’s own word on it', a
 
 test('a client for a company is not passed by an account of none, vouched for or not', async () => {
   const account = makePassing({ email: makeEmail('omar'), domain: null });
-  const reason = `${makeEmail('omar')} is of no company; sign in with a company's account, or let any account in`;
+  const reason = "The account is of no company; sign in with a company's account, or let any account in";
   const triedAs = (unvouched: string | null): ReturnType<typeof tried> =>
     tried({ before: ({ provider }) => (provider.back = { account, unvouched }) });
   assertFailed(await triedAs(null), { kind: 'otherCompany', reason });

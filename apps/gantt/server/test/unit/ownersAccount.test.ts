@@ -17,12 +17,13 @@ import { TrackerMatchService } from '../../src/application/trackerMatch.ts';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { exampleCleared } from '../../src/domain/example.ts';
 import { changeMember, memberFor, rosterMembers, type Roster } from '../../src/domain/members.ts';
-import { ownersAccount } from '../../src/domain/ownersAccount.ts';
+import { ownersAccount, passKept } from '../../src/domain/ownersAccount.ts';
 import { knownAs, placeOf } from '../../src/domain/ownerAddresses.ts';
 import { deletable, roleIn, type Workspace } from '../../src/domain/workspace.ts';
 import { SETTINGS } from '../../src/infrastructure/database/keptWorkspace.ts';
 import { makeKeptWorkspace, makeSeedTeam, openKeptCopy } from '../copying.ts';
 import { makeEmail, makeMember } from '../factories.ts';
+import { makeOwnersPass } from '../signInClients.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 
 /** The address Ola is known by, as she entered by her name, and the one of her account. */
@@ -176,6 +177,9 @@ test('an owner the team names by their account is on the chart as that person by
   assert.deepEqual([offer?.current, offer?.asks, await authorOf(copy, OLA, 'pm-1')], ['dev-1', false, 'dev-1']);
 });
 
-test('the database gives the owner’s account back with the settings it keeps', () => {
-  assert.equal(SETTINGS.parse(makeOlas().settings).ownerAccount, ACCOUNT);
+test('the database gives the owner’s account, and their pass of the sign-in’s test, back with the settings it keeps', () => {
+  const pass = makeOwnersPass({ email: ACCOUNT, domain: null });
+  const { settings } = passKept(pass)(makeOlas(), NOTHING_FIXED);
+  const read = SETTINGS.parse(settings);
+  assert.deepEqual([read.ownerAccount, read.signInPass], [ACCOUNT, pass]);
 });

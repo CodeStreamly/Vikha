@@ -20,6 +20,7 @@ import {
   type WorkspaceProblems,
 } from '@vikha/domain';
 import { knownAs, type OwnerAddresses } from './ownerAddresses.ts';
+import type { OwnersPass } from './ownersPass.ts';
 import { RefusedError } from './recording.ts';
 import type { TeamToml } from './team.ts';
 
@@ -110,6 +111,8 @@ export interface WorkspaceSettings {
    * @invariant It is the account of the owner named beside it: whatever names another owner drops it.
    */
   readonly ownerAccount?: string | undefined;
+  /** Its owner's last pass of the test of the copy's sign-in, on a copy on its own machine; absent until they pass. */
+  readonly signInPass?: OwnersPass | undefined;
   /** The day a demo was made, its invented work dated from it; absent in any other workspace. */
   readonly madeOn?: string | undefined;
   /** The last day a demo was caught up to, its studio's days up to it put in; absent in any other workspace. */

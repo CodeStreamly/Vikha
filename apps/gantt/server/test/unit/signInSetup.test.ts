@@ -10,8 +10,8 @@ import type { ClientInUse } from '../../src/application/signInTrialPorts.ts';
 import { makeCopyClient } from '../ownSignIn.ts';
 import { AT, makeInUse, makeSavedView, makeToTry, makeView, openSettingUp as setting } from '../signInClients.ts';
 
-/** Dana, who entered a copy on its own machine by her name. */
-const BY_NAME = { isOnOwnMachine: true, isByName: true };
+/** Dana, who entered a copy on its own machine by her name, and may be told of everybody. */
+const BY_NAME = { isOnOwnMachine: true, isByName: true, knows: () => true };
 
 /** What is saved in most tests: `client-2` for anyone, its secret typed. */
 const SAVE = { clientId: 'client-2', secret: 'client-secret-2', audience: 'anyone' } as const;
@@ -105,8 +105,8 @@ test('a client on trial is the one shown, beside the one in use, which signs peo
 
 test('one who came with an account is not told theirs becomes the owner’s; on a server no name lets in', async () => {
   const { setup } = await setting();
-  const byAccount = await setup.view({ isOnOwnMachine: true, isByName: false });
-  const onServer = await setup.view({ isOnOwnMachine: false, isByName: true });
+  const byAccount = await setup.view({ ...BY_NAME, isByName: false });
+  const onServer = await setup.view({ ...BY_NAME, isOnOwnMachine: false });
   assert.deepEqual(
     [byAccount, onServer],
     [
