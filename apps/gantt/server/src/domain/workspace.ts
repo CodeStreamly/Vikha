@@ -111,6 +111,8 @@ export interface WorkspaceSettings {
    * @invariant It is the account of the owner named beside it: whatever names another owner drops it.
    */
   readonly ownerAccount?: string | undefined;
+  /** The address of a name given back to its owner by hand (`ownersAccount.ts`); absent while none is. */
+  readonly ownerName?: string | undefined;
   /** Its owner's last pass of the test of the copy's sign-in, on a copy on its own machine; absent until they pass. */
   readonly signInPass?: OwnersPass | undefined;
   /** The day a demo was made, its invented work dated from it; absent in any other workspace. */

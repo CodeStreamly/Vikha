@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What `node src/main.ts` does: serve the chart, serve a copy's updater, or one of the two commands run once by hand.
+ * What `node src/main.ts` does: serve the chart, serve a copy's updater, or one of the commands run once by hand.
  *
  * @remarks
  * `updater` serves the copy's updater (deploy/compose.yaml) instead of the chart.
  * `import-payments` fills the empty database from the PM's payments file; `agent-key [address]` issues the key an agent
- * connects to `/mcp` with (`interface/agentKeyCommand.ts`); `upgrade-plan <from> <to>` answers `deploy/upgrade.sh` the
+ * connects to `/mcp` with (`interface/agentKeyCommand.ts`); `open-by-name <address> <name>` lets a name open a workspace
+ * whose owner's account does not get in any more (`interface/openByNameCommand.ts`); `upgrade-plan <from> <to>` answers `deploy/upgrade.sh` the
  * steps a copy takes (`interface/upgradePlan.ts`); `authorize-calendar` asks the PM's
  * consent to read the team's calendars and saves it (compose service `calendar-auth`, which publishes the port).
  */
@@ -17,7 +18,8 @@ import { closeWithin, servingUntilClosed, type Serving } from './infrastructure/
 import { reporterFrom } from './infrastructure/telemetry/reporters.ts';
 import { agentKeyCommand } from './interface/agentKeyCommand.ts';
 import { logLine } from './interface/log.ts';
-import type { Services } from './interface/services.ts';
+import { openByNameCommand } from './interface/openByNameCommand.ts';
+import type { Services, ServedWorkspaces } from './interface/services.ts';
 import { upgradePlanCommand } from './interface/upgradePlan.ts';
 import type { Server } from 'node:http';
 import { UpdateRunner } from './application/updating.ts';
@@ -26,6 +28,7 @@ import { CachedBuilds } from './infrastructure/imageBuilds.ts';
 import { CachedReleases, RegistryReleases } from './infrastructure/registry.ts';
 import { EnvFileVersion, ScriptUpgrade, type Script } from './infrastructure/upgradeScript.ts';
 import { serveUpdater } from './interface/updater.ts';
+import { isOnOwnMachine } from './copySignIn.ts';
 import { value, type Env } from './environment.ts';
 import { tokenFile } from './parts.ts';
 import { imageBuild } from './updateEnvironment.ts';
@@ -106,14 +109,24 @@ export async function importPayments(env: Env, say: Say): Promise<number> {
   }
 }
 
-/** `agent-key [address]`: a new key for a workspace's agents (`interface/agentKeyCommand.ts`). */
-async function agentKey(args: readonly string[], { env, say }: World): Promise<number> {
+/** A command run over the copy's workspaces, the database left once it ends. */
+async function overCopy(env: Env, run: (served: ServedWorkspaces) => Promise<number>): Promise<number> {
   const { served, db } = await wire(env, reporterFrom(env));
   try {
-    return await agentKeyCommand(args, served, say);
+    return await run(served);
   } finally {
     await db.destroy();
   }
+}
+
+/** `agent-key [address]`: a new key for a workspace's agents (`interface/agentKeyCommand.ts`). */
+function agentKey(args: readonly string[], { env, say }: World): Promise<number> {
+  return overCopy(env, (served) => agentKeyCommand(args, served, say));
+}
+
+/** `open-by-name <address> <name>`: a name that opens the workspace again (`interface/openByNameCommand.ts`). */
+function openByName(args: readonly string[], { env, say }: World): Promise<number> {
+  return overCopy(env, (served) => openByNameCommand(args, served, { isOnOwnMachine: isOnOwnMachine(env), say }));
 }
 
 /** `authorize-calendar`: the PM's consent to read the calendars, once. */
@@ -218,6 +231,7 @@ export async function main(argv: readonly string[], world: World): Promise<numbe
   if (argv[0] === 'upgrade-plan') return upgradePlan(argv.slice(1), world);
   if (command === 'import-payments') return importPayments(world.env, world.say);
   if (argv[0] === 'agent-key') return agentKey(argv.slice(1), world);
+  if (argv[0] === 'open-by-name') return openByName(argv.slice(1), world);
   if (command === 'authorize-calendar') return authorizeCalendar(world.env, world.say, world.flow ?? CONSENT);
   if (command === 'updater') return serveUntilStopped(world, updaterUntilClosed);
   return serveUntilStopped(world);

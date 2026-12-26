@@ -4,7 +4,7 @@
  * The workspaces each person belongs to in the database, as the rights guard lets them in.
  *
  * @remarks
- * They own it, as its settings name the owner or the owner's account; their member's row is active; or its team names
+ * They own it, as its settings name the owner, the owner's account or the name given back to them; their member's row is active; or its team names
  * them by their email with no row that says otherwise. Their own first is the oldest they own, else the oldest of the
  * others.
  * An email is compared in lower case, as the owner and the members' rows keep it and the team is read
@@ -16,10 +16,11 @@ import type { Belonging } from '../../application/workspacePorts.ts';
 import { DbStore } from './queries.ts';
 import type { Database } from './schema.ts';
 
-/** Whether the workspace of the row is owned by this email, lower case, the owner's own or their account's. */
+/** Whether the workspace of the row is owned by this email, lower case, the owner's own, their account's or the one of the name given back to them. */
 function ownedBy(email: string): Expression<SqlBool> {
   return sql<SqlBool>`(coalesce(workspaces.settings->>'owner' = ${email}, false)
-    OR coalesce(workspaces.settings->>'ownerAccount' = ${email}, false))`;
+    OR coalesce(workspaces.settings->>'ownerAccount' = ${email}, false)
+    OR coalesce(workspaces.settings->>'ownerName' = ${email}, false))`;
 }
 
 /** Whether the workspace's team names this email, lower case: its settings' people, when they are a list. */
@@ -52,11 +53,6 @@ function theirs(eb: ExpressionBuilder<Database, 'workspaces'>, email: string): E
 
 /** The workspaces people belong to, read from the workspaces, their teams and their members. */
 export class DbBelonging extends DbStore implements Belonging {
-  /** The person's first workspace: the oldest they own, else the oldest they belong to; null for none. */
-  async firstOf(email: string): Promise<string | null> {
-    return (await this.allOf(email))[0] ?? null;
-  }
-
   /** Every workspace the person belongs to, by id: the ones they own first, each group the oldest first. */
   async allOf(email: string): Promise<string[]> {
     const wanted = email.toLowerCase();

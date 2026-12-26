@@ -10,7 +10,8 @@ import type { CalendarAccounts, ErrorReporter, Identities } from './application/
 import { SignInService } from './application/signIn.ts';
 import type { Door } from './application/signInPorts.ts';
 import type { SignInSetup } from './application/signInSetup.ts';
-import { returnAddresses } from './domain/copyAddress.ts';
+import type { SignInNow } from './domain/accountAlone.ts';
+import { isLocalHost, returnAddresses } from './domain/copyAddress.ts';
 import { hostsWithin, type PatternScope } from './domain/hostPatterns.ts';
 import { portOf, sealerOf, value, type Env } from './environment.ts';
 import type { Database } from './infrastructure/database/schema.ts';
@@ -44,6 +45,28 @@ export function hostsOf(env: Env): string[] {
   const hosts = value(env, 'ALLOWED_HOSTS').split(',');
   const listed = hosts.map((host) => host.trim().toLowerCase()).filter((host) => host !== '');
   return hostsWithin(listed, patternScopeOf(env));
+}
+
+/** Whether the copy is on its own machine: every host name it answers is local (`interface/hosts.ts`). */
+export function isOnOwnMachine(env: Env): boolean {
+  return hostsOf(env).every(isLocalHost);
+}
+
+/**
+ * Whom the copy's sign-in lets in now: whom the client in use does, while its secret can be read; anyone where the
+ * environment names a sign-in server that signs in with Google, whose accounts the copy cannot tell apart before.
+ */
+function audienceNow(env: Env, own: Pick<OwnSignIn, 'inUse'>): SignInNow['audience'] {
+  const auth = signInAuth(env);
+  if (auth !== null) return auth.ways.includes('google') ? { kind: 'anyone' } : null;
+  const client = own.inUse();
+  return client === null || client.secret() === null ? null : client.audience;
+}
+
+/** How the copy signs people in at each call: where it is, and whom it lets in. */
+export function signInNowOf(env: Env, own: Pick<OwnSignIn, 'inUse'>): () => SignInNow {
+  const isLocal = isOnOwnMachine(env);
+  return () => ({ isOnOwnMachine: isLocal, audience: audienceNow(env, own) });
 }
 
 /** What the copy brings to a client of its own: on its machine it is answered at `VIKHA_PORT` (its port by default). */

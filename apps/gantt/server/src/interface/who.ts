@@ -18,11 +18,12 @@
  * a name, 404 not local.
  *
  * At a workspace's own address (`places.ts`) only a name already in that workspace enters, into it: any other gets
- * 403, and nothing is kept or made for it.
+ * 403, and nothing is kept or made for it. A workspace entered by its owner's account alone (`nameWay.ts`, #768) is no
+ * name's: there every name gets 403 with `reason: "account-only"`, and so does, at the copy's own address, a name that
+ * is in such workspaces alone.
  */
 import type { MemberRights } from '@vikha/domain';
 import type { Hono, MiddlewareHandler } from 'hono';
-import { NAME_WAY } from '../application/entry.ts';
 import type { KeptName } from '../application/signInPorts.ts';
 import type { Entered } from '../application/workspacePorts.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
@@ -32,6 +33,7 @@ import { NotAllowedError } from '../domain/members.ts';
 import { whoEnters } from './bodies.ts';
 import { bare, cookie } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
+import { ACCOUNT_ONLY, isNameWay } from './nameWay.ts';
 import { bodyAnswered } from './refusals.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import { chosenSignIn, keptSignIns, leavingLines, nowOf, signInOf, slotFor } from './signIns.ts';
@@ -47,11 +49,6 @@ export const FORGOTTEN = cookie(WHO, '', { path: '/', seconds: 0 });
 
 /** The answer to a request a copy without sign-in gets on a public host name. */
 const NOT_HERE = 'This copy has no sign-in set up, so it opens only on its own machine';
-
-/** The ways the copy offers: the sign-in's, and entering by name on a local copy. */
-export function waysHere(c: Ctx, signIn: readonly string[]): string[] {
-  return isLocalCopy(c) ? [...signIn, NAME_WAY] : [...signIn];
-}
 
 /** A person as the page is told them: their address, null when they entered by name (#377), and their own rights. */
 type Told<P> = Omit<P, 'email'> & { readonly email: string | null; readonly rights: MemberRights | null };
@@ -86,6 +83,17 @@ async function enteredAs(
   return known;
 }
 
+/** Why this name enters nothing here, where an account alone does: this workspace, or each one it is in; null else. */
+async function shutTo(
+  c: Ctx,
+  { services, served }: { services: Services; served: ServedWorkspaces },
+  name: string,
+): Promise<string | null> {
+  if (!(await isNameWay(c, served))) return 'This workspace is entered with Google';
+  const isShut = c.get('at') === undefined && (await services.entry.isShut(name));
+  return isShut ? 'What this name was in is entered with Google' : null;
+}
+
 /** What the answer tells of whoever entered, and the workspace it opens for them: none to a name that is not in it. */
 async function opening(
   own: Services,
@@ -100,10 +108,13 @@ async function opening(
 
 /**
  * The person entered, kept, the workspace they are served from kept under their name and opened, unless they are in
- * none or are to choose one; 400 for a body that is not a name.
+ * none or are to choose one; 400 for a body that is not a name, 403 for a name where an account alone enters.
  */
 async function entered(c: Ctx, at: { services: Services; served: ServedWorkspaces }, text: string): Promise<Response> {
-  const known = await enteredAs(c, at, whoEnters(text));
+  const typed = whoEnters(text);
+  const shut = await shutTo(c, at, typed);
+  if (shut !== null) return json(c, 403, { error: shut, reason: ACCOUNT_ONLY });
+  const known = await enteredAs(c, at, typed);
   const { name, email } = known;
   const own = await at.served.forPerson(email, c.get('at')?.id ?? null);
   const way = { kind: 'name', name, mark: at.services.names.mark(name) } as const;

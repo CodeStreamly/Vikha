@@ -13,6 +13,10 @@
  * a copy whose workspace that address holds takes the address, so its workspace stays reachable. On the chart a name
  * is the tracker person it said it is (`trackerMatch.ts`), else whom the team names by its address.
  *
+ * A name is no way into a workspace entered by its owner's account alone (`domain/accountAlone.ts`, #768): one that is
+ * in no other is nobody and is not listed, though kept, since such a workspace opens by the names again when its owner's
+ * account no longer gets in.
+ *
  * An account that signs in on the copy's own machine is met as a name is: anyone's comes in, and nothing is made for it.
  */
 import { nameEmail, nameKey } from '../domain/enteredNames.ts';
@@ -43,6 +47,8 @@ export interface NamedCopy {
   readonly names: EnteredNames;
   /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
   readonly belongs: (email: string) => Promise<boolean>;
+  /** Whether each workspace of the person's is entered by its owner's account alone, so that their name opens none. */
+  readonly isShut: (email: string) => Promise<boolean>;
   /** Whether the copy holds no workspace at all. */
   readonly holdsNone: () => Promise<boolean>;
   /** The person owns the copy's first workspace from now on, when it has no owner yet. */
@@ -68,9 +74,15 @@ export class EntryService {
 
   /** The person entering by this name, kept, the owner of the copy's first workspace when it had none. */
   async enter(name: string): Promise<KeptName> {
-    const kept = await this.#kept(name);
+    const kept = await this.kept(name);
     await this.#copy.claim(kept.email);
     return kept;
+  }
+
+  /** Whether this name opens no workspace, though it is in one: each of its own is entered by its owner's account alone. */
+  async isShut(name: string): Promise<boolean> {
+    const kept = await this.#copy.names.byKey(nameKey(name));
+    return this.#copy.isShut(kept?.email ?? nameEmail(name));
   }
 
   /** The way into a copy on its own machine for an account that signs in: anyone, as by a name. */
@@ -97,7 +109,8 @@ export class EntryService {
   }
 
   /**
-   * The person by this name, in a workspace or in none; null for a name the copy does not keep.
+   * The person by this name, in a workspace or in none; null for a name the copy does not keep, or one
+   * that opens none of its workspaces.
    *
    * @security a name in no workspace - somebody only where `isIn` holds; the rest may only be told so and make one
    */
@@ -105,18 +118,22 @@ export class EntryService {
     const kept = await this.#known(name);
     if (kept === null) return null;
     const { email } = kept;
+    if (await this.#copy.isShut(email)) return null;
     const from = { picture: null, emailVerified: true, domain: null, ways: [NAME_WAY] };
     return { person: { id: email, email, name: kept.name, ...from }, isIn: await this.#copy.belongs(email) };
   }
 
   /** The person's workspace was deleted: their name is kept no more, unless they belong to another workspace. */
   async forget(email: string): Promise<void> {
-    if (!(await this.#copy.belongs(email))) await this.#copy.names.drop(email);
+    const isTheirs = (await this.#copy.belongs(email)) || (await this.#copy.isShut(email));
+    if (!isTheirs) await this.#copy.names.drop(email);
   }
 
-  /** Every name the copy keeps, as first spelt, the last used first. */
+  /** Every name the copy keeps that may open something, as first spelt, the last used first. */
   async known(): Promise<string[]> {
-    return (await this.#copy.names.all()).map((kept) => kept.name);
+    const all = await this.#copy.names.all();
+    const shut = await Promise.all(all.map(({ email }) => this.#copy.isShut(email)));
+    return all.filter((_, at) => shut[at] === false).map(({ name }) => name);
   }
 
   /** The person by this name, in the workspace served: named on the chart as the tracker person they matched. */
@@ -136,7 +153,7 @@ export class EntryService {
    *
    * @throws Error when its own address is another name's, which a 64-bit hash makes all but impossible.
    */
-  async #kept(name: string): Promise<KeptName> {
+  async kept(name: string): Promise<KeptName> {
     const kept = (await this.#known(name)) ?? (await this.#keptWith(name, nameEmail(name)));
     if (kept === null) throw new Error(`The address of the name ${name} is another name's`);
     return kept;

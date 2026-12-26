@@ -38,6 +38,11 @@ void test('a refusal rejects with the server reason, or its status when it gives
   ]);
 });
 
+void test('#768 AC2: a name that opens nothing there is refused with the server reason, not a failure', async () => {
+  const server = fakeServer(403, { error: 'This workspace is entered with Google', reason: 'account-only' });
+  assert.deepEqual(await outcomeOf(server), [true, 'This workspace is entered with Google']);
+});
+
 void test('any other answer rejects as a failure, not a refusal', async () => {
   const outcomes = await Promise.all(
     [fakeServer(500, { error: 'boom' }), fakeServer(404, { error: 'Not Found' })].map((s) => outcomeOf(s)),

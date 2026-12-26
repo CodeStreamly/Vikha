@@ -89,8 +89,6 @@ export interface WorkspaceFiles {
  * The owner is named in the workspace's settings, never a row (`MembersStore`).
  */
 export interface Belonging {
-  /** The id of the person's own first workspace: the first they own, else the first they belong to; null for none. */
-  firstOf(email: string): Promise<string | null>;
   /** The ids of every workspace the person belongs to: the ones they own first, each group the oldest first. */
   allOf(email: string): Promise<string[]>;
 }

@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { accountsOver, signInAuth, signInFor, signInSetupFor } from '../../src/copySignIn.ts';
+import { accountsOver, signInAuth, signInFor, signInNowOf, signInSetupFor } from '../../src/copySignIn.ts';
 import type { Door } from '../../src/application/signInPorts.ts';
 import { SignInSetup } from '../../src/application/signInSetup.ts';
 import { openKeptCopy } from '../copying.ts';
@@ -81,4 +81,31 @@ test('this server reaches the sign-in server where the browser does, unless told
       },
     ],
   );
+});
+
+test('AC5: whom the copy’s sign-in lets in is its own client’s now, and nobody once it is gone or its secret is lost', async () => {
+  const company = { kind: 'company', domain: 'acme.example' } as const;
+  const { own } = await openSettingUp(makeCopyClient());
+  const lost = await openSettingUp(makeCopyClient({ secret: () => null }));
+  const now = signInNowOf({ ALLOWED_HOSTS: 'vikha.local,*.vikha.local' }, own);
+  const before = now();
+  await own.remove();
+  assert.deepEqual(
+    [before, now(), signInNowOf({}, lost.own)()],
+    [
+      { isOnOwnMachine: true, audience: company },
+      { isOnOwnMachine: true, audience: null },
+      { isOnOwnMachine: true, audience: null },
+    ],
+  );
+});
+
+test('a sign-in server that signs in with Google lets anyone in, one that does not nobody; a public name is a server', async () => {
+  const { own } = await openSettingUp(makeCopyClient());
+  const url = 'http://127.0.0.1:63221/auth/v1';
+  const [google, apple] = ['apple,google', 'apple'].map((ways) =>
+    signInNowOf({ VIKHA_SIGN_IN_URL: url, VIKHA_SIGN_IN_WAYS: ways }, own)(),
+  );
+  const hosted = signInNowOf({ ALLOWED_HOSTS: 'vikha.local,vikha.acme.example' }, own)();
+  assert.deepEqual([google?.audience, apple?.audience, hosted.isOnOwnMachine], [{ kind: 'anyone' }, null, false]);
 });

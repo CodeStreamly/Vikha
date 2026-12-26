@@ -25,15 +25,15 @@ import { toldOfOwner } from './copyOwner.ts';
 import { keptWithinBound } from './leftSignIns.ts';
 import { carried, deadDropped, LONE_DROPPED } from './loneSession.ts';
 import { passedKept } from './passedOn.ts';
+import { offeredHere } from './nameWay.ts';
 import { personOrAccount, type Found, type Met } from './requestPerson.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 import { doorsOf, leavingLines, signInOf, takenOver, type Doors } from './signIns.ts';
-import { isLocalCopy } from './hosts.ts';
 import { lastKept, leadField } from './lastOpened.ts';
 import { homeField, notMember } from './places.ts';
 import { startAndBack } from './startAndBack.ts';
 import { cameInto } from './visits.ts';
-import { FORGOTTEN, leftByName, toldOf, waysHere, whoRoutes } from './who.ts';
+import { FORGOTTEN, leftByName, toldOf, whoRoutes } from './who.ts';
 
 /** The answer to a request without a session. */
 const SIGN_IN_FIRST = 'Sign in first';
@@ -167,17 +167,6 @@ async function viewerIn(found: Found, served: ServedWorkspaces): Promise<unknown
   return person ? toldOf(services, person) : null;
 }
 
-/** The ways into the copy the request may use, and what a browser that took none is told. */
-function offered(c: Ctx, signIn: SignInService | null): { readonly error: string; readonly ways: readonly string[] } {
-  if (signIn === null) return { error: 'Enter first', ways: waysHere(c, []) };
-  return { error: SIGN_IN_FIRST, ways: waysHere(c, signIn.ways()) };
-}
-
-/** The names the copy was entered by, as the sign-in lists them, on a copy on its own machine only (#379). */
-async function namesHere(c: Ctx, services: Services): Promise<{ names?: string[] }> {
-  return isLocalCopy(c) ? { names: await services.entry.known() } : {};
-}
-
 /** The answer about this person's session, with the cookies that list the workspace opened and keep it as the last. */
 function toldFor(c: Ctx, found: Found, answer: Response): Response {
   for (const line of [...listedHere(c, found.renewed), ...lastKept(c)]) answer.headers.append('Set-Cookie', line);
@@ -186,7 +175,8 @@ function toldFor(c: Ctx, found: Found, answer: Response): Response {
 
 /**
  * Who is signed in, their role in the workspace open, the ways, and whether the copy is empty; on a copy on its own
- * machine also the names it was entered by, on a server that the copy is not the person's own, at a workspace's address
+ * machine also the names it was entered by, where a name is a way in (`nameWay.ts`), on a server that the copy is not
+ * the person's own, at a workspace's address
  * the copy's own (`home`), where a page that cannot list the workspaces learns it, and at the copy's own on its own
  * machine where the page goes on to (`lead`, `lastOpened.ts`); to an account or a name
  * in no workspace, that it is in none; to a person not in the workspace at the address, the ways and the account they came
@@ -195,17 +185,16 @@ function toldFor(c: Ctx, found: Found, answer: Response): Response {
 function sessionRoute(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
   app.get('/api/session', async (c) => {
     const doors = doorsOf(c, services);
-    const { error, ways } = offered(c, doors.signIn);
+    const offers = await offeredHere(c, { signIn: doors.signIn, services, served });
     const { found, outside } = await personOrAccount(c, doors, served);
-    if (c.get('chosen')?.where === 'elsewhere') return notMember(c, { ways, email: accountOf(found) });
-    const names = await namesHere(c, services);
+    if (c.get('chosen')?.where === 'elsewhere') return notMember(c, { ways: offers.ways, email: accountOf(found) });
+    const { ways, ...names } = offers;
     const about = { ways, empty: await isSaidEmpty(c, served), ...names };
-    if (outside !== null) {
-      return answeredInNone(c, served, { outside, offers: { ways, ...names } });
-    }
+    if (outside !== null) return answeredInNone(c, served, { outside, offers });
     const person = found === null ? null : await viewerIn(found, served);
     const leading = { ...about, ...(await leadField(c, served, found)) };
-    if (found === null || person === null) return json(c, 401, { error, ...leading });
+    if (found === null || person === null)
+      return json(c, 401, { error: doors.signIn === null ? 'Enter first' : SIGN_IN_FIRST, ...leading });
     await cameInto(served, firstOpened(c), found.person.email);
     const owning = await toldOfOwner(c, served.first(), found.person.email);
     return toldFor(c, found, json(c, 200, { person, ...leading, ...owning, ...homeField(c) }));

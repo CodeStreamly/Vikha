@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The addresses a workspace's owner is known by: the one that owns it and, where they entered it by a name, the one of
- * their account beside it (#237).
+ * their account beside it (#237); and, where a name was given back to them by hand, that name's too (#768).
  *
  * @remarks
- * By either they are one person, its owner.
+ * By each they are one person, its owner.
  */
 import { memberByEmail, type Team } from './team.ts';
 
@@ -13,12 +13,13 @@ import { memberByEmail, type Team } from './team.ts';
 export interface OwnerAddresses {
   readonly owner?: string | null | undefined;
   readonly ownerAccount?: string | undefined;
+  readonly ownerName?: string | undefined;
 }
 
-/** The address this person, by their email in any case, is one by in the workspace: its owner's, by their account too. */
-export function knownAs({ owner, ownerAccount }: OwnerAddresses, email: string): string {
+/** The address this person, by their email in any case, is one by in the workspace: its owner's, by their account or name given back too. */
+export function knownAs({ owner, ownerAccount, ownerName }: OwnerAddresses, email: string): string {
   const address = email.toLowerCase();
-  return address === ownerAccount ? (owner ?? address) : address;
+  return address === ownerAccount || address === ownerName ? (owner ?? address) : address;
 }
 
 /** The place the team gives this person: by the address they are known by, the owner else by their account's. */

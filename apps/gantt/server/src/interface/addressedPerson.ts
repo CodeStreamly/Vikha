@@ -10,6 +10,8 @@
  * else, on the copy's own machine, the first of somebody in none, who is told what is their own there (#766), as at the
  * copy's own address, which leads on to a workspace. Every session renewed on the way is
  * kept (`passedOn.ts`), the refused one's too: dropped, its sign-in would be lost with the token it was renewed by.
+ * A name typed is not asked where the workspace is entered by its owner's account alone (`nameWay.ts`): who is there by it
+ * alone is nobody, and is asked to sign in.
  * What the route itself writes for a sign-in is written after it and wins, so one signed out stays out.
  *
  * @security every request at a workspace's address - who is in the workspace is checked now, for each sign-in asked
@@ -19,6 +21,7 @@ import type { KeptSignIn } from '../application/switcher.ts';
 import type { Addressed } from '../application/workspacePorts.ts';
 import type { Ctx, Whereabouts } from './answering.ts';
 import { isLocalCopy } from './hosts.ts';
+import { isNameWay } from './nameWay.ts';
 import type { ServedWorkspaces } from './services.ts';
 import { signInLine, signInsIn } from './signInCookies.ts';
 import { passedOn } from './passedOn.ts';
@@ -47,13 +50,23 @@ async function whereIs(
   return (await switcher.memberIn(at.id, person.email)) === null ? 'elsewhere' : 'here';
 }
 
+/** Whom this sign-in names at the workspace's address; null for nobody, or for a name where none is a way in. */
+async function askedAt(
+  c: Ctx,
+  by: KeptSignIn,
+  from: { doors: Doors; served: ServedWorkspaces },
+): Promise<Standing | null> {
+  if (by.way.kind === 'name' && !(await isNameWay(c, from.served))) return null;
+  return standingBy(c, by, from.doors);
+}
+
 /** The browser's live sign-ins, those that entered the workspace first, up to the first whose person is in it. */
 async function metAt(c: Ctx, at: Addressed, from: { doors: Doors; served: ServedWorkspaces }): Promise<Met[]> {
   const kept = keptSignIns(c);
   const entered = kept.filter((one) => hasEntered(one, at));
   const met: Met[] = [];
   for (const by of new Set([...entered, ...kept])) {
-    const standing = await standingBy(c, by, from.doors);
+    const standing = await askedAt(c, by, from);
     if (standing === null) continue;
     const { person, renewed } = standing;
     const where = await whereIs(standing, at, from.served);

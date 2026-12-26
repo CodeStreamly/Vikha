@@ -133,6 +133,17 @@ test('a pass that changes nothing of the client in use is no line, but for the o
   ]);
 });
 
+test('AC6: a pass that changes nothing else drops the name given back to the workspace, though another process gave it', async () => {
+  const olas = await openOlas(makeCopyClient({ audience: { kind: 'anyone' } }));
+  await olas.trials.drop();
+  await passedAgain(olas);
+  const { store } = olas.memory;
+  assert.ok(store.kept);
+  store.kept = { ...store.kept, settings: { ...store.kept.settings, ownerName: nameEmail('Priya') } };
+  const [first, second] = [await passedAgain(olas), await passedAgain(olas)];
+  assert.deepEqual([first[0].length, second[0], store.kept.settings.ownerName], [1, [], undefined]);
+});
+
 test('a pass that moves the sign-in to another company names it, of the same client and of another', async () => {
   const lees = makePassing({ name: 'Lee Park', email: makeEmail('lee'), domain: 'lumen.example' });
   const olas = await openOlas(makeCopyClient());

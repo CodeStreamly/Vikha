@@ -6,18 +6,22 @@
  *
  * @remarks
  * The owner comes from the workspace's settings, the team from its team, and the people whose access was set from
- * the members' store; the rules are `domain/members.ts`.
+ * the members' store; the rules are `domain/members.ts`. While the workspace is entered by its owner's account alone
+ * (`domain/accountAlone.ts`), nobody known by a name is in it: their rows stay, and hold again once the names do.
  */
 import type { WorkspaceMember } from '@vikha/domain';
+import { isByAccountAlone, type SignInNow } from '../domain/accountAlone.ts';
+import { mailboxOf } from '../domain/enteredNames.ts';
 import { changeMember, memberFor, rosterMembers, type Roster } from '../domain/members.ts';
 import { RefusedError } from '../domain/recording.ts';
 import type { Team } from '../domain/team.ts';
 import type { Workspace } from '../domain/workspace.ts';
 import type { MembersStore } from './ports.ts';
 
-/** What the team's access reads of the copy: the workspace held now and its team. */
+/** What the team's access reads of the copy: the workspace held now, a name given back to it since, and its team. */
 interface HeldWorkspace {
   held(): Workspace | null;
+  nameRead(): Promise<Workspace | null>;
   team(): Promise<Team>;
 }
 
@@ -32,15 +36,38 @@ interface Held {
 export class TeamAccess {
   readonly #copy: HeldWorkspace;
   readonly #store: MembersStore;
+  readonly #signInNow: (() => SignInNow) | undefined;
 
-  /** Over the copy's workspace and the members kept for it. */
-  constructor(copy: HeldWorkspace, store: MembersStore) {
+  /**
+   * Over the copy's workspace, the members kept for it and the copy's sign-in as it stands at each call; with none told,
+   * the names stay a way in.
+   */
+  constructor(copy: HeldWorkspace, store: MembersStore, signInNow?: () => SignInNow) {
     this.#copy = copy;
     this.#store = store;
+    this.#signInNow = signInNow;
   }
 
-  /** Who the person signing in with this email is in the workspace; null in an empty copy or for a stranger. */
+  /** Whether the workspace is entered by its owner's account alone now, so that no name opens it. */
+  async isByAccountAlone(): Promise<boolean> {
+    const [held, now] = [await this.#copy.nameRead(), this.#signInNow?.()];
+    return held !== null && now !== undefined && isByAccountAlone(held.settings, now);
+  }
+
+  /**
+   * Who the person signing in with this email is in the workspace; null in an empty copy, for a stranger, or for a
+   * name while the workspace is entered by its owner's account alone.
+   */
   async memberOf(email: string): Promise<WorkspaceMember | null> {
+    const isOut = mailboxOf(email) === null && (await this.isByAccountAlone());
+    return isOut ? null : this.grantedAs(email);
+  }
+
+  /**
+   * Who the person that let an agent in, by their email, is in the workspace now, whichever way it is entered by since;
+   * null in an empty copy or for a stranger.
+   */
+  async grantedAs(email: string): Promise<WorkspaceMember | null> {
     const held = await this.held();
     return held === null ? null : memberFor(held.roster, email);
   }
@@ -70,7 +97,7 @@ export class TeamAccess {
     if (workspace === null) return null;
     const [team, kept] = [await this.#copy.team(), await this.#store.kept(workspace.id)];
     const { id, address, settings } = workspace;
-    const { owner = null, ownerAccount } = settings;
-    return { id, address, roster: { owner, ownerAccount, team, kept } };
+    const { owner = null, ownerAccount, ownerName } = settings;
+    return { id, address, roster: { owner, ownerAccount, ownerName, team, kept } };
   }
 }

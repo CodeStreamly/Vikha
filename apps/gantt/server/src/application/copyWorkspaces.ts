@@ -9,14 +9,16 @@
  * member of it, found as the rights guard finds them, else the person's own first workspace (`Belonging`), else the
  * copy's first, where the rights guard lets in only its members. The copy's first is the one made while the copy holds
  * none, the environment and the team file speak for, and the background jobs serve until they follow a
- * workspace of their own. An agent is served from the workspace its credential is of (`accessPorts.ts`).
+ * workspace of their own. A workspace entered by its owner's account alone (#768) is no name's, the first included.
+ * An agent is served from the workspace its credential is of (`accessPorts.ts`).
  *
  * @security the request's workspace - a person never reaches a workspace they do not belong to
  */
 import type { Newcomer } from '../domain/demo.ts';
+import { mailboxOf } from '../domain/enteredNames.ts';
 import { givenName, madeDraft, type Workspace } from '../domain/workspace.ts';
 import { givenAddress, isAddress, isReserved } from '../domain/workspaceAddress.ts';
-import { membershipOf } from './membership.ts';
+import { addressedAs, membershipOf } from './membership.ts';
 import type { TeamAccess } from './teamAccess.ts';
 import type { CopyWorkspace } from './workspace.ts';
 import type {
@@ -31,10 +33,7 @@ import type {
   Workspaces,
 } from './workspacePorts.ts';
 
-/**
- * What opening a workspace beside the copy's first needs: where it is read, who belongs, who came in when, how it is
- * held.
- */
+/** What opening one beside the copy's first needs: where it is read, who belongs, who came in when, how it is held. */
 interface Opening {
   readonly store: Pick<Workspaces, 'byId' | 'holdsAny' | 'isAddressFree' | 'isOnly' | 'keepBeside'>;
   readonly belonging: Belonging;
@@ -42,17 +41,12 @@ interface Opening {
   /** The workspace held (none: one a demo is made in), its parts made as a workspace beside the copy's first. */
   readonly open: (workspace: Workspace | null) => Promise<CopyWorkspace>;
   /** Who is in the workspace held, as its rights guard finds them. */
-  readonly teamOf: (held: CopyWorkspace) => Pick<TeamAccess, 'memberOf' | 'members'>;
+  readonly teamOf: (held: CopyWorkspace) => Pick<TeamAccess, 'memberOf' | 'members' | 'isByAccountAlone'>;
 }
 
 /** The name and the address as they are kept (null: made from the name); refused when either is not one. */
 function namedAs({ name, address }: AskedName): AskedName {
   return { name: givenName(name), address: address === null ? null : givenAddress(address) };
-}
-
-/** The workspace as whoever made it is told of it. */
-function addressedAs({ id, name, address }: Workspace): Addressed {
-  return { id, name, address };
 }
 
 /** The copy's workspaces, each held once with its parts. */
@@ -94,14 +88,14 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
    * first, else the copy's first.
    *
    * @remarks
-   * The copy's first is never refused here: the rights guard refuses a person who is not in it, as before a copy held
-   * more than one workspace.
+   * The copy's first is refused here to a name alone, while it is entered by its owner's account: anybody else who is
+   * not in it the rights guard refuses, as before a copy held more than one workspace.
    */
   async forPerson(email: string, asked: string | null): Promise<CopyWorkspace> {
     const named = asked === null ? null : await this.#asked(email, asked);
     if (named !== null) return named;
-    const own = await this.#opening.belonging.firstOf(email);
-    return (own === null ? null : await this.of(own)) ?? this.#first;
+    const [own] = await this.allOf(email);
+    return (own === undefined ? null : await this.of(own)) ?? this.#first;
   }
 
   /** The workspace with this id and the person's role in it, when they are an active member; null when not, or none. */
@@ -127,11 +121,6 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     if (held !== null) await this.#opening.visits.keep(id, email.toLowerCase(), held.parts().clock.today());
   }
 
-  /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
-  async belongs(email: string): Promise<boolean> {
-    return (await this.#opening.belonging.firstOf(email)) !== null;
-  }
-
   /** The person owns the copy's first workspace from now on, when it has no owner yet; nothing is made for them. */
   claim(email: string): Promise<void> {
     return this.#first.enter(email);
@@ -152,9 +141,23 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     return kept;
   }
 
-  /** The ids of every workspace the person belongs to: the ones they own first, each group the oldest first. */
-  allOf(email: string): Promise<readonly string[]> {
-    return this.#opening.belonging.allOf(email);
+  /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
+  async belongs(email: string): Promise<boolean> {
+    return (await this.allOf(email)).length > 0;
+  }
+
+  /** Whether the person is known by a name, and each workspace of theirs is entered by its owner's account alone. */
+  async isShut(email: string): Promise<boolean> {
+    const [all, open] = [await this.#opening.belonging.allOf(email), await this.allOf(email)];
+    return all.length > 0 && open.length === 0;
+  }
+
+  /** The ids of every workspace the person is let into, those they own first, the oldest first: a name's, if names open it. */
+  async allOf(email: string): Promise<readonly string[]> {
+    const all = await this.#opening.belonging.allOf(email);
+    if (mailboxOf(email) !== null) return all;
+    const places = await Promise.all(all.map((id) => this.memberIn(id, email)));
+    return all.filter((_, at) => places[at] !== null);
   }
 
   /** Whether the copy holds no workspace but this one, whoever the others are of. */
@@ -208,8 +211,11 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
    */
   async #asked(email: string, asked: string): Promise<CopyWorkspace | null> {
     const held = await this.of(asked);
-    if (held === null || held === this.#first) return held;
-    const member = await this.#opening.teamOf(held).memberOf(email);
+    if (held === null) return null;
+    const team = this.#opening.teamOf(held);
+    const isShut = mailboxOf(email) === null && (await team.isByAccountAlone());
+    if (held === this.#first && !isShut) return held;
+    const member = await team.memberOf(email);
     return member?.state === 'active' ? held : null;
   }
 

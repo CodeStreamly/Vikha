@@ -19,6 +19,8 @@ export interface Roster {
   readonly owner: string | null;
   /** The address of the owner's account beside their own; absent when they have proved none. */
   readonly ownerAccount?: string | undefined;
+  /** The address of the name given back to the owner by hand; absent while none is. */
+  readonly ownerName?: string | undefined;
   readonly team: Team;
   readonly kept: readonly WorkspaceMember[];
 }

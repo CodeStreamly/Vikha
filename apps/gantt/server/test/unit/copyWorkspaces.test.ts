@@ -38,15 +38,10 @@ class FakeBelonging implements Belonging {
     this.#firsts = firsts;
   }
 
-  /** The person's own first workspace. */
-  firstOf(email: string): Promise<string | null> {
-    return Promise.resolve(this.#firsts.get(email) ?? null);
-  }
-
   /** The person's own first workspace, the only one they belong to here. */
-  async allOf(email: string): Promise<string[]> {
-    const first = await this.firstOf(email);
-    return first === null ? [] : [first];
+  allOf(email: string): Promise<string[]> {
+    const first = this.#firsts.get(email);
+    return Promise.resolve(first === undefined ? [] : [first]);
   }
 }
 

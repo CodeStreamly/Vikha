@@ -201,6 +201,13 @@ command below in their own terminal; the agent tells them how and never sees, pr
    OrbStack's local certificate: use the `127.0.0.1` address instead. A `401` means the key is missing or not the last
    one issued: repeat step 1 and `claude mcp remove vikha`, then step 2.
 
+**When Google lets nobody in any more.** A copy on its own machine is entered by the account alone once a workspace has
+its owner's Google account. If that account cannot get in (the client was deleted at Google), give a name back to the
+workspace, in the copy's folder: `docker compose exec gantt node src/main.ts open-by-name acme "Ola Berg"` for the one at
+`acme.<VIKHA_DOMAIN>`: only the first part of its address is typed, and the name in quotes. Expected: a line saying that
+the name opens the workspace again, as its owner; the page takes it at once, with no restart. It lasts until the owner
+passes the test of the sign-in in Settings again. An agent may run it: it prints no secret.
+
 Until people sign in to Vikha, an agent records a change on behalf of a person of the plan, the way the page asks
 who enters it; the history shows that change's summary starting `Agent:`.
 

@@ -15,6 +15,7 @@ import { TeamAccess } from '../src/application/teamAccess.ts';
 import { CopyWorkspace } from '../src/application/workspace.ts';
 import { WorkspaceSwitcher } from '../src/application/switcher.ts';
 import type { Addressed } from '../src/application/workspacePorts.ts';
+import type { SignInNow } from '../src/domain/accountAlone.ts';
 import type { Newcomer } from '../src/domain/demo.ts';
 import { memberByEmail, teamFrom } from '../src/domain/team.ts';
 import { roleIn, type Workspace } from '../src/domain/workspace.ts';
@@ -62,6 +63,7 @@ function oneCopy(copy: CopyWorkspace, names: EnteredNames = new MemoryEnteredNam
   return {
     names,
     belongs,
+    isShut: () => Promise.resolve(false),
     holdsNone: () => Promise.resolve(copy.isEmpty()),
     claim: (email) => copy.enter(email),
   };
@@ -118,24 +120,33 @@ export interface NamedMemoryCopy {
   readonly first: MemoryCopy;
   /** Entering by name, served from this workspace. */
   readonly entryIn: (held: CopyWorkspace) => EntryService;
+  /** Who is in this workspace. */
+  readonly teamOf: (held: CopyWorkspace) => TeamAccess;
 }
 
-/** The copy's workspaces over memory, holding the store's (none by default), each beside the first opened as named. */
-export async function openNamedCopy(store = new MemoryWorkspaces()): Promise<NamedMemoryCopy> {
+/**
+ * The copy's workspaces over memory, holding the store's (none by default), each beside the first opened as named; its
+ * sign-in as `signInNow` tells it, or not told.
+ */
+export async function openNamedCopy(
+  store = new MemoryWorkspaces(),
+  signInNow?: () => SignInNow,
+): Promise<NamedMemoryCopy> {
   const first = await openCopy(store);
   const belonging = new StoreBelonging(store, first.members);
   const open = (workspace: Workspace | null): Promise<CopyWorkspace> =>
     CopyWorkspace.open({ ...first.deps, belonging, isBeside: true }, workspace);
-  const teamOf = (held: CopyWorkspace): TeamAccess => new TeamAccess(held, first.members);
+  const teamOf = (held: CopyWorkspace): TeamAccess => new TeamAccess(held, first.members, signInNow);
   const [names, visits] = [new MemoryEnteredNames(), new MemoryVisits()];
   const workspaces = new CopyWorkspaces(first.copy, makeOpening({ store, belonging, open, teamOf, visits }));
   const named: NamedCopy = {
     names,
     belongs: (email) => workspaces.belongs(email),
+    isShut: (email) => workspaces.isShut(email),
     holdsNone: () => workspaces.holdsNone(),
     claim: (email) => workspaces.claim(email),
   };
-  return { workspaces, names, visits, first, entryIn: (held) => new EntryService(held, named) };
+  return { workspaces, names, visits, first, entryIn: (held) => new EntryService(held, named), teamOf };
 }
 
 /** The demo made for this person, their own, as the steps make it from the example: the workspace. */
@@ -154,8 +165,15 @@ export async function enteredOwning(named: NamedMemoryCopy, name: string): Promi
 export function servedOver(base: Services, named: NamedMemoryCopy): ServedWorkspaces {
   const servicesOf = (held: CopyWorkspace): Services => {
     const { plans, money, costs } = held.parts();
-    const team = new TeamAccess(held, named.first.members);
-    return { ...base, workspace: held, team, entry: named.entryIn(held), plan: plans, money, costs };
+    return {
+      ...base,
+      workspace: held,
+      team: named.teamOf(held),
+      entry: named.entryIn(held),
+      plan: plans,
+      money,
+      costs,
+    };
   };
   const { store } = named.first;
   const oldest = async (): Promise<CopyWorkspace | null> => {
@@ -168,6 +186,10 @@ export function servedOver(base: Services, named: NamedMemoryCopy): ServedWorksp
     at: (address) => Promise.resolve([store.kept, ...store.beside].find((one) => one?.address === address) ?? null),
     enteredLast: () => Promise.resolve([store.kept, ...store.beside].find((one) => one !== null) ?? null),
     forPerson: async (email, asked) => servicesOf(await named.workspaces.forPerson(email, asked)),
+    of: async (id) => {
+      const held = await named.workspaces.of(id);
+      return held === null ? null : servicesOf(held);
+    },
     registry: async () => servicesOf((await oldest()) ?? named.workspaces.first()),
     switcher: new WorkspaceSwitcher(named.workspaces),
   };

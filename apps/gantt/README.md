@@ -48,7 +48,9 @@ volume. `scripts/seed.sh` and the stage `dev-env` name the lines to change: `VIK
 **Signing in.** «Sign in with Google» goes through the local Supabase stack's Auth (`supabase/config.jsonc` →
 `auth.external.google`; the client's secret is `VIKHA_GOOGLE_SIGN_IN_SECRET` in `supabase/.env.local`, which git
 ignores). The first Google account to sign in after `scripts/seed.sh` makes the workspace, and owns it in the
-example's PM's seat. The server's settings for sign-in are set in `compose.yaml`.
+example's PM's seat. The server's settings for sign-in are set in `compose.yaml`. When the account does not get in any
+more, `docker compose exec gantt node src/main.ts open-by-name acme "Ola Berg"` lets that name open the workspace at
+`acme.` as its owner (`server/src/interface/openByNameCommand.ts`).
 
 **An agent** (Claude Code, or any MCP client) works in the copy through `/mcp`. The client is added with the address
 alone and the person allows it in the copy's consent window. A client that cannot sign in with OAuth uses the

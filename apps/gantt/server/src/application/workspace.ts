@@ -11,13 +11,14 @@
  */
 import { DEMO_NAME, demoDraft, withTimeOff, type Newcomer } from '../domain/demo.ts';
 import { exampleCleared } from '../domain/example.ts';
-import { catchUpDemo, demoBehind, demoProblems, fillDemo, undoneIfFailed, type Made } from './demo.ts';
+import { Catching, catchUpDemo, demoBehind, demoProblems, fillDemo, undoneIfFailed, type Made } from './demo.ts';
 import { exampleLeaving } from './example.ts';
 import { TeamAccess } from './teamAccess.ts';
 import type { Team } from '../domain/team.ts';
 import { RefusedError } from '../domain/recording.ts';
-import { deletable, roleIn } from '../domain/workspace.ts';
-import type { Deleter, Workspace, WorkspaceDraft, WorkspaceRole } from '../domain/workspace.ts';
+import { nameAsStored } from '../domain/ownersAccount.ts';
+import { deletable, roleIn, type Deleter, type Workspace } from '../domain/workspace.ts';
+import type { WorkspaceDraft, WorkspaceRole } from '../domain/workspace.ts';
 import type { SentChange } from '../domain/projectSent.ts';
 import { settingsSaved, type SettingsSaver, type WorkspaceEdit } from '../domain/workspaceChange.ts';
 import type { CopyDeps, Parts, Watcher } from './copyParts.ts';
@@ -32,8 +33,8 @@ export class CopyWorkspace implements EntryDoor {
   #workspace: Workspace | null;
   #parts: Parts;
   readonly #line = new Serial();
-  /** How many runs are putting a demo in now: the plan read meanwhile is not caught up again. */
-  #catchings = 0;
+  /** The runs putting a demo in now: the plan read meanwhile is not caught up again. */
+  readonly #catching = new Catching();
 
   /** Over these dependencies, holding this workspace and its parts, their plan catching a demo up before each read. */
   private constructor(deps: CopyDeps, workspace: Workspace | null, parts: Parts) {
@@ -51,18 +52,8 @@ export class CopyWorkspace implements EntryDoor {
   /** A demo read on a later day than it was caught up to gets the studio's days between; anything else stays as it is. */
   async caughtUp(): Promise<void> {
     const upTo = this.#parts.clock.today();
-    if (this.#catchings > 0 || demoBehind(this.#workspace, upTo) === null) return;
-    await this.#catching(() => this.#line.run(() => this.#caughtUpTo(upTo)));
-  }
-
-  /** Run this while a demo is put in, so the plan it reads is not caught up again meanwhile, nor in an outer run. */
-  async #catching(run: () => Promise<void>): Promise<void> {
-    this.#catchings += 1;
-    try {
-      await run();
-    } finally {
-      this.#catchings -= 1;
-    }
+    if (this.#catching.isOn() || demoBehind(this.#workspace, upTo) === null) return;
+    await this.#catching.run(() => this.#line.run(() => this.#caughtUpTo(upTo)));
   }
 
   /** The held demo, if still behind (the line may have deleted it), caught up: its books, time off, the day kept. */
@@ -98,6 +89,14 @@ export class CopyWorkspace implements EntryDoor {
   /** The workspace held now as its store has it at this moment; null when there is none. */
   async stored(): Promise<Workspace | null> {
     return this.#workspace === null ? null : this.#deps.store.byId(this.#workspace.id);
+  }
+
+  /** The workspace held, with the name another process, the command, gave back to its owner taken from the store. */
+  async nameRead(): Promise<Workspace | null> {
+    const held = this.#workspace;
+    const stored = await this.stored();
+    if (held !== null && this.#workspace === held) this.#workspace = nameAsStored(held, stored);
+    return this.#workspace;
   }
 
   /** Resolves once a change being kept now, if any, is held with its parts made again. */
@@ -170,7 +169,7 @@ export class CopyWorkspace implements EntryDoor {
   /** The kept demo held once its owner chose where problems go, then filled. */
   async #filled(kept: Workspace, by: { readonly made: string; readonly owner: string }): Promise<void> {
     const { demo, members } = this.#deps;
-    await this.#catching(async () => {
+    await this.#catching.run(async () => {
       await this.#edited(kept, ...demoProblems(by.owner));
       await fillDemo({ parts: this.parts(), content: demo, team: new TeamAccess(this, members), ...by });
     });
@@ -215,7 +214,7 @@ export class CopyWorkspace implements EntryDoor {
    * @throws RefusedError when there is no workspace; what the edit throws.
    */
   edit(edit: WorkspaceEdit, entry: WorkspaceEntry): Promise<Workspace> {
-    return this.#line.run(() => this.#edited(this.#workspace, edit, entry));
+    return this.#line.run(async () => this.#edited(await this.nameRead(), edit, entry));
   }
 
   /**

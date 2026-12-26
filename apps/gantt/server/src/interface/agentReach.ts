@@ -78,7 +78,7 @@ export function principalIn(verified: AuthInfo | undefined): string | null {
 async function reachOfGrant(services: Services, grant: Pick<Grant, 'person'>): Promise<Reach | null> {
   const { person } = grant;
   if (person === null) return services.signIn === null ? OWNERS : null;
-  const member = await services.team.memberOf(person.email);
+  const member = await services.team.grantedAs(person.email);
   return member?.state === 'active' ? { access: accessOf(member), person } : null;
 }
 

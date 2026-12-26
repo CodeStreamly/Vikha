@@ -17,7 +17,7 @@ import { TrackerMatchService } from '../../src/application/trackerMatch.ts';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { exampleCleared } from '../../src/domain/example.ts';
 import { changeMember, memberFor, rosterMembers, type Roster } from '../../src/domain/members.ts';
-import { ownersAccount, passKept } from '../../src/domain/ownersAccount.ts';
+import { nameAsStored, nameGivenBack, ownersAccount, passKept } from '../../src/domain/ownersAccount.ts';
 import { knownAs, placeOf } from '../../src/domain/ownerAddresses.ts';
 import { deletable, roleIn, type Workspace } from '../../src/domain/workspace.ts';
 import { SETTINGS } from '../../src/infrastructure/database/keptWorkspace.ts';
@@ -182,4 +182,27 @@ test('the database gives the owner’s account, and their pass of the sign-in’
   const { settings } = passKept(pass)(makeOlas(), NOTHING_FIXED);
   const read = SETTINGS.parse(settings);
   assert.deepEqual([read.ownerAccount, read.signInPass], [ACCOUNT, pass]);
+});
+
+test('AC6: a name given back is one more address of the owner, kept by the database, until they pass the test again', async () => {
+  const priya = nameEmail('Priya');
+  const given = nameGivenBack(priya)(makeOlas(), NOTHING_FIXED);
+  const passed = passKept(makeOwnersPass({ email: ACCOUNT }))(given, NOTHING_FIXED);
+  const { copy, members } = await openKeptCopy(given);
+  const member = await new TeamAccess(copy, members).memberOf(priya);
+  assert.deepEqual(
+    [knownAs(given.settings, priya), roleIn(given.settings, ACCOUNT), member?.role, SETTINGS.parse(given.settings)],
+    [OLA, 'owner', 'owner', { ...SETTINGS.parse(makeOlas().settings), ownerName: priya }],
+  );
+  assert.deepEqual([passed.settings.ownerName, roleIn(passed.settings, priya)], [undefined, 'member']);
+});
+
+test('AC6: of what the store has the name given back alone is taken, and nothing where it is the one held', () => {
+  const [held, priya] = [makeOlas(), nameEmail('Priya')];
+  const stored = { ...nameGivenBack(priya)(held, NOTHING_FIXED), name: 'Quillbrook' };
+  const read = nameAsStored(held, stored);
+  assert.deepEqual([read.name, read.settings.ownerName], ['Acme', priya]);
+  assert.equal(nameAsStored(held, null), held);
+  assert.equal(nameAsStored(read, stored), read);
+  assert.equal(nameAsStored(read, held).settings.ownerName, undefined);
 });

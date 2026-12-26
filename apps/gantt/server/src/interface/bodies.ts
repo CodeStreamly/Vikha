@@ -144,9 +144,17 @@ export function memberSave(text: string): readonly [WorkspaceMember, string] {
   return [sent.member, sent.note];
 }
 
-/** Who enters a copy on its own machine: the name they type, trimmed. */
+/** A name a copy on its own machine is entered by, trimmed. */
+const NAME = z.string().trim().min(1).max(200);
+
+/** The name typed, trimmed, as one a copy is entered by; null when it is none. */
+export function nameAsTyped(typed: string | undefined): string | null {
+  return NAME.safeParse(typed).data ?? null;
+}
+
+/** Who enters a copy on its own machine: the name they type. */
 const WHO = z
-  .object({ name: z.string().trim().min(1).max(200) })
+  .object({ name: NAME })
   .strict()
   .transform((sent) => sent.name);
 

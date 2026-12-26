@@ -52,6 +52,26 @@ export interface Made {
   readonly hold: (kept: Workspace) => Promise<void>;
 }
 
+/** The runs that put a demo in: while one goes, the plan it reads is not caught up again, nor in an outer run. */
+export class Catching {
+  #runs = 0;
+
+  /** Whether any goes now. */
+  isOn(): boolean {
+    return this.#runs > 0;
+  }
+
+  /** Run this as one of them. */
+  async run(putIn: () => Promise<void>): Promise<void> {
+    this.#runs += 1;
+    try {
+      await putIn();
+    } finally {
+      this.#runs -= 1;
+    }
+  }
+}
+
 /** The demo held and the day it was caught up to, when it is behind the day; null for any other workspace. */
 export function demoBehind(
   workspace: Workspace | null,

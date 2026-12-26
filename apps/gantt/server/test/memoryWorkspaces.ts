@@ -34,9 +34,12 @@ export class MemoryVisits extends MemoryPairs<string> implements Visits {
 /** What the copy's workspaces are opened with. */
 type Opening = ConstructorParameters<typeof CopyWorkspaces>[1];
 
+/** A workspace its names open, whatever its owner's account. */
+const NAMES = { isByAccountAlone: (): Promise<boolean> => Promise.resolve(false) };
+
 /** What a test opens the copy's workspaces with: its own parts, and unless it says, nobody in any team and no day kept. */
 export function makeOpening(parts: Pick<Opening, 'store' | 'belonging' | 'open'> & Partial<Opening>): Opening {
-  const nobody = { memberOf: () => Promise.resolve(null), members: () => Promise.resolve([]) };
+  const nobody = { memberOf: () => Promise.resolve(null), members: () => Promise.resolve([]), ...NAMES };
   return { visits: new MemoryVisits(), teamOf: () => nobody, ...parts };
 }
 
@@ -175,11 +178,6 @@ export class MemoryWorkspaces implements Workspaces {
 export class MemoryBelonging implements Belonging {
   /** Each email's workspaces, the own first first. */
   readonly theirs = new Map<string, string[]>();
-
-  /** The person's first workspace. */
-  async firstOf(email: string): Promise<string | null> {
-    return (await this.allOf(email))[0] ?? null;
-  }
 
   /** Every workspace the person belongs to. */
   allOf(email: string): Promise<string[]> {

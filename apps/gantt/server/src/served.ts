@@ -30,7 +30,7 @@ import { heldParts, type Parts } from './application/copyParts.ts';
 import { CopyWorkspace } from './application/workspace.ts';
 import { WorkspaceCalendar } from './application/workspaceCalendar.ts';
 import type { Workspace } from './domain/workspace.ts';
-import { accountsOver, signInFor } from './copySignIn.ts';
+import { accountsOver, signInFor, signInNowOf } from './copySignIn.ts';
 import { settle, type Env } from './environment.ts';
 import { trackerAccounts } from './infrastructure/atlassian/sources.ts';
 import { DbBelonging } from './infrastructure/database/belonging.ts';
@@ -92,6 +92,7 @@ export function namedOver(db: Kysely<Database>, workspaces: CopyWorkspaces): Nam
   return {
     names: new DbEnteredNames(db),
     belongs: (email) => workspaces.belongs(email),
+    isShut: (email) => workspaces.isShut(email),
     claim: (email) => workspaces.claim(email),
     holdsNone: () => workspaces.holdsNone(),
   };
@@ -148,10 +149,10 @@ function keysOf(own: () => Own): AgentKeys {
 }
 
 /** The services over the workspace and its own stores, each the same one whatever the workspace holds later. */
-function followingOf({ db, named, feed, connecting }: Around, workspace: CopyWorkspace): Following {
+function followingOf({ env, db, named, feed, own: ownIn, connecting }: Around, workspace: CopyWorkspace): Following {
   const [own, settings] = [heldOwn(db, workspace), settingsOf(db, workspace)];
   const keys = keysOf(own);
-  const team = new TeamAccess(workspace, new DbMembers(db));
+  const team = new TeamAccess(workspace, new DbMembers(db), signInNowOf(env, ownIn));
   return {
     planEvents: planEventsOver(workspace, settings),
     changes: followedOver(own, { workspace, settings, team, agentKeys: keys, feed }),
@@ -241,6 +242,7 @@ export async function copyOver(given: Env, db: Kysely<Database>, { own, reporter
   const besideParts = (held: Workspace | null): Promise<Parts> => partsFor({ ...ground, isFirst: false }, held);
   const beside = { ...deps, partsOf: besideParts, isBeside: true };
   const open = (opened: Workspace | null): Promise<CopyWorkspace> => CopyWorkspace.open(beside, opened);
-  const teamOf = (held: CopyWorkspace): TeamAccess => new TeamAccess(held, deps.members);
+  const signInNow = signInNowOf(given, own);
+  const teamOf = (held: CopyWorkspace): TeamAccess => new TeamAccess(held, deps.members, signInNow);
   return new CopyWorkspaces(first, { store, belonging, visits: new DbVisits(db), open, teamOf });
 }

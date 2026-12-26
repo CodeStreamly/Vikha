@@ -44,10 +44,13 @@ test("a person's own first workspace is the oldest they own, else the oldest the
     const belonging = new DbBelonging(db);
     const emails = ['nadia', 'omar', 'pat', 'zora', 'dana'].map((name) => makeEmail(name));
     const firsts = await Promise.all([
-      ...emails.map((email) => belonging.firstOf(email)),
-      belonging.firstOf(emails[0]?.toUpperCase() ?? ''),
+      ...emails.map((email) => belonging.allOf(email)),
+      belonging.allOf(emails[0]?.toUpperCase() ?? ''),
     ]);
-    assert.deepEqual(firsts, [lumen, acme, null, null, null, lumen]);
+    assert.deepEqual(
+      firsts.map(([first]) => first ?? null),
+      [lumen, acme, null, null, null, lumen],
+    );
   });
 });
 
@@ -59,6 +62,17 @@ test("a workspace is its owner's by the account beside their name too, first amo
     const belonging = new DbBelonging(db);
     const all = await Promise.all(['nadia', 'Omar', 'zora'].map((name) => belonging.allOf(makeEmail(name))));
     assert.deepEqual(all, [[lumen, acme], [lumen, acme], []]);
+  });
+});
+
+test("AC6: a workspace is its owner's by the name given back to them too, first among that name's, and nobody else's", async () => {
+  await withMigrated(async (db) => {
+    const [acme, lumen] = await plantPeople(db);
+    await sql`UPDATE workspaces SET settings = settings || jsonb_build_object('ownerName', ${makeEmail('omar')}::text)
+      WHERE id = ${lumen}::uuid`.execute(db);
+    const belonging = new DbBelonging(db);
+    const all = await Promise.all(['Omar', 'zora'].map((name) => belonging.allOf(makeEmail(name))));
+    assert.deepEqual(all, [[lumen, acme], []]);
   });
 });
 
@@ -89,8 +103,8 @@ test("AC1: someone a workspace's team names, with no member's row, belongs to it
     await nameOnTeam(db, lumen, [makeEmail('Dana').toUpperCase(), makeEmail('zora')]);
     await nameOnTeam(db, acme, [makeEmail('pat')]);
     const belonging = new DbBelonging(db);
-    const found = await Promise.all(['dana', 'zora', 'pat'].map((name) => belonging.firstOf(makeEmail(name))));
-    assert.deepEqual(found, [lumen, null, null]);
+    const found = await Promise.all(['dana', 'zora', 'pat'].map((name) => belonging.allOf(makeEmail(name))));
+    assert.deepEqual(found, [[lumen], [], []]);
   });
 });
 

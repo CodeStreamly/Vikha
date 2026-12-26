@@ -15,7 +15,8 @@
  *
  * On a copy on its own machine, the account passed by a person who entered by a name becomes the account of their
  * workspace's owner, also where its team names that address: whoever passes holds the account, and Settings says
- * before the trial whose it becomes. Each workspace there keeps its owner's pass (`domain/ownersPass.ts`), the client
+ * before the trial whose it becomes. From then on that account alone opens the workspace, and a name given back to it by
+ * hand (`openByNameCommand.ts`) does so no more. Each workspace there keeps its owner's pass (`domain/ownersPass.ts`), the client
  * naming only the last of all. A pass that changed something is a line in the history, as each change is.
  *
  * @security the end of a trial - only in the browser that began it, for the person who began it, who may still set the
@@ -127,7 +128,8 @@ function changeIn({ isAnother, movedTo }: TrialPass): string | null {
 /** What a pass that changed nothing of the client is to the workspace it is of, as its history says it; null when nothing. */
 function newsIn(held: Workspace, { account, client }: TrialPass): string | null {
   if (roleIn(held.settings, account.email) !== 'owner') return LINKED;
-  return isSamePass(held.settings.signInPass, passOf(account, client)) ? null : PASSED;
+  const { signInPass, ownerName } = held.settings;
+  return ownerName === undefined && isSamePass(signInPass, passOf(account, client)) ? null : PASSED;
 }
 
 /**
@@ -143,11 +145,19 @@ async function keptIn(workspace: CopyWorkspace, { found, pass }: Passed): Promis
   await workspace.edit((from, fixed) => kept(linked(from, fixed), fixed), setupLine(found.person, what));
 }
 
-/** What the pass changed written where it belongs: in the workspace it is of, on a server in the copy's first alone. */
+/**
+ * What the pass changed written where it belongs: in the workspace it is of, on a server in the copy's first alone.
+ *
+ * @remarks
+ * The workspace is found by itself, not by the person: once the client is in use, one who came by a name may be in it no
+ * more.
+ */
 async function changeWritten(c: Ctx, served: ServedWorkspaces, passed: Passed): Promise<void> {
   const { found, trial, pass } = passed;
   if (isLocalCopy(c)) {
-    await keptIn((await served.forPerson(found.person.email, trial.workspace)).workspace, passed);
+    const services = await served.of(trial.workspace);
+    await services?.workspace.nameRead();
+    if (services !== null) await keptIn(services.workspace, passed);
     return;
   }
   const what = changeIn(pass);

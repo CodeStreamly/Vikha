@@ -71,6 +71,7 @@ export const SETTINGS: z.ZodType<WorkspaceSettings> = z.object({
   owner: z.string().optional(),
   ownerAccount: z.string().optional(),
   signInPass: SIGN_IN_PASS.optional(),
+  ownerName: z.string().optional(),
   madeOn: z.iso.date().optional(),
   caughtUpTo: z.iso.date().optional(),
   ai: AI.optional(),
