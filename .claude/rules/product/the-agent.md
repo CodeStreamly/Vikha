@@ -16,5 +16,8 @@ paths:
 - **A person lets an AI client into the workspaces they choose**, one, several or all, with rights for each. The agent
   names the workspace it means and every answer names it too; with several and none named nothing is done. A workspace
   made or joined later is not opened by itself (#770).
+- **Each person connects their own agent**, as in Slack: their Claude, ChatGPT or another, through the account they have
+  in that company, and it may do no more than they may. Everybody but a client of the company finds the address, sees
+  their own agents and ends them, with no right to the settings; who edits the settings sees and ends everybody's.
 - Time tracking from the agent's work: `plugins/vikha-time` (#15).
 - The same MCP server is offered as a Claude connector, a ChatGPT plugin and through a Claude Code plugin.

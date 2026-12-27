@@ -36,6 +36,7 @@ import { mailboxOf } from '../domain/enteredNames.ts';
 import { json, sent, withBody, type Bound, type Ctx } from './answering.ts';
 import { firstLine, isMalformed } from './bodies.ts';
 import { CHOICE, placesIn, shownPlace } from './clientPlaces.ts';
+import { NOT_BY_ROLE } from './clientsHere.ts';
 import { letInto, offeredTo } from './consentPlaces.ts';
 import { fieldsOf, refused, resourceOf } from './oauth.ts';
 import { servicesIn } from './requestWorkspace.ts';
@@ -75,9 +76,6 @@ const CHOOSE = 'Choose the workspace the client may work in';
 
 /** The answer to an Allow for a workspace the person is not in. */
 const NOT_IN = 'You are not in this workspace';
-
-/** The answer to an Allow for a workspace where the person's role is client. */
-const NOT_BY_ROLE = 'Your role in this workspace is client, and a client lets no app into it: ask its owner';
 
 /** A workspace an answer may name, and the role there of whoever answers. */
 type Choice = Pick<Membership, 'id' | 'name' | 'role'>;

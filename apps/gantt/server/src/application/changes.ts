@@ -9,6 +9,7 @@
  * being read are read once more after it, together.
  */
 import type { Access } from '@vikha/domain';
+import { clientsSeen } from '../domain/clientsSeen.ts';
 import { seenMark } from '../domain/seenMark.ts';
 import { roleIn, type WorkspaceSettings } from '../domain/workspace.ts';
 import type { AgentKeys } from './agentKeyPorts.ts';
@@ -105,7 +106,7 @@ export class ChangesService {
       workspace: await workspaceView(workspace, { access: allowed, email }),
       problems: problemsIn(workspace),
       members: await team.members(),
-      connections: await connections.list(),
+      connections: clientsSeen(await connections.list(), { access: allowed, email }),
       agentKey: await this.#keyMark(held.settings, email),
     };
     return seenMark(shown, await viewerOf(workspace, { access: allowed, email }), (text) => secrets.digest(text));

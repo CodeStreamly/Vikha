@@ -155,8 +155,8 @@ copy hands it to the app), then `docker compose exec gantt node src/main.ts impo
 
 Once the copy runs, an AI agent (Claude Code, Claude, ChatGPT, or any MCP client) can read the plan and record money
 received or a procurement through `https://<VIKHA_DOMAIN>/mcp`, under the same rules as the page. Settings →
-Connections in Vikha shows that address with «Copy», the steps for each client, and every client connected, with its
-rights and «Disconnect».
+Connections in Vikha shows each person that address with «Copy», the steps for each client, and the clients they
+connected, with their rights and «Disconnect»; who may edit the workspace's settings sees everybody's.
 
 **The one-step way** (any client that signs in with OAuth; no key passes through anyone's hands):
 

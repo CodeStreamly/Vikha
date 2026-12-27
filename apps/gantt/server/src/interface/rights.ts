@@ -10,7 +10,8 @@
  * its own (#379). A request of such a copy that names nobody is its owner's, as before people signed in. The routes read the access found here (`accessIn`); the plan goes out narrowed
  * to it (`domain/seen.ts`). Anyone in the workspace but one whose role there is
  * `client` may allow an AI client: its grant carries them, and its agent
- * reads with their access (`agentReach.ts`).
+ * reads with their access (`agentReach.ts`); the routes of the connected clients narrow them to the person's own
+ * (`clientsHere.ts`).
  *
  * A route that changes what the whole copy shares (`copys`) needs its right in the workspace the person is in on the
  * copy's own machine; on a server it needs the copy's owner (`domain/copyOwner.ts`), judged in the copy's first
@@ -74,7 +75,6 @@ const NEEDS: readonly Need[] = [
   { method: 'POST', path: /^\/api\/updates\/check$/, ...COPYS, copys: 'asks for new releases' },
   { method: 'PUT', path: /^\/api\/updates\/channel$/, ...COPYS, copys: 'changes the update channel' },
   { method: 'PUT', path: /^\/api\/updates\/night$/, ...COPYS, copys: 'turns the night updates on or off' },
-  { method: '*', path: /^\/api\/connections(\/|$)/, area: 'settings', level: 'edit' },
   { method: 'GET', path: /^\/api\/members$/, area: 'people', level: 'view' },
   { method: 'PUT', path: /^\/api\/members$/, area: 'people', level: 'edit' },
   { method: 'POST', path: /^\/api\/invitations$/, area: 'people', level: 'edit' },

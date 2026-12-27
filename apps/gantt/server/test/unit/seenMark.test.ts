@@ -190,15 +190,6 @@ test('AC4: the first half of the mark is the access alone, the second what is se
   assert.equal(seenMark(makeShown(), makeViewer(ROLE_TEMPLATES.member), digest), '<true:false>.<false:true>');
 });
 
-test('AC6: a client let in moves the mark of those who may edit the settings, and of nobody else', () => {
-  const viewing: Access = { ...ROLE_TEMPLATES.manager, areas: { ...ROLE_TEMPLATES.manager.areas, settings: 'view' } };
-  const connections = [makeConnection()];
-  assert.deepEqual(
-    [movedFor({ connections }), markOf({ connections }, viewing) === markOf({}, viewing)],
-    [['owner'], true],
-  );
-});
-
 test('AC3: a client’s rights and name move the mark; each call it makes, and who allowed it, do not', () => {
   const moves = (over: Partial<Shown['connections'][number]>): boolean =>
     markOf({ connections: [makeConnection(over)] }) !== markOf({ connections: [makeConnection()] });

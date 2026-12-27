@@ -11,8 +11,8 @@
  * one added or given more needs it live. 409 `{"error", "kind": "changed", "places"}` with the rows as they are, and
  * nothing changed, when a workspace may not be given by now or the client stood elsewhere than `was` says; 400 for a
  * body that is no such change. `DELETE /api/connections/<id>/everywhere` ends the connection in every workspace. Both
- * answer the list after the change as the other routes do, 403 to anybody but the person who let the client in, and 404
- * when no client is connected by that id.
+ * answer the list after the change as the other routes do, 403 to who manages the workspace's clients and did not let
+ * this one in, and 404 when the person is shown no client by that id.
  *
  * @security the person who let the client in, by the address they are signed in with - its other workspaces; whoever
  * manages the workspace's clients is told of none
@@ -22,8 +22,10 @@ import type { Connections } from '../application/connections.ts';
 import { NotFoundError } from '../application/money.ts';
 import { isMoveGiven, offersOf, type KnownWorkspace, type Offer } from '../application/knownWorkspaces.ts';
 import type { Connection, Grant } from '../domain/access.ts';
+import { isLetInBy } from '../domain/clientsSeen.ts';
 import { json, type Ctx } from './answering.ts';
 import { CHANGED, CHOICE, placesIn, shownPlace } from './clientPlaces.ts';
+import { clientHere } from './clientsHere.ts';
 import { knownIn } from './heldSignIns.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import type { ServedWorkspaces } from './services.ts';
@@ -42,8 +44,7 @@ interface Reached {
 
 /** Whether the person signed in let this client in; nobody did on a copy without sign-in. */
 function isTheirs(c: Ctx, client: Connection): boolean {
-  const email = c.get('signedIn')?.email.toLowerCase();
-  return email !== undefined && client.person?.email === email;
+  return isLetInBy(client, c.get('signedIn')?.email ?? null);
 }
 
 /** The connection of this grant among these grants, over the workspaces the browser knows. */
@@ -83,9 +84,7 @@ async function theirOwn(
   grant: string,
 ): Promise<(Reached & { readonly connection: string }) | Response> {
   const connections: Connections = servicesIn(c).connections;
-  const client = (await connections.list()).find((one) => one.grant === grant);
-  if (client === undefined) throw new NotFoundError(grant);
-  if (!isTheirs(c, client)) return json(c, 403, { error: NOT_THEIRS });
+  if (!isTheirs(c, await clientHere(c, grant))) return json(c, 403, { error: NOT_THEIRS });
   const reached = reachedBy(grant, await connections.beside([grant]), await knownIn(c, served));
   const [first] = reached.grants;
   if (first === undefined) throw new NotFoundError(grant);

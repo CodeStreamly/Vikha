@@ -6,8 +6,8 @@
  *
  * @remarks
  * What is digested is narrowed as each route narrows its answer: the plan to what the person may see (`seen.ts`), the
- * workspace's settings to the settings area, the members to the people area, the connected AI clients to those who may
- * edit the settings; the agent key is given for the workspace's owner alone (`application/changes.ts`); the shared
+ * workspace's settings to the settings area, the members to the people area; the connected AI clients are given as the
+ * person is shown them and the agent key for the workspace's owner alone (`application/changes.ts`); the shared
  * settings are everyone's but for the entries of what they do not see (`settingsSeen.ts`), and where problems go is
  * everyone's. The keys are put in one order, so the same things read back from the database in another order make the
  * same mark.
@@ -33,7 +33,7 @@ export interface Shown {
   /** Where problems go: the one part of the workspace's settings every member sees. */
   readonly problems: WorkspaceProblems;
   readonly members: readonly WorkspaceMember[];
-  /** The AI clients let in, as the store lists them. */
+  /** The AI clients the person is shown (`clientsSeen.ts`), as the store lists them. */
   readonly connections: readonly Connection[];
   /** The mark of the agent key kept (`AgentKeyState` of `@vikha/domain`); null while none is, and for all but the owner. */
   readonly agentKey: string | null;
@@ -69,7 +69,7 @@ export function seenMark(shown: Shown, viewer: Viewer, digest: (text: string) =>
     ...{ name, logo, settings: shared, problems, built: plan, agentKey },
     workspace: access.areas.settings === 'none' ? null : settingsMarked(workspace),
     members: access.areas.people === 'none' ? null : members,
-    connections: access.areas.settings === 'edit' ? connections.map(clientSeen) : null,
+    connections: connections.map(clientSeen),
   };
   return [access, seen].map((part) => digest(JSON.stringify(part, inOrder))).join('.');
 }

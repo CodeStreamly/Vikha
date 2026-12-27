@@ -91,7 +91,7 @@ function canGive(known: KnownWorkspace | undefined): boolean {
 }
 
 /** Whether these rights are more than the client had; null: it was not in. */
-function isMore(rights: AgentRights, had: AgentRights | null): boolean {
+export function isMore(rights: AgentRights, had: AgentRights | null): boolean {
   return had === null || (rights === 'propose' && had === 'read');
 }
 

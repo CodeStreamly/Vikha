@@ -122,7 +122,7 @@ export class ConnectionsKeeper {
  * The clients to open Settings with; null, so no Connections part, when they cannot be read.
  *
  * @remarks
- * A failure is reported. A refusal is not: most people may not see the clients, and the page asks for everyone.
+ * A failure is reported. A refusal is not: the page asks for everyone, also for one not in the workspace any more.
  */
 export async function openConnections(keeper: ConnectionsKeeper, reporter: ErrorReporter): Promise<McpState | null> {
   try {

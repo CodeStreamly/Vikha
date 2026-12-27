@@ -22,9 +22,12 @@ interface ClientsHere {
  *
  * @remarks
  * There are no props until the clients are in, and none at all when the server did not give them, so Settings shows no
- * Connections part rather than an empty one. Clients not given are never asked for again: the person may not see them,
- * and the page loads again when that changes. A change is drawn as the server answered it, for GanttApp shows only the
+ * Connections part rather than an empty one. Clients not given are never asked for again: the person is not in the
+ * workspace, and the page loads again when that changes. A change is drawn as the server answered it, for GanttApp shows only the
  * state it asked for, without a client let in meanwhile.
+ *
+ * @knownIssue design - GanttApp draws no Connections for one whose role is client, so the client they let in before
+ * they had that role is given less and ended by who edits the settings alone (#269)
  */
 export function openClients(keeper: ConnectionsKeeper, reporter: ErrorReporter, redraw: () => void): ClientsHere {
   let mcp: McpState | null = null;

@@ -13,7 +13,15 @@ import { followedOver, MemoryFeed } from '../changing.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeAccess, makeCodePlace } from '../access.ts';
 import { makeKeySet, MemoryAgentKeys } from '../agentKeys.ts';
-import { makeAuthorizationAsk, makeEmail, makeGrant, makeRegistration, makeTokenAsk, RESOURCE } from '../factories.ts';
+import {
+  makeAuthorizationAsk,
+  makeEmail,
+  makeGrant,
+  makeGrantPerson,
+  makeRegistration,
+  makeTokenAsk,
+  RESOURCE,
+} from '../factories.ts';
 import { makeEmptyPlan } from '../planning.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
@@ -89,6 +97,23 @@ test('AC3: a client let in, given other rights and disconnected each give anothe
   stop.abort();
   const [none, letIn, called, proposing, gone] = marks;
   assert.deepEqual([letIn === called, gone === none, new Set([none, letIn, proposing]).size], [true, true, 3]);
+});
+
+test('AC6: a person’s open page is told of the client they let in, and not of one somebody else did', async () => {
+  const [feed, { access, tokens, connections }] = [new MemoryFeed(), makeAccess()];
+  const { changes } = followedOver({ ...(await services(folder(), new KeptReports())), connections }, feed);
+  const stop = new AbortController();
+  const member = { access: (): Promise<Access> => Promise.resolve(ROLE_TEMPLATES.member), held: null };
+  const nowOf = async (name: string): Promise<unknown> =>
+    (await changes.marks({ ...member, email: makeEmail(name) }, stop.signal).next()).value;
+  const before = [await nowOf('dana'), await nowOf('omar')];
+  await access.register(makeRegistration());
+  const asked = await access.check(makeAuthorizationAsk(), RESOURCE);
+  await access.allow(asked, [makeCodePlace({ person: makeGrantPerson() })]);
+  await tokens.exchange(makeTokenAsk());
+  const after = [await nowOf('dana'), await nowOf('omar')];
+  stop.abort();
+  assert.deepEqual([after[0] === before[0], after[1] === before[1]], [false, true]);
 });
 
 /** Marks of the copy Nadia owns over these keys, for whoever has this email and every right the owner has. */
