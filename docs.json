@@ -48,6 +48,57 @@
         "pages": ["index", "deploy/INSTALL"]
       },
       {
+        "group": "What Vikha does",
+        "root": "Docs/Product",
+        "pages": [
+          {
+            "group": "Getting started",
+            "root": "Docs/Product/getting-started",
+            "pages": []
+          },
+          {
+            "group": "Workspaces and access",
+            "root": "Docs/Product/workspaces-and-access",
+            "pages": []
+          },
+          {
+            "group": "Projects and the chart",
+            "root": "Docs/Product/projects",
+            "pages": []
+          },
+          {
+            "group": "Tasks and the tracker",
+            "root": "Docs/Product/tasks",
+            "pages": []
+          },
+          {
+            "group": "People, load and time off",
+            "root": "Docs/Product/people",
+            "pages": []
+          },
+          {
+            "group": "Problems",
+            "root": "Docs/Product/problems",
+            "pages": []
+          },
+          {
+            "group": "Money",
+            "root": "Docs/Product/money",
+            "pages": []
+          },
+          {
+            "group": "AI agents",
+            "root": "Docs/Product/agents",
+            "pages": []
+          },
+          {
+            "group": "Your own copy",
+            "root": "Docs/Product/your-own-copy",
+            "pages": []
+          }
+        ]
+      },
+      {
         "group": "Contribute",
         "pages": ["CLA"]
       },

@@ -1,0 +1,28 @@
+---
+title: 'Tasks and the tracker'
+description: 'Where the tasks in Vikha come from, how often they are read again, and what can and cannot be done with them here.'
+---
+
+Today the tasks come from Jira. Vikha reads them and changes nothing there.
+
+- **Connecting Jira.** The workspace's settings ask for the site, the account and its token, test them, and let you
+  choose the projects.
+- **Reading again.** Vikha reads the tasks every fifteen minutes, and at once when you press «Refresh». When that fails,
+  the last plan stays on the page with a notice.
+- **The board.** «Project tasks» shows the team's tasks by status, in lanes by project. It is there to read.
+- **My tasks.** What is assigned to you, by its day.
+- **A task.** Its project, milestone, owner and days, its hours against the estimate, and the history of its dates.
+- **Statuses and types of your own.** The company names the steps of its work and the kinds of tasks, and says what each
+  step means. One that has tasks is removed only after you say where they go. An agent can do the same.
+- **Time.** Hours written in Jira count in the plan and in each person's load.
+
+## Not built yet
+
+- Making, changing and discussing tasks in Vikha (#28), and tasks of your own (#6)
+- Moving a Jira task on the board (#14)
+- Writing time in Vikha (#29)
+- Jira's own statuses and types matched to the company's (#241)
+- Connecting Jira with fewer questions, and saying what could not be read (#410)
+- «My tasks» with every open task: it leaves out one with no project (#443)
+- Fields of the company's own (#503), and a type that is not work (#445)
+- Moving a project from Jira into Vikha with its history (#30)

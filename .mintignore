@@ -13,3 +13,5 @@
 /Docs/*
 !/Docs/Direction.md
 !/Docs/Quality.md
+!/Docs/Product.md
+!/Docs/Product/

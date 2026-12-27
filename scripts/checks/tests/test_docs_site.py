@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 import docs_site
+import known_issues
 import pytest
 from parsing import Json
 
@@ -68,5 +69,11 @@ def test_a_docs_json_that_does_not_parse_fails(tmp_path: Path, capsys: pytest.Ca
     assert capsys.readouterr().err.startswith("docs.json: not JSON")
 
 
-def test_the_repository_site_builds() -> None:
+def every_issue_open(_root: Path) -> dict[int, str]:
+    """No board in a test: the stage itself reads the issues' states."""
+    return dict.fromkeys(range(1, 100_000), "Backlog")
+
+
+def test_the_repository_site_builds(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(known_issues, "board_states", every_issue_open)
     assert docs_site.main() == 0

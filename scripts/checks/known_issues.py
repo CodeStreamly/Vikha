@@ -26,6 +26,7 @@ CLOSED = "Done"
 MARK = re.compile(r"^\s*(/\*\*|\*|#|//)?\s*@knownIssue\b(.*)$")
 ISSUE = re.compile(r"#(\d+)\b")
 SECURITY = re.compile(r"^:?\s*security\b", re.IGNORECASE)
+UNREAD = "No task copy (Docs/Tasks/) and GitHub cannot be asked: run tasks_pull.py"
 
 
 def carried_on(after: str, lead: str) -> str | None:
@@ -90,6 +91,12 @@ def github_states() -> dict[int, str] | None:
     return states
 
 
+def board_states(root: Path) -> dict[int, str] | None:
+    """Each issue's state from the task copy, else from GitHub, or None when neither can be read."""
+    states = copy_states(root / "Docs/Tasks")
+    return github_states() if states is None else states
+
+
 def problem(mark: str, states: dict[int, str]) -> str | None:
     """Why the mark does not stand on an open issue, or None when it does."""
     if SECURITY.match(mark):
@@ -119,11 +126,9 @@ def findings(path: Path, root: Path, states: dict[int, str]) -> list[str]:
 
 
 def check() -> int:
-    states = copy_states(ROOT / "Docs/Tasks")
+    states = board_states(ROOT)
     if states is None:
-        states = github_states()
-    if states is None:
-        print("No task copy (Docs/Tasks/) and GitHub cannot be asked: run tasks_pull.py", file=sys.stderr)
+        print(UNREAD, file=sys.stderr)
         return 1
     known = states
     return scan(lambda path: findings(path, ROOT, known), "known-issue marks without an open issue")

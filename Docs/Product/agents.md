@@ -1,0 +1,28 @@
+---
+title: 'AI agents'
+description: 'Letting Claude, ChatGPT or another AI client read your plan and record in it, under the rights you have yourself.'
+---
+
+An AI client connects to Vikha and works in it for you. It sees only what you see.
+
+- **Connect.** The owner finds the address and the steps in «My settings» → «Connections». You sign in to Vikha in its
+  own window and choose: read only, or read and propose. More: [Install Vikha](../../deploy/INSTALL.md#connect-an-ai-agent).
+- **What it can read.** The plan with its problems, the team with load and time off, the payments, the purchases, the
+  currency rates, and the company's statuses and types.
+- **What it can record.** Money received, a purchase, a decision about a problem, and a change to the statuses and types.
+- **It is recorded at once.** A client allowed to propose writes straight into Vikha, and the history says that an agent
+  did it for you. The window where you sign in says that each change waits for your yes: it does not yet.
+- **See and stop.** On the same page the owner sees every connected client, changes what each may do and disconnects it.
+- **A key for an agent on a server.** For one with nobody beside it. The owner issues it in the settings, and it works
+  with the owner's rights.
+- **Told of events.** A client that can listen is told when a milestone moves or is late, when money comes or is due,
+  when something is bought, and when a person has too much work.
+
+## Not built yet
+
+- Choosing several companies for one client on the page (#770)
+- Your yes in Vikha to each change a client proposed (#487)
+- Tasks made and moved by an agent (#8), and taken from a queue (#278)
+- An agent of the company's own, on its key (#164), and a chat with it (#153)
+- Spending of agents (#293), and limits on it (#283)
+- Vikha in the lists of connectors and plugins of the clients (#513)

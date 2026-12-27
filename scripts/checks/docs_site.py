@@ -7,7 +7,8 @@ be a README, CONTRIBUTING, LICENSE or CHANGELOG file, which Mintlify never publi
 not publish either; an import of such a file renders empty. The site links to those files on GitHub instead (the
 home page's cards, docs.json's anchors). Neither the page nor a file it imports may hold an HTML comment, a syntax
 error in MDX (Mintlify's docs: comments), outside fenced code. A Markdown comment, `[//]: # 'text'`, reads on GitHub
-and in MDX alike. Run as the quality stage `docs-site`.
+and in MDX alike. Run as the quality stage `docs-site`, with what `product_pages.py` asks of the pages that say what
+Vikha does.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import re
 import sys
 from pathlib import Path
 
+import product_pages
 from parsing import Json, Unparsed, firsts, parse_json
 from repo import ROOT, report
 
@@ -23,7 +25,7 @@ CONFIG = "docs.json"
 SKIPPED = frozenset({"README.md", "CONTRIBUTING.md", "LICENSE.md", "CHANGELOG.md"})  # Mintlify's own ignore list
 SKIP = "is a file Mintlify never publishes (as a page, an import or a symlink): link to it on GitHub"
 IMPORT = re.compile(r"^import \w+ from ['\"]/([^'\"]+\.mdx?)['\"];?$", re.MULTILINE)
-NAVIGATION = frozenset({"navigation", "groups", "pages"})  # the keys that hold pages
+NAVIGATION = frozenset({"navigation", "groups", "pages", "root"})  # the keys that hold pages
 FENCE = re.compile(r"^\s*(```|~~~)")
 
 
@@ -35,6 +37,17 @@ def pages(node: Json) -> list[str]:
         return [page for item in node for page in pages(item)]
     if isinstance(node, dict):
         return [page for key, value in node.items() if key in NAVIGATION for page in pages(value)]
+    return []
+
+
+def roots(node: Json) -> list[str]:
+    """Every page a group of the navigation opens at."""
+    if isinstance(node, list):
+        return [root for item in node for root in roots(item)]
+    if isinstance(node, dict):
+        within = [root for value in node.values() for root in roots(value)]
+        own = node.get("root")
+        return [own, *within] if isinstance(own, str) else within
     return []
 
 
@@ -80,6 +93,7 @@ def main(root: Path = ROOT) -> int:
         found, count = page_problems(page, root)
         problems += found
         imports += count
+    problems += product_pages.problems(root, named, roots(config))
     return report(problems, f"{len(named)} pages and {imports} imported file{'s' * (imports != 1)} build as MDX")
 
 
