@@ -6,6 +6,7 @@
  */
 import type { ReadAgain } from './changes.ts';
 import { openedAgain, type Opened } from './loadPlan.ts';
+import type { OwnTasksKeeper } from './ownTasks.ts';
 import type { PlanSource, SharedSettings } from './ports.ts';
 import type { ProblemsKeeper } from './problems.ts';
 import type { SettingsKeeper } from './settings.ts';
@@ -18,6 +19,7 @@ export type PageState = readonly [opened: Opened, settings: Partial<SharedSettin
 /** The page's parts, each read again apart from being shown, and the draw that shows them. */
 interface PageParts {
   readonly plan: Pick<PlanSource, 'last'>;
+  readonly tasks: Pick<OwnTasksKeeper, 'settled'>;
   readonly settings: Pick<SettingsKeeper, 'again'>;
   readonly team: { again(): Promise<() => void> };
   readonly setup: Pick<WorkspaceSetupKeeper, 'again'>;
@@ -31,13 +33,14 @@ interface PageParts {
  * Reads the page's parts again, from the state it started in on.
  *
  * @remarks
- * The plan is the one last built: the tracker is never pulled. The workspaces are read last, so a workspace switched
- * in another tab during the reads is seen. The settings are handed to GanttApp as another object only when they
- * changed, as it takes each new one over its own.
+ * The plan is the one last built: the tracker is never pulled. What is read around a save of a task is not shown. The
+ * workspaces are read last, so a workspace switched in another tab during the reads is seen. The settings are handed to
+ * GanttApp as another object only when they changed, as it takes each new one over its own.
  */
 export function rereading(parts: PageParts, started: PageState): () => Promise<ReadAgain> {
   let [opened, settings] = started;
   return async () => {
+    const isOvertaken = await parts.tasks.settled();
     const [plan, takeSettings, takeTeam, takeSetup, takeSignIn, takeProblems] = await Promise.all([
       parts.plan.last(),
       parts.settings.again(),
@@ -48,6 +51,7 @@ export function rereading(parts: PageParts, started: PageState): () => Promise<R
     ]);
     const workspaces = await parts.workspaces.again();
     const take = (): boolean => {
+      if (isOvertaken()) return false;
       const taken = takeSettings();
       if (taken === 'overtaken') return false;
       if (taken !== 'unchanged') settings = taken;

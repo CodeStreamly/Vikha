@@ -31,7 +31,12 @@ export function makeOpened(): Extract<Opened, { readonly plan: PulledPlan }> {
 }
 
 /** An address bar at this hash; each event it is told is written to `told`, with where the bar stood then. */
-export function makeAddress(hash = ''): { readonly at: AddressBar; readonly told: string[] } {
+export function makeAddress(hash = ''): {
+  readonly at: AddressBar;
+  readonly told: string[];
+  /** Put another address into the bar, as a link pressed or pasted does. */
+  readonly go: (to: string) => void;
+} {
   const [location, told] = [{ hash }, new Array<string>()];
   const history = {
     replaceState: (_state: null, unused: string, url: string) => {
@@ -39,7 +44,13 @@ export function makeAddress(hash = ''): { readonly at: AddressBar; readonly told
     },
   };
   const dispatchEvent = ({ type }: Event): boolean => told.push(`${type} at ${location.hash}`) > 0;
-  return { at: { location, history, dispatchEvent }, told };
+  const listeners: (() => void)[] = [];
+  const addEventListener = (_type: 'hashchange', listener: () => void): void => void listeners.push(listener);
+  const go = (to: string): void => {
+    location.hash = to;
+    for (const listener of listeners) listener();
+  };
+  return { at: { location, history, dispatchEvent, addEventListener }, told, go };
 }
 
 /** A window for the page with the elements named in `ids`, what it draws written to `drawn`. */
@@ -74,6 +85,7 @@ export function makePropDeps(heard: unknown[] = []): PropDeps {
     clock: () => new Date('2026-12-03T18:00:00Z'),
     problems: () => ({ to: 'github' }),
     onRefresh: unused,
+    onItemSave: unused,
     onSettings: (s) => {
       heard.push(s);
       return Promise.resolve();
@@ -110,7 +122,7 @@ export function makePageDeps(window: Host, heard: unknown[] = []): Parameters<ty
     copySignIn: () => ({}),
     team: () => ({ members: null, onMemberSave: unused }),
     notes: () => ({}),
-    work: { show: () => undefined, refreshed: (pulling) => pulling },
+    hearing: [],
     signedIn: null,
   };
 }

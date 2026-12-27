@@ -6,10 +6,13 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { USUAL_WORK } from '@vikha/domain';
+import { OwnTasksKeeper } from '../../../src/application/ownTasks.ts';
 import { rereading, type PageState } from '../../../src/application/rereading.ts';
 import { SettingsKeeper } from '../../../src/application/settings.ts';
 import { EnteredWorkspaces } from '../../../src/application/enteredWorkspaces.ts';
 import { makeShared, plan, source } from '../../fixtures.ts';
+import { FakeOwnTasks, makeOpenedShop, makeOwnTask } from '../../ownTasks.ts';
 import { makeSettingsServer } from '../../settingsServer.ts';
 import { fakeWorkspaceSource, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';
 
@@ -29,8 +32,11 @@ async function makeOpenPage(rows = [makeWorkspaceRow({ name: 'Acme Studio' })]) 
     steps.push('draw');
     drawn.push(state);
   };
+  const tasks = new OwnTasksKeeper(new FakeOwnTasks([makeOwnTask()], USUAL_WORK));
+  tasks.show(makeOpenedShop([makeOwnTask()], USUAL_WORK));
   const parts = {
     plan: plans,
+    tasks,
     settings,
     team: part('team'),
     setup: part('setup'),
@@ -39,7 +45,7 @@ async function makeOpenPage(rows = [makeWorkspaceRow({ name: 'Acme Studio' })]) 
     workspaces,
     draw,
   };
-  return { server, settings, plans, started, steps, drawn, workspaces, read: rereading(parts, started) };
+  return { tasks, server, settings, plans, started, steps, drawn, workspaces, read: rereading(parts, started) };
 }
 
 void test('AC1: every part is shown in one draw, the last built plan asked for and the tracker never pulled', async () => {
@@ -76,6 +82,54 @@ void test('settings the person changed since the read leave everything read unsh
   await page.settings.keep(makeShared({ blockedLimit: 9 }));
   assert.deepEqual([again.take(), page.steps], [false, []]);
 });
+
+/** What GanttApp saves of «Checkout» when its name is changed. */
+const RENAMED = [
+  makeOwnTask({ title: 'Pay' }),
+  { action: 'item.edit', by: 'dev-1', comment: '', summary: 's' },
+] as const;
+
+/** When the plan is read around a save of a task, in the order things happen, and whether it is shown. */
+const ORDERS: readonly [string, (page: Awaited<ReturnType<typeof makeOpenPage>>) => Promise<boolean>, boolean][] = [
+  [
+    'read before the save and shown after it',
+    async ({ tasks, read }) => {
+      const again = await read();
+      await tasks.save(...RENAMED);
+      return again.take();
+    },
+    false,
+  ],
+  [
+    'read before the save and shown while it goes on',
+    async ({ tasks, read }) => {
+      const again = await read();
+      const saving = tasks.save(...RENAMED);
+      const isShown = again.take();
+      await saving;
+      return isShown;
+    },
+    false,
+  ],
+  [
+    'asked for while the save goes on',
+    async ({ tasks, read }) => {
+      const saving = tasks.save(...RENAMED);
+      const again = await read();
+      await saving;
+      return again.take();
+    },
+    true,
+  ],
+];
+
+for (const [when, act, isShown] of ORDERS) {
+  void test(`#28 AC2: a plan ${when} is ${isShown ? '' : 'not '}shown, so the saved task stays on the page`, async () => {
+    const page = await makeOpenPage();
+    assert.equal(await act(page), isShown);
+    assert.equal(page.drawn.length, isShown ? 1 : 0);
+  });
+}
 
 void test('another workspace open at the server is seen before anything is shown', async () => {
   const [acme, lumen] = makeTwoWorkspaceRows().map((row) => ({ ...row, current: !row.current }));

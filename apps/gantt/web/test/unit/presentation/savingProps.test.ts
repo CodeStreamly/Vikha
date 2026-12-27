@@ -14,6 +14,8 @@ import type { ProfileStore } from '../../../src/application/profile.ts';
 import type { SavedTimeOff } from '../../../src/application/timeOff.ts';
 import { savingProps, type SavingProps } from '../../../src/presentation/savingProps.ts';
 import { fee, makePayment, makePaymentLogEntry, reporter } from '../../fixtures.ts';
+import type { WindowTask } from '../../../src/application/ownTaskChange.ts';
+import { makeOwnTask } from '../../ownTasks.ts';
 
 /** Where GanttApp's callbacks keep what they are given. */
 type Stores = Parameters<typeof savingProps>[0];
@@ -35,7 +37,8 @@ function makeStores(over: Partial<Stores>): Stores {
     timeOff: { save: unused },
     cards: { save: unused },
     profile: { picture: unused, keep: unused },
-    work: { save: unused },
+    work: { save: unused, idsKept: (task) => task },
+    tasks: { save: unused },
     reporter: reporter(),
     ...over,
   };
@@ -129,6 +132,22 @@ void test('a change of the statuses and types reaches their keeper with the list
   const lists = { statuses: [], types: [] };
   const { handed, save } = fakeSave(undefined);
   const change = { action: 'work.remove', list: 'statuses', id: 'hold', to: null, ...SAID } as const;
-  await saving({ work: { save } }).onWorkSave(lists, change);
+  await saving({ work: { save, idsKept: (task) => task } }).onWorkSave(lists, change);
   assert.deepEqual(handed, [[lists, change]]);
+});
+
+void test('a task kept in Vikha GanttApp saves reaches its keeper with its change, and comes back as kept', async () => {
+  const [next, kept] = [makeOwnTask(), makeOwnTask({ title: 'Checkout by card' })];
+  const { handed, save } = fakeSave(kept);
+  const change = { action: 'item.edit', ...SAID } as const;
+  assert.equal(await saving({ tasks: { save } }).onItemSave(next, change), kept);
+  assert.deepEqual(handed, [[next, change]]);
+});
+
+void test('a task is saved by the ids the keeper of the lists gives its status and its type', async () => {
+  const { handed, save } = fakeSave(makeOwnTask());
+  const work = { save: unused, idsKept: (task: WindowTask) => ({ ...task, state: `server-${task.state ?? ''}` }) };
+  const change = { action: 'item.edit', ...SAID } as const;
+  await saving({ tasks: { save }, work }).onItemSave(makeOwnTask({ state: 'made' }), change);
+  assert.deepEqual(handed, [[makeOwnTask({ state: 'server-made' }), change]]);
 });

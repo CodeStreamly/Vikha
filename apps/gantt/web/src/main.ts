@@ -20,6 +20,7 @@ import { ownedWorkspace } from './application/agentKey.ts';
 import { httpAgentKey } from './infrastructure/httpAgentKey.ts';
 import { open, refresh } from './application/loadPlan.ts';
 import { savingProps } from './presentation/savingProps.ts';
+import { OwnTasksKeeper } from './application/ownTasks.ts';
 import { WorkKeeper } from './application/work.ts';
 import { keepSettings, SettingsKeeper, startPage } from './application/settings.ts';
 import { VersionWatch } from './application/versionWatch.ts';
@@ -79,7 +80,7 @@ const [source, keeper] = [httpPlanSource(fetchHere), new SettingsKeeper(httpSett
 const setups = new WorkspaceSetupKeeper(httpWorkspaceView(fetchHere), { settings: keeper, reporter });
 const [letIn, kept] = [lettingIn(window, httpTeamCalendar(fetchHere)), httpKept(fetchHere)];
 const problems = new ProblemsKeeper(httpProblems(fetchHere));
-const [notes, members] = [new OwnNotes(kept.notes), httpMembers(fetchHere)];
+const [notes, members, tasks] = [new OwnNotes(kept.notes), httpMembers(fetchHere), new OwnTasksKeeper(kept.tasks)];
 const connections = new ConnectionsKeeper(httpConnections(fetchHere), window.location.origin);
 /** The page as last drawn, so a new answer about versions draws it again. */
 let last: Parameters<ReturnType<typeof mountPage>> = ['loading', null];
@@ -161,7 +162,7 @@ function follow({ readOver, ...opened }: OpenedParts, started: PageState): void 
   new ChangesFollower({
     stream: httpChanges(window.EventSource),
     ...watchedIn(window),
-    read: rereading({ plan: source, settings: keeper, setup: setups, problems, ...opened }, started),
+    read: rereading({ plan: source, settings: keeper, setup: setups, problems, tasks, ...opened }, started),
     readOver,
     reload: reloadHere,
     reporter,
@@ -193,8 +194,8 @@ function openPlan(session: PageSession, entered: Entered): void {
     onRefresh: () => refresh(source),
     /** GanttApp says a refused change itself; any failure but a stale save also goes to the reporter. */
     onSettings: (reported) => versions.night.keep(reported, (shared) => keepSettings({ keeper, reporter }, shared)),
-    ...savingProps({ ...kept, work, reporter }),
-    work,
+    ...savingProps({ ...kept, work, tasks, reporter }),
+    hearing: [work, tasks],
   });
   const [draw, parts] = [atItsAddress(window, page), [people, setup, copySignIn].map(({ opened }) => opened)];
   const ready = Promise.all([...parts, problems.open(reporter), notes.open(reporter)]);

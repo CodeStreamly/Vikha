@@ -9,6 +9,7 @@ import type { WorkspaceProblems } from '@vikha/domain';
 import type { GanttSettingsShape } from '../../../../design-system/index.d.ts';
 import { FEEDBACK } from '../../../src/domain/feedback.ts';
 import { appProps, mountPage } from '../../../src/presentation/ganttPage.ts';
+import type { PlanHearer } from '../../../src/presentation/keptPlan.ts';
 import { makeDrawn, makeHost, makePageDeps, makePropDeps, PAGE_VERSION } from '../../drawing.ts';
 import { plan, makeShared } from '../../fixtures.ts';
 import { makeWorkspaceView } from '../../settingUp.ts';
@@ -265,19 +266,20 @@ void test('GanttApp is mounted once into #root and drawn again with each state, 
   assert.deepEqual(heard, [makeShared({ hiddenPeople: ['bot'] })]);
 });
 
-void test('what keeps the statuses and types hears of the plan drawn and of the one refreshed to', async () => {
+void test('each that hears of plans hears of the plan drawn and of the one refreshed to', async () => {
   const [drawn, heard]: [ReturnType<typeof makeDrawn>, unknown[]] = [makeDrawn(), []];
   const refreshed = { data: prepare(plan()) };
-  const work: Parameters<typeof mountPage>[0]['work'] = {
+  const hearer: PlanHearer = {
     show: (opened) => heard.push(opened),
     refreshed: async (pulling) => {
       heard.push(await pulling);
       return pulling;
     },
   };
-  const page = { ...makePageDeps(makeHost(['root'], drawn)), work, onRefresh: () => Promise.resolve(refreshed) };
+  const page = { ...makePageDeps(makeHost(['root'], drawn)), onRefresh: () => Promise.resolve(refreshed) };
   const opened = { plan: plan(), strip: '', state: 'ready' } as const;
-  mountPage(page)(opened, null);
+  mountPage({ ...page, hearing: [hearer, hearer] })(opened, null);
   await drawn.props[0]?.onRefresh?.();
-  assert.deepEqual([heard.length, heard[0] === opened, heard[1] === refreshed], [2, true, true]);
+  assert.deepEqual([heard[0] === opened, heard[2] === refreshed], [true, true]);
+  assert.deepEqual(heard, [opened, opened, refreshed, refreshed]);
 });

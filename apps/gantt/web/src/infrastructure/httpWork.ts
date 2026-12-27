@@ -46,11 +46,25 @@ function listsIn(body: unknown): WorkLists | null {
   return statuses && types && { statuses, types };
 }
 
+/**
+ * What a removal that leaves tasks without a status or a type is refused with; null for any other refusal.
+ *
+ * @remarks
+ * The settings ask where the tasks go only when the plan on the page has some, so this comes when the tasks are newer.
+ */
+function tasksLeft(body: unknown): string | null {
+  const tasks = fieldOf(body, 'tasks');
+  if (textOf(body, 'kind') !== 'tasks' || typeof tasks !== 'number') return null;
+  return tasks === 1
+    ? '1 task has it now, choose where it goes'
+    : `${String(tasks)} tasks have it now, choose where they go`;
+}
+
 /** Why the change was not made: refused at a field when the body names one, else as every other answer says it. */
 function refusalOf(status: number, body: unknown): Error {
   const field = textOf(body, 'field');
   const failure = failureOf(status, body);
-  return field === null ? failure : new WorkRefusedError(field, failure.message);
+  return field === null ? failure : new WorkRefusedError(field, tasksLeft(body) ?? failure.message);
 }
 
 /** The statuses and types over HTTP: each change posted with why, the lists after it answered. */

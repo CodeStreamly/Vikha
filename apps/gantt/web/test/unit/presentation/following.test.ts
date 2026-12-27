@@ -52,7 +52,8 @@ async function makeFollowing() {
   draw(...started);
   const paid = { ...plan(), payments: [makePayment()] };
   const workspaces = new EnteredWorkspaces(fakeWorkspaceSource().source, null);
-  const shown = { settings, team, setup, copySignIn, problems, workspaces };
+  const tasks = { settled: () => Promise.resolve(() => false) };
+  const shown = { tasks, settings, team, setup, copySignIn, problems, workspaces };
   const parts = { plan: source(new Error('unused'), paid), ...shown, draw };
   return { drawn, draw, started, server, signIns, read: rereading(parts, started) };
 }

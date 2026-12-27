@@ -1,24 +1,29 @@
 ---
 title: 'Tasks and the tracker'
-description: 'Where the tasks in Vikha come from, how often they are read again, and what can and cannot be done with them here.'
+description: 'Where the tasks come from: kept in Vikha itself, or read from Jira, how often, and what can be done with them here.'
 ---
 
-Today the tasks come from Jira. Vikha reads them and changes nothing there.
+A project made in Vikha keeps its tasks here. The tasks of a project in Jira are read from there, and Vikha changes
+nothing in Jira.
 
+- **Tasks in Vikha.** They are made, changed, discussed and cancelled on the page, each change with its history.
 - **Connecting Jira.** The workspace's settings ask for the site, the account and its token, test them, and let you
   choose the projects.
 - **Reading again.** Vikha reads the tasks every fifteen minutes, and at once when you press «Refresh». When that fails,
   the last plan stays on the page with a notice.
-- **The board.** «Project tasks» shows the team's tasks by status, in lanes by project. It is there to read.
+- **The board.** «Project tasks» shows the team's tasks by status, in lanes by project. Those kept in Vikha
+  are moved there; Jira's are there to read.
 - **My tasks.** What is assigned to you, by its day.
 - **A task.** Its project, milestone, owner and days, its hours against the estimate, and the history of its dates.
 - **Statuses and types of your own.** The company names the steps of its work and the kinds of tasks, and says what each
   step means. One that has tasks is removed only after you say where they go. An agent can do the same.
 - **Time.** Hours written in Jira count in the plan and in each person's load.
 
+More: [How do I make and change a task in Vikha?](tasks/in-vikha.md)
+
 ## Not built yet
 
-- Making, changing and discussing tasks in Vikha (#28), and tasks of your own (#6)
+- Tasks of your own (#6)
 - Moving a Jira task on the board (#14)
 - Writing time in Vikha (#29)
 - Jira's own statuses and types matched to the company's (#241)

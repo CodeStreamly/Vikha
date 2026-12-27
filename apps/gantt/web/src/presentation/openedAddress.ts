@@ -5,7 +5,8 @@
  *
  * @remarks
  * GanttApp takes out of the address a record its plan does not have, and the plan it waits with has none: a link to a
- * record would lead nowhere whenever the plan answers after the settings.
+ * record would lead nowhere whenever the plan answers after the settings. A task named by a key it had before is named
+ * by its key of today before GanttApp reads the address.
  */
 import type { Opened } from '../application/loadPlan.ts';
 
@@ -14,6 +15,7 @@ export interface AddressBar {
   readonly location: { readonly hash: string };
   readonly history: { replaceState(state: null, unused: string, url: string): void };
   dispatchEvent(event: Event): boolean;
+  addEventListener(type: 'hashchange', listener: () => void): void;
 }
 
 /** The address asked for, and the one the page waits at. */
@@ -38,9 +40,29 @@ function setAside({ location, history }: AddressBar): Waiting | null {
   return { asked, at };
 }
 
+/** A task as an address may name it. */
+interface NamedTask {
+  readonly key: string;
+  /** Every key it had before; absent when it had none. */
+  readonly formerKeys?: readonly string[];
+}
+
+/** The address with a task's key of today in place of one it had before; null when it names none so. */
+function renamed(hash: string, tasks: readonly NamedTask[]): string | null {
+  const start = hash.indexOf('?');
+  const query = new URLSearchParams(hash.slice(start));
+  const named = query.get('item') ?? '';
+  if (tasks.some(({ key }) => key === named)) return null;
+  const task = tasks.find(({ formerKeys }) => formerKeys?.includes(named) === true);
+  if (task === undefined) return null;
+  query.set('item', task.key);
+  return `${hash.slice(0, start)}?${query.toString()}`;
+}
+
 /** The address asked for is back, and GanttApp is told of it as of the browser's «Back». */
-function giveBack(bar: AddressBar, { asked }: Waiting): void {
+function giveBack(bar: AddressBar, { asked }: Waiting, toToday: () => void): void {
   bar.history.replaceState(null, '', asked);
+  toToday();
   bar.dispatchEvent(new Event('popstate'));
 }
 
@@ -50,11 +72,18 @@ export function atItsAddress<S>(
   draw: (opened: Opened | 'loading', settings: S) => void,
 ): (opened: Opened | 'loading', settings: S) => void {
   let waiting: Waiting | null | undefined;
+  let tasks: readonly NamedTask[] = [];
+  const toToday = (): void => {
+    const today = renamed(bar.location.hash, tasks);
+    if (today !== null) bar.history.replaceState(null, '', today);
+  };
+  bar.addEventListener('hashchange', toToday);
   return (opened, settings) => {
     if (opened === 'loading') {
       if (waiting === undefined) waiting = setAside(bar);
     } else {
-      if (waiting?.at === bar.location.hash) giveBack(bar, waiting);
+      tasks = opened.plan?.items ?? [];
+      if (waiting?.at === bar.location.hash) giveBack(bar, waiting, toToday);
       waiting = null;
     }
     draw(opened, settings);

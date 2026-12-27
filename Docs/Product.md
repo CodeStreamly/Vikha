@@ -9,7 +9,7 @@ the problems and the money, on one timeline. Open the area your question belongs
 - [Getting started](Product/getting-started.md): from nothing to a company of your own, empty or with an example in it.
 - [Workspaces and access](Product/workspaces-and-access.md): a company in Vikha, who is in it and what each may see.
 - [Projects and the chart](Product/projects.md): the portfolio on a timeline, and how each project stands.
-- [Tasks and the tracker](Product/tasks.md): where the tasks come from and how they are read again.
+- [Tasks and the tracker](Product/tasks.md): tasks made in Vikha, and those read from Jira.
 - [People, load and time off](Product/people.md): how full each week is, and who is away.
 - [Problems](Product/problems.md): what is wrong in the plan and the money, and what you decide about it.
 - [Money](Product/money.md): what clients pay and when it is expected, and what is bought.
@@ -20,7 +20,7 @@ the problems and the money, on one timeline. Open the area your question belongs
 
 The menu already shows screens for most of these. They open, and nothing can be kept in them yet.
 
-- Tasks made, changed and discussed in Vikha itself (#28)
+- A person's own list of what to do and whom to ask (#6)
 - Meetings whose transcript becomes tasks (#10)
 - Change requests agreed with the client (#100)
 - Project charters (#31), requirements (#32), and risks with what becomes of them (#33)

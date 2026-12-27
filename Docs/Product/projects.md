@@ -13,7 +13,7 @@ the work under them.
 - **What moved.** «Compare» sets the chart against an earlier day. The change log lists the date changes since that day.
 - **The figures as charts.** Under «Status reports»: earned value, money by month, margin and load.
 - **A project of your own.** The owner's «New project» makes one kept in Vikha alone, with its name, code, start and
-  deadline. It takes purchases and payments already in Vikha, and has no tasks yet.
+  deadline. Its milestones and tasks are made here, and it takes purchases and payments already in Vikha.
 - **Names.** A project can be renamed and keeps the names it had, so its payments stay with it.
 
 More: [How do I read the chart?](projects/chart.md) and
@@ -21,7 +21,6 @@ More: [How do I read the chart?](projects/chart.md) and
 
 ## Not built yet
 
-- Tasks and milestones in a project made in Vikha (#28)
 - «New project» in a portfolio that has projects already: a page offers it only while it is empty (#136)
 - Charts with every figure they need: the margin leaves out what people are paid (#98)
 - Dates approved at the start, so that a moved date does not hide a delay (#479)

@@ -12,6 +12,7 @@
 import type { WorkAsked, WorkLists } from '@vikha/domain';
 import { workAsked, workKept, workShown, workUnder, type WindowWork, type WindowWorkChange } from './workChange.ts';
 import { orReported } from './fallback.ts';
+import type { WindowTask } from './ownTaskChange.ts';
 import { openedAgain, type Opened, type Refreshed } from './loadPlan.ts';
 import { ConflictError, RequestRefusedError, type ErrorReporter, type PlanSource } from './ports.ts';
 
@@ -29,7 +30,7 @@ export interface WorkStore {
 
 /** A change the statuses and types could not be worked by after, with the field it was refused at. */
 export class WorkRefusedError extends RequestRefusedError {
-  /** The field: `name`, `means`, `statuses`, or `id` for a removal. */
+  /** The field: `name`, `means`, `statuses`; for a removal `id`, or `to` when tasks need another entry. */
   readonly field: string;
   override readonly name = 'WorkRefusedError';
 
@@ -59,6 +60,18 @@ const GONE = 'The statuses and types changed since this page read them';
  */
 function isOvertaken(error: unknown): error is Error {
   return error instanceof ConflictError || (error instanceof WorkRefusedError && error.field !== 'means');
+}
+
+/**
+ * What the person is told once the page shows the lists as they are.
+ *
+ * @remarks
+ * A removal refused for the tasks that got the entry meanwhile keeps its own words: with the plan read again the form
+ * asks where they go.
+ */
+function toldOf(error: Error): Error {
+  const isTold = error instanceof ConflictError || (error instanceof WorkRefusedError && error.field === 'to');
+  return isTold ? error : new ConflictError(error.message, { cause: error });
 }
 
 /**
@@ -92,6 +105,16 @@ export class WorkKeeper {
     this.#ports = ports;
   }
 
+  /** A task by the server's ids of its status and its type, which may go by those the page made up. */
+  idsKept(task: WindowTask): WindowTask {
+    const { kind, state } = task;
+    return {
+      ...task,
+      ...(typeof kind === 'string' ? { kind: this.#idOf(kind) } : {}),
+      ...(typeof state === 'string' ? { state: this.#idOf(state) } : {}),
+    };
+  }
+
   /** Hear what plan is drawn anew: its lists are what the next change is made over. */
   show(opened: Opened | 'loading'): void {
     if (opened === 'loading') return;
@@ -120,7 +143,7 @@ export class WorkKeeper {
     } catch (error: unknown) {
       if (!isOvertaken(error)) throw error;
       await orReported(() => this.#again(), this.#ports.reporter, { action: 'read the statuses and types again' });
-      throw error instanceof ConflictError ? error : new ConflictError(error.message, { cause: error });
+      throw toldOf(error);
     }
   }
 

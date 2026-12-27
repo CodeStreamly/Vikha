@@ -16,7 +16,7 @@ import { SUPPORT } from '../domain/support.ts';
 import type { GanttAppProps, GanttSettingsShape } from '../../../design-system/index.d.ts';
 import { refreshing, withMembers, type TeamState } from './members.ts';
 import { watchingEntering } from './entering.ts';
-import { keepingPlan, type HearingPlans } from './keptPlan.ts';
+import { heardBy, keepingPlan, type HearingPlans } from './keptPlan.ts';
 import { whoProps, type SignedInHere } from './signedIn.ts';
 import type { OwnNotes } from '../application/notes.ts';
 import type { SharedSettings } from '../application/ports.ts';
@@ -65,7 +65,7 @@ interface PageDeps extends HelpDeps, SavingProps, HearingPlans {
 /** What GanttApp's props are made from: the page's needs without the window, and the design system's share. */
 export type PropDeps = Omit<
   PageDeps,
-  'window' | 'versionProps' | 'connections' | 'workspace' | 'copySignIn' | 'team' | 'notes' | 'signedIn' | 'work'
+  'window' | 'versionProps' | 'connections' | 'workspace' | 'copySignIn' | 'team' | 'notes' | 'signedIn' | 'hearing'
 > & {
   /** The design system's GanttSettings.shared. */
   readonly share: (settings: GanttSettingsShape) => SharedSettings;
@@ -116,14 +116,14 @@ export function mountPage(
   const host = document.getElementById('root');
   if (host === null) throw new Error('The page has no #root');
   const root = ReactDOM.createRoot(host);
-  const kept = keepingPlan(deps.work);
+  const kept = keepingPlan(deps.hearing);
   const tracker = watchingTracker();
   const freshness = watchingFreshness(deps.clock);
   const entering = watchingEntering();
   const onRefresh = tracker.refreshing(
     refreshing({
       ...deps,
-      onRefresh: entering.refreshing(freshness.refreshing(() => deps.work.refreshed(deps.onRefresh()))),
+      onRefresh: entering.refreshing(freshness.refreshing(heardBy(deps.hearing, deps.onRefresh))),
     }),
   );
   const wired: PropDeps = { ...deps, onRefresh, share: (s) => Vikha.GanttSettings.shared(s) };

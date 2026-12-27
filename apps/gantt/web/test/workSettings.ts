@@ -108,7 +108,7 @@ function mountOver(store: FakeWorkStore, canEdit: boolean, render: (node: React.
   const draw = mountPage({
     ...makePageDeps({ ...host, ReactDOM: { createRoot: () => ({ render }) } }),
     onWorkSave: (lists, change) => work.save(lists, change),
-    work,
+    hearing: [work],
     workspace: () => setup,
     signedIn: makeSignedInHere({ role: canEdit ? 'owner' : 'member', rights }),
   });

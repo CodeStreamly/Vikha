@@ -1,0 +1,29 @@
+---
+title: 'How do I make and change a task in Vikha?'
+description: 'Tasks of a project kept in Vikha: making one, changing it, talking about it, cancelling it, and who may.'
+---
+
+A project made in Vikha keeps its tasks here, on three levels: a milestone, the tasks under it, and their sub-tasks. A
+task may also stand under no milestone.
+
+- **Making one.** «New task» on the chart, or «Add a milestone or a task» in the project's window. Only its title
+  is required; everything else can be said later.
+- **Changing it.** Its person, days, estimate, status, milestone and words. Each change stays in the task's history:
+  what it was, what it is, who changed it, when and why.
+- **Two people at once.** If a colleague changed the same field first, Vikha says so and leaves what you entered in the
+  form; close it to see the task as it is now. Changes of two different fields are both kept.
+- **On the board.** A card is carried to any column its type goes through.
+- **The estimate.** Once the work starts, the estimate stays as it was, and you change only what is left.
+- **Talking about it.** Comments and answers to them. Nobody changes them later.
+- **Cancelling it.** A cancelled task stays with its history and can be opened again. Nothing is deleted.
+- **Its key.** The company's own letters and a number, never given twice. A task that gets another key still opens by the
+  one it had.
+
+A milestone is made and changed by whoever may change the plan; any other task by whoever may change tasks.
+
+## Not yet
+
+- Tasks of your own that belong to no project (#6)
+- Fields of the company's own (#503)
+- Which status may follow which: today any may follow any (#774)
+- Moving a project from Jira into Vikha with its history (#30)

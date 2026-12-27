@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import type { SavingStores } from '../../src/application/savingStores.ts';
 import { httpKept } from '../../src/infrastructure/httpKept.ts';
 import { fakeServer } from '../fixtures.ts';
+import { makeOwnTask } from '../ownTasks.ts';
 
 /** Who changes what is kept, and in words what. */
 const SAID = { by: 'dev-1', comment: '', summary: 's' };
@@ -23,6 +24,7 @@ function fakeKept(): { readonly calls: readonly string[]; readonly stores: Savin
     person: {},
     notes: {},
     work: { statuses: [], types: [] },
+    task: makeOwnTask(),
   };
   const { calls, fetchFn } = fakeServer(200, kept);
   const photo = { headers: new Headers(), arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) };
@@ -60,6 +62,7 @@ const ASKED: readonly [keyof SavingStores, (stores: SavingStores) => Promise<unk
       work.change({ action: 'work.add', list: 'statuses', entry: { name: 'On hold', means: 'waiting' } }, ''),
     'POST /api/workspace/work',
   ],
+  ['tasks', ({ tasks }) => tasks.comment('AC-1', { text: 'Agreed' }), 'POST /api/tasks/AC-1/comments'],
   ['notes', ({ notes }) => notes.read(), 'GET /api/notes'],
   ['profile', ({ profile }) => profile.picture('dev-1'), 'GET /api/people/dev-1/picture'],
 ];
@@ -74,3 +77,13 @@ for (const [store, ask, request] of ASKED) {
     );
   });
 }
+
+void test('each new task is made under an id of its own', () => {
+  const { tasks } = fakeKept().stores;
+  const ids = [tasks.newId(), tasks.newId()];
+  assert.deepEqual(
+    ids.map((id) => id.length),
+    [36, 36],
+  );
+  assert.notEqual(ids[0], ids[1]);
+});

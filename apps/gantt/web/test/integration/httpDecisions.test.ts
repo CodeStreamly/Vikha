@@ -7,8 +7,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CheckRecord, DismissRecord } from '../../../design-system/index.d.ts';
+import { OwnTasksKeeper } from '../../src/application/ownTasks.ts';
 import { ConflictError } from '../../src/application/ports.ts';
+import { httpOwnTasks } from '../../src/infrastructure/httpOwnTasks.ts';
 import { httpDecisions } from '../../src/infrastructure/httpDecisions.ts';
+import { randomId } from '../../src/infrastructure/randomId.ts';
 import { httpPayments } from '../../src/infrastructure/httpPayments.ts';
 import { httpProjects } from '../../src/infrastructure/httpProjects.ts';
 import { httpPersonCards } from '../../src/infrastructure/httpPersonCards.ts';
@@ -27,8 +30,9 @@ function saving(server: ReturnType<typeof fakeServer>): SavingProps {
   const people = { timeOff: httpTimeOff(server.fetchFn), cards: httpPersonCards(server.fetchFn) };
   const projects = httpProjects(server.fetchFn);
   const profile = { picture: () => Promise.resolve(null), keep: () => Promise.resolve() };
-  const work = { save: () => Promise.resolve() };
-  return savingProps({ ...over, ...people, projects, profile, work, reporter: { report: () => undefined } });
+  const work = { save: () => Promise.resolve(), idsKept: <Task>(task: Task): Task => task };
+  const kept = { projects, work, tasks: new OwnTasksKeeper(httpOwnTasks(server.fetchFn, randomId)) };
+  return savingProps({ ...over, ...people, ...kept, profile, reporter: { report: () => undefined } });
 }
 
 /** The site's check for late work, as GanttApp hands it over to be switched off. */

@@ -16,6 +16,7 @@ import { ConflictError } from '../../../src/application/ports.ts';
 import { WorkKeeper, WorkRefusedError, type WorkStore } from '../../../src/application/work.ts';
 import type { WindowWorkChange } from '../../../src/application/workChange.ts';
 import { plan, reporter } from '../../fixtures.ts';
+import { makeOwnTask } from '../../ownTasks.ts';
 import { FakeWorkStore, makeOpenedWork } from '../../workLists.ts';
 
 /** GanttApp's change of an entry of this id. */
@@ -150,6 +151,28 @@ void test('AC5: a refusal of the name, the statuses or a removal is said as a ch
   });
   const told = ['It cannot be kept', true, 1];
   assert.deepEqual(await Promise.all(refused), [told, told, told]);
+});
+
+void test('AC5: a removal refused for tasks that got the entry meanwhile is said in its own words, the plan read again', async () => {
+  const refusal = new WorkRefusedError('to', '3 tasks have it now, choose where they go');
+  const page = makeOpenPage(makeRefusing(refusal));
+  assert.deepEqual([(await refusedRename(page)) === refusal, page.drawn.length], [true, 1]);
+});
+
+void test('a task goes by the server’s ids of a status and a type added on the page, any other task as it is', async () => {
+  const page = makeOpenPage(new FakeWorkStore(makeLumenWork()));
+  const [status, type] = [makeWorkStatus({ id: 'made-1' }), makeWorkType({ id: 'made-2' })];
+  const lumen = makeLumenWork();
+  const [one, two] = [
+    { ...lumen, statuses: [...lumen.statuses, status] },
+    { ...lumen, statuses: [...lumen.statuses, status], types: [...lumen.types, type] },
+  ];
+  await page.keeper.save(one, makeChange({ action: 'work.add', id: 'made-1' }));
+  await page.keeper.save(two, makeChange({ action: 'work.add', list: 'types', id: 'made-2' }));
+  const made = page.keeper.idsKept(makeOwnTask({ state: 'made-1', kind: 'made-2' }));
+  assert.deepEqual(made, makeOwnTask({ state: 'server-1', kind: 'server-2' }));
+  const { kind: _kind, state: _state, ...bare } = makeOwnTask();
+  assert.deepEqual([page.keeper.idsKept(makeOwnTask()), page.keeper.idsKept(bare)], [makeOwnTask(), bare]);
 });
 
 void test('AC5: a refused meaning and any other failure are said with the server’s reason, and nothing is read again', async () => {

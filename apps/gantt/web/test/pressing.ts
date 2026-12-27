@@ -32,7 +32,7 @@ class Piece {
   readonly nodeType: number;
   readonly ownerDocument = page;
   readonly namespaceURI = 'http://www.w3.org/1999/xhtml';
-  readonly style = { setProperty: () => undefined };
+  readonly style = { setProperty: () => undefined, removeProperty: () => undefined };
   readonly listeners: Listener[] = [];
   nodeValue: string;
   parentNode: Piece | null = null;
@@ -117,6 +117,11 @@ class Piece {
   /** No mark or attribute is on it to be found by. */
   matches(): boolean {
     return false;
+  }
+
+  /** With no layout it takes no room. */
+  getBoundingClientRect(): { readonly height: number; readonly top: number } {
+    return { height: 0, top: 0 };
   }
 
   /** The page keeps no focus. */

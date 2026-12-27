@@ -17,7 +17,7 @@ function makeHearing(): { readonly heard: string[]; readonly show: (opened: Open
 }
 
 void test('the rest of the props is of each draw, the plan of the first one', () => {
-  const kept = keepingPlan(makeHearing());
+  const kept = keepingPlan([makeHearing()]);
   const first = kept('loading', { data: emptyPlan('2026-12-03'), strip: 'offline', onRefresh });
   const second = kept('loading', { data: emptyPlan('2026-12-04'), strip: 'refreshFailed', onRefresh });
   assert.deepEqual([first.strip, second.strip, second.data === first.data], ['offline', 'refreshFailed', true]);
@@ -25,12 +25,12 @@ void test('the rest of the props is of each draw, the plan of the first one', ()
 
 void test('props with no plan are handed on as they are', () => {
   const props = { onRefresh };
-  assert.equal(keepingPlan(makeHearing())('loading', props), props);
+  assert.equal(keepingPlan([makeHearing()])('loading', props), props);
 });
 
 void test('a plan is heard of once however many times it is drawn, and each plan opened after it', () => {
   const hearing = makeHearing();
-  const kept = keepingPlan(hearing);
+  const kept = keepingPlan([hearing]);
   const [first, second] = ['2026-12-03', '2026-12-04'].map((today): Opened => ({
     plan: { ...plan([]), today },
     strip: '',

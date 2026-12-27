@@ -44,6 +44,20 @@ void test('AC5: a refusal at a field carries the field and the server’s reason
   assert.deepEqual([why.field, why.message], ['means', 'It is the last one']);
 });
 
+void test('AC5: a removal that would leave tasks without an entry says how many have it and what to do', async () => {
+  const told = [1, 3, null].map(async (tasks) => {
+    const why = await answerTo(422, { error: 'Tasks have it', field: 'to', kind: 'tasks', tasks });
+    return why instanceof WorkRefusedError ? [why.field, why.message] : why;
+  });
+  assert.deepEqual(await Promise.all(told), [
+    ['to', '1 task has it now, choose where it goes'],
+    ['to', '3 tasks have it now, choose where they go'],
+    ['to', 'Tasks have it'],
+  ]);
+  const last = await answerTo(422, { error: 'It is the last one', field: 'means', kind: 'last', tasks: 3 });
+  assert.equal(String(last), 'WorkRefusedError: It is the last one');
+});
+
 void test('a change made over another’s is a conflict, one not allowed says so, any other failure its reason', async () => {
   const [stale, shut] = [await answerTo(409, { error: 'changed' }), await answerTo(403, { error: 'not yours' })];
   assert.deepEqual([stale, shut], [new ConflictError('changed'), new NoAccessError('not yours')]);
