@@ -12,7 +12,7 @@ import { fakeNamedCall } from './calls.ts';
 import { makeEmail } from './fixtures.ts';
 
 /** A member as they are told, for a test whose changes say no roles. */
-export const asTold: RolesReading = { kept: (member) => member };
+export const asTold: RolesReading = { kept: (member) => member, KINDS: [] };
 
 /** Omar's invitation to Acme as a member, sent by Dana; `over` changes some of it. */
 export function makeOpenInvitation(over: Partial<OpenInvitation> = {}): OpenInvitation {

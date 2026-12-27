@@ -40,12 +40,30 @@ void test('a person of every project narrowed to one sees that one', () => {
   assert.deepEqual(kept, { role: 'member', access: { projects: ['pier'] } });
 });
 
-void test('the role chosen is the role kept', () => {
+void test('a member made a manager or finance goes no further where their exceptions stay than those say', () => {
   const kept = ['manager', 'finance'].map((role) => keptWith(makeDana(), [{ role, projects: 'all' }]));
   assert.deepEqual(kept, [
-    { role: 'manager', access: { projects: 'all' } },
-    { role: 'finance', access: { projects: 'all' } },
+    { role: 'manager', access: { areas: { load: 'view', timeOff: 'view', people: 'view' }, projects: 'all' } },
+    { role: 'finance', access: { areas: {}, projects: 'all' } },
   ]);
+});
+
+void test('a manager made a member keeps the areas set by hand that the form still shows, and no right of a manager', () => {
+  const before = makeDana({ role: 'manager', access: { areas: { money: 'none', settings: 'edit', log: 'view' } } });
+  const kept = keptWith(before, [{ role: 'member', projects: ['pier'] }]);
+  assert.deepEqual(kept, {
+    role: 'member',
+    access: { areas: { money: 'none', settings: 'edit' }, projects: ['pier'] },
+  });
+});
+
+void test('a role chosen with its exceptions taken away is that role whole', () => {
+  const kept = accessKept(
+    GanttRoles.edit.give(makeDana(), [{ role: 'manager', projects: 'all' }], []),
+    makeDana(),
+    GanttRoles,
+  );
+  assert.deepEqual(kept, { role: 'manager', access: { projects: 'all' } });
 });
 
 void test('an area closed by hand stays closed when the projects change, and opens when its exception is taken away', () => {
@@ -100,9 +118,9 @@ void test('an exception added is refused, for a person kept and for one not ther
   };
   assert.throws(() => accessKept(given, makeDana(), GanttRoles), refused);
   assert.throws(() => accessKept(given, makeDana(), asTold), refused);
-  assert.throws(() => accessKept(given, makeDana(), { kept: () => null }), refused);
+  assert.throws(() => accessKept(given, makeDana(), { ...asTold, kept: () => null }), refused);
   assert.throws(() => accessKept(given, null, GanttRoles), refused);
-  assert.throws(() => accessKept(given, null, { kept: () => ({ ...makeDana(), except }) }), refused);
+  assert.throws(() => accessKept(given, null, { ...asTold, kept: () => ({ ...makeDana(), except }) }), refused);
 });
 
 void test('a role told with no exceptions is kept with its projects alone', () => {
