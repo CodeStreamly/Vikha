@@ -97,7 +97,8 @@ interface LanguageChoice {
  * Render the page into `root` in the viewer's look, with a language switch that keeps the choice in this browser.
  *
  * @remarks
- * A language chosen is saved with the viewer's settings, and the page is drawn again in it at once.
+ * A language chosen is saved over the rest of the viewer's settings, which a save replaces whole, and the page is
+ * drawn again in it at once.
  */
 export function renderWithLanguage(
   window: LookHost,
@@ -105,7 +106,8 @@ export function renderWithLanguage(
   draw: (choice: LanguageChoice) => ReactElement,
 ): void {
   const onLang = (lang: Lang): void => {
-    window.Vikha.GanttSettings.save({ lang });
+    const { GanttSettings } = window.Vikha;
+    GanttSettings.save({ ...GanttSettings.load(), lang });
     renderWithLanguage(window, root, draw);
   };
   root.render(inViewersLook(window, (lang) => draw({ lang, onLang })));
