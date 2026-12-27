@@ -4,7 +4,8 @@
  * The team as a person may see it: who is on the plan, by the ids money is recorded under.
  *
  * @remarks
- * The names and the weekly hours go to anyone who sees the plan, which carries them; the work email only with the
+ * The names and the weekly hours go to anyone who sees the plan, which carries them; the hours a month Settings gives
+ * somebody only to who sees the load and to themselves, as the settings do (`settingsSeen.ts`); the work email only with the
  * people area. A card, the working weeks, the countries and the leave of a year go as the plan already narrowed them
  * (`seenCards.ts`), the leave worked out as the page shows it. A person's own days away always go to them, and a colleague's only with the time off area; what waits, where it stands and why somebody is
  * away go only to one who may edit time off and to the person themselves.
@@ -36,6 +37,8 @@ export interface PersonSeen {
   readonly id: string;
   readonly name: string;
   readonly weekHours: number;
+  /** The hours a month Settings gives them: their norm in place of `weekHours`; only on one it gives them, to who sees the load or them. */
+  readonly monthHours?: number;
   /** Set on one only a history names, as the plan says it (`GanttPerson`). */
   readonly nameOnly?: true;
   readonly email?: string | null;
@@ -82,17 +85,19 @@ function keptOn(
   };
 }
 
+/** The hours a month Settings gives a person, told to one who sees the load and to the person themselves. */
+function hoursSeen({ access, person }: Viewer, id: string, hours: number | undefined): Pick<PersonSeen, 'monthHours'> {
+  const isTold = access.areas.load !== 'none' || person === id;
+  return isTold && hours !== undefined ? { monthHours: hours } : {};
+}
+
 /** What the people are read with beside the plan: the team, the hours a month Settings gives some of them, and whose records the viewer is sent. */
 interface PeopleKnown extends Pick<LoadRules, 'hoursMonth'> {
   readonly team: Team;
   readonly reached: ReadonlySet<string>;
 }
 
-/**
- * The people of the plan in its order, each as the viewer may see them; one there by name alone with that said and nothing else.
- *
- * @knownIssue defect - the hours a month Settings gives a person are not told, only the hours a week (#797)
- */
+/** The people of the plan in its order, each as the viewer may see them; one there by name alone with that said and nothing else. */
 export function peopleSeen(plan: GanttPlan, { team, hoursMonth, reached }: PeopleKnown, viewer: Viewer): PersonSeen[] {
   const { people, timeOff } = viewer.access.areas;
   const members = byId(team);
@@ -101,6 +106,7 @@ export function peopleSeen(plan: GanttPlan, { team, hoursMonth, reached }: Peopl
     if (!reached.has(id)) return { id, name, weekHours: norm, nameOnly: true };
     return {
       ...{ id, name, weekHours: norm },
+      ...hoursSeen(viewer, id, hoursMonth.get(id)),
       ...(people === 'none' ? {} : { email: filled(members.get(id)?.email) }),
       ...keptOn(plan, person, hoursMonth.get(id)),
       ...(timeOff === 'none' && viewer.person !== id ? {} : { timeOff: awaySeen(plan, id, viewer) }),

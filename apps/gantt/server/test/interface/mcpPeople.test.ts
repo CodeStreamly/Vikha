@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { app, CALLED, tool } from '../agent.ts';
+import { app, CALLED, result, tool } from '../agent.ts';
 import { callWith, readCall } from '../authorizing.ts';
 import { makeAgentCost, makeAgentReceipt, makeEmail } from '../factories.ts';
 import { danasClient, type DanasClient } from '../grantPeople.ts';
@@ -21,8 +21,8 @@ const LOGGED = z.object({ log: z.array(z.object({ by: z.string() })) });
 /** What Dana's client is answered when it reads the team. */
 async function readByClient(client: DanasClient): Promise<string> {
   const [, answer] = await readCall(await client.fetch(callWith('secret-2', 'read_people', {})));
-  const { result } = z.object({ result: CALLED }).parse(answer);
-  return result.content[0]?.text ?? '';
+  const { result: called } = z.object({ result: CALLED }).parse(answer);
+  return called.content[0]?.text ?? '';
 }
 
 test('the ids an agent reads are the ones a receipt and a procurement are recorded under', async () => {
@@ -62,5 +62,14 @@ test('the team is read with the people area alone, and refused without it and th
   assert.deepEqual(
     [PEOPLE.parse(JSON.parse(await readByClient(peopleOnly))).people.map(({ id }) => id), await readByClient(neither)],
     [['dev-1', 'pm-1'], 'The person who allowed this client may not view the people of this workspace'],
+  );
+});
+
+test('a client is told that the hours a month, where given, are the norm in place of the weekly ones', async () => {
+  const listed = z.object({ tools: z.array(z.object({ name: z.string(), description: z.string() })) });
+  const { tools } = listed.parse(await result(await app(), 'tools/list'));
+  assert.match(
+    tools.find(({ name }) => name === 'read_people')?.description ?? '',
+    /\. monthHours, where given, are set in Settings and are the norm in place of the weekly hours\. Weeks say /,
   );
 });

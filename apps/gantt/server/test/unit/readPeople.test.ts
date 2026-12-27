@@ -160,3 +160,19 @@ test('one limited to a project reads the people its records name, and themselves
   };
   assert.deepEqual([await ids('dana'), await ids('pat'), await ids('lee')], [['dev-1'], ['dev-1', 'pm-1'], ['dev-1']]);
 });
+
+test('the hours a month Settings gives a person are read beside their week, by who sees the load and by themselves', async () => {
+  const settings = { people: { 'dev-1': { hours: 80 } } };
+  const read = async (access: Access, person: string): Promise<unknown[]> => {
+    const people = await readBy(access, makeEmail(person), { settings });
+    return people.map(({ id, weekHours, monthHours }) => [id, weekHours, monthHours]);
+  };
+  const told = [
+    ['dev-1', 30, 80],
+    ['pm-1', 40, undefined],
+    ['dev-9', 40, undefined],
+  ];
+  assert.deepEqual(await read(makeAreas({ load: 'view' }), 'lee'), told);
+  assert.deepEqual(await read(makeAreas({ load: 'none' }), 'dana'), told);
+  assert.deepEqual(await read(makeAreas({ load: 'none' }), 'lee'), [['dev-1', 30, undefined], ...told.slice(1)]);
+});

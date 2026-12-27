@@ -24,9 +24,9 @@ who has too much and who has room, among those with open work: a person with non
 - **Problems.** Overloaded weeks from this one on are listed, as many weeks ahead as the company sets.
 - **Who may.** Everybody given «Load» sees it, from the start all but clients. The owner and managers set a person's
   working week and country; the owner sets the limits and the hours a month.
-- **With an agent.** `read_people` tells weekly hours, working weeks, countries and time off, `read_plan` the tasks and
-  the overloaded weeks among the problems. No tool tells the load of every week, the hours a month or the company's
-  limit.
+- **With an agent.** `read_people` tells weekly hours, the hours a month where the company set them, working weeks,
+  countries and time off, `read_plan` the tasks and the overloaded weeks among the problems. No tool tells the load of
+  every week or the company's limit.
 
 ## Not yet
 
