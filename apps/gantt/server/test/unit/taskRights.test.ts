@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES, type Access, type TaskDraft } from '@vikha/domain';
 import { test } from 'vitest';
+import type { TasksHeld } from '../../src/domain/ownTasks.ts';
 import { changedTask, madeTask } from '../../src/domain/savingTasks.ts';
 import { NotTheirsError } from '../../src/domain/taskRights.ts';
 import {
@@ -65,6 +66,21 @@ test.each<[string, Access, string[]]>([
       changing(access, 'ACME-1', { kind: 'epic' }, { kind: 'task' }),
       changing(access, 'ACME-2', { kind: 'task' }, { kind: 'epic' }),
     ],
+    all,
+  );
+});
+
+test.each<[string, Access, string[]]>([
+  ['the plan alone', PLAN_ALONE, ['refused', 'kept', 'kept']],
+  ['the tasks alone', TASKS_ALONE, ['refused', 'refused', 'refused']],
+  ['both', BOTH, ['kept', 'kept', 'kept']],
+])('one who may change %s sends a milestone to another project with its tasks by both rights', (_name, access, all) => {
+  const [from, to] = [{ project: 'harbor' }, { project: 'pier' }];
+  const [renamed, alone] = [{ title: 'Pay' }, makeHeldTasks([makeOwnTask('ACME-1', { kind: 'epic' })])];
+  const sent = (held: TasksHeld, was: Partial<TaskDraft>, task: Partial<TaskDraft>): string =>
+    outcomeOf(() => changedTask(held, { ...makeTaskChanging(was, task), key: 'ACME-1' }, makeTaskSaver([], access)));
+  assert.deepEqual(
+    [sent(makeHeldTasks(), from, to), sent(alone, from, to), sent(makeHeldTasks(), { title: 'Launch' }, renamed)],
     all,
   );
 });

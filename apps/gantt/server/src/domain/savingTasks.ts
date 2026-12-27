@@ -208,6 +208,9 @@ export function changedTask(
   refuseWrong(held, checking, sight);
   const after = settled({ ...task, draft }, standing, { by, at });
   const changed = [[task, after] as const, ...goneAlong(held, task, after)];
+  changed.forEach(([{ draft: had }]) => {
+    refuseNotTheirs(access, standingOf(held.work, had).type.level);
+  });
   const { work } = held;
   const made = { by, at, comment: reasonOf(comment) };
   const lines = changed.flatMap(([from, to]) => linesOf({ task: from, work }, { task: to, work }, made));

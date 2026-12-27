@@ -5,7 +5,8 @@
  * whose dates are its own, any other task by the right to change the tasks.
  *
  * @security every save of a task - judged by the level the task has and by the one it would have, so a task that becomes
- *   a milestone, and a milestone that becomes a task, take both rights
+ *   a milestone, and a milestone that becomes a task, take both rights, and so does a milestone that goes to another
+ *   project with tasks under it
  */
 import type { Access, AccessArea, WorkLevel } from '@vikha/domain';
 
