@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ConflictError, NotConnectedError, ServerFailureError } from '../../src/application/ports.ts';
-import { answered, jsonRequest, readRequest } from '../../src/infrastructure/serverAnswer.ts';
+import { answered, failureOf, jsonRequest, readRequest } from '../../src/infrastructure/serverAnswer.ts';
 import type { Reply } from '../../src/infrastructure/serverAnswer.ts';
 
 /** An answer the page wants: a count. */
@@ -56,6 +56,18 @@ void test('AC7: a failure that names its request code carries the code, for the 
   );
   assert.ok(failure instanceof ServerFailureError);
   assert.deepEqual([failure.name, failure.message, failure.code], ['ServerFailureError', 'Internal error', 'req-7f3a']);
+});
+
+void test('#769: a database that is away is told by its kind beside the words and the code; any other failure has none', async () => {
+  const away = failureOf(503, { error: 'Not reached', code: 'req-8', reason: 'database-away' });
+  const other = failureOf(500, { error: 'Internal error', code: 'req-9' });
+  assert.deepEqual(
+    [away, other].map((failure) => failure instanceof ServerFailureError && [failure.code, failure.kind]),
+    [
+      ['req-8', 'database-away'],
+      ['req-9', null],
+    ],
+  );
 });
 
 void test('AC7: a failure with no code, or a code that is not text, carries none', async () => {

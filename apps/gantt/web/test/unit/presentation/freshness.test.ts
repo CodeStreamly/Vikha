@@ -53,6 +53,18 @@ void test('AC2: the kind of the last failure goes to GanttApp with the server’
   );
 });
 
+void test('#410: a pull that read some of the chosen projects goes to GanttApp by its kind, whether or not it names them', () => {
+  const { props } = makeWatch();
+  const partly = [makeSync({ failure: 'part', error: 'could not read ACME' }), makeSync({ failure: 'part' })];
+  assert.deepEqual(
+    partly.map((sync) => props(makeOpened(sync)).syncError),
+    [
+      { kind: 'part', message: 'could not read ACME' },
+      { kind: 'part', message: null },
+    ],
+  );
+});
+
 void test('AC4: a refresh that brings fresh data takes the reason away on the next draw; one that fails keeps it', async () => {
   const { props, refresh, refreshing } = makeWatch();
   const opened = makeOpened(FAILED);

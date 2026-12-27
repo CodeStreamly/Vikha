@@ -30,19 +30,11 @@ export interface PlanProblems {
  */
 export type ServerPlan = Omit<GanttDataShape, 'byKey' | 'sync'> & Partial<PlanProblems>;
 
-/**
- * The money's currency, its planning rates and the share that counts as paid, while the workspace has no payment.
- *
- * @remarks
- * They are what GanttApp itself goes by with none given, except in the form of a new payment, which needs them given.
- */
-const BEFORE_PAYMENTS = { reporting: 'USD', rates: { USD: 1 }, paidShare: 0.95 } as const;
-
 /** The server's plan, indexed by item key, as GanttApp takes it; its problems stay on it for GanttApp's checks. */
 export function prepare(plan: ServerPlan): GanttDataShape & Partial<PlanProblems> {
   const byKey: Record<string, GanttItem> = {};
   for (const item of plan.items) byKey[item.key] = item;
-  return { finance: BEFORE_PAYMENTS, ...plan, byKey };
+  return { ...plan, byKey };
 }
 
 /** A plan with nothing in it, for the loading and error states, so GanttApp never draws its sample data. */

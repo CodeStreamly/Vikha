@@ -121,6 +121,16 @@ void test('#136 AC1: a new project is posted with its days and no history, and c
   assert.deepEqual(server.calls, [`POST /api/projects {"project":${project},"change":${JSON.stringify(MAKING)}}`]);
 });
 
+void test('#729: a new project that would read one of Jira is refused with what to choose, and nothing is sent', async () => {
+  const server = fakeServer(200, { project: { id: 'harbor2', name: 'Harbor' } });
+  const store = httpProjects(server.fetchFn);
+  const { id, name, formerNames } = makeNewProject();
+  const why = { message: 'Vikha makes no project from one of the task tracker yet: choose “In Vikha”' };
+  await assert.rejects(saveProject(store, { ...makeNewProject(), own: false }, MAKING), why);
+  await assert.rejects(saveProject(store, { id, name, formerNames }, MAKING), why);
+  assert.deepEqual(server.calls, []);
+});
+
 void test('#136 AC2: a payment under an unknown project is assigned to the one made for it, by the id the server gave it', async () => {
   const payment = makePayment({ id: 'PL-3' });
   const server = fakeServer(200, { project: { id: 'harbor2', name: 'Harbor' }, payment });

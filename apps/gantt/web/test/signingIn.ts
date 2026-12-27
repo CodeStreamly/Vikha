@@ -1,16 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The page's test data for signing in, invented: the person a session names, and who they are in the tracker.
+ * The page's test data for signing in, invented: the person a session names, and their workspaces.
  */
 import type { MemberRights } from '@vikha/domain';
 import type { arrive } from '../src/presentation/arriving.ts';
-import type { GanttAppProps, NewWorkspace, PressHow, SignInProps } from '../../design-system/index.d.ts';
-import type { Host } from '../src/presentation/host.ts';
+import type { NewWorkspace, PressHow } from '../../design-system/index.d.ts';
 import type { SignedInHere } from '../src/presentation/signedIn.ts';
 import type { SwitcherHere } from '../src/presentation/switcher.ts';
 import type { PageSession, SessionSource, SignedInPerson } from '../src/application/session.ts';
-import type { MatchOffer } from '../src/application/match.ts';
 import type { AskedWorkspace, WorkspaceRow, WorkspaceSource } from '../src/application/workspaces.ts';
 import { fakeNamedCall } from './calls.ts';
 import { makeEmail } from './fixtures.ts';
@@ -53,36 +51,9 @@ export function makeSignedInHere(over: Partial<SignedInHere> = {}): SignedInHere
     ...makeSignedInPerson(),
     place: 'vikha.local',
     onSignOut: () => Promise.resolve(),
-    tracker: {},
     switcher: makeSwitcherHere(),
     refusal: null,
     ...over,
-  };
-}
-
-/**
- * The tracker's people offered to the person who entered: Trackly's Dana (dev-1) and Pat (pm-1), nobody matched yet.
- */
-export function makeMatchOffer(over: Partial<MatchOffer> = {}): MatchOffer {
-  const people = [
-    { id: 'dev-1', name: 'Dana' },
-    { id: 'pm-1', name: 'Pat' },
-  ];
-  return { tracker: 'Trackly', people, current: null, asks: true, ...over };
-}
-
-/**
- * The design system's globals for a fake window: GanttApp and SignIn drawn as elements, SignIn's props written to
- * `seen`.
- */
-export function makeVikha(seen: SignInProps[]): Host['Vikha'] {
-  return {
-    GanttApp: (props: GanttAppProps) => ({ type: 'GanttApp', props, key: null }),
-    SignIn: (props) => {
-      seen.push(props);
-      return { type: 'SignIn', props, key: null };
-    },
-    GanttSettings: { shared: ({ lang: _lang, theme: _theme, ...shared }) => shared },
   };
 }
 
@@ -173,5 +144,5 @@ export function makeScreens(steps: string[]): Parameters<typeof arrive>[2] {
 
 /** Lumen Works as the steps hand it over, its address said and started empty; `over` changes some of it. */
 export function makeNewWorkspace(over: Partial<NewWorkspace> = {}): NewWorkspace {
-  return { name: 'Lumen Works', address: 'lumen-works', person: null, start: 'empty', tasksIn: null, ...over };
+  return { name: 'Lumen Works', address: 'lumen-works', owner: null, person: null, start: 'empty', ...over };
 }

@@ -56,6 +56,7 @@
     "VK-10": {
       "issue": 13,
       "parts": [
+        "GanttRepeat",
         "TaskCard",
         "TaskDialog"
       ]
@@ -70,9 +71,16 @@
       ]
     },
     "VK-13": {
-      "issue": 13,
+      "issue": 16,
       "parts": [
-        "GanttRepeat"
+        "ChangeLog",
+        "GanttApp",
+        "GanttKnown",
+        "KnowledgeView",
+        "MeetingsView",
+        "ProposalCard",
+        "RecordDialog",
+        "usePageKnown"
       ]
     },
     "VK-16": {
@@ -152,9 +160,14 @@
     "VK-26": {
       "issue": 28,
       "parts": [
+        "GanttItems.refused",
         "PhoneView",
+        "ProjectView",
         "TaskDialog",
-        "TasksView"
+        "TasksView",
+        "itemMade",
+        "movesOnTheWay",
+        "useRefusedField"
       ]
     },
     "VK-27": {
@@ -390,7 +403,9 @@
       "issue": 136,
       "parts": [
         "ProjectDialog",
-        "ProjectEditWindow"
+        "ProjectEditWindow",
+        "ProjectNewWindow",
+        "placing"
       ]
     },
     "VK-91": {
@@ -398,6 +413,17 @@
       "parts": [
         "MeetingsView",
         "ProposalCard"
+      ]
+    },
+    "VK-116": {
+      "issue": 116,
+      "parts": [
+        "GanttTopics",
+        "RecordDialog",
+        "TopicDialog",
+        "TopicPlace",
+        "TopicsView",
+        "usePageTopics"
       ]
     },
     "VK-143": {
@@ -634,7 +660,10 @@
     "VK-196": {
       "issue": 196,
       "parts": [
-        "ActivityView"
+        "ActionMenu",
+        "ActivityView",
+        "LogExport",
+        "useLogExport"
       ]
     },
     "VK-198": {
@@ -870,15 +899,6 @@
         "LinkPreview"
       ]
     },
-    "VK-274": {
-      "issue": 274,
-      "parts": [
-        "JiraWho",
-        "PersonMenu",
-        "SignIn",
-        "TrackerMatch"
-      ]
-    },
     "VK-276": {
       "issue": 276,
       "parts": [
@@ -991,7 +1011,9 @@
     "VK-290": {
       "issue": 290,
       "parts": [
-        "ActivityView"
+        "ActivityView",
+        "LogExport",
+        "useLogExport"
       ]
     },
     "VK-291": {
@@ -1043,7 +1065,6 @@
         "AppSidebar",
         "FeedbackForm",
         "GanttApp",
-        "HelpMenu",
         "ProblemsRows",
         "StateView"
       ]
@@ -1112,8 +1133,7 @@
     "VK-378": {
       "issue": 378,
       "parts": [
-        "GanttApp",
-        "TasksPlace"
+        "GanttApp"
       ]
     },
     "VK-379": {
@@ -1156,7 +1176,8 @@
       "parts": [
         "GanttStart",
         "SignIn",
-        "WorkspaceChoice"
+        "WorkspaceChoice",
+        "WorkspaceRow"
       ]
     },
     "VK-389": {
@@ -1215,7 +1236,6 @@
       "parts": [
         "AboutDialog",
         "AppSidebar",
-        "HelpMenu",
         "OwnSettingsPage",
         "PersonMenu",
         "RulesPart",
@@ -1274,15 +1294,19 @@
       "issue": 410,
       "parts": [
         "AskFirst",
+        "GanttPartRead",
         "GanttSetup.matched",
+        "JiraChosen",
         "JiraFields",
         "JiraPeople",
         "JiraProjects",
         "JiraRead",
         "JiraStatuses",
         "JiraTypes",
-        "JiraWho",
+        "PortfolioView",
+        "ProjectDialog",
         "SetupSection",
+        "StatusStrip",
         "WorkspaceSettingsPage"
       ]
     },
@@ -1423,7 +1447,9 @@
         "AskRow",
         "GanttGoogleSignIn",
         "GoogleSignInRows",
-        "WorkspaceSettingsPage"
+        "GoogleSignInSteps",
+        "WorkspaceSettingsPage",
+        "useGoogleDraft"
       ]
     },
     "VK-433": {
@@ -1681,6 +1707,7 @@
         "Connectors",
         "CopyAdmins",
         "CopySpaces",
+        "DoorPage",
         "GanttApp",
         "GanttCopyAdmin",
         "NightRow",
@@ -1714,16 +1741,56 @@
       "issue": 477,
       "parts": [
         "AcceptanceDialog",
+        "ChangeRequestsView",
+        "ChartsView",
+        "ClientsView",
+        "CostsView",
+        "FeeRuleDialog",
+        "FeesView",
         "FinanceView",
+        "FlowView",
+        "GanttPartial",
         "IssueDialog",
         "IssuesView",
+        "ItemDialog",
+        "OtherCostsView",
+        "PaymentsView",
         "ProjectFinanceDialog",
+        "QualityView",
         "RiskDialog",
         "RisksView",
         "RoleTable",
         "RolesRows",
+        "ScopeView",
+        "SeenOnly",
         "SpendView",
         "TeamView"
+      ]
+    },
+    "VK-478": {
+      "issue": 478,
+      "parts": [
+        "AcceptanceDialog",
+        "ChainFields",
+        "ChangeRequestDialog",
+        "CharterDialog",
+        "DecidedLead",
+        "PaymentDialog",
+        "PhaseCheck",
+        "PointWindow",
+        "PointsGroup",
+        "RequirementDialog",
+        "ScoreMatrix",
+        "SourcingDialog",
+        "useTyped"
+      ]
+    },
+    "VK-481": {
+      "issue": 481,
+      "parts": [
+        "ProposalCard",
+        "RiskDialog",
+        "usePageKnown"
       ]
     },
     "VK-486": {
@@ -1741,6 +1808,28 @@
         "toldPlace",
         "toldPlan",
         "usePageTold"
+      ]
+    },
+    "VK-492": {
+      "issue": 492,
+      "parts": [
+        "FilterBar",
+        "ItemDialog",
+        "ItemForm",
+        "LabelTags",
+        "LabelsField",
+        "TaskCard",
+        "TasksView"
+      ]
+    },
+    "VK-497": {
+      "issue": 497,
+      "parts": [
+        "GanttPlans.over",
+        "GanttPlans.worded",
+        "GanttSetup.crew",
+        "SetupSection",
+        "WorkspaceSettingsPage"
       ]
     },
     "VK-500": {
@@ -1788,7 +1877,9 @@
       "issue": 505,
       "parts": [
         "CharterView",
-        "LessonDialog"
+        "LessonDialog",
+        "RuleGroup",
+        "RuleTag"
       ]
     },
     "VK-506": {
@@ -1937,6 +2028,13 @@
         "sampleUnknown"
       ]
     },
+    "VK-560": {
+      "issue": 560,
+      "parts": [
+        "GanttKnown",
+        "RecordDialog"
+      ]
+    },
     "VK-564": {
       "issue": 564,
       "parts": [
@@ -1964,6 +2062,35 @@
         "PaymentDialog",
         "payStep",
         "shell/invoiceKit.jsx"
+      ]
+    },
+    "VK-570": {
+      "issue": 570,
+      "parts": [
+        "AmendmentForm",
+        "AmendmentsGroup",
+        "ContractBack",
+        "ContractDialog",
+        "ContractForm",
+        "ContractGroup",
+        "ContractMoves",
+        "ContractNoAmount",
+        "ContractTerm",
+        "GanttAcceptance.terms",
+        "GanttClient",
+        "GanttContracts",
+        "GanttPay.dayAfter",
+        "GanttPay.expectedDue",
+        "GanttPay.terms",
+        "GanttPoints.silence",
+        "MoneyDay",
+        "PayTermsRows",
+        "PaymentDialog",
+        "PaymentEditWindow",
+        "PlanDialog",
+        "ProjectDialog",
+        "shell/amendmentKit.jsx",
+        "shell/contractKit.jsx"
       ]
     },
     "VK-580": {
@@ -2194,6 +2321,16 @@
         "FilterBar"
       ]
     },
+    "VK-642": {
+      "issue": 642,
+      "parts": [
+        "GanttGrid",
+        "GanttRowView",
+        "Milestone",
+        "PaymentMarker",
+        "rowLines"
+      ]
+    },
     "VK-645": {
       "issue": 645,
       "parts": [
@@ -2202,7 +2339,6 @@
         "NameEntry",
         "NameList",
         "SignIn",
-        "TrackerMatch",
         "WorkspaceChoice",
         "doorWhy",
         "useAnswer"
@@ -2239,6 +2375,12 @@
       "issue": 667,
       "parts": [
         "AccessPreview"
+      ]
+    },
+    "VK-677": {
+      "issue": 677,
+      "parts": [
+        "CostDialog"
       ]
     },
     "VK-684": {
@@ -2313,9 +2455,18 @@
     "VK-729": {
       "issue": 729,
       "parts": [
-        "TasksPlace",
+        "JiraPick",
+        "ProjectDialog",
+        "ProjectNewWindow",
         "WorkspaceSettingsPage",
-        "WorkspaceSteps"
+        "WorkspaceSteps",
+        "useJiraProjects"
+      ]
+    },
+    "VK-730": {
+      "issue": 730,
+      "parts": [
+        "TimeScale"
       ]
     },
     "VK-735": {
@@ -2382,9 +2533,7 @@
         "PeriodAway",
         "PortfolioView",
         "ProjectDialog",
-        "StateView",
-        "TasksPlace",
-        "usePlaceKeep"
+        "StateView"
       ]
     },
     "VK-751": {
@@ -2399,6 +2548,118 @@
         "WorkspaceDelete",
         "WorkspaceDeletePage",
         "WorkspaceDeleteRows"
+      ]
+    },
+    "VK-762": {
+      "issue": 762,
+      "parts": [
+        "AgentKeyCard",
+        "AgentKeyRows"
+      ]
+    },
+    "VK-763": {
+      "issue": 763,
+      "parts": [
+        "GanttGoogleSignIn",
+        "GoogleSignInRows"
+      ]
+    },
+    "VK-764": {
+      "issue": 764,
+      "parts": [
+        "DoorPage",
+        "FirstGoogle",
+        "FirstWays",
+        "GoogleSignInRows",
+        "GoogleSignInSteps",
+        "PersonFields",
+        "SignIn",
+        "WorkspaceSteps",
+        "useGoogleDraft"
+      ]
+    },
+    "VK-765": {
+      "issue": 765,
+      "parts": [
+        "GanttApp",
+        "GanttGone",
+        "NoWorkspacePage",
+        "WorkspaceGone",
+        "WorkspaceRow",
+        "doorWhy",
+        "ganttLeftAt",
+        "usePageChats",
+        "useWorkspaceGone"
+      ]
+    },
+    "VK-767": {
+      "issue": 767,
+      "parts": [
+        "GoogleButton",
+        "OwnerField",
+        "PersonPick",
+        "WorkspaceSteps",
+        "useOwner"
+      ]
+    },
+    "VK-768": {
+      "issue": 768,
+      "parts": [
+        "SignIn",
+        "doorWhy"
+      ]
+    },
+    "VK-769": {
+      "issue": 769,
+      "parts": [
+        "saidWhy"
+      ]
+    },
+    "VK-770": {
+      "issue": 770,
+      "parts": [
+        "ClientConsent",
+        "ClientRows",
+        "ClientSpaceRow",
+        "ClientSpaceRows",
+        "ClientSpaces",
+        "ConsentAsk",
+        "GanttClientSpaces"
+      ]
+    },
+    "VK-775": {
+      "issue": 775,
+      "parts": [
+        "GanttWork"
+      ]
+    },
+    "VK-777": {
+      "issue": 777,
+      "parts": [
+        "AboutDialog",
+        "AppSidebar",
+        "PersonMenu"
+      ]
+    },
+    "VK-778": {
+      "issue": 778,
+      "parts": [
+        "AccountRow",
+        "GanttAccounts",
+        "PersonMenu",
+        "SetupSection"
+      ]
+    },
+    "VK-782": {
+      "issue": 782,
+      "parts": [
+        "Dialog"
+      ]
+    },
+    "VK-798": {
+      "issue": 798,
+      "parts": [
+        "GanttView.stone"
       ]
     }
   }

@@ -3,9 +3,9 @@
 /** The plan each draw hands GanttApp: the same object while the page shows the same opened plan, props with none as they are. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Opened } from '../../../src/application/loadPlan.ts';
+import type { Opened, Refreshed } from '../../../src/application/loadPlan.ts';
 import { emptyPlan } from '../../../src/domain/plan.ts';
-import { keepingPlan } from '../../../src/presentation/keptPlan.ts';
+import { heardBy, keepingPlan } from '../../../src/presentation/keptPlan.ts';
 import { plan } from '../../fixtures.ts';
 
 const onRefresh = (): Promise<never> => Promise.reject(new Error('unused'));
@@ -38,4 +38,21 @@ void test('a plan is heard of once however many times it is drawn, and each plan
   }));
   for (const opened of ['loading', first, first, second] as const) kept(opened ?? 'loading', {});
   assert.deepEqual(hearing.heard, ['loading', '2026-12-03', '2026-12-04']);
+});
+
+void test('a refresh is heard by each that hears refreshes, one that hears only what is drawn left out', async () => {
+  const refreshed = { data: { ...emptyPlan('2026-12-03'), byKey: {} } };
+  const heard: string[] = [];
+  const hearer = {
+    refreshed: (pulling: Promise<Refreshed>): Promise<Refreshed> => {
+      heard.push('heard');
+      return pulling;
+    },
+  };
+  const read = (): Promise<Refreshed> => {
+    heard.push('read');
+    return Promise.resolve(refreshed);
+  };
+  assert.equal(await heardBy([{}, hearer], read)(), refreshed);
+  assert.deepEqual(heard, ['read', 'heard']);
 });

@@ -18,7 +18,7 @@ const [ORIGIN, URL] = ['https://vikha.acme.example', 'https://vikha.acme.example
 
 /** The clients and their rights the props show; null when Settings has no Connections part. */
 function shownIn({ mcp }: Pick<GanttAppProps, 'mcp'>): string[] | null {
-  return mcp?.clients.map((client) => `${client.id} ${client.rights}`) ?? null;
+  return mcp?.clients.map((client) => [client.id, client.rights].join(' ')) ?? null;
 }
 
 /** An open page over a store of these clients, and what each draw of it showed. */

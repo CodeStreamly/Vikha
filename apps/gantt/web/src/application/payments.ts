@@ -21,14 +21,19 @@ const NOT_ADDED = 'Vikha does not add a payment or take one out yet';
 /** Why a payment's own terms are not saved while they are not settled. */
 const NOT_SETTLED = 'Vikha does not keep a payment in question or with no amount yet';
 
+/** Why a payment's days to pay are not saved while they are working ones, or no number of its own. */
+const NOT_THESE_DAYS = 'Vikha keeps a payment’s days to pay only as its own number of calendar days so far';
+
 /** The steps of a payment the server has no way to keep. */
 const ADDING: ReadonlySet<PaymentChange['action']> = new Set(['payment.add', 'payment.out', 'payment.back']);
 
 /** Why this save would be lost or refused by the server, or null when it keeps it. */
-function whyNotKept({ amount, question }: WindowPayment, action: PaymentChange['action']): string | null {
+function whyNotKept(payment: WindowPayment, action: PaymentChange['action']): string | null {
+  const { amount, question, termsDays, termsKind } = payment;
   if (action.startsWith('invoice.')) return NO_INVOICES;
   if (ADDING.has(action)) return NOT_ADDED;
-  return amount === null || (question ?? null) !== null ? NOT_SETTLED : null;
+  if (amount === null || (question ?? null) !== null) return NOT_SETTLED;
+  return termsDays === null || termsKind === 'working' ? NOT_THESE_DAYS : null;
 }
 
 /**
@@ -41,6 +46,8 @@ function whyNotKept({ amount, question }: WindowPayment, action: PaymentChange['
  * keep yet (#567): each is refused with that reason
  * @knownIssue scope - who may change payments is offered to add one, to take one out and to put one in question or
  * without an amount, which Vikha does not keep yet (#564): each is refused with that reason
+ * @knownIssue scope - who may change a payment is offered working days to pay in, and to leave its days out, which
+ * Vikha does not keep yet (#570): each is refused with that reason
  */
 export function savePayment(
   store: PaymentsStore,

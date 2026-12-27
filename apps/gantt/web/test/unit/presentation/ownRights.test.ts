@@ -40,3 +40,23 @@ void test('#459 AC1, AC2: a project’s window offers changing it to who may edi
     [['Change', 'Status report'], ['Change', 'Status report'], ['Status report'], ['Status report']],
   );
 });
+
+void test('#777: the menu has no activity log while the page is given none, and its address opens the portfolio', () => {
+  const { window, menu } = makeDrawnWindow(design, 'log');
+  mountPage({ ...makePageDeps(window), signedIn: makeSignedInHere() })({ plan: plan(), strip: '', state: 'ready' }, {});
+  const rows = menu();
+  assert.deepEqual(
+    [rows.filter((row) => /log$/iu.test(row)), rows.filter((row) => row.endsWith('*'))],
+    [['Issue log'], ['Portfolio*']],
+  );
+});
+
+void test('#136 AC6: an empty workspace offers a new project to who may make one, and to nobody else', () => {
+  const pages = [{ newProjects: true } as const, {}].map((makes) => {
+    const { window, buttons } = makeDrawnWindow(design, 'portfolio');
+    const draw = mountPage({ ...makePageDeps(window), signedIn: makeSignedInHere(makes) });
+    draw({ plan: { ...plan(), items: [], projects: [] }, strip: '', state: 'empty', connected: false }, {});
+    return buttons().filter((words) => ['New project', 'Connect a tracker'].includes(words));
+  });
+  assert.deepEqual(pages, [['New project'], []]);
+});

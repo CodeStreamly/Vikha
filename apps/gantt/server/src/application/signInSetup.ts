@@ -46,7 +46,7 @@ function trialState(trial: KeptTrial, isBesideWorking: boolean): Pick<Shown, 'st
   const { failure, set } = trial;
   if (trial.secret() !== null) return { state: failure === null ? 'saved' : 'failed', failure };
   if (!isBesideWorking) return { state: 'unreadable', failure };
-  return { state: 'failed', failure: { kind: 'failed', reason: CLOSED, at: failure?.at ?? set.at } };
+  return { state: 'failed', failure: { kind: 'secretClosed', reason: CLOSED, at: failure?.at ?? set.at } };
 }
 
 /** The client on trial, as it is shown beside the one in use. */

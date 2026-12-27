@@ -24,10 +24,8 @@ interface FreshnessWatch {
 }
 
 /**
- * Why the last pull failed: its kind, which GanttApp says in the person's language, beside the server's words.
- *
- * @knownIssue design - GanttApp has no words of its own for `part`, a pull that read some of the chosen projects, and
- * draws nothing of it while the data is fresh (#410)
+ * Why the last pull failed: its kind, which GanttApp says in the person's language, beside the server's words; `part`
+ * is a pull that read some of the chosen projects.
  */
 function whyFailed({ failure, error }: PlanSync): NonNullable<GanttAppProps['syncError']> | null {
   if (failure === undefined) return error ?? null;

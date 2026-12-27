@@ -95,7 +95,7 @@ const FIRSTS_ONLY =
 
 /** What a client allowed to read only is told when it calls a tool that records. */
 const READ_ONLY =
-  'This client may only read: the person who connected it can let it propose changes in Settings → Connections';
+  'This client may only read: the person who connected it can let it record changes in Settings → Connections';
 
 /** The area of the workspace a tool reaches and the level it takes, as the page's route for the same needs. */
 export interface Need {

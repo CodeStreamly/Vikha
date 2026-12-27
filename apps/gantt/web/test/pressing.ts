@@ -35,6 +35,8 @@ class Piece {
   readonly style = { setProperty: () => undefined, removeProperty: () => undefined };
   readonly listeners: Listener[] = [];
   nodeValue: string;
+  /** What a reader calls it; empty when it is read by its words. */
+  label = '';
   parentNode: Piece | null = null;
   childNodes: Piece[] = [];
 
@@ -81,9 +83,9 @@ class Piece {
     if (kind === 'click') this.listeners.push(listener);
   }
 
-  /** Attributes show nothing here. */
-  setAttribute(): void {
-    return undefined;
+  /** Of its attributes only its name for a reader is kept, which a button with no words is pressed by. */
+  setAttribute(name: string, value: string): void {
+    if (name === 'aria-label') this.label = value;
   }
 
   /** Attributes show nothing here. */
@@ -124,6 +126,11 @@ class Piece {
     return { height: 0, top: 0 };
   }
 
+  /** Nothing is painted, so no text on it has a width. */
+  getContext(): null {
+    return null;
+  }
+
   /** The page keeps no focus. */
   focus(): void {
     return undefined;
@@ -147,10 +154,10 @@ function isElement(piece: object): piece is Element {
   return piece instanceof Piece;
 }
 
-/** A page that is pressed: drawn anew, pressed on a button by its words, and read. */
+/** A page that is pressed: drawn anew, pressed on a button by its words or its name, and read. */
 interface PressedPage {
   readonly draw: (part: ReactElement) => void;
-  /** Press the first button with these words, and wait for what comes of it. */
+  /** Press the first button with these words, or called so for a reader, and wait for what comes of it. */
   readonly press: (words: string) => Promise<void>;
   /** Do this and wait until it is drawn. */
   readonly settled: (act: () => Promise<unknown>) => Promise<void>;
@@ -174,7 +181,7 @@ export async function makePressedPage(vikha: LookHost['Vikha']): Promise<Pressed
       await new Promise(setImmediate);
     });
   const press = (words: string): Promise<void> => {
-    const target = box.querySelectorAll().find((button) => button.textContent === words);
+    const target = box.querySelectorAll().find(({ textContent, label }) => textContent === words || label === words);
     if (target === undefined) throw new Error(`No button says «${words}»: ${box.textContent}`);
     return settled(() => {
       for (const listener of box.listeners) listener({ type: 'click', target, button: 0 });

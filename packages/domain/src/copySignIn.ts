@@ -23,12 +23,24 @@ export type SignInAudience = 'company' | 'anyone';
  */
 export type CopySignInState = 'none' | 'saved' | 'on' | 'failed' | 'unreadable';
 
+/** Every kind a trial's failure can be of. */
+export const TRIAL_FAILURES = [
+  'cancelled',
+  'wrongSecret',
+  'otherCompany',
+  'unaccepted',
+  'otherAccount',
+  'secretClosed',
+  'failed',
+] as const;
+
 /**
  * Why a trial failed: the person cancelled it at the provider; the provider refused the client's id or secret; only a
  * company's accounts may sign in and the account is of none; the provider does not vouch for the account's address;
- * the person is signed in with another account; or anything else.
+ * the person is signed in with another account; the copy's key does not open the client's secret, so it cannot be tried
+ * until the secret is entered again; or anything else.
  */
-export type TrialFailureKind = 'cancelled' | 'wrongSecret' | 'otherCompany' | 'unaccepted' | 'otherAccount' | 'failed';
+export type TrialFailureKind = (typeof TRIAL_FAILURES)[number];
 
 /** How the last trial of a client failed. */
 export interface TrialFailure {

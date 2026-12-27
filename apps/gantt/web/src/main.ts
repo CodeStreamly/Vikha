@@ -56,9 +56,6 @@ import { httpEntry } from './infrastructure/httpEntry.ts';
 import { moveToHttps } from './application/secureAddress.ts';
 import { httpsProbe } from './infrastructure/httpsProbe.ts';
 import { readsMembers } from './application/who.ts';
-import { httpMatch } from './infrastructure/httpMatch.ts';
-import { keepingMatch, mustMatch, readMatch, skipMatch } from './application/match.ts';
-import { mountMatch } from './presentation/match.ts';
 import { signedInHere, type Entered } from './presentation/signedInHere.ts';
 import { httpWorkspaces } from './infrastructure/httpWorkspaces.ts';
 import { httpWaitingInvitations } from './infrastructure/httpWaitingInvitations.ts';
@@ -86,7 +83,7 @@ const connections = new ConnectionsKeeper(httpConnections(fetchHere), window.loc
 let last: Parameters<ReturnType<typeof mountPage>> = ['loading', null];
 /** Draw the page again as last drawn; nothing until the plan is open. */
 let redraw = (): void => undefined;
-/** Load the page again where it is: from the version, the workspace or the match just changed. */
+/** Load the page again where it is: from the version or the workspace just changed. */
 const reloadHere = (): void => {
   window.location.reload();
 };
@@ -115,10 +112,7 @@ const versions = new VersionWatch({
   reporter,
 });
 const { session: sessions, enter } = httpEntry(fetchHere, reporter);
-const [matches, invitations] = [httpMatch(fetchHere), { server: httpInvitations(fetchHere), reporter }];
-
-/** Keep a match (null: nobody), then reload; a refusal goes back to TrackerMatch, which shows it. */
-const keepMatch = keepingMatch(matches, reloadHere);
+const invitations = { server: httpInvitations(fetchHere), reporter };
 
 /** What signing out goes through: whoever is left in the browser goes on, else the sign-in says who is out. */
 const leaving = { sessions, reporter, go: goTo, toSignIn: signingInAgain(window, reloadHere) };
@@ -150,7 +144,7 @@ const deleting = { workspace: httpWorkspace(fetchHere), session: sessions, repor
 
 /** What the person's own menu and the switcher go through. */
 const { GanttRoles } = window.Vikha;
-const here = { place: window.location.host, keepMatch, leaving, switcher: switcherWiring };
+const here = { place: window.location.host, leaving, switcher: switcherWiring };
 
 /** What only the page opened for a person has, and shows even over an open window; the rest is the page's own. */
 type OpenedParts = Pick<Parameters<typeof rereading>[0], 'team' | 'copySignIn' | 'workspaces' | 'draw'> & {
@@ -212,17 +206,12 @@ function openPlan(session: PageSession, entered: Entered): void {
   followVersions(watchedIn(window), versions);
 }
 
-/** Right after entering: what `asides.ts` opens in place of the plan, else «Which of these is you?», else the plan. */
+/** Right after entering: what `asides.ts` opens in place of the plan, else the plan. */
 async function openEntered(session: PageSession, refusal: string | null): Promise<void> {
   const { person } = session;
-  const [offer, rows] =
-    person === null
-      ? [null, null]
-      : await Promise.all([readMatch(matches, reporter), readWorkspaces(workspaces.source, reporter)]);
+  const rows = person === null ? null : await readWorkspaces(workspaces.source, reporter);
   if (person !== null && (await asides.choose({ ...session, person }, rows, refusal))) return;
-  if (mustMatch(offer))
-    mountMatch(window, offer, { onMatch: keepMatch, onSkip: () => void skipMatch(matches, reporter, reloadHere) });
-  else openPlan(session, { offer, refusal, workspaces: new EnteredWorkspaces(workspaces.source, rows) });
+  openPlan(session, { refusal, workspaces: new EnteredWorkspaces(workspaces.source, rows) });
 }
 
 /** Who signed out on the page before this one, taken whatever is shown. */

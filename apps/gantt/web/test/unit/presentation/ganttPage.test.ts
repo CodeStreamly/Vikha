@@ -108,6 +108,21 @@ void test("AC7: the error state hands GanttApp the failed read's code; a read th
   );
 });
 
+void test('#769: the error state hands GanttApp the kind of the failure from the same read; every other state none', () => {
+  const failed = { plan: null, strip: '', state: 'error', code: 'req-8' } as const;
+  const ready = appProps({ plan: plan(), strip: '', state: 'ready' }, deps, null);
+  const away = appProps({ ...failed, kind: 'database-away' }, deps, null);
+  assert.deepEqual(
+    [
+      away.errorKind,
+      appProps(failed, deps, null).errorKind,
+      ready.errorKind,
+      appProps('loading', deps, null).errorKind,
+    ],
+    ['database-away', null, null, null],
+  );
+});
+
 /** The element the page mounts into. */
 const PAGE = ['root'];
 

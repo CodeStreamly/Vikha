@@ -6,13 +6,13 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CopySignIn } from '@vikha/domain';
+import { TRIAL_FAILURES, type CopySignIn } from '@vikha/domain';
 import { SignInRefusedError } from '../../src/application/copySignIn.ts';
 import { NoAccessError } from '../../src/application/noAccess.ts';
 import { RequestRefusedError } from '../../src/application/ports.ts';
 import { httpCopySignIn } from '../../src/infrastructure/httpCopySignIn.ts';
 import { outcomesOf } from '../calls.ts';
-import { makeCopySignIn, makeFailedBeside, makeInUse, makeSaved, makeUnreadable } from '../copySignIn.ts';
+import { AT, makeCopySignIn, makeFailedBeside, makeInUse, makeSaved, makeUnreadable } from '../copySignIn.ts';
 import { fakeServer } from '../fixtures.ts';
 
 /** What the page reads when the server answers so. */
@@ -26,6 +26,12 @@ void test('AC4: every state the server answers is read as it is, and nothing the
     ...[makeInUse({ state: 'unreadable', tested: null }), makeSaved({ willLinkOwner: false })],
   ];
   const read = await Promise.all(states.map((state) => readAt(200, { ...state, secret: 'client-secret-2' })));
+  assert.deepEqual(read, states);
+});
+
+void test('#763: every kind a trial fails for is read, a secret the copy cannot open among them', async () => {
+  const states = TRIAL_FAILURES.map((kind) => makeFailedBeside({ failure: { kind, reason: '', at: AT } }));
+  const read = await Promise.all(states.map((state) => readAt(200, state)));
   assert.deepEqual(read, states);
 });
 

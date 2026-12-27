@@ -8,8 +8,8 @@ import type { Opened, Refreshed } from '../application/loadPlan.ts';
 export interface PlanHearer {
   /** Hear what plan is drawn anew. */
   show(opened: Opened | 'loading'): void;
-  /** Hear the plan GanttApp refreshes to on its way there. */
-  refreshed(pulling: Promise<Refreshed>): Promise<Refreshed>;
+  /** Hear the plan GanttApp refreshes to on its way there; absent for one that needs only what is drawn. */
+  refreshed?(pulling: Promise<Refreshed>): Promise<Refreshed>;
 }
 
 /** Who hears of each plan the person is shown: the tasks' statuses and types, and the tasks kept in Vikha. */
@@ -22,7 +22,7 @@ export function heardBy(
   hearing: readonly Pick<PlanHearer, 'refreshed'>[],
   onRefresh: () => Promise<Refreshed>,
 ): () => Promise<Refreshed> {
-  return () => hearing.reduce((pulling, one) => one.refreshed(pulling), onRefresh());
+  return () => hearing.reduce((pulling, one) => one.refreshed?.(pulling) ?? pulling, onRefresh());
 }
 
 /**

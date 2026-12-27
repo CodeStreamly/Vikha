@@ -28,7 +28,7 @@ import {
 
 /** What a read-only client is told when it calls a tool that records. */
 const READ_ONLY =
-  'This client may only read: the person who connected it can let it propose changes in Settings → Connections';
+  'This client may only read: the person who connected it can let it record changes in Settings → Connections';
 
 /** The Acme Agent registered. */
 async function registeredApp(): Promise<Awaited<ReturnType<typeof authorizingApp>>> {

@@ -1,19 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The person who entered, put together: their place, their match, their workspaces and their way out. */
+/** The person who entered, put together: their place, their workspaces and their way out. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EnteredWorkspaces } from '../../../src/application/enteredWorkspaces.ts';
-import { matchProps } from '../../../src/presentation/match.ts';
 import { signedInHere } from '../../../src/presentation/signedInHere.ts';
 import { reporter } from '../../fixtures.ts';
-import {
-  fakeWorkspaceSource,
-  makeMatchOffer,
-  makePress,
-  makeSignedInPerson,
-  makeWorkspaceRow,
-} from '../../signingIn.ts';
+import { fakeWorkspaceSource, makePress, makeSignedInPerson, makeWorkspaceRow } from '../../signingIn.ts';
 
 /** The page of someone signed in with one workspace, each act of it written to `steps`. */
 function makePage() {
@@ -31,21 +24,17 @@ function makePage() {
   const switching = { source, reporter: reporter(), reload: step('reload'), go: step('go') };
   const wiring = {
     place: 'vikha.local',
-    keepMatch: () => Promise.resolve(),
     leaving: { sessions, reporter: reporter(), go: step('go'), toSignIn: step('sign in') },
     switcher: { switching, add: step('add'), start: step('start'), redraw: step('redraw') },
   };
-  return { session, entered: { offer: makeMatchOffer(), workspaces, refusal: 'No' }, wiring, rows, steps };
+  return { session, entered: { workspaces, refusal: 'No' }, wiring, rows, steps };
 }
 
 void test('the person who entered is put together from what was read of them, their way out with them', async () => {
   const { session, entered, wiring, rows, steps } = makePage();
   const here = signedInHere(session, entered, wiring);
   await here?.onSignOut(makePress());
-  assert.deepEqual(
-    [here?.name, here?.place, here?.refusal, here?.tracker, here?.switcher.rows],
-    ['Dana', 'vikha.local', 'No', matchProps(entered.offer, wiring.keepMatch), rows],
-  );
+  assert.deepEqual([here?.name, here?.place, here?.refusal, here?.switcher.rows], ['Dana', 'vikha.local', 'No', rows]);
   assert.deepEqual(steps, ['sign out', 'sign in']);
 });
 

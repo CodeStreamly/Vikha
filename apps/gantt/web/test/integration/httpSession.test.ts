@@ -11,7 +11,6 @@ import { httpSession } from '../../src/infrastructure/httpSession.ts';
 import { fakeServer, makeEmail } from '../fixtures.ts';
 import { outcomesOf } from '../calls.ts';
 import { makePress, makeSignedInPerson, makeTakenBack } from '../signingIn.ts';
-import { httpMatch } from '../../src/infrastructure/httpMatch.ts';
 import { httpWho } from '../../src/infrastructure/httpWho.ts';
 
 void test('a person signed in is read with the ways, from GET /api/session', async () => {
@@ -96,23 +95,22 @@ void test('#735: a sign-out the server refuses rejects with its sentence, or its
   assert.deepEqual(said, ['The database is away', 'HTTP 500']);
 });
 
-void test('#645: signing out, entering and a match are taken back by their signal', async () => {
+void test('#645: signing out and entering are taken back by their signal', async () => {
   const [signals, { signal }] = [[] as unknown[], makeTakenBack()];
   const fetchFn = (_input: string, init: { readonly signal?: AbortSignal }): Promise<never> => {
     signals.push(init.signal);
     return Promise.reject(new Error('aborted'));
   };
   const said = await outcomesOf(
-    [
-      () => httpSession(fetchFn).signOut(signal),
-      () => httpWho(fetchFn).enter('Ola', signal),
-      () => httpMatch(fetchFn).keep(null, signal),
-    ],
+    [() => httpSession(fetchFn).signOut(signal), () => httpWho(fetchFn).enter('Ola', signal)],
     (ask) => ask(),
   );
   assert.deepEqual(
     [said, signals.map((one) => one === signal)],
-    [Array<string>(3).fill('aborted'), [true, true, true]],
+    [
+      ['aborted', 'aborted'],
+      [true, true],
+    ],
   );
 });
 

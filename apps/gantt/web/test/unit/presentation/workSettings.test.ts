@@ -30,7 +30,7 @@ void test('AC1: a status added is renamed, then removed, by the id the server ga
     { action: 'work.edit', list: 'statuses', was: added, entry: { name: 'Parked', means: 'review' } },
     { action: 'work.remove', list: 'statuses', was: parked, to: null },
   ]);
-  assert.deepEqual([store.lists, page.shown()], [makeLumenWork(), { ...makeLumenWork(), fields: [] }]);
+  assert.deepEqual([store.lists, page.shown()], [makeLumenWork(), makeLumenWork()]);
 });
 
 void test('AC2: a type added through a status added a moment ago names it as the server does, and is changed after', async () => {
@@ -125,13 +125,6 @@ void test('AC7: one who may not change the settings sees the lists and no way to
   assert.match(page.words(), /In the cut.*Changed by those who may edit the workspace's settings/u);
   assert.doesNotMatch(page.words(), /New status/u);
   await assert.rejects(page.save('statuses', makeWorkStatus()), /the part only reads/u);
-});
-
-void test('a field of the workspace’s own is refused with its reason, and nothing is sent', async () => {
-  const store = new FakeWorkStore(makeLumenWork());
-  const page = await openWorkSettings(store, { on: 'workfields' });
-  const why = await page.save('fields', { id: null, name: 'Client', kind: 'text', types: null });
-  assert.deepEqual([String(why), store.asked], ['Error: Fields of your own are not kept in Vikha yet', []]);
 });
 
 void test('the last status to finish in given another meaning is refused with the server’s reason, and stays', async () => {

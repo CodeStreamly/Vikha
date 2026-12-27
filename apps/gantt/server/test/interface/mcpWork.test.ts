@@ -216,7 +216,7 @@ test('AC7: every tool that changes the lists needs the settings’ right, and a 
   const barred = await Promise.all(CHANGES.map(([name, args]) => call(name, { ...args, ...WHY })));
   const readOnly = await Promise.all(CHANGES.map(([name, args]) => toldBy(reader, name, { ...args, ...WHY })));
   const words =
-    'This client may only read: the person who connected it can let it propose changes in Settings → Connections';
+    'This client may only read: the person who connected it can let it record changes in Settings → Connections';
   assert.deepEqual(
     [barred, readOnly, work.lines],
     [

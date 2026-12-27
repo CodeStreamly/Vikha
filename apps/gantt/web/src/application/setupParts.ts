@@ -15,8 +15,6 @@
  * connectors, the AI turned on with its key, a status in the backlog or waiting column, the due and estimate fields,
  * what a resolution means and the last day of its key are shown and not saved from the window: the server has no way to
  * keep them yet. (#306)
- * @knownIssue scope - where a workspace with no tracker keeps its tasks is offered and not saved: a save that sets it is
- * refused with its name, since the server has no way to keep it yet. (#729)
  */
 import { askedOf, canonical, USUAL_AI, type FixedPart, type WorkspaceChange, type WorkspaceView } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';

@@ -6,8 +6,13 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { NO_SECRET_KEPT } from '../src/copySignIn.ts';
+import { NO_SECRET_KEPT, TRIAL_FAILURES } from '../src/copySignIn.ts';
 
 test('a save refused for want of a secret is told by the same word on both sides', () => {
   assert.equal(NO_SECRET_KEPT, 'no-secret');
+});
+
+test('#763: a trial fails for one of seven kinds, a secret the copy cannot open a kind of its own', () => {
+  const said = ['cancelled', 'wrongSecret', 'otherCompany', 'unaccepted', 'otherAccount', 'secretClosed', 'failed'];
+  assert.deepEqual(TRIAL_FAILURES, said);
 });

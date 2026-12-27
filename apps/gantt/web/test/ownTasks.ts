@@ -25,7 +25,7 @@ import { prepare } from '../src/domain/plan.ts';
 import { plan } from './fixtures.ts';
 
 /** The project made in Vikha itself. */
-const PROJECT = { id: 'shop', name: 'Shop', own: true, priority: 5, team: ['dev-1'] };
+export const PROJECT = { id: 'shop', name: 'Shop', own: true, priority: 5, team: ['dev-1'] };
 
 /** The day every task here was made, and the moment it is changed. */
 const [MADE, NOW] = ['2026-12-01', '2026-12-03T14:05'];

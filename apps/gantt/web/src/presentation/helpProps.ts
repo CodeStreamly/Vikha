@@ -13,7 +13,8 @@ export interface HelpDeps {
 
 /**
  * GanttApp's help props for one state of the page: the feedback record with where problems go, and in the error state
- * the failed read's request code, which its screen shows and a report from it carries; null in every other state.
+ * the failed read's request code, which its screen shows and a report from it carries, and its kind, which the screen
+ * says in place of the connection to check (`database-away`); null in every other state.
  *
  * @remarks
  * Nothing else of the workspace is added to the record.
@@ -21,7 +22,7 @@ export interface HelpDeps {
 export function helpProps(
   opened: Opened | 'loading',
   { problems }: HelpDeps,
-): Pick<GanttAppProps, 'feedback' | 'errorCode'> {
-  const errorCode = opened !== 'loading' && opened.state === 'error' ? opened.code : null;
-  return { feedback: { ...FEEDBACK, problems: problems() }, errorCode };
+): Pick<GanttAppProps, 'feedback' | 'errorCode' | 'errorKind'> {
+  const { code, kind = null } = opened !== 'loading' && opened.state === 'error' ? opened : { code: null };
+  return { feedback: { ...FEEDBACK, problems: problems() }, errorCode: code, errorKind: kind };
 }

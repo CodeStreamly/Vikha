@@ -6,9 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import * as React from 'react';
-import type { WorkLists } from '@vikha/domain';
+import type { WorkLists, WorkStatus, WorkType } from '@vikha/domain';
 import { entryCalled } from '@vikha/domain/testing';
-import type { WorkField } from '../../design-system/index.d.ts';
 import type { Opened } from '../src/application/loadPlan.ts';
 import { setupOf } from '../src/application/setupParts.ts';
 import { WorkKeeper } from '../src/application/work.ts';
@@ -26,8 +25,8 @@ import { makeOpenedWork, type FakeWorkStore } from './workLists.ts';
 interface PartProps {
   readonly data: { readonly work: WorkLists };
   readonly edit: {
-    /** A draft as the form saves it: an added one has no id. */
-    onSave(draft: object, list: string): Promise<unknown>;
+    /** A draft as the form saves it, over the entry it was opened on: an added one has no id and none. */
+    onSave(draft: object, list: string, seen: object | null): Promise<unknown>;
     onRemove(entry: object, list: string, to: string | null): Promise<unknown>;
   } | null;
 }
@@ -38,12 +37,15 @@ interface Part {
   last: PartProps | null;
 }
 
+/** What a form saves: an entry's fields, with its id unless it is an added one. */
+type Draft = Partial<Omit<WorkStatus & WorkType, 'id'>> & { readonly id: string | null };
+
 /** The settings' «Tasks» open in the real GanttApp over a server. */
 interface OpenSettings {
   /** The lists as the page shows them. */
   readonly shown: () => WorkLists;
   /** Save a draft as the part's form does, and wait until it is drawn; resolves with why it was refused, else null. */
-  readonly save: (list: 'statuses' | 'types' | 'fields', draft: object | WorkField) => Promise<unknown>;
+  readonly save: (list: 'statuses' | 'types', draft: Draft) => Promise<unknown>;
   /** Remove the entry called this, its tasks going to the one with this id. */
   readonly remove: (list: 'statuses' | 'types', called: string, to?: string | null) => Promise<unknown>;
   readonly press: (words: string) => Promise<void>;
@@ -78,6 +80,11 @@ let leaveLast = (): Promise<void> => Promise.resolve();
 function given(): PartProps {
   assert.ok(part.last !== null, 'the settings show no such part');
   return part.last;
+}
+
+/** The entry the form of this draft was opened on; null for an added one. */
+function openedOn(list: 'statuses' | 'types', { id }: Draft): object | null {
+  return [...given().data.work[list]].find((entry) => entry.id === id) ?? null;
 }
 
 /** What becomes of a save: null once it is kept, else why it was refused. */
@@ -142,7 +149,7 @@ export async function openWorkSettings(
   };
   return {
     shown: () => given().data.work,
-    save: (list, draft) => done(() => given().edit?.onSave(draft, list)),
+    save: (list, draft) => done(() => given().edit?.onSave(draft, list, openedOn(list, draft))),
     remove: (list, called, to = null) =>
       done(() => given().edit?.onRemove(entryCalled(given().data.work, list, called), list, to)),
     press: page.press,

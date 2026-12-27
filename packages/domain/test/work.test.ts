@@ -216,6 +216,22 @@ test('AC5: the last status to finish work cannot come to mean something else, no
   });
 });
 
+test('#775: lists with no end already do not lock a status that keeps its end, or never was one', () => {
+  const endless = { ...makeAcmeWork(), statuses: [makeStatus({ id: 'todo', means: 'todo' }), makeStatus()] };
+  const changes = [
+    makeStatus({ id: 'todo', means: 'backlog' }),
+    makeStatus({ means: 'blocked' }),
+    makeStatus({ id: 'gone', means: 'done' }),
+  ];
+  assert.deepEqual(
+    changes.map((change) => meaningStuck(endless, change)),
+    [null, null, null],
+  );
+  assert.deepEqual(meaningStuck(endless, makeStatus({ id: 'todo', means: 'done' })), { why: 'last' });
+  const startless = { ...endless, statuses: [makeStatus(), makeStatus({ id: 'review', means: 'review' })] };
+  assert.equal(meaningStuck(startless, makeStatus({ means: 'done' })), null);
+});
+
 test('a workspace that removed the bug and the story and keeps one type of its own on their level works by it', () => {
   const removed = ['bug', 'story', 'task'].map((id) => type({ id, name: null }));
   const left = removed.reduce(workWithout, makeAcmeWork());

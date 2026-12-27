@@ -11,8 +11,10 @@ import { NotConnectedError } from '../application/ports.ts';
 /** The workspace's settings window's props, as the host has them at a draw. */
 type SetupProps = Pick<GanttAppProps, 'workspaceSetup' | 'onWorkspaceSave'>;
 
-/** Whether a tracker is connected, and where the work is kept while none is. */
-type TrackerProps = Pick<GanttAppProps, 'tasksIn'> & { trackerConnected: boolean };
+/** Whether a tracker is connected: while none is, GanttApp's empty pages offer «New project», made in Vikha. */
+interface TrackerProps {
+  trackerConnected: boolean;
+}
 
 /** What is known of the tracker while the page is open. */
 interface TrackerWatch {
@@ -20,16 +22,6 @@ interface TrackerWatch {
   readonly refreshing: (refresh: () => Promise<GanttLoadResult>) => () => Promise<GanttLoadResult>;
   /** The settings window's props at this draw, a save drawing the page again, and whether a tracker is connected. */
   readonly props: (opened: Opened | 'loading', setup: SetupProps, redraw: () => void) => SetupProps & TrackerProps;
-}
-
-/**
- * What GanttApp is told: with no tracker the projects are made in Vikha, so its empty pages offer «New project».
- *
- * @knownIssue design - the empty page still says the choice is changed in the settings, though it is each project that
- * says where its tasks are kept, and it no longer leads to connecting a tracker (#729)
- */
-function trackerProps(isConnected: boolean): TrackerProps {
-  return isConnected ? { trackerConnected: true } : { trackerConnected: false, tasksIn: 'vikha' };
 }
 
 /** Whether the settings hold a whole tracker account: every part a pull needs. */
@@ -65,7 +57,7 @@ export function watchingTracker(): TrackerWatch {
     props: (opened, setup, redraw) => {
       lastDraw = [redraw];
       const isFound = opened === 'loading' || opened.connected !== false;
-      return { ...redrawnOnSave(setup, redraw), ...trackerProps((isHeard ?? isFound) || hasAccount(setup)) };
+      return { ...redrawnOnSave(setup, redraw), trackerConnected: (isHeard ?? isFound) || hasAccount(setup) };
     },
   };
 }

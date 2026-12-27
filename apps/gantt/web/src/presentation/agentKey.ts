@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The workspace's settings → AI and agents → Agent key as GanttApp's prop, on its owner's page alone (#417). */
 import type { AgentKeyMade, AgentKeyState } from '@vikha/domain';
-import type { AgentKeyHost, GanttAppProps } from '../../../design-system/index.d.ts';
+import type { AgentKeyHost, AgentKeyIssued, GanttAppProps } from '../../../design-system/index.d.ts';
 import { AgentKeyRefusedError, type AgentKeySource } from '../application/agentKey.ts';
 import { NoAccessError } from '../application/noAccess.ts';
 import type { ErrorReporter } from '../application/ports.ts';
@@ -68,13 +68,14 @@ class KeyOnPage {
     const drawn = this.#state;
     if (drawn === null) return null;
     const { state, set, address, mark } = drawn;
-    const made = async (act: Act<AgentKeyMade>): Promise<{ key: string }> => ({
-      key: (await this.#acted(mark, act)).key,
-    });
+    const made = async (act: Act<AgentKeyMade>): Promise<AgentKeyIssued> => {
+      const { key, mark: kept } = await this.#acted(mark, act);
+      return { key, mark: kept };
+    };
     return {
-      ...{ state, set, address },
-      onIssue: () => made((id, mark) => source.issue(id, mark)),
-      onReplace: () => made((id, mark) => source.replace(id, mark)),
+      ...{ state, set, mark, address },
+      onIssue: () => made((id, seen) => source.issue(id, seen)),
+      onReplace: () => made((id, seen) => source.replace(id, seen)),
       onRemove: () => this.#acted(mark, (id, seen) => source.remove(id, seen)),
     };
   }

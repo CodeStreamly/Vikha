@@ -44,7 +44,8 @@ export async function mountConsent(deps: ConsentDeps): Promise<void> {
   if (opened === null) return;
   const props: ClientConsentProps = {
     ...opened,
-    onAllow: ({ workspace, rights }) => deps.allow(request, { workspace, rights }),
+    onAllow: ({ workspaces }) =>
+      deps.allow(request, { workspaces: workspaces.map(({ id, rights }) => ({ id, rights })) }),
     onCancel: () => {
       void deps.cancel(request);
     },

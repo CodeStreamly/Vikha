@@ -6,14 +6,12 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { matchProps } from '../../../src/presentation/match.ts';
 import { whoProps } from '../../../src/presentation/signedIn.ts';
 import { switcherOf } from '../../../src/presentation/switcher.ts';
 import { reporter } from '../../fixtures.ts';
 import { makeIcon } from '../../settingUp.ts';
 import {
   fakeWorkspaceSource,
-  makeMatchOffer,
   makeRanOutRow,
   makeRights,
   makeSignedInHere,
@@ -126,12 +124,6 @@ void test('a person signed in who is in the team enters changes as themself, and
 void test('a person signed in whom the team does not list is asked who they are, and can still sign out', () => {
   const props = whoProps(makeSignedInHere({ member: null }));
   assert.deepEqual(['author' in props, typeof props.onSignOut], [false, 'function']);
-});
-
-void test('the person who entered carries who they are in the tracker to their own menu, and nothing without it', () => {
-  const tracker = matchProps(makeMatchOffer({ current: 'pm-1' }), () => Promise.resolve());
-  const [matched, unmatched] = [whoProps(makeSignedInHere({ tracker })), whoProps(makeSignedInHere())];
-  assert.deepEqual([matched.match?.tracker, matched.match?.current, 'match' in unmatched], ['Trackly', 'pm-1', false]);
 });
 
 void test('#457: whoever entered is handed their own row, on the team or off it, whatever their part in it', () => {
@@ -260,9 +252,8 @@ void test('#360: with the list unread, or no workspace open, the page names no c
   assert.deepEqual([unread?.company, noneOpen?.company], [undefined, undefined]);
 });
 
-void test('#361: the side menu and Settings name the person signed in, with their photo, never the tracker match', () => {
-  const tracker = matchProps(makeMatchOffer({ current: 'pm-1' }), () => Promise.resolve());
-  const nadia = makeSignedInHere({ name: 'Nadia', tracker });
+void test('#361: the side menu and Settings name the person signed in, with their photo', () => {
+  const nadia = makeSignedInHere({ name: 'Nadia' });
   const dana = makeSignedInHere({ picture: 'https://photos.acme.example/dana.png' });
   assert.deepEqual(
     [whoProps(nadia).account, whoProps(dana).account],

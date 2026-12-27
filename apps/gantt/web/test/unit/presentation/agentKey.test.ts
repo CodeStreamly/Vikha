@@ -43,9 +43,9 @@ void test('there is no part until the state is in, then the page is drawn with i
   const part = makePart();
   const before = part.here.props();
   await part.here.opened;
-  const { state, set, address } = hostOf(part);
+  const { state, set, address, mark } = hostOf(part);
   assert.deepEqual([before, part.drawn, part.source.calls], [{}, ['none'], ['read acme-1']]);
-  assert.deepEqual({ state, set, address, mark: null }, makeKeyState());
+  assert.deepEqual({ state, set, address, mark }, makeKeyState());
 });
 
 void test('on the page of anybody but the owner there is no part, and nothing is asked', async () => {
@@ -55,14 +55,14 @@ void test('on the page of anybody but the owner there is no part, and nothing is
   assert.deepEqual([here.props(), source.calls, drawn], [{}, [], []]);
 });
 
-void test('an act answers the key alone, the state after it drawn by then and holding no key', async () => {
+void test('#762: an act answers the key and the mark it is kept under, the state after it drawn by then with that mark and no key', async () => {
   const part = makePart();
   await part.here.opened;
   const issued = await hostOf(part).onIssue();
   const kept = hostOf(part);
-  assert.deepEqual([issued, kept.state, kept.set], [{ key: 'key-1' }, 'kept', makeKeptState().set]);
-  assert.deepEqual(['key' in kept, 'mark' in kept], [false, false]);
-  assert.deepEqual(await kept.onReplace(), { key: 'key-1' });
+  assert.deepEqual([issued, kept.state, kept.set], [{ key: 'key-1', mark: 'mark-1' }, 'kept', makeKeptState().set]);
+  assert.deepEqual(['key' in kept, kept.mark], [false, 'mark-1']);
+  assert.deepEqual(await kept.onReplace(), { key: 'key-1', mark: 'mark-2' });
   await hostOf(part).onRemove();
   assert.deepEqual(part.drawn, ['none', 'kept', 'kept', 'none']);
   assert.deepEqual(part.source.calls, ['read acme-1', 'issue acme-1', 'replace acme-1 mark-1', 'remove acme-1 mark-2']);

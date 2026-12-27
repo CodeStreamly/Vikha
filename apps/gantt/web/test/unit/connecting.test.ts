@@ -3,7 +3,7 @@
 /** The page's factories of connected AI clients: each one's defaults written out, a fresh object on every call. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { makeConnection, makeConsentAsk } from '../connecting.ts';
+import { makeConnection, makeConsentAsk, makeWorkspaces } from '../connecting.ts';
 
 void test('a connection is the Acme Agent connected at 09:00 on 3 Dec 2026, read only, never used, allowed by nobody', () => {
   assert.deepEqual(makeConnection(), {
@@ -22,10 +22,14 @@ void test('a connection is the Acme Agent connected at 09:00 on 3 Dec 2026, read
 });
 
 void test('a consent ask is the Acme Agent asking a person of Acme and Lumen Works, the last open, fresh on every call', () => {
-  const both = [
-    { id: 'acme-1', name: 'Acme' },
-    { id: 'lumen-1', name: 'Lumen Works' },
-  ];
+  const both = makeWorkspaces();
+  assert.deepEqual(
+    both.map(({ id, name, person, role, rights }) => [id, name, person, role, rights]),
+    [
+      ['acme-1', 'Acme', 'Dana', 'owner', null],
+      ['lumen-1', 'Lumen Works', 'Dana', 'owner', null],
+    ],
+  );
   assert.deepEqual(makeConsentAsk(), {
     client: 'Acme Agent',
     person: { name: 'Dana', email: 'dana@acme.example' },

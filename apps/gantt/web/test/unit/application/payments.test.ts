@@ -92,6 +92,30 @@ for (const [what, terms] of unsettled) {
   });
 }
 
+const otherDays: readonly (readonly [string, Partial<GanttPayment>])[] = [
+  ['with no days of its own', { termsDays: null }],
+  ['with working days', { termsDays: 10, termsKind: 'working' }],
+];
+for (const [what, terms] of otherDays) {
+  void test(`a payment ${what} to pay in is refused with its reason, nothing sent, so it never looks saved`, async () => {
+    const sent: string[] = [];
+    const save = savePayment(storeInto(sent), { ...payment, ...terms }, { ...change, action: 'payment.edit' });
+    await assert.rejects(save, {
+      message: 'Vikha keeps a payment’s days to pay only as its own number of calendar days so far',
+    });
+    assert.deepEqual(sent, []);
+  });
+}
+
+void test('a payment with calendar days, or whose window says nothing of its days, goes to the store', async () => {
+  const sent: string[] = [];
+  const unplaced = { ...payment };
+  Reflect.deleteProperty(unplaced, 'termsDays');
+  await savePayment(storeInto(sent), { ...payment, termsKind: 'calendar' }, { ...change, action: 'payment.edit' });
+  await savePayment(storeInto(sent), unplaced, { ...change, action: 'payment.assign' });
+  assert.deepEqual(sent, ['payment.edit', 'payment.assign']);
+});
+
 void test('the terms of a payment that has its amount and is in no question go to the store', async () => {
   const sent: string[] = [];
   await savePayment(storeInto(sent), { ...payment, question: null }, { ...change, action: 'payment.edit' });

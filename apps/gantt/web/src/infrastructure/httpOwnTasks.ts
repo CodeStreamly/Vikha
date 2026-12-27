@@ -26,19 +26,23 @@ const LIMIT_MS = 30_000;
 /** The first status that says the server failed: whether it kept the task first is not known. */
 const FAILED = 500;
 
+/** The kind of the one failure that is a refusal: with the database away nothing was kept (#769). */
+const AWAY = 'database-away';
+
 /** What a save with no answer is said with. */
 const NO_ANSWER = 'no answer from the server, so it is not known whether it was kept';
 
-/** A failure of the server as an answer lost, with the code of its request when it has one. */
-function lostWith(failure: Error): LostAnswerError {
-  const code = failure instanceof ServerFailureError ? { code: failure.code } : {};
-  return new LostAnswerError(failure.message, { cause: failure, ...code });
+/** A failure of the server as an answer lost, with the code of its request when it has one; a refusal as it is. */
+function failedWith(failure: Error): Error {
+  if (!(failure instanceof ServerFailureError)) return new LostAnswerError(failure.message, { cause: failure });
+  if (failure.kind === AWAY) return failure;
+  return new LostAnswerError(failure.message, { cause: failure, code: failure.code });
 }
 
 /** Why the task was not kept: at a field when the body names one, with the task as it is when the body has it. */
 function refusalOf(status: number, body: unknown): Error {
   const [failure, field, kind] = [failureOf(status, body), textOf(body, 'field'), textOf(body, 'kind')];
-  if (status >= FAILED) return lostWith(failure);
+  if (status >= FAILED) return failedWith(failure);
   if (field !== null && kind !== null) return new TaskRefusedError(field, kind, failure.message);
   const task = fieldOf(body, 'task');
   return failure instanceof ConflictError && isTask(task) ? new TaskChangedError(failure.message, task) : failure;

@@ -5,19 +5,44 @@
  * consent window's ConsentServer.
  *
  * @remarks
- * `GET /mcp/consent?<the request>` answers `{client: {name}, person, workspaces: [{id, name}], workspace}`, the person
- * `{name, email}` or null, or refuses with 400 or 401 and `{error, error_description}`; `POST /mcp/consent` with `{request, answer, rights, workspace}` answers
- * `{redirect}`, or refuses with 400 and `{error, redirect}`. Either answers 403 `{error}` to a person who is not in the
- * workspace. A refusal is a {@link RequestRefusedError} with what the server says and,
+ * `GET /mcp/consent?<the request>` answers `{client: {name}, person, places, workspace}`, the person `{name, email}` or
+ * null and `places` the workspaces entered in this browser, or refuses with 400 or 401 and `{error, error_description}`;
+ * `POST /mcp/consent` with `{request, answer, workspaces: [{id, rights}]}` answers `{redirect}`, or refuses with 400 and
+ * `{error, redirect}`, or with 409 and `{error, workspaces}` when the workspaces changed since they were shown, which is a
+ * {@link ChoiceChangedError} with them as they are. Either answers 403 `{error}` to a person who is not in the
+ * workspace. Any other refusal is a {@link RequestRefusedError} with what the server says and,
  * when it names one, where the client waits.
  */
 import { RequestRefusedError } from '../application/ports.ts';
+import { ChoiceChangedError } from '../application/consent.ts';
 import type { ConsentAnswer, ConsentAsk, ConsentServer } from '../application/consent.ts';
-import { fieldOf, jsonRequest, namedOf, readRequest } from './serverAnswer.ts';
+import { everyOf, fieldOf, jsonRequest, namedOf, oneOf, readRequest, textOf } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
 /** The statuses of a request the server refuses: a bad one, one from a client it does not know, and one of a person not in the workspace. */
 const REFUSED = new Set([400, 401, 403]);
+
+/** The status of an Allow whose workspaces changed since they were shown. */
+const CHANGED = 409;
+
+/** The rights a client can have in a workspace. */
+const RIGHTS = ['read', 'propose'] as const;
+
+/** A workspace entered in this browser, as the window draws it; null when the value names none. */
+function placeOf(value: unknown): ConsentAsk['workspaces'][0] | null {
+  const named = namedOf(value);
+  const role = textOf(value, 'role');
+  return (
+    named && {
+      ...named,
+      ...{ logo: textOf(value, 'logo'), email: textOf(value, 'email'), person: textOf(value, 'person') },
+      ...(role === null ? {} : { role }),
+      expired: fieldOf(value, 'expired') === true,
+      ...(fieldOf(value, 'off') === 'role' ? { off: 'role' as const } : {}),
+      rights: oneOf(RIGHTS, fieldOf(value, 'rights')),
+    }
+  );
+}
 
 /** The body of a reply, read as JSON; rejects with the status, and why it could not be read, when it is not JSON. */
 async function bodyOf(reply: Reply): Promise<unknown> {
@@ -34,6 +59,8 @@ async function takenBody(reply: Reply): Promise<unknown> {
   if (reply.ok) return body;
   const said = fieldOf(body, 'error_description') ?? fieldOf(body, 'error');
   const back = fieldOf(body, 'redirect');
+  const places = reply.status === CHANGED ? everyOf(fieldOf(body, 'workspaces'), placeOf) : null;
+  if (places !== null) throw new ChoiceChangedError(String(said), places);
   if (REFUSED.has(reply.status) && typeof said === 'string') {
     throw new RequestRefusedError(said, typeof back === 'string' ? back : null);
   }
@@ -49,13 +76,10 @@ function personOf(body: unknown): ConsentAsk['person'] {
 
 /** What the window shows, when the answer holds the client's name and readable workspaces. */
 function askOf(body: unknown): ConsentAsk | null {
-  const [name, listed] = [fieldOf(fieldOf(body, 'client'), 'name'), fieldOf(body, 'workspaces')];
-  if (typeof name !== 'string' || !Array.isArray(listed)) return null;
-  const all: readonly unknown[] = listed;
-  const workspaces = all.flatMap((w) => namedOf(w) ?? []);
-  const open = fieldOf(body, 'workspace');
-  const workspace = typeof open === 'string' ? open : null;
-  return workspaces.length === all.length ? { client: name, person: personOf(body), workspaces, workspace } : null;
+  const client = textOf(fieldOf(body, 'client'), 'name');
+  const workspaces = everyOf(fieldOf(body, 'places'), placeOf);
+  if (client === null || workspaces === null) return null;
+  return { client, person: personOf(body), workspaces, workspace: textOf(body, 'workspace') };
 }
 
 /** GET asks what to show for the request; POST gives the person's answer. */

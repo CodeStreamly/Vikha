@@ -64,7 +64,9 @@ function tasksLeft(body: unknown): string | null {
 function refusalOf(status: number, body: unknown): Error {
   const field = textOf(body, 'field');
   const failure = failureOf(status, body);
-  return field === null ? failure : new WorkRefusedError(field, tasksLeft(body) ?? failure.message);
+  if (field === null) return failure;
+  const why = { kind: textOf(body, 'kind'), type: textOf(body, 'type') };
+  return new WorkRefusedError(field, tasksLeft(body) ?? failure.message, why);
 }
 
 /** The statuses and types over HTTP: each change posted with why, the lists after it answered. */

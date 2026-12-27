@@ -12,6 +12,7 @@
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
 import {
+  meaningStuck,
   removalStuck,
   removalTargets,
   USUAL_WORK,
@@ -28,6 +29,9 @@ import { crossed, designed } from '../design.ts';
 
 /** What the design system calls each kind of problem. */
 const WORDS = { empty: 'work.err.name', taken: 'work.err.taken', ends: 'work.err.ends' } as const;
+
+/** What it calls each reason a status cannot change what it means. */
+const HELD = { last: 'work.err.last', type: 'work.err.lastType' } as const;
 
 /** A name as it is kept: one word in other letters among them, some none. */
 const kept = fc.constantFrom(null, 'Testing', 'testing', 'Launch', 'LAUNCH', 'Ideas');
@@ -97,7 +101,12 @@ test.prop([work, draft])('what is wrong with an entry is what the design system 
     about,
   });
   const { name: called, statuses } = workProblem(lists, about);
-  const ours = { name: called && WORDS[called], statuses: statuses && WORDS[statuses] };
+  const held = about.list === 'statuses' ? meaningStuck(lists, about.entry) : null;
+  const ours = {
+    name: called && WORDS[called],
+    means: held === null ? undefined : HELD[held.why],
+    statuses: statuses && WORDS[statuses],
+  };
   assert.deepEqual(crossed(ours), theirs);
 });
 

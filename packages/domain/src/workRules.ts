@@ -5,8 +5,7 @@
  * every type, each level must keep a type, and two entries of a list never share a name.
  *
  * @remarks
- * The rules answer with kinds; the page says them in its reader's language. They are the design system's `GanttWork`,
- * except `meaningStuck`, which it does not ask.
+ * The rules answer with kinds; the page says them in its reader's language. They are the design system's `GanttWork`.
  */
 import {
   WORK_LEVELS,
@@ -118,8 +117,22 @@ export function removalStuck(work: WorkLists, { list, entry }: WorkEntry): WorkS
   );
 }
 
-/** Why the status cannot come to mean this; null when it can. */
+/** Which end of work a status of this meaning is; null when it is neither. */
+function endOf(means: WorkMeaning): 'start' | 'finish' | null {
+  if (means === 'done') return 'finish';
+  return STARTS.includes(means) ? 'start' : null;
+}
+
+/**
+ * Why the status cannot come to mean this; null when it can.
+ *
+ * @remarks
+ * Asked only of a status work starts or finishes in that would do so no more, so lists already without an end do not
+ * lock their other statuses.
+ */
 export function meaningStuck(work: WorkLists, changed: WorkStatus): WorkStuck | null {
+  const was = endOf(work.statuses.find(({ id }) => id === changed.id)?.means ?? changed.means);
+  if (was === null || was === endOf(changed.means)) return null;
   return stuckWith(
     work,
     work.statuses.map((status) => (status.id === changed.id ? changed : status)),

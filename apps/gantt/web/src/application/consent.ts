@@ -15,7 +15,7 @@
  * long to be kept through that sign-in is not offered it, for it would be lost: the name alone is offered, and where
  * there is none the server's refusal says to sign in first.
  */
-import type { ClientConsentProps } from '../../../design-system/index.d.ts';
+import type { ClientConsentProps, ClientSpace } from '../../../design-system/index.d.ts';
 import { CONSENT_PAGE, isPageKept } from '@vikha/domain';
 import type { ClientRights, ErrorReporter } from './ports.ts';
 import { RequestRefusedError } from './ports.ts';
@@ -24,21 +24,32 @@ import { pageAt } from './signInPage.ts';
 import { signInWays, signsIn } from './who.ts';
 
 /**
- * What the consent window shows for a client's request: the client's own name, the workspaces it may be allowed in and
- * the one of them open on the page, chosen first (null when none is).
+ * What the consent window shows for a client's request: the client's own name, every workspace entered in this browser
+ * with what the client may do there now, and the one open on the page, chosen first (null when none is).
  */
 export interface ConsentAsk {
   readonly client: string;
   /** Who is signed in, whose access the client gets: no email when entered by name; null where nobody signs in. */
   readonly person: { readonly name: string; readonly email: string | null } | null;
-  readonly workspaces: { id: string; name: string }[];
+  readonly workspaces: ClientSpace[];
   readonly workspace: string | null;
 }
 
-/** What the person chose for a client they allow: the workspace it works in (null: none was named), its rights there. */
+/** What the person chose for a client they allow: every workspace it works in, with its rights there; it leaves the rest. */
 export interface ConsentChoice {
-  readonly workspace: string | null;
-  readonly rights: ClientRights;
+  readonly workspaces: readonly { readonly id: string; readonly rights: ClientRights }[];
+}
+
+/** An Allow whose workspaces changed since they were shown: ClientConsent draws them as they are and asks again. */
+export class ChoiceChangedError extends RequestRefusedError {
+  readonly kind = 'changed';
+  readonly workspaces: ClientSpace[];
+  override readonly name = 'ChoiceChangedError';
+
+  constructor(message: string, workspaces: ClientSpace[]) {
+    super(message);
+    this.workspaces = workspaces;
+  }
 }
 
 /** The person's answer in the consent window: Allow with what they chose, or Cancel. */
@@ -137,7 +148,7 @@ export async function openConsent(
 }
 
 /**
- * Allow the client in the workspace chosen, with the rights chosen, then send the browser back to it with its code.
+ * Allow the client in the workspaces chosen, with the rights chosen in each, then send the browser back to it with its code.
  *
  * @remarks
  * Rejects when the server did not allow it, so ClientConsent says why; the browser goes back to the client only when

@@ -59,7 +59,7 @@ test('a client let in by a grant, even one that may propose, may not delete the 
 test('a client let in to read only may not ask for an update', async () => {
   assert.deepEqual(await calledOver('read', 'start_update', { version: '1.5.0' }), [
     200,
-    'This client may only read: the person who connected it can let it propose changes in Settings → Connections',
+    'This client may only read: the person who connected it can let it record changes in Settings → Connections',
     true,
   ]);
 });

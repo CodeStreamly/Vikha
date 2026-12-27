@@ -111,7 +111,7 @@ function namingRefusal(reason: string, body: unknown): Error | null {
 /** A failure's error: with the server's request code when the body names one as text, else with why the body was unreadable. */
 function failure(reason: string, body: unknown): Error {
   const code = textOf(body, 'code');
-  if (code !== null) return new ServerFailureError(reason, code);
+  if (code !== null) return new ServerFailureError(reason, code, textOf(body, 'reason'));
   return namingRefusal(reason, body) ?? new Error(reason, { cause: fieldOf(body, 'unreadable') });
 }
 
@@ -134,7 +134,7 @@ export function bodyOf(reply: Reply): Promise<unknown> {
  * @remarks
  * A 409 is a {@link NotConnectedError} when no task source is connected, else a {@link ConflictError}: the record changed
  * since the page read it; a 401 or a 403 is a {@link NoAccessError}. A failure whose body names its request code is a
- * {@link ServerFailureError} holding it; a name another project holds is a {@link NameTakenError}, a step the history does
+ * {@link ServerFailureError} holding it and the kind of the failure when the body names one (`database-away`); a name another project holds is a {@link NameTakenError}, a step the history does
  * not have a {@link StepGoneError}.
  */
 export function failureOf(status: number, body: unknown): Error {

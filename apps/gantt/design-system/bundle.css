@@ -280,7 +280,7 @@ ol, ul { padding: 0; list-style: none; }
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 /* A name over the line under it, beside a mark: the column takes the room its row has left */
-.vk-match__text, .vk-conn__text, .vk-wsmenu__text, .vk-side__text {
+.vk-ppick__text, .vk-conn__text, .vk-wsmenu__text, .vk-side__text {
   flex: 1; min-width: 0; display: flex; flex-direction: column;
 }
 /* The same with air between the lines */
@@ -292,7 +292,7 @@ ol, ul { padding: 0; list-style: none; }
   display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0;
 }
 /* A heading of a small block */
-.vk-wspreview__names b, .vk-match__name, .vk-cardfield__label {
+.vk-wspreview__names b, .vk-ppick__name, .vk-cardfield__label {
   color: var(--ink); font-size: var(--fs-13); font-weight: var(--fw-semibold); line-height: var(--lh-18);
 }
 /* A paragraph of a small block */
@@ -313,7 +313,7 @@ ol, ul { padding: 0; list-style: none; }
   flex: 1; display: flex; align-items: center; gap: var(--sp-8); min-width: 0;
 }
 /* A row of parts that goes on to the next line */
-.vk-meet__facts, .vk-meet__toprops, .vk-roles__head, .vk-log__acts, .vk-assist__diff, .vk-assist__acts, .vk-myday__fields {
+.vk-meet__facts, .vk-meet__toprops, .vk-roles__head, .vk-log__acts, .vk-assist__diff, .vk-assist__acts, .vk-myday__fields, .vk-topicnew__like {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8);
 }
 /* Such a row that ends with a button with no frame: beside the words the button keeps its air, and alone on the next line its word starts where
@@ -328,7 +328,7 @@ ol, ul { padding: 0; list-style: none; }
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8);
 }
 /* The same in the middle: what to do next on an empty or a front-door screen */
-.vk-state__acts, .vk-entry__more {
+.vk-state__acts {
   display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-8);
 }
 /* A row as high as a control, with or without one */
@@ -336,7 +336,7 @@ ol, ul { padding: 0; list-style: none; }
   display: flex; align-items: center; gap: var(--sp-8); min-height: var(--control-h);
 }
 /* A block of paragraphs from the left edge */
-.vk-fgrid__item, .vk-terms__news {
+.vk-fgrid__item, .vk-terms__news, .vk-gone__lost {
   display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-8);
 }
 /* Controls one under another across a narrow pane: a filter's panel; a row of the assistant's form, its name and hint over its control */
@@ -408,8 +408,8 @@ ol, ul { padding: 0; list-style: none; }
 .vk-btn--primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .vk-btn--ghost { border-color: transparent; background: transparent; }
 .vk-btn.is-pressed { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
-.vk-btn.is-busy { cursor: progress; }
-.vk-btn.is-busy .vk-icon { animation: vk-spin var(--dur-spin) linear infinite; }
+:is(.vk-btn, .vk-iconbtn, .vk-menu__pick).is-busy { cursor: progress; }
+:is(.vk-btn, .vk-iconbtn, .vk-menu__pick).is-busy .vk-icon { animation: vk-spin var(--dur-spin) linear infinite; }
 @keyframes vk-spin { to { transform: rotate(360deg); } }
 
 /* ── IconButton ── */
@@ -419,7 +419,7 @@ ol, ul { padding: 0; list-style: none; }
 }
 .vk-iconbtn:hover { color: var(--ink); }
 .vk-iconbtn.is-pressed { background: var(--accent-soft); color: var(--ink); }
-.vk-iconbtn[aria-disabled="true"] { color: var(--ink-faint); background: none; cursor: default; }
+.vk-iconbtn[aria-disabled="true"], .vk-menu__pick[aria-disabled="true"]:not(.is-busy) { color: var(--ink-faint); background: none; cursor: default; }
 
 /* IconButton's badge: Counter `over` its top end (Material 3 badge) */
 .vk-iconbtn { position: relative; }
@@ -483,6 +483,8 @@ ol, ul { padding: 0; list-style: none; }
 }
 .vk-select__opt.is-active { --state: var(--state-hover); }
 .vk-select__opt.is-chosen { font-weight: var(--fw-semibold); }
+/* in the list and not to be picked now (#729): its hint says why, so both are read at full contrast */
+.vk-select__opt.is-off { color: var(--ink-faint); cursor: default; }
 .vk-select__check { display: inline-grid; place-items: center; width: var(--icon-m); height: var(--lh-20); color: var(--accent); }
 .vk-select__hint { margin-left: auto; padding-left: var(--sp-12); color: var(--ink-faint); font-size: var(--fs-12); }
 .vk-select__opt.is-all { margin-bottom: var(--sp-8); }
@@ -613,6 +615,12 @@ ol, ul { padding: 0; list-style: none; }
 .vk-meta { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-12); line-height: var(--lh-16); color: var(--ink-muted); }
 /* Meta block: a line of its own under what it explains */
 p.vk-meta { display: flex; margin: 0; }
+/* an address stays whole while it fits its line, then breaks after «@» or a dot */
+.vk-address { overflow-wrap: break-word; }
+/* one that does not begin the line moves to the next whole */
+.vk-address.is-after { display: inline-block; max-width: 100%; }
+/* a line of facts takes no more than its place holds: an address with no «@» or dot to break at goes on inside the line */
+.vk-meta > :has(> .vk-address) { min-width: 0; }
 
 /* ── StatusStrip ── */
 .vk-strip {
@@ -630,6 +638,9 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-strip--quiet:not(.vk-strip--eyes) { flex-wrap: wrap; }
 .vk-strip--quiet:not(.vk-strip--eyes) > span { flex: 1 1 var(--search-w); min-width: 0; }
 .vk-strip--quiet > span + :is(.vk-btn, .vk-iconbtn) { margin-left: auto; }
+/* two ways out: side by side, or one under the other where they do not fit, always at the line's end */
+.vk-strip__act { display: contents; }
+.vk-strip__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
 /* whose eyes these are: the words take what the project's choice and the way back leave */
 .vk-strip--eyes > span { flex: 1; min-width: 0; }
 .vk-strip--eyes > .vk-select { flex: 0 1 auto; min-width: 0; }
@@ -649,6 +660,28 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-skelrow__label { width: var(--label-w); flex: none; display: flex; align-items: center; padding: 0 var(--sp-16); border-right: var(--bw) solid var(--line); }
 .vk-skelrow__lane { flex: 1; position: relative; }
 .vk-skelrow__bar { position: absolute; top: var(--sp-8); }
+
+/* ── LabelsField, LabelTags: a record's labels, each in the field with the button that takes it off, and as they are read ── */
+.vk-labels { position: relative; width: 100%; min-width: 0; }
+.vk-labels__box { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: calc((var(--control-h) - var(--hit-min)) / 2 - var(--bw)) var(--sp-4); cursor: text; }
+.vk-labels__one, .vk-labeltags__one {
+  display: inline-flex; align-items: center; box-sizing: border-box; min-width: 0; max-width: 100%; min-height: var(--hit-min); border: var(--bw) solid var(--line); border-radius: var(--r-control);
+  background: var(--surface-sunk); color: var(--ink); font-size: var(--fs-12); line-height: var(--lh-16); font-weight: var(--fw-medium); overflow-wrap: anywhere;
+}
+.vk-labels__one { padding-left: var(--sp-8); cursor: default; }
+.vk-labels__word { min-width: 0; padding-block: var(--sp-2); }
+.vk-labels__off { flex: none; align-self: stretch; display: grid; place-items: center; width: var(--hit-min); padding: 0; border: 0; border-radius: var(--r-bar); background: transparent; color: var(--ink-muted); cursor: pointer; }
+.vk-labels__off:hover:not([aria-disabled="true"]) { background: var(--state-hover); color: var(--ink); }
+.vk-labels__off[aria-disabled="true"] { cursor: default; }
+.vk-labels__in { flex: 1 1 var(--col-w-s); min-width: 0; height: var(--hit-min); padding: 0 var(--sp-8); border: 0; background: transparent; color: inherit; font: inherit; outline: none; }
+.vk-labels__in::placeholder { color: var(--ink-faint); }
+.vk-labels__left { display: block; margin-top: var(--sp-4); color: var(--ink-muted); font-size: var(--fs-12); line-height: var(--lh-16); overflow-wrap: anywhere; }
+.vk-labels__asks { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin-top: var(--sp-8); }
+.vk-labels__mark { border-color: transparent; background: transparent; color: var(--ink-muted); }
+.vk-labeltags { display: flex; flex-wrap: wrap; gap: var(--sp-4); min-width: 0; }
+.vk-labeltags__one { padding: var(--sp-2) var(--sp-8); }
+a.vk-labeltags__one { text-decoration: underline; text-decoration-color: var(--ink-muted); text-underline-offset: var(--sp-2); }
+a.vk-labeltags__one:hover { text-decoration-color: currentColor; background: var(--surface); }
 
 /* ── FilterChip: a filter that is on or off; on = soft accent fill, a tick and a darker edge ── */
 .vk-chip {
@@ -792,7 +825,7 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-toast__text { flex: 1; min-width: 0; }
 .vk-toast > .vk-icon:first-child { flex: none; color: var(--toast-good); }
 .vk-toast--deleted > .vk-icon:first-child, .vk-toast--failed > .vk-icon:first-child { color: var(--toast-bad); }
-.vk-toast--slow > .vk-icon:first-child { color: inherit; }
+.vk-toast--slow > .vk-icon:first-child, .vk-toast--note > .vk-icon:first-child { color: inherit; }
 .vk-toast__action { flex: none; min-height: var(--hit-min); padding: 0 var(--sp-8); border: 0; border-radius: var(--r-control); background: transparent;
   color: var(--toast-action); font: var(--fw-semibold) var(--fs-13)/var(--lh-18) var(--font-sans); cursor: pointer; }
 .vk-toast__action:hover { background: var(--state-hover); }
@@ -834,7 +867,7 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-menu__hint { color: var(--ink-muted); font-size: var(--fs-12); white-space: normal; overflow-wrap: anywhere; }
 .vk-menu__pick { display: inline-flex; align-items: center; gap: var(--sp-4); min-width: 0; height: var(--control-h); padding: 0 var(--sp-6) 0 var(--sp-8);
   border: 0; border-radius: var(--r-control); background: transparent; color: var(--ink-muted); font: var(--fw-medium) var(--fs-13)/1 var(--font-sans); cursor: pointer; white-space: nowrap; }
-.vk-menu__pick:hover, .vk-menu__pick.is-pressed { background: var(--state-hover); color: var(--ink); }
+.vk-menu__pick:not([aria-disabled="true"]):hover, .vk-menu__pick.is-pressed { background: var(--state-hover); color: var(--ink); }
 .vk-menu__picked { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .vk-menu__pick .vk-icon { flex: none; transition: transform var(--dur-quick); }
 .vk-menu__pick.is-pressed .vk-icon { transform: rotate(180deg); }
@@ -957,7 +990,7 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-datefield__btn.is-soon .vk-soon { margin-left: auto; }
 /* high contrast: the system's own «disabled» colour for the part, and the mark keeps its shape as an outlined pill */
 @media (forced-colors: active) {
-  :is(.vk-btn, .vk-seg__opt, .vk-select__btn, .vk-select__opt, .vk-menu__item, .vk-input, .vk-chip, .vk-stepper, .vk-stepper__btn)[aria-disabled="true"], .vk-input.is-soon, .vk-select.is-soon .vk-select__btn { color: GrayText; border-color: GrayText; }
+  :is(.vk-btn, .vk-seg__opt, .vk-select__btn, .vk-select__opt, .vk-menu__item, .vk-menu__pick, .vk-input, .vk-chip, .vk-stepper, .vk-stepper__btn)[aria-disabled="true"], .vk-input.is-soon, .vk-select.is-soon .vk-select__btn { color: GrayText; border-color: GrayText; }
   :is(.vk-btn, .vk-seg__opt, .vk-select__opt, .vk-menu__item, .vk-input, .vk-datefield__btn).is-soon > :not(.vk-soon), .vk-btn.is-off > *, .vk-select.is-soon .vk-select__btn > :not(.vk-soon) { opacity: 1; }
   .vk-soon .vk-tag { border: var(--bw) solid CanvasText; }
 }
@@ -975,6 +1008,11 @@ p.vk-meta { display: flex; margin: 0; }
     content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, var(--hit-touch)); height: max(100%, var(--hit-touch)); transform: translate(-50%, -50%);
   }
   .vk-toggle { min-height: var(--hit-touch); }
+  :is(.vk-labels__one, a.vk-labeltags__one) { min-height: var(--hit-touch); }
+  .vk-labels__off { width: var(--hit-touch); }
+  a.vk-labeltags__one { min-width: var(--hit-touch); justify-content: center; }
+  .vk-labels__box { padding-block: var(--sp-4); }
+  .vk-labels__in { height: calc(var(--hit-touch) - var(--sp-4) * 2 - var(--bw) * 2); }
   .vk-select__opt { min-height: var(--hit-touch); }
   /* seven days, each a finger wide; on the narrowest phone they share the window's width */
   .vk-cal { width: min(calc((var(--hit-touch) + var(--bw) * 2) * 7 + var(--sp-8) * 2), calc(100vw - var(--sp-8) * 2)); }
@@ -1064,10 +1102,21 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-side__nav { position: relative; flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--sp-12); padding: var(--sp-12) var(--sp-8); }
 .vk-side__group { display: flex; flex-direction: column; gap: var(--sp-2); }
 .vk-side__title { padding: var(--sp-4) var(--sp-8); }
-.vk-side__fold { display: flex; align-items: center; gap: var(--sp-4); width: 100%; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; border-radius: var(--r-control); }
+.vk-side__fold { display: flex; align-items: center; gap: var(--sp-4); width: 100%; min-height: calc(var(--sp-24) + var(--sp-4)); border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; border-radius: var(--r-control); }
 .vk-side__fold:hover { background: var(--state-hover); }
 .vk-side__fold:focus-visible { outline-offset: var(--focus-inset); }
-.vk-side__more { margin-left: auto; font-family: var(--font-mono); }
+/* folded with the open page inside: the look of a current entry, and what waits there at the row's end, as the entries' own */
+.vk-side__fold.is-here { background: var(--accent-soft); color: var(--ink); }
+.vk-side__fold > .vk-side__count { margin: 0 calc(-1 * var(--sp-4)) 0 auto; }
+/* the line above the areas: when the data was read, reading it again, all the parts at once */
+.vk-side__line { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-8) 0 0 var(--sp-8); border-top: var(--bw) solid var(--line); }
+/* two times that do not fit side by side stand one under the other, neither is cut */
+.vk-side__sub.vk-side__times { flex: 1; min-width: 0; white-space: normal; }
+.vk-side__times > span { white-space: nowrap; }
+.vk-side__refresh { flex: none; }
+.vk-side__item.is-busy { cursor: progress; }
+.vk-side__item.is-busy .vk-icon { animation: vk-spin var(--dur-spin) linear infinite; }
+@media (prefers-reduced-motion: reduce) { .vk-side__refresh .is-busy .vk-icon { animation: none; } }
 .vk-side__item {
   position: relative; display: flex; align-items: center; gap: var(--sp-8); width: 100%; min-height: calc(var(--control-h) + var(--sp-4)); padding: 0 var(--sp-4);
   border: 0; border-radius: var(--r-control); background: transparent; color: var(--ink-muted);
@@ -1094,9 +1143,6 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-side__sub.is-stale { color: var(--danger); font-weight: var(--fw-medium); }
 .vk-side__item--two.vk-menu__row .vk-side__label { color: var(--ink); }
 .vk-side__end { flex: none; color: var(--ink-muted); display: inline-flex; }
-.vk-side__item.is-busy { cursor: progress; }
-.vk-side__item.is-busy .vk-side__spin .vk-icon { animation: vk-spin var(--dur-spin) linear infinite; }
-@media (prefers-reduced-motion: reduce) { .vk-side__item.is-busy .vk-side__spin .vk-icon { animation: none; } }
 /* folded to its icons: each item is its icon, named by its tooltip */
 .vk-side.is-rail { width: var(--side-rail-w); }
 .vk-side.is-rail .vk-side__head { justify-content: center; padding: 0; }
@@ -1108,6 +1154,7 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-side.is-rail .vk-side__group:first-child .vk-side__title { display: none; }
 .vk-side.is-rail .vk-side__item { justify-content: center; padding: 0; }
 .vk-side.is-rail .vk-side__icon { margin: 0; }
+.vk-side.is-rail .vk-side__line { padding: var(--sp-8) 0 0; }
 /* narrow layout (960-1179px): the filter bar's padding tightens */
 @media (max-width: 1179px) {
   .vk-filters { padding: var(--sp-8) var(--sp-12); }
@@ -1201,7 +1248,8 @@ p.vk-meta { display: flex; margin: 0; }
 .vk-app--phone > .vk-stage { min-height: 0; }
 .vk-app--phone .vk-side.is-over { position: relative; inset: auto; flex: 1; width: 100%; border-right: 0; box-shadow: none; z-index: auto; }
 .vk-app--phone:has(> .vk-side.is-over) > .vk-stage { display: none; }
-.vk-app--phone .vk-side :is(.vk-side__item, .vk-ws--btn, .vk-side__fold) { min-height: var(--hit-touch); }
+.vk-side.is-over :is(.vk-side__item, .vk-ws--btn, .vk-side__fold) { min-height: var(--hit-touch); }
+.vk-side.is-over .vk-side__line .vk-iconbtn { width: var(--hit-touch); height: var(--hit-touch); }
 
 /* ── PhoneNav: the places at the foot of a phone, 44 px high at least, clear of the home bar ── */
 .vk-phonenav { flex: none; display: flex; padding: 0 var(--sp-4) var(--safe-b); background: var(--surface); border-top: var(--bw) solid var(--line); }
@@ -1262,6 +1310,9 @@ p.vk-meta { display: flex; margin: 0; }
   .vk-filters__end { grid-area: 1 / 3; }
   .vk-filters__chips { grid-area: 2 / 1 / auto / -1; }
 }
+
+/* a view with two ways to look at it and a list beside them: the list says its choice alone, its name stays for readers */
+@media (max-width: 1099px) { .vk-filters__end > .vk-seg ~ .vk-select .vk-select__label { display: none; } }
 
 /* a tablet: the view's tools go on to a second line instead of past the edge */
 @media (max-width: 959px) { .vk-filters { grid-template-columns: auto auto minmax(0, 1fr); } }
@@ -1324,6 +1375,7 @@ body.vk-is-resizing { cursor: col-resize; user-select: none; -webkit-user-select
 /* the month or quarter name stays in sight while its cell scrolls under the label column; overflow: clip (not hidden)
    cuts it at the cell's edge without making the cell a scroll box, so sticky still follows the chart's scroll */
 .vk-scale__tier--top .vk-scale__cell > span { position: sticky; left: calc(var(--label-w) + var(--sp-8)); }
+.vk-scale__tier--top .vk-scale__cell > .is-after { position: absolute; }
 .vk-scale__cell small { font-size: var(--fs-11); color: var(--ink-faint); }
 /* the day zoom: the date over its weekday, two lines («1» / «Tu») - a taller lower tier */
 .vk-scale--day { height: calc(var(--scale-tier-h) + var(--scale-day-h)); }
@@ -1354,11 +1406,11 @@ body.vk-is-resizing { cursor: col-resize; user-select: none; -webkit-user-select
 .vk-offwait__who { font-weight: var(--fw-semibold); }
 .vk-offwait__row > .vk-icon:last-child { margin-left: auto; color: var(--ink-muted); }
 .vk-today { position: absolute; top: 0; width: var(--bw-strong); margin-left: calc(var(--bw-strong) / -2); background: var(--accent); z-index: var(--z-link); pointer-events: none; }
-/* today's date flag: the head of the today line, on the scale's bottom edge, so the exact day reads on the week, month
+/* today's date flag: over today's column in the scale's top tier, never over the rows, so the exact day reads on the week, month
    and quarter zooms (a column says its range, the flag says the day); on the day zoom the day's header is the mark */
-.vk-scale__today { position: absolute; bottom: calc((var(--lh-14) + var(--bw) * 2) / -2 - var(--bw)); transform: translateX(-50%); z-index: var(--z-sticky); padding: var(--bw) var(--sp-8);
+.vk-scale__today { position: absolute; top: calc((var(--scale-tier-h) - var(--lh-14)) / 2 - var(--bw)); transform: translateX(-50%); z-index: var(--z-sticky); padding: var(--bw) var(--sp-8);
   border-radius: var(--r-pill); background: var(--accent); color: var(--accent-ink); font-size: var(--fs-11); font-weight: var(--fw-semibold);
-  line-height: var(--lh-14); white-space: nowrap; box-shadow: 0 0 0 var(--bw-strong) var(--surface); pointer-events: none; }
+  line-height: var(--lh-14); white-space: nowrap; box-shadow: 0 0 0 var(--bw-strong) var(--surface-sunk); pointer-events: none; }
 
 /* the label column's fold-all icon button sits on the heading's baseline, at its right end */
 .vk-grid__corner .vk-iconbtn { margin: 0 calc(var(--sp-8) * -1) calc(var(--sp-6) * -1) 0; }
@@ -1437,8 +1489,8 @@ button.vk-row__name:hover { text-decoration: underline; text-underline-offset: v
   border: var(--bw) solid transparent; border-radius: var(--r-bar); overflow: hidden;
 }
 .vk-bar__fill { position: absolute; left: 0; top: 0; bottom: 0; }
-.vk-bar--todo { background: var(--bar-todo); border-color: var(--bar-todo-edge); }
-.vk-bar--todo .vk-bar__fill { background: var(--bar-todo-edge); }
+.vk-bar--todo, .vk-bar--canceled { background: var(--bar-todo); border-color: var(--bar-todo-edge); }
+.vk-bar--todo .vk-bar__fill, .vk-bar--canceled .vk-bar__fill { background: var(--bar-todo-edge); }
 .vk-bar--progress { background: var(--bar-progress); border-color: var(--bar-progress-fill); }
 .vk-bar--progress .vk-bar__fill { background: var(--bar-progress-fill); }
 .vk-bar--blocked { background: var(--bar-blocked); border-color: var(--bar-blocked-fill); }
@@ -1473,7 +1525,7 @@ button.vk-row__name:hover { text-decoration: underline; text-underline-offset: v
 
 /* ── Milestone ── */
 .vk-ms {
-  position: absolute; top: 50%; width: var(--ms); height: var(--ms); margin: calc(var(--ms) / -2) 0 0 calc(var(--ms) / -2); padding: 0; z-index: var(--z-mark);
+  position: absolute; top: calc(50% + var(--ms-y, 0px)); width: var(--ms); height: var(--ms); margin: calc(var(--ms) / -2) 0 0 calc(var(--ms) / -2); padding: 0; z-index: var(--z-mark);
   transform: rotate(45deg); border: 0; border-radius: var(--r-hair); background: var(--ink);
 }
 .vk-ms--late, .vk-ms--risk { background: var(--danger); }
@@ -1516,7 +1568,7 @@ button.vk-row__name:hover { text-decoration: underline; text-underline-offset: v
 
 /* ── PaymentMarker: a coin, the same size for every amount; the shape and the colour both tell the state ── */
 .vk-pay {
-  position: absolute; top: 50%; width: var(--coin); height: var(--coin); margin: calc(var(--coin) / -2) 0 0 calc(var(--coin) / -2); padding: 0; z-index: var(--z-coin); box-sizing: border-box;
+  position: absolute; top: calc(50% + var(--pay-y, 0px)); width: var(--coin); height: var(--coin); margin: calc(var(--coin) / -2) 0 0 calc(var(--coin) / -2); padding: 0; z-index: var(--z-coin); box-sizing: border-box;
   display: grid; place-items: center; border-radius: 50%; border: var(--bw-strong) solid var(--pay-none); background: var(--surface);
   color: var(--surface); font: var(--fw-bold) var(--fs-11)/1 var(--font-sans); cursor: pointer;
 }
@@ -1527,28 +1579,29 @@ button.vk-row__name:hover { text-decoration: underline; text-underline-offset: v
 /* apart from the sums (#564): no figure yet, a lead's, in question, will not come - a quiet ring with its own sign, never a colour of its own */
 :is(.vk-pay--noAmount, .vk-pay--notAgreed, .vk-pay--question, .vk-pay--cancelled) { color: var(--ink-muted); }
 .vk-pay--question { border-style: dashed; }
-.vk-pay--ghost { border: var(--bw-strong) dashed var(--baseline); background: transparent; z-index: var(--z-link); cursor: default; }
+/* under every mark that is pressed: near a milestone it takes nothing of its click area */
+.vk-pay--ghost { border: var(--bw-strong) dashed var(--baseline); background: transparent; z-index: var(--z-lane); cursor: default; }
 .vk-pay.is-selected { box-shadow: 0 0 0 var(--bw-strong) var(--surface), 0 0 0 calc(var(--bw-strong) * 2) var(--accent); }
 .vk-pay.is-flash { animation: vk-barflash var(--dur-flash) ease-out; }
-.vk-pay__tail { position: absolute; top: 50%; height: 0; border-top: var(--bw-strong) dotted var(--pay-none); z-index: var(--z-link); pointer-events: none; }
+.vk-pay__tail { position: absolute; top: calc(50% + var(--pay-y, 0px)); height: 0; border-top: var(--bw-strong) dotted var(--pay-none); z-index: var(--z-link); pointer-events: none; }
 .vk-pay__tail--invoiced { border-top-color: var(--pay-invoiced); }
 .vk-pay__tail--paid { border-top-color: var(--pay-paid); }
 :is(.vk-pay__tail--unconfirmed, .vk-pay__tail--partly) { border-top-color: var(--pay-unconfirmed); }
 .vk-pay__tail--overdue { border-top-color: var(--pay-overdue); }
-.vk-pay__slip { position: absolute; top: 50%; height: 0; border-top: var(--bw) dashed var(--baseline); z-index: var(--z-lane); pointer-events: none; }
+.vk-pay__slip { position: absolute; top: calc(50% + var(--pay-y, 0px)); height: 0; border-top: var(--bw) dashed var(--baseline); z-index: var(--z-lane); pointer-events: none; }
 .vk-pay__late {
-  position: absolute; top: 50%; margin-top: calc((var(--coin) / 2 + var(--lh-12)) * -1); transform: translateX(-50%); z-index: var(--z-mark); white-space: nowrap; pointer-events: none;
+  position: absolute; top: calc(50% + var(--pay-y, 0px)); margin-top: calc((var(--coin) / 2 + var(--lh-12)) * -1); transform: translateX(-50%); z-index: var(--z-mark); white-space: nowrap; pointer-events: none;
   font-family: var(--font-mono); font-size: var(--fs-11); font-weight: var(--fw-semibold); color: var(--ink-muted);
 }
 .vk-pay__late.is-overdue { color: var(--pay-overdue); }
 .vk-pay__amount {
-  position: absolute; top: 50%; transform: translateY(-50%); z-index: var(--z-mark); white-space: nowrap; pointer-events: none;
+  position: absolute; top: calc(50% + var(--pay-y, 0px)); transform: translateY(-50%); z-index: var(--z-mark); white-space: nowrap; pointer-events: none;
   font-family: var(--font-mono); font-size: var(--fs-11); font-weight: var(--fw-semibold); line-height: var(--lh-14); color: var(--ink);
   padding: 0 var(--sp-2); background: var(--label-backing); border-radius: var(--r-bar);
 }
 .vk-pay__amount.is-overdue { color: var(--pay-overdue); }
 /* an overdue payment's age: a red dotted line from its own day to today */
-.vk-pay__owed { position: absolute; top: 50%; height: 0; border-top: var(--bw-strong) dotted var(--pay-overdue); z-index: var(--z-link); pointer-events: none; }
+.vk-pay__owed { position: absolute; top: calc(50% + var(--pay-y, 0px)); height: 0; border-top: var(--bw-strong) dotted var(--pay-overdue); z-index: var(--z-link); pointer-events: none; }
 
 /* the stack: one width, 2px surface gaps between parts, the top part's corners rounded */
 .vk-row--money .vk-row__label { font-weight: var(--fw-semibold); }
@@ -1570,16 +1623,30 @@ button.vk-row__name:hover { text-decoration: underline; text-underline-offset: v
 /* Hit zones (WCAG 2.5.8): a mark drawn smaller than --hit-min keeps its look and gets an invisible click area that size.
    Bars need none: they are 16px high in 32px rows, so the spacing exception holds. */
 .vk-pay:not(.vk-pay--ghost):not(.vk-pay--inline)::before, .vk-ms:not(.vk-ms--ghost):not(.vk-ms--inline)::before {
-  content: ''; position: absolute; left: 50%; top: 50%; width: var(--hit-min); height: var(--hit-min); transform: translate(-50%, -50%);
+  content: ''; position: absolute; left: 50%; top: 50%; width: var(--hit-w, var(--hit-min)); height: var(--hit-h, var(--hit-min)); transform: translate(-50%, -50%) translate(var(--hit-x, 0px), var(--hit-y, 0px));
 }
+/* a diamond is turned, its click area is not */
+.vk-ms:not(.vk-ms--ghost):not(.vk-ms--inline)::before { transform: translate(-50%, -50%) rotate(-45deg) translate(var(--hit-x, 0px), var(--hit-y, 0px)); }
 .vk-pay__moves {
-  position: absolute; top: 50%; margin-top: calc(var(--coin) / -2 - (var(--lh-12) + var(--bw) * 2) / 2 - var(--sp-2)); z-index: var(--z-coin); pointer-events: none; padding: 0 var(--sp-2);
+  position: absolute; top: calc(50% + var(--pay-y, 0px)); margin-top: calc(var(--coin) / -2 - (var(--lh-12) + var(--bw) * 2) / 2 - var(--sp-2)); z-index: var(--z-coin); pointer-events: none; padding: 0 var(--sp-2);
   font-family: var(--font-mono); font-size: var(--fs-11); font-weight: var(--fw-bold); line-height: var(--lh-12); color: var(--ink);
   background: var(--surface); border: var(--bw) solid var(--control-border); border-radius: var(--r-pill);
 }
 
 /* Quarter zoom: a month is about 45px, so milestones draw smaller to keep neighbours apart (hit zones stay 24px) */
 .vk-grid--quarter .vk-ms:not(.vk-ms--quiet) { width: var(--ms-s); height: var(--ms-s); margin: calc(var(--ms-s) / -2) 0 0 calc(var(--ms-s) / -2); }
+
+/* A row where a coin and a diamond would touch (rowLines): milestones on the upper line, payments with everything of theirs on the lower one, a free
+   pixel between them. --ms-y and --pay-y are the two lines, from the row's middle; a click area is its own line's part of the row, never over the
+   other's. In the Payments view the coins stay on the middle, over their amounts, and only the diamonds go up. */
+.vk-row.is-two { --ms-y: calc(var(--sp-8) * -1); --pay-y: calc(var(--sp-8) - var(--bw)); --lines-y: calc((var(--ms-y) + var(--pay-y)) / 2); }
+.vk-row--payrow.is-two { --ms-y: calc(var(--coin) * -1 - var(--bw) / 4); --pay-y: 0px; }
+.vk-row.is-two .vk-ms:not(.vk-ms--quiet) { width: var(--ms-s); height: var(--ms-s); margin: calc(var(--ms-s) / -2) 0 0 calc(var(--ms-s) / -2); }
+.vk-row.is-two .vk-ms { --hit-h: calc(var(--lane-h) / 2 + var(--lines-y)); --hit-y: calc(var(--lines-y) / 2 - var(--lane-h) / 4 - var(--ms-y)); }
+.vk-row.is-two .vk-pay { --hit-h: calc(var(--lane-h) / 2 - var(--lines-y)); --hit-y: calc(var(--lines-y) / 2 + var(--lane-h) / 4 - var(--pay-y)); }
+.vk-row.is-two .vk-pay__late { margin-top: 0; transform: translate(-50%, -50%); line-height: var(--lh-12); background: var(--label-backing); border-radius: var(--r-bar); }
+:is(.vk-pay__moves.is-right, .vk-pay__moves.is-left) { margin-top: 0; transform: translateY(-50%); }
+.vk-pay__moves.is-left { transform: translate(-100%, -50%); }
 
 /* marks answer the pointer: a small lift on a spring, so a 12px diamond or a 14px coin reads as clickable */
 .vk-ms:not(.vk-ms--ghost):not(.vk-ms--inline), .vk-pay:not(.vk-pay--ghost):not(.vk-pay--inline) { transition: transform var(--dur-move) var(--ease-spring), box-shadow var(--dur-quick) ease; }
@@ -1682,6 +1749,9 @@ button.vk-row__name:hover { text-decoration: underline; text-underline-offset: v
 /* ── SummaryBar (kitFigures.jsx): the totals on top of a view ── */
 /* ── Figures (kitFigures.jsx): a row of named figures - the name above, the figure in mono, a judgement under it ── */
 .vk-figs { display: flex; flex-wrap: wrap; gap: var(--sp-8) var(--sp-32); margin: 0; flex: 1; min-width: 0; }
+.vk-figs__part { flex: 1; min-width: 0; }
+.vk-figs__part > p { margin: 0 0 var(--sp-4); }
+.vk-mtable__part { display: block; margin: 0; font-weight: var(--fw-regular); }
 .vk-figs--s { gap: var(--sp-8) var(--sp-16); }
 .vk-fig { display: flex; flex-direction: column; gap: var(--sp-2); min-width: var(--name-min-w); }
 .vk-fig dt { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-12); color: var(--ink-muted); white-space: nowrap; }
@@ -1753,6 +1823,11 @@ button.vk-dtable__name:hover { text-decoration: underline; text-underline-offset
 .vk-dtable__row th > .vk-dtable__sub > .vk-inlinelink { display: inline-flex; align-items: center; min-height: var(--hit-min); }
 /* a figure's second line is words: the text face, not the figures' mono */
 .vk-dtable td.vk-num .vk-dtable__sub { font-family: var(--font-sans); font-variant-numeric: normal; }
+/* the words of a partial total, a group's note and the total's name break rather than push the next column off the screen */
+.vk-dtable__sub > [data-part="seen"], .vk-dtable__group th, .vk-dtable__total th { white-space: normal; }
+/* closed across the months: the words keep to the right edge in sight, wherever the months are scrolled to */
+.vk-mtable td.is-closed { font-family: var(--font-sans); }
+.vk-mtable td.is-closed > * { display: inline-block; position: sticky; right: var(--sp-12); }
 .vk-dtable__per { font-family: var(--font-sans); font-size: var(--fs-12); color: var(--ink-muted); }
 
 /* src/web/views.css */
@@ -1790,10 +1865,9 @@ button.vk-dtable__name:hover { text-decoration: underline; text-underline-offset
 /* its button's own inset is taken back, so under the text (a narrow window) its word begins where the text does; the gap keeps the two as far apart on one line */
 .vk-stagecount { flex: none; margin: 0; padding: var(--sp-4) var(--sp-16); column-gap: calc(var(--sp-8) + var(--btn-inset)); }
 .vk-minecount.vk-stagecount .vk-btn { margin-inline-start: calc(var(--btn-inset) * -1); }
-/* inside a page or a card with a margin of its own the line begins where its neighbours do; over «Problems» in columns it stands across them */
+/* inside a page or a card with a margin of its own the line begins where its neighbours do */
 :is(.vk-myday, .vk-phone, .vk-chartcard, .vk-dialog) .vk-stagecount { padding-inline: 0; }
 .vk-duo__list .vk-stagecount { padding-inline: var(--sp-12); }
-.vk-dialog__flow > .vk-stagecount { column-span: all; }
 .vk-phone .vk-minecount .vk-btn { margin-left: calc(var(--btn-inset) * -1); }
 .vk-board { position: absolute; inset: 0; overflow: auto; padding-bottom: var(--assist-room, 0px); display: grid; grid-template-columns: var(--board-cols); align-content: start; background: var(--bg); }
 .vk-board__head, .vk-board__row, .vk-board__lane { display: contents; }
@@ -1905,6 +1979,7 @@ body.vk-is-carrying, body.vk-is-carrying * { cursor: grabbing; user-select: none
 .vk-tcard__top { display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; }
 .vk-tcard__top:empty { display: none; }
 .vk-tcard__flag { display: inline-flex; color: var(--danger); }
+.vk-tcard__flag.is-low { color: var(--ink-muted); }
 .vk-tcard__repeat { display: inline-flex; color: var(--ink-muted); }
 .vk-tcard__title { font-size: var(--fs-13); line-height: var(--lh-18); font-weight: var(--fw-medium); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .vk-tcard__meta { display: flex; align-items: center; gap: var(--sp-8); min-height: var(--chip-h); font-size: var(--fs-12); color: var(--ink-muted); }
@@ -2095,7 +2170,7 @@ body.vk-is-carrying, body.vk-is-carrying * { cursor: grabbing; user-select: none
 .vk-row--milestones { background: var(--surface-sunk); }
 .vk-row--milestones .vk-row__label { font-weight: var(--fw-semibold); }
 .vk-ms__name {
-  position: absolute; top: 50%; transform: translateY(-50%); max-width: var(--ms-name-max); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  position: absolute; top: calc(50% + var(--ms-y, 0px)); transform: translateY(-50%); max-width: var(--ms-name-max); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: var(--fs-11); line-height: var(--lh-16); color: var(--ink-muted); pointer-events: none; z-index: var(--z-mark);
 }
 /* a sprint over its days, a version's flag on its release day (#413) */
@@ -2322,16 +2397,9 @@ button.vk-glist__name { cursor: pointer; }
 /* a record's title with its state after it: «Quill — stage 2  ● Came in part» */
 .vk-dialog__titleline { display: inline-flex; align-items: center; flex-wrap: wrap; column-gap: var(--sp-12); row-gap: var(--sp-2); }
 .vk-dialog__state { display: inline-flex; align-items: center; font-size: var(--fs-13); }
-/* full screen: the window takes the page; its cards (and a chart card) flow into as many columns as fit; the lead
-   line, the problems and a form's own frame go across */
+/* full screen: a chart's or a wide table's window takes the page */
 .vk-dialog-layer.is-full { padding: 0; }
 .vk-dialog.is-full { width: 100%; height: 100%; max-height: none; border-radius: 0; }
-.vk-dialog--single.is-full .vk-dialog__body, .vk-dialog.is-full .vk-editform {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--dialog-col-min), 100%), 1fr)); align-items: start; align-content: start; gap: var(--sp-24); }
-/* what stands alone in the window has no neighbour to share the columns with: it takes them all (a chart, a table) */
-.vk-dialog--single.is-full .vk-dialog__body > :only-child { grid-column: 1 / -1; }
-.vk-dialog--single.is-full .vk-dialog__body:has(> .vk-chartwin) { align-items: stretch; align-content: stretch; }
-.vk-dialog.is-full :is(.vk-dialog__body, .vk-editform) > :is(.vk-lead, .vk-warns, .vk-editform, .vk-ptable) { grid-column: 1 / -1; }
 @media (max-width: 719px) { .vk-dialog__size { display: none; } }
 /* a page (#433): in the view's place beside the side menu, the way back over its name; the view under it keeps its place, unseen */
 .vk-dialog.is-page { position: absolute; inset: 0; border: 0; box-shadow: none; animation: none; }
@@ -2339,20 +2407,7 @@ button.vk-glist__name { cursor: pointer; }
 .vk-dialog.is-page .vk-dialog__head { flex-direction: column; align-items: flex-start; padding: var(--sp-12) var(--sp-24) var(--sp-16); }
 .vk-dialog.is-page .vk-dialog__head > .vk-btn { margin-left: calc(var(--btn-inset) * -1); }
 .vk-dialog.is-page .vk-dialog__title { flex: none; font: var(--fw-semibold) var(--fs-20)/var(--lh-28) var(--font-sans); }
-.vk-dialog--single.is-page .vk-dialog__body { display: block; }
-/* a page's cards run down the columns that fit, each right under the one above, so a short card leaves no hole beside a tall one; a line,
-   a table, a form, what unfolds and a card with no neighbour go across */
-.vk-dialog__flow { columns: var(--dialog-col-min); column-gap: var(--sp-24); }
-.vk-dialog .vk-dialog__flow > * { break-inside: avoid; margin-bottom: var(--sp-24); }
-.vk-dialog .vk-dialog__flow > :last-child { margin-bottom: 0; }
-/* the space at the foot of a column is dropped before what goes across, so that brings its own */
-.vk-dialog .vk-dialog__flow > * + :is(.vk-lead, .vk-warns, .vk-editform, .vk-ptable, .vk-more, .is-fold) { margin-top: var(--sp-24); }
-.vk-dialog__flow > :is(.vk-lead, .vk-warns, .vk-editform, .vk-ptable, .vk-more, .is-fold), .vk-dialog__flow > :not(:is(.vk-lead, .vk-warns, .vk-editform, .vk-ptable, .vk-more, .is-fold)):is(:first-child, :is(.vk-lead, .vk-warns, .vk-editform, .vk-ptable, .vk-more, .is-fold) + *):is(:last-child, :has(+ :is(.vk-lead, .vk-warns, .vk-editform, .vk-ptable, .vk-more, .is-fold))) { column-span: all; }
-/* a form is filled in from top to bottom, in one column: a field never moves to another one while it is typed in */
-.vk-dialog.is-page .vk-editform { display: flex; align-items: stretch; }
 .vk-dialog__foot[hidden] { display: none; }
-/* in columns the sections stand side by side: no line between them */
-.vk-dialog.is-full .vk-problems__sec + .vk-problems__sec { margin-top: 0; padding-top: 0; border-top: 0; }
 .vk-dialog__foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-8); padding: var(--sp-12) var(--sp-24); border-top: var(--bw) solid var(--line); background: var(--surface); }
 .vk-dialog__foot .vk-error--banner { flex: 1; margin: 0; }
 /* a note shown while the window is open (Toast): drawn over the row of buttons, whatever the row's height, and read after it; the place has no height, so nothing moves */
@@ -2363,11 +2418,8 @@ button.vk-glist__name { cursor: pointer; }
 /* the body ends with room for the note, so all of it scrolls clear, and so does what takes the focus. The room lies past the content and adds no height (its margins take it back):
    a window as tall as it needs stays as tall. Only a window lower than the note grows, so the note never lies on its head */
 .vk-dialog__main:has(> .vk-dialog__notes .vk-toast) > .vk-dialog__body { --note-room: calc(var(--note-h, 0px) + var(--sp-24)); min-height: var(--note-room); scroll-padding-bottom: var(--note-room); scrollbar-width: var(--note-bar, auto); }
-.vk-dialog__main:has(> .vk-dialog__notes .vk-toast) > .vk-dialog__body::after { content: ''; display: block; flex: none; grid-column: 1 / -1; height: var(--note-room); margin-bottom: calc(-1 * var(--note-room)); }
+.vk-dialog__main:has(> .vk-dialog__notes .vk-toast) > .vk-dialog__body::after { content: ''; display: block; flex: none; height: var(--note-room); margin-bottom: calc(-1 * var(--note-room)); }
 .vk-dialog--single > .vk-dialog__main > .vk-dialog__body::after { margin-top: calc(-1 * var(--sp-24)); }
-/* a chart in full size fills the body's one row: the room hangs under that row, since a row of its own would take half of the height */
-.vk-dialog--single.is-full > .vk-dialog__main > .vk-dialog__body:has(> .vk-chartwin)::after { grid-row: 1; align-self: end; margin-top: 0; }
-.vk-dialog--single.is-full .vk-dialog__body > .vk-chartwin { grid-row: 1; }
 @media (max-width: 719px) {
   .vk-dialog { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .vk-dialog__nav { flex-direction: row; padding: var(--sp-8) var(--sp-12); border-right: 0; border-bottom: var(--bw) solid var(--line); }
@@ -2384,6 +2436,8 @@ button.vk-glist__name { cursor: pointer; }
 /* a group of settings: a card of rows, name and hint on the left, the control on the right */
 .vk-prefs { border: var(--bw) solid var(--line); border-radius: var(--r-panel); background: var(--surface); }
 .vk-pref { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-16); min-height: var(--row-h-pref); padding: var(--sp-12) var(--sp-16); }
+/* a row of acts: its buttons side by side, what is said of them beside */
+.vk-pref--acts { flex-wrap: wrap; justify-content: flex-start; gap: var(--sp-12); }
 /* a line between every two rows; a row may stand in a plain wrapper (its own state, a folded part) */
 .vk-pref + .vk-pref, .vk-prefs > * + div:not([class]) > .vk-pref:first-child, .vk-prefs > div:not([class]) + .vk-pref, .vk-prefs > .vk-vh + .vk-pref { border-top: var(--bw) solid var(--line); }
 .vk-prefs > .vk-error { padding: 0 var(--sp-16) var(--sp-12); }
@@ -2536,7 +2590,7 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-paylog__acts { display: flex; margin-top: var(--sp-4); }
 /* a project's stage (#546): its word and the acts on it side by side in the row's value; its form stands in the row's place, in the card or under a step of the history */
 .vk-stagevalue { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-16); }
-.vk-paylog .vk-stageform > .vk-pref { padding-inline: 0; }
+:is(.vk-paylog .vk-stageform, .vk-topicnew) > .vk-pref { padding-inline: 0; }
 .vk-paylog .vk-stageform > .vk-error--banner { margin-inline: 0; }
 /* a contract line's history (LineDialog): its steps from the contract to today; a replaced version struck through,
    its hours kept in sight (project practice configuration management: earlier versions kept, never overwritten) */
@@ -2579,6 +2633,9 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-wizard__foot { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-12) var(--sp-24); border-top: var(--bw) solid var(--line); background: var(--surface); }
 .vk-wizard__foot > :first-child { flex: 1; margin: 0; }
 .vk-wizard__cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--field-w-s) * 2)); gap: var(--sp-24); align-items: start; }
+/* whose a new workspace will be, or the accounts to take instead (OwnerField): the way out of the choice stands at its left edge */
+.vk-owner > .vk-gbtn { margin-top: var(--sp-4); }
+.vk-owner__more { display: flex; }
 /* the app in small beside a new workspace's fields (WorkspacePreview) */
 .vk-wspreview { height: var(--field-w); border: var(--bw) solid var(--line); border-radius: var(--r-panel); background: var(--surface-sunk); overflow: hidden; padding: var(--sp-16) 0 0 var(--sp-16); box-sizing: border-box; }
 .vk-wspreview__side { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--sp-16); padding: var(--sp-12); border: var(--bw) solid var(--line); border-right: 0; border-bottom: 0; border-top-left-radius: var(--r-control); background: var(--bg); }
@@ -2658,8 +2715,7 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-progress__bar.is-busy { width: 30%; animation: vk-progress-busy var(--dur-spin) linear infinite; }
 @keyframes vk-progress-busy { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 @media (prefers-reduced-motion: reduce) { .vk-progress__bar, .vk-progress__bar.is-busy { animation: none; transition: none; } }
-/* the setup's rows: the test button and its result, the saved token, a person with their accounts */
-.vk-setup__test { flex-wrap: wrap; justify-content: flex-start; gap: var(--sp-12); }
+/* the setup's rows: how a test went, the saved token, a person with their accounts */
 .vk-setup__result { display: inline-flex; align-items: center; gap: var(--sp-4); }
 .vk-setup__result.is-good { color: var(--good); }
 .vk-setup__result.is-bad { color: var(--danger); }
@@ -2807,16 +2863,15 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-signin__pt { display: grid; place-items: center; flex: none; width: var(--icon-box); height: var(--icon-box); border-radius: var(--r-control); background: var(--surface); color: var(--accent); border: var(--bw) solid var(--line); }
 /* who was refused: their account, as a chip above the title */
 .vk-signin__who { display: flex; align-items: center; justify-content: center; gap: var(--sp-8); align-self: center; padding: var(--sp-4) var(--sp-12) var(--sp-4) var(--sp-4); border: var(--bw) solid var(--line); border-radius: var(--r-pill); font-size: var(--fs-13); line-height: var(--lh-18); color: var(--ink); }
-/* TrackerMatch: «Which of these is you?» - a search over one-choice rows */
-.vk-match { display: flex; flex-direction: column; gap: var(--sp-12); }
-.vk-match > .vk-btn { justify-content: center; }
-.vk-match__list { position: relative; margin: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-4); max-height: var(--list-max-h); overflow-y: auto; padding: var(--sp-2); }
-.vk-match__row { display: flex; align-items: center; gap: var(--sp-12); width: 100%; min-height: var(--hit-touch); padding: var(--sp-8) var(--sp-12); border: var(--bw) solid var(--line); border-radius: var(--r-control); background: var(--surface); text-align: left; }
-.vk-match__row:hover:not([aria-disabled="true"], .is-on) { background: var(--surface-hover); }
-.vk-match__row.is-on { border-color: var(--accent); background: var(--accent-soft); }
-.vk-match__mark { display: grid; place-items: center; flex: none; width: calc(var(--sp-16) + var(--sp-4)); height: calc(var(--sp-16) + var(--sp-4)); border-radius: var(--r-pill); border: var(--bw) solid var(--line-strong); color: var(--accent-ink); }
-.vk-match__row.is-on .vk-match__mark { background: var(--accent); border-color: var(--accent); }
-.vk-match__none { margin: 0; padding: var(--sp-16); text-align: center; color: var(--ink-muted); font-size: var(--fs-13); line-height: var(--lh-18); }
+/* PersonPick: one of several accounts as a row, and the list they stand in */
+.vk-ppick__list { position: relative; margin: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-4); max-height: var(--list-max-h); overflow-y: auto; padding: var(--sp-2); }
+.vk-ppick__row { display: flex; align-items: center; gap: var(--sp-12); width: 100%; min-height: var(--hit-touch); padding: var(--sp-8) var(--sp-12); border: var(--bw) solid var(--line); border-radius: var(--r-control); background: var(--surface); text-align: left; }
+.vk-ppick__row:hover:not([aria-disabled="true"], .is-on) { background: var(--surface-hover); }
+.vk-ppick__row.is-on { border-color: var(--accent); background: var(--accent-soft); }
+.vk-ppick__mark { display: grid; place-items: center; flex: none; width: calc(var(--sp-16) + var(--sp-4)); height: calc(var(--sp-16) + var(--sp-4)); border-radius: var(--r-pill); border: var(--bw) solid var(--line-strong); color: var(--accent-ink); }
+.vk-ppick__row.is-on .vk-ppick__mark { background: var(--accent); border-color: var(--accent); }
+/* a long address goes on to the next line, never past the row (WCAG 2.2, 1.4.10) */
+.vk-ppick__text { overflow-wrap: anywhere; }
 .vk-signin__main { display: flex; flex-direction: column; min-width: 0; }
 .vk-signin { flex: 1; width: min(100%, var(--signin-w)); margin: 0 auto; padding: var(--sp-24); display: flex; flex-direction: column; justify-content: center; gap: var(--sp-16); }
 .vk-signin__card { display: flex; flex-direction: column; gap: var(--sp-16); padding: calc(var(--sp-24) + var(--sp-8)) var(--sp-24) var(--sp-24); border: var(--bw) solid var(--line);
@@ -2843,9 +2898,9 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
   border-radius: var(--r-panel); background: var(--surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
 .vk-signin__ws:hover:not(.is-asked, [aria-disabled="true"]) { background: var(--surface-hover); }
 /* another row is being opened, or the person signed out: Material 3's disabled content, as kit.css has it for the buttons */
-:is(.vk-signin__ws, .vk-match__row, .vk-gbtn)[aria-disabled="true"] { cursor: default; }
-:is(.vk-signin__ws, .vk-match__row, .vk-gbtn)[aria-disabled="true"] > * { opacity: var(--opacity-disabled); }
-@media (forced-colors: active) { :is(.vk-signin__ws, .vk-match__row, .vk-gbtn)[aria-disabled="true"] { color: GrayText; border-color: GrayText; } :is(.vk-signin__ws, .vk-match__row, .vk-gbtn)[aria-disabled="true"] > * { opacity: 1; } }
+:is(.vk-signin__ws, .vk-ppick__row, .vk-gbtn)[aria-disabled="true"] { cursor: default; }
+:is(.vk-signin__ws, .vk-ppick__row, .vk-gbtn)[aria-disabled="true"] > * { opacity: var(--opacity-disabled); }
+@media (forced-colors: active) { :is(.vk-signin__ws, .vk-ppick__row, .vk-gbtn)[aria-disabled="true"] { color: GrayText; border-color: GrayText; } :is(.vk-signin__ws, .vk-ppick__row, .vk-gbtn)[aria-disabled="true"] > * { opacity: 1; } }
 /* the names entered in a copy on one's own machine: seven in sight; of more six and a half, so the cut row says that the list scrolls; in a low window
    what stands around the list (the card's words and buttons, the page's head and foot) keeps its room first, and the list ends in the middle of a row there too, two names and a half
    at the least. The room at its edges is the focus ring's */
@@ -2883,13 +2938,38 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 /* ClientConsent: the SignIn card alone, one column - an outside AI client asks to work as the person (#167) */
 .vk-signin-page--one { grid-template-columns: minmax(0, 1fr); }
 .vk-consent__field { display: flex; flex-direction: column; gap: var(--sp-6); }
-.vk-consent__one { font-weight: var(--fw-semibold); font-size: var(--fs-13); color: var(--ink); }
 .vk-consent__btns { display: flex; flex-direction: column; gap: var(--sp-8); }
 .vk-consent__btns .vk-btn { justify-content: center; }
+/* where a client works (ClientSpaces): the box, the mark and the name are one press; what it may do there goes under them where both do not fit */
+.vk-cspaces { display: flex; flex-direction: column; gap: var(--sp-6); }
+.vk-cspace, .vk-clientrow { flex-wrap: wrap; gap: var(--sp-8) var(--sp-12); }
+.vk-cspace__who, .vk-clientrow__who { display: flex; align-items: center; gap: var(--sp-8); flex: 1 1 max-content; min-width: 0; }
+/* the day and the last use may take two lines: the rights stay beside them */
+.vk-clientrow__who { flex-basis: calc(var(--field-w-s) * 2); }
+.vk-cspace__less { display: contents; }
+label.vk-cspace__who { cursor: pointer; }
+.vk-cspace__who > :not(.vk-pref__text) { flex: none; }
+.vk-cspace__ctl, .vk-clientrow__ctl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); flex: 0 1 auto; }
+/* on the narrowest page the two rights stand one under another, and the last button's words wrap */
+:is(.vk-cspace__ctl, .vk-clientrow__ctl) > .vk-seg { flex-wrap: wrap; }
+:is(.vk-cspace__ctl, .vk-clientrow__ctl) > .vk-seg > .vk-seg__opt { flex: 1; }
+.vk-cspace__other > .vk-btn { min-width: 0; max-width: 100%; height: auto; min-height: var(--control-h); white-space: normal; text-align: start; }
+.vk-cspace__other .vk-btn__label { white-space: normal; }
+.vk-cspace__said, .vk-clientrow__said { display: flex; flex-direction: column; gap: var(--sp-2); flex: 1 0 100%; }
+.vk-cspace__said:not(:has(:not(:empty))), .vk-cspace__said > :empty { position: absolute; }
+/* a workspace a line, where the window ends */
+.vk-consent__where { display: block; }
 /* how a page of one card ended: its icon in the tone of the answer, quiet where nothing was asked for; never the company's colour */
 .vk-consent__end { display: flex; flex-direction: column; align-items: center; gap: var(--sp-8); padding: var(--sp-16) 0; color: var(--ink-muted); }
 .vk-consent__end.is-good { color: var(--good); }
 .vk-consent__end.is-bad { color: var(--danger); }
+/* what the page is about, alone on it: no short word is left on a line of its own */
+.vk-consent__end .vk-signin__title { text-wrap: balance; }
+/* a title that took the focus from a page that is gone: it is no control */
+.vk-consent__end .vk-signin__title:focus { outline: none; }
+/* WorkspaceGone in the app's place: the whole window, scrolled when its list is long */
+.vk-gone { position: relative; height: 100%; overflow: auto; background: var(--bg); color: var(--ink); }
+.vk-gone__lost > .vk-input { width: 100%; }
 /* the sign-in card's own fields (NameEntry, WorkspaceDelete): the name above, the input, the error under */
 .vk-cardfield { display: flex; flex-direction: column; gap: var(--sp-4); }
 .vk-cardfield__hint { color: var(--ink-muted); font-size: var(--fs-12); line-height: var(--lh-18); }
@@ -2941,6 +3021,17 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-gbtn__busy { flex: 1 1 0; display: flex; justify-content: flex-end; margin-left: calc(var(--google-gap) * -1); }
 .vk-gbtn__busy .vk-icon { flex: none; margin-left: calc(var(--google-gap) / 2); animation: vk-spin var(--dur-spin) linear infinite; }
 .vk-g--r { fill: var(--google-red); } .vk-g--b { fill: var(--google-blue); } .vk-g--y { fill: var(--google-yellow); } .vk-g--g { fill: var(--google-green); }
+/* a new copy's two ways, one under the other and equal in size: each button as wide as the card and as high as Google's, what it means under it */
+.vk-firstways, .vk-firstways__way { display: flex; flex-direction: column; gap: var(--sp-8); }
+.vk-firstways { gap: var(--sp-24); }
+.vk-firstways__way > .vk-gbtn, .vk-firstways__way > .vk-btn--secondary { min-height: max(var(--google-btn-h), var(--control-h)); }
+/* the quiet act of the client that is saved, right under its line */
+.vk-firstways__way > .vk-btn--ghost { align-self: center; }
+.vk-firstways__way > .vk-btn--secondary { justify-content: center; border-radius: var(--r-pill); font: var(--fw-medium) var(--fs-14)/var(--lh-20) var(--font-sans); }
+.vk-signin__back { margin-left: calc(var(--btn-inset) * -1); }
+/* the act that ends the steps, under their card at its right edge, where a row of the settings has its own; its lines as wide as the sign-in card's */
+.vk-firstgo { display: flex; flex-direction: column; gap: var(--sp-12); width: min(100%, var(--signin-w)); margin: var(--sp-16) 0 0 auto; }
+.vk-firstgo > .vk-btn { justify-content: center; }
 
 /* src/web/pages.css */
 
@@ -3058,6 +3149,9 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
 .vk-log__bar { flex: none; display: flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; padding: var(--sp-12) var(--sp-24); border-bottom: var(--bw) solid var(--line); }
 .vk-log__bar > .vk-search { flex: 0 1 var(--search-w); }
 .vk-log__note { flex: none; padding: var(--sp-8) var(--sp-24) 0; }
+/* over a table: by the table's own edge */
+.vk-sheet:not(.vk-log) > :is(.vk-log__bar, .vk-log__note) { padding-inline: var(--sp-16); }
+.vk-sheet:not(.vk-log) > .vk-log__note { padding-bottom: var(--sp-8); }
 .vk-log__list { padding: var(--sp-8) var(--sp-8) max(var(--sp-24), var(--assist-room, 0px)); }
 :is(.vk-log__day, .vk-roles__of) > .vk-overline { margin: 0; padding: var(--sp-16) var(--sp-16) var(--sp-4); }
 .vk-log__rows, .vk-log__inner { margin: 0; padding: 0; list-style: none; }
@@ -3208,8 +3302,8 @@ body:has(.vk-sort__ghost) { cursor: grabbing; user-select: none; -webkit-user-se
   /* a choice with long names stands on one line too */
   .vk-setpage .vk-pref.is-field:has(> .vk-pref__ctl > .vk-seg) { grid-template-columns: minmax(0, 1fr) minmax(var(--field-w), max-content); }
   /* a row of actions: how it went at the left, the buttons at the right */
-  .vk-setpage .vk-setup__test { justify-content: flex-end; }
-  .vk-setpage .vk-setup__test > :is(.vk-meta, .vk-setup__result) { order: -1; margin-right: auto; }
+  .vk-setpage .vk-pref--acts { justify-content: flex-end; }
+  .vk-setpage .vk-pref--acts > :is(.vk-meta, .vk-setup__result) { order: -1; margin-right: auto; }
   /* and at the right edge it ends by its word */
   .vk-setpage :is(.vk-pref__ctl, .vk-pref__ctl *) > :is(.vk-btn--ghost, .vk-btn--danger-ghost, .vk-copy):last-child { margin-right: calc(var(--btn-inset) * -1); }
 }
@@ -3283,6 +3377,30 @@ button.vk-conn--row:hover { background: var(--state-hover); }
 button.vk-conn--row:focus-visible { outline-offset: var(--focus-inset); }
 .vk-conn__need { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-12); color: var(--ink); }
 
+/* ── TopicsView, TopicPlace and TopicDialog: the knowledge by topic (#116) ── */
+.vk-topic { display: flex; flex-direction: column; gap: var(--sp-16); max-width: var(--dialog-w); padding: var(--sp-8) 0 var(--sp-24); }
+.vk-topic__back { padding: 0 var(--sp-8); }
+.vk-sheet > .vk-topic__back { padding-top: var(--sp-8); }
+.vk-topic__head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-8) var(--sp-16); padding: 0 var(--sp-16); }
+.vk-topic__name { display: grid; gap: var(--sp-4); flex: 1 1 var(--field-w); min-width: 0; }
+.vk-topic__name .vk-stitle { overflow-wrap: anywhere; }
+.vk-topic__about, .vk-topic__note, .vk-topic__line { margin: 0; font-size: var(--fs-13); line-height: var(--lh-20); overflow-wrap: anywhere; }
+.vk-topic__sec > .vk-stitle { padding: 0 var(--sp-16) var(--sp-4); }
+.vk-topic__note, .vk-topic__line { color: var(--ink-muted); }
+.vk-topic__note { padding: 0 var(--sp-16); }
+.vk-topic__line { padding: var(--sp-12) var(--sp-16); max-width: var(--dialog-w); }
+.vk-topic__empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-12); }
+.vk-topic__empty > .vk-btn { margin-inline-start: var(--sp-16); }
+.vk-topic__log { padding: 0 var(--sp-16); }
+.vk-topic__intro { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-8); padding: var(--sp-12) var(--sp-16) var(--sp-24); max-width: var(--dialog-w); }
+.vk-topicplace, .vk-topicpick, .vk-topicnew { min-width: 0; }
+.vk-topicpick, .vk-topicpick .vk-select, .vk-topicpick .vk-select__btn { width: 100%; }
+.vk-topicnew { display: grid; gap: var(--sp-8); }
+.vk-topicnew__like > .vk-pref__text { flex: 1 1 0; }
+.vk-lrowact:has(> .vk-topicplace) { flex-wrap: wrap; gap: 0 var(--sp-8); padding-block-end: var(--sp-8); }
+.vk-lrowact:has(> .vk-topicplace) > .vk-lrow { flex: 1 1 var(--field-w); }
+.vk-lrowact > .vk-topicplace { flex: 0 1 var(--field-w); padding-inline: var(--sp-16); padding-block-start: var(--sp-8); }
+
 /* src/web/narrow.css */
 
 /* ── A tablet and a phone: the settings are the list of the sections, or one section with the way back ── */
@@ -3307,18 +3425,20 @@ button.vk-conn--row:focus-visible { outline-offset: var(--focus-inset); }
   /* a button with no frame begins and ends by its word, at either edge */
   :is(.vk-pref__ctl, .vk-pref__ctl > .vk-rowacts) > :is(.vk-btn--ghost, .vk-btn--danger-ghost):first-child { margin-left: calc(var(--btn-inset) * -1); }
   /* a row of buttons begins their inset earlier, so on every line of it the word starts where the row's text does; what has a frame gives the inset back */
-  .vk-setup__test:has(> :is(.vk-btn--ghost, .vk-btn--danger-ghost)) { padding-left: calc(var(--sp-16) - var(--btn-inset)); }
-  .vk-setup__test:has(> :is(.vk-btn--ghost, .vk-btn--danger-ghost)) > :not(.vk-btn--ghost, .vk-btn--danger-ghost) { margin-left: var(--btn-inset); }
-  /* a stage's form under a step of the history has no padding to give the inset from: the button with no frame goes back by its own, and the gap before it is kept */
-  .vk-paylog .vk-stageform > .vk-setup__test { column-gap: calc(var(--sp-12) + var(--btn-inset)); }
-  .vk-paylog .vk-stageform > .vk-setup__test > .vk-btn { margin-left: 0; }
-  .vk-paylog .vk-stageform > .vk-setup__test > .vk-btn--ghost { margin-left: calc(var(--btn-inset) * -1); }
+  .vk-pref--acts:has(> :is(.vk-btn--ghost, .vk-btn--danger-ghost)) { padding-left: calc(var(--sp-16) - var(--btn-inset)); }
+  .vk-pref--acts:has(> :is(.vk-btn--ghost, .vk-btn--danger-ghost)) > :not(.vk-btn--ghost, .vk-btn--danger-ghost) { margin-left: var(--btn-inset); }
+  /* a stage's form under a step of the history and a new topic's name in a field's place have no padding to give the inset from: the button with no frame goes back by its own, and the gap before it is kept */
+  :is(.vk-paylog .vk-stageform, .vk-topicnew) > .vk-pref--acts { column-gap: calc(var(--sp-12) + var(--btn-inset)); }
+  :is(.vk-paylog .vk-stageform, .vk-topicnew) > .vk-pref--acts > .vk-btn { margin-left: 0; }
+  :is(.vk-paylog .vk-stageform, .vk-topicnew) > .vk-pref--acts > .vk-btn--ghost { margin-left: calc(var(--btn-inset) * -1); }
   :is(.vk-pref__ctl, .vk-pref__ctl :not(.vk-copy)) > :is(.vk-btn--ghost, .vk-btn--danger-ghost, .vk-copy):last-child { margin-right: calc(var(--btn-inset) * -1); }
   .vk-pref__ctl > .vk-pref__value, .vk-pref.is-field .vk-pref__ctl > .vk-pref__value:has(.vk-pref__lines) { min-height: 0; padding-top: 0; overflow-wrap: anywhere; }
   /* what is typed, picked or said in several lines takes the whole line under its name */
-  .vk-pref.is-field > .vk-pref__ctl:has(> :is(.vk-input, .vk-select, .vk-seg, .vk-numinput, .vk-datefield, .vk-recv, .vk-invite__field, .vk-pref__pair, .vk-checklist, .vk-pref__compose, .vk-profile, .vk-access__pick)), .vk-pref.is-field > .vk-pref__ctl:has(> [tabindex="-1"] > :is(.vk-select, .vk-seg)), .vk-pref.is-field > .vk-pref__ctl:has(> .vk-pref__value > .vk-pref__lines) { flex: 1 1 100%; }
+  .vk-pref.is-field > .vk-pref__ctl:has(> :is(.vk-input, .vk-labels, .vk-select, .vk-seg, .vk-numinput, .vk-datefield, .vk-recv, .vk-invite__field, .vk-pref__pair, .vk-checklist, .vk-pref__compose, .vk-profile, .vk-access__pick)), .vk-pref.is-field > .vk-pref__ctl:has(> [tabindex="-1"] > :is(.vk-select, .vk-seg)), .vk-pref.is-field > .vk-pref__ctl:has(> .vk-pref__value > .vk-pref__lines) { flex: 1 1 100%; }
   .vk-pref.vk-acct > .vk-pref__ctl { flex: 1 1 100%; }
   .vk-jira__matched .vk-pref > .vk-pref__ctl:has(> .vk-search) { flex: 1 1 100%; }
+  /* the search over a list has a line to itself: what it looks through is read whole */
+  .vk-log__bar > .vk-search { flex: 1 1 100%; }
   .vk-jira__acts { justify-content: flex-start; }
   /* a list of the same thing keeps one shape: the act under the name on every row, however short a name is */
   .vk-pref.vk-copyspace > .vk-pref__ctl { flex: 1 1 100%; }

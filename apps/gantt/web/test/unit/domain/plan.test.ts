@@ -15,16 +15,10 @@ void test('prepare indexes items by key and keeps the plan', () => {
   assert.equal(prepared.asOf, read.asOf);
 });
 
-void test('a plan with no payments yet has a currency to add the first one in; one with payments keeps its own', () => {
+void test('#729: a plan that says nothing of the money is handed on so, one that does with its own', () => {
   const finance = { reporting: 'EUR', rates: { EUR: 1, USD: 0.92 }, paidShare: 0.9 };
   const [none, some] = [prepare(plan()), prepare({ ...plan(), finance })];
-  assert.deepEqual(
-    [none.finance, some.finance],
-    [
-      { reporting: 'USD', rates: { USD: 1 }, paidShare: 0.95 },
-      { reporting: 'EUR', rates: { EUR: 1, USD: 0.92 }, paidShare: 0.9 },
-    ],
-  );
+  assert.deepEqual(['finance' in none, some.finance], [false, finance]);
 });
 
 void test('the empty plan has every list GanttApp reads, and nothing in them', () => {

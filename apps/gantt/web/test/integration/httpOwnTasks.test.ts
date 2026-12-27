@@ -126,6 +126,12 @@ void test('AC6: a request that never answers is given up after half a minute, as
   assert.deepEqual(limits, [30_000]);
 });
 
+void test('#769: a database that is away is a refusal with its kind, never an answer lost: nothing was kept', async () => {
+  const away = await refusalOf(503, { error: 'Not reached', code: 'req-8', reason: 'database-away' });
+  assert.deepEqual(away, new ServerFailureError('Not reached', 'req-8', 'database-away'));
+  assert.ok((await refusalOf(503, { error: 'Busy', code: 'req-8', reason: 'busy' })) instanceof LostAnswerError);
+});
+
 void test('a failure of the server carries the code of its request, and one with none has no code', async () => {
   const coded = await refusalOf(500, { error: 'It failed', code: 'req-7' });
   assert.ok(coded instanceof LostAnswerError);
@@ -133,5 +139,5 @@ void test('a failure of the server carries the code of its request, and one with
   assert.ok(coded.cause instanceof ServerFailureError);
   const bare = await refusalOf(502, null);
   assert.ok(bare instanceof LostAnswerError);
-  assert.equal(bare.code, null);
+  assert.deepEqual([bare.code, bare.cause], [null, new Error('HTTP 502', { cause: undefined })]);
 });

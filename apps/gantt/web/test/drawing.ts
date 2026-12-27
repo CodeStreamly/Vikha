@@ -6,13 +6,10 @@
  */
 import type { ReactElement } from 'react';
 import type { GanttAppProps } from '../../design-system/index.d.ts';
-import type { Opened } from '../src/application/loadPlan.ts';
-import type { PulledPlan } from '../src/application/ports.ts';
 import type { mountPage, PropDeps } from '../src/presentation/ganttPage.ts';
 import type { Host } from '../src/presentation/host.ts';
 import type { AddressBar } from '../src/presentation/openedAddress.ts';
 import { versionProps } from '../src/presentation/versionProps.ts';
-import { plan } from './fixtures.ts';
 
 /** What a page drew: every root it made and the props of every GanttApp it drew. */
 interface Drawn {
@@ -23,11 +20,6 @@ interface Drawn {
 /** Nothing drawn yet. */
 export function makeDrawn(): Drawn {
   return { roots: [], props: [] };
-}
-
-/** The plan as opened, with no tracker's notice above it. */
-export function makeOpened(): Extract<Opened, { readonly plan: PulledPlan }> {
-  return { plan: plan(), strip: '', state: 'ready' };
 }
 
 /** An address bar at this hash; each event it is told is written to `told`, with where the bar stood then. */
@@ -90,16 +82,9 @@ export function makePropDeps(heard: unknown[] = []): PropDeps {
       heard.push(s);
       return Promise.resolve();
     },
-    onPaymentSave: unused,
-    onCostSave: unused,
-    onProjectSave: unused,
-    onProblemSave: unused,
-    onMarkSave: unused,
-    onTimeOffSave: unused,
-    onPersonSave: unused,
-    onProfileSave: unused,
-    onWorkSave: unused,
-    getRate: unused,
+    ...{ onPaymentSave: unused, onCostSave: unused, onProjectSave: unused, onJiraProjects: unused },
+    ...{ onProblemSave: unused, onMarkSave: unused, onTimeOffSave: unused, onPersonSave: unused },
+    ...{ onProfileSave: unused, onWorkSave: unused, getRate: unused },
     share: ({ lang: _lang, theme: _theme, ...shared }) => shared,
   };
 }

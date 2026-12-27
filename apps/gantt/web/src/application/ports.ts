@@ -95,10 +95,13 @@ export class ServerFailureError extends Error {
   override readonly name = 'ServerFailureError';
   /** The request's id, as the server answered it. */
   readonly code: string;
+  /** The fixed kind of the failure, `database-away`, which GanttApp says in its own words; null for any other. */
+  readonly kind: string | null;
 
-  constructor(message: string, code: string) {
+  constructor(message: string, code: string, kind: string | null = null) {
     super(message);
     this.code = code;
+    this.kind = kind;
   }
 }
 
@@ -168,8 +171,8 @@ export interface ErrorReporter {
   report(error: unknown, context: ReportContext): void;
 }
 
-/** What an outside AI client may do in the copy: only read, or also propose changes that wait for a person's yes. */
-export type ClientRights = McpClient['rights'];
+/** What an outside AI client may do in the copy: only read, or also record what its person asks of it, at once. */
+export type ClientRights = NonNullable<McpClient['rights']>;
 
 /** An AI client connected to the copy (Settings → Connections), as the server lists it. */
 export interface Connection {

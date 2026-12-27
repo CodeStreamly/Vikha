@@ -61,7 +61,8 @@ interface ClientChange {
 /** What `next` changes of these clients: one missing from it is disconnected, one whose rights differ is given them. */
 function changesTo(clients: readonly Connection[], next: McpState): ClientChange[] {
   return clients.flatMap(({ id, rights }) => {
-    const after = next.clients.find((client) => client.id === id)?.rights ?? null;
+    const found = next.clients.find((client) => client.id === id);
+    const after = found === undefined ? null : (found.rights ?? rights);
     return after === rights ? [] : [{ id, rights: after }];
   });
 }

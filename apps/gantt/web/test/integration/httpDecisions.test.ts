@@ -30,7 +30,7 @@ function saving(server: ReturnType<typeof fakeServer>): SavingProps {
   const people = { timeOff: httpTimeOff(server.fetchFn), cards: httpPersonCards(server.fetchFn) };
   const projects = httpProjects(server.fetchFn);
   const profile = { picture: () => Promise.resolve(null), keep: () => Promise.resolve() };
-  const work = { save: () => Promise.resolve(), idsKept: <Task>(task: Task): Task => task };
+  const work = { save: () => Promise.reject(new Error('unused')) };
   const kept = { projects, work, tasks: new OwnTasksKeeper(httpOwnTasks(server.fetchFn, randomId)) };
   return savingProps({ ...over, ...people, ...kept, profile, reporter: { report: () => undefined } });
 }

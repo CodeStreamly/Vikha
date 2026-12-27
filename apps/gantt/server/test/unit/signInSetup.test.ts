@@ -72,9 +72,9 @@ async function closedBeside(inUse: ClientInUse | null) {
   return seen.map(({ state, clientId, failure: why, inUse: used }) => [state, clientId, why, used?.clientId]);
 }
 
-test("a client on trial whose secret the copy's key does not open has failed while another signs people in", async () => {
+test("#763: a client on trial whose secret the copy's key does not open has failed while another signs people in", async () => {
   const reason = "This copy's key does not open the client's secret: enter it again";
-  const failed = ['failed', 'client-2', { kind: 'failed', reason, at: AT }, 'client-1'];
+  const failed = ['failed', 'client-2', { kind: 'secretClosed', reason, at: AT }, 'client-1'];
   assert.deepEqual(await closedBeside(makeCopyClient()), [failed, failed]);
 });
 

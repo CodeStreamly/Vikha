@@ -23,14 +23,20 @@ type Strip = '' | 'refreshFailed';
 
 /**
  * The chart as opened: the plan with the strip above it and the state GanttApp shows (the chart, or the empty state);
- * or, with no plan, the error state with the failed pull's request code (null when it answered none).
+ * or, with no plan, the error state with the failed pull's request code and its fixed kind (null when it answered none).
  *
  * @remarks
  * `connected` is false when the pull found no task source connected.
  */
 export type Opened = { readonly connected?: false } & (
   | { readonly plan: PulledPlan; readonly strip: Strip; readonly state: 'ready' | 'empty' }
-  | { readonly plan: null; readonly strip: ''; readonly state: 'error'; readonly code: string | null }
+  | {
+      readonly plan: null;
+      readonly strip: '';
+      readonly state: 'error';
+      readonly code: string | null;
+      readonly kind?: string | null;
+    }
 );
 
 /** What a refresh gives GanttApp, with how the pulls go. */
@@ -42,18 +48,19 @@ interface Pulled {
   readonly error: unknown;
 }
 
-function stateOf(plan: PulledPlan): 'ready' | 'empty' {
-  return plan.items.length > 0 ? 'ready' : 'empty';
+/** A plan with a project made in Vikha is ready before its first task: GanttApp opens no project over the empty state. */
+function stateOf({ items, projects }: PulledPlan): 'ready' | 'empty' {
+  return items.length > 0 || projects.some(({ own }) => own === true) ? 'ready' : 'empty';
 }
 
-/** The request code a failure carries, when the server answered one; null when not. */
-function codeOf(error: unknown): string | null {
-  return error instanceof ServerFailureError ? error.code : null;
+/** The request code and the kind a failure carries, when the server answered them; null when not. */
+function failureIn(error: unknown): { readonly code: string | null; readonly kind: string | null } {
+  return error instanceof ServerFailureError ? { code: error.code, kind: error.kind } : { code: null, kind: null };
 }
 
 /**
  * Open the chart: pull the tasks; on failure fall back to the last plan; with neither, the error state with the pull's
- * request code.
+ * request code and kind.
  *
  * @remarks
  * Each failure goes to the reporter before the fallback, so the page shows what it can and nothing is lost. A
@@ -70,7 +77,7 @@ export async function open(source: PlanSource, reporter: ErrorReporter): Promise
   const unconnected = isConnected ? {} : { connected: false as const };
   if (isConnected) reporter.report(pulled.error, { action: 'refresh the plan' });
   const last = await orReported(() => source.last(), reporter, { action: 'read the last plan' });
-  if (last === null) return { plan: null, strip: '', state: 'error', code: codeOf(pulled.error), ...unconnected };
+  if (last === null) return { plan: null, strip: '', state: 'error', ...failureIn(pulled.error), ...unconnected };
   return { plan: last, strip: isConnected ? 'refreshFailed' : '', state: stateOf(last), ...unconnected };
 }
 

@@ -60,13 +60,22 @@ export interface ProjectsStore {
   rename(id: string, project: WindowProject, change: WindowProjectChange): Promise<Partial<GanttProject>>;
 }
 
-/** Keep what the window made or changed; resolves to the whole project, which GanttApp puts in place of the one it held. */
+/** Why a new project that would read one of the task tracker is not made. */
+const ONLY_OWN = 'Vikha makes no project from one of the task tracker yet: choose “In Vikha”';
+
+/**
+ * Keep what the window made or changed; resolves to the whole project, which GanttApp puts in place of the one it held.
+ *
+ * @knownIssue scope - who makes a project is offered to make it from one of the tracker, which Vikha does not do yet
+ * (#729): the window says where the tracker's projects are chosen, and nothing is sent
+ */
 export async function saveProject(
   store: ProjectsStore,
   project: WindowProject,
   change: WindowProjectChange,
 ): Promise<WindowProject & { readonly id: string }> {
   const { id } = project;
+  if (id === null && project.own !== true) throw new Error(ONLY_OWN);
   if (id === null) return { ...project, ...(await store.add(project, change)) };
   return { ...project, ...(await store.rename(id, project, change)), id };
 }

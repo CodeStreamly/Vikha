@@ -49,12 +49,15 @@ export function fakeConnections(
   };
 }
 
+/** A workspace the person may allow a client in: Acme, entered by Dana, its owner, the client not in it; `over` changes some of it. */
+export function makePlace(over: Partial<ConsentAsk['workspaces'][0]> = {}): ConsentAsk['workspaces'][0] {
+  const entered = { email: 'dana@acme.example', person: 'Dana', role: 'owner', expired: false };
+  return { id: 'acme-1', name: 'Acme', logo: null, ...entered, rights: null, ...over };
+}
+
 /** The workspaces the person may allow a client in: Acme and Lumen Works. */
 export function makeWorkspaces(): ConsentAsk['workspaces'] {
-  return [
-    { id: 'acme-1', name: 'Acme' },
-    { id: 'lumen-1', name: 'Lumen Works' },
-  ];
+  return [makePlace(), makePlace({ id: 'lumen-1', name: 'Lumen Works' })];
 }
 
 /** What the consent window's server is asked about the Acme Agent by a person of two workspaces, Lumen Works open; `over` changes some of it. */

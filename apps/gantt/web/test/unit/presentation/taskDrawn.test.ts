@@ -10,18 +10,11 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import * as React from 'react';
-import { USUAL_WORK } from '@vikha/domain';
 import type { ItemFormProps } from '../../../../design-system/index.d.ts';
 import type { WindowTask } from '../../../src/application/ownTaskChange.ts';
-import { OwnTasksKeeper } from '../../../src/application/ownTasks.ts';
-import { mountPage } from '../../../src/presentation/ganttPage.ts';
-import { prepare } from '../../../src/domain/plan.ts';
 import { openDesignSystem } from '../../designSystem.ts';
-import { makePageDeps } from '../../drawing.ts';
-import { FakeOwnTasks, makeOpenedShop, makeOwnTask } from '../../ownTasks.ts';
-import { makePressedPage, stretchBrowser } from '../../pressing.ts';
-import { makeSignedInHere } from '../../signingIn.ts';
+import { openDrawnShop } from '../../drawnShop.ts';
+import { makeOwnTask } from '../../ownTasks.ts';
 
 const design = await openDesignSystem();
 const { ItemForm: drawForm } = design;
@@ -32,29 +25,10 @@ design.ItemForm = (props) => {
   return drawForm(props);
 };
 
-/** The shop on this address over a server holding these tasks. */
-async function openShop(address: string, items: readonly WindowTask[]) {
-  window.location.hash = `#/${address}`;
+/** The shop on this address over a server holding these tasks, no form drawn on it yet. */
+function openShop(address: string, items: readonly WindowTask[]): ReturnType<typeof openDrawnShop> {
   given = null;
-  const page = await makePressedPage(design);
-  stretchBrowser();
-  const server = new FakeOwnTasks(items, USUAL_WORK);
-  const tasks = new OwnTasksKeeper(server);
-  const host = { document: { getElementById: () => ({}) }, React, Vikha: design };
-  const draw = mountPage({
-    ...makePageDeps({ ...host, ReactDOM: { createRoot: () => ({ render: page.draw }) } }),
-    onItemSave: (next, change) => tasks.save(next, change),
-    onRefresh: () => Promise.resolve({ data: prepare(makeOpenedShop([...server.tasks.values()], USUAL_WORK).plan) }),
-    hearing: [tasks],
-    signedIn: makeSignedInHere(),
-  });
-  const readAgain = (): Promise<void> =>
-    page.settled(() => {
-      draw(makeOpenedShop([...server.tasks.values()], USUAL_WORK), {});
-      return Promise.resolve();
-    });
-  await readAgain();
-  return { page, server, readAgain };
+  return openDrawnShop(design, address, items);
 }
 
 /** Save the form drawn last with this typed in it; resolves with why it was refused, else null. */
@@ -150,7 +124,7 @@ void test('AC6: a colleague’s change Refresh brings under an open form is not 
   const { page, server } = await openShop(FORMS[1] ?? '', [makeOwnTask({ due: '2026-12-10' })]);
   await page.press('Edit');
   server.colleague('AC-1', { due: '2026-12-20' });
-  await page.press('Refresh · tasks 19:40 · payments 19:41');
+  await page.press('Refresh · Tasks as of 19:40 · Payments as of 19:41');
   await page.settled(async () => {
     assert.equal(await save({ title: 'Paying' }, 'item.edit'), null);
   });

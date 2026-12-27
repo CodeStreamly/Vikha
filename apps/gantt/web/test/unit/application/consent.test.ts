@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { allowClient, cancelClient, openConsent } from '../../../src/application/consent.ts';
+import { allowClient, cancelClient, openConsent, type ConsentChoice } from '../../../src/application/consent.ts';
 import { RequestRefusedError } from '../../../src/application/ports.ts';
 import type { PageSession } from '../../../src/application/session.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
@@ -15,7 +15,7 @@ import { fakeSession, makeSignedInPerson } from '../../signingIn.ts';
 
 const REQUEST = '?response_type=code&client_id=client-1&state=state-1';
 /** Lumen Works chosen, to read only. */
-const READ = { workspace: 'lumen-1', rights: 'read' } as const;
+const READ: ConsentChoice = { workspaces: [{ id: 'lumen-1', rights: 'read' }] };
 
 const BACK = 'https://agent.acme.example/cb?code=code-1&state=state-1';
 
@@ -162,14 +162,11 @@ void test('a server that cannot be reached opens as failed and is reported', asy
   assert.deepEqual(seen.reports, [['HTTP 502', { action: 'open the consent window' }]]);
 });
 
-void test('AC6: Allow sends the workspace and the rights chosen and then the browser back to the client with its code', async () => {
+void test('AC6: Allow sends the workspaces and the rights chosen and then the browser back to the client with its code', async () => {
   const server = fakeConsent(makeConsentAsk());
   const went: string[] = [];
-  await allowClient({ server, reporter: reporter(), go: (url) => went.push(url) }, REQUEST, {
-    workspace: 'acme-1',
-    rights: 'propose',
-  });
-  assert.deepEqual([server.answers, went], [[{ answer: 'allow', workspace: 'acme-1', rights: 'propose' }], [BACK]]);
+  await allowClient({ server, reporter: reporter(), go: (url) => went.push(url) }, REQUEST, READ);
+  assert.deepEqual([server.answers, went], [[{ answer: 'allow', ...READ }], [BACK]]);
 });
 
 void test('a refused Allow rejects with the reason for the window to say, sends nobody anywhere, reports nothing', async () => {

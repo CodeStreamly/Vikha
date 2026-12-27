@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { NotConnectedError, ServerFailureError } from '../../../src/application/ports.ts';
 import { open, openedAgain, refresh } from '../../../src/application/loadPlan.ts';
 import { makeSync, plan, reporter, source } from '../../fixtures.ts';
+import { PROJECT } from '../../ownTasks.ts';
 
 void test('open pulls Jira and shows the new plan', async () => {
   const s = source(plan(), new Error('unused'));
@@ -57,6 +58,15 @@ void test('an empty plan is the empty state, not an error', async () => {
   assert.equal(r.state, 'empty');
 });
 
+void test('a plan with no task is ready once a project is made in Vikha, for its first task to be made in', async () => {
+  const plans = [true, false].map((own) => ({ ...plan([]), projects: [{ ...PROJECT, own }] }));
+  const opened = await Promise.all(plans.map((one) => open(source(one, one), reporter())));
+  assert.deepEqual(
+    opened.map(({ state }) => state),
+    ['ready', 'empty'],
+  );
+});
+
 void test('with no server at all, the error state, and both failures are reported', async () => {
   const reported = reporter();
   const r = await open(source(new Error('offline'), new Error('no server')), reported);
@@ -70,12 +80,18 @@ void test('with no server at all, the error state, and both failures are reporte
 void test("AC7: the error state carries the failed pull's request code", async () => {
   const pull = new ServerFailureError('Internal error', 'req-7f3a');
   const r = await open(source(pull, new Error('no server')), reporter());
-  assert.deepEqual([r.state, r.state === 'error' ? r.code : 'not the error state'], ['error', 'req-7f3a']);
+  assert.deepEqual(r, { plan: null, strip: '', state: 'error', code: 'req-7f3a', kind: null });
+});
+
+void test('#769: the error state carries the kind of a pull that found the database away', async () => {
+  const pull = new ServerFailureError('Not reached', 'req-8', 'database-away');
+  const r = await open(source(pull, new Error('no server')), reporter());
+  assert.deepEqual(r, { plan: null, strip: '', state: 'error', code: 'req-8', kind: 'database-away' });
 });
 
 void test('AC7: a pull that fails with no request code gives the error state no code', async () => {
   const r = await open(source(new Error('offline'), new Error('no server')), reporter());
-  assert.deepEqual([r.state, r.state === 'error' ? r.code : 'not the error state'], ['error', null]);
+  assert.deepEqual(r, { plan: null, strip: '', state: 'error', code: null, kind: null });
 });
 
 void test('refresh hands GanttApp the new plan with its times inside it, in data.asOf and data.paymentsAsOf', async () => {

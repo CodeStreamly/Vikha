@@ -1,22 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The copy's own sign-in in the server's answer, taken only when every field of its shape is there with its type. */
-import type {
-  CopySignIn,
-  CopySignInState,
-  FailedTrial,
-  PassedTrial,
-  SignInAudience,
-  TrialFailureKind,
-} from '@vikha/domain';
+import { TRIAL_FAILURES } from '@vikha/domain';
+import type { CopySignIn, CopySignInState, FailedTrial, PassedTrial, SignInAudience } from '@vikha/domain';
 import { fieldOf, isTextOrNull, oneOf, textOf } from './serverAnswer.ts';
 
 const STATES: readonly CopySignInState[] = ['none', 'saved', 'on', 'failed', 'unreadable'];
 const AUDIENCES: readonly SignInAudience[] = ['company', 'anyone'];
-const KINDS: readonly TrialFailureKind[] = [
-  ...(['cancelled', 'wrongSecret', 'otherCompany'] as const),
-  ...(['unaccepted', 'otherAccount', 'failed'] as const),
-];
 
 /** What a value holds, as `read` takes it, null for none; undefined when it cannot be taken. */
 function heldIn<T>(value: unknown, read: (value: unknown) => T | null): T | null | undefined {
@@ -33,7 +23,7 @@ function passedOf(value: unknown): PassedTrial | null {
 
 /** How the trial failed, as a value says. */
 function failedOf(value: unknown): FailedTrial | null {
-  const [kind, reason] = [oneOf(KINDS, fieldOf(value, 'kind')), textOf(value, 'reason')];
+  const [kind, reason] = [oneOf(TRIAL_FAILURES, fieldOf(value, 'kind')), textOf(value, 'reason')];
   const at = textOf(value, 'at');
   if (kind === null || at === null) return null;
   return reason === null ? null : { kind, reason, at };

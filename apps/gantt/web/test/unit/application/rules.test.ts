@@ -71,6 +71,14 @@ void test('terms of 0 days: the expected day is the day counted from', () => {
   });
 });
 
+void test('#487: a payment that names no days to pay is expected on no day, and says the day it would be counted from', () => {
+  assert.deepEqual(paymentDue(planWith(), makePayment({ epic: 'ACME-1', termsDays: null })), {
+    day: null,
+    basis: 'forecast',
+    from: '2026-12-11',
+  });
+});
+
 void test('an invoiced payment is counted from its first invoice, whichever order the invoices come in', () => {
   const invoices = [makeInvoice({ id: '8', number: '8', date: '2026-12-05' }), makeInvoice({ date: '2026-12-02' })];
   assert.deepEqual(paymentDue(planWith(), makePayment({ epic: 'ACME-1', invoices })), {

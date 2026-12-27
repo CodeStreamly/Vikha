@@ -46,11 +46,17 @@ import { earnedFigures } from './earnedFigures.ts';
 /** The limits GanttApp hands the load's rule: each left out is the default. */
 type LoadLimits = Partial<Pick<GanttCheckOptions, 'loadUnder' | 'loadOver' | 'horizonWeeks'>>;
 
-/** A payment's expected day, its basis and the day its terms run from, by the shared domain's rule. */
+/**
+ * A payment's expected day, its basis and the day its terms run from, by the shared domain's rule.
+ *
+ * @remarks
+ * A payment that names no days to pay (`termsDays` null) has none to be expected on, unless its contract names the day.
+ */
 export function paymentDue(plan: GanttDataShape, payment: GanttPayment): ExpectedDue {
-  const { day, basis } = expectedDue(plan.items, payment);
-  const from = basis === 'contract' || day === null ? null : addDays(day, -payment.termsDays);
-  return { day, basis, from };
+  const termsDays = payment.termsDays ?? 0;
+  const { day, basis } = expectedDue(plan.items, { ...payment, termsDays });
+  if (basis === 'contract' || day === null) return { day, basis, from: null };
+  return { day: payment.termsDays === null ? null : day, basis, from: addDays(day, -termsDays) };
 }
 
 /** The load's rules on this plan: these limits and the hours a month its people carry. */

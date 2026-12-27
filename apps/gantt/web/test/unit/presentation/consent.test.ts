@@ -31,8 +31,8 @@ function makeDeps(window: ConsentHost, seen: Seen, opened: ConsentOpened | null)
       seen.asked.push(`open ${request}`);
       return Promise.resolve(opened);
     },
-    allow: (request, { workspace, rights }) => {
-      seen.asked.push(`allow ${rights} in ${String(workspace)} ${request}`);
+    allow: (request, { workspaces }) => {
+      seen.asked.push(`allow ${JSON.stringify(workspaces)} ${request}`);
       return Promise.resolve();
     },
     cancel: (request) => {
@@ -58,11 +58,20 @@ void test('AC6: the window shows what the server says about the request in its a
   );
 });
 
-void test('AC6: Allow hands the same request, the workspace and the rights chosen on', async () => {
+/** What the design's type of a workspace chosen also asks for, which the server does not take. */
+const UNREAD = { client: 'other', person: null, at: '2026-12-03', last: null } as const;
+
+void test('AC6: Allow hands the same request on, with every workspace chosen and the rights in each', async () => {
   const seen: Seen = makeSeen();
   await mountConsent(makeDeps(makeWindow(seen), seen, ACME));
-  await seen.props[0]?.onAllow({ workspace: 'acme-1', rights: 'propose' });
-  assert.deepEqual(seen.asked, [`open ${REQUEST}`, `allow propose in acme-1 ${REQUEST}`]);
+  await seen.props[0]?.onAllow({
+    workspaces: [
+      { ...UNREAD, id: 'acme-1', rights: 'propose' },
+      { ...UNREAD, id: 'lumen-1', rights: 'read' },
+    ],
+  });
+  const chosen = '[{"id":"acme-1","rights":"propose"},{"id":"lumen-1","rights":"read"}]';
+  assert.deepEqual(seen.asked, [`open ${REQUEST}`, `allow ${chosen} ${REQUEST}`]);
 });
 
 void test('Cancel hands the same request on', async () => {

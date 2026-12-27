@@ -37,11 +37,12 @@ void test('the change is posted with why, and the lists after it come back, a ty
   ]);
 });
 
-void test('AC5: a refusal at a field carries the field and the server’s reason', async () => {
+void test('AC5: a refusal at a field carries the field, the server’s reason, its kind and the type that could not do without the status', async () => {
   const body = { error: 'It is the last one', field: 'means', kind: 'last', type: null };
-  const why = await answerTo(422, body);
-  assert.ok(why instanceof WorkRefusedError);
-  assert.deepEqual([why.field, why.message], ['means', 'It is the last one']);
+  const [last, stuck] = [await answerTo(422, body), await answerTo(422, { ...body, kind: 'type', type: 'shoot' })];
+  assert.ok(last instanceof WorkRefusedError && stuck instanceof WorkRefusedError);
+  assert.deepEqual([last.field, last.message, last.kind, last.type], ['means', 'It is the last one', 'last', null]);
+  assert.deepEqual([stuck.kind, stuck.type], ['type', 'shoot']);
 });
 
 void test('AC5: a removal that would leave tasks without an entry says how many have it and what to do', async () => {

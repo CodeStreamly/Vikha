@@ -95,6 +95,13 @@ void test('a client whose rights changed is given them, and the state after is w
   );
 });
 
+void test('a client whose rights the next state does not say keeps them and stays connected', async () => {
+  const { store, after } = await savedAs([makeConnection()], (clients) =>
+    clients.map(({ rights: _rights, ...client }) => client),
+  );
+  assert.deepEqual([store.calls, after.clients.map((c) => c.rights)], [['list'], ['read']]);
+});
+
 void test('a client missing from the next state is disconnected, and gone from the state after', async () => {
   const { store, after } = await savedAs([makeConnection(), makeConnection({ id: 'grant-2' })], (clients) =>
     clients.filter((c) => c.id !== 'grant-1'),

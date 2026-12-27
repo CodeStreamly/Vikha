@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The person signed in, as GanttApp shows them: who enters changes, and the workspace switcher that lists every
- * workspace this browser entered and holds «Add»; the person's own menu holds «Sign out» and who they are in the
- * tracker.
+ * workspace this browser entered and holds «Add»; the person's own menu holds «Sign out».
  */
 import type { GanttAppProps, PressHow, Workspace } from '../../../design-system/index.d.ts';
 import { ownRow } from '../application/members.ts';
@@ -31,8 +30,6 @@ export interface SignedInHere {
   readonly place: string;
   /** The way out: done once the session is ended and the page leads on; a rejection is said by GanttApp. */
   readonly onSignOut: (how: PressHow) => Promise<void>;
-  /** Who they are in the tracker, for their own menu (presentation/match.ts); empty when nothing is offered. */
-  readonly tracker: Pick<GanttAppProps, 'match'>;
   readonly switcher: SwitcherHere;
   /** Why the sign-in they came back from was refused, said once over the plan; null when none was. */
   readonly refusal: string | null;
@@ -103,7 +100,6 @@ export function whoProps(
   | 'onWorkspace'
   | 'onAddWorkspace'
   | 'onSignIn'
-  | 'match'
   | 'notice'
   | 'newProjects'
 > {
@@ -120,7 +116,6 @@ export function whoProps(
     onWorkspace: onSwitch,
     ...(onAdd === null ? {} : { onAddWorkspace: onAdd }),
     ...(onSignIn === null ? {} : { onSignIn }),
-    ...signedIn.tracker,
     ...(signedIn.refusal === null ? {} : { notice: { id: 'signIn', text: signedIn.refusal, kind: 'failed' } }),
   };
 }
