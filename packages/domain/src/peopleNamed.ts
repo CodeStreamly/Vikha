@@ -4,23 +4,32 @@
  * Whom a plan names: those its records are of, and those its histories say changed or decided something.
  *
  * @remarks
- * A project's team, a task's assignee, a procurement's owner and whoever logged hours hold a record. Whoever moved a
- * day, changed or decided anything is only the author of a line: they are named so that the line can say who made it.
+ * A project's team, a task's assignee or owner, a procurement's owner and whoever logged hours hold a record. Whoever moved a
+ * day, changed or decided anything is only the author of a line, and whom a task was given to or answered for by before
+ * is only named in one: they are named so that the line can say who.
  */
 import type { GanttPerson, GanttPlan } from './plan.ts';
+import type { TaskChange } from './task.ts';
 
 /** The ids of those the plan's records are of: the projects' teams, assignees, owners and whoever logged hours. */
 export function peopleHolding(plan: GanttPlan): Set<string | null> {
   return new Set([
     ...plan.projects.flatMap(({ team }) => team),
-    ...plan.items.map(({ assignee }) => assignee),
+    ...plan.items.flatMap(({ assignee, owner }) => [assignee, owner ?? []].flat()),
     ...plan.worklogs.map(({ person }) => person),
     ...(plan.costs ?? []).map(({ owner }) => owner),
   ]);
 }
 
+/** The ids a task's history names: who made each line, and whom one of the assignee or the owner was changed from and to. */
+function namedIn(history: readonly TaskChange[]): (string | null)[] {
+  const isOfPerson = ({ field }: TaskChange): boolean => field === 'assignee' || field === 'owner';
+  const given = history.filter(isOfPerson).flatMap(({ from, to }) => [from, to]);
+  return [...history.map(({ by }) => by), ...given.filter((id) => typeof id === 'string')];
+}
+
 /**
- * The ids of those the plan's histories name: of its tasks, money, projects, time off and people's cards, and whoever
+ * The ids of those the plan's histories name: of its tasks (whoever commented on one too), money, projects, time off and people's cards, and whoever
  * decided about its problems.
  */
 export function authorsIn(plan: GanttPlan): Set<string | null> {
@@ -28,7 +37,11 @@ export function authorsIn(plan: GanttPlan): Set<string | null> {
   const cards = plan.people.flatMap(({ card }) => card ?? []);
   const logged = [...payments, ...unplaced, ...costs, ...plan.projects, ...plan.timeOff, ...cards];
   return new Set([
-    ...plan.items.flatMap(({ history }) => history.map(({ by }) => by)),
+    ...plan.items.flatMap(({ history, comments = [], agentsBy }) => [
+      ...namedIn(history),
+      ...comments.map(({ by }) => by),
+      ...[agentsBy?.by ?? []].flat(),
+    ]),
     ...logged.flatMap(({ log = [] }) => log.map(({ by }) => by)),
     ...[...checks, ...dismissed].map(({ by }) => by),
   ]);

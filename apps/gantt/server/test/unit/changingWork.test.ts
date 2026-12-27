@@ -155,6 +155,7 @@ test('AC4: a removed entry is gone, from the types that named it too, and the hi
     [status.work.statuses, typeCalled(status.work, 'own-type').statuses, status.summary],
     [USUAL_WORK.statuses, ['todo', 'done'], 'Removed the status «Testing»; its tasks go to «progress»'],
   );
+  assert.deepEqual([status.to, type.to], ['progress', 'own-type']);
   assert.deepEqual(
     [type.work.types.map(({ id }) => id), type.summary],
     [['epic', 'story', 'task', 'own-type', 'subtask'], 'Removed the type «bug»; its tasks go to «Research»'],
@@ -162,8 +163,8 @@ test('AC4: a removed entry is gone, from the types that named it too, and the hi
 });
 
 test('AC4: an entry no task is kept under goes with nowhere named', () => {
-  const { summary, about } = workChanged(makeGrown(), makeStatusRemoved(makeWorkStatus()), 'unused');
-  assert.deepEqual([summary, about], ['Removed the status «Testing»', 'own-status']);
+  const { summary, about, to } = workChanged(makeGrown(), makeStatusRemoved(makeWorkStatus()), 'unused');
+  assert.deepEqual([summary, about, to], ['Removed the status «Testing»', 'own-status', undefined]);
 });
 
 test('AC5: a name that is empty or taken is refused as the field it is asked by', () => {

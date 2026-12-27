@@ -4,6 +4,7 @@
 import { WorkRefusedError } from '../domain/changingWork.ts';
 import { NameTakenError, StepGoneError } from '../domain/namingRefusals.ts';
 import { FieldRefusedError } from '../domain/recording.ts';
+import { TaskChangedError, TaskRefusedError, TasksLeftError } from '../domain/taskRefusals.ts';
 
 /**
  * The kind of a refusal and what it is of: the type a status is needed by, or the name and the project that holds it,
@@ -11,7 +12,9 @@ import { FieldRefusedError } from '../domain/recording.ts';
  */
 function kindOf(error: Error): Record<string, unknown> {
   if (error instanceof WorkRefusedError) return { kind: error.kind, type: error.type };
-  if (error instanceof StepGoneError) return { kind: error.kind };
+  if (error instanceof TaskChangedError) return { kind: error.kind, task: error.task };
+  if (error instanceof TasksLeftError) return { kind: error.kind, tasks: error.tasks };
+  if (error instanceof StepGoneError || error instanceof TaskRefusedError) return { kind: error.kind };
   if (!(error instanceof NameTakenError)) return {};
   const { said: name, holder } = error;
   const held = holder === null ? {} : { holder: { name: holder.name, former: holder.isFormer } };

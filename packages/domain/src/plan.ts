@@ -19,6 +19,7 @@ import type { PublicHolidays } from './holidays.ts';
 import type { RateSource } from './money.ts';
 import type { PersonCard, PersonSet } from './personCard.ts';
 import type { PlanSync } from './planSync.ts';
+import type { KeptTask, TaskChange } from './task.ts';
 import type { TimeOffEntry } from './timeOff.ts';
 import type { PlannedWork } from './work.ts';
 
@@ -33,17 +34,8 @@ export type TaskStatus = 'To Do' | 'In Progress' | 'In Review' | 'Blocked' | 'Do
 /** The category of a status. */
 export type StatusCat = 'todo' | 'progress' | 'done';
 
-/** One change of an item's start or due day in its source's history. */
-export interface DateChange {
-  field: 'start' | 'due';
-  from: IsoDate | null;
-  to: IsoDate | null;
-  by: string | null;
-  at: IsoDate | null;
-}
-
 /** One task as the chart draws it. */
-export interface GanttItem {
+export interface GanttItem extends KeptTask {
   key: string;
   type: ItemType;
   title: string;
@@ -62,12 +54,13 @@ export interface GanttItem {
   blockedBy?: string[];
   created: IsoDate | null;
   closed: IsoDate | null;
-  history: DateChange[];
+  history: TaskChange[];
   labels: string[];
   loe?: boolean;
   invoice?: boolean;
   blockedSince?: IsoDate;
-  blockedNote?: string;
+  /** What blocks it; null when nothing is said, absent when it is not known to be blocked. */
+  blockedNote?: string | null;
 }
 
 /** A person on the chart, with their weekly norm in hours. */

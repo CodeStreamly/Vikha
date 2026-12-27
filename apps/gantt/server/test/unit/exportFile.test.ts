@@ -5,9 +5,11 @@
  * of another format or version is refused.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, TIME_OFF_LINE_KINDS, type GanttPlan, type WorkspaceExport } from '@vikha/domain';
+import { ROLE_TEMPLATES, TIME_OFF_LINE_KINDS, USUAL_WORK, type GanttPlan, type WorkspaceExport } from '@vikha/domain';
 import { test } from 'vitest';
 import { exported } from '../../src/domain/exporting.ts';
+import { linesOf } from '../../src/domain/taskLines.ts';
+import { sourcedOwn } from '../../src/domain/sourcedOwn.ts';
 import { exportRead } from '../../src/interface/exportFile.ts';
 import { makeMovedFrom, makeTwoProjectPlan, makeWorkspaceView } from '../exporting.ts';
 import { withCard } from '../../src/domain/keepingCards.ts';
@@ -15,7 +17,8 @@ import { makeCardStep, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
 import { makeLogEntry } from '../factories.ts';
 import { makeDayAway, makeMilestone, makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
-import { makeLumenWork } from '../work.ts';
+import { makeChangeMade, makeOwnTask, makeTold, makeWholeDraft } from '../ownTasks.ts';
+import { makeLumenWork, makeWorkStatus } from '../work.ts';
 
 /** The people of the plan of two projects, each with a card changed twice, once in the agreement, a week, a country and leave set. */
 function makeCarded(): GanttPlan['people'] {
@@ -23,6 +26,23 @@ function makeCarded(): GanttPlan['people'] {
   const countries = [makeCountry(), makeCountry({ country: null })];
   const card = makeKeptCard({ log, countries, weeks: [makeWeek()], leave: { days: 24 } });
   return makeTwoProjectPlan().people.map((one) => withCard(one, card));
+}
+
+/** Two tasks kept in Vikha as the plan draws them: one with every field, renamed and moved, and one that says nothing. */
+function makeKeptItems(): GanttPlan['items'] {
+  const full = makeOwnTask('ACME-1', makeWholeDraft({ parent: 'AC-2', state: 'waiting' }), { formerKeys: ['OLD-1'] });
+  const made = makeChangeMade({ comment: 'agreed', agent: 'Claude' });
+  const agentsBy = { by: 'pm-1', at: made.at };
+  const [was, now] = [full, { ...full, draft: { ...full.draft, title: 'Pay', state: 'done' } }];
+  const lists = {
+    ...USUAL_WORK,
+    statuses: [...USUAL_WORK.statuses, makeWorkStatus({ id: 'waiting', means: 'waiting' })],
+  };
+  const history = linesOf({ task: was, work: lists }, { task: now, work: lists }, made).map(({ change }) => change);
+  const said = { id: 'c-1', by: 'dev-1', at: made.at, text: 'Ready?' };
+  const comments = [said, { ...said, id: 'c-2', to: 'c-1', agent: 'Claude' }];
+  const told = makeTold({ ...full, agentsBy, estimateAt: '2026-12-02' }, { history, comments });
+  return sourcedOwn({ tasks: [told, makeTold(makeOwnTask('ACME-2'))], work: lists }).map(({ item }) => item);
 }
 
 /** A plan whose people, task, payment, procurement and time off have every field one may have. */
@@ -44,6 +64,7 @@ function makeFullPlan(): GanttPlan {
     items: [
       makeMilestone({ loe: true, invoice: true, blockedBy: ['AC-9'], history: [moved], labels: ['launch'] }),
       makeMilestone({ key: 'AC-2', blockedSince: '2026-12-01', blockedNote: 'Waits for the client' }),
+      ...makeKeptItems(),
     ],
     payments: [
       makePlanPayment({

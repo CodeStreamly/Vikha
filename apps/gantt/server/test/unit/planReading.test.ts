@@ -8,9 +8,16 @@
  * The plan was built on 3 Dec 2026 and is read on the 4th, so a task due on the 3rd is overdue only by the clock.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type GanttPlan, type Problem, type UnplacedPayment } from '@vikha/domain';
+import {
+  ROLE_TEMPLATES,
+  type Access,
+  type GanttPlan,
+  type Problem,
+  type TaskChange,
+  type UnplacedPayment,
+} from '@vikha/domain';
 import { test } from 'vitest';
-import { readPlan, refreshPlan, refreshSummary } from '../../src/application/planReading.ts';
+import { leftToAct, readPlan, refreshPlan, refreshSummary } from '../../src/application/planReading.ts';
 import type { PlanAsk } from '../../src/domain/planAsk.ts';
 import type { Built } from '../../src/domain/seen.ts';
 import { teamFrom } from '../../src/domain/team.ts';
@@ -51,6 +58,12 @@ function makeBuilt(over: Partial<GanttPlan> = {}): Built {
 
 /** A copy whose shared settings nobody has saved. */
 const settings = { read: () => Promise.resolve(null) };
+
+/** This field of a task changed by pm-1 on 2 Dec 2026. */
+function makeReworded(field: 'title' | 'description'): TaskChange {
+  const why = { by: 'pm-1', at: '2026-12-02T10:00', comment: null };
+  return { field, from: 'Site', to: 'Shop', ...why };
+}
 
 /** What this ask answers one with this access, known by this email (Dana's unless given; null: the owner, nobody). */
 function asked(ask: PlanAsk, access: Access = ROLE_TEMPLATES.owner, email: string | null = makeEmail()) {
@@ -264,4 +277,13 @@ test('a refresh that read only a part says so to anyone, and names no project', 
     'Priorities not read: Payments: P-9: down',
     'Some of the chosen projects could not be read; the others are up to date',
   ]);
+});
+
+test('an agent reads a task without its description, then or now, and without what is said on it', () => {
+  const at = '2026-12-02T10:00';
+  const [told, moved] = [makeReworded('description'), makeReworded('title')];
+  const comments = [{ id: 'c-1', by: 'pm-1', at, text: 'Ready?' }];
+  const { plan } = makeBuilt({ items: [makeMilestone({ description: 'Plans', comments, history: [told, moved] })] });
+  const [item] = leftToAct({ plan, notes: [], problems: [] }).plan.items;
+  assert.deepEqual(item, makeMilestone({ history: [moved] }));
 });

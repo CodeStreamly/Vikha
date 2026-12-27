@@ -175,3 +175,16 @@ test('a day away whose reason is not told keeps its days and hours', () => {
   const [day] = planSeen(makeNamingPlan(), makeViewer(makeTimeOffAccess('view'), null)).timeOff;
   assert.deepEqual(day, { person: 'worker', from: '2026-12-07', to: '2026-12-07', note: '', hours: 2 });
 });
+
+test('one limited to the site is told by name alone whom its task was given to before', () => {
+  const plan = makeNamingPlan();
+  const made = { by: 'worker', at: '2026-12-01T10:00' };
+  const line = { field: 'assignee', from: 'other', to: 'worker', ...made } as const;
+  const items = plan.items.map((item) => (item.key === 'AC-1' ? { ...item, history: [line] } : item));
+  const { people, items: seen } = planSeen({ ...plan, items }, makeViewer(SITE));
+  assert.deepEqual(
+    people.filter(({ id }) => id === 'other'),
+    [{ id: 'other', name: 'other', short: 'P', norm: 40, nameOnly: true }],
+  );
+  assert.deepEqual(seen[0]?.history, [line]);
+});

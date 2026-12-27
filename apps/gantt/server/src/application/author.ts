@@ -41,6 +41,11 @@ function chartPersonOf(copy: AuthoredCopy, team: Team, email: string | null): st
   return personOnChart(settings, team, known);
 }
 
+/** The person of the plan the chart names for this email; null when it names none. */
+export async function personOf(copy: AuthoredCopy, email: string): Promise<string | null> {
+  return chartPersonOf(copy, await copy.team(), email);
+}
+
 /** The asker as the plan is narrowed for them: their access, who the chart names them as, and the team. */
 export async function viewerOf(copy: AuthoredCopy, { access, email }: Asker): Promise<Viewer> {
   const team = await copy.team();

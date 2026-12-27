@@ -1,0 +1,133 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Test data of the tasks kept in Vikha: a task of «Harbor» as held, the tasks a change is made to and who makes it.
+ *
+ * @remarks
+ * The defaults are pinned by `test/smoke/taskFactories.test.ts`.
+ */
+import {
+  EMPTY_TASK,
+  ROLE_TEMPLATES,
+  USUAL_WORK,
+  type Access,
+  type TaskAdding,
+  type TaskChanging,
+  type TaskDraft,
+  type WorkLists,
+} from '@vikha/domain';
+import type { CommentSaid } from '../src/application/ports.ts';
+import type { OwnTask, OwnTaskTold, TasksHeld } from '../src/domain/ownTasks.ts';
+import { taskToSave, type TaskSaver } from '../src/domain/savingTasks.ts';
+import type { ChangeMade } from '../src/domain/taskLines.ts';
+import type { TaskSight } from '../src/domain/taskPlaces.ts';
+
+/** The minute every save of these tests is made at. */
+export const NOW = '2026-12-03T14:05';
+
+/** «Checkout» of «Harbor», not started, any of its form said otherwise. */
+export const makeHarborDraft = (over: Partial<TaskDraft> = {}): TaskDraft => ({
+  ...{ ...EMPTY_TASK, title: 'Checkout', kind: 'task', state: 'todo', project: 'harbor' },
+  ...over,
+});
+
+/** A blocked task of «Harbor» that says all a form can, whatever its level. */
+export const makeWholeDraft = (over: Partial<TaskDraft> = {}): TaskDraft => ({
+  ...{ title: 'Pay by card', project: 'harbor', kind: 'task', state: 'blocked', blockedNote: 'No contract yet' },
+  ...{ assignee: 'dev-1', owner: 'pm-1', parent: null, blocks: ['AC-9', 'AC-3'], components: ['till'] },
+  ...{ estimate: 12, remaining: 5, notAfter: '2027-01-29', due: '2027-01-15', start: '2027-01-11' },
+  ...{ notBefore: '2027-01-04', repo: 'acme/harbor', criteria: ['A card is charged'], description: 'Both cards' },
+  ...{ agents: false, ai: true },
+  ...over,
+});
+
+/** The task as held under this key, made by pm-1 on 1 Dec 2026. */
+export function makeOwnTask(key: string, draft: Partial<TaskDraft> = {}, over: Partial<OwnTask> = {}): OwnTask {
+  return {
+    key,
+    formerKeys: [],
+    draft: makeHarborDraft(draft),
+    ...{ estimateAt: null, closed: null, agentsBy: null },
+    made: { by: 'pm-1', at: '2026-12-01T09:00', comment: null },
+    ...over,
+  };
+}
+
+/** The task told whole, with nothing done to it and nothing said on it. */
+export function makeTold(task: OwnTask, over: Partial<OwnTaskTold> = {}): OwnTaskTold {
+  return { ...task, history: [], comments: [], changedAt: task.made.at, ...over };
+}
+
+/** A milestone, a task under it and a sub-task under that, all of «Harbor». */
+export function makeFamily(): OwnTask[] {
+  return [
+    makeOwnTask('ACME-1', { kind: 'epic', title: 'Launch' }),
+    makeOwnTask('ACME-2', { parent: 'ACME-1' }),
+    makeOwnTask('ACME-3', { kind: 'subtask', title: 'Form', parent: 'ACME-2' }),
+  ];
+}
+
+/** These tasks with the usual lists, «Harbor» and «Pier» kept in Vikha. */
+export function makeHeldTasks(tasks: readonly OwnTask[] = makeFamily(), work: WorkLists = USUAL_WORK): TasksHeld {
+  return { tasks, work, projects: new Set(['harbor', 'pier']) };
+}
+
+/** One who sees everything but what is named here, each task under another key than ACME's a tracker's. */
+export function makeSight(hidden: readonly string[] = []): TaskSight {
+  const isSeen = (named: string | null): boolean => named !== null && !hidden.includes(named);
+  const isElsewhere = (key: string): boolean => isSeen(key) && !key.startsWith('ACME-');
+  return { isSeen, isElsewhere, isReached: isSeen, people: new Set(['pm-1', 'dev-1']) };
+}
+
+/** One who may change the tasks and only see the plan, as a member may. */
+export const TASKS_ALONE: Access = ROLE_TEMPLATES.member;
+
+/** One who may change the plan and only see the tasks. */
+export const PLAN_ALONE: Access = {
+  projects: 'all',
+  areas: { ...ROLE_TEMPLATES.member.areas, chart: 'edit', tasks: 'view' },
+};
+
+/** pm-1 saving now, seeing everything but what is named here, with a manager's rights unless others are said. */
+export const makeTaskSaver = (hidden: readonly string[] = [], access: Access = ROLE_TEMPLATES.manager): TaskSaver => ({
+  by: 'pm-1',
+  at: NOW,
+  sight: makeSight(hidden),
+  access,
+});
+
+/** A change by pm-1 now, for no reason said. */
+export const makeChangeMade = (over: Partial<ChangeMade> = {}): ChangeMade => ({
+  by: 'pm-1',
+  at: NOW,
+  comment: null,
+  ...over,
+});
+
+/** «Checkout» of «Harbor» asked for, any of it said otherwise. */
+export function makeTaskAdding(over: Partial<TaskAdding['task']> = {}, comment: string | null = null): TaskAdding {
+  return { task: { title: 'Checkout', project: 'harbor', kind: 'task', state: 'todo', ...over }, comment };
+}
+
+/** The same, asked for under an id of its making, as the page sends it. */
+export const makeAskedOnce = (): TaskAdding & { readonly id: string } => ({
+  ...makeTaskAdding(),
+  id: '6f1c7a52-3d0e-4b8e-9a41-2c5b7d9e0f13',
+});
+
+/** «Hi» said by pm-1 on the first task now, any of it said otherwise. */
+export const makeSaid = (over: Partial<CommentSaid> = {}): CommentSaid => ({
+  ...{ key: 'ACME-1', text: 'Hi', to: undefined },
+  ...{ by: 'pm-1', at: NOW },
+  find: (held) => taskToSave(held, over.key ?? 'ACME-1', makeTaskSaver()),
+  ...over,
+});
+
+/** These fields asked to change from what they were. */
+export function makeTaskChanging(
+  was: Partial<TaskDraft>,
+  task: Partial<TaskDraft>,
+  comment: string | null = null,
+): TaskChanging {
+  return { was, task, comment };
+}

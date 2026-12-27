@@ -32,9 +32,14 @@ function displayName(sourceName: string | undefined, configName: string): string
   return sourceName?.trim().includes(' ') ? sourceName : configName;
 }
 
-/** Every person the tasks name (assignees and authors of changes), id to name; a later mention wins. */
+/**
+ * Every person the tasks name (assignees and authors of changes), id to name; a later mention wins, but one by the id
+ * alone, as a task kept in Vikha makes it, only where there is no other.
+ */
 function namesOn(tasks: readonly SourcedTask[]): Map<string, string> {
-  return new Map(tasks.flatMap((task) => task.people.map((person) => [person.id, person.name] as const)));
+  const said = tasks.flatMap(({ people }) => people);
+  const named = said.filter(({ id, name }) => id !== name);
+  return new Map([...said, ...named].map(({ id, name }) => [id, name]));
 }
 
 /** The team of config.toml, then everyone else the tasks name, by name; the others with the default norm. */

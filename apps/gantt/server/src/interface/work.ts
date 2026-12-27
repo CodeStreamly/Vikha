@@ -13,6 +13,8 @@
  * 422 `{"error"}` no workspace. Nothing is kept but by a 200.
  */
 import type { Hono } from 'hono';
+import { personOf } from '../application/author.ts';
+import { heldClock } from '../application/copyParts.ts';
 import { changeWork } from '../application/work.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { saved } from './money.ts';
@@ -27,10 +29,14 @@ function savedWork(c: Ctx): Promise<Response> | Response {
   const person = askingPerson(c, services);
   if (person === null) return json(c, 401, { error: 'Enter first' });
   const saving = { name: 'work', what: 'change of the statuses and types', missing: 'status or type' } as const;
-  return saved(c, saving, (text) => {
+  return saved(c, saving, async (text) => {
     const { change, comment } = workSave(text);
     const { projects } = accessIn(c, services);
-    return changeWork(services.work, change, { projects, by: person.email, comment });
+    const moving = {
+      by: await personOf(services.workspace, person.email),
+      at: heldClock(services.workspace).minute(),
+    };
+    return changeWork(services, change, { projects, by: person.email, comment, moving });
   });
 }
 

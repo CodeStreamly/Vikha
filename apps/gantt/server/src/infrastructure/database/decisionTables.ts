@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The tables of what people decided about the problems, each only ever added to, of what they are known by, and of the
- * statuses and types a workspace's tasks have.
+ * The tables of what people decided about the problems, each only ever added to, of what they are known by, of the
+ * statuses and types a workspace's tasks have, and of the tasks kept in Vikha: each with its keys, its links, its
+ * history and what was said on it.
  */
 import type { WorkLevel, WorkMeaning } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
@@ -97,8 +98,104 @@ interface WorkTables {
   task_type_statuses: TaskTypeStatusesTable;
 }
 
-/** The tables of the projects, the time off, the people's cards, what was decided about problems, what people are known by and the tasks' statuses and types, by name. */
-export interface PlanTables extends ProjectTables, TimeOffTables, CardTables, WorkTables {
+/** A number of hours: text as the database gives it, a number as it is written. */
+type Hours = ColumnType<string | null, number | null, number | null>;
+
+/** One task, as it is now. */
+interface TasksTable extends ChangingColumns {
+  /** Never empty: a task of no project is refused before it is written, and by the database after that. */
+  project: ColumnType<string, string | null, string>;
+  task_type_id: string;
+  task_status_id: string;
+  parent_id: string | null;
+  title: string;
+  blocked_note: string | null;
+  assignee: string | null;
+  answers_for: string | null;
+  starts_on: string | null;
+  due_on: string | null;
+  not_before: string | null;
+  not_after: string | null;
+  estimate: Hours;
+  estimated_on: string | null;
+  remaining: Hours;
+  with_ai: boolean;
+  description: string | null;
+  criteria: string[] | null;
+  repo: string | null;
+  components: string[] | null;
+  agents_off_by: string | null;
+  agents_off_at: string | null;
+  closed_on: string | null;
+  made_by: string;
+  made_at: string;
+  made_comment: string | null;
+  asked_as: string | null;
+  changed_at: string;
+}
+
+/** One key a task has or had. */
+interface TaskKeysTable extends OwnedColumns {
+  task_id: string;
+  task_key: string;
+  is_present: boolean;
+}
+
+/** What the keys of a workspace's own tasks are made of. */
+interface TaskNumbersTable extends ChangingColumns {
+  prefix: string;
+  next_number: Generated<number>;
+}
+
+/** One task that waits for a task kept in Vikha, by its key. */
+interface TaskLinksTable extends OwnedColumns {
+  task_id: string;
+  blocks_key: string;
+  position: number;
+}
+
+/** What a line of a task's history and a comment on it both keep. */
+interface SaidColumns extends OwnedColumns {
+  /** Later ones have higher places. */
+  place: Generated<string>;
+  task_id: string;
+  agent: string | null;
+  at: string;
+}
+
+/** One field of a task changed. */
+interface TaskLogTable extends SaidColumns {
+  field: string;
+  was: ColumnType<unknown, string>;
+  becomes: ColumnType<unknown, string>;
+  was_means: WorkMeaning | null;
+  becomes_means: WorkMeaning | null;
+  by_person: string | null;
+  comment: string | null;
+}
+
+/** One comment on a task. */
+interface TaskCommentsTable extends SaidColumns {
+  thread_id: string | null;
+  said: string;
+  by_person: string;
+}
+
+/** The tables of the tasks kept in Vikha, by name. */
+export interface TaskTables {
+  tasks: TasksTable;
+  task_keys: TaskKeysTable;
+  task_numbers: TaskNumbersTable;
+  task_links: TaskLinksTable;
+  task_log: TaskLogTable;
+  task_comments: TaskCommentsTable;
+}
+
+/**
+ * The tables of the projects, the time off, the people's cards, what was decided about problems, what people are known
+ * by, the tasks' statuses and types and the tasks kept in Vikha, by name.
+ */
+export interface PlanTables extends ProjectTables, TimeOffTables, CardTables, WorkTables, TaskTables {
   problem_checks: ProblemChecksTable;
   problem_dismissals: ProblemDismissalsTable;
   item_marks: ItemMarksTable;

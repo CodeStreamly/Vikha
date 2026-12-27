@@ -11,7 +11,8 @@
  */
 import { WORK_LEVELS, WORK_MEANINGS } from '@vikha/domain';
 import { z } from 'zod';
-import { authorOf } from '../application/author.ts';
+import { authorOf, personOf } from '../application/author.ts';
+import { heldClock } from '../application/copyParts.ts';
 import { changeSaidWork, readWork } from '../application/work.ts';
 import { reasonProblem, RefusedError } from '../domain/recording.ts';
 import type { WorkSaid } from '../domain/workSaid.ts';
@@ -22,6 +23,9 @@ import { AUTHOR, byAgent } from './agentRecords.ts';
 import { ADDS, CHART, reading, tool } from './agentToolSpec.ts';
 import type { Services } from './services.ts';
 import { CALLED, MAX_ID, MAX_STATUSES } from './workBodies.ts';
+
+/** What the history of a task moved by an agent calls it. */
+const AGENT = 'Agent';
 
 /** What changing the lists needs, as the page's settings do. */
 const SETTINGS: Need = { area: 'settings', level: 'edit' };
@@ -104,7 +108,10 @@ async function signerOf(services: Services, { person }: Caller, { by: named, com
 /** Make the change in the name of its person; the lists after it. */
 async function changed(services: Services, caller: Caller, asked: Asked): Promise<unknown> {
   const by = await signerOf(services, caller, asked);
-  const why = { by, comment: asked.comment, lead: byAgent(caller), projects: caller.access.projects };
+  const { workspace } = services;
+  const mover = caller.person === null ? by : await personOf(workspace, caller.person.email);
+  const moving = { by: mover, at: heldClock(workspace).minute(), agent: AGENT };
+  const why = { by, comment: asked.comment, lead: byAgent(caller), projects: caller.access.projects, moving };
   return changeSaidWork(services, asked.said, why);
 }
 

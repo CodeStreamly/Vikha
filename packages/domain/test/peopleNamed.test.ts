@@ -3,7 +3,7 @@
 /** Who a plan names: whose its records are, and whoever its histories say changed or decided something. */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { GanttPlan } from '../src/plan.ts';
+import type { GanttItem, GanttPlan } from '../src/plan.ts';
 import type { GanttProject } from '../src/project.ts';
 import { authorsIn, peopleHolding, withAuthors } from '../src/peopleNamed.ts';
 import {
@@ -79,4 +79,29 @@ test('whoever a history names joins the people a plan has, as an author is shown
     makePerson({ id: 'idle' }),
     makePerson({ id: 'carded', card: makeCardBy('carder') }),
   ]);
+});
+
+test('a task kept in Vikha names its owner among whose it is, and who spoke on it or held it back among the authors', () => {
+  const at = '2026-12-03T14:05';
+  const comments = [{ id: 'c-1', at, by: 'speaker', text: 'Ready?' }];
+  const item = makeWork({ assignee: null, owner: 'accountable', comments, agentsBy: { by: 'holder', at } });
+  const plan = makePlan({ items: [item] });
+  assert.deepEqual(
+    [[...peopleHolding(plan)], [...authorsIn(plan)]],
+    [
+      [null, 'accountable'],
+      ['speaker', 'holder'],
+    ],
+  );
+});
+
+test('whom a task was given to, and who answered for it, are named by its history, before a change and after it', () => {
+  const made = { by: 'mover', at: '2026-12-03T14:05' };
+  const history: GanttItem['history'] = [
+    { field: 'assignee', from: 'first', to: 'second', ...made },
+    { field: 'owner', from: null, to: 'third', ...made },
+    { field: 'title', from: 'Cart', to: 'Pay', ...made },
+  ];
+  const plan = makePlan({ items: [makeWork({ history })] });
+  assert.deepEqual([...authorsIn(plan)], ['mover', 'first', 'second', 'third']);
 });

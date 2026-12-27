@@ -9,6 +9,8 @@ import type { WorkChanging, WorkReason, WorkStore } from '../src/application/por
 export class MemoryWork implements WorkStore {
   lists: WorkLists;
   readonly lines: HistoryLine[] = [];
+  /** The person of the plan each change kept would move the tasks as; null for one the plan does not name. */
+  readonly movers: (string | null)[] = [];
   /** The ids of what the example added and nobody changed since. */
   readonly example = new Set<string>();
 
@@ -23,12 +25,13 @@ export class MemoryWork implements WorkStore {
   }
 
   /** Keep what the change makes of the lists, an entry it adds under `new-1`, `new-2`..., with its line; else nothing. */
-  async change(change: WorkChanging, { isExample = false, ...why }: WorkReason): Promise<WorkLists> {
+  async change(change: WorkChanging, { isExample = false, by, comment, moving }: WorkReason): Promise<WorkLists> {
     const id = `new-${String(this.lines.length + 1)}`;
     const { work, summary, about } = await Promise.resolve(change(this.lists, id));
     if (summary === null) return this.lists;
     this.lists = work;
-    this.lines.push({ ...why, summary });
+    this.lines.push({ by, comment, summary });
+    this.movers.push(moving.by);
     this.example.delete(about);
     if (isExample) this.example.add(about);
     return work;

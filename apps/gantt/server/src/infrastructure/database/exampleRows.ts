@@ -5,14 +5,29 @@ import { sql } from 'kysely';
 import type { ExampleRows } from '../../application/workspacePorts.ts';
 import type { In } from './queries.ts';
 import { dropExampleWork } from './work.ts';
+import { holdWork } from './workHeld.ts';
+
+/** Delete the projects made for this reason and every task in them, once nobody saves a task, with the links that name one. */
+async function deleteProjects({ db, scope }: In, reason: string): Promise<void> {
+  const made = sql`SELECT project FROM project_log WHERE workspace_id = ${scope} AND action = 'project.add'
+    AND comment ~ ${reason}`;
+  await holdWork({ db, scope });
+  await sql`DELETE FROM task_links WHERE workspace_id = ${scope} AND blocks_key IN (SELECT task_key FROM task_keys
+    JOIN tasks ON tasks.workspace_id = task_keys.workspace_id AND tasks.id = task_keys.task_id
+    WHERE task_keys.workspace_id = ${scope} AND tasks.project IN (${made}))`.execute(db);
+  await sql`DELETE FROM tasks WHERE workspace_id = ${scope} AND project IN (${made})`.execute(db);
+  await sql`DELETE FROM projects WHERE workspace_id = ${scope} AND project IN (${made})`.execute(db);
+}
 
 /**
  * Delete the example's rows of the workspace: its procurements, deleted ones too, with their history; its payments
  * with all they hold; what it decided about its problems; the time off its people asked for; the cards first filled in
- * with it; the projects made with it; the statuses and types it added that nobody changed since; its members, with what
+ * with it; the projects made with it and every task in them, with the links that name one; the statuses and types it added that nobody changed since; its members, with what
  * they chose to be known by; and the planning rates once no payment is left.
  *
  * @remarks
+ * The count of the workspace's keys stays, so none an example's task had is ever given again.
+ *
  * A person's own fee stays and names only the payments that stay. A payment's invoices, receipts and history go by
  * their keys (`on delete cascade`), and so does the history of time off, of a card and of a project; a procurement's
  * history has none, so it is deleted last, once the procurements found by it are gone.
@@ -41,8 +56,7 @@ export async function deleteExample({ db, scope }: In, gone: ExampleRows): Promi
     WHERE workspace_id = ${scope} AND position = 0 AND comment ~ ${reason})`.execute(db);
   await sql`DELETE FROM person_cards WHERE workspace_id = ${scope} AND person IN (SELECT person FROM person_card_log
     WHERE workspace_id = ${scope} AND position = 0 AND comment ~ ${reason})`.execute(db);
-  await sql`DELETE FROM projects WHERE workspace_id = ${scope} AND project IN (SELECT project FROM project_log
-    WHERE workspace_id = ${scope} AND action = 'project.add' AND comment ~ ${reason})`.execute(db);
+  await deleteProjects({ db, scope }, reason);
   await sql`UPDATE workspace_members SET updated_at = now(), access = jsonb_set(access, '{projects}',
       (SELECT coalesce(jsonb_agg(one ORDER BY place), '[]'::jsonb)
         FROM jsonb_array_elements_text(access -> 'projects') WITH ORDINALITY AS seen (one, place)

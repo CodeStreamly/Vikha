@@ -16,6 +16,7 @@ export type { ChangeFeed } from './changePorts.ts';
 export type { DecisionsStore, KeptDecisions } from './decisionPorts.ts';
 export type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from './paymentPorts.ts';
 export type { ProjectsStore } from './projectPorts.ts';
+export type { CommentSaid, OwnTasksStore, TaskMaking } from './taskPorts.ts';
 export type { WorkChanging, WorkReason, WorkStore } from './workPorts.ts';
 export type { EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';
 export type { CopyClients, SignInTrials, TrialProvider } from './signInTrialPorts.ts';
@@ -32,6 +33,7 @@ export type {
   DemoReceipt,
   DemoRequest,
   DemoSpan,
+  DemoTaskAsked,
 } from './demoPorts.ts';
 export type { MemberChange, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
 /** A pull refused because the workspace has no task source connected yet: a state to show, not a failure. */

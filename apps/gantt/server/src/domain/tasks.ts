@@ -38,6 +38,8 @@ export interface SourcedTask {
   readonly project: string | null;
   /** Absent when the source names no project, or gives it no id that stays. */
   readonly origin?: ProjectOrigin;
+  /** The id of the project a task kept in Vikha is of; absent on a tracker's. */
+  readonly keptIn?: string;
   /** The people the task names, as the source lists them: the authors of its changes, then its assignee. */
   readonly people: readonly TaskPerson[];
   readonly logged: readonly LoggedTime[];

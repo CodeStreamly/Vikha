@@ -25,12 +25,12 @@ import {
   AI,
   AUTOMATIONS,
   HOLIDAYS,
-  TASK_STATUSES,
   TRACKER_FIELDS,
   TRACKER_PROJECTS,
   TRACKER_STATUSES,
 } from '../common/workspaceSettings.ts';
 import { COST, read } from './bodies.ts';
+import { ITEM } from './exportTasks.ts';
 import { RECEIPT } from './paymentBodies.ts';
 
 /** A text that is always there. */
@@ -102,29 +102,6 @@ const PROJECT = z.object({
   own: z.literal(true).exactOptional(),
   start: SAID.exactOptional(),
   deadline: TEXT.exactOptional(),
-});
-
-/** A change of a task's day. */
-const DATE_CHANGE = z.object({ field: z.enum(['start', 'due']), from: TEXT, to: TEXT, by: TEXT, at: TEXT });
-
-/** A task. */
-const ITEM = z.object({
-  key: SAID,
-  type: z.enum(['epic', 'story', 'task', 'bug', 'subtask']),
-  title: SAID,
-  ...{ project: TEXT, parent: TEXT, epic: TEXT, start: TEXT, due: TEXT },
-  status: z.enum(TASK_STATUSES),
-  cat: z.enum(['todo', 'progress', 'done']),
-  ...{ assignee: TEXT, estimate: NUMBER, spent: NUMBER },
-  blocks: TEXTS,
-  blockedBy: TEXTS.exactOptional(),
-  ...{ created: TEXT, closed: TEXT },
-  history: z.array(DATE_CHANGE),
-  labels: TEXTS,
-  loe: z.boolean().exactOptional(),
-  invoice: z.boolean().exactOptional(),
-  blockedSince: SAID.exactOptional(),
-  blockedNote: SAID.exactOptional(),
 });
 
 /** Hours logged on a task. */

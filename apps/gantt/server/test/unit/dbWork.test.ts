@@ -18,6 +18,7 @@ import { startWork } from '../../src/infrastructure/database/startingWork.ts';
 import { DbWork, dropExampleWork } from '../../src/infrastructure/database/work.ts';
 import { scriptedDatabase } from '../scriptedDatabase.ts';
 import {
+  makeMoving,
   makeStatusAdded,
   makeStatusEdited,
   makeStatusRemoved,
@@ -63,9 +64,9 @@ function makeStore(held = makeHeld(), { isKept = true, isExample = false } = {})
 
 /** What the store writes for this change: each statement that writes, by its start, with its values but the ids of lines. */
 async function written(ask: WorkAsked, { store, asked } = makeStore()): Promise<unknown[]> {
-  await store.change((held) => workChanged(held, ask, 'own-new'), { by: 'pat', comment: 'why' });
+  await store.change((held) => workChanged(held, ask, 'own-new'), { by: 'pat', comment: 'why', moving: makeMoving() });
   return asked
-    .filter(({ text }) => text.includes('task_') && !text.startsWith('SELECT'))
+    .filter(({ text }) => text.includes('task_') && !/^select/iu.test(text))
     .map(({ text, values }) => [/^\w+ \w+ "\w+"/u.exec(text)?.[0], values.filter((value) => value !== ACME)]);
 }
 
@@ -80,7 +81,7 @@ test('the lists are read in one statement, in the order shown', async () => {
 
 test('a change waits its turn, is made to what is held, and is told in the history and to the open pages', async () => {
   const { store, asked, steps } = makeStore();
-  const why = { by: 'pat', comment: 'agreed' };
+  const why = { by: 'pat', comment: 'agreed', moving: makeMoving() };
   const answered = await store.change((held, id) => workChanged(held, makeStatusAdded({ name: 'New' }), id), why);
   assert.deepEqual(steps(), [
     'SELECT id',
@@ -127,7 +128,7 @@ test('what is written over a row is all that may change in it, and when: never i
   const { store, asked } = makeStore();
   const [todo, bug] = [makeHeld().statuses[1], makeHeld().types[0]];
   assert.ok(todo !== undefined && bug !== undefined);
-  const why = { by: 'pat', comment: '' };
+  const why = { by: 'pat', comment: '', moving: makeMoving() };
   await store.change((held) => workChanged(held, makeStatusEdited(todo, { name: 'Next' }), 'unused'), why);
   await store.change((held) => workChanged(held, makeTypeEdited(bug, { name: 'Defect' }), 'unused'), why);
   assert.deepEqual(
@@ -153,14 +154,22 @@ test('a removed status is taken off the types first, and a removed type goes wit
 test('the first entry of an empty list is in the first place', async () => {
   const { at, asked } = makeStore({ statuses: [], types: [] });
   const store = new DbWork(at.db, at.scope);
-  await store.change((held, id) => workChanged(held, makeStatusAdded(), id), { by: 'pat', comment: '' });
+  await store.change((held, id) => workChanged(held, makeStatusAdded(), id), {
+    by: 'pat',
+    comment: '',
+    moving: makeMoving(),
+  });
   const values = asked.find(({ text }) => text.startsWith('insert into "task_statuses"'))?.values;
   assert.deepEqual(values?.slice(2), [0, null, false, 'Testing', 'review']);
 });
 
 test('a copy that holds no workspace is told so, and nothing is read or written', async () => {
   const { store, steps } = makeStore(makeHeld(), { isKept: false });
-  const change = store.change((held) => ({ work: held, summary: '', about: '' }), { by: 'pat', comment: '' });
+  const change = store.change((held) => ({ work: held, summary: '', about: '' }), {
+    by: 'pat',
+    comment: '',
+    moving: makeMoving(),
+  });
   await assert.rejects(change, new RefusedError(NO_WORKSPACE));
   assert.deepEqual(steps(), ['SELECT id']);
 });
@@ -186,7 +195,11 @@ test('a save that changes nothing writes no row and no line, and answers the lis
   const { store, steps } = makeStore();
   const { statuses, ...type } = makeWorkType({ statuses: ['done', 'todo', 'own-status'] });
   const save = makeTypeEdited({ statuses, ...type }, {});
-  const answered = await store.change((held) => workChanged(held, save, 'unused'), { by: 'pat', comment: 'why' });
+  const answered = await store.change((held) => workChanged(held, save, 'unused'), {
+    by: 'pat',
+    comment: 'why',
+    moving: makeMoving(),
+  });
   assert.deepEqual(answered, await makeStore().store.read());
   assert.deepEqual(steps(), [
     ...['SELECT id', "SELECT pg_advisory_xact_lock(hashtext('work'),", 'SELECT (SELECT'],
@@ -196,7 +209,7 @@ test('a save that changes nothing writes no row and no line, and answers the lis
 
 test('what the example adds is marked as its own, and a person’s edit makes it theirs', async () => {
   const { store, asked } = makeStore();
-  const example = { by: 'pat', comment: '', isExample: true };
+  const example = { by: 'pat', comment: '', moving: makeMoving(), isExample: true };
   await store.change((held, id) => workChanged(held, makeStatusAdded({ name: 'New' }), id), example);
   const values = asked.find(({ text }) => text.startsWith('insert into "task_statuses"'))?.values;
   assert.deepEqual(values?.slice(2), [6, null, true, 'New', 'review']);
@@ -218,10 +231,11 @@ test('what the example added is taken off the lists in turn, its types first, an
   await dropExampleWork(there.at);
   await dropExampleWork(away.at);
   const read = ["SELECT pg_advisory_xact_lock(hashtext('work'),", 'SELECT (SELECT'];
+  const tasks = ['select "task_id",', 'select "task_id",', 'select *'];
   const gone = ['DELETE FROM "task_types"', 'DELETE FROM "task_statuses"'];
-  assert.deepEqual([there.steps(), away.steps()], [[...read, ...gone], read]);
+  assert.deepEqual([there.steps(), away.steps()], [[...read, ...tasks, ...gone], read]);
   assert.deepEqual(
-    there.asked.slice(2).map(({ values }) => values),
+    there.asked.slice(5).map(({ values }) => values),
     [
       [ACME, ['own-type']],
       [ACME, ['own-status']],

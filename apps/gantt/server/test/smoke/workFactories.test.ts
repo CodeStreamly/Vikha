@@ -10,6 +10,7 @@ import { test } from 'vitest';
 import { workChanged } from '../../src/domain/changingWork.ts';
 import { MemoryWork } from '../memoryWork.ts';
 import {
+  makeMoving,
   makeLumenWork,
   makeStatusAdded,
   makeStatusEdited,
@@ -69,7 +70,8 @@ test('the store in memory starts with the usual lists, and keeps what a change m
   const store = new MemoryWork();
   const before = await store.read();
   const said = { by: 'pat', comment: 'why' };
-  const after = await store.change((held, id) => workChanged(held, makeTypeAdded(), id), said);
+  const why = { ...said, moving: makeMoving() };
+  const after = await store.change((held, id) => workChanged(held, makeTypeAdded(), id), why);
   assert.deepEqual(
     [before, after, store.lines],
     [USUAL_WORK, store.lists, [{ ...said, summary: 'Added the type «Research»' }]],
@@ -79,7 +81,7 @@ test('the store in memory starts with the usual lists, and keeps what a change m
 
 test('the store in memory keeps apart what the example added until a person changes it, and no save of nothing', async () => {
   const store = new MemoryWork();
-  const said = { by: 'pat', comment: '' };
+  const said = { by: 'pat', comment: '', moving: makeMoving() };
   await store.change((held, id) => workChanged(held, makeStatusAdded(), id), { ...said, isExample: true });
   const added = [...store.example];
   const save = makeStatusEdited(makeWorkStatus({ id: 'new-1' }), {});

@@ -27,7 +27,10 @@ import { DbAgentKeys } from '../../src/infrastructure/database/agentKeys.ts';
 import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
 import { DbVisits } from '../../src/infrastructure/database/visits.ts';
+import { DbTasks } from '../../src/infrastructure/database/tasks.ts';
 import { DbWork } from '../../src/infrastructure/database/work.ts';
+import { makeSaid, makeTaskAdding, makeTaskChanging } from '../ownTasks.ts';
+import { changed, made } from './savedTasks.ts';
 import { makeCodePlace } from '../access.ts';
 import { makeKeySet } from '../agentKeys.ts';
 import { makeCardFields, makeCardStep } from '../cards.ts';
@@ -37,7 +40,7 @@ import { digestOf, makeSentInvitation } from '../inviting.ts';
 import { makeHarbor, makeMade } from '../ownProjects.ts';
 import { makeKnown, makeProjectStep } from '../projects.ts';
 import { makeDeciding, makeKeptTimeOff, makeSentTimeOff } from '../timeOff.ts';
-import { makeStatusAdded, makeTypeAdded } from '../work.ts';
+import { makeMoving, makeStatusAdded, makeTypeAdded } from '../work.ts';
 
 /** A write in a workspace, by what it does. */
 export type Write = readonly [string, () => Promise<unknown>];
@@ -103,14 +106,30 @@ const ADDED: readonly (readonly [string, (held: WorkLists) => WorkAdding])[] = [
 
 /** The writes of the workspace's lists of statuses and types. */
 function listsChanged(db: Kysely<Database>, id: string): Write[] {
-  const [lists, why] = [new DbWork(db, scopeFor(id)), { by: makeEmail('nadia'), comment: '' }];
+  const [lists, why] = [new DbWork(db, scopeFor(id)), { by: makeEmail('nadia'), comment: '', moving: makeMoving() }];
   return ADDED.map(([name, adding]) => [
     name,
     () => lists.change((held, key) => workChanged(held, adding(held), key), why),
   ]);
 }
 
-/** The writes of the workspace's projects, of its lists of statuses and types, and an invitation into it. */
+/** The writes of the workspace's own tasks, in the first of its lists' entries: one made, changed and commented on. */
+function tasksKept(db: Kysely<Database>, id: string): Write[] {
+  const store = new DbTasks(db, scopeFor(id));
+  const making = async (): Promise<string> => {
+    const { statuses, types } = await new DbWork(db, scopeFor(id)).read();
+    const [kind, state] = [types[0]?.id ?? '', statuses[0]?.id ?? ''];
+    return made(store, makeTaskAdding({ kind, state, blocks: ['AC-1'] }));
+  };
+  const change = makeTaskChanging({ title: 'Checkout' }, { title: 'Pay' });
+  return [
+    ['task made', making],
+    ['task changed', () => changed(store, 'ACME-1', change)],
+    ['task commented on', () => store.say(makeSaid())],
+  ];
+}
+
+/** The writes of the workspace's projects, of its lists of statuses and types, of its tasks, and an invitation into it. */
 export function namesAndInvitations(db: Kysely<Database>, id: string): Write[] {
   const projects = new DbProjects(db, scopeFor(id));
   const changed = { project: makeKnown({ code: 'WEB' }), step: makeProjectStep() };
@@ -119,6 +138,7 @@ export function namesAndInvitations(db: Kysely<Database>, id: string): Write[] {
     ['project renamed', () => projects.change({ id: 'acmewebsite', seen: 0 }, () => changed)],
     ['project made', () => projects.add(() => ({ project: makeHarbor(), step: makeMade() }), null)],
     ...listsChanged(db, id),
+    ...tasksKept(db, id),
     ['invitation', () => new DbInvitations(db).send(id, makeSentInvitation('one'))],
     ['invitation used', () => new DbInvitations(db).redeem(digestOf('one'), 1_900_000_000)],
   ];

@@ -11,6 +11,7 @@ import { changeWork } from '../../src/application/work.ts';
 import { STUDIO } from '../../src/infrastructure/demo/content.ts';
 import { makeNewcomer, openExample, type MemoryCopy } from '../copying.ts';
 import {
+  makeMoving,
   makeStatusAdded,
   makeStatusEdited,
   makeStatusRemoved,
@@ -28,7 +29,13 @@ function ownNames({ statuses, types }: WorkLists): (string | null)[] {
 
 /** The change made by the workspace's owner, as a person makes it. */
 async function save({ copy }: MemoryCopy, asked: WorkAsked): Promise<void> {
-  await changeWork(copy.parts().work, asked, { projects: 'all', by: makeNewcomer().email, comment: '' });
+  const { work, plans: plan } = copy.parts();
+  await changeWork({ work, plan }, asked, {
+    projects: 'all',
+    by: makeNewcomer().email,
+    comment: '',
+    moving: makeMoving(),
+  });
 }
 
 /** The names left in the lists once the example is deleted. */

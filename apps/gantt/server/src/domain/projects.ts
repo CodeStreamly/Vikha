@@ -18,7 +18,7 @@
  * project's, whatever the others are or were called; a project of its name alone is kept as one of its own once a
  * former name of another gives its id.
  *
- * A project made in Vikha itself is no source's: no task is ever its own, and one a source calls the same is another
+ * A project made in Vikha itself is no source's: no task of one is ever its own, and one a source calls the same is another
  * project, under an id the own one neither has nor had.
  */
 import type { GanttProject, IsoDate, LogEntry, ProjectAction, ProjectBefore, ProjectDays } from '@vikha/domain';
@@ -172,12 +172,14 @@ function namedAlone(known: readonly KnownProject[], name: string): KnownProject 
 }
 
 /**
- * The project a task names: a known one by its source, else the only one the task source called so, else the one that
+ * The project a task names: the very one a task kept in Vikha is of, else a known one by its source, else the only one the task source called so, else the one that
  * got its id from the name, whatever it is called now, else one that is only its name.
  */
 export function projectOf(known: readonly KnownProject[]): (task: SourcedTask) => KnownProject | null {
   const bySource = new Map(known.flatMap((project) => project.sources.map(({ id }) => [id, project])));
-  return ({ project, origin }) => {
+  const byId = new Map(known.map((project) => [project.id, project]));
+  return ({ project, origin, keptIn }) => {
+    if (keptIn !== undefined) return byId.get(keptIn) ?? null;
     const name = filled(project);
     if (name === null) return null;
     const sourced = origin === undefined ? undefined : bySource.get(origin.id);

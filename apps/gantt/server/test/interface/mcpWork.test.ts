@@ -52,6 +52,7 @@ test('AC1: a status an agent adds is answered with the lists and signed on behal
     [statusCalled(work.lists, 'On hold'), work.lines],
     [kept, [{ by: makeEmail(), comment: WHY.comment, summary: 'Agent on behalf of Dana: Added the status «On hold»' }]],
   );
+  assert.deepEqual(work.movers, ['dev-1']);
 });
 
 test('AC2: a type an agent adds goes through the statuses it names, each once, or through every one', async () => {

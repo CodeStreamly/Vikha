@@ -9,68 +9,22 @@
  * first never leaves. The rows are the lists: one removed is gone, and nothing here puts a starting entry back.
  */
 import { randomUUID } from 'node:crypto';
-import {
-  canonical,
-  WORK_LEVELS,
-  WORK_MEANINGS,
-  workInOrder,
-  type WorkLists,
-  type WorkStatus,
-  type WorkType,
-} from '@vikha/domain';
+import { canonical, type WorkLists, type WorkStatus, type WorkType } from '@vikha/domain';
 import { sql } from 'kysely';
-import { z } from 'zod';
 import type { WorkChanging, WorkReason, WorkStore } from '../../application/ports.ts';
 import { withoutExample, type WorkChanged } from '../../domain/changingWork.ts';
 import { NO_WORKSPACE, RefusedError } from '../../domain/recording.ts';
+import { movedTasks, leftWithout } from '../../domain/movedTasks.ts';
+import type { ChangeMade } from '../../domain/taskLines.ts';
+import { TasksLeftError } from '../../domain/taskRefusals.ts';
+import { filled } from '../../domain/values.ts';
 import { changing } from './changes.ts';
 import { WorkspaceStore, type In } from './queries.ts';
+import { writeTasks } from './tasks.ts';
+import { tasksHeld } from './tasksHeld.ts';
+import { workHeld, workHeldInTurn, type WorkHeld } from './workHeld.ts';
 import { keepLine } from './workspaceLog.ts';
 import { holdWorkspace } from './workspaceRow.ts';
-
-/** What every entry is read with: its row's id beside the one it is known by, and whether the example added it. */
-const LISTED = {
-  ...{ key: z.string(), position: z.number(), isExample: z.boolean() },
-  ...{ id: z.string(), name: z.string().nullable() },
-};
-
-/** The lists as read, in one row. */
-const ROW = z.object({
-  statuses: z.array(z.object({ ...LISTED, means: z.enum(WORK_MEANINGS) })),
-  types: z.array(z.object({ ...LISTED, level: z.enum(WORK_LEVELS), statuses: z.array(z.string()).nullable() })),
-});
-
-/** The lists held, and where each entry's row is. */
-interface Held {
-  readonly work: WorkLists;
-  readonly rows: z.infer<typeof ROW>;
-}
-
-/** The lists of the workspace, read in one statement, so a type names no status another change took meanwhile. */
-async function held({ db, scope }: In): Promise<Held> {
-  const { rows } = await sql`SELECT
-    (SELECT coalesce(jsonb_agg(jsonb_build_object('key', id, 'position', position, 'id', coalesce(word, id::text),
-        'isExample', is_example, 'name', name, 'means', means) ORDER BY position), '[]'::jsonb)
-      FROM task_statuses WHERE workspace_id = ${scope}) AS statuses,
-    (SELECT coalesce(jsonb_agg(jsonb_build_object('key', id, 'position', position, 'id', coalesce(word, id::text),
-        'isExample', is_example, 'name', name, 'level', level, 'statuses', CASE WHEN takes_every_status THEN NULL ELSE (
-          SELECT coalesce(jsonb_agg(coalesce(s.word, s.id::text) ORDER BY s.position), '[]'::jsonb)
-          FROM task_type_statuses AS taken JOIN task_statuses AS s ON s.id = taken.task_status_id
-          WHERE taken.workspace_id = ${scope} AND taken.task_type_id = task_types.id) END) ORDER BY position), '[]'::jsonb)
-      FROM task_types WHERE workspace_id = ${scope}) AS types`.execute(db);
-  const read = ROW.parse(rows[0]);
-  const work = workInOrder({
-    statuses: read.statuses.map(({ id, name, means }) => ({ id, name, means })),
-    types: read.types.map(({ id, name, level, statuses }) => ({ id, name, level, statuses })),
-  });
-  return { work, rows: read };
-}
-
-/** Everyone else's changes of the workspace's lists wait until this transaction ends. */
-async function heldInTurn(at: In): Promise<Held> {
-  await sql`SELECT pg_advisory_xact_lock(hashtext('work'), hashtext((${at.scope})::text))`.execute(at.db);
-  return held(at);
-}
 
 /** The entries that are not in the list after. */
 function lost<Entry extends { readonly id: string }>(
@@ -189,7 +143,7 @@ async function writeTaken(
  * A status goes only once no type names it, and a type names one only once it is there: the keys between the tables
  * are checked at the end of each statement.
  */
-async function write(at: In, { work: before, rows }: Held, made: Made): Promise<void> {
+async function write(at: In, { work: before, rows }: WorkHeld, made: Made): Promise<void> {
   const { work: after } = made;
   const [statusAt, typeAt] = [placing(rows.statuses, made), placing(rows.types, made)];
   const [statuses, types] = [differing(before.statuses, after.statuses), differing(before.types, after.types)];
@@ -207,11 +161,45 @@ async function write(at: In, { work: before, rows }: Held, made: Made): Promise<
   await writeTaken(at, touched, statusAt);
 }
 
-/** Take what the example added off the workspace's lists, in the transaction that deletes the example. */
+/** The lists after a change, where the tasks of what it removed go (null: nobody said), and who made it. */
+interface Moving {
+  readonly after: WorkLists;
+  readonly to: string | null;
+  readonly made: ChangeMade;
+}
+
+/** Whether tasks may have to move, or to close or open: an entry is gone, or a status means something else. */
+function isMoving(before: WorkLists, after: WorkLists): boolean {
+  const isLess = lost(before.statuses, after.statuses).length + lost(before.types, after.types).length > 0;
+  const meant = new Map(before.statuses.map(({ id, means }) => [id, means]));
+  return isLess || after.statuses.some(({ id, means }) => (meant.get(id) ?? means) !== means);
+}
+
+/** Move the tasks a change of the lists moves, before the entry they stood in goes. */
+async function moveTasks(at: In, before: WorkHeld, { after, to, made }: Moving): Promise<void> {
+  if (!isMoving(before.work, after)) return;
+  const { tasks, ids } = await tasksHeld(at, before);
+  const left = leftWithout(tasks, after).length;
+  if (left > 0 && to === null) throw new TasksLeftError(left);
+  const moved = movedTasks(tasks, { before: before.work, after, to }, made);
+  await writeTasks(at, moved, { ids, work: before, at: made.at });
+}
+
+/**
+ * Take what the example added off the workspace's lists, in the transaction that deletes the example; what a task that
+ * stays stands in stays with it.
+ */
 export async function dropExampleWork(at: In): Promise<void> {
-  const { work, rows } = await heldInTurn(at);
+  const held = await workHeldInTurn(at);
+  const { work, rows } = held;
   const example = [...rows.statuses, ...rows.types].filter(({ isExample }) => isExample).map(({ id }) => id);
-  const left = withoutExample(work, example);
+  if (example.length === 0) return;
+  const { tasks } = await tasksHeld(at, held);
+  const used = new Set(tasks.flatMap(({ draft: { kind, state } }) => [kind, state]));
+  const left = withoutExample(
+    work,
+    example.filter((id) => !used.has(id)),
+  );
   await drop(at, ['task_types', 'id'], lost(rows.types, left.types));
   await drop(at, ['task_statuses', 'id'], lost(rows.statuses, left.statuses));
 }
@@ -220,7 +208,7 @@ export async function dropExampleWork(at: In): Promise<void> {
 export class DbWork extends WorkspaceStore implements WorkStore {
   /** The lists as they are kept now. */
   async read(): Promise<WorkLists> {
-    return (await held(this.in())).work;
+    return (await workHeld(this.in())).work;
   }
 
   /**
@@ -229,16 +217,17 @@ export class DbWork extends WorkspaceStore implements WorkStore {
    *
    * @throws RefusedError in a copy that holds no workspace; what the change throws, nothing kept.
    */
-  change(change: WorkChanging, { isExample = false, ...why }: WorkReason): Promise<WorkLists> {
+  change(change: WorkChanging, { isExample = false, moving, ...why }: WorkReason): Promise<WorkLists> {
     return changing(this.in(), async (trx) => {
       const at = this.in(trx);
       if (!(await holdWorkspace(at))) throw new RefusedError(NO_WORKSPACE);
-      const before = await heldInTurn(at);
-      const { summary, ...made } = change(before.work, randomUUID());
+      const before = await workHeldInTurn(at);
+      const { summary, to = null, ...made } = change(before.work, randomUUID());
       if (summary === null) return before.work;
+      await moveTasks(at, before, { after: made.work, to, made: { ...moving, comment: filled(why.comment) } });
       await write(at, before, { ...made, isExample });
       await keepLine(at, { ...why, summary });
-      return (await held(at)).work;
+      return (await workHeld(at)).work;
     });
   }
 }

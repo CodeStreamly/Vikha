@@ -52,8 +52,9 @@ import { makeDecisionChange, makeDismissed } from '../decisions.ts';
 import { makeKnown } from '../projects.ts';
 import { importedDoc, paymentsDoc } from '../support.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
-import { makeStatusAdded, makeTypeAdded } from '../work.ts';
+import { makeMoving, makeStatusAdded, makeTypeAdded } from '../work.ts';
 import { makeKey, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
+import { quillbrookTasks } from './crossedTasks.ts';
 import { PAIR } from './agentGrants.ts';
 
 /** The copy's MCP entry as the tests reach it. */
@@ -159,7 +160,10 @@ async function quillbrookDecisions(db: Kysely<Database>, scope: Scope): Promise<
 /** Quillbrook's tasks' statuses and types: those it started with, a status and a type of its own, through two of them. */
 async function quillbrookWork(db: Kysely<Database>, scope: Scope): Promise<void> {
   await startWork({ db, scope });
-  const [store, why] = [new DbWork(db, scope), { by: makeEmail('zora'), comment: 'quillbrook reason' }];
+  const [store, why] = [
+    new DbWork(db, scope),
+    { by: makeEmail('zora'), comment: 'quillbrook reason', moving: makeMoving() },
+  ];
   const status = makeStatusAdded({ name: 'Quillbrook check' });
   const type = makeTypeAdded({ name: 'Quillbrook piece', statuses: ['todo', 'done'] });
   await store.change((held, id) => workChanged(held, status, id), why);
@@ -200,7 +204,7 @@ async function quillbrookInvitation(db: Kysely<Database>, id: string): Promise<v
 /** What plants Quillbrook's own rows, in this order. */
 const PLANTING = [
   ...[quillbrookMoney, quillbrookProject, quillbrookDecisions],
-  ...[quillbrookLeave, quillbrookCard, quillbrookWork],
+  ...[quillbrookLeave, quillbrookCard, quillbrookWork, quillbrookTasks],
 ];
 
 /** Plant Quillbrook beside the copy's workspace: a row in every workspace table, under the copy's ids. */

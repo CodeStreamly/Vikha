@@ -14,7 +14,11 @@ import { PAYMENTS_NOTE } from '../domain/placing.ts';
 import { buildPlan } from '../domain/plan.ts';
 import { knownWith, projectNow, type KnownProject } from '../domain/projects.ts';
 import type { Built } from '../domain/seen.ts';
+import type { OwnTasks } from '../domain/ownTasks.ts';
 import { pullFailureWords } from '../domain/pullFailure.ts';
+import { lastChanged, sourcedOwn } from '../domain/sourcedOwn.ts';
+import { besideOwn } from '../domain/taskPrefix.ts';
+import { filled } from '../domain/values.ts';
 import { CalendarExchange, type CalendarState } from './calendarExchange.ts';
 import { NOT_READ, takeIn, type CalendarRead } from './calendarReading.ts';
 import { withRecords } from './planRecords.ts';
@@ -22,6 +26,9 @@ import { projectsLearned } from './projects.ts';
 import { Serial } from '@vikha/domain';
 import { idsKeptUnder } from '../domain/stored.ts';
 import type { PlanSources } from './planSources.ts';
+/** No task kept in Vikha. */
+const NONE_OWN: OwnTasks = { tasks: [], work: { statuses: [], types: [] } };
+
 /** The message of anything thrown, as Python's `str(exc)` gives it. */
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -190,10 +197,13 @@ export class PlanService {
     return drawn;
   }
 
-  /** The plan from the tasks as last pulled and the projects as known now, once what the calendar holds is taken in. */
+  /** The plan from the tasks as last pulled, those kept in Vikha and the projects as known now, once what the calendar holds is taken in. */
   async #drawn(away: CalendarRead): Promise<Drawn> {
     const { tasks: source, team: people, clock, projects, calendar } = this.#src;
-    const tasks = await source.tasks();
+    const own = (await this.#src.ownTasks?.all()) ?? NONE_OWN;
+    const ours = sourcedOwn(own);
+    const beside = besideOwn(await source.tasks(), ours);
+    const tasks = [...beside.tasks, ...ours];
     this.#known = projects ? await projectsLearned(projects, tasks, clock.today()) : [];
     const team = await people.read();
     const plan = buildPlan({
@@ -202,12 +212,12 @@ export class PlanService {
       team,
       priorities: this.#priorities,
       today: clock.today(),
-      asOf: await source.pulledAt(),
+      asOf: filled(await source.pulledAt()) ?? lastChanged(own),
       taskUrlBase: this.#src.taskUrlBase ?? '',
     });
     if (calendar) await takeIn(calendar, away, { team, people: plan.people, tasks: source });
     const attached = await this.#attach(plan);
-    const notes = [...away.notes, ...attached.notes];
+    const notes = [...away.notes, ...beside.notes, ...attached.notes];
     return { plan: attached.plan, notes, away, named: plan.people, timezone: team.timezone };
   }
 

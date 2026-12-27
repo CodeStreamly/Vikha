@@ -1,0 +1,44 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/** Tasks kept in Vikha put into a throwaway database through their store, as pm-1 saves them. */
+import type { TaskAdding, TaskChanging } from '@vikha/domain';
+import { sql, type Kysely } from 'kysely';
+import { changedTask, madeTask } from '../../src/domain/savingTasks.ts';
+import type { TasksWritten } from '../../src/domain/ownTasks.ts';
+import { DbProjects } from '../../src/infrastructure/database/projects.ts';
+import type { Scope } from '../../src/infrastructure/database/queries.ts';
+import type { Database } from '../../src/infrastructure/database/schema.ts';
+import { startWork } from '../../src/infrastructure/database/startingWork.ts';
+import { DbTasks } from '../../src/infrastructure/database/tasks.ts';
+import { makeHarbor, makeMade } from '../ownProjects.ts';
+import { makeTaskSaver, makeTaskAdding } from '../ownTasks.ts';
+import { COPY_WORKSPACE, startedBeside } from './databases.ts';
+
+/** Make this task in the store, its keys starting with ACME unless told otherwise; its key. */
+export function made(store: DbTasks, asked: TaskAdding = makeTaskAdding(), prefix = 'ACME'): Promise<string> {
+  return store.make({
+    prefix: () => Promise.resolve(prefix),
+    make: (held, key) => madeTask(held, { ...asked, key }, makeTaskSaver()),
+    asked: asked.id ?? null,
+  });
+}
+
+/** Change the task with this key as asked. */
+export function changed(store: DbTasks, key: string, asked: TaskChanging): Promise<TasksWritten> {
+  return store.change((held) => changedTask(held, { ...asked, key }, makeTaskSaver()));
+}
+
+/** The store of the tasks of a workspace that keeps «Harbor». */
+export async function harborIn(db: Kysely<Database>, scope: Scope = COPY_WORKSPACE): Promise<DbTasks> {
+  await startWork({ db, scope });
+  await new DbProjects(db, scope).add(() => ({ project: makeHarbor(), step: makeMade() }), null);
+  return new DbTasks(db, scope);
+}
+
+/** Whether the save waits while another transaction holds this lock of the workspace; it is over when this answers. */
+export async function waitsFor(db: Kysely<Database>, lock: string, save: () => Promise<unknown>): Promise<boolean> {
+  const held = sql`SELECT pg_advisory_xact_lock(hashtext(${lock}), hashtext((${COPY_WORKSPACE})::text))`;
+  const { done, hasWaited } = await startedBeside(db, (trx) => held.execute(trx), save);
+  await done;
+  return hasWaited;
+}

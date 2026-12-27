@@ -20,23 +20,27 @@ interface AgentChanger extends WorkChanger {
   readonly lead: string;
 }
 
-/** What an agent reads and changes the lists with: their store, and the plan, whose tasks are counted. */
-interface CountedSources {
+/** What the lists are kept in, and the plan, whose tasks stand in them. */
+interface WorkSources {
   readonly work: WorkStore;
-  readonly plan: Pick<PlanService, 'last'>;
+  readonly plan: Pick<PlanService, 'last' | 'rebuiltAfter'>;
 }
 
 /**
- * Keep one change to the lists; the lists after it.
+ * Keep one change to the lists, the plan's tasks drawn by them from then on; the lists after it.
  *
  * @security the workspace's statuses and types - every project's tasks stand in them, so they are changed only by a
  *   person who sees every project
  *
  * @throws OutOfReachError for one who does not; what the change throws, nothing kept.
  */
-async function kept(store: WorkStore, change: WorkChanging, { projects, ...why }: WorkChanger): Promise<WorkLists> {
+async function kept(
+  { work, plan }: WorkSources,
+  change: WorkChanging,
+  { projects, ...why }: WorkChanger,
+): Promise<WorkLists> {
   if (!isProjectReached(projects, null)) throw new OutOfReachError("changes the workspace's settings");
-  return store.change(change, why);
+  return plan.rebuiltAfter(() => work.change(change, why));
 }
 
 /**
@@ -45,14 +49,21 @@ async function kept(store: WorkStore, change: WorkChanging, { projects, ...why }
  * @throws OutOfReachError for one who does not see every project; WorkRefusedError, ConflictError or RefusedError,
  *   nothing kept.
  */
-export function changeWork(store: WorkStore, asked: WorkAsked, changer: WorkChanger): Promise<WorkLists> {
+export function changeWork(sources: WorkSources, asked: WorkAsked, changer: WorkChanger): Promise<WorkLists> {
   const by = changer.by.toLowerCase();
-  return kept(store, (held, id) => workChanged(held, asked, id), { ...changer, by });
+  return kept(sources, (held, id) => workChanged(held, asked, id), { ...changer, by });
 }
 
 /** The lists as they are kept now, with how many tasks each entry has among those the one asking sees. */
 export async function readWork(
-  { work, plan, workspace }: CountedSources & { readonly workspace: AuthoredCopy },
+  {
+    work,
+    plan,
+    workspace,
+  }: Omit<WorkSources, 'plan'> & {
+    readonly plan: Pick<PlanService, 'last'>;
+    readonly workspace: AuthoredCopy;
+  },
   asker: Asker,
 ): Promise<CountedWork> {
   const seen = planSeen((await plan.last()).plan, await viewerOf(workspace, asker));
@@ -65,14 +76,15 @@ export async function readWork(
  * @throws OutOfReachError for one who does not see every project; WorkRefusedError or RefusedError, nothing kept.
  */
 export async function changeSaidWork(
-  { work, plan }: CountedSources,
+  sources: WorkSources,
   said: WorkSaid,
   { lead, ...changer }: AgentChanger,
 ): Promise<CountedWork> {
-  const { items } = (await plan.last()).plan;
+  const { items } = (await sources.plan.last()).plan;
   const change: WorkChanging = (held, id) => {
     const changed = workSaid(held, said, { items, id });
     return { ...changed, summary: changed.summary === null ? null : `${lead}${changed.summary}` };
   };
-  return workCounted(await kept(work, change, changer), items);
+  const lists = await kept(sources, change, changer);
+  return workCounted(lists, (await sources.plan.last()).plan.items);
 }

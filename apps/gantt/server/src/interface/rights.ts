@@ -44,6 +44,8 @@ interface Need {
   readonly method: string;
   readonly path: RegExp;
   readonly area: AccessArea;
+  /** Another area that opens the route as well, where the use case judges by which of the two a save goes. */
+  readonly orArea?: AccessArea;
   readonly level: 'view' | 'edit';
   /** What it does to the whole copy, as its refusal names it; absent for a route of one workspace. */
   readonly copys?: string;
@@ -71,6 +73,7 @@ const NEEDS: readonly Need[] = [
   { method: '*', path: /^\/api\/workspace\/calendar$/, area: 'settings', level: 'edit' },
   { method: 'GET', path: /^\/api\/rates$/, area: 'money', level: 'view' },
   { method: 'POST', path: /^\/api\/(payments\/|costs$)/, area: 'money', level: 'edit' },
+  { method: 'POST', path: /^\/api\/tasks(\/|$)/, area: 'tasks', orArea: 'chart', level: 'edit' },
   { method: 'POST', path: /^\/api\/updates$/, ...COPYS, copys: 'starts an update' },
   { method: 'POST', path: /^\/api\/updates\/check$/, ...COPYS, copys: 'asks for new releases' },
   { method: 'PUT', path: /^\/api\/updates\/channel$/, ...COPYS, copys: 'changes the update channel' },
@@ -91,10 +94,15 @@ function needOf(c: Ctx): Need | undefined {
   return NEEDS.find((need) => (need.method === '*' || need.method === c.req.method) && need.path.test(c.req.path));
 }
 
+/** Whether the member's rights open the route: by its area, or by the other that opens it as well. */
+function isMet(member: WorkspaceMember, { area, orArea, level }: Need): boolean {
+  return canDo(member, area, level) || (orArea !== undefined && canDo(member, orArea, level));
+}
+
 /** Why the person's rights in the workspace the request is served from do not let them; null when they do. */
 function refusedHere(member: WorkspaceMember | null, need: Need | undefined): string | null {
   if (member?.state !== 'active') return NOT_IN;
-  if (need === undefined || canDo(member, need.area, need.level)) return null;
+  if (need === undefined || isMet(member, need)) return null;
   return `You may not ${need.level} the ${need.area} of this workspace`;
 }
 
@@ -207,7 +215,7 @@ export async function accessNow(c: Ctx, services: Services): Promise<Access | nu
   if (person === undefined) return accessIn(c, services);
   const member = await services.team.memberOf(person.email);
   const need = needOf(c);
-  const isAllowed = member !== null && need !== undefined && canDo(member, need.area, need.level);
+  const isAllowed = member !== null && need !== undefined && isMet(member, need);
   return isAllowed ? accessOf(member) : null;
 }
 

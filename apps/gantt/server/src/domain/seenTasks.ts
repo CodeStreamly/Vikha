@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** A plan with some of its tasks alone: only one another's keys on them, and only their hours. */
+/** A plan with some of its tasks alone: only one another's keys on them and in their histories, and only their hours. */
 import type { GanttPlan } from '@vikha/domain';
+import { historyOfTasks } from './seenHistory.ts';
 
 /** The plan's tasks as they name one another among these keys alone. */
 function linkedAmong(items: GanttPlan['items'], keys: ReadonlySet<string>): GanttPlan['items'] {
+  const named = new Set([...keys, ...items.flatMap(({ key, formerKeys }) => formerKeys ?? key)]);
   return items.map(({ blockedBy, ...item }) => {
     const blockers = blockedBy?.filter((key) => keys.has(key)) ?? [];
     return {
@@ -12,6 +14,7 @@ function linkedAmong(items: GanttPlan['items'], keys: ReadonlySet<string>): Gant
       parent: keyAmong(keys, item.parent),
       epic: keyAmong(keys, item.epic),
       blocks: item.blocks.filter((key) => keys.has(key)),
+      history: historyOfTasks(item.history, named),
       ...(blockers.length === 0 ? {} : { blockedBy: blockers }),
     };
   });

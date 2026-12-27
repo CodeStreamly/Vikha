@@ -34,6 +34,7 @@ import { makeEntry } from './naming.ts';
 import { MemorySettings } from './memorySettings.ts';
 import { makeRecords } from './memoryRecords.ts';
 import { profilesOver } from './profiles.ts';
+import { MemoryTasks, tasksOver } from './memoryTasks.ts';
 import { MemoryProjects } from './projects.ts';
 import { FakeNbu, FIXTURES, loadedPayments, MemoryRates, rawItems, type MemoryPayments } from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
@@ -82,12 +83,12 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   const [records, projects] = [makeRecords(), new MemoryProjects()];
   const [payments, profiles] = [kept ?? (await loadedPayments()), profilesOver(records.profiles)];
   const { costs, decisions, timeOff, cards, notes, work } = records;
-  const [team, settings] = [new TomlTeamFile(`${FIXTURES}config.toml`), new MemorySettings()];
-  const own = { payments, costs, projects, decisions, timeOff, cards, profiles, work };
+  const [team, ownTasks] = [new TomlTeamFile(`${FIXTURES}config.toml`), new MemoryTasks(work, projects)];
+  const own = { payments, costs, projects, decisions, timeOff, cards, profiles, work, ownTasks };
   const plans = new PlanService({ tasks: new NoCredentials(cache), team, clock: CLOCK, ...own });
   const books: Books = { payments, plans, clock: CLOCK };
   const { copy: workspace } = await openKeptCopy();
-  const [store, agents] = [new MemoryMembers(), accessOver()];
+  const [store, agents, settings] = [new MemoryMembers(), accessOver(), new MemorySettings()] as const;
   const [members, keys] = [new TeamAccess(workspace, store), keyServed(workspace, new MemoryAgentKeys())];
   const followed = { workspace, plan: plans, settings, team: members, ...agents, ...keys };
   return {
@@ -98,8 +99,8 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     rates: new RateService(new FakeNbu(), new MemoryRates(), CLOCK),
     costs: new CostsService(costs, books),
     projects: new ProjectsService({ store: projects, plans, clock: CLOCK }),
-    ...{ decisions, timeOff, cards, notes, work },
-    profiles,
+    tasks: tasksOver(ownTasks, { plans, clock: CLOCK }),
+    ...{ decisions, timeOff, cards, notes, work, profiles },
     updates: new UpdateService(RUNNING, new FakeReleases(), null),
     version: '1.4.0',
     build: 'abc1234',

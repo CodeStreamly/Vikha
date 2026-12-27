@@ -11,6 +11,7 @@ import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { OutOfReachError } from '../domain/seen.ts';
+import { NotTheirsError } from '../domain/taskRights.ts';
 import { failed, json, withBody, type Ctx, type Bound } from './answering.ts';
 import { costSave, firstLine, invalid, isMalformed, MAX_BODY, MAX_REPORT, pageReport, settingsSave } from './bodies.ts';
 import { paymentSave } from './paymentBodies.ts';
@@ -27,7 +28,8 @@ const CURRENCY = /^[A-Z]{3,5}$/u;
 
 /** What a save is of: its answer's key, what a malformed body is not, and what a missing one is. */
 interface Saving {
-  readonly name: 'payment' | 'cost' | 'project' | 'check' | 'problem' | 'mark' | 'timeOff' | 'person' | 'note' | 'work';
+  readonly name:
+    'payment' | 'cost' | 'project' | 'check' | 'problem' | 'mark' | 'timeOff' | 'person' | 'note' | 'work' | 'task';
   readonly what: string;
   readonly missing: string;
 }
@@ -44,6 +46,7 @@ const REFUSALS = [
   [OutOfReachError, 403],
   [NamingRefusedError, 403],
   [DecisionRefusedError, 403],
+  [NotTheirsError, 403],
 ] as const;
 
 /** The saved thing with 200, or the error the page's form shows for what went wrong. */

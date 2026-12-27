@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What a copy in memory keeps of its workspaces besides their settings: the payments, the procurements, what was decided
- * about the problems, the time off, the people's cards, the notes on them, what people chose to be known by, the projects
- * and the tasks' statuses and types; and the example's part of it deleted.
+ * about the problems, the time off, the people's cards, the notes on them, what people chose to be known by, the projects,
+ * the tasks' statuses and types and the tasks kept in Vikha; and the example's part of it deleted.
  */
 import type { PeopleStores } from '../src/application/peoplePorts.ts';
 import type { ExampleRows } from '../src/application/workspacePorts.ts';
@@ -13,6 +13,7 @@ import { MemoryProfiles } from './profiles.ts';
 import { MemoryProjects } from './projects.ts';
 import { MemoryCosts, MemoryPayments } from './support.ts';
 import { MemoryTimeOff } from './timeOff.ts';
+import { MemoryTasks } from './memoryTasks.ts';
 import { MemoryWork } from './memoryWork.ts';
 import { withoutExample } from '../src/domain/changingWork.ts';
 
@@ -31,6 +32,7 @@ export interface MemoryRecords extends MemoryPeople {
   readonly profiles: MemoryProfiles;
   readonly projects: MemoryProjects;
   readonly work: MemoryWork;
+  readonly ownTasks: MemoryTasks;
 }
 
 /** The people's part with nothing kept yet. */
@@ -40,20 +42,20 @@ function makePeople(): MemoryPeople {
 
 /** The records of a copy that keeps nothing yet. */
 export function makeRecords(): MemoryRecords {
+  const [projects, work] = [new MemoryProjects(), new MemoryWork()];
   return {
     ...makePeople(),
     payments: new MemoryPayments(),
     costs: new MemoryCosts(),
     decisions: new MemoryDecisions(),
     profiles: new MemoryProfiles(),
-    projects: new MemoryProjects(),
-    work: new MemoryWork(),
+    ...{ projects, work, ownTasks: new MemoryTasks(work, projects) },
   };
 }
 
 /** Delete the example's records from memory, as the database does (`exampleRows.ts`). */
 export function deleteExample(records: MemoryRecords, gone: ExampleRows): void {
-  const { payments, costs, decisions, timeOff, cards, profiles, projects, work } = records;
+  const { payments, costs, decisions, timeOff, cards, profiles, projects, work, ownTasks } = records;
   const { by, reason } = gone.recorded;
   work.lists = withoutExample(work.lists, [...work.example]);
   decisions.told = decisions.told.filter(
@@ -64,9 +66,12 @@ export function deleteExample(records: MemoryRecords, gone: ExampleRows): void {
   for (const { kept } of [timeOff, cards]) {
     for (const [id, { log }] of kept) if (new RegExp(reason, 'u').test(log[0]?.comment ?? '')) kept.delete(id);
   }
+  const own = new Set(projects.known.map(({ id }) => id));
   projects.known = projects.known.filter(
     ({ log = [] }) => !log.some((one) => one.action === 'project.add' && new RegExp(reason, 'u').test(one.comment)),
   );
+  for (const { id } of projects.known) own.delete(id);
+  for (const [key, { task }] of ownTasks.kept) if (own.has(task.draft.project ?? '')) ownTasks.kept.delete(key);
   for (const id of gone.payments) payments.stored.delete(id);
   for (const email of gone.members) profiles.kept.delete(email);
   if (payments.stored.size === 0) payments.fin = null;

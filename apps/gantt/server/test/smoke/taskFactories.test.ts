@@ -1,0 +1,115 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/** The defaults of the tasks kept in Vikha that the tests build on (`test/ownTasks.ts`, `test/memoryTasks.ts`). */
+import assert from 'node:assert/strict';
+import { EMPTY_TASK, TASK_FIELDS, taskChanged, USUAL_WORK } from '@vikha/domain';
+import { test } from 'vitest';
+import type { TaskMaking } from '../../src/application/ports.ts';
+import { changedTask, madeTask } from '../../src/domain/savingTasks.ts';
+import { MemoryTasks } from '../memoryTasks.ts';
+import { MemoryWork } from '../memoryWork.ts';
+import { makeHarbor } from '../ownProjects.ts';
+import {
+  makeAskedOnce,
+  makeChangeMade,
+  makeFamily,
+  makeHeldTasks,
+  makeOwnTask,
+  makeTaskSaver,
+  makeSight,
+  makeTaskAdding,
+  makeSaid,
+  makeTaskChanging,
+  makeTold,
+  makeWholeDraft,
+  NOW,
+} from '../ownTasks.ts';
+import { MemoryProjects } from '../projects.ts';
+import { makeMoving } from '../work.ts';
+
+test('a task is «Checkout» of «Harbor», made by pm-1 and not started, unless said otherwise', () => {
+  const task = makeOwnTask('ACME-7', { title: 'Pay' }, { closed: '2026-12-02' });
+  assert.deepEqual(
+    [task.key, task.draft.title, task.draft.project, task.draft.state, task.closed, task.made.by],
+    ['ACME-7', 'Pay', 'harbor', 'todo', '2026-12-02', 'pm-1'],
+  );
+  assert.deepEqual(makeTold(task), { ...task, history: [], comments: [], changedAt: '2026-12-01T09:00' });
+});
+
+test('a whole draft says every field an empty one leaves out, and stands under no task unless one is said', () => {
+  assert.deepEqual(taskChanged(EMPTY_TASK, makeWholeDraft({ parent: 'ACME-1' })), [...TASK_FIELDS]);
+  assert.deepEqual([makeWholeDraft().parent, makeWholeDraft().state], [null, 'blocked']);
+});
+
+test('the family is a milestone, a task under it and a sub-task under that', () => {
+  assert.deepEqual(
+    makeFamily().map(({ key, draft }) => [key, draft.kind, draft.parent]),
+    [
+      ['ACME-1', 'epic', null],
+      ['ACME-2', 'task', 'ACME-1'],
+      ['ACME-3', 'subtask', 'ACME-2'],
+    ],
+  );
+  const { tasks, work, projects } = makeHeldTasks();
+  assert.deepEqual([tasks.length, work, [...projects]], [3, USUAL_WORK, ['harbor', 'pier']]);
+});
+
+test('what is said is «Hi» of pm-1, and an id of its making is one the page sends', () => {
+  const { find, ...said } = makeSaid({ key: 'ACME-2' });
+  assert.deepEqual(said, { key: 'ACME-2', text: 'Hi', to: undefined, ...{ by: 'pm-1', at: NOW } });
+  assert.equal(find(makeHeldTasks()).key, 'ACME-2');
+  const { id, ...asked } = makeAskedOnce();
+  assert.deepEqual([asked, id.length], [makeTaskAdding(), 36]);
+});
+
+test('one who saves is pm-1, who sees all but what is hidden', () => {
+  const { isSeen, isElsewhere, isReached } = makeSight(['ACME-1', 'pier', 'AC-1']);
+  assert.deepEqual(['ACME-2', 'AC-1', 'AC-2'].map(isElsewhere), [false, false, true]);
+  assert.deepEqual(
+    [isSeen('ACME-1'), isSeen('ACME-2'), isReached('pier'), isReached(null)],
+    [false, true, false, false],
+  );
+  const { by, at } = makeTaskSaver();
+  assert.deepEqual([by, at, makeChangeMade()], ['pm-1', NOW, { by, at, comment: null }]);
+  assert.deepEqual(makeMoving(), { by, at });
+});
+
+/** The store in memory of a workspace that keeps «Harbor». */
+const harborKept = (): MemoryTasks => new MemoryTasks(new MemoryWork(), new MemoryProjects([makeHarbor()]));
+
+test('the store in memory numbers the tasks, makes one asked for twice once, and gives a refused number back', async () => {
+  const store = harborKept();
+  const prefix = (): Promise<string> => Promise.resolve('ACME');
+  const making = (title: string, asked: string | null): TaskMaking => ({
+    ...{ prefix, asked },
+    make: (held, key) => madeTask(held, { ...makeTaskAdding({ title }), key }, makeTaskSaver()),
+  });
+  await assert.rejects(store.make(making('', null)));
+  assert.deepEqual(
+    [await store.make(making('Checkout', 'a')), await store.make(making('Cart', 'a'))],
+    ['ACME-1', 'ACME-1'],
+  );
+});
+
+test('the store in memory keeps the lines of a change and what is said', async () => {
+  const store = harborKept();
+  await store.change((held) => madeTask(held, { ...makeTaskAdding(), key: 'ACME-1' }, makeTaskSaver()));
+  const change = makeTaskChanging({ title: 'Checkout' }, { title: 'Pay' });
+  await store.change((held) => changedTask(held, { ...change, key: 'ACME-1' }, makeTaskSaver()));
+  await store.say(makeSaid());
+  await store.say(makeSaid({ text: 'Yes', to: 'said-1' }));
+  const [task] = (await store.all()).tasks;
+  assert.deepEqual(
+    [task?.key, task?.draft.title, task?.history.length, task?.comments.map(({ id, to }) => [id, to])],
+    [
+      'ACME-1',
+      'Pay',
+      1,
+      [
+        ['said-1', undefined],
+        ['said-2', 'said-1'],
+      ],
+    ],
+  );
+  await assert.rejects(store.say(makeSaid({ key: 'ACME-9' })), { name: 'Error', message: 'No task or project ACME-9' });
+});

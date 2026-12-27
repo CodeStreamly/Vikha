@@ -1,0 +1,102 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The tasks kept in Vikha as they are held: each with its form as kept, what the server alone says of it, and, where the
+ * plan is built, its history and its comments.
+ */
+import {
+  hoursLeft,
+  type IsoDate,
+  type ItemComment,
+  type TaskChange,
+  type TaskDraft,
+  type WorkLists,
+  type WorkStatus,
+  type WorkType,
+} from '@vikha/domain';
+import { TaskRefusedError } from './taskRefusals.ts';
+
+/** A task kept in Vikha, as it is now. */
+export interface OwnTask {
+  /** The key it is called by now. */
+  readonly key: string;
+  /** Every key it had before, each still leading to it. */
+  readonly formerKeys: readonly string[];
+  readonly draft: TaskDraft;
+  /** The day from which its estimate changes no more. */
+  readonly estimateAt: IsoDate | null;
+  /** The day its status came to mean finished or cancelled. */
+  readonly closed: IsoDate | null;
+  /** Who said it is not for coding agents, and when. */
+  readonly agentsBy: { readonly by: string | null; readonly at: string } | null;
+  /** Who made it, when, and what was said then. */
+  readonly made: { readonly by: string; readonly at: string; readonly comment: string | null };
+}
+
+/** A task with everything done to it and said on it, oldest first. */
+export interface OwnTaskTold extends OwnTask {
+  readonly history: readonly TaskChange[];
+  readonly comments: readonly ItemComment[];
+  /** When anything of it last changed or was said on it. */
+  readonly changedAt: string;
+}
+
+/** The workspace's tasks kept in Vikha with the lists they stand in, read at one moment. */
+export interface OwnTasks {
+  readonly tasks: readonly OwnTaskTold[];
+  readonly work: WorkLists;
+}
+
+/** What a change of the tasks is made to: every task, the lists, and the ids of the projects kept in Vikha. */
+export interface TasksHeld {
+  readonly tasks: readonly OwnTask[];
+  readonly work: WorkLists;
+  readonly projects: ReadonlySet<string>;
+}
+
+/** One line of the history of the task with this key, made at a known minute. */
+export interface TaskLine {
+  readonly key: string;
+  readonly change: TaskChange & { readonly at: string };
+}
+
+/** What a change of the tasks keeps: the tasks new or changed, whole, and the lines their histories get. */
+export interface TasksWritten {
+  /** The key of the task the change is of. */
+  readonly about: string;
+  readonly tasks: readonly OwnTask[];
+  readonly lines: readonly TaskLine[];
+}
+
+/** The type and the status of a task. */
+export interface Standing {
+  readonly type: WorkType;
+  readonly status: WorkStatus;
+}
+
+/**
+ * The type and the status these ids name.
+ *
+ * @throws TaskRefusedError when either is no more.
+ */
+export function standingOf(work: WorkLists, { kind, state }: Pick<TaskDraft, 'kind' | 'state'>): Standing {
+  const type = work.types.find(({ id }) => id === kind);
+  if (type === undefined) throw new TaskRefusedError('kind', 'gone');
+  const status = work.statuses.find(({ id }) => id === state);
+  if (status === undefined) throw new TaskRefusedError('state', 'gone');
+  return { type, status };
+}
+
+/** The task's form as a person is shown it: the hours left worked out while nobody said them. */
+export function draftShown(
+  { draft, estimateAt }: Pick<OwnTask, 'draft' | 'estimateAt'>,
+  status: WorkStatus,
+): TaskDraft {
+  const { estimate, remaining } = draft;
+  return { ...draft, remaining: hoursLeft({ estimate, remaining, estimateAt, means: status.means, spent: null }) };
+}
+
+/** The task called by this key now or before; none when no task ever was. */
+export function taskCalled<Task extends OwnTask>(tasks: readonly Task[], key: string): Task | undefined {
+  return tasks.find((task) => task.key === key || task.formerKeys.includes(key));
+}

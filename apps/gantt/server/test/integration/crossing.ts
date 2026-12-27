@@ -19,10 +19,11 @@ import {
   toolCalls,
   writeEverything,
 } from './acmeCalls.ts';
-import { posted } from '../authorizing.ts';
-import { makeAdding, makeAsked } from '../ownProjects.ts';
 import { connectEverything, manageConnections } from './acmeClients.ts';
+import { withMatch } from '../../src/domain/trackerMatch.ts';
+import { makeEmail } from '../factories.ts';
 import { AcmeBrowser, acmeHeld, seedAcme, wiredCopy, type Called, type WiredCopy } from './acmeCopy.ts';
+import { keepTasks } from './crossedTasks.ts';
 import { withMigrated } from './databases.ts';
 import { emptyIn, heldBy, namesOf, plantQuillbrook, QUILLBROOK_MARKS, workspaceTables } from './quillbrook.ts';
 
@@ -65,6 +66,9 @@ function workspaceNames(db: Kysely<Database>): Promise<string[]> {
   return namesOf(db, sql`SELECT name FROM workspaces ORDER BY name`);
 }
 
+/** Why Acme's owner is said to be Dana of the plan. */
+const MATCHED = { by: makeEmail(), comment: '', summary: 'Dana is dev-1' };
+
 /** Plant Quillbrook beside the wired copy, make every call as Acme, and gather what came of it. */
 async function crossing(db: Kysely<Database>, copy: WiredCopy): Promise<Crossing> {
   const acme = copy.services.workspace.held()?.id ?? '';
@@ -74,8 +78,8 @@ async function crossing(db: Kysely<Database>, copy: WiredCopy): Promise<Crossing
   const browser = new AcmeBrowser(copy.app);
   await readEverything(browser);
   await writeEverything(browser);
-  const made = { project: makeAsked(), change: makeAdding() };
-  await browser.send('POST /api/projects', posted('/api/projects', made));
+  await copy.services.workspace.edit((held) => withMatch(held, held.settings.owner ?? '', 'dev-1'), MATCHED);
+  await keepTasks(browser);
   await inviteEverything(browser);
   await connectEverything(browser, quillbrook);
   await manageConnections(browser, quillbrook);

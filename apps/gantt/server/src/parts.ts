@@ -36,11 +36,9 @@ import type {
 } from './application/ports.ts';
 import { ProfilesService } from './application/profiles.ts';
 import { ProjectsService } from './application/projectChanges.ts';
-import type { PlanSources } from './application/planSources.ts';
 import { PlanService } from './application/refresh.ts';
 import type { Parts } from './application/copyParts.ts';
 import { keptCalendar } from './domain/connectedCalendar.ts';
-import { holidaysIn } from './domain/holidaysSaved.ts';
 import { originOf, type Workspace } from './domain/workspace.ts';
 import { JiraCache } from './infrastructure/atlassian/cache.ts';
 import type { TrackerShape } from './infrastructure/atlassian/shape.ts';
@@ -64,10 +62,12 @@ import { DbTimeOff } from './infrastructure/database/timeOff.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbWork } from './infrastructure/database/work.ts';
+import { DbTasks } from './infrastructure/database/tasks.ts';
 import { DbTeam } from './infrastructure/database/team.ts';
 import type { DbWorkspaces } from './infrastructure/database/workspaces.ts';
 import type { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
 import { SystemClock } from './infrastructure/files.ts';
+import { ownOf, ownTasksOver } from './application/workspaceRecords.ts';
 
 /** The folder under which each workspace keeps its task copy: `CACHE_DIR`/jira. */
 export function tasksRoot(env: Env): string {
@@ -179,11 +179,6 @@ function runWith({ env: given, db, store, isFirst }: Ground, workspace: Workspac
   return { workspace, env: envWith(copyEnv(given), workspace), team: new DbTeam(db, workspace.id), fixed: {} };
 }
 
-/** What a plan has only of a workspace, from these stores: its projects, its tasks' statuses and types, its public holidays. */
-function ownOf(workspace: Workspace | null, stores: { projects: DbProjects; work: DbWork }): Partial<PlanSources> {
-  return workspace === null ? {} : { ...stores, holidays: holidaysIn(workspace.settings.holidays) };
-}
-
 /** Where a workspace's calendar is read into: what is taken in from it, its time off, its zone. */
 interface CalendarPlace extends Pick<CalendarSources, 'taken' | 'timeOff'> {
   readonly zone: string;
@@ -215,7 +210,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const [tasks, priorities] = taskSources(env, { workspace, folder }, zone);
   const scope = scopeFor(workspace?.id ?? null);
   const payments = new DbPayments(ground.db, scope);
-  const known = new DbProjects(ground.db, scope);
+  const [known, ownTasks] = [new DbProjects(ground.db, scope), new DbTasks(ground.db, scope)];
   const decisions = new DbDecisions(ground.db, scope);
   const [timeOff, cards] = [new DbTimeOff(ground.db, scope), new DbCards(ground.db, scope)];
   const [taken, work] = [new DbTakenEvents(ground.db, scope), new DbWork(ground.db, scope)];
@@ -229,20 +224,17 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     priorities,
     calendar: calendarOf(ground, run, { taken, timeOff, zone }),
     costs: new DbCosts(ground.db, scope),
-    decisions,
-    timeOff,
-    cards,
-    profiles,
-    ...ownOf(workspace, { projects: known, work }),
+    ...{ decisions, timeOff, cards, profiles },
+    ...ownOf(workspace, { projects: known, work, ownTasks }),
     taskUrlBase: browseBase(accountOf(env)),
     tell: () => tellChanged({ db: ground.db, scope }),
   });
   const books = { payments, plans, clock };
-  const money = new PaymentsService(books);
-  const costs = new CostsService(new DbCosts(ground.db, scope), books);
+  const [money, costs] = [new PaymentsService(books), new CostsService(new DbCosts(ground.db, scope), books)];
   const projects = new ProjectsService({ store: known, plans, clock });
   const calendars = { accounts: () => (fixed.calendar === undefined ? ground.accounts() : null), taken };
   const notes = new DbNotes(ground.db, scope);
-  const kept = { calendars, decisions, work, timeOff, cards, notes, profiles, team, fixed };
+  const own = ownTasksOver(ownTasks, { workspace, tasks, plans, clock });
+  const kept = { tasks: own, calendars, decisions, work, timeOff, cards, notes, profiles, team, fixed };
   return { plans, money, costs, projects, ...kept, tracker: trackerOf(env, tasks), zone, clock };
 }

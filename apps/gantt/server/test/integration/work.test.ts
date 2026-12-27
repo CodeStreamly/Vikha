@@ -20,6 +20,7 @@ import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { makeEmail } from '../factories.ts';
 import {
+  makeMoving,
   makeStatusAdded,
   makeStatusEdited,
   makeStatusRemoved,
@@ -33,7 +34,7 @@ import { makeKey, makeWorkspaceDraft } from '../workspaces.ts';
 import { queriesOf, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
 
 /** Who changes the lists, and why. */
-const WHY = { by: makeEmail(), comment: 'agreed' };
+const WHY = { by: makeEmail(), comment: 'agreed', moving: makeMoving() };
 
 /** Changes the lists as they are at that moment; the lists after it. */
 type Change = (ask: (held: WorkLists) => WorkAsked) => Promise<WorkLists>;

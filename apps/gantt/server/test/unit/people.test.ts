@@ -43,6 +43,15 @@ test('people the tasks name beyond the team follow it, by name, at the default n
   ]);
 });
 
+test('a person one task names by their id alone keeps the name another gives them, whichever comes last', () => {
+  const [bare, named] = [
+    { id: 'ext-1', name: 'ext-1' },
+    { id: 'ext-1', name: 'Ann Lee' },
+  ];
+  const shown = [[bare], [bare, named], [named, bare]].map((said) => people(teamOf(), naming(...said))[0]?.name);
+  assert.deepEqual(shown, ['ext-1', 'Ann Lee', 'Ann Lee']);
+});
+
 test("the days the team's list marks away are of the people of the chart, by the first day, then the person", () => {
   const dana = makeMember({
     away: [

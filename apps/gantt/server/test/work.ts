@@ -88,3 +88,6 @@ export function makeStatusRemoved(was: WorkStatus, to: string | null = null): Wo
 export function makeTypeRemoved(was: WorkType, to: string | null = null): WorkRemoving {
   return { action: 'work.remove', list: 'types', was, to };
 }
+
+/** Who moves the tasks a change of the lists moves, and when. */
+export const makeMoving = (): { readonly by: string; readonly at: string } => ({ by: 'pm-1', at: '2026-12-03T14:05' });

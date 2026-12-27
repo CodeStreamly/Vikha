@@ -9,20 +9,21 @@ import { USUAL_WORK, type WorkAdding, type WorkAsked, type WorkLists } from '@vi
 import type { Kysely } from 'kysely';
 import { test } from 'vitest';
 import { workChanged } from '../../src/domain/changingWork.ts';
-import { deleteExample } from '../../src/infrastructure/database/exampleRows.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { startWork } from '../../src/infrastructure/database/startingWork.ts';
 import { DbWork } from '../../src/infrastructure/database/work.ts';
 import { makeEmail } from '../factories.ts';
-import { makeStatusAdded, makeStatusEdited, makeStatusRemoved, makeTypeAdded, statusCalled } from '../work.ts';
+import {
+  makeMoving,
+  makeStatusAdded,
+  makeStatusEdited,
+  makeStatusRemoved,
+  makeTypeAdded,
+  statusCalled,
+} from '../work.ts';
+import { clearExample } from './clearedExample.ts';
 import { twoWorkspaces, withMigrated } from './databases.ts';
-
-/** Deletes the example of the workspace, one that brought no other record. */
-function clear(db: Kysely<Database>, id: string): Promise<void> {
-  const gone = { payments: [], members: [], recorded: { by: 'acct-pm', reason: '^Set up$' } };
-  return db.transaction().execute((trx) => deleteExample({ db: trx, scope: scopeFor(id) }, gone));
-}
 
 /** Asks for a change of the lists held at that moment. */
 type Asking = (held: WorkLists) => WorkAsked;
@@ -34,7 +35,7 @@ async function plantWork(
   added: readonly WorkAdding[],
   own: Asking[] = [],
 ): Promise<void> {
-  const [scope, why] = [scopeFor(id), { by: makeEmail(), comment: 'Set up' }];
+  const [scope, why] = [scopeFor(id), { by: makeEmail(), comment: 'Set up', moving: makeMoving() }];
   await startWork({ db, scope });
   const store = new DbWork(db, scope);
   for (const one of added) await store.change((held, key) => workChanged(held, one, key), { ...why, isExample: true });
@@ -46,7 +47,7 @@ function workLeft(added: readonly WorkAdding[], own: Asking[]): Promise<string[]
   return withMigrated(async (db) => {
     const [acme] = await twoWorkspaces(db);
     await plantWork(db, acme, added, own);
-    await clear(db, acme);
+    await clearExample(db, acme);
     return ownWork(db, acme);
   });
 }
@@ -63,7 +64,7 @@ test('the status and the type the example added go, and a person’s own stay in
     const own = makeStatusAdded({ name: 'Ours' });
     await plantWork(db, acme, [makeStatusAdded(), makeTypeAdded({ statuses: ['todo', 'done'] })], [() => own]);
     await plantWork(db, lumen, [makeStatusAdded(), makeTypeAdded()]);
-    await clear(db, acme);
+    await clearExample(db, acme);
     assert.deepEqual([await ownWork(db, acme), await ownWork(db, lumen)], [['Ours'], ['Testing', 'Research']]);
   });
 });
@@ -92,9 +93,9 @@ test('the example’s status that means done goes with its type through it, and 
     const [acme] = await twoWorkspaces(db);
     await plantWork(db, acme, [out]);
     const store = new DbWork(db, scopeFor(acme));
-    const why = { by: makeEmail(), comment: '', isExample: true };
+    const why = { by: makeEmail(), comment: '', moving: makeMoving(), isExample: true };
     await store.change((held, key) => workChanged(held, through('Research')(held), key), why);
-    await clear(db, acme);
+    await clearExample(db, acme);
     assert.deepEqual(await store.read(), USUAL_WORK);
   });
   assert.deepEqual(await workLeft([out], [through('Mine')]), ['Out', 'Mine']);

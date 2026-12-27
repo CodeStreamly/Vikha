@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The invented studio a demo is filled with, as the use cases ask for it; `ports.ts` hands it on. */
-import type { AccessRole, GanttCost, GanttReceipt, ProblemRule, WorkAdding } from '@vikha/domain';
+import type { AccessRole, GanttCost, GanttReceipt, NewTask, ProblemRule, WorkAdding } from '@vikha/domain';
 import type { CardSent } from '../domain/keepingCards.ts';
 import type { TimeOffSent } from '../domain/keepingTimeOff.ts';
 import type { ProjectAsked } from '../domain/makingProjects.ts';
@@ -52,6 +52,23 @@ export interface DemoCard {
   readonly card: CardSent;
 }
 
+/** What one of the studio's people says on a task of its own. */
+interface DemoSaid {
+  readonly by: string;
+  readonly text: string;
+}
+
+/** A task the studio keeps in Vikha: its project by its name, the tasks it names by the titles of those made before it. */
+export interface DemoTaskAsked {
+  /** Who makes it. */
+  readonly by: string;
+  readonly task: NewTask;
+  /** What is said on it, the second an answer to the first and so on. */
+  readonly said: readonly DemoSaid[];
+  /** The status it is put in afterwards, with the reason; null when it stays as it was made. */
+  readonly moved: { readonly state: string; readonly comment: string } | null;
+}
+
 /** The invented studio a demo is filled with: one timeline, of which a day (`YYYY-MM-DD`) shows up to six months ahead. */
 export interface DemoContent {
   /** The id of the PM's seat: the newcomer takes it, and the demo's changes are theirs. */
@@ -74,4 +91,6 @@ export interface DemoContent {
   readonly work: readonly WorkAdding[];
   /** The photos its people put in, each by their email. */
   readonly photos: readonly { readonly email: string; readonly picture: Picture }[];
+  /** The tasks of the projects it keeps in Vikha alone as that day has them, each after the ones it names. */
+  tasks(day: string): readonly DemoTaskAsked[];
 }

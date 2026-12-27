@@ -47,6 +47,28 @@ export interface LogRow {
   readonly added: unknown;
 }
 
+/**
+ * What is held under this key, which a row of the same database names.
+ *
+ * @throws Error when nothing is: the rows were read at two moments, and nothing may be written over them.
+ */
+export function heldUnder<Held>(held: ReadonlyMap<string, Held>, key: string): Held {
+  const found = held.get(key);
+  if (found === undefined) throw new Error(`no row is held under «${key}»`);
+  return found;
+}
+
+/**
+ * How many rows one statement inserts at most: PostgreSQL's protocol counts the parameters of a statement in 16 bits, so
+ * it takes 65,535 of them, and no table has 65 columns.
+ */
+const ROWS_AT_ONCE = 1000;
+
+/** Write the rows in their order, as many at a time as one statement takes; nothing for none. */
+export async function inPortions<Row>(rows: readonly Row[], write: (some: Row[]) => Promise<unknown>): Promise<void> {
+  for (let from = 0; from < rows.length; from += ROWS_AT_ONCE) await write(rows.slice(from, from + ROWS_AT_ONCE));
+}
+
 /** A rate's source as kept, or none. */
 export function sourceOf(text: string | null): { rateSource?: RateSource } {
   return text === null ? {} : { rateSource: SOURCE.parse(text) };

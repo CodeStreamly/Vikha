@@ -13,7 +13,7 @@
  * Without the money area no payment, procurement, rate or receivable leaves, and no invoice task: its hours, its key on
  * another task and whoever is named on invoice ones and holds nothing else sent go with it, the workspace's own people stay. Whose days
  * away leave, and how much of them: `seenTimeOff.ts`; whose card: `seenCards.ts`; how much of the public holidays: `seenHolidays.ts`; the tasks' statuses and types are everyone's; nobody's hours without the load area (`seenHours.ts`). The notes about payments name them, so they go only with the money of every
- * project, and a note about time off only with the time off area. Who renamed a project and why goes only with the
+ * project, one that a tracker's project is not shown only to who sees every project, and a note about time off only with the time off area. Who renamed a project and why goes only with the
  * settings area, and to one who may rename it. The history starts with the tasks seen (today when
  * there is none); for one limited to some projects the payments are as of the last change of one they see, of no time
  * when none changed. A line of a payment's or a procurement's history that may name another project says only who and
@@ -43,8 +43,10 @@ import { withRuledParts } from './seenFields.ts';
 import { withHolidaysSeen } from './seenHolidays.ts';
 import { hoursUntold } from './seenHours.ts';
 import { namedOnInvoiceTasks, withoutMoney } from './seenMoney.ts';
+import { toldInProjects } from './seenHistory.ts';
 import { withPeopleReached } from './seenPeople.ts';
 import { keyAmong, withTasks } from './seenTasks.ts';
+import { LEFT_OUT_NOTE } from './taskPrefix.ts';
 import { TIME_OFF_NOTE } from './timeOff.ts';
 
 /** A plan, and what could not be read or placed while building it. */
@@ -70,7 +72,7 @@ function inProjects(plan: GanttPlan, projects: readonly string[]): GanttPlan {
   const undated = { ...plan };
   delete undated.paymentsAsOf;
   const narrowed: GanttPlan = {
-    ...withTasks(undated, items),
+    ...withTasks(undated, toldInProjects(items, isSeen)),
     projects: projectsSeen,
     ...paymentsChanged(payments ?? []),
   };
@@ -186,10 +188,13 @@ export function planSeen(plan: GanttPlan, viewer: Viewer): GanttPlan {
 /** The built plan and its notes as the viewer may see them. */
 export function builtSeen({ plan, notes }: Built, viewer: Viewer): Built {
   const { access } = viewer;
-  const isMoneySeen = access.projects === 'all' && access.areas.money !== 'none';
-  const isTimeOffSeen = access.areas.timeOff !== 'none';
-  const told = isMoneySeen ? notes : notes.filter((note) => !note.startsWith(PAYMENTS_NOTE));
-  const seen = isTimeOffSeen ? told : told.filter((note) => !note.startsWith(TIME_OFF_NOTE));
+  const isWhole = access.projects === 'all';
+  const telling = [
+    { start: LEFT_OUT_NOTE, isTold: isWhole },
+    { start: PAYMENTS_NOTE, isTold: isWhole && access.areas.money !== 'none' },
+    { start: TIME_OFF_NOTE, isTold: access.areas.timeOff !== 'none' },
+  ];
+  const seen = notes.filter((note) => telling.every(({ start, isTold }) => isTold || !note.startsWith(start)));
   return { plan: planSeen(plan, viewer), notes: seen };
 }
 

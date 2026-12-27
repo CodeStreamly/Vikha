@@ -83,9 +83,12 @@ const SELF_TOLD: ReadonlySet<string> = new Set([
   ...TIME_OFF_ACTIONS,
 ]);
 
+/** What is wrong with a change made by somebody the plan does not name. */
+export const NOT_ON_PLAN = 'who enters it is not a person of the plan';
+
 /** What is wrong with who makes a change or with why; null when nothing is. */
 export function reasonProblem(change: Omit<Change<string>, 'summary'>, people: ReadonlySet<string>): string | null {
-  if (!people.has(change.by)) return 'who enters it is not a person of the plan';
+  if (!people.has(change.by)) return NOT_ON_PLAN;
   const isReasonMissing = change.comment.trim() === '' && !SELF_TOLD.has(change.action);
   return isReasonMissing || change.comment.length > MAX_COMMENT
     ? 'a comment is required (up to 2000 characters)'

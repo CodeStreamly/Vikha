@@ -167,6 +167,16 @@ test('a note about time off goes only to one who may see time off', () => {
   );
 });
 
+test('a note that a tracker’s project is not shown goes only to one who sees every project', () => {
+  const built = { plan: makeSeenPlan(), notes: ['Tracker project not shown: ACME', 'Priorities not read: down'] };
+  assert.deepEqual(
+    [makeAccess({}, { money: 'none' }), makeAccess({ projects: ['site'] })].map(
+      (access) => builtSeen(built, makeViewer(access)).notes,
+    ),
+    [built.notes, ['Priorities not read: down']],
+  );
+});
+
 test('a record is reached by one who sees its project, or every project; one of no project only by the latter', () => {
   const cases = [
     ['all', 'site'],

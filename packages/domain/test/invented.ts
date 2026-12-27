@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The names, companies, emails, record ids, amounts and days of the tests' data, invented by one seeded generator and
- * reached by every package as `@vikha/domain/testing`, which gives the statuses and types of `workLists.ts` too.
+ * reached by every package as `@vikha/domain/testing`, which gives the statuses and types of `workLists.ts` and the task's form of
+ * `tasks.ts` too.
  *
  * @remarks
  * Faker in English alone, through its one-locale entry: it loads several times faster than the whole library, and the
@@ -12,6 +13,7 @@
  */
 import { faker } from '@faker-js/faker/locale/en';
 
+export { makeDraft, makeEstimated, makeFullDraft } from './tasks.ts';
 export { entryCalled, makeLumenWork, makeWorkStatus, makeWorkType } from './workLists.ts';
 
 /** The last of the days a test's data falls on, counted from 0 on 1 Jan 2026: 31 Dec 2027. */

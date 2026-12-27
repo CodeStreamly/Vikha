@@ -28,6 +28,7 @@ import type {
   TaskSource,
 } from '../src/application/ports.ts';
 import { ProfilesService } from '../src/application/profiles.ts';
+import { tasksOver } from './memoryTasks.ts';
 import { ProjectsService } from '../src/application/projectChanges.ts';
 import { PlanService } from '../src/application/refresh.ts';
 import type { CopyDeps, Parts } from '../src/application/copyParts.ts';
@@ -107,6 +108,8 @@ class MemoryStudio implements DemoContent {
   readonly cards = (): readonly DemoCard[] => this.carded;
   /** The projects it keeps in Vikha alone. */
   readonly projects = (): ReturnType<DemoContent['projects']> => this.owned;
+  /** The tasks it keeps in them: none unless a test says. */
+  readonly tasks: DemoContent['tasks'] = () => [];
 
   /** The fixtures' team. */
   team(day: string): TeamToml {
@@ -221,18 +224,19 @@ interface MadeOver extends MemoryRecords {
 
 /** The parts of this workspace (null: of a copy that holds none) over memory. */
 function partsOver({ calendar, connecting, fixed, ...records }: MadeOver, workspace: Workspace | null): Parts {
-  const { payments, costs, decisions, timeOff, cards, notes, projects: store, work } = records;
+  const { payments, costs, decisions, timeOff, cards, notes, projects: store, work, ownTasks } = records;
   const settings = workspace?.settings.team ?? {};
   const team = { read: () => Promise.resolve(teamFrom(settings)) };
   const zone = workspace === null ? 'UTC' : teamFrom(settings).timezone;
   const clock = { today: () => (zone === 'UTC' ? '2026-12-03' : calendar.demo), minute: () => `now in ${zone}` };
   const profiles = new ProfilesService({ store: records.profiles, team, settings: workspace?.settings ?? {} });
-  const kept = { payments, costs, decisions, timeOff, cards, profiles, work };
+  const kept = { payments, costs, decisions, timeOff, cards, profiles, work, ownTasks };
   const away = connecting.sourcesOf(workspace, zone);
   const plans = new PlanService({ tasks: tasksOf(workspace), team, clock, calendar: away, projects: store, ...kept });
   const books = { payments, plans, clock };
-  const projects = new ProjectsService({ store, plans, clock });
-  const parts = { money: new PaymentsService(books), costs: new CostsService(costs, books), projects, decisions, work };
+  const [money, bought] = [new PaymentsService(books), new CostsService(costs, books)];
+  const kinds = { projects: new ProjectsService({ store, plans, clock }), tasks: tasksOver(ownTasks, books) };
+  const parts = { money, costs: bought, ...kinds, decisions, work };
   const own = { profiles, team, zone, clock, tracker: trackerOf(workspace), fixed: workspace === null ? {} : fixed };
   return { plans, timeOff, cards, notes, calendars: connecting, ...parts, ...own };
 }

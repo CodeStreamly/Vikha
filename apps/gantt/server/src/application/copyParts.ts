@@ -6,6 +6,7 @@ import type { Workspace } from '../domain/workspace.ts';
 import type { AuthoredCopy } from './author.ts';
 import type { CostsService } from './costs.ts';
 import type { DemoContent } from './demoPorts.ts';
+import type { OwnTasksService } from './ownTasks.ts';
 import type { PaymentsService } from './money.ts';
 import type {
   CalendarAccounts,
@@ -43,6 +44,8 @@ export interface ServedParts extends PeopleStores {
   readonly profiles: ProfilesService;
   /** The statuses and types of its tasks. */
   readonly work: WorkStore;
+  /** Its tasks kept in Vikha itself. */
+  readonly tasks: OwnTasksService;
 }
 
 /**

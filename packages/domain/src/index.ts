@@ -3,7 +3,7 @@
 /**
  * The types and rules the server and the page share: the plan's shapes, money, a person's load, a payment's expected
  * day, earned value, the critical path, what is overdue, the plan's problems, who a plan names, a filtered plan, a
- * workspace's statuses and types, product versions, the page a sign-in comes back to, steps run one after another and
+ * workspace's statuses and types, a task kept in Vikha, product versions, the page a sign-in comes back to, steps run one after another and
  * a value as text to compare.
  */
 export {
@@ -81,6 +81,22 @@ export {
   type WorkspaceMember,
 } from './access.ts';
 export { askedOf, FIXED_PARTS, USUAL_AI, USUAL_PROBLEMS } from './workspace.ts';
+export type * from './task.ts';
+export {
+  drawnMeaning,
+  drawnType,
+  EMPTY_TASK,
+  hoursLeft,
+  isBeforeStart,
+  isEstimateFixed,
+  TASK_FIELDS,
+  taskChanged,
+  taskKept,
+  taskProblems,
+  type MeaningDrawn,
+  type TaskProblem,
+  type TaskWrong,
+} from './taskRules.ts';
 export { WORK_LEVELS, WORK_MEANINGS } from './work.ts';
 export type * from './work.ts';
 export {

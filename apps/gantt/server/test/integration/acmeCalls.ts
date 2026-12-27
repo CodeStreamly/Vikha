@@ -234,7 +234,7 @@ export function toolCalls(): (readonly [string, Readonly<Record<string, unknown>
 }
 
 /** The JSON-RPC message of an MCP answer, sent as JSON or as its one event. */
-function messageOf(body: string): unknown {
+export function messageOf(body: string): unknown {
   return JSON.parse(body.startsWith('{') ? body : (/^data: (.+)$/mu.exec(body)?.[1] ?? ''));
 }
 

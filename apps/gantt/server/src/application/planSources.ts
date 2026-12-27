@@ -3,11 +3,13 @@
 /** What the plan is built from, as the ports it is read through. */
 import type { CalendarSources } from './calendarReading.ts';
 import type { RecordSources } from './planRecords.ts';
-import type { Clock, Priorities, ProjectsStore, TaskSource, TeamSource } from './ports.ts';
+import type { Clock, OwnTasksStore, Priorities, ProjectsStore, TaskSource, TeamSource } from './ports.ts';
 
 /** Where the plan comes from: the tasks, the team, our database, the clock, and the sources it can do without. */
 export interface PlanSources extends RecordSources {
   readonly tasks: TaskSource;
+  /** The tasks kept in Vikha itself, drawn beside the source's; none in a copy that holds no workspace. */
+  readonly ownTasks?: Pick<OwnTasksStore, 'all'> | null;
   readonly team: TeamSource;
   readonly clock: Clock;
   readonly priorities?: Priorities | null;

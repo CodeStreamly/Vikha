@@ -18,6 +18,11 @@ export function day(stamp: string | null | undefined): string | null {
   return stamp !== null && stamp !== undefined && stamp.length >= DAY_LENGTH ? stamp.slice(0, DAY_LENGTH) : null;
 }
 
+/** The day of a moment, `2026-12-03` of `2026-12-03T14:05`. */
+export function dayOf(at: string): string {
+  return at.slice(0, DAY_LENGTH);
+}
+
 /** Whether the text is a real day of the calendar, `2026-02-30` not being one. */
 export function isDay(text: string): boolean {
   const moment = new Date(`${text}T00:00:00Z`);

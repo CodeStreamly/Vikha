@@ -63,6 +63,8 @@ export interface WorkChanged {
   readonly summary: string | null;
   /** The id of the entry it was made to; a type that only lost a removed status is not it. */
   readonly about: string;
+  /** The id its tasks go to when it is removed; absent when nobody said, and for any other change. */
+  readonly to?: string;
 }
 
 /** What to do about a change sent on an entry that is no more as it was read. */
@@ -192,7 +194,8 @@ function removed(held: WorkLists, asked: WorkRemoving): WorkChanged {
   unchanged(held, was);
   refuseStuck(removalStuck(held, was), 'id');
   const summary = `Removed ${called(was)}${goingTo(held, was, asked.to)}`;
-  return { work: workWithout(held, was), summary, about: was.entry.id };
+  const to = asked.to === null ? {} : { to: asked.to };
+  return { work: workWithout(held, was), summary, about: was.entry.id, ...to };
 }
 
 /**

@@ -15,7 +15,6 @@ import type { Problem, ProblemRule } from '../src/problem.ts';
 import type { ProblemSettings } from '../src/problemSettings.ts';
 import type { GanttCost } from '../src/cost.ts';
 import type {
-  DateChange,
   GanttFinance,
   GanttItem,
   GanttPayment,
@@ -24,6 +23,7 @@ import type {
   UnplacedPayment,
   Worklog,
 } from '../src/plan.ts';
+import type { DateChange } from '../src/task.ts';
 import type { TimeOffEntry } from '../src/timeOff.ts';
 
 /** A plan of Thursday 3 Dec 2026 with nobody and nothing in it. */

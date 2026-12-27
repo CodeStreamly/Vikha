@@ -3,11 +3,11 @@
 /**
  * The demo workspace filled and caught up through the use cases the page and an agent call: its payments imported,
  * the money received recorded, its procurements added, its problems decided about, its time off asked for, its
- * people's cards filled in, its own project made, a status and a type of its own added, its members' access set by the
+ * people's cards filled in, its own project made with the tasks kept in it, a status and a type of its own added, its members' access set by the
  * owner, the photos of its people put in.
  *
  * @remarks
- * Its tasks need no step: the demo's task source is the invented tracker, which lays the studio out for each day it is
+ * The tasks of its clients' projects need no step: the demo's task source is the invented tracker, which lays the studio out for each day it is
  * read on. Each step records who did it, as any change does, so the demo's history reads as a studio's would; nothing
  * already put in is changed or deleted, a later day only adds.
  */
@@ -23,6 +23,7 @@ import type { ProfilesService } from './profiles.ts';
 import { decideDemo } from './demoDecisions.ts';
 import { cardDemo } from './demoCards.ts';
 import { projectDemo } from './demoProjects.ts';
+import { taskDemo } from './demoTasks.ts';
 import { demoSources, type DemoStepParts } from './demoSources.ts';
 import { askDemo } from './demoTimeOff.ts';
 import { changeWork } from './work.ts';
@@ -35,7 +36,7 @@ import { reasonOf, SET_UP } from './exampleReasons.ts';
 interface DemoParts
   extends
     DemoStepParts,
-    Pick<ServedParts, 'money' | 'costs' | 'projects' | 'decisions' | 'timeOff' | 'cards' | 'work'> {
+    Pick<ServedParts, 'money' | 'costs' | 'projects' | 'decisions' | 'timeOff' | 'cards' | 'work' | 'tasks'> {
   readonly profiles: Pick<ProfilesService, 'keep'>;
 }
 
@@ -210,7 +211,7 @@ async function widenMembers(catching: DemoCatching, admitting: DemoAdmitting): P
 
 /**
  * The demo's life up to the day it was made, what it decided about its problems, the time off its people asked for,
- * their cards, the project it keeps in Vikha alone, the status and the type of its own, then its members and the photos of
+ * their cards, the project it keeps in Vikha alone with its tasks, the status and the type of its own, then its members and the photos of
  * its people, each through its use case; whom the studio names with the owner's email is left out, since the owner is
  * already in and their photo is theirs to choose.
  */
@@ -218,12 +219,10 @@ export async function fillDemo(filling: DemoFilling): Promise<void> {
   const { parts, content, team, owner, made } = filling;
   await catchUpDemo({ parts, content, span: { after: null, upTo: made } }, { team, owner });
   const sources = demoSources(parts);
-  await decideDemo(sources, content, SET_UP);
-  await askDemo(sources, content, SET_UP);
-  await cardDemo(sources, content, SET_UP);
-  await projectDemo(sources, content, SET_UP);
-  const changer = { projects: 'all', by: owner, comment: SET_UP, isExample: true } as const;
-  for (const added of content.work) await changeWork(parts.work, added, changer);
+  for (const fill of [decideDemo, askDemo, cardDemo, projectDemo, taskDemo]) await fill(sources, content, SET_UP);
+  const moving = { by: null, at: parts.clock.minute() };
+  const changer = { projects: 'all', by: owner, comment: SET_UP, isExample: true, moving } as const;
+  for (const added of content.work) await changeWork({ work: parts.work, plan: parts.plans }, added, changer);
   const idOf = await projectIds(parts);
   const isOther = ({ email }: { readonly email: string }): boolean => email.toLowerCase() !== owner.toLowerCase();
   const others = content.members(made).filter(isOther);

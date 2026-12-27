@@ -28,7 +28,7 @@ import { DbWork } from '../../src/infrastructure/database/work.ts';
 import { makeKnown, makeProjectStep } from '../projects.ts';
 import { folder } from '../serving.ts';
 import { importedDoc, storedPayment } from '../support.ts';
-import { makeStatusAdded } from '../work.ts';
+import { makeMoving, makeStatusAdded } from '../work.ts';
 import {
   COPY_WORKSPACE,
   newerThan,
@@ -46,7 +46,7 @@ const REQUIRED = '20261219205339_workspace_required.sql';
 const ADDED = makeLogEntry<CostAction>('cost.add', { at: '2026-12-04T21:50', summary: 's', comment: 'c' });
 
 /** Who changes the statuses, and why. */
-const WHY = { by: makeEmail(), comment: 'agreed' };
+const WHY = { by: makeEmail(), comment: 'agreed', moving: makeMoving() };
 
 /** Why a write is refused in a copy that holds no workspace. */
 const REFUSED = 'This copy holds no workspace yet: sign in to make one, then do this again';

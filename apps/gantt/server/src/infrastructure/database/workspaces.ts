@@ -27,6 +27,7 @@ import { holdToDelete } from './workspaceRow.ts';
  * rates, the night updates, the queue's, the copy's mark) are not among them.
  */
 const WORKSPACE_TABLES = [
+  'tasks',
   'project_log',
   'projects',
   'workspace_log',

@@ -5,7 +5,11 @@
  * a fake for every port.
  */
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'vitest';
+import { JiraCache, NoCredentials } from '../../src/infrastructure/atlassian/cache.ts';
 import type { PaymentsStore, TaskSource } from '../../src/application/ports.ts';
 import type { PlanSources } from '../../src/application/planSources.ts';
 import { messageOf, PlanService } from '../../src/application/refresh.ts';
@@ -13,6 +17,10 @@ import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { Team } from '../../src/domain/team.ts';
 import { makeCalendar, makeCalendarSources } from '../calendars.ts';
 import { makeLogEntry, makeMember, makeTimeOff } from '../factories.ts';
+import { MemoryTasks } from '../memoryTasks.ts';
+import { makeHarbor } from '../ownProjects.ts';
+import { makeOwnTask } from '../ownTasks.ts';
+import { MemoryProjects } from '../projects.ts';
 import { CLOCK, importedDoc, loadedPayments, MemoryPayments, sourcedTasks } from '../support.ts';
 
 /** A team of one. */
@@ -201,4 +209,59 @@ test('a failed refresh does not stop the next build', async () => {
 test('the message of anything thrown', () => {
   assert.equal(messageOf(new Error('broken')), 'broken');
   assert.equal(messageOf('plain'), 'plain');
+});
+
+/** The sources of a plan with one task of «Harbor» kept in Vikha beside this source's. */
+function withOwn(tasks: TaskSource): PlanSources & { readonly ownTasks: MemoryTasks } {
+  const projects = new MemoryProjects([makeHarbor()]);
+  const ownTasks = new MemoryTasks(undefined, projects);
+  const changedAt = '2026-12-03T14:05';
+  ownTasks.kept.set('ACME-1', { task: makeOwnTask('ACME-1'), history: [], comments: [], changedAt });
+  return { ...planSources(tasks), projects, ownTasks };
+}
+
+test('a task kept in Vikha is drawn beside the source’s, and stays when the source is down', async () => {
+  const plans = new PlanService(withOwn(new FakeTasks(sourcedTasks(), true)));
+  await assert.rejects(plans.refresh(), /source down/u);
+  const [both, theirs] = [await plans.last(), await new PlanService(planSources(new FakeTasks(sourcedTasks()))).last()];
+  const keys = [both, theirs].map(({ plan }) => plan.items.map(({ key }) => key));
+  assert.deepEqual(keys[0], [...(keys[1] ?? []), 'ACME-1']);
+});
+
+test('with nothing ever read from a source the plan is as of the last change of a task, and says nothing of a pull', async () => {
+  const source = new NoCredentials(new JiraCache(mkdtempSync(join(tmpdir(), 'vikha-plan-'))));
+  const { plan } = await new PlanService(withOwn(source)).last();
+  assert.deepEqual([plan.asOf, 'sync' in plan, plan.items.length], ['2026-12-03T14:05', false, 1]);
+});
+
+test('a save of a task pulls nothing, and is on the plan at once', async () => {
+  const [source, saved] = [new FakeTasks(sourcedTasks()), '2026-12-03T15:00'];
+  const sources = withOwn(source);
+  const plans = new PlanService(sources);
+  const task = makeOwnTask('ACME-2');
+  await plans.last();
+  await plans.rebuiltAfter(() =>
+    Promise.resolve(sources.ownTasks.kept.set('ACME-2', { task, history: [], comments: [], changedAt: saved })),
+  );
+  const { items, asOf } = (await plans.last()).plan;
+  assert.deepEqual([source.pulls, items.at(-1)?.key, asOf], [0, 'ACME-2', '2026-12-03T19:40']);
+});
+
+test('hours logged on a tracker’s task never stand on the task of Vikha that has its key, and a note says why', async () => {
+  const [task] = sourcedTasks();
+  assert.ok(task !== undefined);
+  const logged = [{ person: 'dev-1', date: '2026-12-01', seconds: 3600 }];
+  const theirs = ['ACME-1', 'ACME-9', 'AC-1'].map((key) => ({ ...task, item: { ...task.item, key }, logged }));
+  const { plan, notes } = await new PlanService(withOwn(new FakeTasks(theirs))).last();
+  assert.deepEqual(
+    [plan.items.map(({ key, title }) => [key, title]), plan.worklogs.map(({ key }) => key)],
+    [
+      [
+        ['AC-1', task.item.title],
+        ['ACME-1', 'Checkout'],
+      ],
+      ['AC-1'],
+    ],
+  );
+  assert.equal(notes.filter((note) => note.startsWith('Tracker project not shown: ACME,')).length, 1);
 });

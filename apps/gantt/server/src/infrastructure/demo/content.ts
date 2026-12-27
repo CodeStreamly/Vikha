@@ -17,6 +17,7 @@ import { ahead } from './calendar.ts';
 import { studioCards } from './cards.ts';
 import { moneyOf, studioTools } from './ledger.ts';
 import { studioOwnProjects } from './ownProjects.ts';
+import { studioOwnTasks } from './ownTasks.ts';
 import { studioTeam } from './people.ts';
 import { projectsUntil } from './projects.ts';
 import { studioRequests } from './requests.ts';
@@ -78,6 +79,7 @@ export const STUDIO: DemoContent = {
   requests: studioRequests,
   cards: studioCards,
   projects: studioOwnProjects,
+  tasks: studioOwnTasks,
   decided: { off: 'dayOff', dismissed: 'duplicate' },
   work: [
     { action: 'work.add', list: 'statuses', entry: { name: 'With the client', means: 'waiting' } },

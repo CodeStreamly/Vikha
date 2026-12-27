@@ -63,6 +63,7 @@ test('AC1: a status added is answered, kept with its line in the history and in 
   const lists = { ...USUAL_WORK, statuses: [todo, progress, review, added, ...rest] };
   assert.deepEqual([status, answer, await opened(dana)], [200, { work: lists }, lists]);
   assert.deepEqual(dana.work.lines, [{ by: makeEmail(), comment: 'agreed', summary: 'Added the status «Testing»' }]);
+  assert.deepEqual(dana.work.movers, ['dev-1']);
 });
 
 test('AC2: a type added goes through the statuses chosen, each once', async () => {
