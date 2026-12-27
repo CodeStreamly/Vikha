@@ -81,9 +81,10 @@ test('AC6: a workspace taken out of a connection before is not told when the res
     await sql`insert into workspaces (name, address) values ('Omega', 'omega')`.execute(db);
     const changes = new DbChanges(() => listenerAt(url, null));
     await changes.open();
-    await client.whole.move({ ...asked, to: [{ workspace: acme, rights: 'propose' }] });
+    const alone = [{ workspace: acme, rights: 'propose' }] as const;
+    const left = await toldBy(db, changes, () => client.whole.move({ ...asked, to: alone }));
     const ended = await toldBy(db, changes, () => client.whole.end(connection));
     await changes.close();
-    assert.deepEqual(ended, ['Acme']);
+    assert.deepEqual([left, ended], [['Lumen Works'], ['Acme']]);
   });
 });
