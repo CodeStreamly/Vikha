@@ -17,11 +17,13 @@ What is checked:
 
 What you decide:
 
-- **Not a problem.** You say so with the reason, and it leaves the list until its days, sum or person change.
+- **Not a problem.** You say so with the reason, and it leaves the list until its days, sum, person or status change.
 - **Switch the check off.** For one project or for the whole company.
 - **A shared task.** Marked in the task itself when the whole team writes its hours on it.
 - **What was put away.** The end of the list says how many checks are off and how many problems were dismissed.
 - **The limits.** The company's settings say after how many days «blocked» is too long, or what overload is.
+
+More: [Which problems Vikha looks for](problems/checks.md) and [Deciding on a problem](problems/deciding.md)
 
 ## Not built yet
 

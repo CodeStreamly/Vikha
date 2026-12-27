@@ -64,7 +64,7 @@
           {
             "group": "Projects and the chart",
             "root": "Docs/Product/projects",
-            "pages": []
+            "pages": ["Docs/Product/projects/chart", "Docs/Product/projects/milestone-date"]
           },
           {
             "group": "Tasks and the tracker",
@@ -74,17 +74,17 @@
           {
             "group": "People, load and time off",
             "root": "Docs/Product/people",
-            "pages": []
+            "pages": ["Docs/Product/people/load"]
           },
           {
             "group": "Problems",
             "root": "Docs/Product/problems",
-            "pages": []
+            "pages": ["Docs/Product/problems/checks", "Docs/Product/problems/deciding"]
           },
           {
             "group": "Money",
             "root": "Docs/Product/money",
-            "pages": []
+            "pages": ["Docs/Product/money/expected", "Docs/Product/money/rates"]
           },
           {
             "group": "AI agents",

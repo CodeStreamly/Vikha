@@ -16,6 +16,9 @@ the work under them.
   deadline. It takes purchases and payments already in Vikha, and has no tasks yet.
 - **Names.** A project can be renamed and keeps the names it had, so its payments stay with it.
 
+More: [How do I read the chart?](projects/chart.md) and
+[Is the date of a milestone still real?](projects/milestone-date.md)
+
 ## Not built yet
 
 - Tasks and milestones in a project made in Vikha (#28)

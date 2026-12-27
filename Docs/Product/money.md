@@ -18,6 +18,8 @@ Money is seen only by those who are given it: the owner, the managers and financ
 - **Profit and loss.** Money received against purchases, by project and by month. It does not know what people are paid,
   so the margin it shows is higher than the real one.
 
+More: [When money is expected, late or paid](money/expected.md) and [Currencies and rates](money/rates.md)
+
 ## Not built yet
 
 - Adding a payment on the page, or taking one out: the buttons are there, and the save is refused (#564)
