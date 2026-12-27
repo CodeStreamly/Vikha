@@ -52,7 +52,12 @@ export function shown(p: StoredPayment, byKey: ReadonlyMap<string, GanttItem>): 
   return out;
 }
 
-/** Why the chart cannot draw the payment: no project of these, or no day and no milestone; null when it can. */
+/**
+ * Why the chart cannot draw the payment: no project of these, or no day and no milestone; null when it can.
+ *
+ * @knownIssue defect - one of a milestone with no due day is taken as placed, though it has no day of its own: it is in
+ * no month and not among those with no day (#792)
+ */
 export function whyUnplaced(
   p: StoredPayment,
   projects: ReadonlySet<string>,

@@ -130,7 +130,12 @@ function dayOff(item: GanttItem, within: Within): Problem[] {
   return [itemProblem(item, 'dayOff', off.length > 1 ? { args, msg: 'dayOffMany' } : { args })];
 }
 
-/** `blockedLong`: it has been blocked for more working days than Settings allows, the day it was blocked not counted. */
+/**
+ * `blockedLong`: it has been blocked for more working days than Settings allows, the day it was blocked not counted.
+ *
+ * @knownIssue defect - the day it was blocked is not told, so a new block of a task whose earlier one was said not to be
+ * a problem stays off the list (#796)
+ */
 function blockedLong(item: GanttItem, [{ plan }, { blockedLimit: limit }]: Within): Problem[] {
   const { status, type, blockedSince: since, blockedNote: note = null } = item;
   if (status !== 'Blocked' || type === 'subtask' || since === undefined) return [];

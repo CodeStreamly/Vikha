@@ -125,7 +125,14 @@ test('a payment is in a period on the day it is expected and each day money came
   );
 });
 
-test('a receivable the chart could not place is in a period by its contract and receipts, and of no project', () => {
+test('a payment with no agreed day is of its own project, and one of no project is of none', () => {
+  const unplaced = [makeUnplaced({ id: 'P-1', reason: 'noDate', project: 'site' }), makeUnplaced({ id: 'P-2' })];
+  const kept = (projects: string[]): string[] | undefined =>
+    filterPlan(makePlan({ unplaced }), { projects }, TODAY).plan.unplaced?.map(({ id }) => id);
+  assert.deepEqual([kept(['site']), kept(['app'])], [['P-1'], []]);
+});
+
+test('a receivable the chart could not place is in a period by its contract and receipts', () => {
   const plan = makePlan({ unplaced: [makeUnplaced({ received: [{ date: '2026-11-05', amount: 10 }] })] });
   const kept = (filter: PlanFilter): number | undefined => filterPlan(plan, filter, TODAY).plan.unplaced?.length;
   assert.deepEqual(

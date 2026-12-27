@@ -99,7 +99,12 @@ function received(
   return [usd / planning, null, true];
 }
 
-/** The money received on a payment, by day. */
+/**
+ * The money received on a payment, by day.
+ *
+ * @knownIssue defect - a currency the file gives no planning rate for is counted one to one with the dollar, and no gap
+ * says so (#791)
+ */
 function receipts(p: RawPayment, currency: string, book: Imported): StoredReceipt[] {
   const out = (p.invoices ?? []).flatMap((invoice): StoredReceipt[] => {
     const usd = nonZero(invoice.received_usd);

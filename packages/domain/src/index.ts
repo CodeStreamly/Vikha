@@ -27,7 +27,7 @@ export { loadRulesOf } from './loadRules.ts';
 export { HOLIDAY_COUNTRIES, NO_HOLIDAYS } from './holidays.ts';
 export type { PublicHoliday, PublicHolidays, WorkspaceHolidays } from './holidays.ts';
 export { isOverdue, overdueSince } from './overdue.ts';
-export { expectedDue, lateSince, type DueBasis, type ExpectedDue } from './paymentDue.ts';
+export { expectedDue, isPaid, lateSince, type DueBasis, type ExpectedDue } from './paymentDue.ts';
 export { authorsIn, peopleHolding, withAuthors } from './peopleNamed.ts';
 export type * from './agentKey.ts';
 export type * from './charter.ts';

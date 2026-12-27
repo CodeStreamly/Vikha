@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { loadRulesOf } from '@vikha/domain';
+import { loadRulesOf, type GanttPayment } from '@vikha/domain';
 import { planEvents } from '../../src/domain/planEvents.ts';
 import { makeLogEntry } from '../factories.ts';
 import { makeEmptyPlan, makeMilestone, makeMove, makePlanCost, makePlanPayment, makeReading } from '../planning.ts';
@@ -94,6 +94,17 @@ test('a payment of no milestone comes due on its day by contract while money is 
       data: { ...told, payment: 'P-4', due: '2026-12-03', basis: 'contract', byContract: '2026-12-03', owed: 1000 },
     },
   ]);
+});
+
+test('a payment of which the share that counts as paid has come is not told as due; one short of it is', () => {
+  const came = (amount: number): Partial<GanttPayment> => ({ received: [{ date: '2026-11-30', amount }] });
+  const payments = [makePlanPayment({ id: 'P-1', ...came(950) }), makePlanPayment({ id: 'P-2', ...came(949) })];
+  const finance = { reporting: 'EUR', rates: { EUR: 1 }, paidShare: 0.95 };
+  const due = planEvents(makeEmptyPlan({ payments, finance }), 'payment.due', makeReading());
+  assert.deepEqual(
+    due.map((event) => [event.id, event.data['owed']]),
+    [['payment.due:P-2:2026-12-01', 51]],
+  );
 });
 
 test('a milestone’s payment comes due on the day it is expected, its terms after the invoice or the milestone', () => {

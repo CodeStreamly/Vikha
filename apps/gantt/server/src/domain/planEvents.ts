@@ -15,6 +15,7 @@
 import {
   expectedDue,
   itemByKey,
+  isPaid,
   major,
   money,
   moneyOf,
@@ -126,15 +127,16 @@ function owedOn(payment: GanttPayment): number {
 }
 
 /**
- * Each payment with money still owed on it, on the day it is expected (told once that day has come); one forecast from
- * a milestone with no day is not due on any.
+ * Each payment with money still owed on it, on the day it is expected (told once that day has come); one of which the
+ * share that counts as paid has come is owed nothing, and one forecast from a milestone with no day is not due on any.
  */
 function paymentsDue(plan: GanttPlan): PlanEvent[] {
   return eventsFrom(plan.payments ?? [], (payment) => {
     const { id: paymentId, title, project, amount, currency, dueByContract: byContract } = payment;
     const { day: due, basis } = expectedDue(plan.items, payment);
     const owed = owedOn(payment);
-    if (due === null || owed <= 0) return null;
+    const isSettled = owed <= 0 || (plan.finance !== undefined && isPaid(payment, plan.finance));
+    if (due === null || isSettled) return null;
     const told = { payment: paymentId, title, project, due, basis, byContract, amount, owed, currency };
     return { id: `payment.due:${paymentId}:${due}`, at: due, data: told };
   });

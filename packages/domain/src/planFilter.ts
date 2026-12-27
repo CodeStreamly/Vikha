@@ -119,10 +119,10 @@ function ofPayment(payment: GanttPayment, items: readonly GanttItem[]): Facts {
   return { project: payment.project, person: null, days, item: null };
 }
 
-/** What a filter asks a receivable the chart could not place: it is of no project. */
-function ofUnplaced({ dueByContract, received }: UnplacedPayment): Facts {
+/** What a filter asks a receivable the chart could not place: its own project, where the plan holds that one. */
+function ofUnplaced({ project, dueByContract, received }: UnplacedPayment): Facts {
   return {
-    project: null,
+    project: project ?? null,
     person: null,
     days: eachDay([dueByContract, ...received.map(({ date }) => date)]),
     item: null,

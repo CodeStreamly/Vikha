@@ -93,6 +93,8 @@ function refuseUnlessEditor({ areas }: Access, rule: string): void {
  *
  * @throws DecisionRefusedError when they may not; OutOfReachError when it is for the workspace and they do not see every
  * project; RefusedError as {@link entryFor}.
+ *
+ * @knownIssue defect - a check of a person's whole week is taken for one project too, where it changes nothing (#793)
  */
 export function checkDecided(
   { rule, project }: Pick<CheckDecision, 'rule' | 'project'>,
@@ -134,6 +136,9 @@ function markProblem({ type }: GanttItem, mark: ItemMark): string | null {
  *
  * @throws DecisionRefusedError when the person may not edit the chart; RefusedError when the task takes no such mark,
  * or as {@link entryFor}.
+ *
+ * @knownIssue design - the page offers the mark to whoever may edit the tasks, here it takes the right to the chart
+ * (#794)
  */
 export function markDecided(
   item: GanttItem,

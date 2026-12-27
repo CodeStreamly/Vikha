@@ -88,7 +88,11 @@ interface PeopleKnown extends Pick<LoadRules, 'hoursMonth'> {
   readonly reached: ReadonlySet<string>;
 }
 
-/** The people of the plan in its order, each as the viewer may see them; one there by name alone with that said and nothing else. */
+/**
+ * The people of the plan in its order, each as the viewer may see them; one there by name alone with that said and nothing else.
+ *
+ * @knownIssue defect - the hours a month Settings gives a person are not told, only the hours a week (#797)
+ */
 export function peopleSeen(plan: GanttPlan, { team, hoursMonth, reached }: PeopleKnown, viewer: Viewer): PersonSeen[] {
   const { people, timeOff } = viewer.access.areas;
   const members = byId(team);

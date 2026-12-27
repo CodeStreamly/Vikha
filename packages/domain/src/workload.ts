@@ -78,6 +78,9 @@ function counts(index: PlanIndex, item: WorkItem, person: string): boolean {
  * @remarks
  * A span of weekend days only that nobody works has no day to spread over: its hours are infinite per day but fall on
  * none.
+ *
+ * @knownIssue defect - the hours left are laid over the days already gone too, so those of a late task are in no week
+ * from today on (#790)
  */
 function spreadOf(index: PlanIndex, item: WorkItem, isWorked: (day: number) => boolean): Spread[] {
   const place = placeOf(index, item);
