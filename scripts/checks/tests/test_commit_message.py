@@ -221,8 +221,9 @@ MAYBE_HERE = [
 
 
 def answer_beside(other: Path, line: str) -> str | None:
-    """The hook's answer, in this repository, to a line that may name `other`, a repository of its own."""
-    return cm.hook(payload(line.format(other=new_repo(other)), ROOT), ROOT)
+    """The hook's answer, in a repository of the test's own (the live one changes), to a line that may name `other`."""
+    here = new_repo(other.with_name("here"))
+    return cm.hook(payload(line.format(other=new_repo(other)), here), here)
 
 
 @pytest.mark.parametrize("line", ELSEWHERE)

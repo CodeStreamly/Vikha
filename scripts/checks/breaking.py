@@ -6,9 +6,10 @@ A change is breaking when the diff adds a name to an `.env.example` that already
 as one for another way to run Vikha, adds no setting anyone already running it must set), adds a migration line
 that drops, renames or changes the type of something (the words of a `comment on` are no statement, and neither a
 constraint put back under its name nor a column that may be empty from now on is a drop), or removes an HTTP route or an
-MCP tool (a route string, with its method or without, or a `registerTool` name that the diff removes and does not add
-back). `commit_message.py` asks such a change for `!` or a `BREAKING CHANGE:` footer, and any breaking commit for its
-upgrade file (`adds_upgrade_file`). Standard library only, like the commit-msg hook that imports it.
+MCP tool (a route string, with its method or without, or a `registerTool` name that the diff removes from code that may
+serve it and does not add back there). `commit_message.py` asks such a change for `!` or a `BREAKING CHANGE:` footer,
+and any breaking commit for its upgrade file (`adds_upgrade_file`). Standard library only, like the commit-msg hook
+that imports it.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ DEFINES = re.compile(r"\b(?:FUNCTION|PROCEDURE)\b", re.IGNORECASE)
 ROUTE = re.compile(r"""["'](?:[A-Z]+ )?(/(?:api|mcp|health|v\d+)(?:/[^"'\s]*)?)["']""")  # `'/api/x'`, `'GET /api/x'`
 TOOL = re.compile(r"""(?:registerTool|\.tool)\(\s*["']([\w.-]+)["']""")
 SOURCE = (".py", ".ts", ".tsx", ".mts", ".js", ".mjs")
+CALLERS = frozenset({"web", "scripts", "test", "tests"})  # folders whose code asks for a route and serves none
 UPGRADE_FILE = re.compile(r"deploy/upgrades/[^/]+\.json")
 UPGRADE_HINT = (
     "a breaking change tells a copy what to do: add the steps a copy must take to its upgrade file "
@@ -70,10 +72,9 @@ def files_of(diff: str) -> dict[str, FileChange]:
     return files
 
 
-def is_source(path: str) -> bool:
-    """Code that serves routes or tools: not a test."""
-    parts = path.split("/")
-    return path.endswith(SOURCE) and "tests" not in parts and "test" not in parts and ".test." not in path
+def is_serving(path: str) -> bool:
+    """Code that may serve routes or tools: not the page, a script or a test, which only ask for one."""
+    return path.endswith(SOURCE) and CALLERS.isdisjoint(path.split("/")) and ".test." not in path
 
 
 def executed(sql: str) -> str:
@@ -144,7 +145,7 @@ def breaking_reasons(diff: str) -> list[str]:
             reasons += [f"{path} adds the setting {name}" for name in sorted(added - removed)]
         if "/migrations/" in f"/{path}" and path.endswith(".sql"):
             reasons += dropped_by(path, change.added)
-        if is_source(path):
+        if is_serving(path):
             for pattern in (ROUTE, TOOL):
                 gone |= {m.group(1) for line in change.removed for m in pattern.finditer(line)}
                 back |= {m.group(1) for line in change.added for m in pattern.finditer(line)}

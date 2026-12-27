@@ -155,10 +155,23 @@ def test_the_words_of_a_comment_are_no_statement(added: list[str], expected: lis
     assert breaking.breaking_reasons(migration(*added)) == expected
 
 
-def source(removed: list[str], added: list[str]) -> str:
-    """A diff that takes these lines out of a file the server runs and puts these in."""
+def source(removed: list[str], added: list[str], path: str = "apps/gantt/server/src/a.ts") -> str:
+    """A diff that takes these lines out of a file, one the server runs unless said, and puts these in."""
     lines = "".join(f"-{line}\n" for line in removed) + "".join(f"+{line}\n" for line in added)
-    return f"diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n{lines}"
+    return f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -1 +1 @@\n{lines}"
+
+
+@pytest.mark.parametrize("path", ["apps/gantt/web/src/httpMatch.ts", "scripts/checks/copy_state.py"])
+def test_a_caller_that_stops_asking_a_route_takes_no_route_away(path: str) -> None:
+    assert breaking.breaking_reasons(source(["await fetchFn('/api/match')"], [], path)) == []
+
+
+@pytest.mark.parametrize("path", ["apps/gantt/web/src/httpMatch.ts", "scripts/checks/copy_state.py"])
+def test_a_route_the_server_loses_is_gone_though_a_caller_starts_asking_it(path: str) -> None:
+    asked = source([], ["await fetchFn('/api/match')"], path)
+    assert breaking.breaking_reasons(source(["app.get('/api/match', h)"], []) + asked) == [
+        "the route or MCP tool `/api/match` is removed"
+    ]
 
 
 @pytest.mark.parametrize(
