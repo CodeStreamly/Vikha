@@ -13,6 +13,9 @@ paths:
 
 - Agents work through an **MCP server over the same use cases** as the page (same rules, rights and history), never
   straight in the database. An agent has its own identity and rights; history says «Agent on behalf of <person>».
+- **An action is described once** and is there at the same time for the agent inside Vikha, over MCP and in a terminal,
+  for a developer or an administrator who works there. It is built for a thousand of them: an agent is shown the main
+  ones and finds the rest.
 - **A person lets an AI client into the workspaces they choose**, one, several or all, with rights for each. The agent
   names the workspace it means and every answer names it too; with several and none named nothing is done. A workspace
   made or joined later is not opened by itself (#770).

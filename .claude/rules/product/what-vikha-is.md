@@ -2,9 +2,9 @@
 
 - A tool built for a **project manager**; the team works in it too. The chart (portfolio, projects, people, money,
   charts) exists; the task board, spaces, meetings and the rest are coming (`README.md` → Roadmap).
-- **A person never works in a terminal.** Everything a person does in Vikha is done on the page or through an AI
-  agent over MCP; a command line is a fallback for an agent or an administrator. A feature that would need a person
-  to run a command is built with its page or MCP way instead.
+- **Its main work: order out of chaos, and a warning before the trouble** (`product/foresight.md`).
+- **A person never has to work in a terminal**: all is done on the page or through an AI agent, and what would need a
+  command is built with one of these instead (`product/the-agent.md`).
 - **No company's names, people, clients or data in anything git tracks.** A company is a **workspace**. Test and
   mock data are invented (Acme, Lumen Works, Nadia, Omar...). `scripts/quality.sh public-ready` checks it.
 - Vikha is its own product: it never reads another tool's or project's config. Its people come from its own team

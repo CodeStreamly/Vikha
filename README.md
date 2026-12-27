@@ -89,7 +89,7 @@ Versions follow SemVer, one version for the server and the page, `0.x` until the
 ## Roadmap
 
 The tasks, their stages and their state are on the [project board](https://github.com/orgs/CodeStreamly/projects/1);
-the plan in words is [`Docs/Direction.md`](Docs/Direction.md).
+where Vikha is going is told in [`Docs/Direction.md`](Docs/Direction.md).
 
 ## Plugins
 

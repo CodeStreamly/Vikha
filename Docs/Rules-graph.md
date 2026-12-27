@@ -82,6 +82,7 @@ flowchart LR
   subgraph dir_product ["product"]
     product_business_and_licence["business-and-licence"]
     product_copy_administrators["copy-administrators"]
+    product_foresight["foresight"]
     product_later_not_now["later-not-now"]
     product_meetings["meetings"]
     product_own_copy["own-copy"]
@@ -172,9 +173,12 @@ flowchart LR
   naming_identifiers --> naming_what_holds_each_line
   naming_scope --> database_naming
   product_copy_administrators --> product_own_copy
+  product_foresight --> product_time_off
   product_own_copy --> product_copy_administrators
   product_releases --> versioning_compatibility
   product_what_vikha_is --> architecture_connectors
+  product_what_vikha_is --> product_foresight
+  product_what_vikha_is --> product_the_agent
   security_account_in_none --> security_invitations
   security_account_in_none --> security_sign_in_ends
   security_every_endpoint --> product_copy_administrators
@@ -204,7 +208,6 @@ flowchart LR
   workflow_done_means --> agents_cloud_sessions
   workflow_done_means --> agents_defects
   workflow_done_means --> agents_gate
-  workflow_done_means --> agents_one_source
   workflow_done_means --> workflow_staged_pull_requests
   workflow_github_runs_only_short_work --> agents_cloud_sessions
   workflow_github_runs_only_short_work --> agents_gate
