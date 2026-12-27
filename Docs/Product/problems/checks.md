@@ -17,7 +17,8 @@ What you can do about one: [Deciding on a problem](deciding.md).
   milestone's. A late sub-task is not listed. «Blocked too long»: a task, not a sub-task, blocked for more working days
   than the company allows.
 - **Behind.** «Milestone behind its plan or over its hours»: the work done is worth under 0.9 of the hours planned by
-  today (SPI) or of those spent (CPI), once these are 8 or more. Without estimates it is not judged.
+  today (SPI) or of those spent (CPI), once these are 8 or more. Without estimates it is not judged; work nobody gave a
+  day is never behind.
 - **People.** «Nobody assigned»: the work is in progress, or its milestone is near or past. «Over the weekly norm»:
   this week, or one of the next the company looks at, holds more of the person's [norm](../people/load.md) than
   allowed. «Planned on a day off»: work with its own start and due day stands on a whole day of their approved time

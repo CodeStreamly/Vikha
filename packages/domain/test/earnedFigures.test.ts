@@ -135,8 +135,8 @@ test('AC1: work that stands nowhere has no curve until an hour is logged on it',
       [],
       [
         [NOV_23, 0, 8, 2],
-        [NOV_30, 40, 8, 2],
-        [DEC_7, 40, null, null],
+        [NOV_30, 0, 8, 2],
+        [DEC_7, 0, null, null],
       ],
     ],
   );
@@ -168,15 +168,16 @@ test('#635: the weeks of work without end tell no index of the schedule, beside 
   );
 });
 
-test('AC2: work of a project without end is no part of the schedule; a scope of nothing else has none', () => {
+test('AC2: work of a project without end, or with no day, is no part of the schedule; a scope of nothing else has none', () => {
   const endless = makeBuilding({ key: 'AC-2', project: 'app', cat: 'done', closed: '2026-12-01' });
-  const told = [[makeBuilding(), endless], [endless]].map((items) => {
+  const told = [[makeBuilding(), endless], [endless], [makeBuilding({ start: null })]].map((items) => {
     const { isOngoing, spi, ahead, planned, earned } = figuresOf(items);
     return [isOngoing, spi, ahead, planned, earned];
   });
   assert.deepEqual(told, [
     [false, 0.5, -8, 32, 48],
     [true, null, null, 16, 40],
+    [true, null, null, 0, 8],
   ]);
 });
 

@@ -42,7 +42,7 @@ test('work of a project without end stays out of the schedule’s index alone; o
   );
 });
 
-test('work is planned in full from its last day, or with no days at all, and not before its first', () => {
+test('work is planned in full from its last day, and not before its first or with no days at all', () => {
   const planned = [
     makeBuilding({ due: '2026-12-03' }),
     makeBuilding({ start: '2026-11-02', due: '2026-12-02' }),
@@ -50,7 +50,7 @@ test('work is planned in full from its last day, or with no days at all, and not
     makeBuilding({ start: '2026-12-04' }),
     makeBuilding({ start: '2026-12-03', due: '2026-12-04' }),
   ].map((item) => hoursOf(item)[0]);
-  assert.deepEqual(planned, [40, 40, 40, 0, 20]);
+  assert.deepEqual(planned, [40, 40, 0, 0, 20]);
 });
 
 test('work over a weekend alone is planned at its end', () => {
@@ -126,9 +126,20 @@ test('an invoice, canceled work and another milestone’s work are no part of th
 });
 
 test('an index is told from half an hour of its base', () => {
-  const over = { start: null, cat: 'todo', status: 'To Do' } as const;
+  const over = { start: '2026-12-01', due: '2026-12-02', cat: 'todo', status: 'To Do' } as const;
   const indexes = [0.5, 0.4].map((estimate) => valueOf([makeBuilding({ ...over, estimate })])?.spi);
   assert.deepEqual(indexes, [0, null]);
+});
+
+test('work nobody gave a day is behind no plan: beside other work the schedule’s index is that work’s alone', () => {
+  const nowhere = makeBuilding({ key: 'AC-2', start: null });
+  assert.deepEqual(
+    [valueOf([nowhere]), valueOf([makeBuilding(), nowhere])],
+    [
+      { planned: 0, earned: 8, actual: 0, spi: null, cpi: null },
+      { planned: 16, earned: 16, actual: 0, spi: 0.5, cpi: null },
+    ],
+  );
 });
 
 test('a milestone with nothing estimated under it has no value', () => {

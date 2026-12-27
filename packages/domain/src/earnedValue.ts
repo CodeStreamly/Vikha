@@ -5,7 +5,8 @@
  *
  * @remarks
  * The design system's `GanttRules.evm`; what each hour counts as is `earnedWork.ts`. An index is null until its base is
- * half an hour. The work of a project without end has no schedule to judge, so earned per planned is counted without it.
+ * half an hour. The work of a project without end, and work nobody gave a day, has no schedule to judge, so earned per
+ * planned is counted without it.
  */
 import { dayNumber } from './days.ts';
 import {

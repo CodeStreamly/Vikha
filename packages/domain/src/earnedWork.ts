@@ -5,7 +5,7 @@
  *
  * @remarks
  * Each estimate counts once, as in the load. Planned: an estimate spread evenly over the working days where the work
- * stands, the whole of it once they have passed; work that stands nowhere is planned in full on the plan's day.
+ * stands, the whole of it once they have passed; work nobody gave a day is planned for none, so it is never behind.
  * Earned: a fifth once the work has started (its first logged hour, else its status), the whole once it is done.
  * Spent: every hour logged on the scope's tasks, estimated or not.
  */
@@ -42,14 +42,14 @@ export type Ongoing = ProblemSettings['ongoing'];
 /** One estimate, by day numbers. */
 interface Piece {
   readonly estimate: number;
-  /** The days it is planned over; both the plan's own day for work that stands nowhere. */
+  /** The days it is planned over; both the plan's own day for work that stands nowhere, which is planned for none. */
   readonly from: number;
   readonly to: number;
   readonly isPlaced: boolean;
   /** The day its work started and the day it was done; infinity for not yet. */
   readonly startedOn: number;
   readonly doneOn: number;
-  /** Whether its project has an end, so its schedule says something. */
+  /** Whether it stands somewhere in a project with an end, so its schedule says something. */
   readonly isDated: boolean;
 }
 
@@ -75,8 +75,10 @@ function hoursOf<T>(all: readonly T[], hoursIn: (one: T) => number): number {
 
 /** The hours of these estimates planned by the end of this day. */
 export function plannedBy(pieces: readonly Piece[], day: number): number {
-  return hoursOf(pieces, ({ estimate, from, to }) =>
-    day >= to ? estimate : (estimate * workingDays(from, day)) / Math.max(1, workingDays(from, to)),
+  return hoursOf(
+    pieces.filter(({ isPlaced }) => isPlaced),
+    ({ estimate, from, to }) =>
+      day >= to ? estimate : (estimate * workingDays(from, day)) / Math.max(1, workingDays(from, to)),
   );
 }
 
@@ -139,7 +141,7 @@ function pieceOf(item: ValueItem, { today, index, firstLog, ongoing }: Read): Pi
       ...{ estimate: item.estimate, from, to, isPlaced: place !== null },
       startedOn: firstLog.get(item.key) ?? startedByStatus(item, from, today),
       doneOn: item.cat === 'done' ? closed : Infinity,
-      isDated: !ongoing.has(item.project),
+      isDated: place !== null && !ongoing.has(item.project),
     },
   ];
 }

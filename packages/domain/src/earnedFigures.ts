@@ -43,7 +43,7 @@ interface DueMilestone {
 
 /** What earned value tells of a scope, in hours. */
 export interface EarnedFigures extends EarnedValue {
-  /** Whether all its work is of projects run without end: no schedule to judge. */
+  /** Whether all its work is of projects run without end or has no day: no schedule to judge. */
   readonly isOngoing: boolean;
   /** Every estimate, each counted once. */
   readonly budget: number;
