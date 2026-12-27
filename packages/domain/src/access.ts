@@ -117,14 +117,26 @@ export function workspaceMember(
   return { access: {}, state: 'active', ...fields };
 }
 
-/** A member's rights in full: the role's template with the changes by hand over it; the owner's are the template. */
-export function accessOf(member: MemberRights): Access {
+/** What a member was given in full: the role's template with the changes by hand over it; the owner's is the template. */
+export function accessGiven(member: MemberRights): Access {
   const template = ROLE_TEMPLATES[member.role];
   if (member.role === 'owner') return template;
   return {
     areas: { ...template.areas, ...member.access.areas },
     projects: member.access.projects ?? template.projects,
   };
+}
+
+/**
+ * A member's rights in full: what they were given, but for one whose role is client, who reaches no project.
+ *
+ * @remarks
+ * A client is shown on a project only what was opened to them there, and that is not kept yet; the projects they were
+ * given say less, so nothing is answered from them.
+ */
+export function accessOf(member: MemberRights): Access {
+  const given = accessGiven(member);
+  return member.role === 'client' ? { ...given, projects: [] } : given;
 }
 
 /** The rank of a level, so that edit includes view. */

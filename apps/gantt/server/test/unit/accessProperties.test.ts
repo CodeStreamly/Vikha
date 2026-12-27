@@ -36,10 +36,10 @@ function givenIn({ role, access, state }: WorkspaceMember, area: AccessArea): Ac
   return access.areas?.[area] ?? GIVEN[role]?.[ACCESS_AREAS.indexOf(area)] ?? 'none';
 }
 
-/** The projects opened to the person: by hand, else every one but to a client; none to one who is not in. */
+/** The projects opened to the person: by hand, else every one; none to a client, nor to one who is not in. */
 function openedTo({ role, access, state }: WorkspaceMember): readonly string[] {
-  if (state !== 'active') return [];
-  const projects = access.projects ?? (role === 'client' ? [] : 'all');
+  if (state !== 'active' || role === 'client') return [];
+  const projects = access.projects ?? 'all';
   return projects === 'all' ? PROJECTS : projects;
 }
 
@@ -54,12 +54,15 @@ test.prop([members, fc.constantFrom(...ACCESS_AREAS)])(
   },
 );
 
-test.prop([members])('a person sees the projects opened to them and no other, and only while in', (member) => {
-  assert.deepEqual(
-    PROJECTS.filter((project) => seesProject(member, project)),
-    openedTo(member),
-  );
-});
+test.prop([members])(
+  'a person sees the projects opened to them and no other, a client none, and only while in',
+  (member) => {
+    assert.deepEqual(
+      PROJECTS.filter((project) => seesProject(member, project)),
+      openedTo(member),
+    );
+  },
+);
 
 test.prop([members, drawnMember('nadia')])(
   'the owner’s rights hold every person’s, whatever was changed by hand on either',

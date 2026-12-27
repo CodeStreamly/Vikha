@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import {
   ACCESS_AREAS,
+  accessGiven,
   accessOf,
   canDo,
   mayAddProjects,
@@ -94,7 +95,7 @@ test('nobody, an invited person and one who left may do nothing, not even the ow
   );
 });
 
-test('a person limited to some projects sees only those; a client sees none until given one', () => {
+test('a person limited to some projects sees only those; a client sees none, also one they were given', () => {
   const limited = makeMember('member', { projects: ['site', 'app'] });
   assert.deepEqual(
     [seesProject(limited, 'site'), seesProject(limited, 'crm'), seesProject(makeMember('member'), 'crm')],
@@ -102,7 +103,23 @@ test('a person limited to some projects sees only those; a client sees none unti
   );
   assert.deepEqual(
     [seesProject(makeMember('client'), 'site'), seesProject(makeMember('client', { projects: ['site'] }), 'site')],
-    [false, true],
+    [false, false],
+  );
+});
+
+test('a client keeps an area opened to them by hand', () => {
+  const { areas } = accessOf(makeMember('client', { areas: { timeOff: 'view' } }));
+  assert.deepEqual([areas.timeOff, areas.tasks, areas.money], ['view', 'view', 'none']);
+});
+
+test('a client reaches no project of those they were given, by hand or all of them, and what they were given is told', () => {
+  const given = [makeMember('client', { projects: ['site'] }), makeMember('client', { projects: 'all' })];
+  assert.deepEqual(
+    [given.map((member) => accessOf(member).projects), given.map((member) => accessGiven(member).projects)],
+    [
+      [[], []],
+      [['site'], 'all'],
+    ],
   );
 });
 

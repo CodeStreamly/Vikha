@@ -10,7 +10,7 @@
  * a card added or taken away changes the row's name and nothing else. Rights follow from the member by `@vikha/domain`'s
  * rules.
  */
-import { accessOf, canDo, reachesNoFurther, workspaceMember, type WorkspaceMember } from '@vikha/domain';
+import { accessGiven, accessOf, canDo, reachesNoFurther, workspaceMember, type WorkspaceMember } from '@vikha/domain';
 import { knownAs, placeOf } from './ownerAddresses.ts';
 import { memberByEmail, type Team } from './team.ts';
 
@@ -70,10 +70,10 @@ function refuseBeyond(roster: Roster, asker: WorkspaceMember, member: WorkspaceM
   if (member.email === asker.email) throw new NotAllowedError('Nobody changes their own access; the owner does');
   const held = accessOf(asker);
   const before = memberFor(roster, member.email);
-  if (before !== null && !reachesNoFurther(accessOf(before), held)) {
+  if (before !== null && !reachesNoFurther(accessGiven(before), held)) {
     throw new NotAllowedError('Nobody changes someone who holds more than they do');
   }
-  if (!reachesNoFurther(accessOf(member), held)) {
+  if (!reachesNoFurther(accessGiven(member), held)) {
     throw new NotAllowedError('Nobody grants more than they hold themselves');
   }
 }

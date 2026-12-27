@@ -61,6 +61,7 @@ export { compareVersions, developmentOf, isNewer, isRelease, isVersion, newestRe
 export type * from './updates.ts';
 export {
   ACCESS_AREAS,
+  accessGiven,
   accessOf,
   canDo,
   mayAddProjects,

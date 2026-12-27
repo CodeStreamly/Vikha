@@ -180,6 +180,19 @@ test('one who edits the team grants up to what they hold, not past it', () => {
   );
 });
 
+test('one limited to a project gives a client no other one, nor changes a client who was given another', () => {
+  const omar = { email: makeEmail('omar'), person: 'omar', role: 'manager', access: { projects: ['site'] } } as const;
+  const clientOf = (name: string, project: string): WorkspaceMember =>
+    workspaceMember({ email: makeEmail(name), person: null, role: 'client', access: { projects: [project] } });
+  const roster = makeRoster({ kept: [workspaceMember(omar), clientOf('lee', 'app')] });
+  assert.deepEqual(
+    [clientOf('lina', 'site'), clientOf('lina', 'app'), clientOf('lee', 'site')].map((client) =>
+      refusalOf(roster, omar.email, client),
+    ),
+    [null, 'Nobody grants more than they hold themselves', 'Nobody changes someone who holds more than they do'],
+  );
+});
+
 test('one who edits the team changes nobody who holds more than they do', () => {
   assert.equal(
     refusalOf(

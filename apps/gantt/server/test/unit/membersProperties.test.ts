@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
-import { accessOf, workspaceMember, type WorkspaceMember } from '@vikha/domain';
+import { accessGiven, accessOf, workspaceMember, type WorkspaceMember } from '@vikha/domain';
 import { changeMember, memberFor, NotAllowedError, type Roster } from '../../src/domain/members.ts';
 import { beyond, drawnMember } from '../drawnAccess.ts';
 import { makeEmail, makeMember } from '../factories.ts';
@@ -62,10 +62,10 @@ function takenOf(
   return after === null ? null : { asker: memberFor(roster, by), before: memberFor(roster, member.email), after };
 }
 
-/** What the second person holds beyond the first: nothing when there is no second, everything when no first. */
+/** What the second person was given beyond what the first holds: nothing with no second, everything with no first. */
 function pastOf(asker: WorkspaceMember | null, other: WorkspaceMember | null): string[] {
   if (other === null) return [];
-  return asker === null ? ['everything'] : beyond(accessOf(other), accessOf(asker));
+  return asker === null ? ['everything'] : beyond(accessGiven(other), accessOf(asker));
 }
 
 test.prop([rosters, askers, asked], MANY)(
