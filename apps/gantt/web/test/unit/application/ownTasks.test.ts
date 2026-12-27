@@ -10,7 +10,7 @@ import { USUAL_WORK } from '@vikha/domain';
 import { makeLumenWork } from '@vikha/domain/testing';
 import type { WindowTask } from '../../../src/application/ownTaskChange.ts';
 import { openDesignSystem } from '../../designSystem.ts';
-import { makeOwnTask } from '../../ownTasks.ts';
+import { makeOwnTask, makeTaskAsked } from '../../ownTasks.ts';
 import { RENAMED, ShopPage } from '../../shopPage.ts';
 
 const design = await openDesignSystem();
@@ -23,6 +23,7 @@ function makeItems(): WindowTask[] {
     makeOwnTask({ ...over, key: 'AC-3', title: 'Growth' }),
     makeOwnTask({ parent: 'AC-2', epic: 'AC-2', description: 'Cards' }),
     makeOwnTask({ type: 'subtask', kind: 'subtask', key: 'AC-4', title: 'Refunds', parent: 'AC-1', epic: 'AC-2' }),
+    makeOwnTask({ key: 'AC-5', title: 'Banner', labels: ['Launch'] }),
   ];
 }
 
@@ -31,11 +32,10 @@ function openShop(items = makeItems()): ShopPage {
   return new ShopPage(design, { items, work: USUAL_WORK });
 }
 
-void test('AC1: a task made with a title alone names its project, its type and its status, and nothing else', async () => {
+void test('AC1: a task made with a title alone names its project, its type, its status and the usual priority, and nothing else', async () => {
   const page = openShop([]);
   const kept = await page.make({ project: 'shop' }, { title: ' Checkout ' });
-  const task = { title: 'Checkout', project: 'shop', kind: 'task', state: 'todo' };
-  assert.deepEqual(page.server.asked, [{ task, comment: null }]);
+  assert.deepEqual(page.server.asked, [{ task: makeTaskAsked(), comment: null }]);
   assert.deepEqual([kept.key, page.task('AC-41').title], ['AC-41', 'Checkout']);
 });
 
@@ -45,8 +45,9 @@ void test('AC2: everything the form of a task says is sent, and the page holds i
   const days = { start: '2026-12-07', due: '2026-12-11' };
   const limits = { notBefore: '2026-12-01', notAfter: '2026-12-31', blocks: ['AC-4'], ai: true };
   const agents = { repo: 'acme/shop', criteria: ['It pays'], components: ['checkout'], agents: false as const };
+  const marks = { priority: 'low' as const, labels: ['Launch'] };
   const [said, at] = [
-    { ...words, ...days, ...limits, ...agents },
+    { ...words, ...days, ...limits, ...agents, ...marks },
     { project: 'shop', parent: 'AC-2' },
   ];
   const blocked = { state: 'blocked', blockedNote: 'The bank', kind: 'story' };
@@ -76,10 +77,9 @@ void test('AC1: a task opened from a milestone and taken out of it, or put into 
   const page = openShop();
   await page.make({ project: 'shop', parent: 'AC-2' }, { title: 'Alone', epic: null });
   await page.make({ project: 'shop', parent: 'AC-2' }, { title: 'Later', epic: 'AC-3' });
-  const task = { project: 'shop', kind: 'task', state: 'todo' };
   assert.deepEqual(page.server.asked, [
-    { task: { ...task, title: 'Alone' }, comment: null },
-    { task: { ...task, title: 'Later', parent: 'AC-3' }, comment: null },
+    { task: makeTaskAsked({ title: 'Alone' }), comment: null },
+    { task: makeTaskAsked({ title: 'Later', parent: 'AC-3' }), comment: null },
   ]);
 });
 
@@ -94,6 +94,9 @@ const CHANGES: readonly [string, string, Partial<WindowTask>, object, object][] 
   ['a block', 'AC-4', { blocks: ['AC-1'] }, { blocks: [] }, { blocks: ['AC-1'] }],
   ['another type', 'AC-1', { kind: 'bug' }, { kind: 'task' }, { kind: 'bug' }],
   ['a stop with no word of why', 'AC-1', { state: 'blocked' }, { state: 'todo' }, { state: 'blocked' }],
+  ['a priority', 'AC-1', { priority: 'high' }, { priority: 'normal' }, { priority: 'high' }],
+  ['labels', 'AC-1', { labels: ['Launch'] }, { labels: null }, { labels: ['Launch'] }],
+  ['the last label taken away', 'AC-5', { labels: [] }, { labels: ['Launch'] }, { labels: null }],
   ['done with AI', 'AC-1', { ai: true }, { ai: null }, { ai: true }],
 ];
 
@@ -128,7 +131,7 @@ void test('AC1: the types and statuses of a workspace that kept none of the firs
   const page = new ShopPage(design, { items: [], work });
   const { key } = await page.make({ project: 'shop' }, { title: 'Teaser' });
   await page.edit(key, { state: 'aired' });
-  const task = { title: 'Teaser', project: 'shop', kind: 'shoot', state: 'ideas' };
+  const task = makeTaskAsked({ title: 'Teaser', kind: 'shoot', state: 'ideas' });
   assert.deepEqual(page.server.asked, [
     { task, comment: null },
     { was: { state: 'ideas' }, task: { state: 'aired' }, comment: null },

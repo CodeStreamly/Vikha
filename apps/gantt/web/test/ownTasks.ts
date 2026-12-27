@@ -12,6 +12,7 @@ import {
   TASK_FIELDS,
   taskKept,
   type CommentAdding,
+  type TaskAdding,
   type TaskChanging,
   type TaskDraft,
   type WorkLists,
@@ -41,10 +42,17 @@ export function makeOwnTask(over: Partial<WindowTask> = {}): WindowTask {
     ...{ start: null, due: null, notBefore: null, notAfter: null, assignee: null, owner: null, blockedNote: null },
     ...{ estimate: null, estimateAt: null, remaining: null, spent: null, blocks: [], ai: null, description: null },
     ...{ criteria: null, repo: null, components: null, agents: null, agentsBy: null },
-    ...{ created: MADE, closed: null, history: [], comments: [], labels: [] },
+    ...{ created: MADE, closed: null, history: [], comments: [], labels: null },
+    priority: over.type === 'epic' || over.type === 'subtask' ? null : 'normal',
     ...over,
   };
 }
+
+/** «Checkout» asked for in the shop's form with nothing else said, any of it said otherwise, as the server is sent it. */
+export const makeTaskAsked = (over: Partial<TaskAdding['task']> = {}): TaskAdding['task'] => ({
+  ...{ title: 'Checkout', project: PROJECT.id, kind: 'task', state: 'todo', priority: 'normal' },
+  ...over,
+});
 
 /** The shop's plan with these tasks and the workspace's lists, as the page has it open. */
 export function makeOpenedShop(

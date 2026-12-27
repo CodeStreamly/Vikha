@@ -6,13 +6,13 @@
  *
  * @remarks
  * They read what a status means and what level a type stands on, never what either is called; which type it is only
- * chooses its drawing. They are the design system's
- * `GanttItems`, except that work may start with no estimate and be blocked with nothing said of why. What only the plan
- * tells (the task it stands under, the statuses there are) is checked where the task is kept.
+ * chooses its drawing. They are the design system's `GanttItems`. What only the plan tells (the task it stands under,
+ * the statuses there are) is checked where the task is kept.
  */
 import { canonical } from './canonical.ts';
 import type { ItemType, StatusCat, TaskStatus } from './plan.ts';
-import type { KeptTask, TaskDraft, TaskField } from './task.ts';
+import type { KeptTask, TaskDraft, TaskField, TaskPriority } from './task.ts';
+import { isLabelLong, labelsKept } from './taskLabels.ts';
 import type { WorkLevel, WorkMeaning } from './work.ts';
 
 /** The fields of a task's form, in the order its history tells a change of several. */
@@ -23,6 +23,8 @@ export const TASK_FIELDS = [
   'parent',
   'state',
   'blockedNote',
+  'priority',
+  'labels',
   'assignee',
   'owner',
   'start',
@@ -40,16 +42,23 @@ export const TASK_FIELDS = [
   'agents',
 ] as const satisfies readonly TaskField[];
 
+/** The priorities a task may have, the first one first. */
+export const TASK_PRIORITIES = ['high', 'normal', 'low'] as const satisfies readonly TaskPriority[];
+
+/** The priority of a task nobody chose one for. */
+export const USUAL_PRIORITY: TaskPriority = 'normal';
+
 /** A form nothing is said in yet. */
 export const EMPTY_TASK: TaskDraft = {
   ...{ title: '', project: null, kind: '', state: '', parent: null, blockedNote: null },
+  ...{ priority: null, labels: null },
   ...{ assignee: null, owner: null, start: null, due: null, notBefore: null, notAfter: null },
   ...{ estimate: null, remaining: null, blocks: [], ai: null, description: null },
   ...{ criteria: null, repo: null, components: null, agents: null },
 };
 
 /** What can be wrong with a field of the form by itself. */
-export type TaskWrong = 'empty' | 'beforeStart' | 'beforeNotBefore' | 'number' | 'self';
+export type TaskWrong = 'empty' | 'beforeStart' | 'beforeNotBefore' | 'number' | 'self' | 'long';
 
 /** What is wrong with a draft, by field; nothing when it may be kept. */
 export type TaskProblem = Partial<Record<TaskField, TaskWrong>>;
@@ -115,6 +124,7 @@ export function taskProblems(draft: TaskDraft, level: WorkLevel, key: string | n
     ['estimate', 'number', isNoHours(draft.estimate)],
     ['remaining', 'number', isNoHours(draft.remaining)],
     ['blocks', 'self', key !== null && draft.blocks.includes(key)],
+    ['labels', 'long', level === 'task' && draft.labels?.some(isLabelLong) === true],
   ];
   return Object.fromEntries(wrong.filter(([, , isWrong]) => isWrong).map(([field, why]) => [field, why]));
 }
@@ -136,6 +146,8 @@ function ofLevel(draft: TaskDraft, level: WorkLevel): Partial<TaskDraft> {
   if (level === 'over') return { owner: draft.owner, parent: null, ai: null };
   if (level === 'sub') return { estimate: draft.estimate, remaining: draft.remaining };
   return {
+    priority: draft.priority ?? USUAL_PRIORITY,
+    labels: labelsKept(draft.labels),
     criteria: entries(draft.criteria),
     repo: words(draft.repo),
     components: entries(draft.components),
@@ -145,7 +157,7 @@ function ofLevel(draft: TaskDraft, level: WorkLevel): Partial<TaskDraft> {
 
 /** What only some levels keep, kept by none. */
 const OF_LEVELS = {
-  ...{ owner: null, estimate: null, remaining: null },
+  ...{ priority: null, labels: null, owner: null, estimate: null, remaining: null },
   ...{ criteria: null, repo: null, components: null, agents: null },
 } as const;
 

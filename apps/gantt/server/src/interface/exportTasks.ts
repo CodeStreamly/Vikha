@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** A task as an exported file holds it, a tracker's or one kept in Vikha, with its history and its comments. */
-import { TASK_FIELDS, WORK_MEANINGS } from '@vikha/domain';
+import { TASK_FIELDS, TASK_PRIORITIES, WORK_MEANINGS } from '@vikha/domain';
 import { z } from 'zod';
 import { TASK_STATUSES } from '../common/workspaceSettings.ts';
 
@@ -52,6 +52,7 @@ const KEPT = {
   ...{ kind: SAID.exactOptional(), kindName: TEXT.exactOptional() },
   ...{ state: SAID.exactOptional(), statusName: TEXT.exactOptional() },
   column: z.enum(['backlog', 'waiting']).nullable().exactOptional(),
+  priority: z.enum(TASK_PRIORITIES).nullable().exactOptional(),
   ...{ description: TEXT.exactOptional(), comments: z.array(COMMENT).exactOptional() },
   ...{ owner: TEXT.exactOptional(), notBefore: TEXT.exactOptional(), notAfter: TEXT.exactOptional() },
   ...{ estimateAt: TEXT.exactOptional(), remaining: NUMBER.exactOptional() },
@@ -76,7 +77,7 @@ export const ITEM = z.object({
   blockedBy: TEXTS.exactOptional(),
   ...{ created: TEXT, closed: TEXT },
   history: z.array(z.union([DATE_CHANGE, FIELD_CHANGE])),
-  labels: TEXTS,
+  labels: TEXTS.nullable(),
   loe: z.boolean().exactOptional(),
   invoice: z.boolean().exactOptional(),
   blockedSince: SAID.exactOptional(),

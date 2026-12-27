@@ -128,11 +128,12 @@ export async function refreshSummary(sources: RefreshSources, asker: Asker): Pro
   const held = await sources.plans.last();
   const pulled = await sources.plans.refresh();
   const viewer = await viewerOf(sources.copy, asker);
-  const { plan, notes, problems } = leftToAct(await foundFor(sources, pulled, viewer));
+  const found = await foundFor(sources, pulled, viewer);
+  const { plan, notes, problems } = leftToAct(found);
   return {
     readAt: plan.asOf,
     items: plan.items.length,
-    sinceLastRead: itemChanges(planSeen(held.plan, viewer).items, plan.items),
+    sinceLastRead: itemChanges(planSeen(held.plan, viewer).items, found.plan.items),
     notes: [...notes, ...partNotes(plan)],
     problemCount: problems.length,
   };

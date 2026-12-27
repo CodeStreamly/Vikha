@@ -82,6 +82,7 @@ export {
 } from './access.ts';
 export { askedOf, FIXED_PARTS, USUAL_AI, USUAL_PROBLEMS } from './workspace.ts';
 export type * from './task.ts';
+export { labelsInUse, labelsKept } from './taskLabels.ts';
 export {
   drawnMeaning,
   drawnType,
@@ -90,9 +91,11 @@ export {
   isBeforeStart,
   isEstimateFixed,
   TASK_FIELDS,
+  TASK_PRIORITIES,
   taskChanged,
   taskKept,
   taskProblems,
+  USUAL_PRIORITY,
   type MeaningDrawn,
   type TaskProblem,
   type TaskWrong,

@@ -5,24 +5,20 @@
  * (`GanttItems`, `GanttWork`), for any form, with types and statuses of a workspace's own among the usual ones.
  *
  * @remarks
- * Five things the design system does are ours otherwise, each left out at one named place here: it still refuses a task
- * blocked with nothing said, it asks for an estimate before work starts, it tells a change of the milestone
- * twice, an estimate of work cancelled before it began never gets its day, begun again or not, and the hours left it
- * works out of that estimate are told in the history as a change of theirs.
+ * Two things the design system tells in a history are ours otherwise, each left out at one named place here: it tells a
+ * change of the milestone twice, and of work cancelled before it began it takes the hours left for the whole estimate,
+ * where we say that there were none.
  * Nothing is spent on a task of Vikha's own.
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
-import { taskProblems, WORK_LEVELS } from '@vikha/domain';
+import { labelsInUse, labelsKept, taskProblems, WORK_LEVELS } from '@vikha/domain';
 import { z } from 'zod';
 import { movedTasks } from '../../src/domain/movedTasks.ts';
 import { linesOf } from '../../src/domain/taskLines.ts';
 import { crossed, designed } from '../design.ts';
 import { makeChangeMade, makeOwnTask } from '../ownTasks.ts';
-import { changed, drawn, isGivenUp, kept, LISTS, planOf, typed, typeOf, WORDS } from '../typedTasks.ts';
-
-/** What the design system refuses and Vikha does not. */
-const ALLOWED = ['it.err.blockedNote', 'it.err.estimateFirst', 'it.err.estimateSubs'];
+import { changed, drawn, isGivenUp, kept, labels, LISTS, planOf, typed, typeOf, WORDS } from '../typedTasks.ts';
 
 /** The form as the design system's window holds it: the words the rules read beside the ids. */
 const AS_TYPED = `const W = NS.GanttWork, data = { ...input.plan, byKey: Object.fromEntries(input.plan.items.map((i) => [i.key, i])) };
@@ -35,7 +31,8 @@ const AS_TYPED = `const W = NS.GanttWork, data = { ...input.plan, byKey: Object.
 /** What the design system keeps of a task and Vikha draws, the milestone of a task as what it stands under. */
 const SHOWN = [
   ...['title', 'type', 'kind', 'kindName', 'state', 'status', 'statusName', 'column', 'cat', 'closed', 'project'],
-  ...['blockedNote', 'assignee', 'start', 'due', 'notBefore', 'notAfter', 'estimate', 'estimateAt', 'remaining'],
+  ...['blockedNote', 'priority', 'labels', 'assignee', 'start', 'due', 'notBefore', 'notAfter'],
+  ...['estimate', 'estimateAt', 'remaining'],
   ...['blocks', 'ai', 'description', 'criteria', 'repo', 'components', 'agents', 'agentsBy', 'parent', 'owner'],
 ];
 
@@ -55,10 +52,12 @@ function shownOf(task: unknown): [string, unknown][] {
 }
 
 test.prop([typed(true)])('what is wrong with a form is what the design system finds', (draft) => {
-  const script = `${AS_TYPED} return Object.entries(NS.GanttItems.check(data, { ...formOf(input.draft), key: 'ACME-1' }));`;
+  const script = `${AS_TYPED} const v = { ...formOf(input.draft), key: 'ACME-1' }, G = NS.GanttLabels;
+    const isOver = G.takes(v.type) && (v.labels || []).some((word) => G.over(word) > 0);
+    return Object.entries({ ...NS.GanttItems.check(data, v), ...(isOver ? { labels: 'it.err.label' } : {}) });`;
   const theirs = z.array(z.tuple([z.string(), z.string()])).parse(designed(script, { plan: planOf([]), draft }));
   const ours = Object.entries(taskProblems(draft, typeOf(draft.kind).level, 'ACME-1'));
-  const expected = theirs.filter(([, word]) => !ALLOWED.includes(word)).map(([field, word]) => [field, WORDS[word]]);
+  const expected = theirs.map(([field, word]) => [field, WORDS[word]]);
   assert.deepEqual(ours.toSorted(), expected.toSorted());
 });
 
@@ -79,22 +78,30 @@ test.prop([changed])(
     const [was, now] = [before, after].map((task) => ({ task, work: LISTS }));
     assert.ok(was !== undefined && now !== undefined);
     const lines = linesOf(was, now, makeChangeMade({ comment: 'agreed' })).map(({ change }) => change);
-    const ours = lines.map(({ field, from, to, by, at, comment }) => ({
-      ...{ field, from, to },
-      ...{ by, at, comment },
-    }));
     const isTwice = ({ field }: { field: string }): boolean => field === 'parent' && theirs.type !== 'subtask';
-    const isUntouched = ({ field }: { field: string }): boolean =>
-      field === 'remaining' && isGivenUp(after) && after.draft.remaining === null;
+    const isUntold = ({ field }: { field: string }): boolean => field === 'remaining' && isGivenUp(before);
+    const told = theirs.history.filter((line) => !isTwice(line) && !isUntold(line));
+    const ours = lines.filter((line) => !isUntold(line));
     assert.deepEqual(
-      [shownOf(crossed(drawn(after))), ours],
-      [
-        shownOf(theirs),
-        theirs.history
-          .filter((line) => !isTwice(line) && !isUntouched(line))
-          .map((line) => ({ ...line, to: line.to === '' ? null : line.to })),
-      ],
+      [shownOf(crossed(drawn(after))), crossed(ours)],
+      [shownOf(theirs), told.map((line) => ({ ...line, to: line.to === '' ? null : line.to }))],
     );
+  },
+);
+
+/** The labels of a task as they are kept. */
+const saved = labels.map((words) => labelsKept(words));
+
+test.prop([saved, labels, fc.array(saved, { maxLength: 3 })])(
+  '#492 AC2: the labels saved are those the design system saves, in the spelling in use on the other tasks',
+  (had, said, others) => {
+    const items = [had, ...others].map((words, at) => drawn(makeOwnTask(`ACME-${String(at + 1)}`, { labels: words })));
+    const script = `const G = NS.GanttLabels, data = { ...input.plan, byKey: {} };
+      const now = G.settle(data, input.said || [], data.items[0]), { added, removed } = G.diff(input.had || [], now);
+      const list = added.length || removed.length ? now : input.had || [];
+      return list.length ? list : null;`;
+    const theirs = designed(script, { plan: planOf(items.filter((item) => item !== undefined)), had, said });
+    assert.deepEqual(labelsKept(said, { had, inUse: labelsInUse(others) }), theirs);
   },
 );
 

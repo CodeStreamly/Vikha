@@ -14,7 +14,7 @@ import type { ItemFormProps } from '../../../../design-system/index.d.ts';
 import type { WindowTask } from '../../../src/application/ownTaskChange.ts';
 import { openDesignSystem } from '../../designSystem.ts';
 import { openDrawnShop } from '../../drawnShop.ts';
-import { makeOwnTask } from '../../ownTasks.ts';
+import { makeOwnTask, makeTaskAsked } from '../../ownTasks.ts';
 
 const design = await openDesignSystem();
 const { ItemForm: drawForm } = design;
@@ -52,7 +52,7 @@ void test('AC1: a task made in the form stands on the page under the key the ser
   await page.settled(async () => {
     assert.equal(await save({ title: 'Checkout' }, 'item.create'), null);
   });
-  const task = { title: 'Checkout', project: 'shop', kind: 'task', state: 'todo' };
+  const task = makeTaskAsked();
   assert.deepEqual(server.asked, [{ task, comment: null }]);
   await page.press('Cancel');
   await page.press('New task');

@@ -28,6 +28,7 @@ import {
 import { draftShown, standingOf, type OwnTask, type Standing, type TasksHeld, type TasksWritten } from './ownTasks.ts';
 import { settled } from './settlingTasks.ts';
 import { linesOf } from './taskLines.ts';
+import { labelled, refuseMarks } from './taskMarks.ts';
 import { allUnder, ownCalled, refusePlace, sightNow, type TaskSight } from './taskPlaces.ts';
 import { TaskMovedOnError, TaskRefusedError, TaskUnseenError } from './taskRefusals.ts';
 import { refuseNotTheirs } from './taskRights.ts';
@@ -101,13 +102,15 @@ function blocksAsked(asked: readonly string[], had: readonly string[], sight: Ta
  */
 export function madeTask(
   held: TasksHeld,
-  { task: said, comment, key }: TaskAdding & { readonly key: string },
+  { task: asked, comment, key }: TaskAdding & { readonly key: string },
   { by, at, sight: seen, access }: TaskSaver,
 ): TasksWritten {
   const sight = sightNow(held, seen);
+  const said = labelled(asked, { tasks: held.tasks, sight });
   const draft: TaskDraft = { ...EMPTY_TASK, ...said };
   const standing = standingOf(held.work, draft);
   refuseNotTheirs(access, standing.type.level);
+  refuseMarks(said, standing.type.level);
   refuseWrong(held, { draft, standing, asked: new Set(TASK_FIELDS), key }, sight);
   refuseUnseen(draft.blocks, sight);
   const made = { by, at, comment: reasonOf(comment) };
@@ -124,11 +127,24 @@ function reasonOf(comment: string | null): string | null {
   return filled(comment?.trim());
 }
 
+/** Whether something is asked of a field the task has no more, being now of another type or status. */
+function isDropped(asked: unknown, kept: unknown): boolean {
+  return kept === null && !['null', '""', '[]'].includes(canonical(asked));
+}
+
+/** A task as the one asking sees it, and as it would be with what they ask. */
+interface Asking {
+  readonly shown: TaskDraft;
+  readonly kept: TaskDraft;
+}
+
 /** Refuses a change of a field that is neither as it was read nor already as it is asked to be. */
-function refuseMovedOn(key: string, shown: TaskDraft, { was, task }: Pick<TaskChanging, 'was' | 'task'>): void {
-  const isOther = TASK_FIELDS.some(
-    (field) => field in was && ![was[field], task[field]].map(canonical).includes(canonical(shown[field])),
-  );
+function refuseMovedOn(key: string, { shown, kept }: Asking, { was, task }: Pick<TaskChanging, 'was' | 'task'>): void {
+  const isOther = TASK_FIELDS.some((field) => {
+    const now = canonical(shown[field]);
+    const isSo = canonical(kept[field]) === now && !isDropped(task[field], kept[field]);
+    return field in was && canonical(was[field]) !== now && !isSo;
+  });
   if (isOther) throw new TaskMovedOnError(key);
 }
 
@@ -189,20 +205,23 @@ function goneAlong(held: TasksHeld, before: OwnTask, after: OwnTask): (readonly 
  */
 export function changedTask(
   held: TasksHeld,
-  { was, task: said, comment, key }: TaskChanging & { readonly key: string },
+  { was, task: typed, comment, key }: TaskChanging & { readonly key: string },
   saver: TaskSaver,
 ): TasksWritten {
   const { by, at, access } = saver;
   const sight = sightNow(held, saver.sight);
   const task = taskToSave(held, key, { sight, access });
+  const said = labelled(typed, { tasks: held.tasks, sight, task });
   const { type, status } = standingOf(held.work, task.draft);
   const shown = draftShown(task, status);
   const seen = { ...shown, blocks: shown.blocks.filter(sight.isSeen) };
-  refuseMovedOn(task.key, seen, { was, task: taskKept({ ...seen, ...said }, type.level, status.means) });
+  const kept = taskKept({ ...seen, ...said }, type.level, status.means);
+  refuseMovedOn(task.key, { shown: seen, kept }, { was, task: said });
   const draft = draftAsked(task, { shown, asked: said }, sight);
   const asked = new Set(TASK_FIELDS.filter((field) => canonical(draft[field]) !== canonical(task.draft[field])));
   const standing = standingOf(held.work, draft);
   refuseNotTheirs(access, standing.type.level);
+  refuseMarks(said, standing.type.level);
   const checking = { draft, standing, asked, key: task.key };
   refuseFixed(held, task, checking);
   refuseWrong(held, checking, sight);

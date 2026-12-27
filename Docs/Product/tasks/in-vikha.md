@@ -12,6 +12,8 @@ task may also stand under no milestone.
   what it was, what it is, who changed it, when and why.
 - **Two people at once.** If a colleague changed the same field first, Vikha says so and leaves what you entered in the
   form; close it to see the task as it is now. Changes of two different fields are both kept.
+- **Priority and labels.** A story, a task and a bug have a priority (high, normal, low; normal until one is chosen) and
+  labels, one set for the whole company: a label typed in other capitals is the one in use on the tasks you see.
 - **On the board.** «New task» makes one in the project shown or asks which, and the field under a column makes one with
   that column's status. A card is carried to any column its type goes through.
 - **The estimate.** Once the work starts, the estimate stays as it was, and you change only what is left.

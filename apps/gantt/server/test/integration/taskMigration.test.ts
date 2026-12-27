@@ -17,7 +17,7 @@ import { startWork } from '../../src/infrastructure/database/startingWork.ts';
 import { DbTasks } from '../../src/infrastructure/database/tasks.ts';
 import { makeHarbor, makeMade } from '../ownProjects.ts';
 import { importedDoc } from '../support.ts';
-import { rollBack, rollBackThrough, runFile, withWorkspace } from './databases.ts';
+import { newerThan, rollBack, rollBackThrough, runFile, withWorkspace } from './databases.ts';
 import { heldBy } from './quillbrook.ts';
 import { made } from './savedTasks.ts';
 
@@ -40,7 +40,7 @@ test('every row a workspace had before it is as it was after it, down and up aga
     await planted(db, id);
     const before = await heldBy(db, id);
     await rollBackThrough(db, TASKS);
-    await runFile(db, join(MIGRATIONS, TASKS));
+    for (const file of [TASKS, ...newerThan(TASKS).toReversed()]) await runFile(db, join(MIGRATIONS, file));
     assert.deepEqual(await heldBy(db, id), before);
     assert.equal(await made(new DbTasks(db, scopeFor(id))), 'ACME-1');
   });

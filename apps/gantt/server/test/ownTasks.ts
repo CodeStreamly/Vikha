@@ -25,15 +25,17 @@ import type { TaskSight } from '../src/domain/taskPlaces.ts';
 /** The minute every save of these tests is made at. */
 export const NOW = '2026-12-03T14:05';
 
-/** «Checkout» of «Harbor», not started, any of its form said otherwise. */
+/** «Checkout» of «Harbor», not started, any of its form said otherwise; of the usual priority where its type has one. */
 export const makeHarborDraft = (over: Partial<TaskDraft> = {}): TaskDraft => ({
   ...{ ...EMPTY_TASK, title: 'Checkout', kind: 'task', state: 'todo', project: 'harbor' },
+  priority: over.kind === 'epic' || over.kind === 'subtask' ? null : 'normal',
   ...over,
 });
 
 /** A blocked task of «Harbor» that says all a form can, whatever its level. */
 export const makeWholeDraft = (over: Partial<TaskDraft> = {}): TaskDraft => ({
   ...{ title: 'Pay by card', project: 'harbor', kind: 'task', state: 'blocked', blockedNote: 'No contract yet' },
+  ...{ priority: 'high', labels: ['Launch'] },
   ...{ assignee: 'dev-1', owner: 'pm-1', parent: null, blocks: ['AC-9', 'AC-3'], components: ['till'] },
   ...{ estimate: 12, remaining: 5, notAfter: '2027-01-29', due: '2027-01-15', start: '2027-01-11' },
   ...{ notBefore: '2027-01-04', repo: 'acme/harbor', criteria: ['A card is charged'], description: 'Both cards' },

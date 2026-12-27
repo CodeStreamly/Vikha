@@ -5,7 +5,7 @@
  * statuses and types a workspace's tasks have, and of the tasks kept in Vikha: each with its keys, its links, its
  * history and what was said on it.
  */
-import type { WorkLevel, WorkMeaning } from '@vikha/domain';
+import type { TaskPriority, WorkLevel, WorkMeaning } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
 import type { Picture } from '../../domain/profile.ts';
 import type { CardTables } from './cardTables.ts';
@@ -110,6 +110,10 @@ interface TasksTable extends ChangingColumns {
   parent_id: string | null;
   title: string;
   blocked_note: string | null;
+  /** Null for one nobody chose, a task saved before there were any too, and on a level that has none. */
+  priority: TaskPriority | null;
+  /** Never an empty list: null for none. */
+  labels: string[] | null;
   assignee: string | null;
   answers_for: string | null;
   starts_on: string | null;

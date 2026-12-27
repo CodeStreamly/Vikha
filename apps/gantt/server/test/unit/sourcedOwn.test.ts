@@ -32,7 +32,7 @@ test('AC2: everything given to a task is on the plan, with the comments and the 
   assert.deepEqual(drawn(makeTold(task, { history: [line], comments: [said] })), {
     ...{ key: 'ACME-3', type: 'subtask', kind, kindName: null, state, statusName: null, column: null },
     ...{ title, project, parent, epic: null, start, due, assignee, estimate, blocks, spent: null },
-    ...{ status: 'In Progress', cat: 'progress', created: '2026-12-01', closed: null, labels: [] },
+    ...{ status: 'In Progress', cat: 'progress', created: '2026-12-01', closed: null },
     ...{ history: [line], comments: [said], estimateAt: '2026-12-02', formerKeys: ['OLD-1'], agentsBy },
     ...rest,
   });

@@ -14,7 +14,7 @@ import * as React from 'react';
 import { TaskRefusedError } from '../../../src/application/ownTasks.ts';
 import { openDesignSystem } from '../../designSystem.ts';
 import { openDrawnShop } from '../../drawnShop.ts';
-import { makeOwnTask } from '../../ownTasks.ts';
+import { makeOwnTask, makeTaskAsked } from '../../ownTasks.ts';
 
 /** What GanttApp hands its board. */
 type BoardProps = Parameters<Window['Vikha']['TasksView']>[0];
@@ -67,7 +67,7 @@ void test('#28: the save of a task alone gives the board «New task» and a quic
 void test('#28: a task added in a column goes to the server with no reason, and the page says the key it was given', async () => {
   const { page, server, add } = await openBoard();
   await add('Basket');
-  const task = { title: 'Basket', project: 'shop', kind: 'task', state: 'progress' };
+  const task = makeTaskAsked({ title: 'Basket', state: 'progress' });
   assert.deepEqual(server.asked, [{ task, comment: null }]);
   assert.ok(notes.includes('Created AC-42: Basket'), notes.join());
   await page.leave();

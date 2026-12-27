@@ -3,6 +3,7 @@
 /** Rows of the tasks kept in Vikha read into the domain's shapes, and a task written as a row. */
 import {
   TASK_FIELDS,
+  USUAL_PRIORITY,
   WORK_MEANINGS,
   type FieldChange,
   type ItemComment,
@@ -31,11 +32,20 @@ export interface KeysHeld {
 /** The id an entry of a list is known by, found by its row's. */
 type Known = ReadonlyMap<string, string>;
 
-/** The ids the statuses and the types are known by, found by their rows'. */
-export function knownBy({ rows }: WorkHeld): { readonly statuses: Known; readonly types: Known } {
+/** What a task's row says of the lists by the ids of their rows. */
+interface ListsKnown {
+  readonly statuses: Known;
+  readonly types: Known;
+  /** The types whose tasks have a priority. */
+  readonly ranked: ReadonlySet<string>;
+}
+
+/** The ids the statuses and the types are known by, found by their rows', and the types whose tasks have a priority. */
+export function knownBy({ rows }: WorkHeld): ListsKnown {
   const byKey = (list: readonly { readonly key: string; readonly id: string }[]): Known =>
     new Map(list.map(({ key, id }) => [key, id]));
-  return { statuses: byKey(rows.statuses), types: byKey(rows.types) };
+  const ranked = new Set(rows.types.filter(({ level }) => level === 'task').map(({ key }) => key));
+  return { statuses: byKey(rows.statuses), types: byKey(rows.types), ranked };
 }
 
 /** Hours as a number, or none. */
@@ -44,10 +54,11 @@ function hoursOf(text: string | null): number | null {
 }
 
 /** The form of the task in this row. */
-function draftOf(row: TaskRow, { keyOf, blocksOf }: KeysHeld, known: ReturnType<typeof knownBy>): TaskDraft {
-  const { title, project, assignee, description, criteria, repo, components } = row;
+function draftOf(row: TaskRow, { keyOf, blocksOf }: KeysHeld, known: ListsKnown): TaskDraft {
+  const { title, project, labels, assignee, description, criteria, repo, components } = row;
   return {
-    ...{ title, project, assignee, description, criteria, repo, components },
+    ...{ title, project, labels, assignee, description, criteria, repo, components },
+    priority: row.priority ?? (known.ranked.has(row.task_type_id) ? USUAL_PRIORITY : null),
     kind: heldUnder(known.types, row.task_type_id),
     state: heldUnder(known.statuses, row.task_status_id),
     parent: row.parent_id === null ? null : heldUnder(keyOf, row.parent_id),
@@ -61,7 +72,7 @@ function draftOf(row: TaskRow, { keyOf, blocksOf }: KeysHeld, known: ReturnType<
 }
 
 /** The task in this row. */
-export function taskOf(row: TaskRow, keys: KeysHeld, known: ReturnType<typeof knownBy>): OwnTask {
+export function taskOf(row: TaskRow, keys: KeysHeld, known: ListsKnown): OwnTask {
   const { agents_off_at: offAt, made_at: madeAt } = row;
   return {
     key: heldUnder(keys.keyOf, row.id),
@@ -87,11 +98,12 @@ export function rowOf(
   place: TaskPlace,
   at: string,
 ): Omit<Insertable<TaskTables['tasks']>, 'workspace_id'> {
-  const { title, project, assignee, estimate, remaining, description, criteria, repo, components } = draft;
+  const { title, project, priority, labels, assignee, estimate, remaining } = draft;
+  const { description, criteria, repo, components } = draft;
   return {
     ...{ id: place.id, parent_id: place.parent },
     ...{ task_type_id: place.type, task_status_id: place.status },
-    ...{ title, project, assignee, estimate, remaining, description, criteria, repo, components },
+    ...{ title, project, priority, labels, assignee, estimate, remaining, description, criteria, repo, components },
     ...{ blocked_note: draft.blockedNote, answers_for: draft.owner, starts_on: draft.start, due_on: draft.due },
     ...{ not_before: draft.notBefore, not_after: draft.notAfter, estimated_on: estimateAt },
     ...{ with_ai: draft.ai === true, closed_on: closed },
@@ -103,6 +115,7 @@ export function rowOf(
 /** The columns a change of a task may write over. */
 const CHANGED = [
   ...(['project', 'task_type_id', 'task_status_id', 'parent_id', 'title', 'blocked_note'] as const),
+  ...(['priority', 'labels'] as const),
   ...(['assignee', 'answers_for', 'starts_on', 'due_on', 'not_before', 'not_after'] as const),
   ...(['estimate', 'estimated_on', 'remaining', 'with_ai', 'description', 'criteria', 'repo'] as const),
   ...(['components', 'agents_off_by', 'agents_off_at', 'closed_on'] as const),

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The form of a task kept in Vikha, for the tests of every package: a task of the site, called, placed and of a type and
- * a status, with nothing else said.
+ * a status, of the priority nobody chose, with nothing else said.
  *
  * @remarks
  * Reached through `@vikha/domain/testing`; the defaults are pinned by `test/taskRules.test.ts`.
@@ -12,7 +12,8 @@ import { EMPTY_TASK, type hoursLeft } from '../src/taskRules.ts';
 
 /** «Checkout» of the site, of the starting type of a task, not started. */
 export function makeDraft(over: Partial<TaskDraft> = {}): TaskDraft {
-  return { ...EMPTY_TASK, title: 'Checkout', project: 'site', kind: 'task', state: 'todo', ...over };
+  const said = { title: 'Checkout', project: 'site', kind: 'task', state: 'todo', priority: 'normal' } as const;
+  return { ...EMPTY_TASK, ...said, ...over };
 }
 
 /** Eight hours estimated on work in progress, with nothing said of what is left, none spent and no day it was fixed. */
@@ -31,6 +32,7 @@ export function makeFullDraft(over: Partial<TaskDraft> = {}): TaskDraft {
       start: '2026-12-07',
       due: '2026-12-11',
     },
+    ...{ priority: 'high', labels: ['Launch'] },
     ...{ notBefore: '2026-12-01', notAfter: '2026-12-31', estimate: 8, remaining: 3, blocks: ['AC-3'], ai: true },
     ...{ description: 'Cards', criteria: ['It pays'], repo: 'acme/shop', components: ['checkout'], agents: false },
     ...over,

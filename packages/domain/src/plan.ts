@@ -55,7 +55,8 @@ export interface GanttItem extends KeptTask {
   created: IsoDate | null;
   closed: IsoDate | null;
   history: TaskChange[];
-  labels: string[];
+  /** The labels of a task kept in Vikha, null for none; on a tracker's task the service's own, no part of them. */
+  labels: string[] | null;
   loe?: boolean;
   invoice?: boolean;
   blockedSince?: IsoDate;

@@ -1,9 +1,22 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** A line of a task's history and a comment as their rows give them back, one an agent made for a person too. */
+/**
+ * A task as its row gives it back, one saved before tasks had a priority too, and a line of its history and a comment, one
+ * an agent made for a person too.
+ */
 import assert from 'node:assert/strict';
+import { USUAL_WORK, type TaskDraft } from '@vikha/domain';
 import { test } from 'vitest';
-import { changeOf, commentOf } from '../../src/infrastructure/database/taskRows.ts';
+import {
+  changedColumns,
+  changeOf,
+  commentOf,
+  knownBy,
+  rowOf,
+  taskOf,
+} from '../../src/infrastructure/database/taskRows.ts';
+import { makeOwnTask, NOW } from '../ownTasks.ts';
+import { makeTaskPlace, makeTaskRow } from '../taskRow.ts';
 
 /** The row of a title changed by pm-1, unless told otherwise. */
 const makeLineRow = (over: Partial<Parameters<typeof changeOf>[0]> = {}): Parameters<typeof changeOf>[0] => ({
@@ -17,6 +30,62 @@ const makeCommentRow = (over: Partial<Parameters<typeof commentOf>[0]> = {}): Pa
   ...{ id: 'c-1', task_id: 'task-1', thread_id: null, said: 'Hi' },
   ...{ by_person: 'pm-1', agent: null, at: '2026-12-03 14:05:00' },
   ...over,
+});
+
+/** The lists every workspace starts with, the row of each entry under its own id with «row-» before it. */
+const known = knownBy({
+  work: USUAL_WORK,
+  rows: {
+    statuses: USUAL_WORK.statuses.map((one, position) => ({
+      ...one,
+      key: `row-${one.id}`,
+      position,
+      isExample: false,
+    })),
+    types: USUAL_WORK.types.map((one, position) => ({
+      ...{ ...one, statuses: one.statuses === null ? null : [...one.statuses] },
+      ...{ key: `row-${one.id}`, position, isExample: false },
+    })),
+  },
+});
+
+/** The form of the task in this row. */
+function draftIn(over: Parameters<typeof makeTaskRow>[0]): TaskDraft {
+  const keys = {
+    keyOf: new Map([['task-1', 'ACME-1']]),
+    formerOf: new Map<string, string[]>(),
+    blocksOf: new Map<string, string[]>(),
+  };
+  return taskOf(makeTaskRow(over), keys, known).draft;
+}
+
+test('#492 AC1, AC2: a priority and labels are written as they are, and read back so', () => {
+  const marks = { priority: 'high' as const, labels: ['Launch', 'Site'] };
+  const row = rowOf(makeOwnTask('ACME-1', marks), makeTaskPlace(), NOW);
+  const { priority, labels } = draftIn(marks);
+  assert.deepEqual(
+    [
+      { priority: row.priority, labels: row.labels },
+      { priority, labels },
+    ],
+    [marks, marks],
+  );
+});
+
+test('#492 AC1: a task saved with no priority is of the usual one, and of none where its type has none', () => {
+  const kinds = ['epic', 'story', 'task', 'bug', 'subtask'];
+  assert.deepEqual(
+    kinds.map((kind) => draftIn({ task_type_id: `row-${kind}` }).priority),
+    [null, 'normal', 'normal', 'normal', null],
+  );
+});
+
+test('#492 AC4: a change writes over the priority and the labels too', () => {
+  const columns = Object.keys(changedColumns());
+  assert.deepEqual(
+    ['priority', 'labels'].map((name) => columns.includes(name)),
+    [true, true],
+  );
 });
 
 test('AC3: a line of a day, of a status and of any other field is told as it was kept', () => {

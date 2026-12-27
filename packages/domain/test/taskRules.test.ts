@@ -15,6 +15,7 @@ import {
   isBeforeStart,
   isEstimateFixed,
   TASK_FIELDS,
+  TASK_PRIORITIES,
   taskChanged,
   taskKept,
   taskProblems,
@@ -26,7 +27,7 @@ import { makeDraft, makeEstimated, makeFullDraft } from './tasks.ts';
 
 test('a draft of the tests says a title, a place, a type and a status, and the full one everything', () => {
   const said = { title: 'Checkout', project: 'site', kind: 'task', state: 'todo' };
-  assert.deepEqual(makeDraft(), { ...EMPTY_TASK, ...said });
+  assert.deepEqual(makeDraft(), { ...EMPTY_TASK, ...said, priority: 'normal' });
   assert.deepEqual(taskChanged(EMPTY_TASK, makeFullDraft()), [...TASK_FIELDS]);
 });
 
@@ -50,6 +51,7 @@ const WRONG: readonly (readonly [string, Partial<TaskDraft>, WorkLevel, TaskProb
   ['hours that are no number', { estimate: Number.NaN, parent: 'AC-2' }, 'sub', { estimate: 'number' }],
   ['fewer hours left than none', { remaining: -0.5, parent: 'AC-2' }, 'sub', { remaining: 'number' }],
   ['a block of itself', { blocks: ['AC-3', 'AC-1'] }, 'task', { blocks: 'self' }],
+  ['a label longer than one may be', { labels: ['Launch', 'x'.repeat(41)] }, 'task', { labels: 'long' }],
   ['two things at once', { title: '', project: null }, 'over', { title: 'empty', project: 'empty' }],
 ];
 
@@ -69,6 +71,8 @@ const RIGHT: readonly (readonly [string, Partial<TaskDraft>, WorkLevel])[] = [
   ['a start alone', { start: '2026-12-07' }, 'task'],
   ['no hours at all', { estimate: 0, remaining: 0, parent: 'AC-2' }, 'sub'],
   ['a block of another', { blocks: ['AC-3'] }, 'task'],
+  ['a long label where none is kept', { labels: ['x'.repeat(41)] }, 'over'],
+  ['a label as long as one may be', { labels: ['x'.repeat(40)] }, 'task'],
 ];
 
 for (const [name, said, level] of RIGHT) {
@@ -83,9 +87,9 @@ test('a task to make blocks no key of its own', () => {
 
 /** The fields each level has no place for. */
 const LEFT_OUT: Readonly<Record<WorkLevel, readonly (keyof TaskDraft)[]>> = {
-  over: ['parent', 'estimate', 'remaining', 'ai', 'criteria', 'repo', 'components', 'agents'],
+  over: ['parent', 'priority', 'labels', 'estimate', 'remaining', 'ai', 'criteria', 'repo', 'components', 'agents'],
   task: ['owner', 'estimate', 'remaining'],
-  sub: ['owner', 'criteria', 'repo', 'components', 'agents'],
+  sub: ['priority', 'labels', 'owner', 'criteria', 'repo', 'components', 'agents'],
 };
 
 for (const level of WORK_LEVELS) {
@@ -111,6 +115,18 @@ test('AC2: words are kept without the spaces around them, and spaces alone are n
 
 test('what nobody said of a task stays unsaid', () => {
   assert.deepEqual(taskKept(makeDraft(), 'task', 'blocked'), makeDraft());
+});
+
+test('#492 AC1: a task nobody chose a priority for is of the usual one, and one chosen stays', () => {
+  const kept = [null, ...TASK_PRIORITIES].map((priority) => taskKept(makeDraft({ priority }), 'task', 'todo').priority);
+  assert.deepEqual(kept, ['normal', 'high', 'normal', 'low']);
+});
+
+test('#492 AC2: a label is kept once, without the spaces around it, and no label is none', () => {
+  const kept = [[' Client  feedback ', 'client feedback'], [' '], []].map(
+    (labels) => taskKept(makeDraft({ labels }), 'task', 'todo').labels,
+  );
+  assert.deepEqual(kept, [['Client feedback'], null, null]);
 });
 
 test('a task blocks another once, however often it is said', () => {

@@ -9,7 +9,7 @@
  * may be said, so one asked twice is made once. A change carries the
  * same fields twice, those that change and no other: as they were read (`was`) and as they are to be (`task`).
  */
-import type { CommentAdding, TaskAdding, TaskChanging } from '@vikha/domain';
+import { TASK_PRIORITIES, type CommentAdding, type TaskAdding, type TaskChanging } from '@vikha/domain';
 import { z } from 'zod';
 import { read } from './bodies.ts';
 
@@ -52,6 +52,8 @@ const NAMED = { title: textOf(MAX_TITLE), project: ID.nullable(), kind: ID, stat
 const SAID = {
   parent: ID.nullable().exactOptional(),
   blockedNote: textOf(MAX_REASON).nullable().exactOptional(),
+  priority: z.enum(TASK_PRIORITIES).nullable().exactOptional(),
+  labels: ENTRIES.exactOptional(),
   assignee: ID.nullable().exactOptional(),
   owner: ID.nullable().exactOptional(),
   start: DAY.exactOptional(),

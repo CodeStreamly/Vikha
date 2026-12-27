@@ -27,6 +27,7 @@ test('the studio’s first milestone and the pages under it, with what was said 
     task: {
       ...{ project: 'Studio website', state: 'progress', title: 'Case study pages', kind: 'story' },
       ...{ parent: 'New portfolio is online', components: ['Portfolio'], assignee: 'acct-nadia' },
+      ...{ priority: 'high', labels: ['Launch'] },
       description: 'Each case tells what the client asked for, what we made and what came of it.',
       criteria: ['Three cases are published', 'Every case opens in under two seconds'],
       ...{ start: '2026-12-07', due: '2027-01-01' },
@@ -46,7 +47,7 @@ test('the other work of the first milestone: a call not started, and a defect in
     by: 'acct-pm',
     task: {
       ...{ ...under, state: 'todo', title: 'A visitor books a call', kind: 'story', assignee: 'acct-omar' },
-      ...{ start: '2027-01-04', due: '2027-01-13' },
+      ...{ start: '2027-01-04', due: '2027-01-13', labels: ['Launch', 'Client feedback'] },
     },
     ...{ said: [], moved: null },
   });
@@ -55,6 +56,7 @@ test('the other work of the first milestone: a call not started, and a defect in
     task: {
       ...{ ...under, state: 'review', title: 'Contact form loses the phone number', kind: 'bug' },
       ...{ assignee: 'acct-theo', blocks: ['A visitor books a call'], start: '2026-12-11', due: '2026-12-18' },
+      ...{ priority: 'high', labels: ['Client feedback'] },
       description: 'The phone number a visitor types is not in the letter we get.',
     },
     ...{ said: [], moved: null },
@@ -90,9 +92,10 @@ test('the pieces of the pages: one under way, one done that held it up, one ahea
   });
 });
 
-test('the second milestone: an article that waits for an answer, and a sign-up given up', () => {
+test('the second milestone: an article that waits for an answer', () => {
   const tasks = onFriday();
   const project = 'Studio website';
+  const labels = ['Writing'];
   assert.deepEqual(tasks.get('Studio blog is open'), {
     by: 'acct-pm',
     task: {
@@ -106,14 +109,21 @@ test('the second milestone: an article that waits for an answer, and a sign-up g
     task: {
       ...{ project, state: 'blocked', title: 'First article: how a brand book is made', kind: 'task' },
       ...{ parent: 'Studio blog is open', blockedNote: 'The client has not said yes to being named' },
-      ...{ assignee: 'acct-sofia', start: '2027-01-11', due: '2027-01-22' },
+      ...{ assignee: 'acct-sofia', start: '2027-01-11', due: '2027-01-22', labels },
     },
     ...{ said: [], moved: null },
   });
-  const comment = 'The blog comes first; we come back to it in the spring';
+});
+
+test('the work of the second milestone given up says why, and is of the lowest priority', () => {
+  const [project, comment] = ['Studio website', 'The blog comes first; we come back to it in the spring'];
+  const tasks = onFriday();
   assert.deepEqual(tasks.get('Newsletter sign-up'), {
     by: 'acct-pm',
-    task: { project, state: 'todo', title: 'Newsletter sign-up', kind: 'story', parent: 'Studio blog is open' },
+    task: {
+      ...{ project, state: 'todo', title: 'Newsletter sign-up', kind: 'story', parent: 'Studio blog is open' },
+      ...{ priority: 'low', labels: ['Writing'] },
+    },
     ...{ said: [], moved: { state: 'canceled', comment } },
   });
 });

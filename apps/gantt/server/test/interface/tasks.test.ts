@@ -9,50 +9,11 @@
  * the fixtures' tracker's.
  */
 import assert from 'node:assert/strict';
-import type { Access, WorkspaceMember } from '@vikha/domain';
+import type { Access } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { posted, read, toCopy } from '../authorizing.ts';
-import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
-import { makeAdding, makeAsked, makeMaker } from '../ownProjects.ts';
 import { makeAskedOnce, makeTaskAdding, makeTaskChanging, PLAN_ALONE, TASKS_ALONE } from '../ownTasks.ts';
-import { folder, KeptReports, services } from '../serving.ts';
-
-/** A manager who sees every project. */
-const ALL: Partial<WorkspaceMember> = { role: 'manager' };
-
-/** One who sees «Harbor» alone. */
-const HARBOR: Partial<WorkspaceMember> = { role: 'manager', access: { projects: ['harbor'] } };
-
-/** Dana's client over a workspace that keeps «Harbor» and «Pier», with the services it is served by. */
-async function tasking(dana: Partial<WorkspaceMember> = ALL): Promise<DanasClient> {
-  const { plan, projects, tasks } = await services(folder(), new KeptReports());
-  for (const name of ['Harbor', 'Pier']) await projects.add(makeMaker(), makeAsked({ name }), makeAdding());
-  return danasClient('propose', { dana, swapped: { plan, projects, tasks } });
-}
-
-/** What Dana is answered to this body at this path under the tasks. */
-async function sent({ fetch }: DanasClient, path: string, body: object): Promise<[number, unknown]> {
-  const answer = await fetch(fromDana(posted(`/api/tasks${path}`, body)));
-  return read(answer);
-}
-
-/** A task of an answer or of a plan, by what these tests ask of it. */
-const TASK = z.looseObject({ key: z.string() });
-
-/** The task Dana is answered with, 200 said. */
-async function saved(dana: DanasClient, path: string, body: object): Promise<z.infer<typeof TASK>> {
-  const [status, answer] = await sent(dana, path, body);
-  assert.deepEqual([status, answer], [200, answer]);
-  return z.object({ task: TASK }).parse(answer).task;
-}
-
-/** The task of this key in the plan Dana opens; undefined when it is not there. */
-async function opened(dana: DanasClient, key: string): Promise<z.infer<typeof TASK> | undefined> {
-  const [, answer] = await read(await dana.fetch(fromDana(toCopy('/api/plan'))));
-  const { plan } = z.object({ plan: z.object({ items: z.array(TASK) }) }).parse(answer);
-  return plan.items.find((item) => item.key === key);
-}
+import { HARBOR, opened, saved, sent, TASK, tasking } from '../tasking.ts';
 
 test('AC1, AC2: a milestone, a task and a sub-task are made one after another and are on the plan opened next', async () => {
   const dana = await tasking();

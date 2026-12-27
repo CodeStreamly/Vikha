@@ -140,9 +140,10 @@ function blocked(item: GanttItem, raw: RawItem): GanttItem {
 /** The marks an item carries beside its fields: LOE, invoice, the items that block it, and since when and why. */
 function marks(item: GanttItem, raw: RawItem): GanttItem {
   const out = { ...item };
+  const fields = raw.fields ?? {};
   if (item.type === 'epic' && LOE_MARK.test(item.title)) out.loe = true;
-  if (item.labels.includes('invoice')) out.invoice = true;
-  const blockers = linked(raw.fields ?? {}, 'inwardIssue');
+  if (fields.labels?.includes('invoice') === true) out.invoice = true;
+  const blockers = linked(fields, 'inwardIssue');
   if (blockers.length > 0) out.blockedBy = blockers;
   return item.status === 'Blocked' ? blocked(out, raw) : out;
 }

@@ -28,11 +28,12 @@ function isSaid({ from, to, fromMeans, toMeans }: Pick<FieldChange, 'from' | 'to
 }
 
 /** What a task of Vikha's alone says beside what any task does. */
-function keptFields(task: OwnTaskTold, { type, status }: Standing): Partial<GanttItem> {
+function keptFields(task: OwnTaskTold, { type, status }: Standing): Partial<GanttItem> & Pick<GanttItem, 'labels'> {
   const { draft, estimateAt, agentsBy, comments } = task;
-  const { kind, state, description, owner, notBefore, notAfter, criteria, repo, components } = draft;
+  const { kind, state, priority, labels, description, owner, notBefore, notAfter, criteria, repo, components } = draft;
   return {
     ...{ kind, kindName: type.name, state, statusName: status.name, column: drawnMeaning(status.means).column },
+    ...{ priority, labels },
     ...{ description, comments: [...comments], owner, notBefore, notAfter, estimateAt },
     ...{ remaining: draftShown(task, status).remaining, criteria, repo, components },
     ...{ ai: draft.ai, agents: draft.agents, agentsBy },
@@ -48,7 +49,7 @@ function itemOf(task: OwnTaskTold, standing: Standing): GanttItem {
     ...keptFields(task, standing),
     ...{ key: task.key, type: drawnType(type.id, type.level), title, project, parent, epic: null, start, due },
     ...{ status: drawn.status, cat: drawn.cat, assignee, estimate, spent: null, blocks: [...blocks] },
-    ...{ created: dayOf(task.made.at), closed: task.closed, history: task.history.filter(isSaid), labels: [] },
+    ...{ created: dayOf(task.made.at), closed: task.closed, history: task.history.filter(isSaid) },
     ...blocked(task, standing),
     ...(task.formerKeys.length === 0 ? {} : { formerKeys: [...task.formerKeys] }),
   };

@@ -9,6 +9,7 @@ import { ROLE_TEMPLATES, TIME_OFF_LINE_KINDS, USUAL_WORK, type GanttPlan, type W
 import { test } from 'vitest';
 import { exported } from '../../src/domain/exporting.ts';
 import { linesOf } from '../../src/domain/taskLines.ts';
+import { without } from '../../src/domain/recording.ts';
 import { sourcedOwn } from '../../src/domain/sourcedOwn.ts';
 import { exportRead } from '../../src/interface/exportFile.ts';
 import { makeMovedFrom, makeTwoProjectPlan, makeWorkspaceView } from '../exporting.ts';
@@ -114,6 +115,16 @@ test('a file written before a workspace kept its own statuses and types reads ba
   const { work, ...plan } = fileOf(makeFullPlan()).plan;
   const file = { ...fileOf(makeFullPlan()), plan };
   assert.deepEqual([work, exportRead(JSON.stringify(file))], [makeLumenWork(), file]);
+});
+
+test('#492: a file written before tasks had a priority reads back with none, its list of no labels as it was', () => {
+  const plan = makeTwoProjectPlan({ items: makeKeptItems().map((item) => ({ ...item, labels: [] })) });
+  const file = fileOf(plan);
+  const before = {
+    ...file,
+    plan: { ...file.plan, items: file.plan.items.map((item) => without(item, ['priority'])) },
+  };
+  assert.deepEqual(exportRead(JSON.stringify(before)), before);
 });
 
 test('AC1: a file with no money and no settings reads back as one', () => {

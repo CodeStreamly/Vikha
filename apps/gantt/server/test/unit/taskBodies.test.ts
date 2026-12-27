@@ -39,6 +39,11 @@ test('AC3: «was» and «task» may name their fields in any order, a day from t
   assert.throws(() => taskChange(changing(was, { ...task, due: '1899-12-31' })), ZodError);
 });
 
+test('#492 AC1, AC2: a priority and labels may be taken away', () => {
+  const none = { priority: null, labels: null };
+  assert.deepEqual(taskAdd(adding(none)).task, makeWholeDraft(none));
+});
+
 test('AC4: a comment is read without the spaces around it, with the message it answers', () => {
   assert.deepEqual(commentAdd('{"text":" Paid ","to":"c-1"}'), { text: 'Paid', to: 'c-1' });
   assert.deepEqual(commentAdd('{"text":"Paid"}'), { text: 'Paid' });
@@ -58,6 +63,8 @@ const MALFORMED: readonly (readonly [string, () => unknown])[] = [
   ['more hours than a task takes', () => taskAdd(adding({ estimate: 100_000 }))],
   ['a title too long', () => taskAdd(adding({ title: 'x'.repeat(501) }))],
   ['a character the database does not keep', () => taskAdd(adding({ description: 'a\u0000b' }))],
+  ['a priority there is none of', () => taskAdd(adding({ priority: 'urgent' }))],
+  ['labels that are no list', () => taskAdd(adding({ labels: 'Launch' }))],
   ['a type of no id', () => taskAdd(adding({ kind: '' }))],
   ['a task for coding agents said outright', () => taskAdd(adding({ agents: true }))],
   ['a task with no title at all', () => taskAdd('{"task":{"project":"site","kind":"a","state":"b"},"comment":null}')],

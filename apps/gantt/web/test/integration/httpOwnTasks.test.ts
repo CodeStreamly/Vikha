@@ -14,7 +14,7 @@ import { httpOwnTasks } from '../../src/infrastructure/httpOwnTasks.ts';
 import type { Fetch } from '../../src/infrastructure/serverAnswer.ts';
 import { openDesignSystem } from '../designSystem.ts';
 import { fakeServer } from '../fixtures.ts';
-import { makeOwnTask } from '../ownTasks.ts';
+import { makeOwnTask, makeTaskAsked } from '../ownTasks.ts';
 import { ShopPage } from '../shopPage.ts';
 
 /** What a save with no answer is said with. */
@@ -39,7 +39,7 @@ function refusalOf(status: number, body: unknown): Promise<unknown> {
 void test('AC1: a task made in the form is posted, and stands on the page under the server’s key', async () => {
   const { page, calls } = openShop(200, { task: makeOwnTask({ key: 'SH-7', title: 'Pay' }) });
   await page.make({ project: 'shop' }, { title: 'Pay' });
-  const task = { title: 'Pay', project: 'shop', kind: 'task', state: 'todo' };
+  const task = makeTaskAsked({ title: 'Pay' });
   assert.deepEqual(calls, [`POST /api/tasks ${JSON.stringify({ task, comment: null, id: 'id-1' })}`]);
   assert.equal(page.task('SH-7').title, 'Pay');
 });

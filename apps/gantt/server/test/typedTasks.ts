@@ -5,6 +5,7 @@ import { fc } from '@fast-check/vitest';
 import {
   EMPTY_TASK,
   isEstimateFixed,
+  TASK_PRIORITIES,
   USUAL_WORK,
   WORK_LEVELS,
   WORK_MEANINGS,
@@ -17,8 +18,9 @@ import {
 import { draftShown, standingOf, type OwnTask } from '../src/domain/ownTasks.ts';
 import { settled } from '../src/domain/settlingTasks.ts';
 import { sourcedOwn } from '../src/domain/sourcedOwn.ts';
+import { labelled } from '../src/domain/taskMarks.ts';
 import { someDay, tenths } from './design.ts';
-import { makeChangeMade, makeOwnTask, makeTold } from './ownTasks.ts';
+import { makeChangeMade, makeOwnTask, makeSight, makeTold } from './ownTasks.ts';
 
 /** The design system's words for what is wrong, each with the kind it is here. */
 export const WORDS: Readonly<Record<string, string>> = {
@@ -29,6 +31,7 @@ export const WORDS: Readonly<Record<string, string>> = {
   'it.err.limits': 'beforeNotBefore',
   'err.number': 'number',
   'it.err.self': 'self',
+  'it.err.label': 'long',
 };
 
 /** The usual lists with «bug» renamed, a type of its own on each level, and a status of its own for each meaning. */
@@ -49,6 +52,32 @@ const words = fc.constantFrom(null, '', ' ', ' Pay ', 'Cart');
 /** Entries of a list, some of them empty. */
 const entries = fc.option(fc.array(fc.constantFrom('', ' Pays ', 'Loads'), { maxLength: 3 }), { nil: null });
 
+/** Labels that may be missing: spellings of the same few words, and one of nothing but spaces. */
+export const labels = fc.option(
+  fc.array(
+    fc.constantFrom(
+      'Launch',
+      ' launch ',
+      'LAUNCH',
+      'Client  feedback',
+      'client feedback',
+      'Caf\u00e9',
+      'Cafe\u0301',
+      ' ',
+    ),
+    {
+      maxLength: 4,
+    },
+  ),
+  { nil: null },
+);
+
+/** The labels of a form as they are typed, some longer than a label may be when asked for. */
+function labelsTyped(isWrong: boolean): fc.Arbitrary<string[] | null> {
+  const long = fc.constantFrom('x'.repeat(40), ` ${'x'.repeat(41)}`, '\u{1F680}'.repeat(40), '\u{1F680}'.repeat(41));
+  return isWrong ? fc.oneof(labels, fc.array(long, { maxLength: 2 })) : labels;
+}
+
 /** Hours that may be missing, fewer than none among them when asked for. */
 const hours = (least: number): fc.Arbitrary<number | null> =>
   fc.option(
@@ -66,6 +95,8 @@ export function typed(isWrong: boolean): fc.Arbitrary<TaskDraft> {
     state: fc.constantFrom(...LISTS.statuses.map(({ id }) => id)),
     parent: isWrong ? fc.constantFrom(null, 'K-1', 'K-2') : fc.constantFrom('K-1', 'K-2'),
     blockedNote: words,
+    priority: fc.constantFrom(null, ...TASK_PRIORITIES),
+    labels: labelsTyped(isWrong),
     assignee: fc.constantFrom(null, 'dev-1'),
     owner: fc.constantFrom(null, 'pm-1'),
     ...{ start: someDay, due: someDay, notBefore: someDay, notAfter: someDay },
@@ -94,7 +125,8 @@ export function drawn(task: OwnTask): GanttItem | undefined {
 
 /** The task as kept once its form says this. */
 export function kept(task: OwnTask, draft: TaskDraft): OwnTask {
-  return settled({ ...task, draft }, standingOf(LISTS, draft), makeChangeMade());
+  const asked = labelled(draft, { tasks: [], sight: makeSight(), task });
+  return settled({ ...task, draft: asked }, standingOf(LISTS, draft), makeChangeMade());
 }
 
 /** Whether the task was cancelled before its work began, with an estimate that has no day yet. */
@@ -103,15 +135,12 @@ export function isGivenUp({ draft, estimateAt }: OwnTask): boolean {
 }
 
 /** Two forms of one task, one after another: of types on one level, an estimate that is fixed kept, the hours left said. */
-export const changed = fc
-  .tuple(typed(false), typed(false))
-  .map(([first, second]) => {
-    const before = kept(makeOwnTask('ACME-1'), first);
-    const { status, type } = standingOf(LISTS, first);
-    const shown = draftShown(before, status);
-    const isFixed = isEstimateFixed({ ...shown, estimateAt: before.estimateAt, means: status.means });
-    const kind = typeOf(second.kind).level === type.level ? second.kind : first.kind;
-    const estimate = isFixed ? shown.estimate : second.estimate;
-    return { before, draft: { ...second, kind, estimate, remaining: second.remaining ?? shown.remaining } };
-  })
-  .filter(({ before }) => !isGivenUp(before));
+export const changed = fc.tuple(typed(false), typed(false)).map(([first, second]) => {
+  const before = kept(makeOwnTask('ACME-1'), first);
+  const { status, type } = standingOf(LISTS, first);
+  const shown = draftShown(before, status);
+  const isFixed = isEstimateFixed({ ...shown, estimateAt: before.estimateAt, means: status.means });
+  const kind = typeOf(second.kind).level === type.level ? second.kind : first.kind;
+  const estimate = isFixed ? shown.estimate : second.estimate;
+  return { before, draft: { ...second, kind, estimate, remaining: second.remaining ?? shown.remaining } };
+});

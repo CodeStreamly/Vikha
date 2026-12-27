@@ -41,6 +41,15 @@ test('a whole draft says every field an empty one leaves out, and stands under n
   assert.deepEqual([makeWholeDraft().parent, makeWholeDraft().state], [null, 'blocked']);
 });
 
+test('a task of these tests is of the usual priority where its type has one', () => {
+  const kinds = ['epic', 'story', 'task', 'bug', 'subtask'];
+  assert.deepEqual(
+    kinds.map((kind) => makeOwnTask('ACME-7', { kind }).draft.priority),
+    [null, 'normal', 'normal', 'normal', null],
+  );
+  assert.equal(makeOwnTask('ACME-7', { kind: 'epic', priority: 'low' }).draft.priority, 'low');
+});
+
 test('the family is a milestone, a task under it and a sub-task under that', () => {
   assert.deepEqual(
     makeFamily().map(({ key, draft }) => [key, draft.kind, draft.parent]),

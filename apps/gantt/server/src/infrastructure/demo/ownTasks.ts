@@ -44,7 +44,7 @@ function portfolio(day: string, pm: string): DemoTaskAsked[] {
     asked(pm, { title: SITE, kind: 'epic', owner: pm, state: 'progress', ...during(-14, 32) }),
     asked(
       pm,
-      { title: CASES, kind: 'story', parent: SITE, state: 'progress', ...pages },
+      { title: CASES, kind: 'story', parent: SITE, state: 'progress', priority: 'high', labels: ['Launch'], ...pages },
       {
         said: [
           { by: 'acct-lee', text: 'Do we show the budget of each project?' },
@@ -52,9 +52,13 @@ function portfolio(day: string, pm: string): DemoTaskAsked[] {
         ],
       },
     ),
-    asked(pm, { title: CALL, kind: 'story', parent: SITE, assignee: 'acct-omar', ...during(21, 30) }),
+    asked(pm, {
+      ...{ title: CALL, kind: 'story', parent: SITE, assignee: 'acct-omar' },
+      ...{ labels: ['Launch', 'Client feedback'], ...during(21, 30) },
+    }),
     asked('acct-theo', {
       ...{ title: 'Contact form loses the phone number', kind: 'bug', parent: SITE, state: 'review' },
+      ...{ priority: 'high', labels: ['Client feedback'] },
       ...{ assignee: 'acct-theo', description: phone, blocks: [CALL], ...during(-3, 4) },
     }),
   ];
@@ -100,11 +104,11 @@ function blog(day: string, pm: string): DemoTaskAsked[] {
         state: 'blocked',
         blockedNote,
       },
-      ...{ assignee: 'acct-sofia', ...during(28, 39) },
+      ...{ assignee: 'acct-sofia', labels: ['Writing'], ...during(28, 39) },
     }),
     asked(
       pm,
-      { title: 'Newsletter sign-up', kind: 'story', parent: BLOG },
+      { title: 'Newsletter sign-up', kind: 'story', parent: BLOG, priority: 'low', labels: ['Writing'] },
       { moved: { state: 'canceled', comment: 'The blog comes first; we come back to it in the spring' } },
     ),
   ];

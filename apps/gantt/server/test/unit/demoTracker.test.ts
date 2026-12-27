@@ -105,7 +105,9 @@ test("an invoice task is the PM seat's, marked so, on its milestone's last day, 
   const invoices = work.filter((task) => task.item.invoice === true);
   const wrong = invoices.filter(
     ({ item }) =>
-      item.assignee !== 'acct-pm' || item.labels.join() !== 'invoice' || epics.get(item.parent ?? '')?.due !== item.due,
+      item.assignee !== 'acct-pm' ||
+      item.labels?.join() !== 'invoice' ||
+      epics.get(item.parent ?? '')?.due !== item.due,
   );
   assert.deepEqual([wrong, invoices.length > epics.size / 2], [[], true]);
 });

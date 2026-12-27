@@ -27,12 +27,12 @@ export interface TaskSight {
 }
 
 /**
- * What the person sees with the tasks held now among it: one kept since their plan was built is on none yet, and is seen
- * as its project is.
+ * What the person sees with the tasks held now among it: a task kept in Vikha is seen as the project it stands in now
+ * is, whether it was made or sent to another project since their plan was built.
  */
 export function sightNow({ tasks }: TasksHeld, sight: TaskSight): TaskSight {
-  const now = new Set(tasks.filter(({ draft }) => sight.isReached(draft.project)).map(({ key }) => key));
-  return { ...sight, isSeen: (key) => now.has(key) || sight.isSeen(key) };
+  const now = new Map(tasks.map(({ key, draft }) => [key, sight.isReached(draft.project)]));
+  return { ...sight, isSeen: (key) => now.get(key) ?? sight.isSeen(key) };
 }
 
 /** What a task is to stand in: the tasks held, what is seen of them, and the fields the change names. */

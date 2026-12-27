@@ -165,6 +165,21 @@ test.each<[string, Partial<TaskDraft>, Partial<TaskDraft>, string[]]>([
   );
 });
 
+test('AC3: hours changed on a task that became a milestone since are told as such, never dropped unsaid', () => {
+  const held = makeHeldTasks([makeOwnTask('ACME-1', { kind: 'epic' })]);
+  const asked = { ...makeTaskChanging({ estimate: 5 }, { estimate: 8 }), key: 'ACME-1' };
+  assert.throws(() => changedTask(held, asked, makeTaskSaver()), new TaskMovedOnError('ACME-1'));
+});
+
+test.each<[string, Partial<TaskDraft>, Partial<TaskDraft>]>([
+  ['words', { description: 'By card' }, { description: '' }],
+  ['a list', { criteria: ['It is paid'] }, { criteria: [] }],
+  ['a person', { assignee: 'dev-1' }, { assignee: null }],
+])('AC3: %s somebody else took away too are no conflict and leave no line', (_name, was, task) => {
+  const asked = { ...makeTaskChanging(was, task), key: 'ACME-2' };
+  assert.deepEqual(changedTask(makeHeldTasks(), asked, makeTaskSaver()).lines, []);
+});
+
 test('AC7: a task is changed by a key it had', () => {
   const held = makeHeldTasks([makeOwnTask('NEW-1', {}, { formerKeys: ['ACME-1'] })]);
   const asked = makeTaskChanging({ title: 'Checkout' }, { title: 'Pay' });
@@ -265,7 +280,8 @@ test('who took a task off the agents is kept with the time, and forgotten when i
 
 test('AC2: a task keeps only what its level has', () => {
   const full = makeWholeDraft({ owner: 'dev-1' });
-  const [over, task] = [kept(makeTaskAdding({ ...full, kind: 'epic' })), kept(makeTaskAdding(full))];
+  const milestone = { ...full, kind: 'epic', priority: null, labels: null };
+  const [over, task] = [kept(makeTaskAdding(milestone)), kept(makeTaskAdding(full))];
   assert.deepEqual(
     [over?.draft.owner, over?.draft.repo, over?.draft.ai, task?.draft.owner, task?.draft.repo, task?.draft.estimate],
     ['dev-1', null, null, null, 'acme/harbor', null],

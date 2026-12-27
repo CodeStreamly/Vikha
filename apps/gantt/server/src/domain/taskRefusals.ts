@@ -13,7 +13,8 @@ import { FieldRefusedError } from './recording.ts';
  *
  * @remarks
  * `gone`: the type, the status or the person is no more. `status`: tasks of the type do not go through the status.
- * `level`: a task of this level stands under no such task, or has tasks under it that would not stand there.
+ * `level`: a task of this level stands under no such task, has tasks under it that would not stand there, or has no such
+ * field.
  * `project`: the task over it is of another project; of the project, that its tasks are not kept in Vikha. `parent`: a
  * task under another moves with it only. `fixed`: the work started with the estimate.
  */
@@ -26,6 +27,7 @@ const REFUSED: Readonly<Record<TaskRefusal, string>> = {
   beforeNotBefore: 'The latest finish is before the earliest start',
   number: 'It must be a number of hours, zero or more',
   self: 'A task cannot block itself',
+  long: 'A label is at most 40 characters long',
   gone: 'It is no longer in this workspace: choose another',
   status: 'Tasks of this type do not go through this status',
   level: 'A task of this level cannot stand there: the task over it or the tasks under it do not allow it',
@@ -37,6 +39,8 @@ const REFUSED: Readonly<Record<TaskRefusal, string>> = {
 /** The words where the kind says something else of the field than of any other. */
 const REFUSED_OF: Readonly<Record<string, string>> = {
   'parent project': 'The task over it is in another project: choose one of the same project',
+  'priority level': 'A milestone and a sub-task have no priority',
+  'labels level': 'A milestone and a sub-task have no labels',
 };
 
 /** A status or a type removed while tasks stand in it, and nobody said where they go. */

@@ -11,6 +11,9 @@
 import type { IsoDate } from './days.ts';
 import type { WorkMeaning } from './work.ts';
 
+/** Which of the tasks comes first. */
+export type TaskPriority = 'high' | 'normal' | 'low';
+
 /** What the form of a task kept in Vikha holds: the whole of what a person says of one. */
 export interface TaskDraft {
   title: string;
@@ -24,6 +27,10 @@ export interface TaskDraft {
   parent: string | null;
   /** What blocks it, kept while its status means blocked; null when nothing is said. */
   blockedNote: string | null;
+  /** Kept on the level of a task only, where nobody's choice is `normal`. */
+  priority: TaskPriority | null;
+  /** The words it is found by, one set for the whole workspace; kept on the level of a task only, null for none. */
+  labels: string[] | null;
   assignee: string | null;
   /** Who answers for it; kept on the level over the tasks only. */
   owner: string | null;
@@ -144,6 +151,8 @@ export interface KeptTask {
   statusName?: string | null;
   /** The column of the board a status that means one of these two stands in; null for any other. */
   column?: 'backlog' | 'waiting' | null;
+  /** Null on a level that has none. */
+  priority?: TaskPriority | null;
   description?: string | null;
   comments?: ItemComment[];
   owner?: string | null;
