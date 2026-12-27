@@ -22,12 +22,9 @@ const [MAX_ENTRIES, MAX_HOURS] = [200, 100_000];
 /** The earliest day a task may name: the database keeps no day of the year 0. */
 const FIRST_DAY = '1900-01-01';
 
-/** Words of at most this many characters, without the one the database cannot keep. */
+/** Words of at most this many characters. */
 function textOf(max: number): z.ZodString {
-  return z
-    .string()
-    .max(max)
-    .refine((text) => !text.includes('\u0000'), 'a character that cannot be kept');
+  return z.string().max(max);
 }
 
 /** An id or a key. */

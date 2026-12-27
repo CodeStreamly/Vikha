@@ -62,7 +62,6 @@ const MALFORMED: readonly (readonly [string, () => unknown])[] = [
   ['a day the database does not keep', () => taskAdd(adding({ start: '0000-01-01' }))],
   ['more hours than a task takes', () => taskAdd(adding({ estimate: 100_000 }))],
   ['a title too long', () => taskAdd(adding({ title: 'x'.repeat(501) }))],
-  ['a character the database does not keep', () => taskAdd(adding({ description: 'a\u0000b' }))],
   ['a priority there is none of', () => taskAdd(adding({ priority: 'urgent' }))],
   ['labels that are no list', () => taskAdd(adding({ labels: 'Launch' }))],
   ['a type of no id', () => taskAdd(adding({ kind: '' }))],

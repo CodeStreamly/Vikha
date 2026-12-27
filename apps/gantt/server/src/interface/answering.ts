@@ -20,6 +20,7 @@ import type { CopyHosts, Place } from '../domain/copyHosts.ts';
 import type { Services } from './services.ts';
 import { requestId } from './bodies.ts';
 import { logLine } from './log.ts';
+import { holdsUnkept, UNKEPT } from './keptText.ts';
 
 /** Where a person is, seen from one workspace: in it, in another of the copy's, or in none. */
 export type Whereabouts = 'here' | 'elsewhere' | 'nowhere';
@@ -168,14 +169,18 @@ function noBody(c: Ctx, limit: number): Response {
   return json(c, 400, { error: `a JSON body of at most ${String(limit / 1024)} KB is expected` });
 }
 
-/** What `use` answers for the request's JSON body, or 400 when there is none or it is larger than the limit. */
+/**
+ * What `use` answers for the request's JSON body, or 400 when there is none, it is larger than the limit or it holds
+ * the character the database keeps nowhere.
+ */
 export async function withBody(
   c: Ctx,
   limit: number,
   use: (text: string) => Response | Promise<Response>,
 ): Promise<Response> {
   const text = await bodyOf(c, limit);
-  return text === null ? noBody(c, limit) : use(text);
+  if (text === null) return noBody(c, limit);
+  return holdsUnkept(text) ? json(c, 400, { error: UNKEPT }) : use(text);
 }
 
 /** What failed: the error, the status it is answered with, and the readable message. */

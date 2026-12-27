@@ -15,6 +15,7 @@ import type { InputRequiredResult, McpServer } from '@modelcontextprotocol/serve
 import { z } from 'zod';
 import { refusal, type Answer, type Caller } from './agentAnswers.ts';
 import type { Services } from './services.ts';
+import { holdsUnkept, UNKEPT } from './keptText.ts';
 
 /** A workspace an agent works in, and who calls there. */
 export interface AgentPlace {
@@ -82,7 +83,8 @@ function signed(place: AgentPlace, answer: Answer | InputRequiredResult): Answer
 }
 
 /**
- * Run the tool in the workspace the call means and say which one it was; in none, when it means none of these.
+ * Run the tool in the workspace the call means and say which one it was; in none, when it means none of these or says a
+ * character the database keeps nowhere.
  *
  * @remarks
  * A client in several workspaces is noted as used in the one it called; one in a single workspace is by whatever it
@@ -93,6 +95,7 @@ export async function inPlace(
   sent: unknown,
   work: (place: AgentPlace) => Promise<Answer | InputRequiredResult>,
 ): Promise<Answer | InputRequiredResult> {
+  if (holdsUnkept(JSON.stringify(sent))) return refusal(UNKEPT);
   const { workspace } = MEANT.parse(sent);
   const place = meantBy(places, workspace);
   if (place === null) return refusal(whyNowhere(places, workspace));
