@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.20.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.19.0...vikha-v0.20.0) (2026-12-27)
+
+
+### Features
+
+* **#269:** each person sees, limits and ends the AI clients they let in ([73d5c93](https://github.com/CodeStreamly/Vikha/commit/73d5c9390eff28dfb58b11289f41886cd0d731c2)), closes [#269](https://github.com/CodeStreamly/Vikha/issues/269) [#770](https://github.com/CodeStreamly/Vikha/issues/770)
+
+
+### Bug Fixes
+
+* **#789:** a client is answered nothing of a project until what is opened to them is kept ([20bd197](https://github.com/CodeStreamly/Vikha/commit/20bd19729818bacfc945a8209107857d65d10e35)), closes [#789](https://github.com/CodeStreamly/Vikha/issues/789)
+* a paid payment is not told as due, and one with no agreed day stays with its project ([245d848](https://github.com/CodeStreamly/Vikha/commit/245d848dfdfcbcd62c8a098d30e6f287e3458499)), closes [#790](https://github.com/CodeStreamly/Vikha/issues/790) [#791](https://github.com/CodeStreamly/Vikha/issues/791) [#792](https://github.com/CodeStreamly/Vikha/issues/792) [#793](https://github.com/CodeStreamly/Vikha/issues/793) [#794](https://github.com/CodeStreamly/Vikha/issues/794) [#795](https://github.com/CodeStreamly/Vikha/issues/795) [#796](https://github.com/CodeStreamly/Vikha/issues/796) [#797](https://github.com/CodeStreamly/Vikha/issues/797)
+* a person given another role keeps no more than the form shows ([90a34b6](https://github.com/CodeStreamly/Vikha/commit/90a34b6b1a840770719f3a60ac48714fd34d8c31))
+
 ## [0.19.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.18.0...vikha-v0.19.0) (2026-12-26)
 
 
