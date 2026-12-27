@@ -8,7 +8,7 @@ import type { GanttItem, WorkLists, WorkspaceMember } from '@vikha/domain';
 import { z } from 'zod';
 import { withRecords } from '../src/application/planRecords.ts';
 import { CALLED } from './agent.ts';
-import { callWith, readCall } from './authorizing.ts';
+import { callWith, isErrorOf, readCall } from './authorizing.ts';
 import { danasClientOver, type DanasClient } from './grantPeople.ts';
 import { makeEmptyPlan, makeMilestone } from './planning.ts';
 import { MemoryPayments } from './support.ts';
@@ -31,16 +31,24 @@ export function makeLumenTasks(): GanttItem[] {
   ];
 }
 
+/** Calls a tool: whether it refused, and what it answered: its value, or the words of the refusal. */
+export type Calling = (name: string, args?: Readonly<Record<string, unknown>>) => Promise<readonly [boolean, unknown]>;
+
 /** Dana's client and the statuses and types its tools change. */
 interface WorkingAgent {
   readonly work: MemoryWork;
   readonly client: DanasClient;
-  /** Whether the tool refused, and what it answered: its value, or the words of the refusal. */
-  readonly call: (name: string, args?: Readonly<Record<string, unknown>>) => Promise<readonly [boolean, unknown]>;
+  readonly call: Calling;
 }
 
-/** A tool's answer to a client. */
-const ANSWER = z.object({ result: CALLED.extend({ isError: z.boolean().optional() }) });
+/** Calls the tools as this client does, or as one holding this token does. */
+export function callerOf(client: DanasClient, token = 'secret-2'): Calling {
+  return async (name, args = {}) => {
+    const [, answered] = await readCall(await client.fetch(callWith(token, name, args)));
+    const text = z.object({ result: CALLED }).parse(answered).result.content[0]?.text ?? '';
+    return isErrorOf(answered) === true ? [true, text] : [false, JSON.parse(text)];
+  };
+}
 
 /** Dana's client, Dana kept as given, over a workspace with these lists and these tasks (Lumen Works' unless given). */
 export async function makeWorkingAgent({
@@ -56,14 +64,5 @@ export async function makeWorkingAgent({
   const last = () =>
     withRecords(makeEmptyPlan({ items }), { payments: new MemoryPayments(), work }, (project) => project);
   const client = await danasClientOver(last, dana, { work });
-  const call = async (
-    name: string,
-    args: Readonly<Record<string, unknown>> = {},
-  ): Promise<readonly [boolean, unknown]> => {
-    const [, answered] = await readCall(await client.fetch(callWith('secret-2', name, args)));
-    const { isError, content } = ANSWER.parse(answered).result;
-    const text = content[0]?.text ?? '';
-    return isError === true ? [true, text] : [false, JSON.parse(text)];
-  };
-  return { work, client, call };
+  return { work, client, call: callerOf(client) };
 }

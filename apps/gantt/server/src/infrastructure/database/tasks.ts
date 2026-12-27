@@ -187,7 +187,7 @@ export class DbTasks extends WorkspaceStore implements OwnTasksStore {
    *
    * @throws TaskUnseenError when the workspace is no more; what `find` throws, nothing kept.
    */
-  say({ key, find, text, by, at, to }: CommentSaid): Promise<string> {
+  say({ key, find, text, by, at, to, agent }: CommentSaid): Promise<string> {
     return this.#inTurn(async ({ at: into, held, rows }) => {
       const { db, scope } = into;
       const task = find(held);
@@ -195,7 +195,15 @@ export class DbTasks extends WorkspaceStore implements OwnTasksStore {
       const thread = threadOf((await this.#comments(into)).get(id) ?? [], to);
       await db
         .insertInto('task_comments')
-        .values({ workspace_id: scope, task_id: id, thread_id: thread, said: text, by_person: by, at })
+        .values({
+          workspace_id: scope,
+          task_id: id,
+          thread_id: thread,
+          said: text,
+          by_person: by,
+          at,
+          agent: agent ?? null,
+        })
         .execute();
       await sql`UPDATE tasks SET changed_at = greatest(changed_at, ${at}::timestamp), updated_at = now()
         WHERE workspace_id = ${scope} AND id = ${id}::uuid`.execute(db);

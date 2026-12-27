@@ -134,6 +134,7 @@ interface TasksTable extends ChangingColumns {
   made_by: string;
   made_at: string;
   made_comment: string | null;
+  made_agent: string | null;
   asked_as: string | null;
   changed_at: string;
 }

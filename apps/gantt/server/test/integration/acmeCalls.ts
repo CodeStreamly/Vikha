@@ -206,6 +206,17 @@ function workCalls(): (readonly [string, Readonly<Record<string, unknown>>])[] {
   ];
 }
 
+/** The tools of the tasks kept in Vikha: one made, and the first one read, changed and commented on. */
+function taskCalls(): (readonly [string, Readonly<Record<string, unknown>>])[] {
+  const [task, by] = ['WORK-1', 'dev-1'];
+  return [
+    ['read_task', { task }],
+    ['create_task', { title: 'Cart', project: 'Harbor', by, comment: 'agreed' }],
+    ['change_task', { task, status: 'In Progress', by, comment: 'agreed' }],
+    ['comment_task', { task, text: 'Started', by }],
+  ];
+}
+
 /**
  * Each tool an agent calls, by name, with what it sends: a receipt on the first payment, a procurement, an update, a
  * delete.
@@ -228,6 +239,7 @@ export function toolCalls(): (readonly [string, Readonly<Record<string, unknown>
     ['dismiss_problem', { problem: 'overdue:NO-1', by: 'dev-1', comment: 'agreed' }],
     ['mark_task', { task: 'AC-3', mark: 'shared', by: 'dev-1', comment: 'agreed' }],
     ...workCalls(),
+    ...taskCalls(),
     ['start_update', { version: '9.9.9' }],
     ['delete_workspace', {}],
   ];

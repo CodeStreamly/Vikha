@@ -41,9 +41,10 @@ test('AC3: a change is answered with its line, by the person the server knows', 
 
 test('AC1, AC3: a task and a change asked for again are answered 200 as they are, with nothing kept twice', async () => {
   const dana = await tasking();
-  const once = makeAskedOnce();
+  const asked = makeAskedOnce();
+  const once = { ...asked, task: { ...asked.task, title: ' Checkout ' } };
   const [first, second] = [await saved(dana, '', once), await saved(dana, '', once)];
-  assert.deepEqual(second, first);
+  assert.deepEqual([first['title'], second], ['Checkout', first]);
   const change = makeTaskChanging({ title: 'Checkout' }, { title: 'Pay' });
   const [changed, again] = [await saved(dana, '/ACME-1', change), await saved(dana, '/ACME-1', change)];
   assert.deepEqual([again, await opened(dana, 'ACME-2')], [changed, undefined]);
@@ -59,6 +60,17 @@ test('AC4: a comment and an answer to it are kept with their author and their ti
     { id: 'said-1', text: 'Ready?', ...said },
     { id: 'said-2', text: 'Yes', to: 'said-1', ...said },
   ]);
+});
+
+test('AC6: an id given to a task called otherwise, or to one no more seen, makes nothing and names no task', async () => {
+  const dana = await tasking();
+  const once = makeAskedOnce();
+  await saved(dana, '', once);
+  const other = await sent(dana, '', { ...once, task: { ...once.task, title: 'Cart' } });
+  await dana.setDana({ role: 'manager', access: { projects: ['pier'] } });
+  const unseen = await sent(dana, '', { ...once, task: { ...once.task, project: 'pier' } });
+  const refused = [422, { error: 'This id was already given to another task: ask with a new one' }];
+  assert.deepEqual([other, unseen], [refused, refused]);
 });
 
 test('AC5: a task cancelled is closed that day with its history, and reopened is open again', async () => {

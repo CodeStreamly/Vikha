@@ -14,11 +14,19 @@ import { makeHarbor, makeMade } from '../ownProjects.ts';
 import { makeTaskSaver, makeTaskAdding } from '../ownTasks.ts';
 import { COPY_WORKSPACE, startedBeside } from './databases.ts';
 
-/** Make this task in the store, its keys starting with ACME unless told otherwise; its key. */
-export function made(store: DbTasks, asked: TaskAdding = makeTaskAdding(), prefix = 'ACME'): Promise<string> {
+/** Leaves what is written as it is. */
+const asIs = (written: TasksWritten): TasksWritten => written;
+
+/** Make this task in the store, its keys starting with ACME unless told otherwise, signed so when told; its key. */
+export function made(
+  store: DbTasks,
+  asked: TaskAdding = makeTaskAdding(),
+  prefix = 'ACME',
+  signed = asIs,
+): Promise<string> {
   return store.make({
     prefix: () => Promise.resolve(prefix),
-    make: (held, key) => madeTask(held, { ...asked, key }, makeTaskSaver()),
+    make: (held, key) => signed(madeTask(held, { ...asked, key }, makeTaskSaver())),
     asked: asked.id ?? null,
   });
 }

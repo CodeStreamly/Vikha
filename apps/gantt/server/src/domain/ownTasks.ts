@@ -29,8 +29,8 @@ export interface OwnTask {
   readonly closed: IsoDate | null;
   /** Who said it is not for coding agents, and when. */
   readonly agentsBy: { readonly by: string | null; readonly at: string } | null;
-  /** Who made it, when, and what was said then. */
-  readonly made: { readonly by: string; readonly at: string; readonly comment: string | null };
+  /** Who made it, when, what was said then, and the agent that made it for that person, if one did. */
+  readonly made: { readonly by: string; readonly at: string; readonly comment: string | null; readonly agent?: string };
 }
 
 /** A task with everything done to it and said on it, oldest first. */

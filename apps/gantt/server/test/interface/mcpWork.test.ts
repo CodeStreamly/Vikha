@@ -227,8 +227,8 @@ test('AC7: every tool that changes the lists needs the settings’ right, and a 
   );
 });
 
-test('AC7: a client whose person may not see the chart reads no lists', async () => {
-  const { call } = await makeWorkingAgent({ dana: { access: { areas: { chart: 'none' } } } });
+test('AC7: a client whose person may see neither the chart nor the tasks reads no lists', async () => {
+  const { call } = await makeWorkingAgent({ dana: { access: { areas: { chart: 'none', tasks: 'none' } } } });
   assert.deepEqual(await call('read_statuses_and_types'), [
     true,
     'The person who allowed this client may not view the chart of this workspace',

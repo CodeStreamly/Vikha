@@ -105,9 +105,11 @@ export const READINGS: readonly Registering[] = [
       '(notes). The whole plan is long: name only what the question needs. A project: projects. One task: task. The ' +
       'person’s own tasks: mine. A colleague’s: people. A month or week: from and to. What is late: overdue. Filters ' +
       'given together must all hold; a parent does not come with its children. A task’s blockedBy names the tasks ' +
-      'that block it; one kept in Vikha has its priority and its labels, null for none. Payments and procurements ' +
-      'come with a project or a period, not with a filter of tasks, and a problem with the task or payment it is ' +
-      'about. The answer’s filter says what was applied, how much was left out and what is not known. asOf says when the tasks were read, in the time zone of sync; sync.error, when ' +
+      'that block it; one kept in Vikha has its priority and its labels, null for none. Descriptions and comments ' +
+      'are left out: read_task gives one task whole. Payments and procurements come with a project or a period, ' +
+      'not with a filter of tasks, and a problem with the task or payment it is about. The answer’s filter says ' +
+      'what was applied, how much was left out and what is not known. asOf says when the tasks were read, in the ' +
+      'time zone of sync; sync.error, when ' +
       'there, says why reading them again failed or, where sync.failure is part, that only some of the chosen ' +
       'projects were read then. A person with nameOnly is there only because a history names them: nothing of ' +
       'theirs is told or can be changed.',

@@ -80,7 +80,10 @@ export function taskOf(row: TaskRow, keys: KeysHeld, known: ListsKnown): OwnTask
     draft: draftOf(row, keys, known),
     ...{ estimateAt: row.estimated_on, closed: row.closed_on },
     agentsBy: offAt === null ? null : { by: row.agents_off_by, at: minuteOf(offAt) },
-    made: { by: row.made_by, at: minuteOf(madeAt), comment: row.made_comment },
+    made: {
+      ...{ by: row.made_by, at: minuteOf(madeAt), comment: row.made_comment },
+      ...(row.made_agent === null ? {} : { agent: row.made_agent }),
+    },
   };
 }
 
@@ -108,7 +111,8 @@ export function rowOf(
     ...{ not_before: draft.notBefore, not_after: draft.notAfter, estimated_on: estimateAt },
     ...{ with_ai: draft.ai === true, closed_on: closed },
     ...{ agents_off_by: agentsBy?.by ?? null, agents_off_at: agentsBy?.at ?? null },
-    ...{ made_by: made.by, made_at: made.at, made_comment: made.comment, changed_at: at },
+    ...{ made_by: made.by, made_at: made.at, made_comment: made.comment, made_agent: made.agent ?? null },
+    changed_at: at,
   };
 }
 

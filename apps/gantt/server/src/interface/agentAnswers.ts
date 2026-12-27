@@ -15,6 +15,7 @@ import { StoreAwayError } from '../application/ports.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
 import { RefusedError } from '../domain/recording.ts';
+import { NotTheirsError } from '../domain/taskRights.ts';
 import { NotOwnerError } from '../domain/workspace.ts';
 import type { Reach } from './agentReach.ts';
 import { AWAY } from './answering.ts';
@@ -43,7 +44,10 @@ export function refusal(message: string): Answer {
 }
 
 /** The refusals the page would show, answered to an agent with their message. */
-const READABLE = [NotFoundError, RefusedError, ConflictError, NotOwnerError, OutOfReachError, DecisionRefusedError];
+const READABLE = [
+  ...[NotFoundError, RefusedError, ConflictError, NotOwnerError],
+  ...[OutOfReachError, DecisionRefusedError, NotTheirsError],
+];
 
 /** Run the use case and show what it gives; an error of it is answered as {@link settled} answers one. */
 export function answered(services: Services, work: () => Promise<unknown>): Promise<Answer> {

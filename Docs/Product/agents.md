@@ -9,8 +9,9 @@ Each person connects their own AI client, and it works in Vikha for them. Yours 
   whose role is client. You sign in to Vikha in its own window and choose: read only, or read and record. More:
   [Install Vikha](../../deploy/INSTALL.md#connect-an-ai-agent).
 - **What it can read.** The plan with its problems, the team with load and time off, the payments, the purchases, the
-  currency rates, and the company's statuses and types.
-- **What it can record.** Money received, a purchase, a decision about a problem, and a change to the statuses and types.
+  currency rates, the company's statuses and types, and one task whole, with its comments and history.
+- **What it can record.** Money received, a purchase, a decision about a problem, a change to the statuses and types,
+  and a task of a project kept in Vikha: made, changed and commented on ([Tasks in Vikha](tasks/in-vikha.md)).
 - **It is recorded at once.** A client allowed to record writes straight into Vikha, without your yes there, and the
   history says that an agent did it for you.
 - **See and stop.** On the same page you see the clients you connected, change what each may do and disconnect it. One
@@ -24,7 +25,7 @@ Each person connects their own AI client, and it works in Vikha for them. Yours 
 
 - Choosing several companies for one client on the page (#770)
 - Your yes in Vikha to each change a client proposed (#487)
-- Tasks made and moved by an agent (#8), and taken from a queue (#278)
+- Your own tasks listed, made and moved by an agent (#8), and tasks taken from a queue (#278)
 - An agent of the company's own, on its key (#164), and a chat with it (#153)
 - Spending of agents (#293), and limits on it (#283)
 - Vikha in the lists of connectors and plugins of the clients (#513)

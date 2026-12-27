@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Dana's client over a workspace that keeps «Harbor» and «Pier» in Vikha: what the routes of its tasks answer her, and
- * the plan she opens next.
+ * the plan she opens next; her agent let in with the rights asked for.
  */
 import assert from 'node:assert/strict';
 import type { WorkspaceMember } from '@vikha/domain';
@@ -19,10 +19,13 @@ const ALL: Partial<WorkspaceMember> = { role: 'manager' };
 export const HARBOR: Partial<WorkspaceMember> = { role: 'manager', access: { projects: ['harbor'] } };
 
 /** Dana's client over a workspace that keeps «Harbor» and «Pier», with the services it is served by. */
-export async function tasking(dana: Partial<WorkspaceMember> = ALL): Promise<DanasClient> {
-  const { plan, projects, tasks } = await services(folder(), new KeptReports());
+export async function tasking(
+  dana: Partial<WorkspaceMember> = ALL,
+  rights: 'read' | 'propose' = 'propose',
+): Promise<DanasClient> {
+  const { plan, projects, tasks, work } = await services(folder(), new KeptReports());
   for (const name of ['Harbor', 'Pier']) await projects.add(makeMaker(), makeAsked({ name }), makeAdding());
-  return danasClient('propose', { dana, swapped: { plan, projects, tasks } });
+  return danasClient(rights, { dana, swapped: { plan, projects, tasks, work } });
 }
 
 /** What Dana is answered to this body at this path under the tasks. */

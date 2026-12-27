@@ -14,6 +14,8 @@ export interface CommentSaid {
   readonly at: string;
   /** The id of the message it answers; a thread of its own starts without one, and where nobody knows it. */
   readonly to: string | undefined;
+  /** The agent that writes it for that person; absent when the person does. */
+  readonly agent?: string | undefined;
 }
 
 /** One making of a task. */

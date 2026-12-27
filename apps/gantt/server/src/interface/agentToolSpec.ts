@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { answered, refusal, refusedFor, type Caller, type Hints, type Need } from './agentAnswers.ts';
 import { inPlace, MEANT, type Registering } from './agentPlaces.ts';
+import { without } from '../domain/recording.ts';
 import type { Services } from './services.ts';
 
 /** The hints of a tool that only reads. */
@@ -31,6 +32,9 @@ interface ToolSpec<S extends z.ZodObject> {
   readonly run: (services: Services, sent: z.infer<S>, caller: Caller) => Promise<unknown>;
 }
 
+/** What a call says for every tool alike, no part of what the tool itself takes. */
+const MEANT_FIELDS = Object.keys(MEANT.shape);
+
 /** The tool, ready to be put on a server. */
 export function tool<S extends z.ZodObject>(spec: ToolSpec<S>): Registering {
   return (server, places) => {
@@ -40,7 +44,9 @@ export function tool<S extends z.ZodObject>(spec: ToolSpec<S>): Registering {
     server.registerTool(name, config, async (sent) =>
       inPlace(places, sent, async ({ services, caller }) => {
         const refused = refusedFor(spec, caller);
-        return refused === null ? answered(services, () => run(services, input.parse(sent), caller)) : refusal(refused);
+        return refused === null
+          ? answered(services, () => run(services, input.parse(without(sent, MEANT_FIELDS)), caller))
+          : refusal(refused);
       }),
     );
   };

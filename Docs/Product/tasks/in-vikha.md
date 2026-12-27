@@ -19,6 +19,8 @@ task may also stand under no milestone.
 - **The estimate.** Once the work starts, the estimate stays as it was, and you change only what is left.
 - **Talking about it.** Comments and answers to them. Nobody changes them later.
 - **Cancelling it.** A cancelled task stays with its history and can be opened again. Nothing is deleted.
+- **Through an AI agent.** Yours does the same under your rights, and each change and comment says that an agent
+  made it for you ([AI agents](../agents.md)).
 - **Its key.** The company's own letters and a number, never given twice. A task that gets another key still opens by the
   one it had.
 

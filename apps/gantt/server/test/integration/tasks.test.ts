@@ -165,13 +165,13 @@ test('AC4: a comment is kept with its author and its time, an answer with the me
     const key = await made(store);
     await store.say(makeSaid({ text: 'Ready?', at: '2026-12-04T10:00' }));
     const [first] = (await told(store, key)).comments;
-    await store.say(makeSaid({ text: 'Yes', by: 'dev-1', at: '2026-12-04T10:05', to: first?.id }));
+    await store.say(makeSaid({ text: 'Yes', by: 'dev-1', at: '2026-12-04T10:05', to: first?.id, agent: 'Agent' }));
     const { comments, changedAt } = await told(store, key);
     assert.deepEqual(
       comments.map(({ id, ...said }) => [id !== '', said]),
       [
         [true, { at: '2026-12-04T10:00', by: 'pm-1', text: 'Ready?' }],
-        [true, { at: '2026-12-04T10:05', by: 'dev-1', text: 'Yes', to: first?.id }],
+        [true, { at: '2026-12-04T10:05', by: 'dev-1', agent: 'Agent', text: 'Yes', to: first?.id }],
       ],
     );
     assert.equal(changedAt, '2026-12-04T10:05');

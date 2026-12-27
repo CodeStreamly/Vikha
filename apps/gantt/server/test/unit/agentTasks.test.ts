@@ -36,13 +36,13 @@ const makeBoth = (): GanttItem[] => [
   }),
 ];
 
-test('#492 AC5: a task kept in Vikha is read with its priority and its labels, a tracker’s with neither', async () => {
+test('#492 AC5: a task kept in Vikha is read with its priority and its labels, a tracker’s with the tracker’s labels', async () => {
   const { plan } = await readPlan(sourcesOf(makeBoth()), {}, OWNER);
   assert.deepEqual(
-    plan.items.map((item) => [item.key, item.priority, item.labels, 'labels' in item]),
+    plan.items.map((item) => [item.key, item.priority, item.labels]),
     [
-      ['AC-1', undefined, undefined, false],
-      ['ACME-1', 'high', ['Launch'], true],
+      ['AC-1', undefined, ['Theirs']],
+      ['ACME-1', 'high', ['Launch']],
     ],
   );
 });

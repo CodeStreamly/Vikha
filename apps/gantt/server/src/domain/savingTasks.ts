@@ -122,6 +122,11 @@ export function madeTask(
   return { about: key, tasks: [task], lines: [] };
 }
 
+/** What a making keeps, the task told to be made by this agent for its person. */
+export function madeBy(written: TasksWritten, agent: string): TasksWritten {
+  return { ...written, tasks: written.tasks.map((task) => ({ ...task, made: { ...task.made, agent } })) };
+}
+
 /** Why, as it is kept: null when nothing is said. */
 function reasonOf(comment: string | null): string | null {
   return filled(comment?.trim());

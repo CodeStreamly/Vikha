@@ -105,6 +105,10 @@ const LISTED = [
   ['change_type', 'Rename a type or change its statuses', false, true, true, false],
   ['remove_status', 'Remove a status', false, true, false, false],
   ['remove_type', 'Remove a type of task', false, true, false, false],
+  ['read_task', 'Read one task whole', true, false, true, false],
+  ['create_task', 'Make a task', false, false, false, false],
+  ['change_task', 'Change a task', false, true, true, false],
+  ['comment_task', 'Comment on a task', false, false, false, false],
   ['start_update', 'Update the copy to a newer version', false, true, true, true],
   ['delete_workspace', 'Delete the workspace and all its data for good', false, true, false, false],
 ];

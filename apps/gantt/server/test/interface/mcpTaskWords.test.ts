@@ -1,0 +1,71 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/** What a client is told of the tools of the tasks kept in Vikha, and what one of them does not take at all (#28). */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { tasking } from '../tasking.ts';
+import { AGREED, makeFieldWords } from '../taskingAgent.ts';
+import { told } from '../toolWords.ts';
+import { callerOf } from '../workingAgent.ts';
+
+/** What a client is told of the key a tool takes. */
+const KEY = 'The key of the task, one it has or had';
+
+test('AC2: a client is told what a task is made with, and that a title and a project are enough', async () => {
+  assert.deepEqual(await told('create_task'), [
+    'Makes a milestone, a task or a sub-task in a project that keeps its tasks in Vikha, and answers with it and the key it was given. Only title and project are needed. Without type it is a task, or a sub-task when parent is a task; without status it is to be started. A milestone takes the right to change the plan, any other task the right to change tasks. A milestone alone keeps owner, and never parent or ai; a sub-task alone estimate and remaining, in hours, the estimate fixed once its work starts; a task alone priority, labels, criteria, repo, components and agents; a blocked one blockedNote.',
+    { ...makeFieldWords(), id: 'An id of this one making, a UUID: asked again with it, the task is made once' },
+    ['title', 'project'],
+  ]);
+});
+
+test('AC3, AC5: a client is told a change names only its fields and nothing is deleted', async () => {
+  assert.deepEqual(await told('change_task'), [
+    'Changes the fields named of a task kept in Vikha and leaves the others as they are; null empties a field. Each change is a line of its history: from what, to what, by whom, when and why. Nothing is deleted: a task no longer needed goes to a status that means canceled. A milestone sent to another project takes the tasks under it along. A task of a tracker is not changed here. A milestone alone keeps owner, and never parent or ai; a sub-task alone estimate and remaining, in hours, the estimate fixed once its work starts; a task alone priority, labels, criteria, repo, components and agents; a blocked one blockedNote.',
+    { task: KEY, ...makeFieldWords() },
+    ['task'],
+  ]);
+});
+
+test('AC4: a client is told how a task is commented on and read whole', async () => {
+  assert.deepEqual(
+    [await told('comment_task'), await told('read_task')],
+    [
+      [
+        'Adds a comment to a task kept in Vikha, or an answer to one of its comments. A comment is never changed or removed later.',
+        {
+          task: KEY,
+          text: undefined,
+          to: 'The id of the comment of the task it answers (read_task); with none, or one the task does not have, it starts a thread',
+        },
+        ['task', 'text'],
+      ],
+      [
+        'One task with all that is kept of it: its description, its acceptance criteria, its comments and its history, who changed what, when and why. A task of a tracker is told as far as Vikha reads it. type and status are the chart’s words; kind and state are the ids of the workspace’s own (read_statuses_and_types).',
+        { task: KEY },
+        ['task'],
+      ],
+    ],
+  );
+});
+
+test('AC2: a client that reads the plan is told which tool gives a task whole', async () => {
+  const words = 'Descriptions and comments are left out: read_task gives one task whole.';
+  assert.equal(JSON.stringify(await told('read_plan')).split(words).length, 2);
+});
+
+test('AC6: a key and a project of no letter or too many are not taken, one of the most letters is', async () => {
+  const call = callerOf(await tasking());
+  const read = async (task: string) => (await call('read_task', { task }))[1];
+  const made = async (project: string) => (await call('create_task', { title: 'Cart', project, ...AGREED }))[1];
+  const answers = [await read(' '), await read('K'.repeat(65)), await made(''), await made('P'.repeat(201))];
+  assert.deepEqual(
+    answers.map((answer) => String(answer).startsWith('No ')),
+    [false, false, false, false],
+  );
+  assert.equal(
+    await read(` ${'K'.repeat(64)} `),
+    `No task or project «${'K'.repeat(64)}» among those that may be seen`,
+  );
+  assert.match(String(await made('P'.repeat(200))), /^No project, or more than one, is called «P{200}»/u);
+});

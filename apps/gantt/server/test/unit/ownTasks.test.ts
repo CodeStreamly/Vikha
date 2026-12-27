@@ -44,6 +44,34 @@ test('AC6: one the plan does not name makes no task, and nothing is kept', async
   assert.deepEqual([...store.kept.keys()], ['NEW-1']);
 });
 
+test('AC3: a line an agent made for a person is signed with it, one of the person’s own names no agent', async () => {
+  const { store, tasks } = harborTasks();
+  await tasks.change(askedBy('dev-1'), 'NEW-1', makeTaskChanging({ title: 'Checkout' }, { title: 'Pay' }));
+  await tasks.changeSaid({ ...askedBy('dev-1'), agent: 'Agent' }, 'NEW-1', { task: { title: 'Cart' }, comment: null });
+  const lines = store.kept.get('NEW-1')?.history ?? [];
+  assert.deepEqual(
+    lines.map((line) => ['agent' in line, line.agent, line.by]),
+    [
+      [false, undefined, 'dev-1'],
+      [true, 'Agent', 'dev-1'],
+    ],
+  );
+});
+
+test('AC2: a task an agent made for a person says so, one of the person’s own names no agent', async () => {
+  const { store, tasks } = harborTasks();
+  await tasks.add(askedBy('dev-1'), makeTaskAdding());
+  const task = { title: 'Pay', project: 'Harbor' };
+  await tasks.addSaid({ ...askedBy('dev-1'), agent: 'Agent' }, { task, comment: 'agreed' });
+  assert.deepEqual(
+    ['ACME-1', 'ACME-2'].map((key) => store.kept.get(key)?.task.made),
+    [
+      { by: 'dev-1', at: '2026-12-03T14:05', comment: null },
+      { by: 'dev-1', at: '2026-12-03T14:05', comment: 'agreed', agent: 'Agent' },
+    ],
+  );
+});
+
 test('AC7: a comment by a key the task had is said on the task it is now', async () => {
   const { key, comments = [] } = await harborTasks().tasks.comment(askedBy('dev-1'), 'OLD-1', { text: 'Ready?' });
   assert.deepEqual([key, comments.map(({ text }) => text)], ['NEW-1', ['Ready?']]);

@@ -58,11 +58,15 @@ export class MemoryTasks implements OwnTasksStore {
   }
 
   /** Keep the comment, under `said-1`, `said-2`... of its task. */
-  async say({ find, text, by, at, to }: CommentSaid): Promise<string> {
+  async say({ find, text, by, at, to, agent }: CommentSaid): Promise<string> {
     const { key } = find(this.#held());
     const kept = this.kept.get(key) ?? assert.fail(`no task ${key}`);
     const thread = threadOf(kept.comments, to);
-    const comment = { id: `said-${String(kept.comments.length + 1)}`, ...{ text, by, at } };
+    const comment = {
+      id: `said-${String(kept.comments.length + 1)}`,
+      ...{ text, by, at },
+      ...(agent === undefined ? {} : { agent }),
+    };
     const answered = thread === null ? comment : { ...comment, to: thread };
     this.kept.set(key, { ...kept, comments: [...kept.comments, answered], changedAt: at });
     return Promise.resolve(key);

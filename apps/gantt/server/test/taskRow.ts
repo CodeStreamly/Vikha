@@ -17,7 +17,7 @@ export const makeTaskRow = (over: Partial<Parameters<typeof taskOf>[0]> = {}): P
   ...{ estimate: null, estimated_on: null, remaining: null, with_ai: false },
   ...{ description: null, criteria: null, repo: null, components: null },
   ...{ agents_off_by: null, agents_off_at: null, closed_on: null, is_example: false },
-  ...{ made_by: 'pm-1', made_at: '2026-12-01 09:00:00', made_comment: null },
+  ...{ made_by: 'pm-1', made_at: '2026-12-01 09:00:00', made_comment: null, made_agent: null },
   ...{ changed_at: '2026-12-01 09:00:00', asked_as: null },
   ...over,
 });

@@ -87,7 +87,7 @@ function listed(entries: readonly Entry[]): string {
  *
  * @throws RefusedError with what there is when none is meant, or more than one.
  */
-function meant<One extends Entry>(entries: readonly One[], said: string, noun: string): One {
+export function meant<One extends Entry>(entries: readonly One[], said: string, noun: string): One {
   const [first, ...more] = entries.filter((entry) => answersTo(entry, said));
   if (first === undefined) throw new RefusedError(`No ${noun} is called «${said}». ${listed(entries)}`);
   if (more.length === 0) return first;

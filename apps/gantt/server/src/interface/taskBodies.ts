@@ -81,8 +81,8 @@ const ADD = z.strictObject({
   id: z.uuid().exactOptional(),
 });
 
-/** Some of the fields of a task. */
-const SOME = z.strictObject({
+/** Some of the fields of a task: those a person or an agent may say of one, each within its bounds. */
+export const SOME = z.strictObject({
   title: NAMED.title.exactOptional(),
   project: NAMED.project.exactOptional(),
   kind: NAMED.kind.exactOptional(),
@@ -103,7 +103,7 @@ const CHANGE = z
   });
 
 /** A comment to add. */
-const COMMENT = z.strictObject({ text: textOf(MAX_TEXT).trim().min(1), to: ID.exactOptional() });
+export const COMMENT = z.strictObject({ text: textOf(MAX_TEXT).trim().min(1), to: ID.exactOptional() });
 
 /** The reader of a body of this shape. */
 function reading<Body>(shape: z.ZodType<Body>): (text: string) => Body {

@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { USUAL_WORK, type TaskDraft } from '@vikha/domain';
 import { test } from 'vitest';
+import type { OwnTask } from '../../src/domain/ownTasks.ts';
 import {
   changedColumns,
   changeOf,
@@ -49,15 +50,28 @@ const known = knownBy({
   },
 });
 
-/** The form of the task in this row. */
-function draftIn(over: Parameters<typeof makeTaskRow>[0]): TaskDraft {
+/** The task in this row. */
+function taskIn(over: Parameters<typeof makeTaskRow>[0]): OwnTask {
   const keys = {
     keyOf: new Map([['task-1', 'ACME-1']]),
     formerOf: new Map<string, string[]>(),
     blocksOf: new Map<string, string[]>(),
   };
-  return taskOf(makeTaskRow(over), keys, known).draft;
+  return taskOf(makeTaskRow(over), keys, known);
 }
+
+/** The form of the task in this row. */
+const draftIn = (over: Parameters<typeof makeTaskRow>[0]): TaskDraft => taskIn(over).draft;
+
+test('AC2: a task an agent made for a person names both, one of the person’s own the person alone', () => {
+  const made = { by: 'pm-1', at: '2026-12-01T09:00', comment: null };
+  const [own, agents] = [makeOwnTask('ACME-1'), makeOwnTask('ACME-1', {}, { made: { ...made, agent: 'Agent' } })];
+  assert.deepEqual(
+    [own, agents].map((task) => rowOf(task, makeTaskPlace(), NOW).made_agent),
+    [null, 'Agent'],
+  );
+  assert.deepEqual([taskIn({}).made, taskIn({ made_agent: 'Agent' }).made], [made, { ...made, agent: 'Agent' }]);
+});
 
 test('#492 AC1, AC2: a priority and labels are written as they are, and read back so', () => {
   const marks = { priority: 'high' as const, labels: ['Launch', 'Site'] };

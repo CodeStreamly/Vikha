@@ -3,33 +3,7 @@
 /** What an agent is told of the tools of the statuses and types, and of each thing they take (#241). */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { z } from 'zod';
-import { app, result } from '../agent.ts';
-
-/** What a tool takes: each field with its words, and those it cannot do without. */
-const TAKEN = z.object({
-  properties: z.record(z.string(), z.object({ description: z.string().optional() })).optional(),
-  required: z.array(z.string()).optional(),
-});
-
-/** A tool as a client lists it. */
-const TOOL = z.object({ name: z.string(), description: z.string(), inputSchema: TAKEN });
-
-/** The tool as a client lists it: its words, the words of its own fields, and the fields it cannot do without. */
-async function told(name: string): Promise<unknown> {
-  const { tools } = z.object({ tools: z.array(TOOL) }).parse(await result(await app(), 'tools/list'));
-  return tools
-    .filter((tool) => tool.name === name)
-    .map(({ description, inputSchema: { properties = {}, required = [] } }) => [
-      description,
-      Object.fromEntries(
-        Object.entries(properties)
-          .filter(([field]) => !['by', 'comment', 'workspace'].includes(field))
-          .map(([field, value]) => [field, value.description]),
-      ),
-      required.filter((field) => !['by', 'comment'].includes(field)),
-    ])[0];
-}
+import { told } from '../toolWords.ts';
 
 /** What a client is told a status may mean. */
 const MEANS =

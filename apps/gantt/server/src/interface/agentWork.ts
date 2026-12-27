@@ -24,20 +24,20 @@ import { ADDS, CHART, reading, tool } from './agentToolSpec.ts';
 import type { Services } from './services.ts';
 import { CALLED, MAX_ID, MAX_STATUSES } from './workBodies.ts';
 
-/** What the history of a task moved by an agent calls it. */
-const AGENT = 'Agent';
+/** What the history of a task changed by an agent calls it. */
+export const AGENT = 'Agent';
 
 /** What changing the lists needs, as the page's settings do. */
 const SETTINGS: Need = { area: 'settings', level: 'edit' };
 
 /** The hints of a tool that changes what was there: a repeat changes nothing more. */
-const CHANGES = { ...ADDS, destructiveHint: true, idempotentHint: true };
+export const CHANGES = { ...ADDS, destructiveHint: true, idempotentHint: true };
 
 /** The hints of a tool that removes what was there. */
 const REMOVES = { ...ADDS, destructiveHint: true };
 
 /** An entry named by its id or its name. */
-const NAMED = z.string().trim().normalize('NFC').min(1).max(MAX_ID);
+export const NAMED = z.string().trim().normalize('NFC').min(1).max(MAX_ID);
 
 /** What a status means. */
 const MEANS = z
@@ -220,7 +220,7 @@ export const WORK: readonly Registering[] = [
       title: 'Read the statuses and types of tasks',
       description:
         'The statuses the workspace’s tasks stand in, with what each means, and their types, with the level of each and the statuses it goes through (null: every one). One with name null is one every workspace starts with, never renamed: each reader sees it in their own language, and its id is its word. tasks says how many of the tasks the person you act for sees have it; a task read from a tracker keeps the tracker’s own status and counts in the one here that means the same, else in the nearest.',
-      need: CHART,
+      need: { ...CHART, orArea: 'tasks' },
     },
     (services, caller) => readWork(services, askerOf(caller)),
   ),
