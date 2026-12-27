@@ -28,4 +28,4 @@ More: [When money is expected, late or paid](money/expected.md) and [Currencies 
 - A project's budget over its milestones (#22)
 - Commissions agreed ahead, and other costs such as rent (#24)
 - Payments compared with a file on the page (#131): today a file is brought in once, by a command
-- Contracts with their terms (#570)
+- Contracts with their terms (#570): «working days» to pay in is offered in a payment, and the save is refused

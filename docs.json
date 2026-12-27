@@ -54,7 +54,7 @@
           {
             "group": "Getting started",
             "root": "Docs/Product/getting-started",
-            "pages": []
+            "pages": ["Docs/Product/getting-started/menu"]
           },
           {
             "group": "Workspaces and access",
@@ -69,7 +69,7 @@
           {
             "group": "Tasks and the tracker",
             "root": "Docs/Product/tasks",
-            "pages": ["Docs/Product/tasks/in-vikha"]
+            "pages": ["Docs/Product/tasks/in-vikha", "Docs/Product/tasks/priority-and-labels"]
           },
           {
             "group": "People, load and time off",

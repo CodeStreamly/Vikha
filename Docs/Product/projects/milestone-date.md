@@ -5,8 +5,9 @@ description: 'Where the day of a milestone comes from, what makes it late or at 
 
 You see the day each milestone is due, whether the work under it fits that day, and how often the day was moved.
 
-- **Where the day comes from.** A milestone is an epic in Jira, and its day is the due date there. You move it in Jira,
-  and it comes with the next reading of the [tasks](../tasks.md).
+- **Where the day comes from.** The day of a milestone [kept in Vikha](../tasks/in-vikha.md) is set in its window. One
+  from Jira is an epic, its day the due date there: you move it in Jira, and it comes with the next reading of the
+  [tasks](../tasks.md).
 - **Late.** The day has passed and the milestone is not done. An open task under it with no day of its own is late too.
 - **At risk.** An open task under it ends after its day, or starts before the task it waits for has ended. A sub-task
   alone does not put it at risk: one that ends after its task is among the [problems](../problems/checks.md).

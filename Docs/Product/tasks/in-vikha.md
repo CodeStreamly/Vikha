@@ -12,10 +12,11 @@ task may also stand under no milestone.
   what it was, what it is, who changed it, when and why.
 - **Two people at once.** If a colleague changed the same field first, Vikha says so and leaves what you entered in the
   form; close it to see the task as it is now. Changes of two different fields are both kept.
-- **Priority and labels.** A story, a task and a bug have a priority (high, normal, low; normal until one is chosen) and
-  labels, one set for the whole company: a label typed in other capitals is the one in use on the tasks you see.
-- **On the board.** «New task» makes one in the project shown or asks which, and the field under a column makes one with
-  that column's status. A card is carried to any column its type goes through.
+- **Priority and labels.** What comes first and what belongs together:
+  [How do I find a task by its priority or label?](priority-and-labels.md)
+- **On the board.** «New task» makes one in the project shown or asks which. «Add» under a column takes a title and makes
+  the task there, in the project of its lane; in other lanes it is there only while one project kept in Vikha is shown. A
+  card is carried to any column its type goes through.
 - **The estimate.** Once the work starts, the estimate stays as it was, and you change only what is left.
 - **Talking about it.** Comments and answers to them. Nobody changes them later.
 - **Cancelling it.** A cancelled task stays with its history and can be opened again. Nothing is deleted.

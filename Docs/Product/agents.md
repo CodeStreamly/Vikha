@@ -6,8 +6,10 @@ description: 'Letting Claude, ChatGPT or another AI client read your plan and re
 Each person connects their own AI client, and it works in Vikha for them. Yours sees only what you see.
 
 - **Connect.** The address and the steps are in «My settings» → «Connections», for everybody in the company but one
-  whose role is client. You sign in to Vikha in its own window and choose: read only, or read and record. More:
-  [Install Vikha](../../deploy/INSTALL.md#connect-an-ai-agent).
+  whose role is client. More: [Install Vikha](../../deploy/INSTALL.md#connect-an-ai-agent).
+- **Choose where it works.** Vikha's own window lists the companies you are signed in to in this browser. You tick one,
+  several or all, and give each «Read only» or «Read and record». Connecting the client again changes the choice: where
+  you take the tick off, it is disconnected. A company made later is not added by itself.
 - **What it can read.** The plan with its problems, the team with load and time off, the payments, the purchases, the
   currency rates, the company's statuses and types, and one task whole, with its comments and history.
 - **What it can record.** Money received, a purchase, a decision about a problem, a change to the statuses and types,
@@ -23,7 +25,7 @@ Each person connects their own AI client, and it works in Vikha for them. Yours 
 
 ## Not built yet
 
-- Choosing several companies for one client on the page (#770)
+- One more company given to a client in «Connections» (#770): today you connect the client again
 - Your yes in Vikha to each change a client proposed (#487)
 - Your own tasks listed, made and moved by an agent (#8), and tasks taken from a queue (#278)
 - An agent of the company's own, on its key (#164), and a chat with it (#153)

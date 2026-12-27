@@ -32,6 +32,7 @@ worktree is ready: `scripts/worktree_create.sh` ran `bash scripts/setup.sh` in i
   files it (`.claude/rules/agents/defects.md`). A security hole gets no mark and no comment in the code.
 - Make the smallest change that does the task whole. A change outside it that would help is proposed in your report,
   not made. Where the task is silent, choose the most sensible option, go on, and name the choice in your report.
-- Finish with: every file you changed, the checks you ran and their result, what failed, each choice you made where
+- Finish with: every file you changed, each page of `Docs/Product/` your change touches (mended, still true, or
+  missing) and what is still to be looked at in the app for it, the checks you ran and their result, what failed, each choice you made where
   the task was silent, what you did not read, run or test and why, the defects you found in that shape, and anything
   left undone with its reason. State as fact only what a command showed.

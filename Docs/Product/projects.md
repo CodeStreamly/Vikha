@@ -12,8 +12,11 @@ the work under them.
 - **What if it slips.** In a task you try a later finish and see what it would push. Nothing is changed.
 - **What moved.** «Compare» sets the chart against an earlier day. The change log lists the date changes since that day.
 - **The figures as charts.** Under «Status reports»: earned value, money by month, margin and load.
-- **A project of your own.** The owner's «New project» makes one kept in Vikha alone, with its name, code, start and
-  deadline. Its milestones and tasks are made here, and it takes purchases and payments already in Vikha.
+- **A project of your own.** The owner and managers press «New project» in the portfolio. Kept «In Vikha», it has a name,
+  a code, a start and a deadline; its milestones and tasks are made here, and it takes purchases and payments already in
+  Vikha.
+- **A payment of no project.** «Payments off the chart» lists those filed under a name Vikha does not know. You give one
+  to a project, or to a «New project…» of that name, which takes the payment at once.
 - **Names.** A project can be renamed and keeps the names it had, so its payments stay with it.
 
 More: [How do I read the chart?](projects/chart.md) and
@@ -21,7 +24,7 @@ More: [How do I read the chart?](projects/chart.md) and
 
 ## Not built yet
 
-- «New project» in a portfolio that has projects already: a page offers it only while it is empty (#136)
+- A new project kept «Together with Jira»: the window offers it, but no Jira project can be picked there (#729)
 - Charts with every figure they need: the margin leaves out what people are paid (#98)
 - Dates approved at the start, so that a moved date does not hide a delay (#479)
 - A lead, a running, a paused and a closed project told apart (#546)
