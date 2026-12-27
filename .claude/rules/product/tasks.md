@@ -20,6 +20,9 @@ paths:
   project works with; projects may share one, a project given none works by the whole pool, and none has a type or a
   status of its own. Labels stand beside the type and never replace it. A task moves from any status to any other
   until a workspace draws its workflow.
+- **Priorities** are one list, the workspace's, each with when to choose it. A project picks those it works with and
+  the one a new task gets, and may say in its own words when to choose each; their names and order stay the
+  workspace's, so tasks of several projects compare (#808).
 - **Spaces**: besides the shared project tasks, anyone adds their own space to the side menu. A space has members;
   nobody else sees it or anything in it, the workspace owner included: not in counts, search, history,
   notifications or exports. Links from a space to project tasks are seen only by its members. A space is handed
