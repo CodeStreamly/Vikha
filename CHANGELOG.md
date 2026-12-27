@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.21.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.20.0...vikha-v0.21.0) (2026-12-27)
+
+
+### Features
+
+* **#28:** a project's tasks are made, changed and commented on in the page ([84f2a8d](https://github.com/CodeStreamly/Vikha/commit/84f2a8d15ce0531eed59e7292dc18c382deaa0bd)), closes [#28](https://github.com/CodeStreamly/Vikha/issues/28)
+* **#28:** an AI agent reads, makes, changes and comments on the tasks kept in Vikha ([af75f88](https://github.com/CodeStreamly/Vikha/commit/af75f88ec5d2fb9533b7d2b87d419ce94286d581)), closes [#28](https://github.com/CodeStreamly/Vikha/issues/28)
+* **#28:** the server keeps the tasks of a project made in Vikha ([174a48d](https://github.com/CodeStreamly/Vikha/commit/174a48d9293e1f2717b0ca7ac34933f2dcf62cd0)), closes [#28](https://github.com/CodeStreamly/Vikha/issues/28) [#803](https://github.com/CodeStreamly/Vikha/issues/803)
+* **#492:** a task kept in Vikha has a priority and labels ([946e854](https://github.com/CodeStreamly/Vikha/commit/946e85475893695bfa30d9f3fb462a6c4575f4e0)), closes [#492](https://github.com/CodeStreamly/Vikha/issues/492)
+* **#777:** the design v2026.12.27, with a task made on the board and the menu in three parts ([74d1a82](https://github.com/CodeStreamly/Vikha/commit/74d1a82bbecb76293f27e3995378755245111d36)), closes [#777](https://github.com/CodeStreamly/Vikha/issues/777) [#775](https://github.com/CodeStreamly/Vikha/issues/775) [#642](https://github.com/CodeStreamly/Vikha/issues/642) [#730](https://github.com/CodeStreamly/Vikha/issues/730) [#677](https://github.com/CodeStreamly/Vikha/issues/677) [#782](https://github.com/CodeStreamly/Vikha/issues/782) [#798](https://github.com/CodeStreamly/Vikha/issues/798) [#799](https://github.com/CodeStreamly/Vikha/issues/799) [#800](https://github.com/CodeStreamly/Vikha/issues/800) [#801](https://github.com/CodeStreamly/Vikha/issues/801) [#802](https://github.com/CodeStreamly/Vikha/issues/802) [#804](https://github.com/CodeStreamly/Vikha/issues/804) [#762](https://github.com/CodeStreamly/Vikha/issues/762) [#763](https://github.com/CodeStreamly/Vikha/issues/763) [#28](https://github.com/CodeStreamly/Vikha/issues/28) [#136](https://github.com/CodeStreamly/Vikha/issues/136) [#241](https://github.com/CodeStreamly/Vikha/issues/241) [#410](https://github.com/CodeStreamly/Vikha/issues/410) [#487](https://github.com/CodeStreamly/Vikha/issues/487) [#497](https://github.com/CodeStreamly/Vikha/issues/497) [#729](https://github.com/CodeStreamly/Vikha/issues/729) [#778](https://github.com/CodeStreamly/Vikha/issues/778) [#570](https://github.com/CodeStreamly/Vikha/issues/570)
+
+
+### Bug Fixes
+
+* **#28:** a milestone goes to another project with its tasks by both rights ([06badb2](https://github.com/CodeStreamly/Vikha/commit/06badb23788768027669497dc99e4fb178c231f9)), closes [#28](https://github.com/CodeStreamly/Vikha/issues/28)
+* **#797:** an agent reads the hours a month Settings gives a person, not only their week ([6c61d52](https://github.com/CodeStreamly/Vikha/commit/6c61d528dc8a683d05abadb68b6134b6ccac1604)), closes [#797](https://github.com/CodeStreamly/Vikha/issues/797)
+* a character the database cannot keep is refused by its name, on the page and to an agent ([b756d21](https://github.com/CodeStreamly/Vikha/commit/b756d2157b149e75db474538489145a94c60e418))
+* a language chosen on a sign-in screen keeps the theme and the folded menu ([bb4cf83](https://github.com/CodeStreamly/Vikha/commit/bb4cf83917943d8c774729bd8b87d9536a01d9bd))
+* work nobody gave a day is not told as behind its plan ([2821173](https://github.com/CodeStreamly/Vikha/commit/28211732fcc583380a8321a7941297bae795bf60))
+
 ## [0.20.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.19.0...vikha-v0.20.0) (2026-12-27)
 
 

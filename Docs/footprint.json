@@ -1,5 +1,19 @@
 {
   "measured": {
+    "release": "0.21.0",
+    "date": "2026-12-27",
+    "machine": "a GitHub-hosted `ubuntu-24.04` runner (4 CPUs, Intel(R) Xeon(R) 6975P-C, 15 GiB, Ubuntu 24.04.5 LTS, x86_64)",
+    "numbers": {
+      "image_mb": 312.5,
+      "server_memory_mib": 108.9,
+      "database_memory_mib": 43.0,
+      "others_memory_mib": 102.0,
+      "server_cpu_percent": 0.46,
+      "database_cpu_percent": 0.9,
+      "others_cpu_percent": 0.54
+    }
+  },
+  "previous": {
     "release": "0.20.0",
     "date": "2026-12-27",
     "machine": "a GitHub-hosted `ubuntu-24.04` runner (4 CPUs, AMD EPYC 7763 64-Core Processor, 16 GiB, Ubuntu 24.04.5 LTS, x86_64)",
@@ -11,20 +25,6 @@
       "server_cpu_percent": 0.54,
       "database_cpu_percent": 1.27,
       "others_cpu_percent": 0.8
-    }
-  },
-  "previous": {
-    "release": "0.19.0",
-    "date": "2026-12-26",
-    "machine": "a GitHub-hosted `ubuntu-24.04` runner (4 CPUs, Intel(R) Xeon(R) 6975P-C, 15 GiB, Ubuntu 24.04.5 LTS, x86_64)",
-    "numbers": {
-      "image_mb": 311.7,
-      "server_memory_mib": 109.9,
-      "database_memory_mib": 42.0,
-      "others_memory_mib": 101.2,
-      "server_cpu_percent": 0.51,
-      "database_cpu_percent": 0.91,
-      "others_cpu_percent": 0.54
     }
   }
 }
