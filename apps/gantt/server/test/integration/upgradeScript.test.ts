@@ -54,6 +54,39 @@ test("the copy's version is the last VIKHA_VERSION of its .env, quotes taken off
   assert.equal(await new EnvFileVersion(copy).read(), '0.5.0');
 });
 
+/** The version read from a copy whose `.env` holds these lines. */
+async function versionOf(...lines: string[]): Promise<string> {
+  const copy = folder();
+  writeFileSync(join(copy, '.env'), lines.join('\n'));
+  return new EnvFileVersion(copy).read();
+}
+
+/** The forms of the version's line Compose takes, each saying 0.13.0. */
+const FORMS = [
+  'VIKHA_VERSION=0.13.0',
+  '  export  VIKHA_VERSION=0.13.0',
+  'VIKHA_VERSION: 0.13.0',
+  'VIKHA_VERSION = 0.13.0  ',
+  'VIKHA_VERSION=0.13.0 # the "edge" one',
+  'VIKHA_VERSION="0.13.0" # the "edge" one',
+  "VIKHA_VERSION: '0.13.0'\r",
+];
+
+for (const line of FORMS) {
+  test(`the line ${JSON.stringify(line)} says 0.13.0, as Compose reads it`, async () => {
+    assert.equal(await versionOf('VIKHA_VERSION=0.4.0', line, 'JIRA_PROJECT=ACME'), '0.13.0');
+  });
+}
+
+test('a sign that is no comment stays in the version; a line put aside and another key name none', async () => {
+  const kept = await versionOf('VIKHA_VERSION=0.13.0#rc', '# VIKHA_VERSION=0.1.0', 'OLD_VIKHA_VERSION=0.2.0');
+  assert.equal(kept, '0.13.0#rc');
+});
+
+test('a line with nothing but a comment after its sign names no version', async () => {
+  await assert.rejects(versionOf('VIKHA_VERSION= # to be set'), /names no VIKHA_VERSION/u);
+});
+
 test('a .env without a version, or no .env at all, rejects', async () => {
   const copy = folder();
   writeFileSync(join(copy, '.env'), 'VIKHA_PORT=63300\n');

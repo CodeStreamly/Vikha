@@ -77,10 +77,11 @@ def is_copy(folder: Path) -> bool:
 
 
 def set_line(text: str, name: str, value: str) -> str:
-    """The `.env` text with `name=value` in place of its line (a commented one too), or added at the end."""
-    line = re.compile(rf"^#?\s*{re.escape(name)}=.*$", re.MULTILINE)
-    if line.search(text) is not None:
-        return line.sub(f"{name}={value}", text, count=1)
+    """The `.env` text with `name=value` for its last line as Compose reads it, else for one put aside, else added."""
+    for before in (r"[ \t]*(?:export[ \t]+)?", r"#[ \t]*"):
+        found = list(re.finditer(rf"^{before}{re.escape(name)}[ \t]*[=:].*$", text, re.MULTILINE))
+        if found:
+            return f"{text[: found[-1].start()]}{name}={value}{text[found[-1].end() :]}"
     return f"{text.rstrip(chr(10))}\n{name}={value}\n"
 
 
