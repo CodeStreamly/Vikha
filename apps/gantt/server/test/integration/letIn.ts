@@ -74,9 +74,9 @@ export class LetIn {
     return rows.map((row) => row.one);
   }
 
-  /** How many workspaces this token works in; null when nobody issued it. */
-  async worksIn(n: number): Promise<number | null> {
-    return (await this.whole.token(digestOf(n)))?.grants.length ?? null;
+  /** How many workspaces this token works in at this moment; null when nobody issued it. */
+  async worksIn(n: number, at = NOW): Promise<number | null> {
+    return (await this.whole.token(digestOf(n), at))?.grants.length ?? null;
   }
 }
 

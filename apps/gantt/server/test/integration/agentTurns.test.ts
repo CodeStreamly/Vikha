@@ -110,7 +110,7 @@ test('AC6: a code exchanged while one of its workspaces is being deleted lets th
 test('AC6: a refresh token turned while one of its workspaces is being deleted renews the client in the other', async () => {
   await withMigrated(async (db) => {
     const { client, acme } = await inBoth(db);
-    assert.deepEqual(await besideDelete(db, acme, () => client.whole.rotate(digestOf(2), tokensOf(3))), ['read']);
+    assert.deepEqual(await besideDelete(db, acme, () => client.whole.rotate(digestOf(2), tokensOf(3), NOW)), ['read']);
   });
 });
 

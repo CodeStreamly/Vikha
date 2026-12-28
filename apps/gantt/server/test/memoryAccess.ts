@@ -10,26 +10,32 @@
  */
 import type { PlaceRights, PlacesMove } from '../src/application/accessPorts.ts';
 import type { AgentAccessStore, AgentConnections } from '../src/application/ports.ts';
-import type {
-  AgentClient,
-  AgentRights,
-  Connection,
-  Grant,
-  IssuedCode,
-  IssuedToken,
-  KeptCode,
-  KeptToken,
+import {
+  RENEWED_AGAIN_SECONDS,
+  type AgentClient,
+  type AgentRights,
+  type Connection,
+  type Grant,
+  type IssuedCode,
+  type IssuedToken,
+  type KeptCode,
+  type KeptToken,
 } from '../src/domain/access.ts';
 import { replacedBy } from '../src/domain/replacing.ts';
 
-/** A token in memory: as issued, the grants it is kept for, and whether it was revoked by itself. */
+/** A token in memory: as issued, the grants it is kept for, and when it was turned over, or null. */
 interface MemoryToken extends IssuedToken {
   grants: readonly string[];
-  isRevoked: boolean;
+  turnedAt: number | null;
 }
 
 /** A grant in memory: as started, whether it was revoked and when it was last used. */
 type MemoryGrant = Grant & { isRevoked: boolean; lastUsedAt: number | null };
+
+/** Whether the token was never turned over, or only just. */
+function isWorking({ turnedAt }: MemoryToken, at: number): boolean {
+  return turnedAt === null || turnedAt > at - RENEWED_AGAIN_SECONDS;
+}
 
 /** The grant as the ports give it. */
 function plain({ id, workspace, connection, client, rights, resource, connectedAt, person }: MemoryGrant): Grant {
@@ -100,21 +106,21 @@ export class MemoryAccess implements AgentAccessStore, AgentConnections {
     return Promise.resolve(kept === undefined || kept.places.length === 0 ? null : kept);
   }
 
-  /** The token with each grant it works for, or null. */
-  token(digest: string): Promise<KeptToken | null> {
+  /** The token with each grant it works for at this moment, or null. */
+  token(digest: string, at: number): Promise<KeptToken | null> {
     const kept = this.tokens.get(digest);
     const of = this.grants.get(kept?.grants[0] ?? '');
     if (kept === undefined || of === undefined) return Promise.resolve(null);
     const { connection, client, resource } = of;
-    const grants = this.#live((grant) => !kept.isRevoked && kept.grants.includes(grant.id));
+    const grants = this.#live((grant) => isWorking(kept, at) && kept.grants.includes(grant.id));
     return Promise.resolve({ kind: kept.kind, expiresAt: kept.expiresAt, connection, client, resource, grants });
   }
 
-  /** Revoke the refresh token and keep the new ones unless it was revoked. */
-  rotate(refresh: string, tokens: readonly IssuedToken[]): Promise<AgentRights[]> {
+  /** Turn the refresh token over and keep the new ones if it still works. */
+  rotate(refresh: string, tokens: readonly IssuedToken[], at: number): Promise<AgentRights[]> {
     const kept = this.tokens.get(refresh);
-    if (kept?.isRevoked !== false) return Promise.resolve([]);
-    kept.isRevoked = true;
+    if (kept === undefined || !isWorking(kept, at)) return Promise.resolve([]);
+    kept.turnedAt ??= at;
     return Promise.resolve(this.#keep(this.grants.get(kept.grants[0] ?? '')?.connection ?? '', tokens));
   }
 
@@ -234,7 +240,7 @@ export class MemoryAccess implements AgentAccessStore, AgentConnections {
   #keep(connection: string, tokens: readonly IssuedToken[]): AgentRights[] {
     const live = this.#live((grant) => grant.connection === connection);
     const grants = live.map((grant) => grant.id);
-    for (const token of tokens) this.tokens.set(token.digest, { ...token, grants, isRevoked: false });
+    for (const token of tokens) this.tokens.set(token.digest, { ...token, grants, turnedAt: null });
     return live.map((grant) => grant.rights);
   }
 

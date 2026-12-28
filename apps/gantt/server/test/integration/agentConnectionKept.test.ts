@@ -88,8 +88,8 @@ test('a code that takes the client out of a workspace too is exchanged once, eac
 test('what is over is read no more: a refresh token turned, and every grant of a client disconnected', async () => {
   await withMigrated(async (db) => {
     const { client, connection } = await inBoth(db);
-    await client.whole.rotate(digestOf(2), [makeIssuedToken(3)]);
-    const turned = await client.worksIn(2);
+    await client.whole.rotate(digestOf(2), [makeIssuedToken(3)], NOW);
+    const turned = await client.worksIn(2, NOW + 30);
     const grants = (await client.grants()).map(({ id }) => id);
     await client.whole.disconnect(connection);
     assert.deepEqual([turned, await client.grants(), await client.whole.beside(grants)], [0, [], []]);

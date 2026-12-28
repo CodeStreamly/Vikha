@@ -15,14 +15,15 @@
  */
 import { sql, type RawBuilder, type Transaction } from 'kysely';
 import type { AgentConnections, PlacesMove } from '../../application/accessPorts.ts';
-import type {
-  AgentClient,
-  AgentRights,
-  Grant,
-  IssuedCode,
-  IssuedToken,
-  KeptCode,
-  KeptToken,
+import {
+  RENEWED_AGAIN_SECONDS,
+  type AgentClient,
+  type AgentRights,
+  type Grant,
+  type IssuedCode,
+  type IssuedToken,
+  type KeptCode,
+  type KeptToken,
 } from '../../domain/access.ts';
 import { codesOfPeopleDropped, endedOf } from './agentEnds.ts';
 import { keepTokens, keptCode, redeemed } from './agentExchange.ts';
@@ -38,6 +39,11 @@ interface TokenRow extends Grant {
   readonly kind: KeptToken['kind'];
   readonly expires_at: number;
   readonly is_live: boolean;
+}
+
+/** Whether the token `t` works at this moment: never turned over, or only just. */
+function worksAt(at: number): RawBuilder<boolean> {
+  return sql`(t.revoked_at IS NULL OR t.revoked_at > to_timestamp(${at - RENEWED_AGAIN_SECONDS}))`;
 }
 
 /** The connections, codes and tokens of outside AI clients in the database. */
@@ -84,9 +90,9 @@ export class DbAgentConnections extends DbStore implements AgentConnections {
   }
 
   /** The token with this digest and each grant it works for still; null when none was issued. */
-  async token(digest: string): Promise<KeptToken | null> {
+  async token(digest: string, at: number): Promise<KeptToken | null> {
     const { rows } = await sql<TokenRow>`SELECT t.kind, extract(epoch FROM t.expires_at)::float8 AS expires_at,
-        t.revoked_at IS NULL AND g.revoked_at IS NULL AS is_live, ${GRANT_COLUMNS}
+        ${worksAt(at)} AND g.revoked_at IS NULL AS is_live, ${GRANT_COLUMNS}
       FROM agent_tokens t JOIN agent_grants g ON g.id = t.agent_grant_id AND g.workspace_id = t.workspace_id
       WHERE t.digest = ${digest} ORDER BY g.created_at, g.workspace_id`.execute(this.db);
     const [first] = rows;
@@ -96,8 +102,8 @@ export class DbAgentConnections extends DbStore implements AgentConnections {
     return { kind, expiresAt, connection, client, resource, grants };
   }
 
-  /** Revoke the refresh token and keep the new ones wherever its connection works, unless it was revoked: none then. */
-  async rotate(refresh: string, tokens: readonly IssuedToken[]): Promise<AgentRights[]> {
+  /** Turn the refresh token over and keep the new ones wherever its connection works, if it still works: none if not. */
+  async rotate(refresh: string, tokens: readonly IssuedToken[], at: number): Promise<AgentRights[]> {
     return this.db.transaction().execute(async (trx) => {
       const [client] = await clientTurns(
         trx,
@@ -110,8 +116,9 @@ export class DbAgentConnections extends DbStore implements AgentConnections {
       const { rows } = await sql<{ readonly connection: string }>`SELECT g.connection_id::text AS connection
         FROM agent_grants g JOIN agent_tokens t ON t.agent_grant_id = g.id AND t.workspace_id = g.workspace_id
         WHERE t.digest = ${refresh} ORDER BY g.workspace_id, g.id FOR UPDATE OF g`.execute(trx);
-      const taken = await sql`UPDATE agent_tokens SET revoked_at = now(), updated_at = now()
-        WHERE digest = ${refresh} AND kind = 'refresh' AND revoked_at IS NULL`.execute(trx);
+      const taken = await sql`UPDATE agent_tokens t
+        SET revoked_at = coalesce(t.revoked_at, to_timestamp(${at})), updated_at = now()
+        WHERE t.digest = ${refresh} AND t.kind = 'refresh' AND ${worksAt(at)}`.execute(trx);
       const [first] = rows;
       return first === undefined || taken.numAffectedRows === 0n ? [] : keepTokens(trx, first.connection, tokens);
     });

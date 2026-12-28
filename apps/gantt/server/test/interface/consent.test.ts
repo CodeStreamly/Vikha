@@ -3,7 +3,7 @@
 /**
  * The whole sign-in of an MCP client over HTTP: the authorization endpoint shows the consent window or refuses, the
  * window learns what to show, Allow sends the person back with a code and Cancel with access_denied, the code becomes
- * tokens once, the access token calls `/mcp`, and a refresh token becomes new tokens once.
+ * tokens once, the access token calls `/mcp`, and a refresh token becomes new tokens, none half a minute later.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -207,15 +207,17 @@ test('a read-only grant reads through /mcp and is refused every tool that record
   );
 });
 
-test('a refresh token becomes new tokens once, and the new access token calls /mcp', async () => {
-  const { fetch } = await authorizingApp();
+test('a refresh token becomes new tokens that call /mcp, and sent again half a minute later ends the connection', async () => {
+  const { fetch, moment } = await authorizingApp();
   await allowedOver(fetch, 'propose');
   await fetch(tokenRequest(exchangeFields()));
   const refresh = { grant_type: 'refresh_token', client_id: 'client-1', refresh_token: 'secret-3' };
   const next = await read(await fetch(tokenRequest(refresh)));
+  const works = await fetch(toolsWith('secret-4'));
+  moment.at += 30;
   const again = await read(await fetch(tokenRequest(refresh)));
   assert.deepEqual(
-    [next, again, (await fetch(toolsWith('secret-4'))).status],
+    [next, works.status, again, (await fetch(toolsWith('secret-4'))).status],
     [
       [
         200,
@@ -227,6 +229,7 @@ test('a refresh token becomes new tokens once, and the new access token calls /m
           scope: 'read propose',
         },
       ],
+      200,
       [400, { error: 'invalid_grant', error_description: 'The refresh token was used or revoked' }],
       401,
     ],

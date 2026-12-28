@@ -43,9 +43,10 @@ test('AC6: a client disconnected in one workspace renews its tokens for the othe
   assert.deepEqual([scope, verified?.grants.map(({ workspace }) => workspace)], ['read', ['workspace-1']]);
 });
 
-test('a used refresh token sent again ends the connection in every workspace', async () => {
-  const { tokens, store } = await inTwo();
+test('a used refresh token sent again half a minute later ends the connection in every workspace', async () => {
+  const { tokens, store, moment } = await inTwo();
   await tokens.refresh(refreshing('secret-3'));
+  moment.at += 30;
   const refused = await refusedAs(tokens.refresh(refreshing('secret-3')));
   assert.deepEqual(
     [refused[0], [...store.grants.values()].map(({ isRevoked }) => isRevoked)],

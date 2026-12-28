@@ -19,7 +19,7 @@ import { digestOf, inBoth, makeOmar, NOW } from './letIn.ts';
 test('AC2: one code starts a grant in each workspace with its own rights, and one token works in all of them', async () => {
   await withMigrated(async (db) => {
     const { client, connection, acme, lumen } = await inBoth(db);
-    const token = await client.whole.token(digestOf(1));
+    const token = await client.whole.token(digestOf(1), NOW);
     assert.deepEqual(
       [token?.connection, new Map(token?.grants.map((grant) => [grant.workspace, grant.rights]))],
       [
@@ -60,16 +60,26 @@ test('a code of one person ends nothing the same client has by another', async (
   });
 });
 
-test('a refresh token turns once over the whole connection, and its next tokens work in every workspace', async () => {
+test('a refresh token turns over the whole connection, again within half a minute only, and its next tokens work in every workspace', async () => {
   await withMigrated(async (db) => {
     const { client } = await inBoth(db);
     const turns = [
-      await client.whole.rotate(digestOf(2), [makeIssuedToken(3)]),
-      await client.whole.rotate(digestOf(2), [makeIssuedToken(4)]),
+      await client.whole.rotate(digestOf(2), [makeIssuedToken(3)], NOW),
+      await client.whole.rotate(digestOf(2), [makeIssuedToken(4)], NOW + 29),
+      await client.whole.rotate(digestOf(2), [makeIssuedToken(5)], NOW + 30),
     ];
+    const both = ['propose', 'read'];
     assert.deepEqual(
-      [turns.map((rights) => rights.toSorted()), await client.worksIn(3), await client.worksIn(4)],
-      [[['propose', 'read'], []], 2, null],
+      [
+        turns.map((rights) => rights.toSorted()),
+        await Promise.all([3, 4, 5].map((n) => client.worksIn(n))),
+        [await client.worksIn(2, NOW + 29), await client.worksIn(2, NOW + 30)],
+      ],
+      [
+        [both, both, []],
+        [2, 2, null],
+        [2, 0],
+      ],
     );
   });
 });
@@ -80,7 +90,11 @@ test('AC6: disconnected in one workspace the client works on in the other, and i
     const store = new DbAgentAccess(db, scopeFor(acme));
     await store.revokeGrant((await store.connections())[0]?.grant ?? '');
     assert.deepEqual(
-      [await client.worksIn(1), await client.whole.rotate(digestOf(2), [makeIssuedToken(3)]), await client.stands()],
+      [
+        await client.worksIn(1),
+        await client.whole.rotate(digestOf(2), [makeIssuedToken(3)], NOW),
+        await client.stands(),
+      ],
       [1, ['read'], ['Lumen Works read Dana']],
     );
   });

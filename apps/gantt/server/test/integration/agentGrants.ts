@@ -42,6 +42,7 @@ export async function issued(
   readonly whole: DbAgentConnections;
   readonly code: string;
   readonly client: string;
+  readonly moment: StoppedMoment;
 }> {
   const parts = {
     store: new DbAgentAccess(db, COPY_WORKSPACE),
@@ -54,5 +55,12 @@ export async function issued(
   const asked = await access.check(makeAuthorizationAsk({ clientId: client, challenge: PAIR.challenge }), RESOURCE);
   const place = makeCodePlace({ workspace: await copyWorkspaceId(db), rights: 'propose', person });
   const code = new URL(await access.allow(asked, [place])).searchParams.get('code') ?? '';
-  return { tokens: new TokenService(parts), store: parts.store, whole: parts.whole, code, client };
+  return {
+    tokens: new TokenService(parts),
+    store: parts.store,
+    whole: parts.whole,
+    code,
+    client,
+    moment: parts.moment,
+  };
 }

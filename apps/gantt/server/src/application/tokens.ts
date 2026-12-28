@@ -6,9 +6,9 @@
  *
  * @remarks
  * A code and a token are of a connection, which may work in several workspaces, each by a grant of its own: a token
- * works while one of its grants does, and carries the widest rights of them. A code works once and a refresh token works
- * once (OAuth 2.1 §4.3.1, rotation for a public client): one presented a second time ends the whole connection, since
- * only a thief or a broken client sends it again.
+ * works while one of its grants does, and carries the widest rights of them. A code works once, and so does a refresh
+ * token (OAuth 2.1 §4.3.1, rotation for a public client) but for the few seconds a client may ask again in
+ * (`RENEWED_AGAIN_SECONDS`): one presented after that ends the whole connection.
  */
 import {
   ACCESS_SECONDS,
@@ -161,20 +161,20 @@ export class TokenService {
   }
 
   /**
-   * Turn a refresh token into new tokens of its connection; the one sent stops working.
+   * Turn a refresh token into new tokens of its connection; the one sent stops working within seconds.
    *
    * @throws AccessRefused `invalid_client`, `invalid_grant` (unknown, expired, revoked or used) or `invalid_target`.
    */
   async refresh(ask: TokenAsk): Promise<Tokens> {
     const { whole, moment } = this.#parts;
-    const found = await this.#lookUp(ask, ask.refreshToken, async (key) => whole.token(key));
+    const found = await this.#lookUp(ask, ask.refreshToken, async (key) => whole.token(key, moment.seconds()));
     if (found === null) throw badGrant(UNKNOWN_REFRESH);
     const [digest, kept] = found;
     if (kept.kind !== 'refresh' || kept.client !== ask.clientId) throw badGrant(UNKNOWN_REFRESH);
     if (kept.grants.length === 0) return this.#usedAgain(kept.connection, USED_REFRESH);
     if (kept.expiresAt <= moment.seconds()) throw badGrant('The refresh token has expired');
     mustBeOurs(ask, kept.resource);
-    const tokens = await this.#handOut((issued) => whole.rotate(digest, issued));
+    const tokens = await this.#handOut((issued) => whole.rotate(digest, issued, moment.seconds()));
     return tokens ?? this.#usedAgain(kept.connection, USED_REFRESH);
   }
 
@@ -197,7 +197,7 @@ export class TokenService {
    * again.
    */
   async stillGood(digest: string): Promise<Verified | null> {
-    const kept = await this.#parts.whole.token(digest);
+    const kept = await this.#parts.whole.token(digest, this.#parts.moment.seconds());
     if (kept?.kind !== 'access' || kept.expiresAt <= this.#parts.moment.seconds()) return null;
     const { client, resource, grants, expiresAt } = kept;
     if (grants.length === 0) return null;

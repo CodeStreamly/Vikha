@@ -50,7 +50,7 @@ test('AC7: a workspace added gets neither a token that ran out nor one already t
     const client = new LetIn(db);
     const person = makeGrantPerson();
     const connection = await client.into([makeCodePlace({ workspace: acme, person })], 1);
-    await client.whole.rotate(digestOf(2), [makeIssuedToken(3, { expiresAt: NOW + 7200 })]);
+    await client.whole.rotate(digestOf(2), [makeIssuedToken(3, { expiresAt: NOW + 7200 })], NOW);
     const known = [acme, lumen].map((workspace) => ({ workspace, person }));
     const was = [{ workspace: acme, rights: 'read' }] as const;
     const to = [...was, { workspace: lumen, rights: 'read' }] as const;

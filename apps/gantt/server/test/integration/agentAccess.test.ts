@@ -121,9 +121,9 @@ test('two exchanges of one code racing: one gets tokens, the other is refused an
   });
 });
 
-test('a refresh token turns once; sent again it revokes the grant, so the newer access token stops working', async () => {
+test('a refresh token turned over and sent again half a minute later revokes the grant, so the newer access token stops working', async () => {
   await withWorkspace(async (db) => {
-    const { tokens, code, client } = await issued(db);
+    const { tokens, code, client, moment } = await issued(db);
     const first = await tokens.exchange(makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier }));
     const refreshing = makeTokenAsk({
       clientId: client,
@@ -133,6 +133,7 @@ test('a refresh token turns once; sent again it revokes the grant, so the newer 
     });
     const next = await tokens.refresh(refreshing);
     const before = await tokens.verify(next.access, RESOURCE);
+    moment.at += 30;
     await assert.rejects(tokens.refresh(refreshing), /The refresh token was used or revoked/u);
     assert.deepEqual([before?.client, await tokens.verify(next.access, RESOURCE)], [client, null]);
   });
@@ -153,7 +154,7 @@ test('a code redeemed a second time keeps nothing: neither its grant nor its tok
         redeemed,
         (await store.connections()).length,
         (await whole.code('a'.repeat(64)))?.isUsed,
-        await whole.token(second.digest),
+        await whole.token(second.digest, 1_800_000_000),
       ],
       [[['read'], []], 1, true, null],
     );
@@ -166,12 +167,13 @@ test('a refresh token turns once and an access token never; a refused turn keeps
     const secrets = new NodeSecrets();
     const given = await tokens.exchange(makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier }));
     const next = [1, 2, 3].map((n) => makeIssuedToken(n, { kind: 'refresh' }));
+    const at = 1_800_000_000;
     const turns = [
-      await whole.rotate(secrets.digest(given.access), next.slice(0, 1)),
-      await whole.rotate(secrets.digest(given.refresh), next.slice(1, 2)),
-      await whole.rotate(secrets.digest(given.refresh), next.slice(2)),
+      await whole.rotate(secrets.digest(given.access), next.slice(0, 1), at),
+      await whole.rotate(secrets.digest(given.refresh), next.slice(1, 2), at),
+      await whole.rotate(secrets.digest(given.refresh), next.slice(2), at + 30),
     ];
-    const kept = await Promise.all(next.map(async ({ digest }) => (await whole.token(digest))?.grants.length));
+    const kept = await Promise.all(next.map(async ({ digest }) => (await whole.token(digest, at))?.grants.length));
     assert.deepEqual(
       [turns, kept],
       [

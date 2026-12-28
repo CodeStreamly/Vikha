@@ -202,7 +202,7 @@ test('AC3: starting a grant and turning its refresh token take as many queries f
       return counted((whole) => whole.redeem(digest, 1_800_000_000, makeTokens(from, to)));
     };
     const turned = (refresh: number, from: number, to: number): Promise<number> =>
-      counted((whole) => whole.rotate(makeIssuedToken(refresh).digest, makeTokens(from, to)));
+      counted((whole) => whole.rotate(makeIssuedToken(refresh).digest, makeTokens(from, to), 1_800_000_000));
     const counts = [await started(1, 1), await started(2, 21), await turned(1, 22, 22), await turned(2, 23, 42)];
     assert.deepEqual(counts, [9, 9, 5, 5]);
   });

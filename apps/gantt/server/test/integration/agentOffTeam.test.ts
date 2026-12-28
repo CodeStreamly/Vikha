@@ -17,7 +17,7 @@ import { makeCodePlace } from '../access.ts';
 import { makeEmail, makeIssuedToken } from '../factories.ts';
 import { makeKey, makeTeamToml } from '../workspaces.ts';
 import { withMigrated } from './databases.ts';
-import { dana, digestOf, inBoth, makeOmar } from './letIn.ts';
+import { dana, digestOf, inBoth, makeOmar, NOW } from './letIn.ts';
 
 /** The team of the people with these emails. */
 function teamOf(...emails: readonly string[]): TeamToml {
@@ -44,7 +44,7 @@ test('AC6, AC7: one taken off the team and put back finds no client there; those
     await keepTeam(db, lumen, teamOf(makeEmail(), makeEmail('omar')));
     const before = await client.stands();
     await keepTeam(db, lumen, teamOf(makeEmail('omar')));
-    await client.whole.rotate(digestOf(2), [makeIssuedToken(3)]);
+    await client.whole.rotate(digestOf(2), [makeIssuedToken(3)], NOW);
     await keepTeam(db, lumen, teamOf(makeEmail(), makeEmail('omar')));
     assert.deepEqual(
       [before, await client.stands(), await client.worksIn(3), (await client.whole.code(digest))?.places.length],

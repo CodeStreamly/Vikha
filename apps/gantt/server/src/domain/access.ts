@@ -24,6 +24,15 @@ export const ACCESS_SECONDS = 3600;
 /** How long a refresh token works: thirty days. */
 export const REFRESH_SECONDS = 2_592_000;
 
+/**
+ * How long a refresh token turned over still renews its connection: thirty seconds.
+ *
+ * @remarks
+ * A client that lost the answer, or whose windows asked at once, sends the same token again; one that comes later ends
+ * the connection.
+ */
+export const RENEWED_AGAIN_SECONDS = 30;
+
 /** The most redirect URIs a client may register. */
 export const MOST_REDIRECTS = 10;
 

@@ -16,7 +16,7 @@ import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { makeIssuedToken } from '../factories.ts';
 import { withMigrated } from './databases.ts';
-import { dana, digestOf, inBoth } from './letIn.ts';
+import { dana, digestOf, inBoth, NOW } from './letIn.ts';
 
 /** The workspaces the write tells, by name, in the order of the names. */
 async function toldBy(db: Kysely<Database>, changes: DbChanges, write: () => Promise<unknown>): Promise<string[]> {
@@ -43,7 +43,7 @@ test('AC6: moving, letting in and ending tell each workspace they change and no 
     const raised = asked.was.map((place) => ({ ...place, rights: 'propose' as const }));
     const alone = [{ workspace: acme, rights: 'propose' }] as const;
     const told = [
-      await toldBy(db, changes, () => client.whole.rotate(digestOf(2), [makeIssuedToken(5)])),
+      await toldBy(db, changes, () => client.whole.rotate(digestOf(2), [makeIssuedToken(5)], NOW)),
       await toldBy(db, changes, () => client.whole.move({ ...asked, to: raised })),
       await toldBy(db, changes, () => client.whole.move({ ...asked, was: raised, to: alone })),
       await toldBy(db, changes, () => client.whole.move({ ...asked, was: alone, to: raised })),

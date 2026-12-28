@@ -67,13 +67,18 @@ export interface AgentConnections {
    * redeemed or lets the client in nowhere any more.
    */
   redeem(code: string, at: number, tokens: readonly IssuedToken[]): Promise<AgentRights[]>;
-  /** The token with this digest, with each grant it works for; null when none was issued. */
-  token(digest: string): Promise<KeptToken | null>;
   /**
-   * Revoke the refresh token and keep the new ones in each workspace its connection works in, at once: its rights
-   * there; none, keeping nothing, if it was revoked.
+   * The token with this digest, with each grant it works for at this moment; null when none was issued.
+   *
+   * @remarks
+   * A refresh token turned over works on for `RENEWED_AGAIN_SECONDS`, counted from the first time.
    */
-  rotate(refresh: string, tokens: readonly IssuedToken[]): Promise<AgentRights[]>;
+  token(digest: string, at: number): Promise<KeptToken | null>;
+  /**
+   * Turn the refresh token over at this moment and keep the new ones in each workspace its connection works in, at
+   * once: its rights there; none, keeping nothing, if it works no more.
+   */
+  rotate(refresh: string, tokens: readonly IssuedToken[], at: number): Promise<AgentRights[]>;
   /** End the connection: every grant of it, in every workspace. */
   end(connection: string): Promise<void>;
   /** End it as its person asks: no code of theirs for the client that waits to be redeemed lets it in anywhere either. */

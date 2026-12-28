@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A code becomes tokens once, with the verifier that answers its challenge; a refresh token becomes new tokens once;
- * a code or a refresh token sent a second time ends the connection; an access token works for its resource until it
- * expires or is revoked.
+ * A code becomes tokens once, with the verifier that answers its challenge; a refresh token becomes new tokens, again
+ * too within thirty seconds; a code sent a second time, or a refresh token sent after them, ends the connection; an
+ * access token works for its resource until it expires or is revoked.
  *
  * @remarks
  * The counting secrets make the first code `secret-1`, then the access token `secret-2` and the refresh token
@@ -45,8 +45,8 @@ test('the grant and its tokens are kept as digests, the access token for an hour
         },
       ],
       [
-        { digest: 'sha:secret-2', grants: ['client-2'], kind: 'access', expiresAt: 1_800_003_600, isRevoked: false },
-        { digest: 'sha:secret-3', grants: ['client-2'], kind: 'refresh', expiresAt: 1_802_592_000, isRevoked: false },
+        { digest: 'sha:secret-2', grants: ['client-2'], kind: 'access', expiresAt: 1_800_003_600, turnedAt: null },
+        { digest: 'sha:secret-3', grants: ['client-2'], kind: 'refresh', expiresAt: 1_802_592_000, turnedAt: null },
       ],
     ],
   );
@@ -118,10 +118,11 @@ test('a code redeemed by a racing exchange between the check and the keeping is 
   );
 });
 
-test('a refresh token becomes new tokens of the same grant and stops working itself', async () => {
-  const { tokens, store } = await allowed();
+test('a refresh token becomes new tokens of the same grant and stops working itself in thirty seconds', async () => {
+  const { tokens, store, moment } = await allowed();
   const first = await tokens.exchange(makeTokenAsk());
   const next = await tokens.refresh(refreshing(first.refresh));
+  moment.at += 30;
   const used = await refusedAs(tokens.refresh(refreshing(first.refresh)));
   assert.deepEqual(
     [next, store.tokens.get('sha:secret-5')?.grants, used],
@@ -133,10 +134,46 @@ test('a refresh token becomes new tokens of the same grant and stops working its
   );
 });
 
-test('a used refresh token sent again revokes the grant, so the newer tokens stop working too', async () => {
-  const { tokens } = await allowed();
+test('a refresh token sent again at once, or by a client that lost the answer, renews the connection each time', async () => {
+  const { tokens, store, moment } = await allowed();
+  const { refresh } = await tokens.exchange(makeTokenAsk());
+  const both = await Promise.all([tokens.refresh(refreshing(refresh)), tokens.refresh(refreshing(refresh))]);
+  moment.at += 29;
+  const given = [...both, await tokens.refresh(refreshing(refresh))];
+  const opened = await Promise.all(given.map(({ access }) => tokens.verify(access, RESOURCE)));
+  assert.deepEqual(
+    [given.map((one) => one.refresh), opened.map((one) => one?.grants.length), store.tokens.size],
+    [['secret-5', 'secret-7', 'secret-9'], [1, 1, 1], 8],
+  );
+});
+
+test('the thirty seconds go from the first time the refresh token was turned over, not from the last', async () => {
+  const { tokens, moment } = await allowed();
+  const { refresh } = await tokens.exchange(makeTokenAsk());
+  await tokens.refresh(refreshing(refresh));
+  moment.at += 20;
+  const { access } = await tokens.refresh(refreshing(refresh));
+  moment.at += 10;
+  const [error] = await refusedAs(tokens.refresh(refreshing(refresh)));
+  assert.deepEqual([error, await tokens.verify(access, RESOURCE)], ['invalid_grant', null]);
+});
+
+test('a refresh token turned over a moment ago renews nothing once the client was disconnected', async () => {
+  const { tokens, store } = await allowed();
+  const { refresh } = await tokens.exchange(makeTokenAsk());
+  await tokens.refresh(refreshing(refresh));
+  await store.disconnect('client-2');
+  assert.deepEqual(await refusedAs(tokens.refresh(refreshing(refresh))), [
+    'invalid_grant',
+    'The refresh token was used or revoked',
+  ]);
+});
+
+test('a used refresh token sent again after them revokes the grant, so the newer tokens stop working too', async () => {
+  const { tokens, moment } = await allowed();
   const first = await tokens.exchange(makeTokenAsk());
   const next = await tokens.refresh(refreshing(first.refresh));
+  moment.at += 30;
   await refusedAs(tokens.refresh(refreshing(first.refresh)));
   assert.deepEqual(
     [await tokens.verify(next.access, RESOURCE), await refusedAs(tokens.refresh(refreshing(next.refresh)))],
@@ -171,13 +208,13 @@ test('a refresh token is refused to another registered client and once thirty da
   );
 });
 
-test('a racing refresh that rotated the token first leaves this one refused and the grant revoked', async () => {
+test('a refresh whose connection ended while it was asked is refused', async () => {
   const { tokens, store } = await allowed();
   await tokens.exchange(makeTokenAsk());
   const rotating = store.rotate.bind(store);
-  store.rotate = async (refresh, issued) => {
-    await rotating(refresh, []);
-    return rotating(refresh, issued);
+  store.rotate = async (...asked) => {
+    await store.end('client-2');
+    return rotating(...asked);
   };
   const refusal = await refusedAs(tokens.refresh(refreshing('secret-3')));
   assert.deepEqual(

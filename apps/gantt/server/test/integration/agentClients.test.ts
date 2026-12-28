@@ -9,7 +9,7 @@ import type { Kysely } from 'kysely';
 import { test } from 'vitest';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { withMigrated } from './databases.ts';
-import { addingLumen, dana, digestOf, LetIn } from './letIn.ts';
+import { addingLumen, dana, digestOf, LetIn, NOW } from './letIn.ts';
 
 /** The client let into Acme, to be moved into Lumen Works too, and another of Dana's in both, with the tokens 11 and 12. */
 async function besideOther(db: Kysely<Database>) {
@@ -18,8 +18,8 @@ async function besideOther(db: Kysely<Database>) {
   await other.into([dana(made.acme), dana(made.lumen)], 11);
   const theirs = async () => [
     await other.grants(),
-    await other.whole.token(digestOf(11)),
-    await other.whole.token(digestOf(12)),
+    await other.whole.token(digestOf(11), NOW),
+    await other.whole.token(digestOf(12), NOW),
   ];
   return { ...made, theirs, before: await theirs() };
 }

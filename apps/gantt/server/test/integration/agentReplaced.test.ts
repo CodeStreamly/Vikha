@@ -96,7 +96,7 @@ test('AC6, AC7: one who left a workspace and joined again finds no client there;
     const member = { email: makeEmail(), person: null, role: 'member', state: 'left' } as const;
     const change = { by: makeEmail('nadia'), note: '' };
     await members.keep(lumen, { ...change, member: workspaceMember(member) });
-    await client.whole.rotate(digestOf(2), [makeIssuedToken(3)]);
+    await client.whole.rotate(digestOf(2), [makeIssuedToken(3)], NOW);
     await members.keep(lumen, { ...change, member: workspaceMember({ ...member, state: 'active' }) });
     assert.deepEqual(
       [await client.worksIn(3), await client.stands(), (await client.whole.code(code.digest))?.places.length],
