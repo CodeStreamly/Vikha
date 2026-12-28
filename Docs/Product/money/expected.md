@@ -31,7 +31,7 @@ In which currency the sums are, and at which rate: [Currencies and rates](rates.
 
 - An invoice added on the page (#567): with none from the file, a payment on acceptance stays a forecast, never late
 - A payment added on the page, its day or its sum maybe not agreed (#564); one with no day listed as such (#792)
-- The day up to which the incoming money is known, so that a payment is called overdue by itself (#444)
+- The day up to which the incoming money is known, so that a payment is called overdue by itself (#824)
 - The day counted from the client's acceptance (#21) and from the contract's own days (#597)
 - A payment tied to a milestone or another event on the page (#572): today the tie comes with the file
 
