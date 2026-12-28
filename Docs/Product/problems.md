@@ -28,6 +28,5 @@ More: [Which problems Vikha looks for](problems/checks.md) and [Deciding on a pr
 ## Not built yet
 
 - Where the data about a late payment comes from, and up to which day it is known (#824)
-- A person's own hours a month counted in «Over the weekly norm» (#403)
 - Limits that differ from project to project (#506)
 - A late risk response (#480), and a costly agent run (#504), among the problems

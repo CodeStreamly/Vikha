@@ -36,18 +36,13 @@ function ongoingIn(deadlines: SettingValue | undefined): ReadonlySet<string> {
   return new Set(run.filter(([, kind]) => kind === 'ongoing').map(([project]) => project));
 }
 
-/**
- * The problems' settings from the shared ones; the defaults where none are kept.
- *
- * @knownIssue design - a person's week is a problem by their weekly norm, though Settings may give them hours a month,
- *   which People counts by (#403)
- */
+/** The problems' settings from the shared ones; the defaults where none are kept. */
 export function problemSettingsOf(settings: Settings | null): ProblemSettings {
   const kept = new Map(Object.entries(settings ?? {}));
   return {
     blockedLimit: bounded(kept.get('blockedLimit'), BLOCKED_LIMIT),
     soonDays: bounded(kept.get('soonDays'), SOON_DAYS),
-    load: { ...loadRulesOf(settings), hoursMonth: new Map() },
+    load: loadRulesOf(settings),
     hiddenProjects: textsIn(kept.get('hiddenProjects')),
     isEmptyHidden: kept.get('emptyProjects') === 'hide',
     ongoing: ongoingIn(kept.get('deadlines')),

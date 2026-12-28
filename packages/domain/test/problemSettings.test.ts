@@ -42,7 +42,8 @@ test('the projects without end are those Settings runs so; a dated one, another 
   );
 });
 
-test('the load’s limits are Settings’; a person’s hours a month do not change their problems', () => {
+test('the load’s limits and a person’s hours a month are Settings’, as «People» counts by them', () => {
   const kept = { loadOver: 120, horizonWeeks: 2, people: { dana: { hours: 80 } } };
-  assert.deepEqual(problemSettingsOf(kept).load, makeLoadRules({ loadOver: 120, horizonWeeks: 2 }));
+  const hoursMonth = new Map([['dana', 80]]);
+  assert.deepEqual(problemSettingsOf(kept).load, makeLoadRules({ loadOver: 120, horizonWeeks: 2, hoursMonth }));
 });
