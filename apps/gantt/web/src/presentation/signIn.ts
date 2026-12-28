@@ -6,13 +6,13 @@
  * @remarks
  * A way is the server's word for how a copy signs in (`/auth/start/<way>`); each of SignIn's buttons starts its
  * way there. The start names the page the person is on, unless it is the copy's own start, and the sign-in ends on it.
- * One that failed comes back there with `signIn=<reason>` in the query: the reason is shown once and taken out of the
- * address, so a reload does not show it again.
+ * One that failed comes back there with its reason in the query (`application/signInPage.ts`): it is shown once, in
+ * SignIn's words for its kind, and taken out of the address, so a reload does not show it again.
  */
 import type { ReactElement } from 'react';
 import type { PressHow, SignInProps, SignInWay } from '../../../design-system/index.d.ts';
 import type { PageSession } from '../application/session.ts';
-import { pageOf, type PageAddress } from '../application/signInPage.ts';
+import { pageOf, refusalIn, type PageAddress, type SignInRefusal } from '../application/signInPage.ts';
 import { signedOutProps } from './signedOut.ts';
 import { pageRoot, renderWithLanguage, type PageHost, type PageRoot } from './viewersLook.ts';
 
@@ -58,17 +58,10 @@ export function startOf(way: string, page = START): string {
 }
 
 /** The reason a sign-in came back with, taken out of the address; null when it came back with none. */
-export function takeRefusal(address: Address): string | null {
-  const reason = new URLSearchParams(address.location.search).get('signIn');
+export function takeRefusal(address: Address): SignInRefusal | null {
+  const reason = refusalIn(address.location.search);
   if (reason !== null) address.history.replaceState(null, '', pageOf(address.location));
   return reason;
-}
-
-/** This address with the reason a sign-in was refused, for the page there to take. */
-export function refusedAt(url: string, reason: string): string {
-  const to = new URL(url);
-  to.searchParams.set('signIn', reason);
-  return to.href;
 }
 
 /** Entering by name: the names the copy was entered by, to pick one of, and what entering under one does. */
@@ -120,10 +113,8 @@ interface Arrival extends Pick<PageSession, 'isEmpty' | 'outsider'> {
 /**
  * Why the person is asked to sign in, as SignIn says it: the reason the last sign-in failed, and beside it, when their
  * account is not in the workspace's team, which one it is.
- *
- * @knownIssue defect - each reason is the server's English sentence, whatever the page's language (#689)
  */
-function reasonProps(refusal: string | null, email: string | null): Pick<SignInProps, 'refused' | 'error'> {
+function reasonProps(refusal: SignInRefusal | null, email: string | null): Pick<SignInProps, 'refused' | 'error'> {
   return email === null ? { error: refusal } : { refused: { email }, error: refusal };
 }
 

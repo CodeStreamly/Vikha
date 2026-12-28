@@ -6,6 +6,7 @@
 import type { MemberRights } from '@vikha/domain';
 import type { arrive } from '../src/presentation/arriving.ts';
 import type { NewWorkspace, PressHow } from '../../design-system/index.d.ts';
+import type { SignInRefusal } from '../src/application/signInPage.ts';
 import type { SignedInHere } from '../src/presentation/signedIn.ts';
 import type { SwitcherHere } from '../src/presentation/switcher.ts';
 import type { PageSession, SessionSource, SignedInPerson } from '../src/application/session.ts';
@@ -42,6 +43,14 @@ export function fakeSession(session: PageSession | Error): SessionSource {
   };
 }
 
+/** The query of a page a sign-in the person cancelled came back to: its sentence and the server's word for it. */
+export const CANCELLED = 'signIn=The%20person%20cancelled&signInWhy=cancelled';
+
+/** Why a sign-in let nobody in: the person cancelled it, unless `over` says otherwise. */
+export function makeRefusal(over: Partial<SignInRefusal> = {}): SignInRefusal {
+  return { kind: 'cancelled', message: 'The person cancelled', ...over };
+}
+
 /**
  * Dana signed in at vikha.local as the team's dev-1 and the workspace's owner, with a sign-out that does nothing and
  * a switcher whose list could not be read.
@@ -52,7 +61,7 @@ export function makeSignedInHere(over: Partial<SignedInHere> = {}): SignedInHere
     place: 'vikha.local',
     onSignOut: () => Promise.resolve(),
     switcher: makeSwitcherHere(),
-    refusal: null,
+    refusal: () => null,
     ...over,
   };
 }
@@ -138,7 +147,9 @@ export function makeScreens(steps: string[]): Parameters<typeof arrive>[2] {
     pick: ({ person }) => steps.push(`workspaces of ${person.name}`),
     wait: ({ waiting }) => steps.push(`in no workspace: ${waiting.name}`),
     open: ({ person }, refusal) =>
-      steps.push(`open for ${person?.name ?? 'nobody'}${refusal === null ? '' : `, saying ${refusal}`}`),
+      steps.push(
+        `open for ${person?.name ?? 'nobody'}${refusal === null ? '' : `, saying ${refusal.message} (${refusal.kind ?? 'no word'})`}`,
+      ),
   };
 }
 

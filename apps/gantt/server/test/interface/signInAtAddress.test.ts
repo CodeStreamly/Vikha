@@ -89,7 +89,7 @@ test('AC4: a person of the copy refused at a workspace’s address is told so on
 test('an answer that belongs to no sign-in of the copy says it expired, whatever reason it brings', async () => {
   const browser = await googleBrowser([IN_ACME]);
   const { status, to } = await browser.ask(`${HOME}/auth/back?error=access_denied&state=made-up`);
-  assert.deepEqual([status, to], [302, '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again']);
+  assert.deepEqual([status, to], [302, '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again&signInWhy=expired']);
 });
 
 /** The rows of a browser's workspaces at Acme's address: each one's name, whose it is and whether it ran out. */

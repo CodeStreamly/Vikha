@@ -11,6 +11,7 @@
  * reason a sign-in with Google came back with is shown once and taken out of the address (`signIn.ts`).
  */
 import type { PressHow } from '../../../design-system/index.d.ts';
+import type { SignInRefusal } from '../application/signInPage.ts';
 import type { Enter } from '../application/who.ts';
 import { drawingSignIn, takeRefusal, waysOf, type Address, type SignInHost } from './signIn.ts';
 import { signedOutProps } from './signedOut.ts';
@@ -29,7 +30,7 @@ interface WhoDeps {
   /** Whether the copy has no workspace yet. */
   readonly isEmpty: boolean;
   /** Why whoever is in already is asked again: they are not in the workspace at the address; null when nobody is in. */
-  readonly refusal: string | null;
+  readonly refusal: SignInRefusal | null;
   /** Who has just signed out here, by their account or their workspace; nothing when nobody has. */
   readonly signedOut?: string | null;
   /** Start signing in this way. */

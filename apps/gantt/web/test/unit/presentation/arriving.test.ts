@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import type { PageSession } from '../../../src/application/session.ts';
 import { arrive } from '../../../src/presentation/arriving.ts';
 import { makeEmail } from '../../fixtures.ts';
-import { makeScreens, makeSignedInPerson } from '../../signingIn.ts';
+import { CANCELLED, makeScreens, makeSignedInPerson } from '../../signingIn.ts';
 
 /** The steps taken when somebody with this session opens the start with this query, or another page, and view. */
 function arrivedAt(session: PageSession, view = '', pathname = '/'): string[] {
@@ -34,7 +34,7 @@ function eachArrivedAt(search: string): string[][] {
 }
 
 /** The query a refused sign-in comes back to the start with. */
-const REFUSED = '?signIn=The%20person%20cancelled';
+const REFUSED = `?${CANCELLED}`;
 
 void test('nobody is asked for a name on their own machine, to sign in on the internet; a person gets the copy', () => {
   assert.deepEqual(
@@ -50,7 +50,10 @@ void test('nobody is asked for a name on their own machine, to sign in on the in
 
 void test('#453: a person in whose sign-in from the switcher was refused is told why once, as the copy opens', () => {
   const session = { person: makeSignedInPerson(), ways: ['google', 'name'], names: [] };
-  assert.deepEqual(arrivedAt(session, REFUSED), ['rewrite /', 'open for Dana Reyes, saying The person cancelled']);
+  assert.deepEqual(arrivedAt(session, REFUSED), [
+    'rewrite /',
+    'open for Dana Reyes, saying The person cancelled (cancelled)',
+  ]);
 });
 
 void test('a screen that shows the reason is left to take it out of the address itself', () => {
@@ -86,7 +89,7 @@ void test('whoever is not the copy’s owner gets its start in place of the step
 void test('a sign-in refused on the way to the steps is told at the start they lead to', () => {
   const session: PageSession = { person: makeSignedInPerson(), ways: ['google'], names: [], isCopyOwner: false };
   const steps = arrivedAt(session, `${REFUSED}&new=workspace`);
-  assert.deepEqual(steps.slice(-2), ['rewrite /', 'open for Dana Reyes, saying The person cancelled']);
+  assert.deepEqual(steps.slice(-2), ['rewrite /', 'open for Dana Reyes, saying The person cancelled (cancelled)']);
 });
 
 void test('#393 AC1: a person who just joined is asked how their teammates see them, and nobody else is', () => {

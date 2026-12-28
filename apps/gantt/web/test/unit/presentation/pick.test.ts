@@ -6,71 +6,14 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SignInProps } from '../../../../design-system/index.d.ts';
 import { PICK_PAGE } from '../../../src/application/signInPage.ts';
-import type { WaitingInvitation } from '../../../src/application/waitingInvitations.ts';
-import type { WorkspaceRow } from '../../../src/application/workspaces.ts';
-import { isPicking, mountPick } from '../../../src/presentation/pick.ts';
-import { makeEmail, reporter } from '../../fixtures.ts';
-import { fakeWaiting, makeWaitingInvitation } from '../../inviting.ts';
-import {
-  fakeEnter,
-  keptProps,
-  LOOKS,
-  LOOKS_SET,
-  makeAddress,
-  makeSeen,
-  mountedWith,
-  type Look,
-} from '../../mounting.ts';
+import { isPicking } from '../../../src/presentation/pick.ts';
+import { makeEmail } from '../../fixtures.ts';
+import { makeWaitingInvitation } from '../../inviting.ts';
+import { LOOKS, LOOKS_SET } from '../../mounting.ts';
+import { makeList, makeUnopened } from '../../picking.ts';
 import { makeIcon } from '../../settingUp.ts';
-import {
-  fakeWorkspaceSource,
-  makePress,
-  makeRanOutRow,
-  makeTwoWorkspaceRows,
-  makeWorkspaceRow,
-} from '../../signingIn.ts';
-
-/**
- * How the list is opened: whose, the copy's ways in and names, the server's refusal, the address workspaces open at.
- */
-interface Opening {
-  readonly whose?: Partial<Parameters<typeof mountPick>[1]['whose']>;
-  readonly invitations?: readonly WaitingInvitation[];
-  readonly ways?: readonly string[];
-  readonly names?: readonly string[];
-  readonly refusal?: Error;
-  readonly url?: string;
-  readonly search?: string;
-  readonly look?: Look;
-}
-
-/** The server that opens a workspace and accepts an invitation as this opening says, keeping both in the same steps. */
-function makeServer({ refusal, url }: Opening) {
-  const { source, steps } = fakeWorkspaceSource([], refusal, url);
-  const { source: invited } = fakeWaiting({ ...(refusal && { refusal }), ...(url && { url }) }, steps);
-  return { source, invited, steps };
-}
-
-/** The list opened over these rows by Dana, on the internet unless the ways say otherwise; what it drew and did. */
-async function makeList(rows: readonly WorkspaceRow[] | null, opening: Opening = {}) {
-  const { invitations = [], ways = ['google'], names = [], search = '?pick=workspace', look } = opening;
-  const [{ steps, ...server }, seen, heard] = [makeServer(opening), makeSeen<SignInProps>(), reporter()];
-  const window = {
-    ...mountedWith(seen, { SignIn: keptProps('SignIn', seen.props) }, look === undefined ? {} : { look }),
-    ...makeAddress(steps, { pathname: '/', search }),
-  };
-  const enter = fakeEnter(steps);
-  const whose = { name: 'Dana Reyes', email: makeEmail('dana'), canAdd: true, ...opening.whose };
-  await mountPick(window, { whose, session: { ways, names }, rows, invitations, ...server, reporter: heard, enter });
-  return { seen, steps, reports: heard.reports, props: seen.props.at(-1), last: () => seen.props.at(-1) };
-}
-
-/** Two workspaces of Dana's account, none open. */
-function makeUnopened(): WorkspaceRow[] {
-  return [makeWorkspaceRow({ current: false }), makeWorkspaceRow({ id: 'ws-2', name: 'Lumen Works', current: false })];
-}
+import { makePress, makeRanOutRow, makeTwoWorkspaceRows, makeWorkspaceRow } from '../../signingIn.ts';
 
 void test('AC1: each workspace is under its account with its icon, name, address, members and last day', async () => {
   const shown = { logo: makeIcon(), url: 'https://acme.vikha.local', members: 4, lastIn: '2026-12-05' };
@@ -242,44 +185,6 @@ void test('the one workspace that does not open, or whose sign-in ran out, is li
 void test('workspaces that could not be read leave the start to say what is wrong', async () => {
   const { seen, steps } = await makeList(null);
   assert.deepEqual([seen.props, steps], [[], ['go /']]);
-});
-
-void test('the reason another account’s sign-in was refused leaves the address with the list drawn', async () => {
-  const { props, steps } = await makeList(makeUnopened(), { search: '?pick=workspace&signIn=Cancelled' });
-  assert.deepEqual([props?.workspaces?.length, steps], [2, ['rewrite /?pick=workspace']]);
-});
-
-/** Why another account's sign-in came to nothing: cancelled, ran out, or an account in no workspace of the copy. */
-const REFUSALS = [
-  'Cancelled',
-  'The sign-in expired; start it again',
-  `${makeEmail('lena')} may not sign in to this copy; ask its owner to add you`,
-];
-
-void test('#469: the list is told why another account’s sign-in came to nothing, beside its workspaces and account', async () => {
-  const drawn: unknown[] = [];
-  for (const why of REFUSALS) {
-    const search = `?pick=workspace&${new URLSearchParams({ signIn: why }).toString()}`;
-    const { props } = await makeList(makeUnopened(), { search });
-    drawn.push([props?.error, props?.workspaces?.length, props?.account?.name]);
-  }
-  assert.deepEqual(drawn, [
-    ['Cancelled', 2, 'Dana Reyes'],
-    ['The sign-in expired; start it again', 2, 'Dana Reyes'],
-    ['lena@acme.example may not sign in to this copy; ask its owner to add you', 2, 'Dana Reyes'],
-  ]);
-});
-
-void test('#469: with nothing refused the list is told no reason, and a pick after a refusal leads on with none', async () => {
-  const [quiet, refused] = [
-    await makeList(makeUnopened()),
-    await makeList(makeUnopened(), { search: '?pick=workspace&signIn=Cancelled' }),
-  ];
-  await refused.props?.onPick?.('ws-2', makePress());
-  assert.deepEqual(
-    [quiet.props?.error, refused.steps, refused.seen.props.length],
-    [null, ['rewrite /?pick=workspace', 'open ws-2', 'go /'], 1],
-  );
 });
 
 void test('the list has an address of its own', () => {

@@ -80,9 +80,9 @@ function pageOf(c: Ctx): string {
   return returnPage(c.req.query('page') ?? START, siteOrigin(c));
 }
 
-/** The browser sent back to the page it asked from, told why no trial began. */
+/** The browser sent back to the page it asked from, told why no trial began, and that it was no sign-in. */
 function notBegun(c: Ctx, reason: string): Response {
-  return sentTo(c, toldOn(pageOf(c), `signIn=${encodeURIComponent(reason)}`), []);
+  return sentTo(c, toldOn(pageOf(c), `signIn=${encodeURIComponent(reason)}&signInWhy=trial`), []);
 }
 
 /** The browser sent to the provider with the trial it begins, or back with why none began. */

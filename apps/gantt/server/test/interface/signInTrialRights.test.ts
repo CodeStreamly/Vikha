@@ -66,7 +66,8 @@ for (const [says, who, host] of [
     const { browser, origin } = await openAs(who, host);
     const cookies = browser.set.length;
     const { status, to } = await browser.ask(`${origin}${trialOf('client-2', '/#/settings')}`);
-    const told = '/?signIn=Only%20the%20owner%20of%20this%20copy%20sets%20up%20its%20Google%20sign-in#/settings';
+    const told =
+      '/?signIn=Only%20the%20owner%20of%20this%20copy%20sets%20up%20its%20Google%20sign-in&signInWhy=trial#/settings';
     assert.deepEqual([status, to, browser.set.length], [302, told, cookies]);
   });
 }
@@ -85,7 +86,7 @@ test('one who names nobody begins none, on a copy with sign-in or without; nor d
   );
   assert.deepEqual(
     [answers[0]?.headers.get('location'), answers[0]?.headers.getSetCookie()],
-    ['/?signIn=Only%20the%20owner%20of%20this%20copy%20sets%20up%20its%20Google%20sign-in', []],
+    ['/?signIn=Only%20the%20owner%20of%20this%20copy%20sets%20up%20its%20Google%20sign-in&signInWhy=trial', []],
   );
 });
 

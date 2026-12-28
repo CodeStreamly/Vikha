@@ -45,7 +45,7 @@ export function mountSignInHere(
     ways: signInWays(session),
     names: session.names,
     isEmpty: session.isEmpty ?? false,
-    refusal: session.outsider?.why ?? null,
+    refusal: session.outsider === undefined ? null : { kind: 'not-a-member', message: session.outsider.why },
     signedOut,
     start: (way) => {
       window.location.assign(startOf(way, page ?? pageOf(window.location)));

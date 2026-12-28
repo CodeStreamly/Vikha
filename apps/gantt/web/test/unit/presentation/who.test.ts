@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import type { SignInProps, SignInWay } from '../../../../design-system/index.d.ts';
 import { mountWho } from '../../../src/presentation/who.ts';
 import { keptProps, LOOKS, makeSeen, mountedWith, type Look, type Seen } from '../../mounting.ts';
-import { makePress, makeTakenBack } from '../../signingIn.ts';
+import { CANCELLED, makePress, makeRefusal, makeTakenBack } from '../../signingIn.ts';
 
 /** What the first visit did: SignIn's props, the names it entered under, where it went on to, the addresses rewritten. */
 interface Visit {
@@ -209,17 +209,17 @@ void test('#379 AC1: the list keeps the language switch, and a language chosen d
 });
 
 /** The address's query of a sign-in with Google the person cancelled. */
-const CANCELLED = '?signIn=The%20person%20cancelled';
+const REFUSED = `?${CANCELLED}`;
 
 for (const [where, names] of [
   ['the field', []],
   ['the names', ['Omar']],
 ] as const) {
   void test(`a sign-in that came back refused shows its reason over ${where} and leaves the address clean`, () => {
-    const visit = makeVisit(null, ['google'], { names, search: CANCELLED });
+    const visit = makeVisit(null, ['google'], { names, search: REFUSED });
     assert.deepEqual(
       [visit.seen.props.length, lastProps(visit)?.error, wayOf(visit, 'name')?.names?.length, visit.rewritten],
-      [1, 'The person cancelled', names.length, ['/']],
+      [1, makeRefusal(), names.length, ['/']],
     );
   });
 }

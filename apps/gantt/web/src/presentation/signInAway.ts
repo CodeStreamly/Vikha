@@ -21,7 +21,7 @@ import {
 import type { ErrorReporter } from '../application/ports.ts';
 import { orReported } from '../application/fallback.ts';
 import type { PageSession, WaitingAccount } from '../application/session.ts';
-import { pageOf, strangerIn, type PageAddress } from '../application/signInPage.ts';
+import { pageOf, strangerIn, type PageAddress, type SignInRefusal } from '../application/signInPage.ts';
 import { openIn, type WorkspaceRow, type WorkspaceSource } from '../application/workspaces.ts';
 import { startOf } from './signIn.ts';
 
@@ -92,7 +92,7 @@ interface ComingBack {
   readonly entered: (
     session: Pick<PageSession, 'person' | 'ways' | 'copyAddress'>,
     rows: readonly WorkspaceRow[] | null,
-    refusal: string | null,
+    refusal: SignInRefusal | null,
   ) => Promise<SigningAway & Pick<Landed, 'isLeaving'>>;
 }
 

@@ -187,7 +187,7 @@ void test('AC1: back from a sign-in the request is asked about without what the 
 void test('AC1: back from a sign-in that refused an account in no team, the window is told which one it was', async () => {
   const [seen, unmarked]: Seen[] = [makeSeen(), makeSeen()];
   assert.ok(seen !== undefined && unmarked !== undefined);
-  const told = 'signIn=No&signInWhy=not-a-member&signInAccount=ola';
+  const told = 'signIn=No&signInWhy=AccessDenied&signInAccount=ola';
   await mountConsent(makeDeps(makeWindow(seen, { search: `${REQUEST}&came=1&${told}` }), seen, ACME));
   await mountConsent(makeDeps(makeWindow(unmarked, { search: `${REQUEST}&${told}` }), unmarked, ACME));
   assert.deepEqual(

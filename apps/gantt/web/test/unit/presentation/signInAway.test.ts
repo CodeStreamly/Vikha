@@ -11,7 +11,7 @@ import { comingBack, leaveToSignIn } from '../../../src/presentation/signInAway.
 import { fakeAway, makeAway } from '../../connecting.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
 import { makeAddress } from '../../mounting.ts';
-import { makeSignedInPerson, makeWorkspaceRow } from '../../signingIn.ts';
+import { makeRefusal, makeSignedInPerson, makeWorkspaceRow } from '../../signingIn.ts';
 
 /** The view and the query of the page the choice was made on. */
 const HASH = '#/gantt?settings=connections';
@@ -67,17 +67,21 @@ void test('AC5: back on the page in the same workspace the choice is taken up, a
 });
 
 void test('AC5: a sign-in that was refused, or a person who came back by themselves, signed in to nothing', async () => {
-  const refused = await makeBack(makeAway()).back.entered(SESSION, openAt('acme-1'), 'failed');
+  const refused = await makeBack(makeAway()).back.entered(SESSION, openAt('acme-1'), makeRefusal());
   const { back, steps } = makeBack(makeAway(), { hash: HASH });
   const alone = await back.entered(SESSION, openAt('acme-1'), null);
   assert.deepEqual([refused.left?.came?.hasSignedIn, alone.left?.came?.hasSignedIn, steps], [false, false, []]);
 });
 
 void test('AC5: an account in no team is told of by its own address, though who was in stays in', async () => {
-  const search = `?signIn=No&signInWhy=not-a-member&signInAccount=${encodeURIComponent(makeEmail('ola'))}`;
+  const search = `?signIn=No&signInWhy=AccessDenied&signInAccount=${encodeURIComponent(makeEmail('ola'))}`;
   const [marked, alone] = [makeBack(makeAway(), { search }), makeBack(makeAway(), { search, hash: HASH })];
-  const { left, isLeaving } = await marked.back.entered(SESSION, openAt('acme-1'), 'No');
-  const other = await alone.back.entered(SESSION, openAt('acme-1'), 'No');
+  const { left, isLeaving } = await marked.back.entered(
+    SESSION,
+    openAt('acme-1'),
+    makeRefusal({ kind: 'AccessDenied' }),
+  );
+  const other = await alone.back.entered(SESSION, openAt('acme-1'), makeRefusal({ kind: 'AccessDenied' }));
   const came = { hasSignedIn: true, email: makeEmail('ola'), workspace: null };
   assert.deepEqual([isLeaving, left?.came, other.left?.came?.hasSignedIn], [false, came, false]);
 });

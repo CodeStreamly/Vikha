@@ -52,6 +52,15 @@ for (const why of OVER) {
   });
 }
 
+void test('#689: each word the server has for a sign-in that let nobody in is one the design system says in its own', async () => {
+  const { SIGNIN_ERRORS } = await openDesignSystem();
+  const words = ['cancelled', 'expired', 'AccessDenied', 'not-a-member', 'no-workspace'] as const;
+  assert.deepEqual(
+    words.filter((word) => !SIGNIN_ERRORS.includes(word)),
+    [],
+  );
+});
+
 void test('AC3: each word the server says for a refusal has a title of its own, and none of them is that of a word unknown here', async () => {
   const kinds = [...OVER, 'otherAddress', 'unproven', 'a word of a later version'];
   const read = await Promise.all(kinds.map((why) => readBy(makeSession('Omar'), 'en', why)));

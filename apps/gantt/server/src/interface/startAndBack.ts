@@ -9,10 +9,10 @@
  * answer on, as it came, to the one the sign-in began at, where the browser's cookie is. A sign-in ends on the page of
  * the copy it started from, which the start names (`?page=/workspace/delete`) and the cookie keeps; on the copy's start
  * when it names none, or one it may not end on (`domain/returnPage.ts`). A refused or cancelled one goes back there
- * with `signIn=<reason>` in the query, which the page shows on its sign-in screen; beside the sentence an account in no
- * workspace is told as a fixed kind with its address, `signInWhy=not-a-member&signInAccount=<address>`. An answer to no sign-in the browser
- * keeps ends so on the start, also before the copy's first client is in use, when only its trial is answered here. The
- * tokens never reach the page, a log line or an error report.
+ * with `signIn=<reason>` in the query and, beside the sentence, the fixed kind the page has words of its own for:
+ * `signInWhy=cancelled`, `expired`, or `AccessDenied` for an account in no workspace, with its address in
+ * `signInAccount`. An answer to no sign-in the browser keeps ends so on the start, also before the copy's first client is
+ * in use, when only its trial is answered here. The tokens never reach the page, a log line or an error report.
  *
  * It opens the workspace at the address, else the one the browser had open, else the person's first. A person in more
  * than one, or whom an invitation waits for, whose sign-in ends on the start of the copy's own address, has none
@@ -37,7 +37,7 @@ import { FIRST_VISIT, INVITE_PAGE, type InvitationRefusal } from '../domain/invi
 import { returnPage, START, toldOn } from '../domain/returnPage.ts';
 import { json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { arriving } from './arriving.ts';
-import { begunLine, begunSignIn, isTrial, NO_BEGUN } from './begunSignIn.ts';
+import { begunLine, begunOf, begunSignIn, isTrial, NO_BEGUN } from './begunSignIn.ts';
 import { cookieOf } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
 import { inviteKept, NO_INVITE } from './inviteCookie.ts';
@@ -46,9 +46,6 @@ import type { ServedWorkspaces, Services } from './services.ts';
 import { backHere, sentTo } from './signInAnswers.ts';
 import { nowOf, OPEN, signInOf, slotFor } from './signIns.ts';
 import { trialAnswered } from './signInTrial.ts';
-
-/** Told to a person whose sign-in ran out, or is not one this copy or browser began. */
-const EXPIRED = 'The sign-in expired; start it again';
 
 /** Told to a person who cancelled at a provider that gives no words of its own. */
 const CANCELLED = 'The sign-in was cancelled';
@@ -76,7 +73,7 @@ function endOf(c: Ctx): string {
 interface Told {
   readonly reason?: InvitationRefusal | 'unproven';
   readonly account?: string;
-  readonly signInWhy?: 'not-a-member';
+  readonly signInWhy?: 'cancelled' | 'expired' | 'AccessDenied';
   readonly signInAccount?: string;
 }
 
@@ -86,6 +83,11 @@ function refused(c: Ctx, reason: string, beside: Told = {}): Response {
     ([name, value]) => `${name}=${encodeURIComponent(value)}`,
   );
   return sentTo(c, toldOn(endOf(c), told.join('&')), [NO_BEGUN]);
+}
+
+/** The page told that the sign-in ran out, or is not one this copy or browser began. */
+function ranOut(c: Ctx): Response {
+  return refused(c, 'The sign-in expired; start it again', { signInWhy: 'expired' });
 }
 
 /** The invitation's page told why it did not let its person in: an address nobody vouches for proves nobody. */
@@ -98,7 +100,7 @@ function notJoined(c: Ctx, { reason, why, invitation, account }: NotSignedIn): R
 /** The page told that nobody came in: the account in no workspace by its kind, any other end by its sentence alone. */
 function notIn(c: Ctx, { reason, stranger }: NotSignedIn): Response {
   if (stranger === undefined) return refused(c, reason);
-  return refused(c, reason, { signInWhy: 'not-a-member', signInAccount: stranger });
+  return refused(c, reason, { signInWhy: 'AccessDenied', signInAccount: stranger });
 }
 
 /** The start an account in no workspace ends on: on the copy's own machine of the address it began at (#766), else of the copy's. */
@@ -183,19 +185,28 @@ async function cameIn(c: Ctx, served: ServedWorkspaces, finish: Finish): Promise
   return signedInto(c, served, { ...finished, asked, page: endOf(c), dropped: [NO_BEGUN] });
 }
 
-/** Why the provider signed nobody in: its words, else that the person cancelled (its `access_denied`), else its code. */
-function whyNobody(c: Ctx): string | undefined {
-  const [error, words] = [c.req.query('error'), c.req.query('error_description') ?? ''];
-  if (words !== '') return words;
-  return error === 'access_denied' ? CANCELLED : error;
+/**
+ * The page told why the provider signed nobody in, by its words or its code; null when it signed somebody in.
+ *
+ * @remarks
+ * `access_denied` alone is a person who cancelled there. The sign-in server calls some refusals of its own so too, and
+ * names each by an `error_code` beside it.
+ */
+function nobodyIn(c: Ctx): Response | null {
+  const [error, words] = [c.req.query('error') ?? '', c.req.query('error_description') ?? ''];
+  if (error === 'access_denied' && c.req.query('error_code') === undefined) {
+    return refused(c, words === '' ? CANCELLED : words, { signInWhy: 'cancelled' });
+  }
+  const why = words === '' ? error : words;
+  return why === '' ? null : refused(c, why);
 }
 
 /** The answer that came to this address, for the sign-in this browser began here: its session kept, or why not. */
 async function answered(c: Ctx, signIn: SignInService, served: ServedWorkspaces): Promise<Response> {
-  const [code, begun] = [c.req.query('code'), begunSignIn(c)];
-  const why = whyNobody(c);
-  if (why !== undefined) return refused(c, why);
-  if (code === undefined || begun === null) return refused(c, EXPIRED);
+  const [code, begun] = [c.req.query('code'), begunOf(c)];
+  const nobody = nobodyIn(c);
+  if (nobody !== null) return nobody;
+  if (code === undefined || begun === null) return ranOut(c);
   const answer = { code, state: c.req.query('state') ?? '', back: backHere(c) };
   const finish: Finish = (entrance) => signIn.finish(answer, begun.proof, entrance);
   return isInvitePage(begun.page) ? joined(c, served, finish) : cameIn(c, served, finish);
@@ -233,6 +244,6 @@ export function startAndBack(app: Hono<Bound>, served: ServedWorkspaces): void {
     const to = belongsAt(c, signIn, served);
     if (to !== null && to !== backHere(c)) return sentOn(c, to);
     if (begun !== null && isTrial(begun)) return trialAnswered(c, served, begun);
-    return signIn === null || to === null ? refused(c, EXPIRED) : answered(c, signIn, served);
+    return signIn === null || to === null ? ranOut(c) : answered(c, signIn, served);
   });
 }

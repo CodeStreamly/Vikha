@@ -16,6 +16,7 @@ import {
 } from '../../../src/application/invited.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
 import { fakeInvitations, makeOpenInvitation } from '../../inviting.ts';
+import { makeRefusal } from '../../signingIn.ts';
 
 /** The server's refusal of a link somebody joined with. */
 const USED = new InvitationRefusedError('This invitation was used already', 'used');
@@ -93,14 +94,18 @@ void test('an invitation the server failed to read is reported, and the person i
 });
 
 void test('AC3: a sign-in the invitation refused says why, of the account that tried, and asks the server nothing', async () => {
-  const refused = { told: 'It is for another address', why: 'otherAddress', account: makeEmail('lina') };
+  const refused = {
+    told: makeRefusal({ kind: null, message: 'It is for another address' }),
+    why: 'otherAddress',
+    account: makeEmail('lina'),
+  };
   const { shown, steps } = await opened(makeAccount(), undefined, { token: null, refused });
   const lina = { name: null, email: makeEmail('lina') };
   assert.deepEqual([shown, steps], [makeRefused({ why: 'otherAddress', account: lina }), []]);
 });
 
 void test('AC3: a link used while its person signed in says so of nobody but who is signed in', async () => {
-  const refused = { told: 'It was used', why: 'used', account: null };
+  const refused = { told: makeRefusal({ kind: null, message: 'It was used' }), why: 'used', account: null };
   const [dana, nobody] = [
     await opened(makeAccount('Dana'), undefined, { refused }),
     await opened(null, undefined, { refused }),
@@ -112,19 +117,19 @@ void test('AC3: a link used while its person signed in says so of nobody but who
 });
 
 void test('AC2: a sign-in that failed on its own leaves the invitation open, its reason beside it', async () => {
-  const arrived = { token: null, refused: { told: 'The sign-in expired', why: null, account: null } };
+  const arrived = { token: null, refused: { told: makeRefusal(), why: null, account: null } };
   const people = [null, makeAccount(), makeAccount('Dana')];
   const met = await Promise.all(people.map((account) => opened(account, undefined, arrived)));
   assert.deepEqual(
     met.map(({ shown, steps }) => [shown?.kind, shown?.kind === undefined ? null : shown.told, steps]),
-    ['signIn', 'join', 'refused'].map((kind) => [kind, 'The sign-in expired', ['read the one kept']]),
+    ['signIn', 'join', 'refused'].map((kind) => [kind, makeRefusal(), ['read the one kept']]),
   );
 });
 
 void test('a sign-in that failed on its own is told beside a link that is over, too', async () => {
-  const arrived = { token: null, refused: { told: 'The sign-in expired', why: null, account: null } };
+  const arrived = { token: null, refused: { told: makeRefusal(), why: null, account: null } };
   const { shown } = await opened(makeAccount(), USED, arrived);
-  assert.deepEqual(shown, makeRefused({ account: makeAccount(), told: 'The sign-in expired' }));
+  assert.deepEqual(shown, makeRefused({ account: makeAccount(), told: makeRefusal() }));
 });
 
 void test('AC1: joining leaves nothing more to show', async () => {

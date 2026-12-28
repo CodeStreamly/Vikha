@@ -47,7 +47,7 @@ export async function visitingAsOmar(
 export async function signInAt(browser: HostBrowser, origin: string, page?: string): Promise<AnswerAt> {
   const from = page === undefined ? '' : `?page=${encodeURIComponent(page)}`;
   await browser.ask(`${origin}/auth/start/google${from}`);
-  return browser.ask(`${origin}/auth/back?code=code-1&state=secret-1`);
+  return browser.ask(`${origin}/auth/back?code=code-1&state=secret-2`);
 }
 
 /** The days kept, each as its workspace and the day, by the workspace's id. */
@@ -58,6 +58,6 @@ export function daysIn({ visits }: MemorySwitcherWorkspaces): string[][] {
 /** The start a sign-in ends on for an account in no team, let in by nobody: why, and which account it was. */
 export function refusedStart(email: string): string {
   const told = { signIn: `${email} may not sign in to this copy; ask its owner to add you` };
-  const query = Object.entries({ ...told, signInWhy: 'not-a-member', signInAccount: email });
+  const query = Object.entries({ ...told, signInWhy: 'AccessDenied', signInAccount: email });
   return `/?${query.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')}`;
 }

@@ -109,7 +109,7 @@ export function keptProps<P>(name: string, kept: P[]): (props: P) => ReactElemen
   };
 }
 
-/** The window's address at this page of the copy's own, everywhere it goes and is rewritten to kept in `steps`. */
+/** The window's address at this page of the copy's own, everywhere it goes and is rewritten to kept in `steps`; rewritten, it is there, as a browser's is. */
 export function makeAddress(
   steps: string[],
   page: Pick<PageAddress, 'pathname' | 'search'> & { readonly hash?: string; readonly hostname?: string },
@@ -122,17 +122,20 @@ export function makeAddress(
   };
   readonly history: { replaceState(state: null, unused: string, url: string): void };
 } {
-  return {
-    location: {
-      hash: '',
-      hostname: 'vikha.local',
-      ...page,
-      assign: (url: string) => steps.push(`go ${url}`),
-      replace: (url: string) => steps.push(`led to ${url}`),
-      reload: () => steps.push('reload'),
-    },
-    history: { replaceState: (_state: null, unused: string, url: string) => steps.push(`rewrite ${unused}${url}`) },
+  const location = {
+    hash: '',
+    hostname: 'vikha.local',
+    ...page,
+    assign: (url: string) => steps.push(`go ${url}`),
+    replace: (url: string) => steps.push(`led to ${url}`),
+    reload: () => steps.push('reload'),
   };
+  const replaceState = (_state: null, unused: string, url: string): void => {
+    steps.push(`rewrite ${unused}${url}`);
+    const { pathname, search, hash } = new URL(url, 'https://vikha.local');
+    Object.assign(location, { pathname, search, hash });
+  };
+  return { location, history: { replaceState } };
 }
 
 /** An entry by name that lets everybody in, each name kept in `steps`. */

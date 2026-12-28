@@ -30,6 +30,7 @@ interface DesignSystem
       | 'GanttWork'
       | 'InvitePage'
       | 'ItemForm'
+      | 'SIGNIN_ERRORS'
       | 'ToneText'
       | 'useI18n'
     > {

@@ -14,9 +14,10 @@ import { reporter } from '../../fixtures.ts';
 import { makeWaitingInvitation } from '../../inviting.ts';
 import { makeAddress } from '../../mounting.ts';
 import {
-  makeNewWorkspace,
   fakeWorkspaceSource,
+  makeNewWorkspace,
   makePress,
+  makeRefusal,
   makeSignedInPerson,
   makeTwoWorkspaceRows,
 } from '../../signingIn.ts';
@@ -41,8 +42,14 @@ void test('AC1: at the copy’s own address the one workspace a person has is op
 
 void test('AC1: why a sign-in that ended there was refused goes along, to be said where the plan opens', async () => {
   const { asides, steps } = makeAsides([], [], VIEW);
-  await asides.choose(makeDanas(), makePlaced().slice(0, 1), 'Google said no');
-  assert.equal(steps.at(-1), 'led to https://acme.vikha.local/?person=dev-1&signIn=Google+said+no#/portfolio');
+  const [cancelled, unnamed] = [makeRefusal(), makeRefusal({ kind: null, message: 'Google said no' })];
+  await asides.choose(makeDanas(), makePlaced().slice(0, 1), cancelled);
+  await asides.choose(makeDanas(), makePlaced().slice(0, 1), unnamed);
+  const at = 'led to https://acme.vikha.local/?person=dev-1';
+  assert.deepEqual(
+    steps.filter((step) => step.startsWith('led')),
+    [`${at}&signIn=The+person+cancelled&signInWhy=cancelled#/portfolio`, `${at}&signIn=Google+said+no#/portfolio`],
+  );
 });
 
 /** What the page at this address did over all these workspaces, and over the first alone, an invitation waiting. */

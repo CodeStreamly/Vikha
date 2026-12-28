@@ -149,7 +149,7 @@ const deleting = { workspace: httpWorkspace(fetchHere), session: sessions, repor
 
 /** What the person's own menu and the switcher go through. */
 const roles = readingOf(window.Vikha.GanttRoles);
-const here = { place: window.location.host, leaving, switcher: switcherWiring };
+const here = { place: window.location.host, words: window.Vikha, leaving, switcher: switcherWiring };
 
 /** What only the page opened for a person has, and shows even over an open window; the rest is the page's own. */
 type OpenedParts = Pick<Parameters<typeof rereading>[0], 'team' | 'copySignIn' | 'workspaces' | 'draw'> & {
@@ -212,7 +212,7 @@ function openPlan(session: PageSession, entered: Entered, signing: SigningAway):
 }
 
 /** Right after entering: what `asides.ts` opens in place of the plan, else the plan. */
-async function openEntered(session: PageSession, refusal: string | null): Promise<void> {
+async function openEntered(session: PageSession, refusal: Entered['refusal']): Promise<void> {
   const { person } = session;
   const rows = person === null ? null : await readWorkspaces(workspaces.source, reporter);
   const { isLeaving, ...signing } = await back.entered(session, rows, refusal);

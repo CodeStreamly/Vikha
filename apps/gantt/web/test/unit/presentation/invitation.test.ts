@@ -14,7 +14,7 @@ import { mountInvitation, type InvitePageProps } from '../../../src/presentation
 import { makeEmail, reporter } from '../../fixtures.ts';
 import { fakeInvitations } from '../../inviting.ts';
 import { keptProps, makeAddress, makeSeen, mountedWith } from '../../mounting.ts';
-import { makePress, makeSignedInPerson, makeWorkspaceRow } from '../../signingIn.ts';
+import { CANCELLED, makePress, makeRefusal, makeSignedInPerson, makeWorkspaceRow } from '../../signingIn.ts';
 
 /** Nobody signed in to a copy that offers Google. */
 const SIGNED_OUT: PageSession = { person: null, ways: ['google'], names: [] };
@@ -40,10 +40,11 @@ async function opened(session: PageSession, opening: Opening = {}) {
   const { search = '', hash = '#token-1', fake = fakeInvitations(), rows = [makeWorkspaceRow()] } = opening;
   const [seen, invited, heard] = [makeSeen<SignInProps>(), [] as InvitePageProps[], [] as (() => void)[]];
   const { steps } = fake;
-  const address = makeAddress(steps, { pathname: '/invite', search });
+  const address = makeAddress(steps, { pathname: '/invite', search, hash });
   const screens = { SignIn: keptProps('SignIn', seen.props), InvitePage: keptProps('InvitePage', invited) };
   const window = {
-    ...{ ...mountedWith(seen, screens), ...address, location: { ...address.location, hash } },
+    ...mountedWith(seen, screens),
+    ...address,
     addEventListener: (type: string, listener: () => void) => {
       steps.push(`hear ${type}`);
       heard.push(listener);
@@ -148,11 +149,22 @@ void test('AC3: back from a sign-in with another address, its reason and account
 });
 
 void test('a sign-in that failed on its own shows its reason beside the invitation the browser keeps', async () => {
-  const { signIn, steps } = await opened(SIGNED_OUT, { search: '?signIn=The%20sign-in%20expired', hash: '' });
+  const { signIn, steps } = await opened(SIGNED_OUT, { search: `?${CANCELLED}`, hash: '' });
   assert.deepEqual(
     [signIn[0]?.error, signIn[0]?.invite?.workspace.name, steps.at(-1)],
-    ['The sign-in expired', 'Acme', 'read the one kept'],
+    [makeRefusal(), 'Acme', 'read the one kept'],
   );
+});
+
+void test('the page loaded again with nothing in its address reads the invitation the browser keeps', async () => {
+  const { steps } = await opened(SIGNED_OUT, { hash: '' });
+  assert.equal(steps.at(-1), 'read the one kept');
+});
+
+void test('what the sign-in server puts after the page of a sign-in that failed is no link’s token', async () => {
+  const hash = '#error=access_denied&error_description=Cancelled&sb=';
+  const { signIn, steps } = await opened(SIGNED_OUT, { search: `?${CANCELLED}`, hash });
+  assert.deepEqual([signIn[0]?.error, steps.at(-1)], [makeRefusal(), 'read the one kept']);
 });
 
 void test('AC4: a dead link leads somebody signed in back to their own workspace, at its address where it has one', async () => {
