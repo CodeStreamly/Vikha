@@ -7,7 +7,7 @@
  * @remarks
  * The defaults are pinned by `test/smoke/decisionFactories.test.ts`.
  */
-import type { Change, CheckDecision, Dismissal, ItemMarks } from '@vikha/domain';
+import type { Change, CheckDecision, Dismissal } from '@vikha/domain';
 import type { DecisionsStore, KeptDecisions } from '../src/application/ports.ts';
 import {
   checkShown,
@@ -50,15 +50,14 @@ export class MemoryDecisions implements DecisionsStore {
 
   /** What was decided till now. */
   all(): Promise<KeptDecisions> {
-    const { checks = [], dismissed = [], marks: before = {} } = this.#given;
-    const marks: ItemMarks = { ...before };
-    for (const one of this.told) {
-      if ('item' in one) marks[one.item] = { ...marks[one.item], [one.mark]: one.isOn };
-    }
+    const { checks = [], dismissed = [], marks = [] } = this.#given;
     return Promise.resolve({
       checks: [...checks, ...this.told.flatMap((one) => ('id' in one || 'item' in one ? [] : [checkShown(one)]))],
       dismissed: [...dismissed, ...this.told.flatMap((one) => ('id' in one ? [problemShown(one)] : []))],
-      marks,
+      marks: [
+        ...marks,
+        ...this.told.flatMap((one) => ('item' in one ? [{ item: one.item, mark: one.mark, isOn: one.isOn }] : [])),
+      ],
     });
   }
 

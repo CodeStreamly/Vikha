@@ -24,7 +24,8 @@ import { NOT_READ, takeIn, type CalendarRead } from './calendarReading.ts';
 import { withRecords } from './planRecords.ts';
 import { projectsLearned } from './projects.ts';
 import { Serial } from '@vikha/domain';
-import { idsKeptUnder } from '../domain/stored.ts';
+import { keysNow } from '../domain/keysNow.ts';
+import { idsKeptUnder, type CalledNow } from '../domain/stored.ts';
 import type { PlanSources } from './planSources.ts';
 /** No task kept in Vikha. */
 const NONE_OWN: OwnTasks = { tasks: [], work: { statuses: [], types: [] } };
@@ -164,6 +165,11 @@ export class PlanService {
   /** The project of the last plan a record kept under this one is of now: itself, or the one that had its name. */
   projectNow(kept: string | null): string | null {
     return projectNow(knownWith(this.#known, this.#last?.plan.projects ?? []), kept);
+  }
+
+  /** What the projects and the tasks of the last plan are called by now, asked for by what a record was kept under. */
+  calledNow(): CalledNow {
+    return { project: (kept) => this.projectNow(kept), key: keysNow(this.#last?.plan.items ?? []) };
   }
 
   /** The built plan with the payments read again. */

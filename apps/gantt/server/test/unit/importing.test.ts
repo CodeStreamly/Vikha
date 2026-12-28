@@ -6,6 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { imported } from '../../src/domain/importing.ts';
+import { makeMilestone } from '../planning.ts';
 import { importedDoc } from '../support.ts';
 
 test('a row that names only its id is kept with every default and both gaps said', () => {
@@ -44,6 +46,23 @@ test('a row that names no project goes by its client, whose name may be longer o
   assert.deepEqual(
     payments.map(({ project }) => project),
     ['acmewebsite', 'acmewebsite', null, null],
+  );
+});
+
+test('#816 AC4: a row that names its milestone or its task by a key it had is placed in that one’s project', () => {
+  const items = [
+    makeMilestone({ key: 'VH-1', formerKeys: ['CODE-1'], project: 'harbor' }),
+    makeMilestone({ key: 'CODE-2', project: 'pier' }),
+    makeMilestone({ key: 'VH-2', formerKeys: ['CODE-2'], project: 'harbor' }),
+  ];
+  const payments = [
+    { id: 'PL-1', milestone_epic: 'CODE-1' },
+    { id: 'PL-2', invoice_task: 'CODE-1' },
+    { id: 'PL-3', invoice_task: 'CODE-2' },
+  ];
+  assert.deepEqual(
+    imported({ payments }, { items, projects: [] }).payments.map(({ project }) => project),
+    ['harbor', 'harbor', 'pier'],
   );
 });
 

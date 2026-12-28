@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What people decided about the problems of a workspace, in the database: one row per decision, never changed. */
-import { ITEM_MARKS, type ItemMarks } from '@vikha/domain';
+import { ITEM_MARKS } from '@vikha/domain';
 import { sql, type InsertObject, type Selectable } from 'kysely';
 import { z } from 'zod';
 import type { DecisionsStore, KeptDecisions } from '../../application/ports.ts';
@@ -12,6 +12,7 @@ import {
   type MarkDecided,
   type ProblemDecided,
 } from '../../domain/deciding.ts';
+import type { MarkSaid } from '../../domain/keysNow.ts';
 import { changing } from './changes.ts';
 import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
 import { entryOf, entryRow } from './rows.ts';
@@ -39,21 +40,18 @@ async function decidedIn<T extends 'problem_checks' | 'problem_dismissals'>(
   return (await kept.execute(db)).rows;
 }
 
-/** The marks set now, by the task's key: the last word on each. */
-async function marksOf({ db, scope }: In): Promise<ItemMarks> {
-  const rows = await db
+/** The last word on each mark of a task, by the key the task had then, in the order they were said. */
+async function marksOf({ db, scope }: In): Promise<MarkSaid[]> {
+  const last = db
     .selectFrom('item_marks')
     .distinctOn(['item', 'mark'])
-    .select(['item', 'mark', 'is_on'])
+    .select(['item', 'mark', 'is_on', 'place'])
     .where('workspace_id', '=', scope)
     .orderBy('item')
     .orderBy('mark')
-    .orderBy('place', 'desc')
-    .execute();
-  const marks: ItemMarks = {};
-  for (const { item, mark } of rows.filter((row) => row.is_on))
-    marks[item] = { ...marks[item], [MARK.parse(mark)]: true };
-  return marks;
+    .orderBy('place', 'desc');
+  const rows = await db.selectFrom(last.as('said')).select(['item', 'mark', 'is_on']).orderBy('place').execute();
+  return rows.map(({ item, mark, is_on: isOn }) => ({ item, mark: MARK.parse(mark), isOn }));
 }
 
 /** The decisions of one workspace. */

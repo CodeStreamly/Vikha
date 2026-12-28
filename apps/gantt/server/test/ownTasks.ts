@@ -71,7 +71,7 @@ export function makeFamily(): OwnTask[] {
 
 /** These tasks with the usual lists, «Harbor» and «Pier» kept in Vikha. */
 export function makeHeldTasks(tasks: readonly OwnTask[] = makeFamily(), work: WorkLists = USUAL_WORK): TasksHeld {
-  return { tasks, work, projects: new Set(['harbor', 'pier']) };
+  return { tasks, work, projects: new Map(['harbor', 'pier'].map((id) => [id, null])) };
 }
 
 /** One who sees everything but what is named here, each task under another key than ACME's a tracker's. */

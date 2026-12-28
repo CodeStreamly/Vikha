@@ -12,7 +12,8 @@ import { holidayLists } from '../domain/publicHolidays.ts';
 import { withProfiles } from '../domain/profile.ts';
 import { withCard } from '../domain/keepingCards.ts';
 import type { Built } from '../domain/seen.ts';
-import { costShown, paymentMoved } from '../domain/stored.ts';
+import { keysNow, marksNow, problemKeptNow } from '../domain/keysNow.ts';
+import { costShown, paymentMoved, type CalledNow } from '../domain/stored.ts';
 import type { DecisionsStore } from './decisionPorts.ts';
 import type { CardsStore, CostsStore, PaymentsStore, TimeOffStore, WorkStore } from './ports.ts';
 import type { ProfilesService } from './profiles.ts';
@@ -38,17 +39,17 @@ export interface RecordSources {
 /** The project of the plan a record kept under this one is of now. */
 type ProjectNow = (kept: string | null) => string | null;
 
-/** What was decided about the plan's problems, each about the project as it is now; nothing without a store. */
+/** What was decided about the plan's problems, each about the project and the task as they are now; nothing without a store. */
 async function decidedIn(
   { decisions }: RecordSources,
-  now: ProjectNow,
+  { project, key }: CalledNow,
 ): Promise<Pick<GanttPlan, 'checks' | 'dismissed' | 'marks'>> {
   if (!decisions) return {};
   const { checks, dismissed, marks } = await decisions.all();
   return {
-    checks: checks.map((check) => ({ ...check, project: now(check.project) })),
-    dismissed: dismissed.map((problem) => ({ ...problem, project: now(problem.project) })),
-    marks,
+    checks: checks.map((check) => ({ ...check, project: project(check.project) })),
+    dismissed: dismissed.map((problem) => problemKeptNow({ ...problem, project: project(problem.project) }, key)),
+    marks: marksNow(marks, key),
   };
 }
 
@@ -80,10 +81,11 @@ async function timeOffNow({ timeOff: store }: RecordSources, built: GanttPlan): 
  */
 export async function withRecords(built: GanttPlan, sources: RecordSources, now: ProjectNow): Promise<Built> {
   const { costs: store, payments } = sources;
+  const called = { project: now, key: keysNow(built.items) };
   const people = await peopleKnown(sources, built);
   const timeOff = await timeOffNow(sources, built);
   const work = (await sources.work?.read()) ?? USUAL_WORK;
-  const plan: GanttPlan = { ...built, people, timeOff, work, ...(await decidedIn(sources, now)) };
+  const plan: GanttPlan = { ...built, people, timeOff, work, ...(await decidedIn(sources, called)) };
   delete plan.costs;
   delete plan.payments;
   delete plan.unplaced;
@@ -93,7 +95,7 @@ export async function withRecords(built: GanttPlan, sources: RecordSources, now:
   if (store) plan.costs = (await store.all()).map((cost) => costShown({ ...cost, project: now(cost.project) }));
   const finance = await payments.finance();
   if (finance === null) return { plan, notes: [`${PAYMENTS_NOTE}none imported yet; the chart shows no payments`] };
-  const stored = (await payments.all()).map((payment) => paymentMoved(payment, now));
+  const stored = (await payments.all()).map((payment) => paymentMoved(payment, called));
   const got = place(stored, finance, plan);
   const told = new Set([...got.payments, ...got.unplaced].map(({ id }) => id));
   const logs = stored.flatMap(({ id, log }) => (told.has(id) ? log : []));

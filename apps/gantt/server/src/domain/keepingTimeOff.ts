@@ -40,8 +40,8 @@ export const MAX_TEXT = 2000;
 /** What a person enters of time off. */
 export interface TimeOffSent extends TimeOffTerms {
   readonly kind: TimeOffKind;
-  /** Why it is declined; empty for any other action. */
-  readonly reason: string;
+  /** Why it is declined; asked of no other action. */
+  readonly reason?: string;
 }
 
 /** What of time off a change may give new values: the days, the hours, the kind and the note. */
@@ -141,8 +141,8 @@ export function termsOf({ from, to, hours, kind, note }: TimeOffBefore): TimeOff
  * @throws RefusedError when it is missing or too long.
  */
 function reasonOf({ reason }: TimeOffSent): string {
-  const told = reason.trim();
-  if (told === '' || told.length > MAX_TEXT)
+  const told = reason?.trim();
+  if (told === undefined || told === '' || told.length > MAX_TEXT)
     throw new RefusedError(`a decline needs its reason (up to ${String(MAX_TEXT)} characters)`);
   return told;
 }

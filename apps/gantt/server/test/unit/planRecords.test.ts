@@ -23,12 +23,14 @@ async function recorded(decisions: DecisionsStore | null): Promise<GanttPlan> {
 }
 
 test('AC5: the decisions are in the plan, each about the project as it is now', async () => {
-  const marks = { 'AC-1': { noDate: true } };
+  const said = [{ item: 'AC-1', mark: 'noDate', isOn: true } as const];
   const checks = [makeCheckDecision({ project: 'draft' }), makeCheckDecision({ project: null })];
-  const plan = await recorded(new MemoryDecisions({ checks, dismissed: [makeDismissed({ project: 'draft' })], marks }));
+  const plan = await recorded(
+    new MemoryDecisions({ checks, dismissed: [makeDismissed({ project: 'draft' })], marks: said }),
+  );
   assert.deepEqual(
     [plan.checks, plan.dismissed, plan.marks],
-    [[makeCheckDecision(), makeCheckDecision({ project: null })], [makeDismissed()], marks],
+    [[makeCheckDecision(), makeCheckDecision({ project: null })], [makeDismissed()], { 'AC-1': { noDate: true } }],
   );
 });
 

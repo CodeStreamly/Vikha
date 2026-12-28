@@ -67,7 +67,7 @@ import { DbTeam } from './infrastructure/database/team.ts';
 import type { DbWorkspaces } from './infrastructure/database/workspaces.ts';
 import type { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
 import { SystemClock } from './infrastructure/files.ts';
-import { ownOf, ownTasksOver } from './application/workspaceRecords.ts';
+import { keysOver, ownOf, ownTasksOver } from './application/workspaceRecords.ts';
 
 /** The folder under which each workspace keeps its task copy: `CACHE_DIR`/jira. */
 export function tasksRoot(env: Env): string {
@@ -231,7 +231,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   });
   const books = { payments, plans, clock };
   const [money, costs] = [new PaymentsService(books), new CostsService(new DbCosts(ground.db, scope), books)];
-  const projects = new ProjectsService({ store: known, plans, clock });
+  const projects = new ProjectsService({ store: known, plans, clock, keys: keysOver({ workspace, tasks }) });
   const calendars = { accounts: () => (fixed.calendar === undefined ? ground.accounts() : null), taken };
   const notes = new DbNotes(ground.db, scope);
   const own = ownTasksOver(ownTasks, { workspace, tasks, plans, clock });

@@ -30,23 +30,22 @@ import type { Services } from './services.ts';
 /** What changing what a project is called needs, as the page's form does. */
 const NAMING: Need = { area: 'chart', level: 'edit', orArea: 'settings' };
 
-/** What a project is called, beside its name: its code, and the names it had. */
-const [CODE, FORMER] = [
-  z
-    .string()
-    .nullable()
-    .describe('A short code, 1 to 10 letters and digits, for lists and the payments file; null: none'),
-  z
-    .array(z.string())
-    .describe(
-      'Other names it had or is known by, all of them, in place of those it has: records under them are its own',
-    ),
-];
+/** The names a project had. */
+const FORMER = z
+  .array(z.string())
+  .describe('Other names it had or is known by, all of them, in place of those it has: records under them are its own');
 
 /** A project to make. */
 const CREATE = z.strictObject({
   name: z.string(),
-  code: CODE.default(null),
+  code: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe(
+      'Its key, which its tasks are numbered by (HS: HS-1, HS-2): 2 to 10 Latin letters and digits, a letter first; ' +
+        'null or left out: made from the name',
+    ),
   formerNames: FORMER.default([]),
   start: z.iso.date().exactOptional().describe('The day it starts; left out: today'),
   deadline: z.iso.date().nullable().default(null).describe('The day it is due; null or left out: not agreed yet'),
@@ -57,7 +56,14 @@ const CREATE = z.strictObject({
 const CHANGE = z.strictObject({
   project: z.string().min(1).max(200).describe('The project, by its id, its name, its code or a former name'),
   name: z.string().exactOptional(),
-  code: CODE.exactOptional(),
+  code: z
+    .string()
+    .nullable()
+    .exactOptional()
+    .describe(
+      'Its short code. Of a project kept in Vikha, the key of its tasks: another one numbers them all anew, each still ' +
+        'found by the keys it had, and it cannot be taken away. Of a tracker’s, 1 to 10 letters and digits; null: none',
+    ),
   formerNames: FORMER.exactOptional(),
   start: z.iso.date().exactOptional().describe('The day it starts'),
   deadline: z.iso.date().nullable().exactOptional().describe('The day it is due; null: not agreed yet'),

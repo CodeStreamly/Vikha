@@ -3,14 +3,19 @@
 /** The rows of the example a workspace started from, deleted for good inside the transaction that keeps it without. */
 import { sql } from 'kysely';
 import type { ExampleRows } from '../../application/workspacePorts.ts';
+import { holdProjects } from './projects.ts';
 import type { In } from './queries.ts';
 import { dropExampleWork } from './work.ts';
 import { holdWork } from './workHeld.ts';
 
-/** Delete the projects made for this reason and every task in them, once nobody saves a task, with the links that name one. */
+/**
+ * Delete the projects made for this reason and every task in them, once nobody saves a project or a task, with the
+ * links that name one.
+ */
 async function deleteProjects({ db, scope }: In, reason: string): Promise<void> {
   const made = sql`SELECT project FROM project_log WHERE workspace_id = ${scope} AND action = 'project.add'
     AND comment ~ ${reason}`;
+  await holdProjects({ db, scope });
   await holdWork({ db, scope });
   await sql`DELETE FROM task_links WHERE workspace_id = ${scope} AND blocks_key IN (SELECT task_key FROM task_keys
     JOIN tasks ON tasks.workspace_id = task_keys.workspace_id AND tasks.id = task_keys.task_id

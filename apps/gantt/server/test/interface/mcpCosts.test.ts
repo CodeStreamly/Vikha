@@ -50,6 +50,13 @@ test('AC2: a procurement moves to a project an agent names by any of its names, 
   assert.deepEqual([moved['project'], off['project']], [WEBSITE, null]);
 });
 
+test('AC2: an agent changes the procurement it names, not another', async () => {
+  const fetch = await appAfter('record_cost', makeAgentCost());
+  await kept(fetch, 'record_cost', makeAgentCost({ title: 'Error tracker' }));
+  const { id, title, amount } = await kept(fetch, 'change_cost', { cost: 'CO-002', amount: 45 });
+  assert.deepEqual([id, title, amount], ['CO-002', 'Error tracker', 45]);
+});
+
 test('AC2: a fee is recorded with the payments it is paid for, in its currency at the rate an agent names', async () => {
   const fetch = await app();
   const fee = { ...makeAgentCost({ kind: 'fee', billing: 'once', currency: 'EUR' }), payments: ['PL-1'], rate: 1.2 };
@@ -60,6 +67,7 @@ test('AC2: a fee is recorded with the payments it is paid for, in its currency a
 
 test('AC2 AC3: a procurement an agent removed is brought back as it was, with its history, and only once', async () => {
   const fetch = await appAfter('record_cost', makeAgentCost());
+  await asked(fetch, 'change_cost', { ...FIRST, seats: 2 });
   await asked(fetch, 'remove_cost', FIRST);
   const gone = await asked(fetch, 'change_cost', { ...FIRST, amount: 45 });
   const back = await kept(fetch, 'restore_cost', FIRST);
@@ -69,7 +77,7 @@ test('AC2 AC3: a procurement an agent removed is brought back as it was, with it
     [
       'No procurement «CO-001» among those that may be seen',
       30,
-      ['Agent: added Design seats', 'Agent: removed Design seats', 'Agent: brought back Design seats'],
+      ['added', 'changed', 'removed', 'brought back'].map((what) => `Agent: ${what} Design seats`),
       'No procurement «CO-001» was removed',
     ],
   );

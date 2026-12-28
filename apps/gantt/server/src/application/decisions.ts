@@ -32,6 +32,8 @@ import {
   type Deciding,
   type ProblemDecided,
 } from '../domain/deciding.ts';
+import { keysNow, problemIdNow } from '../domain/keysNow.ts';
+import { itemCalled } from '../domain/taskSaid.ts';
 import type { Asker } from './author.ts';
 import { heldClock } from './copyParts.ts';
 import { NotFoundError } from './money.ts';
@@ -140,21 +142,23 @@ export async function decideProblem(
   by: Asked<DismissalChange>,
 ): Promise<Dismissal> {
   const [found, deciding] = await judged(sources, by);
-  const about = by.change.action === 'problem.return' ? problemGone(found, asked) : problemNow(found, asked);
-  const decided = problemDecided(about, deciding);
+  const about = { ...asked, id: problemIdNow(asked.id, keysNow(found.plan.items)) };
+  const problem = by.change.action === 'problem.return' ? problemGone(found, about) : problemNow(found, about);
+  const decided = problemDecided(problem, deciding);
   await sources.decisions.keepProblem(decided);
   return problemShown(decided);
 }
 
 /**
- * Set a mark on a task or take it off, so that a check leaves the task alone; returns the mark.
+ * Set a mark on a task, called by a key it has or had, or take it off, so that a check leaves the task alone; returns
+ * the mark, by the key it has.
  *
  * @throws NotFoundError for a task the person does not see, DecisionRefusedError or RefusedError.
  */
 export async function markItem(sources: DecidingSources, asked: MarkAsked, by: Asked<MarkChange>): Promise<MarkAsked> {
   const [{ plan }, deciding] = await judged(sources, by);
-  const item = plan.items.find(({ key }) => key === asked.key);
+  const item = itemCalled(plan.items, asked.key);
   if (item === undefined) throw new NotFoundError(asked.key);
   await sources.decisions.keepMark(markDecided(item, asked, deciding));
-  return asked;
+  return { ...asked, key: item.key };
 }

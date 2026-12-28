@@ -16,13 +16,16 @@ import { sql, type Selectable, type Transaction } from 'kysely';
 import type { CommentSaid, OwnTasksStore, TaskMaking } from '../../application/ports.ts';
 import { threadOf } from '../../domain/commentThreads.ts';
 import type { OwnTask, OwnTasks, TasksHeld, TasksWritten } from '../../domain/ownTasks.ts';
+import { isKey } from '../../domain/projectKeys.ts';
 import { NO_WORKSPACE, RefusedError } from '../../domain/recording.ts';
+import type { KeysBeside } from '../../domain/taskNumbers.ts';
 import { TaskUnseenError } from '../../domain/taskRefusals.ts';
 import { changing } from './changes.ts';
 import type { TaskTables } from './decisionTables.ts';
 import { WorkspaceStore, type In } from './queries.ts';
 import { heldUnder, inPortions, linesBy } from './rows.ts';
 import type { Database } from './schema.ts';
+import { holdTasks, keyedAnew, keyTaken } from './taskNumbers.ts';
 import { changedColumns, changeOf, commentOf, lineRow, rowOf } from './taskRows.ts';
 import { tasksHeld } from './tasksHeld.ts';
 import { workHeld, type WorkHeld } from './workHeld.ts';
@@ -83,21 +86,6 @@ export async function writeTasks(
   await inPortions(logged, (some) => db.insertInto('task_log').values(some).execute());
 }
 
-/** The next key of the workspace, never given again once this transaction ends well; its prefix taken with the first. */
-async function nextKey({ db, scope }: In, prefix: () => Promise<string>): Promise<string> {
-  const take = async (): Promise<string | undefined> => {
-    const { rows } = await sql<{ key: string }>`UPDATE task_numbers
-      SET next_number = next_number + 1, updated_at = now() WHERE workspace_id = ${scope}
-      RETURNING prefix || '-' || (next_number - 1) AS key`.execute(db);
-    return rows[0]?.key;
-  };
-  const taken = await take();
-  if (taken !== undefined) return taken;
-  const start = await prefix();
-  await db.insertInto('task_numbers').values({ workspace_id: scope, prefix: start, next_number: 2 }).execute();
-  return `${start}-1`;
-}
-
 /** The key of the task already made for this id, by which it is called now. */
 async function madeBefore({ db, scope }: In, asked: string): Promise<string | undefined> {
   const made = db.selectFrom('tasks').select('id').where('workspace_id', '=', scope).where('asked_as', '=', asked);
@@ -145,7 +133,7 @@ export class DbTasks extends WorkspaceStore implements OwnTasksStore {
   }
 
   /**
-   * Keep the task `make` makes, under the workspace's next key; its key, or that of the task made for the same `asked`.
+   * Keep the task `make` makes, under the next key of its project; its key, or that of the task made for the same `asked`.
    *
    * @remarks
    * Two makings of one workspace take turns, so the second of two at once reads the task of the first; the database
@@ -153,11 +141,11 @@ export class DbTasks extends WorkspaceStore implements OwnTasksStore {
    *
    * @throws RefusedError in a copy that holds no workspace; what `make` throws, nothing kept.
    */
-  make({ prefix, make, asked }: TaskMaking): Promise<string> {
+  make({ keys, project, make, asked }: TaskMaking): Promise<string> {
     return this.#inTurn(async ({ at, held, rows }) => {
       const before = asked === null ? undefined : await madeBefore(at, asked);
       if (before !== undefined) return before;
-      const key = await nextKey(at, prefix);
+      const key = await keyTaken(at, { held, project: project(held), keys });
       const [id, written] = [randomUUID(), make(held, key)];
       const ids = new Map([...rows.ids, [key, id]]);
       await writeTasks(at, written, { ...rows, ids, asked });
@@ -170,15 +158,15 @@ export class DbTasks extends WorkspaceStore implements OwnTasksStore {
   }
 
   /**
-   * Keep what the change makes of the tasks held now, with the lines of their histories.
+   * Keep what the change makes of the tasks held now, with the lines of their histories; the key its task is called by.
    *
    * @throws RefusedError in a copy that holds no workspace; what the change throws, nothing kept.
    */
-  change(change: (held: TasksHeld) => TasksWritten): Promise<TasksWritten> {
+  change(change: (held: TasksHeld) => TasksWritten, keys: KeysBeside): Promise<string> {
     return this.#inTurn(async ({ at, held, rows }) => {
       const written = change(held);
       await writeTasks(at, written, rows);
-      return written;
+      return keyedAnew(at, written, { held, ids: rows.ids, keys });
     });
   }
 
@@ -217,16 +205,17 @@ export class DbTasks extends WorkspaceStore implements OwnTasksStore {
       const at = this.in(trx);
       if (!(await holdWorkspace(at))) throw gone;
       await sql`SELECT pg_advisory_xact_lock_shared(hashtext('work'), hashtext((${at.scope})::text))`.execute(trx);
-      await sql`SELECT pg_advisory_xact_lock(hashtext('tasks'), hashtext((${at.scope})::text))`.execute(trx);
+      await holdTasks(at);
       const work = await workHeld(at);
       const { tasks, ids } = await tasksHeld(at, work);
       const own = await trx
         .selectFrom('projects')
-        .select('project')
+        .select(['project', 'code'])
         .where('workspace_id', '=', at.scope)
         .where('is_own', '=', true)
         .execute();
-      const held = { tasks, work: work.work, projects: new Set(own.map(({ project }) => project)) };
+      const projects = new Map(own.map(({ project, code }) => [project, code !== null && isKey(code) ? code : null]));
+      const held = { tasks, work: work.work, projects };
       return save({ at, held, rows: { ids, work } });
     });
   }

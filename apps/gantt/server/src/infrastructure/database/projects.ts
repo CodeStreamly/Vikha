@@ -3,17 +3,23 @@
 /**
  * The projects a workspace knows in the database: one row per project, with its sources, its code and the names it had,
  * and one row per change people made to those.
+ *
+ * @remarks
+ * The code of a project kept in Vikha is the key of its tasks, so a save of one holds the workspace's tasks too, always
+ * after its projects.
  */
 import { sql } from 'kysely';
 import { z } from 'zod';
-import type { Opened, ProjectsStore } from '../../application/ports.ts';
+import type { Opened, ProjectsStore, ProjectWriting } from '../../application/ports.ts';
 import type { ChangedProject } from '../../domain/changingProjects.ts';
 import { unchangedSince } from '../../domain/conflict.ts';
+import { projectKey, startsHeld, type StartHeld } from '../../domain/projectKeys.ts';
 import type { KnownProject, ProjectStep } from '../../domain/projects.ts';
 import { changing } from './changes.ts';
 import { openedToMaker } from './makerAccess.ts';
 import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
 import { entryOf, entryRow } from './rows.ts';
+import { holdTasks, numberBy, tasksNumbered } from './taskNumbers.ts';
 
 /** The names a project had, as kept. */
 const FORMER = z.array(z.object({ name: z.string(), until: z.iso.date().nullable() }));
@@ -70,14 +76,19 @@ async function known(at: In): Promise<KnownProject[]> {
 }
 
 /**
- * Every project of the workspace, held until the transaction ends.
+ * Hold the workspace's projects until this transaction ends, once every write of them before it is over.
  *
  * @remarks
  * Two writes of one workspace's projects take turns on a transaction-level advisory lock on the projects and the
  * workspace, so the second starts from what the first kept, and no two projects take one name at once.
  */
+export async function holdProjects({ db, scope }: In): Promise<void> {
+  await sql`SELECT pg_advisory_xact_lock(hashtext('projects'), hashtext((${scope})::text))`.execute(db);
+}
+
+/** Every project of the workspace, held until the transaction ends. */
 async function heldInTurn(at: In): Promise<KnownProject[]> {
-  await sql`SELECT pg_advisory_xact_lock(hashtext('projects'), hashtext((${at.scope})::text))`.execute(at.db);
+  await holdProjects(at);
   return known(at);
 }
 
@@ -123,6 +134,20 @@ async function writeChanged(
   return { ...project, log: [...log, step] };
 }
 
+/** Write the project as `write` makes it of those kept, and number its tasks by the key it newly has, if it has one. */
+async function writeKeyed(at: In, kept: readonly KnownProject[], write: ProjectWriting): Promise<KnownProject> {
+  await holdTasks(at);
+  const tasks = await tasksNumbered(at);
+  const changed = write(kept, startsHeld(tasks));
+  const { project } = changed;
+  const written = await writeChanged(at, kept, changed);
+  const [before, key] = [kept.find(({ id }) => id === project.id), projectKey(project)];
+  if (key === null || (before !== undefined && projectKey(before) === key)) return written;
+  const own = tasks.filter((task) => task.project === project.id);
+  await numberBy(at, key, own);
+  return written;
+}
+
 /** Inside a transaction, write the project as `naming` makes it of those kept, with its line; nothing for null. */
 export async function writeNaming(
   at: In,
@@ -158,11 +183,14 @@ export class DbProjects extends WorkspaceStore implements ProjectsStore {
    *
    * @throws ConflictError when its history grew since it was opened; RefusedError in a copy that holds no workspace.
    */
-  change({ id, seen }: Opened, change: (kept: readonly KnownProject[]) => ChangedProject): Promise<KnownProject> {
+  change(
+    { id, seen }: Opened,
+    change: (known: readonly KnownProject[], starts: readonly StartHeld[]) => ChangedProject,
+  ): Promise<KnownProject> {
     const written = changing(this.in(), async (trx) => {
       const kept = await heldInTurn(this.in(trx));
       unchangedSince(kept.find((project) => project.id === id)?.log ?? [], seen, 'project');
-      return writeChanged(this.in(trx), kept, change(kept));
+      return writeKeyed(this.in(trx), kept, change);
     });
     return withinWorkspace(written);
   }
@@ -175,10 +203,13 @@ export class DbProjects extends WorkspaceStore implements ProjectsStore {
    *
    * @throws RefusedError in a copy that holds no workspace.
    */
-  add(make: (kept: readonly KnownProject[]) => ChangedProject, maker: string | null): Promise<KnownProject> {
+  add(
+    make: (known: readonly KnownProject[], starts: readonly StartHeld[]) => ChangedProject,
+    maker: string | null,
+  ): Promise<KnownProject> {
     const written = changing(this.in(), async (trx) => {
       const kept = await heldInTurn(this.in(trx));
-      const made = await writeChanged(this.in(trx), kept, make(kept));
+      const made = await writeKeyed(this.in(trx), kept, make);
       if (maker !== null) await openedToMaker(this.in(trx), maker, made);
       return made;
     });

@@ -16,7 +16,7 @@ interface RowsHeld {
   readonly changed: ReadonlyMap<string, string>;
 }
 
-/** Every key of the workspace's tasks and every key they block. */
+/** Every key of the workspace's tasks, and every key they block, a task kept in Vikha by the key it has now. */
 async function keysHeld({ db, scope }: In): Promise<KeysHeld & Pick<RowsHeld, 'ids'>> {
   const keys = await db
     .selectFrom('task_keys')
@@ -31,10 +31,15 @@ async function keysHeld({ db, scope }: In): Promise<KeysHeld & Pick<RowsHeld, 'i
     .where('workspace_id', '=', scope)
     .orderBy('position')
     .execute();
-  const [present, former] = [keys.filter((row) => row.is_present), keys.filter((row) => !row.is_present)];
+  const ids = new Map(keys.map((row) => [row.task_key, row.task_id]));
+  const newest = new Map(keys.map((row) => [row.task_id, row.task_key]));
+  const present = keys.filter((row) => row.is_present);
+  const former = keys.filter((row) => !row.is_present || newest.get(row.task_id) !== row.task_key);
+  const keyOf = new Map(present.map((row) => [row.task_id, row.task_key]));
+  const keyNow = new Map(keys.map((row) => [row.task_key, keyOf.get(row.task_id)]));
   return {
-    ids: new Map(keys.map((row) => [row.task_key, row.task_id])),
-    keyOf: new Map(present.map((row) => [row.task_id, row.task_key])),
+    ids,
+    keyOf,
     formerOf: linesBy(
       former,
       (row) => row.task_id,
@@ -43,7 +48,7 @@ async function keysHeld({ db, scope }: In): Promise<KeysHeld & Pick<RowsHeld, 'i
     blocksOf: linesBy(
       links,
       (row) => row.task_id,
-      (row) => row.blocks_key,
+      ({ blocks_key: key }) => keyNow.get(key) ?? key,
     ),
   };
 }

@@ -24,7 +24,7 @@ import {
   makeWholeDraft,
   NOW,
 } from '../ownTasks.ts';
-import { MemoryProjects } from '../projects.ts';
+import { atAcme, MemoryProjects } from '../projects.ts';
 import { makeMoving } from '../work.ts';
 
 test('a task is «Checkout» of «Harbor», made by pm-1 and not started, unless said otherwise', () => {
@@ -60,7 +60,7 @@ test('the family is a milestone, a task under it and a sub-task under that', () 
     ],
   );
   const { tasks, work, projects } = makeHeldTasks();
-  assert.deepEqual([tasks.length, work, [...projects]], [3, USUAL_WORK, ['harbor', 'pier']]);
+  assert.deepEqual([tasks.length, work, [...projects.keys()]], [3, USUAL_WORK, ['harbor', 'pier']]);
 });
 
 test('what is said is «Hi» of pm-1, and an id of its making is one the page sends', () => {
@@ -88,9 +88,9 @@ const harborKept = (): MemoryTasks => new MemoryTasks(new MemoryWork(), new Memo
 
 test('the store in memory numbers the tasks, makes one asked for twice once, and gives a refused number back', async () => {
   const store = harborKept();
-  const prefix = (): Promise<string> => Promise.resolve('ACME');
+  const [keys, project] = [await atAcme(), (): string => 'harbor'];
   const making = (title: string, asked: string | null): TaskMaking => ({
-    ...{ prefix, asked },
+    ...{ keys, project, asked },
     make: (held, key) => madeTask(held, { ...makeTaskAdding({ title }), key }, makeTaskSaver()),
   });
   await assert.rejects(store.make(making('', null)));
@@ -102,9 +102,9 @@ test('the store in memory numbers the tasks, makes one asked for twice once, and
 
 test('the store in memory keeps the lines of a change and what is said', async () => {
   const store = harborKept();
-  await store.change((held) => madeTask(held, { ...makeTaskAdding(), key: 'ACME-1' }, makeTaskSaver()));
+  await store.change((held) => madeTask(held, { ...makeTaskAdding(), key: 'ACME-1' }, makeTaskSaver()), await atAcme());
   const change = makeTaskChanging({ title: 'Checkout' }, { title: 'Pay' });
-  await store.change((held) => changedTask(held, { ...change, key: 'ACME-1' }, makeTaskSaver()));
+  await store.change((held) => changedTask(held, { ...change, key: 'ACME-1' }, makeTaskSaver()), await atAcme());
   await store.say(makeSaid());
   await store.say(makeSaid({ text: 'Yes', to: 'said-1' }));
   const [task] = (await store.all()).tasks;

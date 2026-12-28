@@ -51,6 +51,18 @@ test('a milestone is late from the day after its due day, unless it is done, can
   ]);
 });
 
+test('#816 AC3: a milestone called by another key is no new event, and is told by the key it has now', () => {
+  const late = { formerKeys: ['OLD-1', 'OLD-7'], due: '2026-12-01', history: [makeMove()] };
+  const plan = makeEmptyPlan({ items: [makeMilestone(late)] });
+  const [moved, overdue] = (['milestone.moved', 'milestone.late'] as const).map((kind) =>
+    planEvents(plan, kind, makeReading()).map((event) => [event.id, event.data]),
+  );
+  assert.partialDeepStrictEqual(moved, [
+    ['milestone.moved:OLD-1:2026-12-02:2026-12-01:2026-12-10', { milestone: 'AC-1' }],
+  ]);
+  assert.partialDeepStrictEqual(overdue, [['milestone.late:OLD-1:2026-12-01', { milestone: 'AC-1' }]]);
+});
+
 test('each receipt added is an event at the moment it was recorded; its edits and deletes are none', () => {
   const log = [
     makeLogEntry('receipt.add', { summary: 'received 100 EUR' }),

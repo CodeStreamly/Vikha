@@ -87,6 +87,20 @@ test('AC2 AC3: an agent changes only what it names of approved time off, and tak
   assert.equal(held?.log.at(-1)?.summary, `${line} withdrawn, ${day}`);
 });
 
+test('AC2: an agent changes the time off it names, not another', async () => {
+  const id = `${FIRST_ID.slice(0, -1)}2`;
+  const both = [makeKeptTimeOff({ state: 'approved' }), makeKeptTimeOff({ id, state: 'approved' })];
+  const { client, call } = await asking(DECIDER, ...both);
+  await call('change_time_off', { timeOff: id, note: 'Moved' });
+  assert.deepEqual(
+    (await client.timeOff.all()).map((held) => [held.id, held.note]),
+    [
+      [FIRST_ID, 'Trip'],
+      [id, 'Moved'],
+    ],
+  );
+});
+
 /** What a client is told of the fields every tool of the time off shares. */
 const [WHICH, HOURS, NOTE] = [
   'The id of the time off (read_people)',

@@ -38,7 +38,7 @@ test('the demo is made with a check switched off, a problem that is not one and 
   const check = { rule: 'lowEvm', project: 'acmewebsite', on: false };
   assert.deepEqual(
     [checks, dismissed, marks],
-    [[{ ...check, ...said }], [makeDismissed({ ...about, ...said })], { 'AC-3': { shared: true } }],
+    [[{ ...check, ...said }], [makeDismissed({ ...about, ...said })], [{ item: 'AC-3', mark: 'shared', isOn: true }]],
   );
   assert.notEqual(facts, '');
 });
@@ -46,7 +46,7 @@ test('the demo is made with a check switched off, a problem that is not one and 
 test('a milestone the demo decided about is not marked, and a rule that found nothing is passed over', async () => {
   const { decisions } = await withExample({ off: 'overNorm', dismissed: 'lowEvm' });
   const { checks, dismissed, marks } = await decisions.all();
-  assert.deepEqual([checks, dismissed.map(({ id }) => id), marks], [[], ['lowEvm:AC-2:lowSpi'], {}]);
+  assert.deepEqual([checks, dismissed.map(({ id }) => id), marks], [[], ['lowEvm:AC-2:lowSpi'], []]);
   const quiet = await withExample({ off: 'overNorm', dismissed: 'overNorm' });
   assert.deepEqual(quiet.decisions.told, []);
 });
@@ -57,7 +57,7 @@ test('#386 AC5: what the example decided goes with it, and what a person decided
   await decisions.keepCheck({ rule: 'dayOff', project: null, entry });
   await copy.clearExample(makeEmail('pat'));
   const { checks, dismissed, marks } = await decisions.all();
-  assert.deepEqual([checks.map(({ rule }) => rule), dismissed, marks], [['dayOff'], [], {}]);
+  assert.deepEqual([checks.map(({ rule }) => rule), dismissed, marks], [['dayOff'], [], []]);
 });
 
 test('#434: the example’s people put in their photos, all but its owner’s, and they go with it', async () => {

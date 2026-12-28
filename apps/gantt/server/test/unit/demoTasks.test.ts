@@ -41,9 +41,9 @@ test('the demo’s own tasks stand under and block the ones they name, and each 
       .filter(({ project }) => project === 'harbor')
       .map(({ key, title, parent, blocks, state }) => [key, title, parent, blocks, state]),
     [
-      ['ACME-1', 'Launch', null, [], 'todo'],
-      ['ACME-2', 'Form', 'ACME-1', [], 'progress'],
-      ['ACME-3', 'Words', null, ['ACME-2'], 'todo'],
+      ['HARB-1', 'Launch', null, [], 'todo'],
+      ['HARB-2', 'Form', 'HARB-1', [], 'progress'],
+      ['HARB-3', 'Words', null, ['HARB-2'], 'todo'],
     ],
   );
 });

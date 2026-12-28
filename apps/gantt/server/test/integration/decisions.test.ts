@@ -45,7 +45,7 @@ test('AC5: the decisions about a check are read back in the order they were made
     const { checks, dismissed, marks } = await store.all();
     assert.deepEqual(
       [checks, dismissed, marks],
-      [[makeCheckDecision(), makeCheckDecision({ project: null }), makeCheckDecision({ on: true })], [], {}],
+      [[makeCheckDecision(), makeCheckDecision({ project: null }), makeCheckDecision({ on: true })], [], []],
     );
   });
 });
@@ -60,13 +60,23 @@ test('AC6: a problem said not to be one is read back with its facts, and as retu
   });
 });
 
-test('AC2, AC3: the last word on a mark counts, and each one said stays in the table', async () => {
+test('AC2, AC3: the last word on a mark is read, in the order they were said, and each one said stays in the table', async () => {
   await withWorkspace(async (db) => {
     const store = new DbDecisions(db, COPY_WORKSPACE);
     for (const said of [makeMarked('AC-1'), makeMarked('AC-2'), makeMarked('AC-1', false)]) await store.keepMark(said);
     await store.keepMark({ ...makeMarked('AC-2'), mark: 'noDate' });
     const { rows } = await sql<{ kept: string }>`SELECT count(*)::text AS kept FROM item_marks`.execute(db);
-    assert.deepEqual([(await store.all()).marks, rows], [{ 'AC-2': { noDate: true, shared: true } }, [{ kept: '4' }]]);
+    assert.deepEqual(
+      [(await store.all()).marks, rows],
+      [
+        [
+          { item: 'AC-2', mark: 'shared', isOn: true },
+          { item: 'AC-1', mark: 'shared', isOn: false },
+          { item: 'AC-2', mark: 'noDate', isOn: true },
+        ],
+        [{ kept: '4' }],
+      ],
+    );
   });
 });
 
@@ -79,7 +89,7 @@ test('two workspaces decide apart, and the delete of one takes its own decisions
     const before = await theirs.all();
     await theirs.keepProblem(makeSaid());
     await new DbWorkspaces(db, new Sealer(makeKey())).wipe(acme);
-    const none = { checks: [], dismissed: [], marks: {} };
+    const none = { checks: [], dismissed: [], marks: [] };
     assert.deepEqual(
       [before, await ours.all(), await theirs.all()],
       [none, none, { ...none, dismissed: [makeDismissed()] }],

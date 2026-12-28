@@ -168,6 +168,6 @@ export interface KeptTask {
   agents?: false | null;
   /** Who said it is not for coding agents, and when; null when nobody did. */
   agentsBy?: { by: string | null; at: string } | null;
-  /** Every key it had before, each still leading to it; absent when it had none. */
+  /** Every key it had before, the first one first, the present one too once it came back to it; absent when it had none. */
   formerKeys?: string[];
 }

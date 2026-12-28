@@ -24,10 +24,10 @@ test('AC1, AC2: a milestone, a task and a sub-task are made one after another an
     '',
     makeTaskAdding({ kind: 'subtask', parent: task.key, estimate: 8, state: 'progress' }),
   );
-  assert.deepEqual([over.key, task.key, sub.key], ['ACME-1', 'ACME-2', 'ACME-3']);
-  assert.deepEqual([task['epic'], task['ai'], task['due']], ['ACME-1', true, '2026-12-20']);
+  assert.deepEqual([over.key, task.key, sub.key], ['HARB-1', 'HARB-2', 'HARB-3']);
+  assert.deepEqual([task['epic'], task['ai'], task['due']], ['HARB-1', true, '2026-12-20']);
   assert.deepEqual([sub['estimate'], sub['estimateAt'], sub['remaining']], [8, '2026-12-03', 8]);
-  assert.deepEqual([await opened(dana, 'ACME-1'), await opened(dana, 'ACME-3')], [over, sub]);
+  assert.deepEqual([await opened(dana, 'HARB-1'), await opened(dana, 'HARB-3')], [over, sub]);
 });
 
 test('AC3: a change is answered with its line, by the person the server knows', async () => {
@@ -46,8 +46,8 @@ test('AC1, AC3: a task and a change asked for again are answered 200 as they are
   const [first, second] = [await saved(dana, '', once), await saved(dana, '', once)];
   assert.deepEqual([first['title'], second], ['Checkout', first]);
   const change = makeTaskChanging({ title: 'Checkout' }, { title: 'Pay' });
-  const [changed, again] = [await saved(dana, '/ACME-1', change), await saved(dana, '/ACME-1', change)];
-  assert.deepEqual([again, await opened(dana, 'ACME-2')], [changed, undefined]);
+  const [changed, again] = [await saved(dana, '/HARB-1', change), await saved(dana, '/HARB-1', change)];
+  assert.deepEqual([again, await opened(dana, 'HARB-2')], [changed, undefined]);
 });
 
 test('AC4: a comment and an answer to it are kept with their author and their time, in one thread', async () => {
@@ -87,8 +87,8 @@ test('AC6: a field that may not be so is answered 422 with its name and its kind
   const dana = await tasking();
   const [status, answer] = await sent(dana, '', makeTaskAdding({ title: ' ' }));
   assert.deepEqual([status, answer], [422, { error: 'It is required', field: 'title', kind: 'empty' }]);
-  assert.equal(await opened(dana, 'ACME-1'), undefined);
-  assert.equal((await saved(dana, '', makeTaskAdding())).key, 'ACME-1');
+  assert.equal(await opened(dana, 'HARB-1'), undefined);
+  assert.equal((await saved(dana, '', makeTaskAdding())).key, 'HARB-1');
 });
 
 test('AC6: a change over one somebody else made is answered 409 with the task as it is now', async () => {
@@ -100,7 +100,7 @@ test('AC6: a change over one somebody else made is answered 409 with the task as
   assert.deepEqual([status, kind, task], [409, 'changed', now]);
 });
 
-test.each(['', '/ACME-1', '/ACME-1/comments'])(
+test.each(['', '/HARB-1', '/HARB-1/comments'])(
   'AC6: one who may edit neither the tasks nor the chart is answered 403 at %j',
   async (path) => {
     const dana = await tasking({ role: 'manager', access: { areas: { tasks: 'view', chart: 'view' } } });
@@ -145,8 +145,8 @@ test('AC6: a body of another shape is answered 400', async () => {
   const dana = await tasking();
   const paths = [
     ['', {}],
-    ['/ACME-1', { task: {}, was: {}, comment: null }],
-    ['/ACME-1/comments', { text: ' ' }],
+    ['/HARB-1', { task: {}, was: {}, comment: null }],
+    ['/HARB-1/comments', { text: ' ' }],
   ] as const;
   const answers = await Promise.all(paths.map(([path, body]) => sent(dana, path, body)));
   assert.deepEqual(
@@ -159,10 +159,10 @@ test('AC6: a task and a project one does not see are answered 404 as ones there 
   const dana = await tasking(HARBOR);
   const { key } = await saved(dana, '', makeTaskAdding());
   const elsewhere = await sent(dana, '', makeTaskAdding({ project: 'pier' }));
-  const comment = await sent(dana, '/ACME-404/comments', { text: 'Hi' });
-  const change = await sent(dana, '/ACME-404', makeTaskChanging({ title: 'A' }, { title: 'B' }));
+  const comment = await sent(dana, '/HARB-404/comments', { text: 'Hi' });
+  const change = await sent(dana, '/HARB-404', makeTaskChanging({ title: 'A' }, { title: 'B' }));
   const [gone, move] = [
-    'no task or project ACME-404 on the chart',
+    'no task or project HARB-404 on the chart',
     await sent(dana, `/${key}`, makeTaskChanging({ project: 'harbor' }, { project: 'pier' })),
   ];
   assert.deepEqual(

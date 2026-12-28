@@ -181,7 +181,8 @@ function emptyBook(doc: RawPaymentsDoc): Imported {
 
 /** The payments file as the database's payments, each placed in a project where one matches. */
 export function imported(doc: RawPaymentsDoc, { items, projects }: Pick<GanttPlan, 'items' | 'projects'>): Imported {
-  const byKey = new Map(items.map((item) => [item.key, item]));
+  const former = items.flatMap((item) => (item.formerKeys ?? []).map((key) => [key, item] as const));
+  const byKey = new Map([...former, ...items.map((item) => [item.key, item] as const)]);
   const book = emptyBook(doc);
   for (const p of doc.payments ?? []) {
     if ((p.plan_status ?? '').toLowerCase() === 'cancelled') continue;

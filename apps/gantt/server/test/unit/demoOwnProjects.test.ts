@@ -15,7 +15,7 @@ test('the demo’s own project is made by the PM, on the plan with no task, and 
   const { plan } = await copy.parts().plans.last();
   const { log, ...shown } = plan.projects.find(({ own }) => own === true) ?? { id: '' };
   assert.deepEqual(shown, {
-    ...{ id: 'harbor', name: 'Harbor', own: true, start: '2026-12-07', deadline: '2027-02-26' },
+    ...{ id: 'harbor', name: 'Harbor', code: 'HARB', own: true, start: '2026-12-07', deadline: '2027-02-26' },
     ...{ priority: 0, team: [] },
   });
   assert.deepEqual(

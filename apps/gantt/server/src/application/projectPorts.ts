@@ -2,8 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What the use cases of projects need from outside: the projects a workspace knows, with their names and their log. */
 import type { ChangedProject } from '../domain/changingProjects.ts';
+import type { StartHeld } from '../domain/projectKeys.ts';
 import type { KnownProject } from '../domain/projects.ts';
 import type { Opened } from './paymentPorts.ts';
+
+/** What makes a project, or changes one, of those kept and of what the keys of the workspace's own tasks start with. */
+export type ProjectWriting = (known: readonly KnownProject[], starts: readonly StartHeld[]) => ChangedProject;
 
 /** The projects the workspace knows, each with the names it had. */
 export interface ProjectsStore {
@@ -20,9 +24,13 @@ export interface ProjectsStore {
    * Keep the project as `change` makes it of those kept, read again after any other change, and add the line to its
    * history, in one transaction; returns it with that line.
    *
+   * @remarks
+   * A key it newly has numbers its tasks again in the same transaction (`domain/taskNumbers.ts`): each keeps its number
+   * where that is free, and every key it had still leads to it.
+   *
    * @throws ConflictError when its history grew since the change was opened; whatever `change` throws, nothing kept.
    */
-  change(opened: Opened, change: (known: readonly KnownProject[]) => ChangedProject): Promise<KnownProject>;
+  change(opened: Opened, change: ProjectWriting): Promise<KnownProject>;
   /**
    * Keep the project `make` makes beside those kept, read again after any other change, with the first line of its
    * history, and open it to its maker (null: to nobody), in one transaction.
@@ -32,5 +40,5 @@ export interface ProjectsStore {
    *
    * @throws whatever `make` throws, nothing kept.
    */
-  add(make: (known: readonly KnownProject[]) => ChangedProject, maker: string | null): Promise<KnownProject>;
+  add(make: ProjectWriting, maker: string | null): Promise<KnownProject>;
 }

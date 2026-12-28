@@ -46,9 +46,14 @@ const REFUSED = [403, { error: 'Only the owner and the managers of this workspac
 test('AC1: a manager makes a project, recorded by them, and it is on the plan at once', async () => {
   const copy = await renamingCopy();
   const dana = await clientOf(copy);
-  const summary = 'New project «Harbor»: start 2026-12-07; deadline 2027-02-26';
+  const summary = 'New project «Harbor»: code «HARB»; start 2026-12-07; deadline 2027-02-26';
   const log = [{ ...makeAdding({ by: 'dev-1', summary }), at: '2026-12-03T14:05' }];
-  const project = { ...{ id: 'harbor', name: 'Harbor', own: true }, start: '2026-12-07', deadline: '2027-02-26', log };
+  const project = {
+    ...{ id: 'harbor', name: 'Harbor', code: 'HARB', own: true },
+    start: '2026-12-07',
+    deadline: '2027-02-26',
+    log,
+  };
   assert.deepEqual(await made(dana), [200, { project }]);
   const { plan } = await copy.plans.last();
   assert.deepEqual(plan.projects.at(-1), { ...project, priority: 0, team: [] });

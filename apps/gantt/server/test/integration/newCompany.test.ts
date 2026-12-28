@@ -93,8 +93,8 @@ async function nothingFails(browser: AcmeBrowser): Promise<void> {
 
 test('a company with one person and nothing else keeps its first task, and nothing it asks fails', async () => {
   await inNewCompany(async (browser) => {
-    await keepTasks(browser, { key: 'ACME-1' });
-    assert.deepEqual(await drawnIn(browser), [['ACME-1', 'task', null, 'To Do', null]]);
+    await keepTasks(browser, { key: 'HARB-1' });
+    assert.deepEqual(await drawnIn(browser), [['HARB-1', 'task', null, 'To Do', null]]);
     await nothingFails(browser);
   });
 }, 60_000);
@@ -126,13 +126,13 @@ async function replaceEverything(browser: AcmeBrowser): Promise<WorkLists> {
 
 test('a company that renamed and removed every status and type it started with works by its own', async () => {
   await inNewCompany(async (browser) => {
-    await keepTasks(browser, { key: 'ACME-1', kind: 'bug' });
+    await keepTasks(browser, { key: 'HARB-1', kind: 'bug' });
     const lists = await replaceEverything(browser);
     const [kind, state] = [typeCalled(lists, 'Our subtask').id, statusCalled(lists, 'Our review').id];
-    await browser.send('POST /api/tasks', posted('/api/tasks', makeTaskAdding({ kind, state, parent: 'ACME-1' })));
+    await browser.send('POST /api/tasks', posted('/api/tasks', makeTaskAdding({ kind, state, parent: 'HARB-1' })));
     assert.deepEqual(await drawnIn(browser), [
-      ['ACME-1', 'task', 'Our bug', 'To Do', 'Our todo'],
-      ['ACME-2', 'subtask', 'Our subtask', 'In Review', 'Our review'],
+      ['HARB-1', 'task', 'Our bug', 'To Do', 'Our todo'],
+      ['HARB-2', 'subtask', 'Our subtask', 'In Review', 'Our review'],
     ]);
     await nothingFails(browser);
   });
@@ -140,7 +140,7 @@ test('a company that renamed and removed every status and type it started with w
 
 test('#241 AC4: a status with tasks says how many there are, and once told where they go, it goes and they are there', async () => {
   await inNewCompany(async (browser) => {
-    await keepTasks(browser, { key: 'ACME-1', state: 'review' });
+    await keepTasks(browser, { key: 'HARB-1', state: 'review' });
     const review = statusCalled(USUAL_WORK, 'review');
     const change = makeStatusRemoved(review);
     const refused = await browser.send(
@@ -149,9 +149,9 @@ test('#241 AC4: a status with tasks says how many there are, and once told where
     );
     const said = z.object({ field: z.string(), kind: z.string(), tasks: z.number() }).parse(JSON.parse(refused));
     assert.deepEqual([browser.answers.at(-1)?.status, said], [422, { field: 'to', kind: 'tasks', tasks: 1 }]);
-    assert.deepEqual(await drawnIn(browser), [['ACME-1', 'task', null, 'In Review', null]]);
+    assert.deepEqual(await drawnIn(browser), [['HARB-1', 'task', null, 'In Review', null]]);
     await reworked(browser, makeStatusRemoved(review, 'progress'));
-    assert.deepEqual(await drawnIn(browser), [['ACME-1', 'task', null, 'In Progress', null]]);
+    assert.deepEqual(await drawnIn(browser), [['HARB-1', 'task', null, 'In Progress', null]]);
   });
 }, 60_000);
 
@@ -169,8 +169,8 @@ async function removedByAgent(browser: AcmeBrowser, status: string, to: string):
 
 test('#241 AC4: an agent that removes a status is told where its tasks stand now', async () => {
   await inNewCompany(async (browser) => {
-    await keepTasks(browser, { key: 'ACME-1', state: 'review' });
+    await keepTasks(browser, { key: 'HARB-1', state: 'review' });
     assert.deepEqual(await removedByAgent(browser, 'review', 'done'), [['done', 1]]);
-    assert.deepEqual(await drawnIn(browser), [['ACME-1', 'task', null, 'Done', null]]);
+    assert.deepEqual(await drawnIn(browser), [['HARB-1', 'task', null, 'Done', null]]);
   });
 }, 60_000);

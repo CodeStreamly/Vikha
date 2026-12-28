@@ -10,8 +10,9 @@
 import type { ProjectAction, ProjectChange } from '@vikha/domain';
 import { CostsService } from '../src/application/costs.ts';
 import { PaymentsService } from '../src/application/money.ts';
+import type { Books } from '../src/application/money.ts';
 import { ProjectsService } from '../src/application/projectChanges.ts';
-import type { Opened, ProjectsStore } from '../src/application/ports.ts';
+import type { Opened, ProjectsStore, ProjectWriting } from '../src/application/ports.ts';
 import { PlanService } from '../src/application/refresh.ts';
 import {
   changedProject,
@@ -20,10 +21,12 @@ import {
   type ProjectChanging,
 } from '../src/domain/changingProjects.ts';
 import { unchangedSince } from '../src/domain/conflict.ts';
+import { projectKey, type StartHeld } from '../src/domain/projectKeys.ts';
 import type { KnownProject, ProjectStep } from '../src/domain/projects.ts';
 import { FieldRefusedError, RefusedError } from '../src/domain/recording.ts';
 import type { SeenProject } from '../src/domain/sourcedProjects.ts';
 import type { StoredPayment } from '../src/domain/stored.ts';
+import type { KeysBeside } from '../src/domain/taskNumbers.ts';
 import type { SourcedTask } from '../src/domain/tasks.ts';
 import { makePlanSources } from './moneyServices.ts';
 import { CLOCK, loadedPayments, MemoryCosts, sourcedTasks, type MemoryPayments } from './support.ts';
@@ -53,7 +56,7 @@ export function makeProjectChange(
 export function makeChanging(over: Partial<ProjectChanging> = {}): ProjectChanging {
   const now = { today: '2026-12-03', at: '2026-12-03T14:05' };
   const person = { people: new Set(['pm-1']), projects: 'all' } as const;
-  return { change: makeProjectChange(), ...person, keptUnder: new Set(), ...now, ...over };
+  return { change: makeProjectChange(), ...person, keptUnder: new Set(), starts: [], ...now, ...over };
 }
 
 /** What a change is refused over: the website beside Lumen Works, by one who sees every project, unless given. */
@@ -112,10 +115,18 @@ export function tasksBesideLumen(): SourcedTask[] {
   );
 }
 
+/** The tasks a save of a project may number anew. */
+export interface NumberedTasks {
+  readonly starts: () => readonly StartHeld[];
+  readonly number: (project: KnownProject) => void;
+}
+
 /** The projects known in memory, and how many times they were written. */
 export class MemoryProjects implements ProjectsStore {
   known: readonly KnownProject[];
   writes = 0;
+  /** The workspace's own tasks; null where none are kept. */
+  tasks: NumberedTasks | null = null;
   /** Whom each project made was opened to, by email; null for nobody. */
   readonly openedTo: (string | null)[] = [];
 
@@ -137,23 +148,23 @@ export class MemoryProjects implements ProjectsStore {
   }
 
   /** Keep the project changed, with its line, when its history is as long as it was when the change was opened. */
-  async change(
-    { id, seen }: Opened,
-    change: (known: readonly KnownProject[]) => ChangedProject,
-  ): Promise<KnownProject> {
-    const log = this.known.find((project) => project.id === id)?.log ?? [];
+  async change({ id, seen }: Opened, change: ProjectWriting): Promise<KnownProject> {
+    const before = this.known.find((project) => project.id === id);
+    const log = before?.log ?? [];
     unchangedSince(log, seen, 'project');
-    const { project, step } = change(this.known);
+    const { project, step } = change(this.known, this.tasks?.starts() ?? []);
     const kept = { ...project, log: [...log, step] };
     await this.keep((known) => [...known.filter((one) => one.id !== id), kept]);
+    if (before === undefined || projectKey(before) !== projectKey(kept)) this.tasks?.number(kept);
     return kept;
   }
 
   /** Keep the project made, with its line, and say whom it is opened to. */
-  async add(make: (known: readonly KnownProject[]) => ChangedProject, maker: string | null): Promise<KnownProject> {
-    const { project, step } = make(this.known);
+  async add(make: ProjectWriting, maker: string | null): Promise<KnownProject> {
+    const { project, step } = make(this.known, this.tasks?.starts() ?? []);
     const made = { ...project, log: [step] };
     await this.keep((known) => [...known, made]);
+    this.tasks?.number(made);
     this.openedTo.push(maker);
     return made;
   }
@@ -168,6 +179,14 @@ async function keepNamed(
   if (changed === null) return;
   const kept = store.known.find(({ id }) => id === changed.project.id);
   await store.change({ id: changed.project.id, seen: kept?.log?.length ?? 0 }, () => changed);
+}
+
+/** What keys are made beside at the address `acme`, with no tracker's. */
+export const atAcme = (): Promise<KeysBeside> => Promise.resolve({ address: 'acme', tracker: new Set<string>() });
+
+/** The use cases of what projects are called over this store, new keys made at the address `acme`. */
+export function namingOver(store: ProjectsStore, { plans, clock }: Omit<Books, 'payments'>): ProjectsService {
+  return new ProjectsService({ store, plans, clock, keys: atAcme });
 }
 
 /** A workspace whose tracker renames a project: its use cases, stores and what the tracker answers next. */
@@ -204,6 +223,6 @@ export async function renamingCopy(known: readonly KnownProject[] = []): Promise
   const plans = new PlanService({ ...sources, tasks, projects, clock });
   const books = { payments, plans, clock };
   const services = { money: new PaymentsService(books), costs: new CostsService(procurements, books) };
-  const naming = new ProjectsService({ store: projects, plans, clock });
+  const naming = namingOver(projects, { plans, clock });
   return { tracker, plans, ...services, naming, payments, procurements, projects };
 }

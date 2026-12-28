@@ -146,10 +146,11 @@ interface TaskKeysTable extends OwnedColumns {
   is_present: boolean;
 }
 
-/** What the keys of a workspace's own tasks are made of. */
+/** One start of the keys of a workspace's own tasks, and how far its numbers went. */
 interface TaskNumbersTable extends ChangingColumns {
   prefix: string;
   next_number: Generated<number>;
+  is_shared: Generated<boolean>;
 }
 
 /** One task that waits for a task kept in Vikha, by its key. */

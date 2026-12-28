@@ -95,12 +95,20 @@ export function termsOf({ project, title, amount, dueByContract, termsDays }: St
   return { project, title, amount, dueByContract, termsDays };
 }
 
-/** The payment, and the terms its log keeps, of the projects these ids stand for now. */
-export function paymentMoved(payment: StoredPayment, now: (project: string | null) => string | null): StoredPayment {
+/** What the projects and the tasks a record is kept under are called by now. */
+export interface CalledNow {
+  readonly project: (kept: string | null) => string | null;
+  readonly key: (kept: string) => string;
+}
+
+/** The payment, and the terms its log keeps, of the projects these ids stand for now, and of the tasks by their keys now. */
+export function paymentMoved(payment: StoredPayment, { project: now, key }: CalledNow): StoredPayment {
   const log = payment.log.map((step) =>
     step.before === undefined ? step : { ...step, before: { ...step.before, project: now(step.before.project) } },
   );
-  return { ...payment, project: now(payment.project), log };
+  const { epic, task } = payment;
+  const paidFor = { epic: epic === null ? null : key(epic), task: task === null ? null : key(task) };
+  return { ...payment, ...paidFor, project: now(payment.project), log };
 }
 
 /**

@@ -37,7 +37,7 @@ async function harbor(rights: 'read' | 'propose' = 'propose'): Promise<DanasClie
   const dana = await tasking(undefined, rights);
   const call = callerOf(dana, KEY);
   await call('create_task', { title: 'Launch', project: 'Harbor', type: 'epic', ...AGREED });
-  await call('create_task', { title: 'Cart', project: 'Harbor', parent: 'ACME-1', ...AGREED });
+  await call('create_task', { title: 'Cart', project: 'Harbor', parent: 'HARB-1', ...AGREED });
   return dana;
 }
 
@@ -46,8 +46,8 @@ async function answers(client: DanasClient): Promise<unknown[]> {
   const call = callerOf(client);
   const told: unknown[] = [];
   for (const [task, type] of [
-    ['ACME-1', 'epic'],
-    ['ACME-2', 'bug'],
+    ['HARB-1', 'epic'],
+    ['HARB-2', 'bug'],
   ] as const) {
     for (const [name, args] of [
       ['read_task', { task }],
@@ -130,15 +130,15 @@ test('AC6: a project one does not see and its tasks are told as ones there are n
   assert.deepEqual([await made('harbor'), await made('quay')], [none('harbor'), none('quay')]);
   assert.deepEqual(
     [
-      await call('read_task', { task: 'ACME-1' }),
-      await call('read_task', { task: 'ACME-9' }),
-      await call('change_task', { task: 'ACME-2', title: 'Renamed', ...AGREED }),
-      await call('comment_task', { task: 'ACME-2', text: 'Hi', by: AGREED.by }),
+      await call('read_task', { task: 'HARB-1' }),
+      await call('read_task', { task: 'HARB-9' }),
+      await call('change_task', { task: 'HARB-2', title: 'Renamed', ...AGREED }),
+      await call('comment_task', { task: 'HARB-2', text: 'Hi', by: AGREED.by }),
     ],
-    ['ACME-1', 'ACME-9', 'ACME-2', 'ACME-2'].map((key) => [true, unseen(key)]),
+    ['HARB-1', 'HARB-9', 'HARB-2', 'HARB-2'].map((key) => [true, unseen(key)]),
   );
-  const [isError, refused] = await call('create_task', { title: 'New', project: 'pier', parent: 'ACME-1', ...AGREED });
-  assert.deepEqual([isError, refused], [true, unseen('ACME-1')]);
+  const [isError, refused] = await call('create_task', { title: 'New', project: 'pier', parent: 'HARB-1', ...AGREED });
+  assert.deepEqual([isError, refused], [true, unseen('HARB-1')]);
 });
 
 /** Who the last comment and the last line of a task are signed by. */
@@ -148,11 +148,11 @@ const SIGNED = z.object({
 
 test('AC3, AC4: a save by the workspace’s key is signed by the person it names, one of the plan', async () => {
   const call = callerOf(await harbor(), KEY);
-  await call('change_task', { task: 'ACME-2', title: 'Pay', ...AGREED });
-  const [, answer] = await call('comment_task', { task: 'ACME-2', text: 'Hi', by: 'dev-1' });
+  await call('change_task', { task: 'HARB-2', title: 'Pay', ...AGREED });
+  const [, answer] = await call('comment_task', { task: 'HARB-2', text: 'Hi', by: 'dev-1' });
   const { task } = SIGNED.parse(answer);
   assert.deepEqual([task.history, task.comments], [[{ by: 'pm-1' }], [{ by: 'dev-1' }]]);
-  assert.deepEqual(await call('comment_task', { task: 'ACME-2', text: 'Hi', by: 'nobody' }), [
+  assert.deepEqual(await call('comment_task', { task: 'HARB-2', text: 'Hi', by: 'nobody' }), [
     true,
     'who enters it is not a person of the plan',
   ]);

@@ -18,7 +18,6 @@ import { CostsService } from '../src/application/costs.ts';
 import { PaymentsService, type Books } from '../src/application/money.ts';
 import type { Clock, ErrorReporter } from '../src/application/ports.ts';
 import { RateService } from '../src/application/rates.ts';
-import { ProjectsService } from '../src/application/projectChanges.ts';
 import { PlanEventsService } from '../src/application/planEvents.ts';
 import { PlanService } from '../src/application/refresh.ts';
 import { UpdateService } from '../src/application/updates.ts';
@@ -35,7 +34,7 @@ import { MemorySettings } from './memorySettings.ts';
 import { makeRecords } from './memoryRecords.ts';
 import { profilesOver } from './profiles.ts';
 import { MemoryTasks, tasksOver } from './memoryTasks.ts';
-import { MemoryProjects } from './projects.ts';
+import { MemoryProjects, namingOver } from './projects.ts';
 import { FakeNbu, FIXTURES, loadedPayments, MemoryRates, rawItems, type MemoryPayments } from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
 import { accessOver, CountingSecrets, StoppedMoment } from './access.ts';
@@ -98,7 +97,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     money: new PaymentsService(books),
     rates: new RateService(new FakeNbu(), new MemoryRates(), CLOCK),
     costs: new CostsService(costs, books),
-    projects: new ProjectsService({ store: projects, plans, clock: CLOCK }),
+    projects: namingOver(projects, { plans, clock: CLOCK }),
     tasks: tasksOver(ownTasks, { plans, clock: CLOCK }),
     ...{ decisions, timeOff, cards, notes, work, profiles },
     updates: new UpdateService(RUNNING, new FakeReleases(), null),

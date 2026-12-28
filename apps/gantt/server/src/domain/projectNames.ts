@@ -20,7 +20,7 @@ export interface NamedProject {
 }
 
 /** The id of a project whose name has no Latin letter and no digit: no name reads as it ({@link idRead}). */
-export const NAMELESS = 'none';
+const NAMELESS = 'none';
 
 /**
  * A project's first id, in the page's address: «Acme — Website» is `acmewebsite`.

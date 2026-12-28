@@ -22,8 +22,11 @@ task may also stand under no milestone.
 - **Cancelling it.** A cancelled task stays with its history and can be opened again. Nothing is deleted.
 - **Through an AI agent.** Yours does the same under your rights, and each change and comment says that an agent
   made it for you ([AI agents](../agents.md)).
-- **Its key.** The company's own letters and a number, never given twice. A task that gets another key still opens by the
-  one it had.
+- **Its key.** The project's code and a number, never given twice: `VH-1`, `VH-2`. Give the project another code, and its
+  tasks are numbered by it, each with its own number where that one is free. A task moved to another project takes the
+  next number there. It still opens by every key it had. In a project with no code the letters are the company's own.
+- **A code for the keys.** 2 to 10 Latin letters and digits, a letter first. One that another project has, or whose tasks
+  had it, is refused. A code can be changed and not taken away.
 
 A milestone is made and changed by whoever may change the plan; any other task by whoever may change tasks.
 

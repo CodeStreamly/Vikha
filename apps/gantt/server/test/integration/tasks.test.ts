@@ -54,7 +54,7 @@ test('AC1: the tasks of a workspace are numbered one after another, each workspa
   await withMigrated(async (db) => {
     const [acme, lumen] = await twoWorkspaces(db);
     const [ours, theirs] = [await harborIn(db, scopeFor(acme)), await harborIn(db, scopeFor(lumen))];
-    const keys = [await made(ours), await made(ours), await made(theirs, undefined, 'LUME'), await made(ours)];
+    const keys = [await made(ours), await made(ours), await made(theirs, undefined, 'lume'), await made(ours)];
     assert.deepEqual(keys, ['ACME-1', 'ACME-2', 'LUME-1', 'ACME-3']);
     const read = [(await ours.all()).tasks, (await theirs.all()).tasks];
     assert.deepEqual(
@@ -67,7 +67,7 @@ test('AC1: the tasks of a workspace are numbered one after another, each workspa
 test('AC1: what the keys start with is asked for once, and never changes', async () => {
   await withWorkspace(async (db) => {
     const store = await harborIn(db);
-    assert.deepEqual([await made(store), await made(store, undefined, 'OTHER')], ['ACME-1', 'ACME-2']);
+    assert.deepEqual([await made(store), await made(store, undefined, 'other')], ['ACME-1', 'ACME-2']);
   });
 });
 
@@ -209,7 +209,7 @@ test('AC7: a key the task had is read as one that leads to it, and is never give
     await sql`UPDATE task_keys SET is_present = false`.execute(db);
     await sql`UPDATE task_keys SET is_present = true WHERE task_key = 'ACME-1'`.execute(db);
     const [back] = (await store.all()).tasks;
-    assert.deepEqual([back?.key, back?.formerKeys], ['ACME-1', ['OTHER-1']]);
+    assert.deepEqual([back?.key, back?.formerKeys], ['ACME-1', ['ACME-1', 'OTHER-1']]);
   });
 });
 

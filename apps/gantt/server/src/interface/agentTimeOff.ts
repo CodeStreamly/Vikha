@@ -115,7 +115,7 @@ async function heldOf(services: Services, id: string, caller: Caller): Promise<O
   const held = planSeen(plan, await viewerIn(services, caller)).timeOff.find((one) => one.id === id);
   if (held?.kind === undefined) throw new RefusedError(`No time off «${id}» among those that may be changed`);
   const { person, from, to, hours, kind, note } = held;
-  return { held, off: { person, from, to, hours, kind, note, reason: '' } };
+  return { held, off: { person, from, to, hours, kind, note } };
 }
 
 /** Take a step on time off already there, with what it changes of it. */
@@ -138,7 +138,7 @@ export const TIME_OFF: readonly Registering[] = [
       'time off takes hours from the person.',
     run: (services, { by, comment, person, from, to = from, hours, kind, note }, caller) => {
       const action = caller.access.areas.timeOff === 'edit' ? ('timeOff.add' as const) : ('timeOff.ask' as const);
-      const off = { person, from, to, hours, kind, note, reason: '' };
+      const off = { person, from, to, hours, kind, note };
       return kept(services, { action, held: null, off }, { caller, by, comment });
     },
   }),

@@ -60,7 +60,7 @@ test('a line of a history is that change, with the draft’s name before it', ()
 test('a change is one of who sees every project, no record kept, and is refused for its field or taken', () => {
   assert.deepEqual(makeChanging(), {
     ...{ change: makeProjectChange(), people: new Set(['pm-1']), projects: 'all', keptUnder: new Set() },
-    ...{ today: '2026-12-03', at: '2026-12-03T14:05' },
+    ...{ starts: [], today: '2026-12-03', at: '2026-12-03T14:05' },
   });
   assert.deepEqual(makeChanging({ projects: [] }).projects, []);
   assert.deepEqual(

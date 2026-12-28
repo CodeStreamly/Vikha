@@ -46,7 +46,7 @@ function makeBuilt(over: Partial<GanttPlan> = {}): Built {
     items: [
       makeMilestone({ assignee: 'dev-1', due: '2026-12-03' }),
       makeMilestone({ key: 'AC-2', assignee: 'pm-1' }),
-      makeMilestone({ key: 'AC-3', assignee: 'dev-1', project: 'app' }),
+      makeMilestone({ key: 'AC-3', formerKeys: ['OLD-3'], assignee: 'dev-1', project: 'app' }),
     ],
     payments: [makePlanPayment(), makePlanPayment({ id: 'P-2', project: 'app' })],
     costs: [makePlanCost({ owner: 'dev-1' })],
@@ -202,6 +202,12 @@ test('one limited to the site is told of the app and its task as of what does no
       [['AC-1'], 1, []],
     ],
   );
+});
+
+test('#816 AC4: a task is found by a key it had, only by one who sees it', async () => {
+  const unknown = 'No task «old-3» among those that may be seen';
+  assert.deepEqual(await tasksRead({ task: 'old-3' }), [['AC-3'], 2, []]);
+  assert.deepEqual(await tasksRead({ task: 'old-3' }, SITE_ONLY), [[], 2, [unknown]]);
 });
 
 test('without the money area a filtered plan holds no payment and counts none', async () => {

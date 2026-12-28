@@ -22,8 +22,8 @@ import { makeSaid, makeTaskAdding, makeTaskChanging } from '../ownTasks.ts';
 import { makeMoving, makeStatusAdded, statusCalled } from '../work.ts';
 import { makeKey } from '../workspaces.ts';
 import { clearExample } from './clearedExample.ts';
-import { queriesOf, twoWorkspaces, withMigrated } from './databases.ts';
-import { changed, made } from './savedTasks.ts';
+import { queriesOf, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
+import { changed, made, waitsFor } from './savedTasks.ts';
 
 /** The example's «Harbor» with this many tasks and one under the first, and a person's «Pier», empty; the tasks' store. */
 async function planted(db: Kysely<Database>, id: string, many = 2): Promise<DbTasks> {
@@ -90,6 +90,14 @@ test('an example of two tasks and one of five go in the same number of queries',
     const few = await queriesOf(db, (counting) => clearExample(counting, acme));
     assert.equal(await queriesOf(db, (counting) => clearExample(counting, lumen)), few);
     assert.equal(await rowsLeft(db), '0,0,0,0,0,2');
+  });
+});
+
+test('the example goes once a save of a project before it is over, so neither waits for the other for good', async () => {
+  await withWorkspace(async (db, _, id) => {
+    await planted(db, id);
+    assert.equal(await waitsFor(db, 'projects', () => clearExample(db, id)), true);
+    assert.equal(await rowsLeft(db), '0,0,0,0,0,1');
   });
 });
 

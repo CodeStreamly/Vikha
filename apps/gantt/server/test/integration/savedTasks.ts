@@ -4,7 +4,7 @@
 import type { TaskAdding, TaskChanging } from '@vikha/domain';
 import { sql, type Kysely } from 'kysely';
 import { changedTask, madeTask } from '../../src/domain/savingTasks.ts';
-import type { TasksWritten } from '../../src/domain/ownTasks.ts';
+import type { TasksHeld, TasksWritten } from '../../src/domain/ownTasks.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import type { Scope } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
@@ -17,23 +17,25 @@ import { COPY_WORKSPACE, startedBeside } from './databases.ts';
 /** Leaves what is written as it is. */
 const asIs = (written: TasksWritten): TasksWritten => written;
 
-/** Make this task in the store, its keys starting with ACME unless told otherwise, signed so when told; its key. */
+/** Make this task in the store, its workspace at `acme` unless told otherwise, signed so when told; its key. */
 export function made(
   store: DbTasks,
   asked: TaskAdding = makeTaskAdding(),
-  prefix = 'ACME',
+  address = 'acme',
   signed = asIs,
 ): Promise<string> {
   return store.make({
-    prefix: () => Promise.resolve(prefix),
+    keys: { address, tracker: new Set() },
+    project: () => asked.task.project,
     make: (held, key) => signed(madeTask(held, { ...asked, key }, makeTaskSaver())),
     asked: asked.id ?? null,
   });
 }
 
-/** Change the task with this key as asked. */
-export function changed(store: DbTasks, key: string, asked: TaskChanging): Promise<TasksWritten> {
-  return store.change((held) => changedTask(held, { ...asked, key }, makeTaskSaver()));
+/** Change the task with this key as asked; the key it is called by then. */
+export function changed(store: DbTasks, key: string, asked: TaskChanging): Promise<string> {
+  const change = (held: TasksHeld): TasksWritten => changedTask(held, { ...asked, key }, makeTaskSaver());
+  return store.change(change, { address: 'acme', tracker: new Set() });
 }
 
 /** The store of the tasks of a workspace that keeps «Harbor». */

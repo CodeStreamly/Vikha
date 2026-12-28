@@ -4,6 +4,10 @@
  * Whether a name or a code a project would newly have is free: another project may have it, and a name may read as an
  * id that is another project's or that records are kept under.
  *
+ * @remarks
+ * A code that is the key of a project kept in Vikha is free only where no other project's tasks have or had it before
+ * their numbers either.
+ *
  * @security one who sees only some projects - a name that reads as the id of another project or as one a former name of
  * another gives, or that reads as an id the project does not have yet and the name of another now reads as, or payments
  * or procurements are kept under, is refused; a refusal names the project that holds the name or the id only to one who
@@ -12,6 +16,7 @@
 import type { Access, ProjectNaming } from '@vikha/domain';
 import { NameTakenError } from './namingRefusals.ts';
 import { idRead, idsOf, isCalled } from './projectNames.ts';
+import type { StartHeld } from './projectKeys.ts';
 import type { KnownProject } from './projects.ts';
 import { FieldRefusedError } from './recording.ts';
 import { isProjectReached } from './seen.ts';
@@ -30,6 +35,8 @@ export interface ClaimedBeside {
   readonly projects: Access['projects'];
   /** The project ids payments and procurements, deleted ones included, are kept under, as they are kept. */
   readonly keptUnder: ReadonlySet<string>;
+  /** What the keys of tasks start with, those they had too, and the project each start is of. */
+  readonly starts: readonly StartHeld[];
 }
 
 /** The first of these projects the person sees; undefined when they see none of them. */
@@ -79,7 +86,29 @@ function pushingRefusal({ field, said }: Claim, { held, others, projects }: Clai
   return holders.length === 0 ? null : sharedRefusal({ field, said }, seenOf(holders, projects));
 }
 
+/** The refusal of a key other projects' tasks have or had; null when it is free, and for a project of a tracker. */
+function keyRefusal({ field, said }: Claim, { held, others, projects, starts }: ClaimedBeside): NameTakenError | null {
+  if (field !== 'code' || held.own === undefined) return null;
+  const holders = starts.filter(({ start, project }) => start === said && project !== held.id);
+  if (holders.length === 0) return null;
+  const ids = new Set(holders.map(({ project }) => project));
+  const seen = seenOf(
+    others.filter(({ id }) => ids.has(id)),
+    projects,
+  );
+  return new NameTakenError(
+    field,
+    said,
+    seen === undefined ? null : { name: seen.name, isFormer: seen.own !== undefined },
+  );
+}
+
 /** The refusal of a name or a code the project may not newly have beside the others; null when it may. */
 export function claimRefusal(claim: Claim, beside: ClaimedBeside): FieldRefusedError | null {
-  return takenRefusal(claim, beside) ?? addressRefusal(claim, beside) ?? pushingRefusal(claim, beside);
+  return (
+    takenRefusal(claim, beside) ??
+    keyRefusal(claim, beside) ??
+    addressRefusal(claim, beside) ??
+    pushingRefusal(claim, beside)
+  );
 }

@@ -19,8 +19,8 @@ import { changed, made } from './savedTasks.ts';
 /** The id both workspaces' first task is asked for with. */
 const MAKING = '6f1c7a52-3d0e-4b8e-9a41-2c5b7d9e0f13';
 
-/** What the keys of both start with: Acme's by its first address, `workspace`, Quillbrook's planted so. */
-const PREFIX = 'WORK';
+/** What the keys of both start with: Acme's by the name of its project, Quillbrook's planted so. */
+const PREFIX = 'HARB';
 
 /** Quillbrook's task under the first key Acme gives, with a task it blocks, a line of its history and a comment. */
 export async function quillbrookTasks(db: Kysely<Database>, scope: Scope): Promise<void> {

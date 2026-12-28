@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import type { GanttPlan, WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
+import { marksNow } from '../../src/domain/keysNow.ts';
 import { posted, read, toCopy } from '../authorizing.ts';
 import { makeCheckDecision, makeDecisionChange, makeDismissed, MemoryDecisions } from '../decisions.ts';
 import { danasClientOver, fromDana, toldBy, type DanasClient } from '../grantPeople.ts';
@@ -47,7 +48,10 @@ async function deciding(
 ): Promise<DanasClient & { readonly decisions: MemoryDecisions }> {
   const last = async () => {
     const { checks, dismissed, marks } = await decisions.all();
-    return { plan: { ...made(), checks: [...checks], dismissed: [...dismissed], marks }, notes: [] };
+    return {
+      plan: { ...made(), checks: [...checks], dismissed: [...dismissed], marks: marksNow(marks, (key) => key) },
+      notes: [],
+    };
   };
   return { ...(await danasClientOver(last, dana, { decisions })), decisions };
 }
@@ -129,9 +133,22 @@ test('AC3: a task marked as shared is shown so, and cleared when the mark is tak
     [await marked(true), await marked(false)],
     [
       [[200, { mark: { key: 'AC-1', mark: 'shared', on: true } }], { 'AC-1': { shared: true } }],
-      [[200, { mark: { key: 'AC-1', mark: 'shared', on: false } }], { 'AC-1': { shared: false } }],
+      [[200, { mark: { key: 'AC-1', mark: 'shared', on: false } }], {}],
     ],
   );
+});
+
+test('#816 AC4: a task and a problem called by a key the task had are decided about by the key it has', async () => {
+  const [site, app] = makeLate().items;
+  assert.ok(site !== undefined && app !== undefined);
+  const renumbered = (): GanttPlan => ({ ...makeLate(), items: [{ ...site, formerKeys: ['OLD-1'] }, app] });
+  const dana = await deciding(undefined, undefined, renumbered);
+  const problem = { id: 'overdue:OLD-1', facts: LATE };
+  const mark = { key: 'OLD-1', mark: 'shared', on: true };
+  const dismissed = await sent(dana, '', { problem, change: makeDecisionChange('problem.dismiss') });
+  const marked = await sent(dana, '/marks', { mark, change: makeDecisionChange('item.mark') });
+  assert.partialDeepStrictEqual(dismissed, [200, { problem: { id: 'overdue:AC-1' } }]);
+  assert.deepEqual(marked, [200, { mark: { ...mark, key: 'AC-1' } }]);
 });
 
 test('what a manager of the site alone does not see is not there: the app, its problem and its task', async () => {

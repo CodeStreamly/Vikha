@@ -216,7 +216,7 @@ test('a project is changed in the same number of queries beside one and beside t
       const opened = { id: changed.project.id, seen: 0 };
       return queriesOf(db, (counting) => new DbProjects(counting, COPY_WORKSPACE).change(opened, () => changed));
     };
-    assert.deepEqual([await run(1), await run(20)], [6, 6]);
+    assert.deepEqual([await run(1), await run(20)], [8, 8]);
   });
 });
 

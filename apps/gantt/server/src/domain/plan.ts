@@ -18,6 +18,7 @@ import { daysAway, people } from './people.ts';
 import { historyStartOf } from './planDates.ts';
 import { projectOf, type KnownProject } from './projects.ts';
 import { projectShown } from './projectShown.ts';
+import { keyOrder } from './taskPrefix.ts';
 import type { SourcedTask } from './tasks.ts';
 import type { Team } from './team.ts';
 
@@ -82,12 +83,6 @@ function withBlockers(items: ReadonlyMap<string, GanttItem>): GanttItem[] {
   });
 }
 
-/** An item's key in its source's order: the number after the dash counts, so 9 comes before 10. */
-function keyOrder(item: GanttItem): readonly [string, number] {
-  const [prefix = '', number = ''] = item.key.split(/-(.*)/su);
-  return [prefix, /^\d+$/u.test(number) ? Number(number) : 0];
-}
-
 /** One entry per worklog on the drawn items, by day, key and person. */
 function worklogs(src: Sources, keys: ReadonlySet<string>): Worklog[] {
   const out = src.tasks
@@ -134,7 +129,7 @@ export function buildPlan(src: Sources): GanttPlan {
     people: everyone,
     timeOff: daysAway(src.team, everyone),
     projects: projects(named, all, src.priorities),
-    items: drawn.sort(byKeys(keyOrder)),
+    items: drawn.sort(byKeys(({ key }) => keyOrder(key))),
     worklogs: worklogs(src, new Set(drawn.map((it) => it.key))),
   };
 }

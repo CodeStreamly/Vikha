@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { USUAL_WORK } from '@vikha/domain';
 import { test } from 'vitest';
 import { sourcedOwn } from '../../src/domain/sourcedOwn.ts';
-import { besideOwn, prefixesTaken, prefixFor, prefixOf } from '../../src/domain/taskPrefix.ts';
+import { besideOwn, keyOrder, prefixesTaken, prefixFor, prefixOf } from '../../src/domain/taskPrefix.ts';
 import { makeOwnTask, makeTold } from '../ownTasks.ts';
 import { sourcedTasks } from '../support.ts';
 
@@ -44,6 +44,16 @@ test('AC1: the starts of the tasks read and of the tracker’s projects chosen a
   assert.deepEqual([...prefixesTaken([task], ['LW'])], [prefixOf(task.item.key), 'LW']);
   assert.deepEqual([...prefixesTaken([task])], [prefixOf(task.item.key)]);
   assert.deepEqual([...prefixesTaken([], 'all')], []);
+});
+
+test('a key stands in the plan by what is before its dash, then by its number, one with no number first', () => {
+  assert.deepEqual(['HS-10', 'HS', 'HS-x1', 'HS-1x', 'HS-1-2'].map(keyOrder), [
+    ['HS', 10],
+    ['HS', 0],
+    ['HS', 0],
+    ['HS', 0],
+    ['HS', 0],
+  ]);
 });
 
 test('a tracker’s project whose keys start as those of Vikha’s own tasks is left out, and said to be once', () => {

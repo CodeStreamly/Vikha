@@ -12,7 +12,8 @@ import { makeChanging, makeKnown, makeLumen, saveRefusal } from '../projects.ts'
 
 /** The project made so beside the website and Lumen Works. */
 function made(over: Partial<ProjectAsked> = {}, making: Partial<ProjectChanging> = {}): ReturnType<typeof madeProject> {
-  return madeProject([makeKnown(), makeLumen()], makeAsked(over), makeChanging({ change: makeAdding(), ...making }));
+  const changing = makeChanging({ change: makeAdding(), ...making });
+  return madeProject([makeKnown(), makeLumen()], makeAsked(over), { ...changing, address: 'acme' });
 }
 
 /** The field and the words the project is refused with; «kept» when it is taken. */
@@ -21,9 +22,9 @@ function refusal(over: Partial<ProjectAsked>, making: Partial<ProjectChanging> =
 }
 
 test('AC1: a project is kept as asked, with the line that made it, which asks no reason and has nothing before it', () => {
-  const summary = 'New project «Harbor»: start 2026-12-07; deadline 2027-02-26';
-  assert.deepEqual(made(), {
-    project: makeHarbor(),
+  const summary = 'New project «Harbor»: code «HRB»; start 2026-12-07; deadline 2027-02-26';
+  assert.deepEqual(made({ code: 'HRB' }), {
+    project: makeHarbor({ code: 'HRB' }),
     step: { ...makeAdding({ summary }), at: '2026-12-03T14:05' },
   });
 });
@@ -77,7 +78,7 @@ test('a project with no name, a code of signs, a deadline before the start or a 
     ],
     [
       ['name', 'a name takes 1 to 200 characters'],
-      ['code', 'the code takes 1 to 10 letters and digits, with no spaces'],
+      ['code', 'the key takes 2 to 10 Latin letters and digits, a letter first'],
       ['deadline', 'the deadline cannot be before the start'],
       ['formerNames', 'a name takes 1 to 200 characters'],
     ],
@@ -127,4 +128,18 @@ test('a former name that reads as an id of another project is refused to anyone:
       [null, 'kept'],
     ],
   );
+});
+
+test('a name with no Latin letter gives an id of the Latin ones it is read with, and one that has none a plain word', () => {
+  const [lighthouse, tower] = ['\u041c\u0430\u044f\u043a', '\u706f\u5854'];
+  const idOf = (name: string, ...kept: string[]): string => made({ name }, { keptUnder: new Set(kept) }).project.id;
+  assert.deepEqual(
+    [idOf(lighthouse), idOf(lighthouse, 'maiak'), idOf(tower), idOf(tower, 'project'), idOf('Harbor \u041a')],
+    ['maiak', 'maiak2', 'project', 'project2', 'harbor'],
+  );
+});
+
+test('a key that starts the tasks of any project there is refused to one being made, whatever id that project has', () => {
+  const starts = [{ start: 'PIER', project: 'none' }];
+  assert.deepEqual(refusal({ code: 'PIER' }, { starts }), ['code', '«PIER» is taken by another project']);
 });

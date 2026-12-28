@@ -157,7 +157,7 @@ test("AC5: the example's rows go and the person's own stay, their fee no longer 
 test('AC5: what the example decided about its problems goes, and what a person decided stays', async () => {
   const { checks, dismissed, marks } = await leftInAcme((db, acme) => new DbDecisions(db, scopeFor(acme)).all());
   const reasons = [...checks, ...dismissed].map(({ comment }) => comment);
-  assert.deepEqual([reasons, marks], [['Ours', 'Ours'], { Ours: { shared: true } }]);
+  assert.deepEqual([reasons, marks], [['Ours', 'Ours'], [{ item: 'Ours', mark: 'shared', isOn: true }]]);
 });
 
 test('AC5: the time off the example’s people asked for goes with its history, and a person’s own stays', async () => {
@@ -247,6 +247,6 @@ test('AC5: an example of one payment and one of three leave in the same number o
     await plantExample(db, acme);
     const one = await queriesOf(db, (counting) => clear(counting, acme, ['PL-1']));
     const rest = await queriesOf(db, (counting) => clear(counting, acme, PAYMENTS));
-    assert.deepEqual([one, rest], [23, 23]);
+    assert.deepEqual([one, rest], [24, 24]);
   });
 });

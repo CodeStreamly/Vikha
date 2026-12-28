@@ -64,16 +64,22 @@ function milestonesOf(plan: GanttPlan): GanttItem[] {
   return plan.items.filter((item) => item.type === 'epic');
 }
 
+/** What tells the milestone in the id of an event: the first key it had, so neither another key nor its way back makes an event new. */
+function firstKey({ key, formerKeys = [] }: GanttItem): string {
+  return formerKeys[0] ?? key;
+}
+
 /** Each move of a milestone's due day its history records, on the day it was made. */
 function milestonesMoved(plan: GanttPlan): PlanEvent[] {
-  return milestonesOf(plan).flatMap(({ key: milestone, title, project, history }) =>
-    eventsFrom(history, ({ field, from, to, by, at }) => {
+  return milestonesOf(plan).flatMap((item) => {
+    const { key: milestone, title, project, history } = item;
+    return eventsFrom(history, ({ field, from, to, by, at }) => {
       const on = day(at);
       if (field !== 'due' || on === null) return null;
-      const id = `milestone.moved:${milestone}:${on}:${from ?? ''}:${to ?? ''}`;
+      const id = `milestone.moved:${firstKey(item)}:${on}:${from ?? ''}:${to ?? ''}`;
       return { id, at: on, data: { milestone, title, project, from, to, by } };
-    }),
-  );
+    });
+  });
 }
 
 /** Each milestone overdue today, on the first day it was late. */
@@ -83,7 +89,8 @@ function milestonesLate(plan: GanttPlan, { today }: PlanReading): PlanEvent[] {
     const due = overdueSince(item, today, itemOf);
     if (due === null) return null;
     const { key: milestone, title, project } = item;
-    return { id: `milestone.late:${milestone}:${due}`, at: addDays(due, 1), data: { milestone, title, project, due } };
+    const id = `milestone.late:${firstKey(item)}:${due}`;
+    return { id, at: addDays(due, 1), data: { milestone, title, project, due } };
   });
 }
 

@@ -17,17 +17,18 @@ import { NOT_ON_PLAN, RefusedError } from '../domain/recording.ts';
 import { changedTask, madeBy, madeTask, taskToSave, type TaskSaver } from '../domain/savingTasks.ts';
 import { planSeen, type Viewer } from '../domain/seen.ts';
 import { TaskChangedError, TaskMovedOnError, TaskUnseenError } from '../domain/taskRefusals.ts';
+import type { KeysBeside } from '../domain/taskNumbers.ts';
 import { fieldsMeant, itemCalled, keyMeant, newTaskMeant, type TaskAddingSaid } from '../domain/taskSaid.ts';
 import { NotFoundError } from './money.ts';
 import type { Clock, OwnTasksStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
-/** What the tasks are kept with: their store, the plan they are drawn on, the clock, and what their keys start with. */
+/** What the tasks are kept with: their store, the plan they are drawn on, the clock, and what their keys are made beside. */
 interface TaskBooks {
   readonly store: OwnTasksStore;
   readonly plans: PlanService;
   readonly clock: Clock;
-  readonly prefix: () => Promise<string>;
+  readonly keys: () => Promise<KeysBeside>;
 }
 
 /** Who asks: what they see of the plan, and the person of it a change of theirs is recorded by. */
@@ -143,13 +144,15 @@ export class OwnTasksService {
    */
   async #made(asker: TaskAsker, { id, task: { title } }: Making, asked: AskedOver<TaskAdding>): Promise<GanttItem> {
     const saver = await this.#saver(asker);
-    const { store, plans, prefix } = this.#books;
+    const { store, plans } = this.#books;
+    const keys = await this.#books.keys();
+    const project = (held: TasksHeld): string | null => asked(held).task.project;
     const make = (held: TasksHeld, key: string): TasksWritten => {
       const written = madeTask(held, { ...asked(held), key }, saver);
       return asker.agent === undefined ? written : madeBy(written, asker.agent);
     };
     const key = await this.#kept(asker, () =>
-      plans.rebuiltAfter(() => store.make({ prefix, make, asked: id ?? null })),
+      plans.rebuiltAfter(() => store.make({ keys, project, make, asked: id ?? null })),
     );
     const item = (await this.#seen(asker)).items.find((one) => one.key === key);
     if (item?.title !== title.trim()) throw new RefusedError(ID_GIVEN);
@@ -160,9 +163,10 @@ export class OwnTasksService {
   async #changed(asker: TaskAsker, key: string, asked: AskedOver<TaskChanging>): Promise<GanttItem> {
     const { store, plans } = this.#books;
     const saver = await this.#saver(asker);
+    const keys = await this.#books.keys();
     const change = (held: TasksHeld): TasksWritten =>
       signedBy(changedTask(held, { ...asked(held), key }, saver), asker.agent);
-    return this.#saved(asker, () => plans.rebuiltAfter(async () => (await store.change(change)).about));
+    return this.#saved(asker, () => plans.rebuiltAfter(() => store.change(change, keys)));
   }
 
   /** The plan as the one asking sees it. */

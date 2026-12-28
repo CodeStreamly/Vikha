@@ -62,8 +62,9 @@ test('AC2: an agent changes only what it names of a card, the agreement staying 
 
 test('AC2: one who may not edit time off changes the rest of a card through their agent', async () => {
   const { cards, change } = await carding(NO_LEAVE);
-  await change({ person: 'pm-1', role: 'Lead' });
-  assert.equal(cards.kept.get('pm-1')?.role, 'Lead');
+  await change({ person: 'pm-1', chat: '@pat' });
+  const { role, email, chat, tz } = cards.kept.get('pm-1') ?? makeKeptCard();
+  assert.deepEqual([role, email, chat, tz], ['', '', '@pat', '']);
 });
 
 test('AC3: an agent takes a change of a card back by saying what was there', async () => {

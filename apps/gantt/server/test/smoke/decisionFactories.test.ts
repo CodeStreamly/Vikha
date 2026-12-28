@@ -30,7 +30,10 @@ test('a change is pm-1’s with its reason', () => {
 });
 
 test('the store in memory starts with what it is given and adds what it is told', async () => {
-  const store = new MemoryDecisions({ checks: [makeCheckDecision()], marks: { 'AC-1': { shared: true } } });
+  const store = new MemoryDecisions({
+    checks: [makeCheckDecision()],
+    marks: [{ item: 'AC-1', mark: 'shared', isOn: true }],
+  });
   const entry = { ...makeDecisionChange('check.on' as const), at: SAID.at };
   await store.keepCheck({ rule: 'overdue', project: null, entry });
   await store.keepMark({ item: 'AC-1', mark: 'noDate', isOn: true, entry: { ...entry, action: 'item.mark' } });
@@ -40,7 +43,10 @@ test('the store in memory starts with what it is given and adds what it is told'
     [
       [makeCheckDecision(), makeCheckDecision({ rule: 'overdue', project: null, on: true })],
       [],
-      { 'AC-1': { shared: true, noDate: true } },
+      [
+        { item: 'AC-1', mark: 'shared', isOn: true },
+        { item: 'AC-1', mark: 'noDate', isOn: true },
+      ],
       2,
     ],
   );

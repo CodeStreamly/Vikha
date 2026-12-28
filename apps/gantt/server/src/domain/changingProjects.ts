@@ -11,6 +11,9 @@
  * a code another project has, or a name it had, is refused; one the project itself already has or had is not asked about again, so two
  * projects that came from their sources under one name can still be changed.
  *
+ * The code of a project kept in Vikha is the key its tasks are numbered by: once it has one it is changed and never taken
+ * away, and a line of the history from before it had one puts back all but the key.
+ *
  * @security one who sees only some projects - gives theirs no name that reads as an id another project has, its former
  * names give or its name now reads as, nor one payments or procurements are kept under (`projectClaims.ts`); the name
  * a project leaves is held to the same
@@ -19,7 +22,8 @@ import type { FormerName, IsoDate, ProjectBefore, ProjectChange, ProjectDays, Pr
 import { codeSaid, formerBeside, refuseNaming } from './namingChecks.ts';
 import { daysAsked } from './ownDays.ts';
 import { claimRefusal, type Claim, type ClaimedBeside } from './projectClaims.ts';
-import { StepGoneError } from './namingRefusals.ts';
+import { KeyShapeError, StepGoneError } from './namingRefusals.ts';
+import { isKey, projectKey } from './projectKeys.ts';
 import { canKeepName, isAmong, isCalled, isSameName } from './projectNames.ts';
 import type { KnownProject, ProjectStep } from './projects.ts';
 import { logged, reasonProblem, RefusedError } from './recording.ts';
@@ -40,9 +44,9 @@ export type NamingAsked = PartsAsked | { readonly step: number };
 
 /**
  * A change of a project and what it is checked against: the plan's people, the projects its person sees, the ids
- * records are kept under, and now.
+ * records are kept under, the starts of the tasks' keys, and now.
  */
-export interface ProjectChanging extends Pick<ClaimedBeside, 'projects' | 'keptUnder'> {
+export interface ProjectChanging extends Pick<ClaimedBeside, 'projects' | 'keptUnder' | 'starts'> {
   readonly change: ProjectChange;
   readonly people: ReadonlySet<string>;
   readonly today: IsoDate;
@@ -95,6 +99,22 @@ function lineBefore(held: KnownProject, step: number): Required<Pick<ProjectStep
   return { at, before };
 }
 
+/**
+ * The code asked for.
+ *
+ * @throws KeyShapeError when none is asked for and the project has a key.
+ */
+function codeAsked(held: KnownProject, asked: string | null): string | null {
+  const code = codeSaid(asked);
+  if (code === null && projectKey(held) !== null) throw new KeyShapeError();
+  return code;
+}
+
+/** The code the project has once it is as it was with this one: the key it has now when it had none then. */
+function codeRestored(held: KnownProject, before: string | null): string | null {
+  return before !== null && isKey(before) ? before : (projectKey(held) ?? before);
+}
+
 /** What the project is to be, whole, and the words its summary starts with. */
 function askedOf(beside: ClaimedBeside, asked: NamingAsked, today: IsoDate): readonly [ProjectBefore, string] {
   const { held } = beside;
@@ -103,11 +123,12 @@ function askedOf(beside: ClaimedBeside, asked: NamingAsked, today: IsoDate): rea
     const { at, before } = lineBefore(held, asked.step);
     const since = held.formerNames.filter(({ until }) => until !== null);
     const formerNames = formerOf(held.name, { ...before, formerNames: [...before.formerNames, ...since] }, left);
-    return [{ ...held.own, ...before, formerNames }, `Restored as before ${at.replace('T', ' ')}`];
+    const code = codeRestored(held, before.code);
+    return [{ ...held.own, ...before, code, formerNames }, `Restored as before ${at.replace('T', ' ')}`];
   }
   const now = stateOf(held);
   const name = (asked.name ?? now.name).trim();
-  const code = asked.code === undefined ? now.code : codeSaid(asked.code);
+  const code = asked.code === undefined ? now.code : codeAsked(held, asked.code);
   const formerNames = asked.formerNames === undefined ? now.formerNames : saidOf(held, asked.formerNames);
   const former = formerOf(held.name, { name, code, formerNames }, left);
   return [{ name, code, formerNames: former, ...daysAsked(held, asked) }, 'Project changed'];
@@ -136,7 +157,7 @@ export function pickedOut(projects: readonly KnownProject[], id: string | null):
 }
 
 /** Who remembers a name, and what it is checked against. */
-export type Remembering = Omit<ProjectChanging, 'change'> & { readonly by: string };
+export type Remembering = Omit<ProjectChanging, 'change' | 'starts'> & { readonly by: string };
 
 /**
  * The project with this name among those it had, as given by hand, and the line its history gets; null when it is
@@ -152,7 +173,7 @@ export function remembered(
   if (isCalled(held, name)) return null;
   const change = { action: 'project.edit', by, comment: REMEMBERED, summary: '' } as const;
   const formerNames = [...held.formerNames.map((former) => former.name), name];
-  return changedProject([held, others], { formerNames }, { ...changing, change });
+  return changedProject([held, others], { formerNames }, { ...changing, starts: [], change });
 }
 
 /**
@@ -162,10 +183,10 @@ export function remembered(
  */
 export function changedProject(among: PickedOut, asked: NamingAsked, changing: ProjectChanging): ChangedProject {
   const [held, others] = among;
-  const { change, people, projects, keptUnder, today, at } = changing;
+  const { change, people, projects, keptUnder, starts, today, at } = changing;
   const problem = reasonProblem(change, people);
   if (problem !== null) throw new RefusedError(problem);
-  const beside = { held, others, projects, keptUnder };
+  const beside = { held, others, projects, keptUnder, starts };
   const [next, heading] = askedOf(beside, asked, today);
   refuseNaming(claimsOf(held, next), next.formerNames.length, beside);
   const before = stateOf(held);

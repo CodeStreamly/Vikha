@@ -29,7 +29,6 @@ import type {
 } from '../src/application/ports.ts';
 import { ProfilesService } from '../src/application/profiles.ts';
 import { tasksOver } from './memoryTasks.ts';
-import { ProjectsService } from '../src/application/projectChanges.ts';
 import { PlanService } from '../src/application/refresh.ts';
 import type { CopyDeps, Parts } from '../src/application/copyParts.ts';
 import { CopyWorkspace } from '../src/application/workspace.ts';
@@ -43,6 +42,7 @@ import type { Fixed } from '../src/domain/settingsRunning.ts';
 import { deleteExample, makeRecords, type MemoryRecords } from './memoryRecords.ts';
 import { paymentsDoc, sourcedTasks, teamFile } from './support.ts';
 import { MemoryConnecting } from './connecting.ts';
+import { namingOver } from './projects.ts';
 import { MemoryBelonging, MemoryFolders, MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { NOBODY } from './signingIn.ts';
 import { makeWorkspaceDraft, makeWorkspaceSettings } from './workspaces.ts';
@@ -235,7 +235,7 @@ function partsOver({ calendar, connecting, fixed, ...records }: MadeOver, worksp
   const plans = new PlanService({ tasks: tasksOf(workspace), team, clock, calendar: away, projects: store, ...kept });
   const books = { payments, plans, clock };
   const [money, bought] = [new PaymentsService(books), new CostsService(costs, books)];
-  const kinds = { projects: new ProjectsService({ store, plans, clock }), tasks: tasksOver(ownTasks, books) };
+  const kinds = { projects: namingOver(store, books), tasks: tasksOver(ownTasks, books) };
   const parts = { money, costs: bought, ...kinds, decisions, work };
   const own = { profiles, team, zone, clock, tracker: trackerOf(workspace), fixed: workspace === null ? {} : fixed };
   return { plans, timeOff, cards, notes, calendars: connecting, ...parts, ...own };

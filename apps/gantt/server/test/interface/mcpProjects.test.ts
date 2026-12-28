@@ -50,11 +50,11 @@ test('AC1: an agent makes a project, on the plan at once, its history saying who
   ]);
 });
 
-test('AC1: a project said by its name alone starts today, with no code and no deadline', async () => {
+test('AC1: a project said by its name alone starts today, its key made from the name, with no deadline', async () => {
   const { copy, call } = await naming();
   assert.equal((await call('create_project', { name: 'Pier', ...AGREED }))[0], false);
   assert.deepEqual(await lines(copy, 'pier'), [
-    ['dev-1', 'Agent on behalf of Dana: New project «Pier»: start 2026-12-04', 'agreed'],
+    ['dev-1', 'Agent on behalf of Dana: New project «Pier»: code «PIER»; start 2026-12-04', 'agreed'],
   ]);
 });
 
@@ -100,7 +100,9 @@ test('AC1: a project of a tracker is given a code by an agent, but no days', asy
 test('the workspace’s key makes a project for the person it names, its history saying an agent did', async () => {
   const { copy, call } = await naming(undefined, { token: KEY });
   assert.equal((await call('create_project', { name: 'Pier', ...AGREED }))[0], false);
-  assert.deepEqual(await lines(copy, 'pier'), [['pm-1', 'Agent: New project «Pier»: start 2026-12-04', 'agreed']]);
+  assert.deepEqual(await lines(copy, 'pier'), [
+    ['pm-1', 'Agent: New project «Pier»: code «PIER»; start 2026-12-04', 'agreed'],
+  ]);
 });
 
 /** What the page tells one who makes no projects. */
@@ -166,12 +168,14 @@ test('AC4: what the page refuses of a project is refused to an agent with the sa
     [
       await refused('create_project', { name: 'Acme — Website' }),
       await refused('create_project', { name: 'Harbor', start: '2026-12-07', deadline: '2026-12-01' }),
+      await refused('create_project', { name: 'Harbor', code: '2B' }),
       await refused('change_project', { project: 'acmewebsite' }),
       await refused('change_project', { project: 'acmewebsite', name: 'Acme — Website' }),
     ],
     [
       '«Acme — Website» is taken by «Acme — Website»',
       'the deadline cannot be before the start',
+      'the key takes 2 to 10 Latin letters and digits, a letter first',
       'Name at least one field to change',
       'Nothing to change: the project is already called so.',
     ],
@@ -183,8 +187,11 @@ test('AC4: what the page refuses of a project is refused to an agent with the sa
 const FORMER =
   'Other names it had or is known by, all of them, in place of those it has: records under them are its own';
 
-/** What a client is told of a project's code. */
-const CODE = 'A short code, 1 to 10 letters and digits, for lists and the payments file; null: none';
+/** What a client is told of the key of a project it makes, and of the code of one it changes. */
+const [KEY_MADE, CODE] = [
+  'Its key, which its tasks are numbered by (HS: HS-1, HS-2): 2 to 10 Latin letters and digits, a letter first; null or left out: made from the name',
+  'Its short code. Of a project kept in Vikha, the key of its tasks: another one numbers them all anew, each still found by the keys it had, and it cannot be taken away. Of a tracker’s, 1 to 10 letters and digits; null: none',
+];
 
 test('AC1: a client is told what a project is made and changed with', async () => {
   assert.deepEqual(
@@ -194,7 +201,7 @@ test('AC1: a client is told what a project is made and changed with', async () =
         'Makes a project whose tasks are kept in Vikha, and answers with it. Only name is needed. Making one is for the owner and the managers of the workspace.',
         {
           name: undefined,
-          code: CODE,
+          code: KEY_MADE,
           formerNames: FORMER,
           start: 'The day it starts; left out: today',
           deadline: 'The day it is due; null or left out: not agreed yet',

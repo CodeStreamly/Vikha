@@ -13,8 +13,9 @@ the work under them.
 - **What moved.** «Compare» sets the chart against an earlier day. The change log lists the date changes since that day.
 - **The figures as charts.** Under «Status reports»: earned value, money by month, margin and load.
 - **A project of your own.** The owner and managers press «New project» in the portfolio. Kept «In Vikha», it has a name,
-  a code, a start and a deadline; its milestones and tasks are made here, and it takes purchases and payments already in
-  Vikha.
+  a short code, a start and a deadline; its milestones and tasks are made here, and it takes purchases and payments
+  already in Vikha. Its tasks are numbered by the code: `HS-1`, `HS-2` for «Harbor site». With none given, Vikha makes
+  one of the name.
 - **A payment of no project.** «Payments off the chart» lists those filed under a name Vikha does not know. You give one
   to a project, or to a «New project…» of that name, which takes the payment at once.
 - **Names.** A project can be renamed and keeps the names it had, so its payments stay with it.

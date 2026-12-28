@@ -20,7 +20,7 @@ import { TaskRefusedError } from './taskRefusals.ts';
 export interface OwnTask {
   /** The key it is called by now. */
   readonly key: string;
-  /** Every key it had before, each still leading to it. */
+  /** Every key it had before, the first one first, each still leading to it; the present one too once it came back to it. */
   readonly formerKeys: readonly string[];
   readonly draft: TaskDraft;
   /** The day from which its estimate changes no more. */
@@ -47,11 +47,12 @@ export interface OwnTasks {
   readonly work: WorkLists;
 }
 
-/** What a change of the tasks is made to: every task, the lists, and the ids of the projects kept in Vikha. */
+/** What a change of the tasks is made to: every task, the lists, and the projects kept in Vikha. */
 export interface TasksHeld {
   readonly tasks: readonly OwnTask[];
   readonly work: WorkLists;
-  readonly projects: ReadonlySet<string>;
+  /** The key each project numbers its tasks by, by the project's id; null for one that has none. */
+  readonly projects: ReadonlyMap<string, string | null>;
 }
 
 /** One line of the history of the task with this key, made at a known minute. */
@@ -99,4 +100,10 @@ export function draftShown(
 /** The task called by this key now or before; none when no task ever was. */
 export function taskCalled<Task extends OwnTask>(tasks: readonly Task[], key: string): Task | undefined {
   return tasks.find((task) => task.key === key || task.formerKeys.includes(key));
+}
+
+/** The tasks of a change that went to another project than they were held in; the change is of one project alone. */
+export function goneElsewhere(held: TasksHeld, { tasks }: Pick<TasksWritten, 'tasks'>): readonly OwnTask[] {
+  const before = new Map(held.tasks.map(({ key, draft }) => [key, draft.project]));
+  return tasks.filter(({ key, draft }) => before.has(key) && before.get(key) !== draft.project);
 }

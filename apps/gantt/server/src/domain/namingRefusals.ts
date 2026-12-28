@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The refusals of a change of what a project is called that a form words by itself: a name another project holds, and a
- * line its history does not have.
+ * The refusals of a change of what a project is called that a form words by itself: a name another project holds, a
+ * code that is no key, and a line its history does not have.
  */
 import { FieldRefusedError, RefusedError } from './recording.ts';
 
@@ -27,6 +27,17 @@ export class NameTakenError extends FieldRefusedError {
     this.kind = 'name-taken';
     this.said = said;
     this.holder = holder;
+  }
+}
+
+/** A code no key of tasks can start with, asked for a project kept in Vikha; or none, asked for one that has a key. */
+export class KeyShapeError extends FieldRefusedError {
+  /** What the page knows the refusal by. */
+  readonly kind = 'key-shape';
+
+  /** The refusal, with the words for one who reads them as they are. */
+  constructor() {
+    super('code', 'the key takes 2 to 10 Latin letters and digits, a letter first');
   }
 }
 

@@ -6,14 +6,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { ProjectsService } from '../../src/application/projectChanges.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import { JiraCache, NoCredentials } from '../../src/infrastructure/atlassian/cache.ts';
 import { posted, read, toCopy } from '../authorizing.ts';
 import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
 import { makePlanSources } from '../moneyServices.ts';
 import { makeAdding, makeAsked } from '../ownProjects.ts';
-import { MemoryProjects } from '../projects.ts';
+import { MemoryProjects, namingOver } from '../projects.ts';
 import { folder } from '../serving.ts';
 import { CLOCK, MemoryPayments } from '../support.ts';
 
@@ -22,7 +21,7 @@ function makeUnconnected(): Promise<DanasClient> {
   const [payments, store] = [new MemoryPayments(), new MemoryProjects()];
   const tasks = new NoCredentials(new JiraCache(folder()));
   const plan = new PlanService({ ...makePlanSources(payments), tasks, projects: store });
-  const projects = new ProjectsService({ store, plans: plan, clock: CLOCK });
+  const projects = namingOver(store, { plans: plan, clock: CLOCK });
   return danasClient('read', { dana: { role: 'manager' }, swapped: { plan, projects } });
 }
 

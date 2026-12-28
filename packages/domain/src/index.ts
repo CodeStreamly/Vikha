@@ -58,6 +58,7 @@ export type * from './timeOff.ts';
 export { CONSENT_PAGE, isPageKept, isViewNamed } from './signInPages.ts';
 export { LAST_RELEASE } from './release.ts';
 export { compareVersions, developmentOf, isNewer, isRelease, isVersion, newestRelease } from './semver.ts';
+export { keyFrom, latinIn } from './projectKey.ts';
 export type * from './updates.ts';
 export {
   ACCESS_AREAS,

@@ -99,9 +99,9 @@ export class PaymentsService {
     return answered(this.#now(saved), plan, opened.projects);
   }
 
-  /** The payment of the project it is of now, when the one it was kept under was renamed. */
+  /** The payment of the project it is of now, and of the task by the key it has now, when either is called anew. */
   #now<Kept extends StoredPayment | null>(payment: Kept): Kept | StoredPayment {
-    return payment === null ? payment : paymentMoved(payment, (kept) => this.#books.plans.projectNow(kept));
+    return payment === null ? payment : paymentMoved(payment, this.#books.plans.calledNow());
   }
 
   /**

@@ -15,8 +15,9 @@ import { PAYMENTS_NOTE } from './placing.ts';
 import { projectNamed } from './projects.ts';
 import { RefusedError } from './recording.ts';
 import type { Built } from './seen.ts';
+import { itemCalled } from './taskSaid.ts';
 
-/** A plan's filter as it is asked: a project by its id, its name, its code or a former name in any case, a task's key in any case. */
+/** A plan's filter as it is asked: a project by its id, its name, its code or a former name in any case, a task's key, one it had too, in any case. */
 export interface PlanAsk extends PlanFilter {
   /** The asker's own tasks and procurements, beside those of the people named. */
   readonly mine?: boolean | undefined;
@@ -37,11 +38,6 @@ const ABOUT_PAYMENT = new RegExp(`^${PAYMENTS_NOTE}([\\w.-]+): `, 'u');
 
 /** Why the asker has no tasks of their own. */
 const NOBODY = 'The person asking is not on the plan, so nothing on it is theirs';
-
-/** Whether two keys are the same, their case ignored. */
-function isSame(one: string, other: string): boolean {
-  return one.toLowerCase() === other.toLowerCase();
-}
 
 /** Why a name asked for keeps nothing: the same words for one that does not exist and one the asker may not see. */
 function notKnown(kind: 'project' | 'person' | 'task', asked: string): string {
@@ -69,9 +65,9 @@ function peopleAsked(plan: GanttPlan, asked: readonly string[], own: readonly (s
   };
 }
 
-/** The task asked for, by its key as the plan writes it. */
+/** The task asked for by a key it has or had, under the one the plan writes. */
 function taskAsked(plan: GanttPlan, asked: string): Understood {
-  const key = plan.items.find((item) => isSame(item.key, asked))?.key;
+  const key = itemCalled(plan.items, asked)?.key;
   return { applied: { task: key ?? asked }, unknown: key === undefined ? [notKnown('task', asked)] : [] };
 }
 

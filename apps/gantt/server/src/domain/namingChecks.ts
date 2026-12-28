@@ -5,8 +5,11 @@
  * it takes, and that each is free (`projectClaims.ts`).
  */
 import type { FormerName } from '@vikha/domain';
+import { KeyShapeError } from './namingRefusals.ts';
 import { claimRefusal, type Claim, type ClaimedBeside } from './projectClaims.ts';
+import { isKey } from './projectKeys.ts';
 import { isSameName } from './projectNames.ts';
+import type { KnownProject } from './projects.ts';
 import { FieldRefusedError } from './recording.ts';
 import { filled } from './values.ts';
 
@@ -16,7 +19,7 @@ const MAX_NAME = 200;
 /** The most former names a project takes. */
 const MAX_FORMER = 100;
 
-/** A project's code as kept: letters and digits, with a dash or an underscore inside or at its end. */
+/** The code of a project a tracker names: letters and digits, with a dash or an underscore inside or at its end. */
 const CODE = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,9}$/u;
 
 /** The code as kept: in capitals; null when none is said. */
@@ -31,10 +34,18 @@ export function formerBeside(name: string, formerNames: readonly FormerName[]): 
     .filter((former, at, all) => all.findIndex((one) => isSameName(one.name, former.name)) === at);
 }
 
-/** What is wrong with the name or the code itself; null when nothing is. */
-function shapeProblem({ field, said }: Claim): string | null {
-  if (field === 'code') return CODE.test(said) ? null : 'the code takes 1 to 10 letters and digits, with no spaces';
-  return said === '' || said.length > MAX_NAME ? 'a name takes 1 to 200 characters' : null;
+/** The refusal of the code itself, a key when the project is kept in Vikha; null when nothing is wrong with it. */
+function codeRefusal(said: string, { own }: KnownProject): FieldRefusedError | null {
+  if (own !== undefined) return isKey(said) ? null : new KeyShapeError();
+  if (CODE.test(said)) return null;
+  return new FieldRefusedError('code', 'the code takes 1 to 10 letters and digits, with no spaces');
+}
+
+/** The refusal of the name or the code itself; null when nothing is wrong with it. */
+function shapeRefusal({ field, said }: Claim, held: KnownProject): FieldRefusedError | null {
+  if (field === 'code') return codeRefusal(said, held);
+  const isShaped = said !== '' && said.length <= MAX_NAME;
+  return isShaped ? null : new FieldRefusedError(field, 'a name takes 1 to 200 characters');
 }
 
 /**
@@ -44,8 +55,7 @@ function shapeProblem({ field, said }: Claim): string | null {
  */
 export function refuseNaming(claims: readonly Claim[], former: number, beside: ClaimedBeside): void {
   for (const claim of claims) {
-    const problem = shapeProblem(claim);
-    const refusal = problem === null ? claimRefusal(claim, beside) : new FieldRefusedError(claim.field, problem);
+    const refusal = shapeRefusal(claim, beside.held) ?? claimRefusal(claim, beside);
     if (refusal !== null) throw refusal;
   }
   if (former > Math.max(MAX_FORMER, beside.held.formerNames.length)) {
