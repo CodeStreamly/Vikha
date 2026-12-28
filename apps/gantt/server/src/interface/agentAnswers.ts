@@ -45,9 +45,19 @@ export function refusal(message: string): Answer {
 
 /** The refusals the page would show, answered to an agent with their message. */
 const READABLE = [
-  ...[NotFoundError, RefusedError, ConflictError, NotOwnerError],
+  ...[RefusedError, ConflictError, NotOwnerError],
   ...[OutOfReachError, DecisionRefusedError, NotTheirsError],
 ];
+
+/**
+ * What an agent is told of this error; null for one the page would not show either.
+ *
+ * @security a record that is not there and one that may not be seen are told in the same words
+ */
+function readable(error: unknown): string | null {
+  if (error instanceof NotFoundError) return `Nothing called «${error.message}» is there, or it may not be seen`;
+  return error instanceof Error && READABLE.some((kind) => error instanceof kind) ? error.message : null;
+}
 
 /** Run the use case and show what it gives; an error of it is answered as {@link settled} answers one. */
 export function answered(services: Services, work: () => Promise<unknown>): Promise<Answer> {
@@ -59,9 +69,8 @@ export async function settled<T>(services: Services, work: () => Promise<T>): Pr
   try {
     return await work();
   } catch (error: unknown) {
-    if (error instanceof Error && READABLE.some((kind) => error instanceof kind)) {
-      return refusal(error.message);
-    }
+    const said = readable(error);
+    if (said !== null) return refusal(said);
     services.reporter.report(error, { source: 'mcp' });
     return refusal(error instanceof StoreAwayError ? AWAY : 'Something went wrong on the server');
   }

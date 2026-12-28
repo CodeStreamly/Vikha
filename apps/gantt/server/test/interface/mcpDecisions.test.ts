@@ -138,8 +138,8 @@ test('a decision about what is not there, or by nobody of the plan, comes back a
       await refused('switch_check', { rule: 'overdue', project: null, to: 'off', by: 'nobody' }),
     ],
     [
-      [true, 'overdue:NO-1'],
-      [true, 'NO-1'],
+      [true, 'Nothing called «overdue:NO-1» is there, or it may not be seen'],
+      [true, 'Nothing called «NO-1» is there, or it may not be seen'],
       [true, 'who enters it is not a person of the plan'],
     ],
   );
