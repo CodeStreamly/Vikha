@@ -24,8 +24,7 @@ import type { OwnSignIn } from './application/ownSignIn.ts';
 import type { ChangeFeed, ErrorReporter, PeopleStores, SettingsStore } from './application/ports.ts';
 import { doorOf } from './application/signInDoor.ts';
 import { TeamAccess } from './application/teamAccess.ts';
-import { TrackerCheck } from './application/trackerCheck.ts';
-import { TrackerMatchService } from './application/trackerMatch.ts';
+import { trackerServed, type TrackerServed } from './application/trackerProjects.ts';
 import { heldParts, type Parts } from './application/copyParts.ts';
 import { CopyWorkspace } from './application/workspace.ts';
 import { WorkspaceCalendar } from './application/workspaceCalendar.ts';
@@ -132,12 +131,11 @@ type Following = Pick<
   | 'team'
   | 'invitations'
   | 'entry'
-  | 'match'
-  | 'tracker'
   | 'calendar'
   | 'workspace'
 > &
-  PeopleStores;
+  PeopleStores &
+  TrackerServed;
 
 /** The agent key of the workspace held at each call. */
 function keysOf(own: () => Own): AgentKeys {
@@ -151,7 +149,8 @@ function keysOf(own: () => Own): AgentKeys {
 }
 
 /** The services over the workspace and its own stores, each the same one whatever the workspace holds later. */
-function followingOf({ env, db, named, feed, own: ownIn, connecting }: Around, workspace: CopyWorkspace): Following {
+function followingOf(around: Around, workspace: CopyWorkspace): Following {
+  const { env, db, wide, named, feed, own: ownIn, connecting } = around;
   const [own, settings] = [heldOwn(db, workspace), settingsOf(db, workspace)];
   const keys = keysOf(own);
   const team = new TeamAccess(workspace, new DbMembers(db), signInNowOf(env, ownIn));
@@ -164,8 +163,7 @@ function followingOf({ env, db, named, feed, own: ownIn, connecting }: Around, w
     team,
     invitations: invitationsOver(db, team),
     entry: new EntryService(workspace, named),
-    match: new TrackerMatchService(workspace),
-    tracker: new TrackerCheck(workspace, trackerAccounts()),
+    ...trackerServed(workspace, { accounts: trackerAccounts(), reporter: wide.reporter }),
     calendar: new WorkspaceCalendar(workspace, connecting),
     ...heldPeople(workspace),
     workspace,

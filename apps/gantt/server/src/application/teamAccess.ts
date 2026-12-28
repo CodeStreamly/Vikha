@@ -9,12 +9,13 @@
  * the members' store; the rules are `domain/members.ts`. While the workspace is entered by its owner's account alone
  * (`domain/accountAlone.ts`), nobody known by a name is in it: their rows stay, and hold again once the names do.
  */
-import type { WorkspaceMember } from '@vikha/domain';
+import { mayAddProjects, type WorkspaceMember } from '@vikha/domain';
 import { isByAccountAlone, type SignInNow } from '../domain/accountAlone.ts';
 import { mailboxOf } from '../domain/enteredNames.ts';
 import { changeMember, memberFor, rosterMembers, type Roster } from '../domain/members.ts';
 import { RefusedError } from '../domain/recording.ts';
 import type { Team } from '../domain/team.ts';
+import { personOnChart } from '../domain/trackerMatch.ts';
 import type { Workspace } from '../domain/workspace.ts';
 import type { MembersStore } from './ports.ts';
 
@@ -76,6 +77,19 @@ export class TeamAccess {
   async members(): Promise<WorkspaceMember[]> {
     const held = await this.held();
     return held === null ? [] : rosterMembers(held.roster);
+  }
+
+  /**
+   * The people of the team who make projects, each by their id on the plan; nobody in an empty copy.
+   *
+   * @security who holds a role - only a colleague the team names is told of, never an email or who else is let in
+   */
+  async projectMakers(): Promise<string[]> {
+    const settings = this.#copy.held()?.settings;
+    if (settings === undefined) return [];
+    const [team, members] = [await this.#copy.team(), await this.members()];
+    const makers = members.filter(mayAddProjects).map(({ email }) => personOnChart(settings, team, email));
+    return team.members.map(({ id }) => id).filter((id) => makers.includes(id));
   }
 
   /**

@@ -11,6 +11,7 @@
 import { sql } from 'kysely';
 import { z } from 'zod';
 import type { Opened, ProjectsStore, ProjectWriting } from '../../application/ports.ts';
+import type { PickedBeside, ProjectPicking } from '../../application/projectPorts.ts';
 import type { ChangedProject } from '../../domain/changingProjects.ts';
 import { unchangedSince } from '../../domain/conflict.ts';
 import { projectKey, startsHeld, type StartHeld } from '../../domain/projectKeys.ts';
@@ -20,6 +21,7 @@ import { openedToMaker } from './makerAccess.ts';
 import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
 import { authoredOf, authoredRow } from './rows.ts';
 import { holdTasks, numberBy, tasksNumbered } from './taskNumbers.ts';
+import { readToo, trackerHeld } from './trackerRead.ts';
 
 /** The names a project had, as kept. */
 const FORMER = z.array(z.object({ name: z.string(), until: z.iso.date().nullable() }));
@@ -28,7 +30,7 @@ const FORMER = z.array(z.object({ name: z.string(), until: z.iso.date().nullable
 const ROW = z.object({
   id: z.string(),
   name: z.string(),
-  sources: z.array(z.object({ id: z.string(), name: z.string() })),
+  sources: z.array(z.object({ id: z.string(), name: z.string(), key: z.string().exactOptional() })),
   formerNames: FORMER,
 });
 
@@ -158,6 +160,13 @@ export async function writeNaming(
   if (changed !== null) await writeChanged(at, kept, changed);
 }
 
+/** Make a project of those kept, its maker's row taken last, after the projects' turn and the rows of the project. */
+async function writeMade(at: In, make: ProjectWriting, maker: string | null): Promise<KnownProject> {
+  const made = await writeKeyed(at, await heldInTurn(at), make);
+  if (maker !== null) await openedToMaker(at, maker, made);
+  return made;
+}
+
 /** The projects of one workspace. */
 export class DbProjects extends WorkspaceStore implements ProjectsStore {
   /** Every one, in the order they were made. */
@@ -198,21 +207,30 @@ export class DbProjects extends WorkspaceStore implements ProjectsStore {
   /**
    * Keep the project `make` makes, with the first line of its history, and open it to its maker (null: to nobody).
    *
-   * @remarks
-   * The maker's row is taken last, after the projects' turn and the rows of the project.
-   *
    * @throws RefusedError in a copy that holds no workspace.
    */
   add(
     make: (known: readonly KnownProject[], starts: readonly StartHeld[]) => ChangedProject,
     maker: string | null,
   ): Promise<KnownProject> {
-    const written = changing(this.in(), async (trx) => {
-      const kept = await heldInTurn(this.in(trx));
-      const made = await writeKeyed(this.in(trx), kept, make);
-      if (maker !== null) await openedToMaker(this.in(trx), maker, made);
+    return withinWorkspace(changing(this.in(), (trx) => writeMade(this.in(trx), make, maker)));
+  }
+
+  /**
+   * Keep the project `make` makes of the tracker's as `add` does, and the tracker's key among those the workspace reads.
+   *
+   * @remarks
+   * The workspace's row is taken first of all, so of two picks at once the second starts from what the first kept.
+   *
+   * @throws RefusedError in a copy that holds no workspace.
+   */
+  pick(make: ProjectPicking, beside: PickedBeside): Promise<KnownProject> {
+    return changing(this.in(), async (trx) => {
+      const at = this.in(trx);
+      const tracker = await trackerHeld(at);
+      const made = await writeMade(at, (known, starts) => make(known, starts, tracker.projects), beside.maker);
+      await readToo(at, tracker, beside);
       return made;
     });
-    return withinWorkspace(written);
   }
 }

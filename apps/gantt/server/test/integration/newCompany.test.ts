@@ -71,9 +71,9 @@ async function askEverything(browser: AcmeBrowser): Promise<void> {
 const failed = ({ answers }: AcmeBrowser): string[] =>
   answers.filter(({ status }) => status >= 500).map(({ label }) => label);
 
-/** The statuses the tasks' own routes and the plan's answered with, each once. */
+/** The statuses the routes of the plan, the projects and the tasks answered with, each once; not the tracker's, where none is connected. */
 const tasksAnswered = ({ answers }: AcmeBrowser): number[] => [
-  ...new Set(answers.filter(({ route }) => /tasks|plan|projects$/u.test(route)).map(({ status }) => status)),
+  ...new Set(answers.filter(({ route }) => /tasks|plan|api\/projects$/u.test(route)).map(({ status }) => status)),
 ];
 
 /** The tasks of the plan as the page draws them: the key, the type and the status with the workspace's words. */

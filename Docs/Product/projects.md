@@ -17,6 +17,10 @@ the work under them.
   a short code, a start and a deadline; its milestones and tasks are made here, and it takes purchases and payments
   already in Vikha. Its tasks are numbered by the code: `HS-1`, `HS-2` for «Harbor site». With none given, Vikha makes
   one of the name.
+- **A project from Jira.** Choose «Together with Jira» and pick one of the projects Jira shows. It takes that project's
+  name and key unless you type your own; its tasks and dates are read from Jira and changed there. One already in Vikha
+  is named and cannot be picked. With no Jira connected, who may change the settings is led to connect it and back, with
+  all that was typed kept; anybody else reads who can.
 - **A payment of no project.** «Payments off the chart» lists those filed under a name Vikha does not know. You give one
   to a project, or to a «New project…» of that name, which takes the payment at once.
 - **Names.** A project can be renamed and keeps the names it had, so its payments stay with it.
@@ -27,7 +31,6 @@ More: [How do I read the chart?](projects/chart.md),
 
 ## Not built yet
 
-- A new project kept «Together with Jira»: the window offers it, but no Jira project can be picked there (#729)
 - Charts with every figure they need: the margin leaves out what people are paid (#98)
 - Dates approved at the start, so that a moved date does not hide a delay (#479)
 - A lead, a running, a paused and a closed project told apart (#546)

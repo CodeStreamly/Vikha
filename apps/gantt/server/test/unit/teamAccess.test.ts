@@ -56,7 +56,8 @@ test('a member may not change anyone, and nothing is kept', async () => {
 
 test('a copy with no workspace has nobody in it and refuses a change', async () => {
   const access = new TeamAccess((await openCopy()).copy, new MemoryMembers());
-  assert.deepEqual([await access.memberOf(makeEmail('nadia')), await access.members()], [null, []]);
+  const everybody = [await access.memberOf(makeEmail('nadia')), await access.members(), await access.projectMakers()];
+  assert.deepEqual(everybody, [null, [], []]);
   await assert.rejects(access.change(makeEmail('nadia'), makeDanaAsFinance(), ''), {
     name: 'RefusedError',
     message: 'The copy holds no workspace',

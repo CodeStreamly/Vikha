@@ -45,6 +45,22 @@ export interface TrackerAsked {
   readonly token: string | null;
 }
 
+/** A project of the tracker as one to be made of it is picked: whether it is taken, and by which of Vikha's. */
+export interface TrackerProjectListed {
+  readonly key: string;
+  readonly name: string;
+  /** Whether a project of Vikha is made of it already, or the workspace reads it. */
+  readonly taken: boolean;
+  /** The name of the project that has it; absent when none has, and when the reader does not see that one. */
+  readonly project?: string;
+}
+
+/** The projects the tracker connected shows the workspace's account, and whose account it is. */
+export interface TrackerListed {
+  readonly account: string;
+  readonly projects: readonly TrackerProjectListed[];
+}
+
 /** What a tracker says of an account: whose it is, and the projects it may see, by name. */
 export interface TrackerSeen {
   readonly who: string;

@@ -48,7 +48,7 @@ export const SITE = TEXT.refine(
 ).transform((site) => site.replace(/\/+$/u, ''));
 
 /** A project's key as the tracker writes one, in capitals: a letter, then letters, digits and underscores. */
-const PROJECT_KEY = z
+export const PROJECT_KEY = z
   .string()
   .trim()
   .max(255)

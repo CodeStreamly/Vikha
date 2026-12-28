@@ -9,7 +9,7 @@
  */
 
 import { NoAccessError } from '../application/noAccess.ts';
-import { NameTakenError, StepGoneError, type NameHolder } from '../application/projects.ts';
+import { NameTakenError, StepGoneError, TrackerTakenError, type NameHolder } from '../application/projects.ts';
 import { ConflictError, NotConnectedError, ServerFailureError } from '../application/ports.ts';
 
 /** What fetch's response gives this module. */
@@ -87,8 +87,9 @@ function isObject<A>(value: unknown): value is Partial<A> {
   return typeof value === 'object' && value !== null;
 }
 
-/** A 409's error: no task source connected when the server names that reason, else a record changed meanwhile. */
+/** A 409's error: no task source connected, or a tracker's project taken, when the server says so; else a record changed. */
 function refusal(reason: string, body: unknown): Error {
+  if (textOf(body, 'kind') === 'jira-taken') return new TrackerTakenError(reason, textOf(body, 'holder'));
   const named = isObject<{ reason: unknown }>(body) ? body.reason : undefined;
   return named === 'not-connected' ? new NotConnectedError(reason) : new ConflictError(reason);
 }
@@ -132,7 +133,8 @@ export function bodyOf(reply: Reply): Promise<unknown> {
  * Why a reply with this status and body is no answer: the server's reason, or the status when it gave none.
  *
  * @remarks
- * A 409 is a {@link NotConnectedError} when no task source is connected, else a {@link ConflictError}: the record changed
+ * A 409 is a {@link NotConnectedError} when no task source is connected, a {@link TrackerTakenError} when a project of
+ * the tracker is taken, else a {@link ConflictError}: the record changed
  * since the page read it; a 401 or a 403 is a {@link NoAccessError}. A failure whose body names its request code is a
  * {@link ServerFailureError} holding it and the kind of the failure when the body names one (`database-away`); a name another project holds is a {@link NameTakenError}, a step the history does
  * not have a {@link StepGoneError}.
@@ -165,7 +167,7 @@ interface Listing {
 }
 
 /** The values a body lists under the key, or null when there is no list there. */
-function listUnder(body: unknown, key: string): readonly unknown[] | null {
+export function listUnder(body: unknown, key: string): readonly unknown[] | null {
   const listed = fieldOf(body, key);
   return Array.isArray(listed) ? listed : null;
 }

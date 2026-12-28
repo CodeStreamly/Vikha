@@ -29,6 +29,8 @@ export interface LoggedTime {
 interface ProjectOrigin {
   readonly id: string;
   readonly readAs: string;
+  /** What the source's own project starts the keys of its tasks with; absent where a project is no such one. */
+  readonly key?: string;
 }
 
 /** A task: its item (project and epic not yet placed), the project it names, the people it names, its logged time. */

@@ -12,8 +12,8 @@ plan opens.
 - **Make your company.** A few steps ask for its name and its address. With OrbStack it then opens at that address.
 - **Start with an example or empty.** The example is an invented studio with projects, people and payments, to look
   around in. Its owner deletes it in one action when it is no longer needed.
-- **Make the first project.** An empty company offers «New project»; choose «In Vikha», and its tasks are kept here:
-  [Projects and the chart](projects.md).
+- **Make the first project.** An empty company offers «New project»; choose «In Vikha», and its tasks are kept here, or
+  «Together with Jira», and they come from there: [Projects and the chart](projects.md).
 - **Bring your tasks.** Connect Jira in the workspace's settings: [Tasks and the tracker](tasks.md).
 
 More: [How do I find my way in the menu?](getting-started/menu.md)

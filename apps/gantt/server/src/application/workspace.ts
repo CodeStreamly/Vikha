@@ -6,8 +6,7 @@
  * on; the owner kept; the workspace deleted.
  *
  * @remarks
- * The copy holds each of its workspaces in one of these (`copyWorkspaces.ts`), its first one or none. A save is kept
- * with who made it and why, and the parts are made again over it. One change at a time: two who ask at once make one.
+ * The copy holds one of these for each (`copyWorkspaces.ts`). One change at a time: two who ask at once make one.
  */
 import { DEMO_NAME, demoDraft, withTimeOff } from '../domain/demo.ts';
 import { exampleCleared } from '../domain/example.ts';
@@ -201,11 +200,16 @@ export class CopyWorkspace implements EntryDoor {
     });
   }
 
-  /**
-   * Keep the workspace's settings as a save from its window by this person sets them, logged with who and why, and hold it.
-   *
-   * @throws RefusedError when none is held; AddressTakenError when another has the address; what {@link settingsSaved} throws.
-   */
+  /** Run what writes of the workspace held through another store, then hold it as kept, its parts made again. */
+  keptBeside<T>(write: () => Promise<T>): Promise<T> {
+    return this.#line.run(async () => {
+      const kept = await write();
+      await this.#become(await this.stored());
+      return kept;
+    });
+  }
+
+  /** Keep the settings as a save from their window by this person sets them, as {@link edit} and {@link settingsSaved} do. */
   change(change: SentChange, entry: WorkspaceEntry, saver: SettingsSaver): Promise<Workspace> {
     return this.edit(settingsSaved(change, entry.by, saver), entry);
   }
@@ -213,17 +217,13 @@ export class CopyWorkspace implements EntryDoor {
   /**
    * Keep what the edit makes of the workspace held, logged, and hold it, its parts made again; nothing when it makes null.
    *
-   * @throws RefusedError when there is no workspace; what the edit throws.
+   * @throws RefusedError when there is no workspace; AddressTakenError when another has the address; what the edit throws.
    */
   edit(edit: EditIfNeeded, entry: WorkspaceEntry): Promise<Workspace> {
     return this.#line.run(async () => this.#edited(await this.nameRead(), edit, entry));
   }
 
-  /**
-   * Delete the example the workspace started from, for good, when its owner asks: resolves with the workspace after it.
-   *
-   * @throws NotOwnerError when someone else asks; RefusedError when it holds no example.
-   */
+  /** Delete the example the workspace started from, for good, as {@link exampleCleared} lets: the workspace after it. */
   async clearExample(by: string): Promise<Workspace> {
     const leaving = { by, today: this.#parts.clock.today(), caughtUpTo: this.#workspace?.settings.caughtUpTo };
     return this.edit(exampleCleared(by), exampleLeaving(this.#deps.demo, leaving));

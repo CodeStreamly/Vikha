@@ -35,6 +35,19 @@ export function signInAsked(held: Workspace, asked: TrackerAsked, fixed: Fixed):
   return { site, email, token };
 }
 
+/**
+ * The account the workspace runs on, its projects chosen or not; null when the address, the account or the token is
+ * missing.
+ *
+ * @remarks
+ * The address has no slash at its end, as the one its tasks are read from.
+ */
+export function signInRunning(held: Workspace, fixed: Fixed): TrackerSignIn | null {
+  const { site, email } = settingsRunning(held, fixed).tracker;
+  const token = fixed.token ?? held.secrets.trackerToken;
+  return [site, email, token].includes('') ? null : { site: site.replace(/\/+$/u, ''), email, token };
+}
+
 /** Why a check failed: it reads no tasks, so never a part of them. */
 type CheckFailure = Exclude<PullFailure, 'part'>;
 

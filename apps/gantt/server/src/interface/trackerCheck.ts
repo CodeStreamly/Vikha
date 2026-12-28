@@ -11,14 +11,21 @@
  * person who does not see every project, 422 a refusal in plain words: something missing, the token kept asked at
  * another address or for another account, a setting the copy's environment sets, or a tracker that does not answer as
  * one.
+ *
+ * `GET /api/tracker/projects` answers `{"account", "projects": [{"key", "name", "taken", "project"}]}`, every project of
+ * the tracker connected as one is picked for a new project (#729): `project`, the name of the one that has it, only to
+ * who sees that one. For the owner and the managers: 200, 403 anybody else, 409 with `reason` `not-connected` where no
+ * tracker is connected, 422 a tracker that does not answer, in plain words.
  */
 import type { TrackerAsked } from '@vikha/domain';
 import type { Hono } from 'hono';
 import { z } from 'zod';
+import { NotConnectedError } from '../application/ports.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
-import { bodyAnswered } from './refusals.ts';
+import { answeredOrRefused, bodyAnswered } from './refusals.ts';
+import { refusedWith } from './refusedWith.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import { accessIn } from './rights.ts';
+import { accessIn, makerIn, NamingRefusedError } from './rights.ts';
 import type { Services } from './services.ts';
 import { askingPerson } from './signIn.ts';
 import { SITE, TEXT, TOKEN } from './workspaceBodies.ts';
@@ -36,9 +43,21 @@ async function checked(c: Ctx, services: Services, text: string): Promise<Respon
   return json(c, 200, await services.tracker.check(accessIn(c, services).projects, asked));
 }
 
-/** The check of a tracker's connection. */
+/** `GET /api/tracker/projects`: the projects of the tracker connected, each taken or not. */
+async function listed(c: Ctx, services: Services): Promise<Response> {
+  const maker = makerIn(c, services);
+  try {
+    return json(c, 200, await services.trackerProjects.list(maker));
+  } catch (error: unknown) {
+    if (!(error instanceof NotConnectedError)) throw error;
+    return json(c, 409, { error: error.message, ...refusedWith(error) });
+  }
+}
+
+/** The check of a tracker's connection, and the projects to pick from. */
 export function trackerRoutes(app: Hono<Bound>): void {
   app.post('/api/workspace/tracker', (c) =>
     bodyAnswered(c, { limit: LIMIT, forbidding: null }, (text) => checked(c, servicesIn(c), text)),
   );
+  app.get('/api/tracker/projects', (c) => answeredOrRefused(c, NamingRefusedError, () => listed(c, servicesIn(c))));
 }

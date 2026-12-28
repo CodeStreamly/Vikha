@@ -132,9 +132,10 @@ function taskSources(env: Env, held: Held, zone: string): readonly [TaskSource, 
   return [tracker, tracker];
 }
 
-/** The name of the tracker the tasks are pulled from: Jira's when its account is set or the demo stands in for it; null for none. */
+/** The name of the tracker the tasks are pulled from: Jira's when a project of it is read or the demo stands in for it; null for none. */
 export function trackerOf(env: Env, tasks: TaskSource): string | null {
-  return accountOf(env) !== null || tasks instanceof DemoTracker ? TRACKER_NAME : null;
+  const isRead = (accountOf(env)?.projects.length ?? 0) > 0;
+  return isRead || tasks instanceof DemoTracker ? TRACKER_NAME : null;
 }
 
 /**

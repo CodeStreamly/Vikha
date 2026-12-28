@@ -182,8 +182,8 @@ export const SHOP = { customfield_10044: { id: '7', value: 'Acme Shop' } };
 
 /** The projects a task names by Jira's own: Acme's website, then Lumen Works's app. */
 export const OWN: readonly (readonly [string, string, object])[] = [
-  ['ACME-1', 'Acme Website', { id: 'https://acme.example project 10001', readAs: 'Acme Website' }],
-  ['LUM-1', 'Lumen App', { id: 'https://acme.example project 10002', readAs: 'Lumen App' }],
+  ['ACME-1', 'Acme Website', { id: 'https://acme.example project 10001', readAs: 'Acme Website', key: 'ACME' }],
+  ['LUM-1', 'Lumen App', { id: 'https://acme.example project 10002', readAs: 'Lumen App', key: 'LUM' }],
 ];
 
 /** Acme's task where the usual field tells its project: Acme's shop. */

@@ -24,7 +24,7 @@ import type {
   WorkspaceRole,
 } from '../application/session.ts';
 import { rightsOf } from './httpMembers.ts';
-import { bodyOf, failureOf, fieldOf, isNowhere, isTextOrNull, textOf } from './serverAnswer.ts';
+import { bodyOf, everyOf, failureOf, fieldOf, isNowhere, isTextOrNull, textOf } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
 /** The status of a request from nobody signed in. */
@@ -58,6 +58,15 @@ function roleOf(person: unknown): WorkspaceRole | null {
   return role === 'owner' || role === 'member' ? role : null;
 }
 
+/** Whether the person makes projects, or the ids of the people who do, as far as the answer says either. */
+function makingOf(person: unknown): Pick<SignedInPerson, 'newProjects' | 'projectMakers'> {
+  const makers = everyOf(fieldOf(person, 'projectMakers'), (id) => (typeof id === 'string' ? id : null));
+  return {
+    ...(fieldOf(person, 'newProjects') === true ? { newProjects: true } : {}),
+    ...(makers === null ? {} : { projectMakers: makers }),
+  };
+}
+
 /**
  * The person, when the answer names them with a name, an email or null, a member id or null, a role, and a photo or
  * null.
@@ -77,8 +86,7 @@ function personOf(body: unknown): SignedInPerson | null {
   ];
   if (typeof name !== 'string' || !isTextOrNull(email) || role === null) return null;
   if (!isTextOrNull(member) || !isTextOrNull(picture)) return null;
-  const makes = fieldOf(person, 'newProjects') === true ? { newProjects: true as const } : {};
-  return { name, email, member, role, picture, rights, ...makes };
+  return { name, email, member, role, picture, rights, ...makingOf(person) };
 }
 
 /** The copy's own address, when the answer says no workspace has the one asked at; else null. */

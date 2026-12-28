@@ -6,9 +6,11 @@
 import type { Hono } from 'hono';
 import { isDay } from '../domain/days.ts';
 import { NotFoundError, type PaymentsService } from '../application/money.ts';
+import { NotConnectedError } from '../application/ports.ts';
 import { projectAdd, projectSave } from './projectBodies.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
+import { TrackerProjectTakenError } from '../domain/pickedProjects.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { OutOfReachError } from '../domain/seen.ts';
 import { NotTheirsError } from '../domain/taskRights.ts';
@@ -41,6 +43,8 @@ export async function saved(c: Ctx, saving: Saving, save: (text: string) => Prom
 
 /** The refusals a save answers with their message, each with its status. */
 const REFUSALS = [
+  [TrackerProjectTakenError, 409],
+  [NotConnectedError, 409],
   [RefusedError, 422],
   [ConflictError, 409],
   [OutOfReachError, 403],
@@ -199,13 +203,16 @@ function savedProject(c: Ctx, services: Services, id: string): Promise<Response>
   });
 }
 
-/** A project made in Vikha itself, recorded by the person the request comes from, who sees it from now on. */
+/** A project made in Vikha or of the tracker's, recorded by the person the request comes from, who sees it from now on. */
 function madeProject(c: Ctx, services: Services): Promise<Response> {
   const saving = { name: 'project', what: 'new project', missing: 'project' } as const;
   return saved(c, saving, async (text) => {
     const maker = makerIn(c, services);
     const { project, change } = projectAdd(text);
-    return services.projects.add(maker, project, await authored(c, services, change));
+    const recorded = await authored(c, services, change);
+    return 'key' in project
+      ? services.trackerProjects.pick(maker, project, recorded)
+      : services.projects.add(maker, project, recorded);
   });
 }
 

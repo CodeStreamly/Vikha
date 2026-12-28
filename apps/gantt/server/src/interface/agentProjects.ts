@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The agent's tools of the projects: one made in Vikha and one changed, by the use cases, the rules and the history of
+ * The agent's tools of the projects: one made, in Vikha or of the tracker's, the tracker's to pick from, and one changed, by the use cases, the rules and the history of
  * the page.
  *
  * @remarks
@@ -13,6 +13,7 @@
  */
 import { mayAddProjects } from '@vikha/domain';
 import { z } from 'zod';
+import type { Asker } from '../application/author.ts';
 import { heldClock } from '../application/copyParts.ts';
 import type { NamingAsked } from '../domain/changingProjects.ts';
 import type { ProjectShown } from '../domain/projectShown.ts';
@@ -22,10 +23,11 @@ import type { Caller, Need } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { askerOf } from './agentReach.ts';
 import { AUTHOR, projectSaid, signed } from './agentRecords.ts';
-import { ADDS, tool } from './agentToolSpec.ts';
+import { ADDS, READS, tool } from './agentToolSpec.ts';
 import { CHANGES } from './agentWork.ts';
 import { MAKERS_ONLY } from './rights.ts';
 import type { Services } from './services.ts';
+import { PROJECT_KEY } from './workspaceBodies.ts';
 
 /** What changing what a project is called needs, as the page's form does. */
 const NAMING: Need = { area: 'chart', level: 'edit', orArea: 'settings' };
@@ -37,20 +39,31 @@ const FORMER = z
 
 /** A project to make. */
 const CREATE = z.strictObject({
-  name: z.string(),
+  name: z.string().exactOptional().describe('What it is called; left out only with tracker: as the tracker calls it'),
+  tracker: PROJECT_KEY.exactOptional().describe(
+    'The key of the tracker’s project its tasks and dates come from, one of read_tracker_projects that is not taken; ' +
+      'left out: its tasks are kept in Vikha',
+  ),
   code: z
     .string()
     .nullable()
     .default(null)
     .describe(
       'Its key, which its tasks are numbered by (HS: HS-1, HS-2): 2 to 10 Latin letters and digits, a letter first; ' +
-        'null or left out: made from the name',
+        'null or left out: made from the name. With tracker: a short code, the tracker’s key when left out',
     ),
   formerNames: FORMER.default([]),
-  start: z.iso.date().exactOptional().describe('The day it starts; left out: today'),
-  deadline: z.iso.date().nullable().default(null).describe('The day it is due; null or left out: not agreed yet'),
+  start: z.iso.date().exactOptional().describe('The day it starts; left out: today. Never with tracker'),
+  deadline: z.iso
+    .date()
+    .nullable()
+    .default(null)
+    .describe('The day it is due; null or left out: not agreed yet. Never with tracker'),
   ...AUTHOR,
 });
+
+/** Why a project of the tracker's takes no days. */
+const TRACKERS_DAYS = 'The dates of a project of the tracker come from there: leave start and deadline out';
 
 /** A project to change. */
 const CHANGE = z.strictObject({
@@ -70,12 +83,27 @@ const CHANGE = z.strictObject({
   ...AUTHOR,
 });
 
-/** Make the project said, from today when no start is. */
-async function create(services: Services, sent: z.infer<typeof CREATE>, caller: Caller): Promise<ProjectShown> {
+/**
+ * Whom the caller acts for, who makes projects.
+ *
+ * @throws RefusedError when they do not.
+ */
+function makerOf(caller: Caller): Asker {
   if (!mayAddProjects(caller.member)) throw new RefusedError(MAKERS_ONLY);
-  const { by, comment, start = heldClock(services.workspace).today(), ...said } = sent;
+  return askerOf(caller);
+}
+
+/** Make the project said: of the tracker's when its key is, else in Vikha, from today when no start is. */
+async function create(services: Services, sent: z.infer<typeof CREATE>, caller: Caller): Promise<ProjectShown> {
+  const maker = makerOf(caller);
+  const { by, comment, start, deadline, tracker: key, name = '', ...said } = sent;
   const change = await signed(services, caller, { action: 'project.add', by, comment });
-  return services.projects.add(askerOf(caller), { ...said, start }, change);
+  if (key === undefined) {
+    const from = start ?? heldClock(services.workspace).today();
+    return services.projects.add(maker, { ...said, name, start: from, deadline }, change);
+  }
+  if (start !== undefined || deadline !== null) throw new RefusedError(TRACKERS_DAYS);
+  return services.trackerProjects.pick(maker, { ...said, name, key }, change);
 }
 
 /** Change the fields said of the project. */
@@ -96,11 +124,24 @@ async function change(services: Services, sent: z.infer<typeof CHANGE>, caller: 
 /** The tools of the projects. */
 export const PROJECTS: readonly Registering[] = [
   tool({
-    ...{ name: 'create_project', title: 'Make a project', hints: ADDS, input: CREATE },
+    ...{ name: 'create_project', title: 'Make a project' },
+    hints: { ...ADDS, openWorldHint: true },
+    input: CREATE,
     description:
-      'Makes a project whose tasks are kept in Vikha, and answers with it. Only name is needed. Making one is for ' +
-      'the owner and the managers of the workspace.',
+      'Makes a project and answers with it: one whose tasks are kept in Vikha, for which only name is needed, or one ' +
+      'of the connected tracker’s, for which only tracker is: it is only read, and its tasks come with the first ' +
+      'pull, which starts by itself. Making one is for the owner and the managers of the workspace.',
     run: async (services, sent, caller) => ({ project: await create(services, sent, caller) }),
+  }),
+  tool({
+    ...{ name: 'read_tracker_projects', title: 'Read the tracker’s projects' },
+    description:
+      'The projects the connected tracker shows the workspace’s account, to make one of with create_project: the key ' +
+      'and the name of each, and whether it is taken already, with the project that has it where the person sees ' +
+      'that one. For the owner and the managers of the workspace.',
+    hints: { ...READS, openWorldHint: true },
+    input: z.object({}),
+    run: (services, _sent, caller) => services.trackerProjects.list(makerOf(caller)),
   }),
   tool({
     ...{ name: 'change_project', title: 'Change a project', hints: CHANGES, need: NAMING, input: CHANGE },

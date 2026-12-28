@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Whether a tracker is connected, as GanttApp is told it (#378): as the plan opened, as each refresh said since, and
- * once the workspace's settings hold a whole account; the page drawn again when that changes.
+ * once the workspace's settings hold an account; the page drawn again when that changes.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -80,12 +80,12 @@ void test('a refresh that finds no tracker says so; one that only failed changes
   );
 });
 
-void test('a whole account in the settings is a tracker connected, before any refresh; a part of one is not', () => {
+void test('AC4: an account in the settings is a tracker connected before any refresh, its projects chosen or not; a part of one is not', () => {
   const { props } = makeWatch();
   const accounts = [{}, { site: '' }, { email: '' }, { projects: [] }, { tokenSet: false }];
   assert.deepEqual(
     accounts.map((account) => props(NONE, { workspaceSetup: makeSetup(account) }).trackerConnected),
-    [true, false, false, false, false],
+    [true, false, false, true, false],
   );
 });
 

@@ -6,7 +6,17 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { makeAdding, makeAsked, makeHarbor, makeMade, makeMaker, tasksBeside } from '../ownProjects.ts';
+import {
+  makeAdding,
+  makeAsked,
+  makeFound,
+  makeHarbor,
+  makeKeptPick,
+  makeMade,
+  makeMaker,
+  makePickAsked,
+  tasksBeside,
+} from '../ownProjects.ts';
 import {
   keptUnderId,
   makeChanging,
@@ -103,6 +113,13 @@ test('«Harbor» is a project made in Vikha, asked for with no code or reason by
   assert.deepEqual([makeAdding().action, makeAdding().comment], ['project.add', '']);
   assert.deepEqual([makeMade().comment, makeMade('asked').comment, makeMade().at], ['', 'asked', '2026-12-03T14:05']);
   assert.deepEqual([makeMaker().access.projects, makeMaker([]).access.projects], ['all', []]);
+});
+
+test('the tracker’s «Harbor» is found by its key, asked for with nothing typed and kept with its source', () => {
+  assert.deepEqual(makeFound(), { key: 'HRB', name: 'Harbor', source: 't-9' });
+  assert.deepEqual(makePickAsked(), { name: '', code: null, formerNames: [] });
+  const sources = [{ id: 't-9', name: 'Harbor', key: 'HRB' }];
+  assert.deepEqual(makeKeptPick(), { id: 'harbor', name: 'Harbor', code: 'HRB', sources, formerNames: [] });
 });
 
 test('the tracker’s own project beside the website comes with its id only when given one', () => {

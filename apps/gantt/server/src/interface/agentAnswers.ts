@@ -11,7 +11,7 @@
 import { OutOfReachError } from '../domain/seen.ts';
 import type { AccessArea, AccessLevel } from '@vikha/domain';
 import { NotFoundError } from '../application/money.ts';
-import { StoreAwayError } from '../application/ports.ts';
+import { NotConnectedError, StoreAwayError } from '../application/ports.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
 import { RefusedError } from '../domain/recording.ts';
@@ -46,7 +46,7 @@ export function refusal(message: string): Answer {
 /** The refusals the page would show, answered to an agent with their message. */
 const READABLE = [
   ...[RefusedError, ConflictError, NotOwnerError],
-  ...[OutOfReachError, DecisionRefusedError, NotTheirsError],
+  ...[OutOfReachError, DecisionRefusedError, NotTheirsError, NotConnectedError],
 ];
 
 /**

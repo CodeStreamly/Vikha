@@ -33,7 +33,7 @@ function makeStores(over: Partial<Stores>): Stores {
   return {
     money: { save: unused, rate: unused, keep: unused },
     decisions: { check: unused, problem: unused, mark: unused },
-    projects: { add: unused, rename: unused },
+    projects: { offered: unused, add: unused, rename: unused },
     timeOff: { save: unused },
     cards: { save: unused },
     profile: { picture: unused, keep: unused },
@@ -94,9 +94,21 @@ void test('a project GanttApp saves reaches the projects’ store by its id, and
   const { handed, save } = fakeSave({ name: 'Acme Shop', code: 'SHOP' });
   const project = { id: 'acme', name: 'Shop', own: true, formerNames: [] };
   const change = { action: 'project.edit', ...SAID } as const;
-  const saved = await saving({ projects: { add: unused, rename: save } }).onProjectSave(project, change);
+  const saved = await saving({ projects: { offered: unused, add: unused, rename: save } }).onProjectSave(
+    project,
+    change,
+  );
   assert.deepEqual(handed, [['acme', project, change]]);
   assert.deepEqual(saved, { id: 'acme', name: 'Acme Shop', code: 'SHOP', own: true, formerNames: [] });
+});
+
+void test('#729 AC3: the tracker’s projects are asked of the projects’ store until the window closes, and handed on whole', async () => {
+  const listed = { account: 'Pat Lee', projects: [{ key: 'LUM', name: 'Lumen App', taken: false }] };
+  const signals: AbortSignal[] = [];
+  const offered = (signal: AbortSignal) => Promise.resolve((signals.push(signal), listed));
+  const { signal } = new AbortController();
+  const read = await saving({ projects: { offered, add: unused, rename: unused } }).onJiraProjects({ signal });
+  assert.deepEqual([read, signals], [listed, [signal]]);
 });
 
 void test('time off GanttApp saves reaches its store with its change, and comes back as kept', async () => {

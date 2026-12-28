@@ -8,6 +8,7 @@
  * take work, so it is left out. A person Jira sends without a name is named by their account id.
  */
 import { day } from '../../domain/days.ts';
+import { prefixOf } from '../../domain/taskPrefix.ts';
 import type { LoggedTime, SourcedTask, TaskPerson } from '../../domain/tasks.ts';
 import { filled } from '../../domain/values.ts';
 import type { ProjectWay } from '../../domain/workspace.ts';
@@ -71,11 +72,19 @@ function wayOf({ fields }: RawItem, shape: TrackerShape, projects: SiteProjects 
 /** What a task says of its project. */
 type Placed = Pick<SourcedTask, 'project' | 'origin'>;
 
-/** The project an item is of in Jira itself, by its id there and its name at the last pull; none for one read without it. */
-function ownProject({ fields }: RawItem, { site, own: names }: SiteProjects): Placed {
+/** The id Vikha keeps for a project of Jira itself, by its id there: of this site only, and unlike any option's. */
+export function ownProjectId(site: string, id: string): string {
+  return `${site} project ${id}`;
+}
+
+/**
+ * The project an item is of in Jira itself, by its id there, its name at the last pull and its key; none for one read
+ * without it.
+ */
+function ownProject({ key, fields }: RawItem, { site, own: names }: SiteProjects): Placed {
   const own = ownProjectIn(fields?.['project']);
   if (own === null) return { project: null };
-  const origin = { id: `${site} project ${own.id}`, readAs: own.name };
+  const origin = { id: ownProjectId(site, own.id), readAs: own.name, key: prefixOf(key) };
   return { project: under(names, own.id) ?? own.name, origin };
 }
 

@@ -28,6 +28,8 @@ export interface SignedInPerson {
   readonly picture: string | null;
   readonly rights: MemberRights | null;
   readonly newProjects?: true;
+  /** For one who makes none: the ids of the team's people who do; absent when the server names nobody to ask. */
+  readonly projectMakers?: readonly string[];
 }
 
 /**

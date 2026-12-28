@@ -47,6 +47,7 @@ const ROUTES = [
   'GET /api/rates',
   'GET /api/session',
   'GET /api/settings',
+  'GET /api/tracker/projects',
   'GET /api/updates',
   'GET /api/workspace',
   'GET /api/workspace/calendar',
@@ -140,6 +141,7 @@ const TOOL_NAMES = [
   'read_statuses_and_types',
   'read_task',
   'read_tracker_match',
+  'read_tracker_projects',
   'read_updates',
   'read_workspaces',
   'record_cost',
@@ -218,6 +220,7 @@ function makeAcmeStatuses(): Record<string, number> {
   return {
     ...reads,
     ...tools,
+    ...{ 'GET /api/tracker/projects': 409 },
     ...{ 'GET /auth/start/:way{[a-z_]{1,32}}': 302, 'GET /auth/back': 302, 'GET /api/connections after': 200 },
     ...{ 'POST /api/who': 200, 'PUT /api/settings': 200, 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}': 200 },
     ...{ 'POST /api/costs': 200, 'POST /api/refresh': 409, 'POST /api/errors': 202, 'POST /api/updates/check': 502 },

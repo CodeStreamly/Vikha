@@ -124,5 +124,7 @@ export {
   projectsText,
   type TrackerAsked,
   type TrackerProjects,
+  type TrackerListed,
+  type TrackerProjectListed,
   type TrackerSeen,
 } from './trackerProjects.ts';

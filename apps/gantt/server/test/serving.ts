@@ -46,9 +46,8 @@ import { SignInService } from '../src/application/signIn.ts';
 import type { CopyWorkspace } from '../src/application/workspace.ts';
 import { makeSignedIn, MemoryIdentities } from './signingIn.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
-import { TrackerCheck } from '../src/application/trackerCheck.ts';
+import { trackerServed } from '../src/application/trackerProjects.ts';
 import { trackerAccounts } from '../src/infrastructure/atlassian/sources.ts';
-import { TrackerMatchService } from '../src/application/trackerMatch.ts';
 
 /** A reporter that keeps every report, as [error, context]. */
 export class KeptReports implements ErrorReporter {
@@ -113,7 +112,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     entry: makeEntry(workspace),
     names: new Sealer(makeKey()),
     moment: new StoppedMoment(),
-    ...{ match: new TrackerMatchService(workspace), tracker: new TrackerCheck(workspace, trackerAccounts()) },
+    ...trackerServed(workspace, { accounts: trackerAccounts(), reporter }),
     calendar: calendarOver(workspace, reporter),
   };
 }

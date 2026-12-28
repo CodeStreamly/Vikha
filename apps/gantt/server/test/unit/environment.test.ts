@@ -110,7 +110,7 @@ test('the projects a workspace keeps, every one too, are read where the environm
     const draft = makeWorkspaceDraft({ settings: makeWorkspaceSettings({ tracker }) });
     return accountOf(envWith({ JIRA_PROJECT: ' , ' }, { id: 'w-1', address: 'acme', ...draft }))?.projects;
   };
-  assert.deepEqual([read(['LUM', 'ACME']), read('all'), read([])], [['ACME', 'LUM'], 'all', undefined]);
+  assert.deepEqual([read(['LUM', 'ACME']), read('all'), read([])], [['ACME', 'LUM'], 'all', []]);
 });
 
 test('the tracker site loses every slash at its end', () => {

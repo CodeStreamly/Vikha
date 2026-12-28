@@ -176,13 +176,26 @@ export class CachedItems implements Omit<TaskSource, 'pull' | 'pullState'> {
 }
 
 /** What a missing account says when the chart is refreshed. */
-const NO_ACCOUNT = 'No tracker account: set its site, project, email and token in the workspace settings';
+const NO_ACCOUNT = 'No tracker account: set its site, email and token in the workspace settings';
 
 /** The Jira items without an account: the cache is served, and a pull says what is missing. */
 export class NoCredentials extends CachedItems implements TaskSource {
   /** Refused: there is no account to pull with. */
   pull(): Promise<void> {
     return Promise.reject(new NotConnectedError(NO_ACCOUNT));
+  }
+
+  /** None: nothing is pulled, so what the cache holds never goes stale. */
+  pullState(): Promise<PullState | null> {
+    return Promise.resolve(null);
+  }
+}
+
+/** The Jira items of an account with no project chosen: the cache is served, and a pull has nothing to bring. */
+export class NothingChosen extends CachedItems implements TaskSource {
+  /** Done at once. */
+  pull(): Promise<void> {
+    return Promise.resolve();
   }
 
   /** None: nothing is pulled, so what the cache holds never goes stale. */

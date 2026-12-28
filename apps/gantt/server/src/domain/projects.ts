@@ -23,7 +23,7 @@
  */
 import type { GanttProject, IsoDate, LogEntry, ProjectAction, ProjectBefore, ProjectDays } from '@vikha/domain';
 import { canKeepName, idsBefore, idsOf, isAmong, isSameName, slug, type NamedProject } from './projectNames.ts';
-import type { ProjectSource, SeenProject } from './sourcedProjects.ts';
+import { sourceNow, sourceOf, type ProjectSource, type SeenProject } from './sourcedProjects.ts';
 import type { SourcedTask } from './tasks.ts';
 import { filled } from './values.ts';
 
@@ -61,13 +61,13 @@ function named(project: KnownProject, name: string, today: IsoDate): KnownProjec
   return { ...project, name, formerNames: [...others, { name: project.name, until: today }] };
 }
 
-/** The project after its sources were read again: the very same when none of them was renamed. */
-function readAgain(project: KnownProject, names: ReadonlyMap<string, string>, today: IsoDate): KnownProject {
+/** The project after its sources were read again: the very same when none of them was renamed or given another key. */
+function readAgain(project: KnownProject, seen: ReadonlyMap<string, ProjectSource>, today: IsoDate): KnownProject {
   return project.sources.reduce<KnownProject>((held, source) => {
-    const name = names.get(source.id) ?? source.name;
-    if (name === source.name) return held;
-    const sources = held.sources.map((one) => (one.id === source.id ? { ...one, name } : one));
-    return { ...named(held, name, today), sources };
+    const now = sourceNow(source, seen.get(source.id));
+    if (now === source) return held;
+    const sources = held.sources.map((one) => (one.id === source.id ? now : one));
+    return { ...(now.name === source.name ? held : named(held, now.name, today)), sources };
   }, project);
 }
 
@@ -77,10 +77,10 @@ function readAgain(project: KnownProject, names: ReadonlyMap<string, string>, to
  */
 function allReadAgain(
   known: readonly KnownProject[],
-  names: ReadonlyMap<string, string>,
+  seen: ReadonlyMap<string, ProjectSource>,
   today: IsoDate,
 ): readonly KnownProject[] {
-  const read = known.map((held) => ({ held, now: readAgain(held, names, today) }));
+  const read = known.map((held) => ({ held, now: readAgain(held, seen, today) }));
   return read.map(({ held, now }) => {
     if (now === held) return held;
     const others = read.flatMap((one) => (one.now === now ? [] : [one.now]));
@@ -123,7 +123,7 @@ function firstNamed(known: readonly KnownProject[], name: string): KnownProject 
  * it had.
  */
 function withSource(known: readonly KnownProject[], seen: SeenProject, today: IsoDate): readonly KnownProject[] {
-  const { id, name, earlier } = seen;
+  const { name, earlier } = seen;
   const same =
     givenName(known, name) ??
     firstNamed(
@@ -132,7 +132,7 @@ function withSource(known: readonly KnownProject[], seen: SeenProject, today: Is
     );
   const held: KnownProject = same ?? { id: freeId(name, known), name, sources: [], formerNames: [] };
   const left = earlier.filter((one) => canKeepName(held, one, known));
-  const joined = withFormer({ ...held, sources: [...held.sources, { id, name }] }, left, today);
+  const joined = withFormer({ ...held, sources: [...held.sources, sourceOf(seen)] }, left, today);
   return same === null ? [...known, joined] : known.map((project) => (project === same ? joined : project));
 }
 
@@ -148,11 +148,11 @@ export function recognized(
   seen: readonly SeenProject[],
   today: IsoDate,
 ): readonly KnownProject[] {
-  const names = new Map(seen.map(({ id, name }) => [id, name]));
+  const read = new Map(seen.map((one) => [one.id, one]));
   const held = new Set(known.flatMap(({ sources }) => sources.map(({ id }) => id)));
   return seen
     .filter(({ id }) => !held.has(id))
-    .reduce<readonly KnownProject[]>((all, one) => withSource(all, one, today), allReadAgain(known, names, today));
+    .reduce<readonly KnownProject[]>((all, one) => withSource(all, one, today), allReadAgain(known, read, today));
 }
 
 /** A project that is only its name, as the tasks of a source with no ids name it. */

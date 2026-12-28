@@ -139,6 +139,16 @@ export class MemoryWorkspaces implements Workspaces {
     return Promise.resolve();
   }
 
+  /** The tracker's project with this key read by the first workspace too, and the entry in its history. */
+  async readToo(key: string, entry: WorkspaceEntry): Promise<void> {
+    const { id = '', settings } = this.kept ?? {};
+    const { tracker } = settings ?? {};
+    if (tracker === undefined) throw new RangeError(`no workspace ${id}`);
+    const { projects } = tracker;
+    await this.#change(id, { tracker: { ...tracker, projects: projects === 'all' ? projects : [...projects, key] } });
+    this.log.push(entry);
+  }
+
   /** The workspace with this id held no more, the first or one beside it; the others and the mark stay. */
   wipe(id: string): Promise<void> {
     if (this.wipeFailure !== null) return Promise.reject(this.wipeFailure);

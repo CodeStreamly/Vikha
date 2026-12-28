@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ConflictError } from '../../src/application/ports.ts';
+import { ConflictError, NotConnectedError } from '../../src/application/ports.ts';
 import { saveProject, type WindowProject, type WindowProjectChange } from '../../src/application/projects.ts';
 import { savePayment } from '../../src/application/payments.ts';
 import { httpPayments } from '../../src/infrastructure/httpPayments.ts';
@@ -121,14 +121,35 @@ void test('#136 AC1: a new project is posted with its days and no history, and c
   assert.deepEqual(server.calls, [`POST /api/projects {"project":${project},"change":${JSON.stringify(MAKING)}}`]);
 });
 
-void test('#729: a new project that would read one of Jira is refused with what to choose, and nothing is sent', async () => {
-  const server = fakeServer(200, { project: { id: 'harbor2', name: 'Harbor' } });
-  const store = httpProjects(server.fetchFn);
-  const { id, name, formerNames } = makeNewProject();
-  const why = { message: 'Vikha makes no project from one of the task tracker yet: choose “In Vikha”' };
-  await assert.rejects(saveProject(store, { ...makeNewProject(), own: false }, MAKING), why);
-  await assert.rejects(saveProject(store, { id, name, formerNames }, MAKING), why);
-  assert.deepEqual(server.calls, []);
+/** Lumen Works's app as the window hands it back picked from the tracker's projects, its code the key. */
+function makePicked(over: Partial<WindowProject> = {}): WindowProject {
+  const trackerProject = { key: 'LUM', name: 'Lumen App' };
+  return { id: null, name: 'Lumen App', code: 'LUM', own: false, formerNames: [], trackerProject, ...over };
+}
+
+void test('#729 AC3: a project picked is posted with the tracker’s key and no days, and comes back read from there', async () => {
+  const kept = { id: 'lumenapp', name: 'Lumen App', code: 'LUM', trackerProject: { key: 'LUM', name: 'Lumen App' } };
+  const server = fakeServer(200, { project: kept });
+  const days = { start: '2026-12-07', deadline: null };
+  const saved = await saveProject(httpProjects(server.fetchFn), makePicked(days), MAKING);
+  assert.deepEqual(saved, { ...makePicked(days), ...kept });
+  const project = '{"name":"Lumen App","code":"LUM","formerNames":[],"tracker":{"key":"LUM"}}';
+  assert.deepEqual(server.calls, [`POST /api/projects {"project":${project},"change":${JSON.stringify(MAKING)}}`]);
+});
+
+void test('#729 AC5: one taken meanwhile is refused with its kind, and with who has it where the server tells it', async () => {
+  const told = [{ holder: 'Pier' }, {}].map(async (holder) => {
+    const { fetchFn } = fakeServer(409, { error: 'taken already', kind: 'jira-taken', ...holder });
+    const refusal: unknown = await saveProject(httpProjects(fetchFn), makePicked(), MAKING).catch(
+      (error: unknown) => error,
+    );
+    return ['message', 'name', 'kind', 'holder'].map((key) => fieldOf(refusal, key));
+  });
+  const said = ['taken already', 'TrackerTakenError', 'jira-taken'];
+  assert.deepEqual(await Promise.all(told), [
+    [...said, 'Pier'],
+    [...said, null],
+  ]);
 });
 
 void test('#136 AC2: a payment under an unknown project is assigned to the one made for it, by the id the server gave it', async () => {
@@ -173,4 +194,57 @@ void test('#136 AC6: that a person makes projects is read only when the server s
     return read.person !== null && 'newProjects' in read.person ? read.person.newProjects : null;
   });
   assert.deepEqual(await Promise.all(told), [true, null, null, null]);
+});
+
+/** What the tracker is told to offer: Acme's website, which the workspace reads, and Lumen Works's app. */
+function makeOffered(): { account: string; projects: object[] } {
+  const acme = { key: 'ACME', name: 'Acme Website', taken: true, project: 'Acme Shop' };
+  return { account: 'Pat Lee', projects: [acme, { key: 'LUM', name: 'Lumen App', taken: false }] };
+}
+
+void test('#729 AC3: the tracker’s projects are read as the server lists them, until the window is closed', async () => {
+  const { signal } = new AbortController();
+  const signals: unknown[] = [];
+  const { calls, fetchFn } = fakeServer(200, makeOffered());
+  const store = httpProjects((path, init) => {
+    signals.push(init.signal);
+    return fetchFn(path, init);
+  });
+  assert.deepEqual(await store.offered(signal), makeOffered());
+  assert.deepEqual([calls, signals[0] === signal], [['GET /api/tracker/projects'], true]);
+});
+
+void test('#729 AC3: the reason the tracker’s projects are not told is the server’s, and a list that is none is refused', async () => {
+  const { signal } = new AbortController();
+  const read = (status: number, body: object): Promise<unknown> =>
+    httpProjects(fakeServer(status, body).fetchFn).offered(signal);
+  await assert.rejects(read(422, { error: 'The tracker did not answer. Try again' }), /did not answer/u);
+  await assert.rejects(read(409, { error: 'none is connected', reason: 'not-connected' }), NotConnectedError);
+  await assert.rejects(read(200, { projects: [] }), /HTTP 200/u);
+});
+
+void test('#729 AC3: a project listed without its key, its name or whether it is taken is not read, nor what is no list', async () => {
+  const [key, name] = ['LUM', 'Lumen App'];
+  const parts = [
+    { name, taken: false },
+    { key, taken: false },
+    { key, name },
+    { key, name, taken: 'no' },
+  ];
+  const answers = [...parts.map((one) => [...makeOffered().projects, one]), 'LUM', undefined].map((projects) =>
+    httpProjects(fakeServer(200, { ...makeOffered(), projects }).fetchFn)
+      .offered(new AbortController().signal)
+      .catch((error: unknown) => (error instanceof Error ? error.message : error)),
+  );
+  const refused = (await Promise.all(answers)).filter((told) => typeof told === 'string' && told.includes('HTTP 200'));
+  assert.equal(refused.length, 6);
+});
+
+void test('#729 AC6: who makes projects is read as the ids the server names, and as nobody when it names none so', async () => {
+  const told = [['dev-1', 'pm-1'], [], 'dev-1', [7], undefined].map(async (projectMakers) => {
+    const person = { ...makeSignedInPerson(), projectMakers };
+    const read = await httpSession(fakeServer(200, { person, ways: [] }).fetchFn).read();
+    return read.person !== null && 'projectMakers' in read.person ? read.person.projectMakers : null;
+  });
+  assert.deepEqual(await Promise.all(told), [['dev-1', 'pm-1'], [], null, null, null]);
 });

@@ -1,13 +1,26 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What the use cases of projects need from outside: the projects a workspace knows, with their names and their log. */
+import type { TrackerProjects } from '@vikha/domain';
 import type { ChangedProject } from '../domain/changingProjects.ts';
 import type { StartHeld } from '../domain/projectKeys.ts';
 import type { KnownProject } from '../domain/projects.ts';
 import type { Opened } from './paymentPorts.ts';
+import type { WorkspaceEntry } from './workspacePorts.ts';
 
 /** What makes a project, or changes one, of those kept and of what the keys of the workspace's own tasks start with. */
 export type ProjectWriting = (known: readonly KnownProject[], starts: readonly StartHeld[]) => ChangedProject;
+
+/** What makes a project of the tracker's, of the same and of the tracker's projects the workspace reads as kept. */
+export type ProjectPicking = (...kept: [...Parameters<ProjectWriting>, TrackerProjects]) => ChangedProject;
+
+/** What is kept beside a project made of the tracker's: whom it is opened to, the key read from now on, its line. */
+export interface PickedBeside {
+  readonly maker: string | null;
+  readonly key: string;
+  /** The line of the settings' own history. */
+  readonly entry: WorkspaceEntry;
+}
 
 /** The projects the workspace knows, each with the names it had. */
 export interface ProjectsStore {
@@ -41,4 +54,14 @@ export interface ProjectsStore {
    * @throws whatever `make` throws, nothing kept.
    */
   add(make: ProjectWriting, maker: string | null): Promise<KnownProject>;
+  /**
+   * Keep the project `make` makes of the tracker's as `add` does and, in the same transaction, the tracker's key among
+   * the projects the workspace reads, with the line of the settings' history; nothing else of the settings changes.
+   *
+   * @remarks
+   * Two picks of one workspace take turns, so the second is told what the first took.
+   *
+   * @throws whatever `make` throws, nothing kept; RefusedError in a copy that holds no workspace.
+   */
+  pick(make: ProjectPicking, beside: PickedBeside): Promise<KnownProject>;
 }

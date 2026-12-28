@@ -187,37 +187,40 @@ const FORMER =
 
 /** What a client is told of the key of a project it makes, and of the code of one it changes. */
 const [KEY_MADE, CODE] = [
-  'Its key, which its tasks are numbered by (HS: HS-1, HS-2): 2 to 10 Latin letters and digits, a letter first; null or left out: made from the name',
+  'Its key, which its tasks are numbered by (HS: HS-1, HS-2): 2 to 10 Latin letters and digits, a letter first; null or left out: made from the name. With tracker: a short code, the tracker’s key when left out',
   'Its short code. Of a project kept in Vikha, the key of its tasks: another one numbers them all anew, each still found by the keys it had, and it cannot be taken away. Of a tracker’s, 1 to 10 letters and digits; null: none',
 ];
 
-test('AC1: a client is told what a project is made and changed with', async () => {
-  assert.deepEqual(
-    [await told('create_project'), await told('change_project')],
-    [
-      [
-        'Makes a project whose tasks are kept in Vikha, and answers with it. Only name is needed. Making one is for the owner and the managers of the workspace.',
-        {
-          name: undefined,
-          code: KEY_MADE,
-          formerNames: FORMER,
-          start: 'The day it starts; left out: today',
-          deadline: 'The day it is due; null or left out: not agreed yet',
-        },
-        ['name'],
-      ],
-      [
-        'Changes the fields named of a project and leaves the others as they are. Each change is a line of its history, with who made it, when and why. A name it leaves stays among its former names. Only a project whose tasks are kept in Vikha has a start and a deadline of its own.',
-        {
-          project: 'The project, by its id, its name, its code or a former name',
-          name: undefined,
-          code: CODE,
-          formerNames: FORMER,
-          start: 'The day it starts',
-          deadline: 'The day it is due; null: not agreed yet',
-        },
-        ['project'],
-      ],
-    ],
-  );
+/** What a client is told of the key that makes a project of the tracker's. */
+const TRACKER_KEY =
+  'The key of the tracker’s project its tasks and dates come from, one of read_tracker_projects that is not taken; left out: its tasks are kept in Vikha';
+
+test('AC1 AC3: a client is told what a project is made with', async () => {
+  assert.deepEqual(await told('create_project'), [
+    'Makes a project and answers with it: one whose tasks are kept in Vikha, for which only name is needed, or one of the connected tracker’s, for which only tracker is: it is only read, and its tasks come with the first pull, which starts by itself. Making one is for the owner and the managers of the workspace.',
+    {
+      name: 'What it is called; left out only with tracker: as the tracker calls it',
+      tracker: TRACKER_KEY,
+      code: KEY_MADE,
+      formerNames: FORMER,
+      start: 'The day it starts; left out: today. Never with tracker',
+      deadline: 'The day it is due; null or left out: not agreed yet. Never with tracker',
+    },
+    [],
+  ]);
+});
+
+test('AC1: a client is told what a project is changed with', async () => {
+  assert.deepEqual(await told('change_project'), [
+    'Changes the fields named of a project and leaves the others as they are. Each change is a line of its history, with who made it, when and why. A name it leaves stays among its former names. Only a project whose tasks are kept in Vikha has a start and a deadline of its own.',
+    {
+      project: 'The project, by its id, its name, its code or a former name',
+      name: undefined,
+      code: CODE,
+      formerNames: FORMER,
+      start: 'The day it starts',
+      deadline: 'The day it is due; null: not agreed yet',
+    },
+    ['project'],
+  ]);
 });
