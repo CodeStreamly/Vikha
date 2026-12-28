@@ -4,8 +4,8 @@
  * Making a project in Vikha itself, and changing one: its name, its code and the names it had, and an own one's days,
  * each change kept with who, when and why, and put back from its history.
  */
-import type { GanttPlan, ProjectChange } from '@vikha/domain';
-import { changedProject, pickedOut, type ChangedProject, type NamingAsked } from '../domain/changingProjects.ts';
+import type { GanttPlan } from '@vikha/domain';
+import { changedProject, pickedOut, type NamingAsked } from '../domain/changingProjects.ts';
 import { madeProject, type ProjectAsked, type ProjectMade } from '../domain/makingProjects.ts';
 import { startsBeside, type StartHeld } from '../domain/projectKeys.ts';
 import { knownWith } from '../domain/projects.ts';
@@ -13,7 +13,6 @@ import { projectShown, type ProjectShown } from '../domain/projectShown.ts';
 import { isProjectReached } from '../domain/seen.ts';
 import type { KeysBeside } from '../domain/taskNumbers.ts';
 import type { Asker } from './author.ts';
-import type { Led } from './leading.ts';
 import { NotFoundError, type Books, type OpenedAmong } from './money.ts';
 import type { ProjectsStore } from './ports.ts';
 
@@ -26,11 +25,6 @@ interface ProjectBooks extends Omit<Books, 'payments'> {
 /** What the keys of the plan's tasks start with, and those of the tracker's projects chosen. */
 function startsDrawn({ items }: GanttPlan, { tracker }: KeysBeside): StartHeld[] {
   return startsBeside(tracker, items);
-}
-
-/** The project changed, its line in the history starting with these words. */
-function led({ project, step }: ChangedProject, lead: string): ChangedProject {
-  return { project, step: { ...step, summary: `${lead}${step.summary}` } };
 }
 
 /** What the projects are called. */
@@ -51,11 +45,7 @@ export class ProjectsService {
    * @throws NotFoundError (also for a project its person does not see), RefusedError or ConflictError (its message
    * goes to the form).
    */
-  async change(
-    opened: OpenedAmong,
-    asked: NamingAsked,
-    { lead = '', ...change }: Led<ProjectChange>,
-  ): Promise<ProjectShown> {
+  async change(opened: OpenedAmong, asked: NamingAsked, change: ProjectMade): Promise<ProjectShown> {
     if (!isProjectReached(opened.projects, opened.id)) throw new NotFoundError(opened.id);
     const { store, plans, clock } = this.#books;
     const { plan } = await plans.last();
@@ -65,13 +55,10 @@ export class ProjectsService {
     const at = { change, people, projects: opened.projects, today: clock.today(), at: clock.minute() };
     const saved = await plans.rebuiltAfter((keptUnder) =>
       store.change(opened, (known, ours) =>
-        led(
-          changedProject(pickedOut(knownWith(known, plan.projects), opened.id), asked, {
-            ...{ ...at, keptUnder },
-            starts: [...ours, ...drawn],
-          }),
-          lead,
-        ),
+        changedProject(pickedOut(knownWith(known, plan.projects), opened.id), asked, {
+          ...{ ...at, keptUnder },
+          starts: [...ours, ...drawn],
+        }),
       ),
     );
     return projectShown(saved);
@@ -83,11 +70,7 @@ export class ProjectsService {
    *
    * @throws RefusedError (its message goes to the form).
    */
-  async add(
-    { access, email }: Asker,
-    asked: ProjectAsked,
-    { lead = '', ...change }: Led<ProjectMade>,
-  ): Promise<ProjectShown> {
+  async add({ access, email }: Asker, asked: ProjectAsked, change: ProjectMade): Promise<ProjectShown> {
     const { store, plans, clock } = this.#books;
     const { plan } = await plans.last();
     const people = new Set(plan.people.map(({ id }) => id));
@@ -98,7 +81,7 @@ export class ProjectsService {
     const saved = await plans.rebuiltAfter((keptUnder) =>
       store.add((known, ours) => {
         const starts = [...ours, ...drawn];
-        return led(madeProject(knownWith(known, plan.projects), asked, { ...at, keptUnder, starts }), lead);
+        return madeProject(knownWith(known, plan.projects), asked, { ...at, keptUnder, starts });
       }, maker),
     );
     return projectShown(saved);

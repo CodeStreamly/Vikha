@@ -13,7 +13,6 @@
  */
 import { TIME_OFF_KINDS, type KeptTimeOff, type TimeOffAction, type TimeOffEntry } from '@vikha/domain';
 import { z } from 'zod';
-import { authorOf } from '../application/author.ts';
 import { keepTimeOff, timeOffSources } from '../application/keptTimeOff.ts';
 import type { TimeOffSent } from '../domain/keepingTimeOff.ts';
 import { RefusedError } from '../domain/recording.ts';
@@ -21,7 +20,7 @@ import { planSeen } from '../domain/seen.ts';
 import type { Caller } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { askerOf, viewerIn } from './agentReach.ts';
-import { AUTHOR, byAgent, type Signing } from './agentRecords.ts';
+import { AUTHOR, signed, type Signing } from './agentRecords.ts';
 import { ADDS, CHART, tool } from './agentToolSpec.ts';
 import { CHANGES } from './agentWork.ts';
 import type { Services } from './services.ts';
@@ -88,11 +87,11 @@ interface Step {
   readonly off: TimeOffSent;
 }
 
-/** What the history says of the step: that an agent made it, whose time off it is, what was done and the days. */
-async function said(services: Services, { action, off }: Step, caller: Caller): Promise<string> {
+/** What the history says of the step: whose time off it is, what was done and the days. */
+async function said(services: Services, { action, off }: Step): Promise<string> {
   const { people } = (await services.plan.last()).plan;
   const name = people.find(({ id }) => id === off.person)?.name ?? off.person;
-  return `${byAgent(caller)}${name}: ${SAID[action]}, ${daysSaid(off)}`;
+  return `${name}: ${SAID[action]}, ${daysSaid(off)}`;
 }
 
 /** Keep the step, by the person the agent acts for. */
@@ -102,8 +101,7 @@ async function kept(
   { caller, ...sent }: Signing,
 ): Promise<{ readonly timeOff: KeptTimeOff }> {
   const { action, held, off } = step;
-  const by = await authorOf(services.workspace, caller.person?.email ?? null, sent.by);
-  const change = { action, by, comment: sent.comment, summary: await said(services, step, caller) };
+  const change = { ...(await signed(services, caller, { action, ...sent })), summary: await said(services, step) };
   const who = { asker: askerOf(caller), role: caller.member.role, change };
   const asked = { id: held?.id ?? null, seen: held?.log?.length ?? 0, off };
   return { timeOff: await keepTimeOff(timeOffSources(services), asked, who) };

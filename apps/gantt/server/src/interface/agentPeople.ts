@@ -12,14 +12,13 @@
  */
 import type { CardContacts, GanttPerson } from '@vikha/domain';
 import { z } from 'zod';
-import { authorOf } from '../application/author.ts';
 import { keepCard, type CardAsked } from '../application/personCards.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { peopleReached } from '../domain/seen.ts';
 import type { Caller } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { askerOf, viewerIn } from './agentReach.ts';
-import { AUTHOR, byAgent } from './agentRecords.ts';
+import { AUTHOR, signed } from './agentRecords.ts';
 import { tool } from './agentToolSpec.ts';
 import { CHANGES } from './agentWork.ts';
 import { CARD } from './cardBodies.ts';
@@ -93,11 +92,9 @@ async function changed(
   const person = await personOf(services, id, caller);
   const fields = Object.entries(CALLED).flatMap(([field, called]) => (field in said ? [called] : []));
   const asked: CardAsked = { person: id, seen: person.card?.log.length ?? 0, card: { ...contactsOf(person), ...said } };
-  const line = {
-    ...{ action: 'person.edit' as const, by: await authorOf(services.workspace, caller.person?.email ?? null, by) },
-    ...{ comment, summary: `${byAgent(caller)}${person.name}: ${fields.join(', ')}` },
-  };
-  return { person: await keepCard(cardSources(services), asked, { asker: askerOf(caller), change: line }) };
+  const line = await signed(services, caller, { action: 'person.edit', by, comment });
+  const change = { ...line, summary: `${person.name}: ${fields.join(', ')}` };
+  return { person: await keepCard(cardSources(services), asked, { asker: askerOf(caller), change }) };
 }
 
 /** The tools of the people. */

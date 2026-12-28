@@ -163,7 +163,9 @@ function refuseStrangeInvoice(stored: StoredPayment, received: readonly GanttRec
 
 /** The log entry of a kept change, at `2026-12-03T14:05` in the team's time zone. */
 export function logged<A extends string>(change: Change<A>, at: string): LogEntry<A> {
-  return { at, by: change.by, action: change.action, summary: change.summary.trim(), comment: change.comment.trim() };
+  const { by, agent, action, summary, comment } = change;
+  const entry = { at, by, action, summary: summary.trim(), comment: comment.trim() };
+  return agent === undefined ? entry : { ...entry, agent };
 }
 
 /** What a kept thing says, without these of its fields: which one it is, and its history. */

@@ -18,7 +18,7 @@ import type { KnownProject, ProjectStep } from '../../domain/projects.ts';
 import { changing } from './changes.ts';
 import { openedToMaker } from './makerAccess.ts';
 import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
-import { entryOf, entryRow } from './rows.ts';
+import { authoredOf, authoredRow } from './rows.ts';
 import { holdTasks, numberBy, tasksNumbered } from './taskNumbers.ts';
 
 /** The names a project had, as kept. */
@@ -47,14 +47,14 @@ const ACTIONS = ['project.add', 'project.edit', 'project.restore'] as const;
 async function lines({ db, scope }: In): Promise<(readonly [string, ProjectStep])[]> {
   const rows = await db
     .selectFrom('project_log')
-    .select(['project', 'at', 'by_person', 'action', 'summary', 'comment', 'naming_before'])
+    .select(['project', 'at', 'by_person', 'agent', 'action', 'summary', 'comment', 'naming_before'])
     .where('workspace_id', '=', scope)
     .orderBy('project')
     .orderBy('position')
     .execute();
   return rows.map((row) => {
     const before = BEFORE.parse(row.naming_before);
-    return [row.project, { ...entryOf(row, ACTIONS), ...(before === null ? {} : { before }) }];
+    return [row.project, { ...authoredOf(row, ACTIONS), ...(before === null ? {} : { before }) }];
   });
 }
 
@@ -129,7 +129,7 @@ async function writeChanged(
   const place = { workspace_id: at.scope, project: project.id, position: log.length };
   await at.db
     .insertInto('project_log')
-    .values({ ...entryRow(entry), ...place, ...(before && { naming_before: JSON.stringify(before) }) })
+    .values({ ...authoredRow(entry), ...place, ...(before && { naming_before: JSON.stringify(before) }) })
     .execute();
   return { ...project, log: [...log, step] };
 }

@@ -23,7 +23,7 @@ import { makeLumenWork, makeWorkStatus } from '../work.ts';
 
 /** The people of the plan of two projects, each with a card changed twice, once in the agreement, a week, a country and leave set. */
 function makeCarded(): GanttPlan['people'] {
-  const log = [makeCardStep(), makeCardStep({ before: { terms: '' } })];
+  const log = [makeCardStep({ agent: 'Agent' }), makeCardStep({ before: { terms: '' } })];
   const countries = [makeCountry(), makeCountry({ country: null })];
   const card = makeKeptCard({ log, countries, weeks: [makeWeek()], leave: { days: 24 } });
   return makeTwoProjectPlan().people.map((one) => withCard(one, card));
@@ -51,9 +51,9 @@ function makeFullPlan(): GanttPlan {
   const moved = { field: 'due', from: null, to: '2026-12-10', by: 'pm-1', at: '2026-12-01' } as const;
   const receipt = { date: '2026-12-02', amount: 400, invoice: 'A-1', rate: 1.1, rateSource: 'nbu' } as const;
   const logged = { ...receipt, currency: 'EUR' };
-  const asked = { ...makeTimeOffChange('timeOff.ask'), at: '2026-12-01T10:00' };
+  const asked = { ...makeTimeOffChange('timeOff.ask', { agent: 'Agent' }), at: '2026-12-01T10:00' };
   const fromCalendar = TIME_OFF_LINE_KINDS.map((kind) => ({ ...asked, kind }));
-  const bought = { at: '2026-12-01T10:00', by: 'pm-1', action: 'cost.add', summary: 'Added', comment: 'tool' } as const;
+  const bought = makeLogEntry('cost.add' as const, { agent: 'Agent' });
   return makeTwoProjectPlan({
     people: makeCarded(),
     work: makeLumenWork(),
@@ -75,7 +75,10 @@ function makeFullPlan(): GanttPlan {
         ],
         received: [receipt],
         trigger: 'after',
-        log: [makeMovedFrom('app'), { ...makeLogEntry('receipt.edit'), receipt: { before: logged, after: logged } }],
+        log: [
+          makeMovedFrom('app'),
+          { ...makeLogEntry('receipt.edit', { agent: 'Agent' }), receipt: { before: logged, after: logged } },
+        ],
       }),
     ],
     costs: [makePlanCost({ kind: 'fee', payments: ['P-1'], rate: null, rateSource: 'manual', log: [bought] })],

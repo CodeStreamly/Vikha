@@ -6,13 +6,11 @@
  * delete of the workspace taking them, and what the database itself refuses.
  */
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import { ConflictError } from '../../src/domain/conflict.ts';
 import { changedCard, type CardSent, type ChangedCard, type KeptCard } from '../../src/domain/keepingCards.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
-import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import { DbCards } from '../../src/infrastructure/database/personCards.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
@@ -31,11 +29,11 @@ import {
   newerThan,
   queriesOf,
   rollBack,
-  runFile,
   twoWorkspaces,
   withMigrated,
   withWorkspace,
 } from './databases.ts';
+import { assertNoWayBack } from './goingBack.ts';
 import { assertDeleteTakesOurs, constraintAgainst } from './stores.ts';
 
 /** The migration that keeps cards and notes. */
@@ -188,13 +186,12 @@ test('one card and twenty are read in the same number of queries', async () => {
 
 test('#426: the rollback of the days of leave stops once any were set, ones taken back since too', async () => {
   await withWorkspace(async (db) => {
-    for (const file of newerThan(LEAVE_DAYS)) await rollBack(db, file);
     const store = new DbCards(db, COPY_WORKSPACE);
     await store.change({ id: 'dev-1', seen: 0 }, changedTo({ leave: { days: 24 } }));
     const message = 'person_cards holds days of leave somebody set; keep this migration while any were';
-    await assert.rejects(rollBack(db, LEAVE_DAYS), { message });
+    await assertNoWayBack(db, LEAVE_DAYS, message);
     await store.change({ id: 'dev-1', seen: 1 }, changedTo({ leave: null }));
-    await assert.rejects(rollBack(db, LEAVE_DAYS), { message });
+    await assertNoWayBack(db, LEAVE_DAYS, message);
   });
 }, 120_000);
 
@@ -202,13 +199,10 @@ test('#425: the rollback of the countries stops once any was set, one taken back
   await withWorkspace(async (db) => {
     const store = new DbCards(db, COPY_WORKSPACE);
     await store.change({ id: 'dev-1', seen: 0 }, changedTo({ countries: [makeCountry()] }));
-    for (const file of newerThan(PUBLIC_HOLIDAYS)) await rollBack(db, file);
     const message = 'person_cards holds a country somebody set; keep this migration while any was';
-    await assert.rejects(rollBack(db, PUBLIC_HOLIDAYS), { message });
-    for (const file of newerThan(PUBLIC_HOLIDAYS).reverse()) await runFile(db, join(MIGRATIONS, file));
+    await assertNoWayBack(db, PUBLIC_HOLIDAYS, message);
     await store.change({ id: 'dev-1', seen: 1 }, changedTo({ countries: [] }));
-    for (const file of newerThan(PUBLIC_HOLIDAYS)) await rollBack(db, file);
-    await assert.rejects(rollBack(db, PUBLIC_HOLIDAYS), { message });
+    await assertNoWayBack(db, PUBLIC_HOLIDAYS, message);
   });
 }, 120_000);
 

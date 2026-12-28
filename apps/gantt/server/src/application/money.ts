@@ -28,7 +28,6 @@ import { logged, record, RefusedError } from '../domain/recording.ts';
 import { receiptChanged, receiptsUnchanged, restoredReceipts } from '../domain/restoring.ts';
 import { isProjectReached, paymentAmong } from '../domain/seen.ts';
 import { paymentMoved, termsOf, type StoredPayment, type StoredReceipt } from '../domain/stored.ts';
-import type { Led } from './leading.ts';
 import type { Assignment, Clock, Opened, PaymentStep, PaymentsFile, PaymentsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
@@ -115,11 +114,7 @@ export class PaymentsService {
    * @throws NotFoundError (also for a payment of a project its person does not see), RefusedError or ConflictError
    * (its message goes to the form).
    */
-  async change(
-    opened: OpenedAmong,
-    asked: TermsAsked,
-    { lead = '', ...change }: Led<TermsChange>,
-  ): Promise<GanttPayment> {
+  async change(opened: OpenedAmong, asked: TermsAsked, change: Omit<TermsChange, 'summary'>): Promise<GanttPayment> {
     const { plan } = await this.#books.plans.last();
     const stored = await this.#held(opened);
     const { payments, plans, clock } = this.#books;
@@ -130,7 +125,7 @@ export class PaymentsService {
       projects: new Map(reached.map((p) => [p.id, p.name])),
       currencies: new Set(Object.keys(plan.finance?.rates ?? {})),
     });
-    const entry = logged({ ...change, summary: `${lead}${summary}` }, clock.minute());
+    const entry = logged({ ...change, summary }, clock.minute());
     const assignment = { terms, step: { ...entry, before: termsOf(stored) } };
     if ('terms' in asked && asked.remember === true) {
       const saved = await this.#assigned(opened, assignment, stored.label);

@@ -10,7 +10,7 @@ import { moneyFromDecimal } from '@vikha/domain';
 import { z } from 'zod';
 import type { StoredReceipt, StoredStep, StoredTerms } from '../../domain/stored.ts';
 import { moneyColumns, type In } from './queries.ts';
-import { entryOf, entryRow, receiptColumns, receiptOf, type LogRow } from './rows.ts';
+import { authoredOf, authoredRow, receiptColumns, receiptOf, type LogRow } from './rows.ts';
 
 /** The actions of a payment's log. */
 export const ACTIONS = [
@@ -74,7 +74,7 @@ function receiptIn(kept: unknown): StoredReceipt | null {
 export function stepOf(row: LogRow): StoredStep {
   const receipt = { before: receiptIn(row.removed), after: receiptIn(row.added) };
   const isOfReceipt = receipt.before !== null || receipt.after !== null;
-  const entry = { ...entryOf(row, ACTIONS), ...(isOfReceipt ? { receipt } : {}) };
+  const entry = { ...authoredOf(row, ACTIONS), ...(isOfReceipt ? { receipt } : {}) };
   if (row.terms_before === null) return entry;
   const { amount, currency, due_by_contract, terms_days, ...named } = BEFORE.parse(row.terms_before);
   const before = { ...named, dueByContract: due_by_contract, termsDays: terms_days };
@@ -90,7 +90,7 @@ export async function writeStep(
   await db
     .insertInto('payment_log')
     .values({
-      ...entryRow(entry),
+      ...authoredRow(entry),
       payment_id: id,
       terms_before: before === undefined ? null : JSON.stringify(termsColumns(before)),
       removed: receiptKept(receipt?.before),

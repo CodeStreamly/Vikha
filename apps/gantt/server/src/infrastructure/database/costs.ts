@@ -25,7 +25,7 @@ import {
   type Db,
   type In,
 } from './queries.ts';
-import { entryOf, sourceOf } from './rows.ts';
+import { authoredOf, sourceOf } from './rows.ts';
 import type { CostPaymentsTable, CostsTable, Database } from './schema.ts';
 
 /** The actions of a procurement's log. */
@@ -80,7 +80,7 @@ async function costsOf(at: In, of: typeof LIVE | typeof DELETED, id: string | nu
     costOf(
       c,
       links.filter((x) => x.cost_id === c.id).map((x) => x.payment_id),
-      log.filter((e) => e.owner === c.id).map((e) => entryOf(e, ACTIONS)),
+      log.filter((e) => e.owner === c.id).map((e) => authoredOf(e, ACTIONS)),
     ),
   );
 }
@@ -184,7 +184,7 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
       if (!(await this.#mark(trx, id, true))) throw new RangeError(`no procurement ${id}`);
       await writeLog(this.in(trx), 'cost', [id, entry]);
     });
-    return (await logOf(this.in(), 'cost', id)).map((e) => entryOf(e, ACTIONS));
+    return (await logOf(this.in(), 'cost', id)).map((e) => authoredOf(e, ACTIONS));
   }
 
   /** Bring the deleted procurement back and log the change, in one transaction, when its log is still as opened. */

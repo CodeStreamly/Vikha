@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { AGREED_BY_DEV, app, appAfter, asked } from '../agent.ts';
+import { AGREED_BY_DEV, answeredIn, app, appAfter, asked } from '../agent.ts';
 import { makeAgentCost } from '../factories.ts';
 import { danasClient } from '../grantPeople.ts';
 import { callerOf } from '../workingAgent.ts';
@@ -23,11 +23,13 @@ const FIRST = { cost: 'CO-001' };
 const WEBSITE = 'acmewebsite';
 
 /** The procurement an answer holds. */
-const COST = z.object({ cost: z.looseObject({ log: z.array(z.looseObject({ summary: z.string() })) }) });
+const COST = z.object({
+  cost: z.looseObject({ log: z.array(z.looseObject({ agent: z.string(), summary: z.string() })) }),
+});
 
 /** The procurement a tool answers with. */
 async function kept(...sent: Parameters<typeof asked>) {
-  return COST.parse(JSON.parse(await asked(...sent))).cost;
+  return (await answeredIn(COST, ...sent)).cost;
 }
 
 test('AC2: an agent changes only what it names of a procurement, and the history says an agent did', async () => {
@@ -35,7 +37,7 @@ test('AC2: an agent changes only what it names of a procurement, and the history
   const asIs = await kept(fetch, 'change_cost', { ...FIRST, title: 'Design seats' });
   const cost = await kept(fetch, 'change_cost', { ...FIRST, amount: 45, seats: 3, to: '2027-11-30', owner: 'dev-1' });
   assert.deepEqual(
-    { ...cost, log: cost.log.map(({ summary }) => summary) },
+    { ...cost, log: cost.log.map(({ agent, summary }) => `${agent}: ${summary}`) },
     {
       ...{ ...asIs, amount: 45, seats: 3, to: '2027-11-30', owner: 'dev-1' },
       log: ['Agent: added Design seats', 'Agent: changed Design seats', 'Agent: changed Design seats'],
@@ -73,7 +75,7 @@ test('AC2 AC3: a procurement an agent removed is brought back as it was, with it
   const back = await kept(fetch, 'restore_cost', FIRST);
   const again = await asked(fetch, 'restore_cost', FIRST);
   assert.deepEqual(
-    [gone, back['amount'], back.log.map(({ summary }) => summary), again],
+    [gone, back['amount'], back.log.map(({ agent, summary }) => `${agent}: ${summary}`), again],
     [
       'No procurement «CO-001» among those that may be seen',
       30,

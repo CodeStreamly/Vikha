@@ -43,6 +43,9 @@ const MARK = z.object({ day: z.iso.date(), heard: z.array(z.string()) });
 /** A text or nothing. */
 const TEXT = z.string().nullable();
 
+/** What a line of a history tells: what was done, why, for whom, and the agent that did it; no agent when a person did. */
+const SAID = { summary: z.string(), comment: z.string(), by: z.string(), agent: z.string().exactOptional() };
+
 /** What a milestone's event tells. */
 const MILESTONE = { milestone: z.string(), title: z.string(), project: TEXT };
 
@@ -64,7 +67,7 @@ const EVENTS: readonly { name: PlanEventName; description: string; payload: z.Zo
   {
     name: 'payment.received',
     description: 'Money was recorded as received on a payment, on the page or by an agent. Needs the money right.',
-    payload: z.object({ ...PAYMENT, summary: z.string(), comment: z.string(), by: z.string() }),
+    payload: z.object({ ...PAYMENT, ...SAID }),
   },
   {
     name: 'payment.due',
@@ -84,7 +87,7 @@ const EVENTS: readonly { name: PlanEventName; description: string; payload: z.Zo
     payload: z.object({
       ...{ procurement: TEXT, kind: z.string(), title: z.string(), vendor: z.string(), project: TEXT },
       ...{ amount: z.number(), currency: z.string(), billing: z.string() },
-      ...{ summary: z.string(), comment: z.string(), by: z.string() },
+      ...SAID,
     }),
   },
   {

@@ -7,10 +7,8 @@
 import assert from 'node:assert/strict';
 import { workspaceMember } from '@vikha/domain';
 import { sql, type Kysely } from 'kysely';
-import { join } from 'node:path';
 import { test } from 'vitest';
 import { RefusedError } from '../../src/domain/recording.ts';
-import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
@@ -18,16 +16,8 @@ import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { makeEmail } from '../factories.ts';
 import { makeHarbor, makeMade } from '../ownProjects.ts';
 import { makeKnown, makeLumen, makeProjectStep, makeSites } from '../projects.ts';
-import {
-  COPY_WORKSPACE,
-  newerThan,
-  queriesOf,
-  rollBack,
-  runFile,
-  twoWorkspaces,
-  withMigrated,
-  withWorkspace,
-} from './databases.ts';
+import { COPY_WORKSPACE, queriesOf, rollBackThrough, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
+import { assertNoWayBack, makeAgain } from './goingBack.ts';
 
 /** «Harbor» as made, with the first line of its history. */
 function makeAdded(): ReturnType<Parameters<DbProjects['add']>[0]> {
@@ -194,9 +184,9 @@ test('the projects and the history of today stay as they are through the migrati
     await store.keep(() => [makeKnown(), makeLumen()]);
     await store.change({ id: 'lumenworks', seen: 0 }, () => ({ project: makeLumen(), step: makeProjectStep() }));
     const before = await rowsBefore(db);
-    for (const file of [...newerThan(OWN), OWN]) await rollBack(db, file);
+    await rollBackThrough(db, OWN);
     const back = await rowsBefore(db);
-    await runFile(db, join(MIGRATIONS, OWN));
+    await makeAgain(db, OWN);
     assert.deepEqual([before.length, back, await rowsBefore(db)], [2, before, before]);
     assert.deepEqual(await store.all(), [makeKnown(), { ...makeLumen(), log: [makeProjectStep()] }]);
   });
@@ -206,9 +196,7 @@ test('the rollback stops while a project made in Vikha is kept, and that project
   await withWorkspace(async (db) => {
     const store = new DbProjects(db, COPY_WORKSPACE);
     await store.add(makeAdded, null);
-    for (const file of newerThan(OWN)) await rollBack(db, file);
-    const message = 'projects holds one made in Vikha itself; keep this migration while any exists';
-    await assert.rejects(rollBack(db, OWN), { message });
+    await assertNoWayBack(db, OWN, 'projects holds one made in Vikha itself; keep this migration while any exists');
     assert.deepEqual(await store.all(), [{ ...makeHarbor(), log: [makeMade()] }]);
   });
 }, 120_000);

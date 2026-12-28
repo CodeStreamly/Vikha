@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { moneyOf } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { AGREED_BY_DEV, app, appAfter, asked, type Fetch } from '../agent.ts';
+import { AGREED_BY_DEV, answeredIn, app, appAfter, asked, type Fetch } from '../agent.ts';
 import { makeAgentReceipt, makeReceipt } from '../factories.ts';
 import { danasClient } from '../grantPeople.ts';
 import { renamingCopy, type Renaming } from '../projects.ts';
@@ -28,26 +28,27 @@ const PAYMENT = z.object({
     ...{ title: z.string(), amount: z.number(), termsDays: z.number(), dueByContract: z.string().nullable() },
     received: z.array(z.record(z.string(), z.unknown())),
     notCome: z.unknown().optional(),
-    log: z.array(z.object({ action: z.string(), summary: z.string(), comment: z.string() })),
+    log: z.array(z.object({ action: z.string(), agent: z.string(), summary: z.string(), comment: z.string() })),
   }),
 });
 
 /** The payment a tool answers with. */
 async function kept(...sent: Parameters<typeof asked>) {
-  return PAYMENT.parse(JSON.parse(await asked(...sent))).payment;
+  return (await answeredIn(PAYMENT, ...sent)).payment;
 }
 
-/** What the last line of the payment's history says. */
+/** What the last line of the payment's history says: what was done, by which agent, in words and why. */
 function lastOf({ log }: Awaited<ReturnType<typeof kept>>): unknown {
-  return log.at(-1);
+  const line = log.at(-1);
+  return [line?.action, line?.agent, line?.summary, line?.comment];
 }
 
 test('AC2: an agent changes only what it names of a receipt, at the rate of the day it moves to', async () => {
   const fetch = await appAfter('record_receipt', makeAgentReceipt());
   const payment = await kept(fetch, 'change_receipt', { payment: 'PL-1', receipt: PAID, date: '2026-12-01' });
   assert.deepEqual(payment.received[0], { date: '2026-12-01', amount: 100, rate: 1.15, rateSource: 'nbu' });
-  const summary = 'Agent: changed the receipt of 100 EUR on 2026-12-02';
-  assert.deepEqual(lastOf(payment), { action: 'receipt.edit', summary, comment: 'agreed' });
+  const summary = 'changed the receipt of 100 EUR on 2026-12-02';
+  assert.deepEqual(lastOf(payment), ['receipt.edit', 'Agent', summary, 'agreed']);
 });
 
 test('AC2 AC3: a receipt an agent removed is brought back while nothing else changed, and only then', async () => {
@@ -61,11 +62,8 @@ test('AC2 AC3: a receipt an agent removed is brought back while nothing else cha
   assert.deepEqual(
     [lastOf(removed), lastOf(back)],
     [
-      { action: 'receipt.delete', summary: 'Agent: removed the receipt of 100 EUR on 2026-12-02', comment: 'agreed' },
-      {
-        ...{ action: 'receipt.restore', comment: 'agreed' },
-        summary: 'Agent: brought back the receipt of 100 EUR on 2026-12-02',
-      },
+      ['receipt.delete', 'Agent', 'removed the receipt of 100 EUR on 2026-12-02', 'agreed'],
+      ['receipt.restore', 'Agent', 'brought back the receipt of 100 EUR on 2026-12-02', 'agreed'],
     ],
   );
   await asked(fetch, 'change_receipt', { payment: 'PL-1', receipt: PAID, amount: 90 });
@@ -129,10 +127,10 @@ test('AC2 AC3: an agent changes only the terms it names, and puts them back from
   );
   const [days, was] = [String(before.termsDays + 5), String(before.termsDays)];
   assert.deepEqual(
-    [after.log.at(-1)?.summary, back.log.at(-1)?.summary],
+    [lastOf(after), lastOf(back)],
     [
-      `Agent: Payment changed: terms ${was} d → ${days} d`,
-      `Agent: Restored as before 2026-12-03 20:15: terms ${days} d → ${was} d`,
+      ['payment.edit', 'Agent', `Payment changed: terms ${was} d → ${days} d`, 'agreed'],
+      ['payment.restore', 'Agent', `Restored as before 2026-12-03 20:15: terms ${days} d → ${was} d`, 'agreed'],
     ],
   );
 });
@@ -177,8 +175,8 @@ test('AC2 AC3: an agent says that late money has not come, and takes that back',
   assert.deepEqual(
     [lastOf(said), lastOf(back)],
     [
-      { action: 'payment.notCome', summary: 'Agent: the money has not come', comment: 'agreed' },
-      { action: 'payment.unsaid', summary: 'Agent: took back that the money has not come', comment: 'agreed' },
+      ['payment.notCome', 'Agent', 'the money has not come', 'agreed'],
+      ['payment.unsaid', 'Agent', 'took back that the money has not come', 'agreed'],
     ],
   );
 });

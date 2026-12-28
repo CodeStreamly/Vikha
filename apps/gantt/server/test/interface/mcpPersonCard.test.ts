@@ -46,8 +46,8 @@ test('AC2: an agent fills the card of somebody nobody said anything of, signed a
     ...{ weeks: [], countries: [], leave: null },
   });
   assert.deepEqual(
-    log.map(({ by, summary, comment }) => [by, summary, comment]),
-    [['dev-1', 'Agent on behalf of Dana: Person pm-1: role, time zone', 'agreed']],
+    log.map(({ by, agent, summary, comment }) => [by, agent, summary, comment]),
+    [['dev-1', 'Agent', 'Person pm-1: role, time zone', 'agreed']],
   );
 });
 
@@ -57,7 +57,7 @@ test('AC2: an agent changes only what it names of a card, the agreement staying 
   await change({ person: 'pm-1', ...days });
   const { log, ...card } = cards.kept.get('pm-1') ?? makeKeptCard();
   assert.deepEqual(card, { person: 'pm-1', ...makeCardSent(), ...makeAgreement(), ...days });
-  assert.equal(log[0]?.summary, 'Agent on behalf of Dana: Person pm-1: days of leave, working week, public holidays');
+  assert.equal(log[0]?.summary, 'Person pm-1: days of leave, working week, public holidays');
 });
 
 test('AC2: one who may not edit time off changes the rest of a card through their agent', async () => {

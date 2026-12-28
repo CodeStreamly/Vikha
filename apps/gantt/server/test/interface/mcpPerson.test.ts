@@ -129,11 +129,12 @@ test('what the client of the owner records says on whose behalf, and Connections
   const client = await danasClient('propose', { owner: makeEmail() });
   const [, text] = await called(client, 'record_cost', makeAgentCost());
   const [, listed] = await read(await client.fetch(fromDana(toCopy('/api/connections'))));
-  const summary = z.object({ cost: z.object({ log: z.array(z.object({ summary: z.string() })) }) });
+  const kept = z.object({ cost: z.object({ log: z.array(z.record(z.string(), z.string())) }) });
+  const [line] = kept.parse(JSON.parse(text)).cost.log;
   const allowedBy = z.object({ clients: z.array(z.object({ allowedBy: z.unknown() })) }).parse(listed);
   assert.deepEqual(
-    [summary.parse(JSON.parse(text)).cost.log.map((entry) => entry.summary), allowedBy.clients[0]?.allowedBy],
-    [['Agent on behalf of Dana: added Design seats'], makeGrantPerson()],
+    [line?.['by'], line?.['agent'], line?.['summary'], allowedBy.clients[0]?.allowedBy],
+    ['dev-1', 'Agent', 'added Design seats', makeGrantPerson()],
   );
 });
 

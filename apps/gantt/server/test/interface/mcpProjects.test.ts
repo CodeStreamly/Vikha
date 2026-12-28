@@ -28,11 +28,11 @@ async function naming(
   return { copy, call: callerOf(client, token) };
 }
 
-/** What the lines of the project's history say, by whom and why. */
-async function lines({ plans }: Renaming, id = 'harbor'): Promise<(readonly [string, string, string])[]> {
+/** What the lines of the project's history say, by whom, by which agent and why. */
+async function lines({ plans }: Renaming, id = 'harbor'): Promise<unknown[]> {
   const { projects } = (await plans.last()).plan;
   const log = projects.find((project) => project.id === id)?.log ?? [];
-  return log.map(({ by, summary, comment }) => [by, summary, comment]);
+  return log.map(({ by, agent, summary, comment }) => [by, agent, summary, comment]);
 }
 
 test('AC1: an agent makes a project, on the plan at once, its history saying whose agent did it and why', async () => {
@@ -42,11 +42,7 @@ test('AC1: an agent makes a project, on the plan at once, its history saying who
   const { priority, team, ...kept } = plan.projects.at(-1) ?? { priority: null, team: null };
   assert.deepEqual([isError, answer, priority, team], [false, { project: kept }, 0, []]);
   assert.deepEqual(await lines(copy), [
-    [
-      'dev-1',
-      'Agent on behalf of Dana: New project «Harbor»: code «HRB»; start 2026-12-07; deadline 2027-02-26',
-      'agreed',
-    ],
+    ['dev-1', 'Agent', 'New project «Harbor»: code «HRB»; start 2026-12-07; deadline 2027-02-26', 'agreed'],
   ]);
 });
 
@@ -54,7 +50,7 @@ test('AC1: a project said by its name alone starts today, its key made from the 
   const { copy, call } = await naming();
   assert.equal((await call('create_project', { name: 'Pier', ...AGREED }))[0], false);
   assert.deepEqual(await lines(copy, 'pier'), [
-    ['dev-1', 'Agent on behalf of Dana: New project «Pier»: code «PIER»; start 2026-12-04', 'agreed'],
+    ['dev-1', 'Agent', 'New project «Pier»: code «PIER»; start 2026-12-04', 'agreed'],
   ]);
 });
 
@@ -71,12 +67,14 @@ test('AC1 AC3: an agent changes only what it names of a project, and changes it 
   assert.deepEqual((await lines(copy)).slice(1), [
     [
       'dev-1',
-      'Agent on behalf of Dana: Project changed: name «Harbor» → «Harbor site»; former names added: «Harbor»; deadline 2027-02-26 → none',
+      'Agent',
+      'Project changed: name «Harbor» → «Harbor site»; former names added: «Harbor»; deadline 2027-02-26 → none',
       'agreed',
     ],
     [
       'dev-1',
-      'Agent on behalf of Dana: Project changed: name «Harbor site» → «Harbor»; former names added: «Harbor site»; former names removed: «Harbor»; deadline none → 2027-02-26',
+      'Agent',
+      'Project changed: name «Harbor site» → «Harbor»; former names added: «Harbor site»; former names removed: «Harbor»; deadline none → 2027-02-26',
       'agreed',
     ],
   ]);
@@ -93,7 +91,7 @@ test('AC1: a project of a tracker is given a code by an agent, but no days', asy
     'only a project made in Vikha has days of its own',
   ]);
   assert.deepEqual(await lines(copy, 'acmewebsite'), [
-    ['dev-1', 'Agent on behalf of Dana: Project changed: code none → «WEB»', 'agreed'],
+    ['dev-1', 'Agent', 'Project changed: code none → «WEB»', 'agreed'],
   ]);
 });
 
@@ -101,7 +99,7 @@ test('the workspace’s key makes a project for the person it names, its history
   const { copy, call } = await naming(undefined, { token: KEY });
   assert.equal((await call('create_project', { name: 'Pier', ...AGREED }))[0], false);
   assert.deepEqual(await lines(copy, 'pier'), [
-    ['pm-1', 'Agent: New project «Pier»: code «PIER»; start 2026-12-04', 'agreed'],
+    ['pm-1', 'Agent', 'New project «Pier»: code «PIER»; start 2026-12-04', 'agreed'],
   ]);
 });
 

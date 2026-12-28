@@ -4,9 +4,10 @@
  * What an agent says of every change it makes: for whom, why, and that an agent made it; and the project it names.
  *
  * @remarks
- * The page asks who enters a change and an agent names the same: `by`, a person of the plan. The summary starts
- * `Agent on behalf of <person>:`, the person who allowed the client, so the history tells the agent's change from the
- * person's and says whose agent it was; `Agent:` alone for the workspace's key and a grant that names nobody.
+ * The page asks who enters a change and an agent names the same: `by`, a person of the plan. A line of one thing's
+ * history names the agent beside that person. Where a history keeps words alone (the lists of statuses and types, a
+ * decision about a problem, who a person is in the tracker) the summary starts `Agent on behalf of <person>:`, the
+ * person who allowed the client; `Agent:` alone for the workspace's key and a grant that names nobody.
  */
 import { authorOf } from '../application/author.ts';
 import type { Change } from '@vikha/domain';
@@ -17,7 +18,10 @@ import type { Caller } from './agentAnswers.ts';
 import type { Reach } from './agentReach.ts';
 import type { Services } from './services.ts';
 
-/** The words before the summary of every change an agent records: on whose behalf, when a person allowed it. */
+/** What a history calls an agent that made a change. */
+export const AGENT = 'Agent';
+
+/** The words before a summary whose history keeps no agent of its own: on whose behalf, when a person allowed it. */
 export function byAgent(reach: Reach): string {
   return reach.person === null ? 'Agent: ' : `Agent on behalf of ${reach.person.name}: `;
 }
@@ -41,14 +45,14 @@ export interface Signing {
   readonly comment: string;
 }
 
-/** The change as its history keeps it, by the person the agent acts for, and the words before its line that say an agent made it. */
+/** The change as its history keeps it: made by an agent for the person it acts for, in words the caller gives. */
 export async function signed<Action extends string>(
   services: Services,
   caller: Caller,
   { action, by, comment }: Pick<Change<Action>, 'action' | 'by' | 'comment'>,
-): Promise<Change<Action> & { readonly lead: string }> {
+): Promise<Omit<Change<Action>, 'summary'>> {
   const author = await authorOf(services.workspace, caller.person?.email ?? null, by);
-  return { action, by: author, comment, summary: '', lead: byAgent(caller) };
+  return { action, by: author, agent: AGENT, comment };
 }
 
 /** The id of the project an agent names, among those its person sees; as it was sent when it is none of them. */

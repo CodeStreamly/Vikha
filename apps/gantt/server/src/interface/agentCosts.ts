@@ -81,8 +81,7 @@ async function kept(
   { action, cost, said }: Step,
   { caller, ...why }: Signing,
 ): Promise<{ readonly cost: GanttCost }> {
-  const { lead, ...change } = await signed(services, caller, { action, ...why });
-  const line = { ...change, summary: `${lead}${said} ${cost.title}` };
+  const line = { ...(await signed(services, caller, { action, ...why })), summary: `${said} ${cost.title}` };
   return { cost: await services.costs.save(cost, line, caller.access.projects) };
 }
 

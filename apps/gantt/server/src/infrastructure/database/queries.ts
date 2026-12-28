@@ -12,7 +12,7 @@ import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
 import type { Opened } from '../../application/ports.ts';
 import { unchangedSince } from '../../domain/conflict.ts';
 import { NO_WORKSPACE, RefusedError } from '../../domain/recording.ts';
-import { entryOf, entryRow, type LogRow } from './rows.ts';
+import { authoredOf, authoredRow, type LogRow } from './rows.ts';
 import type { Database } from './schema.ts';
 
 /** A query over the database or a transaction. */
@@ -131,7 +131,8 @@ export async function logOf({ db, scope }: In, owner: Owner, id: string | null):
   const beside = BESIDE.map((column) =>
     owner === 'payment' ? sql.ref(column) : sql`NULL::jsonb AS ${sql.ref(column)}`,
   );
-  const result = await sql<LogRow>`SELECT ${key} AS owner, at, by_person, action, summary, comment, ${sql.join(beside)}
+  const result =
+    await sql<LogRow>`SELECT ${key} AS owner, at, by_person, agent, action, summary, comment, ${sql.join(beside)}
     FROM ${sql.table(`${owner}_log`)} WHERE ${whereOwner(owner, id, scope)} ORDER BY ${key}, at, id`.execute(db);
   return result.rows;
 }
@@ -188,9 +189,11 @@ export async function writeLog<A extends string>(
   owner: Owner,
   [id, entry]: [string, LogEntry<A>],
 ): Promise<void> {
-  const row = entryRow(entry);
-  await sql`INSERT INTO ${sql.table(`${owner}_log`)} (${sql.ref(`${owner}_id`)}, at, by_person, action, summary, comment, workspace_id)
-    VALUES (${id}, ${row.at}, ${row.by_person}, ${row.action}, ${row.summary}, ${row.comment}, ${scope})`.execute(db);
+  const row = authoredRow(entry);
+  await sql`INSERT INTO ${sql.table(`${owner}_log`)} (${sql.ref(`${owner}_id`)}, at, by_person, agent, action, summary, comment, workspace_id)
+    VALUES (${id}, ${row.at}, ${row.by_person}, ${row.agent}, ${row.action}, ${row.summary}, ${row.comment}, ${scope})`.execute(
+    db,
+  );
 }
 
 /** A store of things each kept with the rows it owns: every one, or one by its id. */
@@ -216,7 +219,7 @@ export abstract class OwnerStore<Thing> extends WorkspaceStore {
    */
   protected async unchanged(trx: Transaction<Database>, { id, seen }: Opened): Promise<void> {
     await sql`SELECT pg_advisory_xact_lock(hashtext(${this.owner.key}), hashtext(${id}))`.execute(trx);
-    const log = (await logOf(this.in(trx), this.owner.key, id)).map((e) => entryOf(e, this.owner.actions));
+    const log = (await logOf(this.in(trx), this.owner.key, id)).map((e) => authoredOf(e, this.owner.actions));
     unchangedSince(log, seen, this.owner.noun);
   }
 

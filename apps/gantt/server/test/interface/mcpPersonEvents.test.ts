@@ -39,8 +39,8 @@ test(
     const { resumed } = await resumedAfterReceipt({ role: 'finance' });
     const [heard] = await firstOf(resumed);
     assert.deepEqual(
-      [heard.eventId, heard.data['summary']],
-      ['payment.received:PL-1:0', 'Agent: received 100 EUR on 2026-12-02'],
+      [heard.eventId, heard.data['agent'], heard.data['summary']],
+      ['payment.received:PL-1:0', 'Agent', 'received 100 EUR on 2026-12-02'],
     );
   },
 );

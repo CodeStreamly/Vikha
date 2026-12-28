@@ -159,8 +159,8 @@ function isOfAgreement({ before }: CardStep): boolean {
 /** The card as the plan holds it, each line that tells nothing of the agreement marked so. */
 function cardShown({ log, role, email, chat, tz, contract, contractFrom, contractTo, terms }: KeptCard): PersonCard {
   const lines = log.map((step) => {
-    const { at, by, action, summary, comment } = step;
-    return { at, by, action, summary, comment, ...(isOfAgreement(step) ? {} : { money: false as const }) };
+    const line = without(step, ['before']);
+    return isOfAgreement(step) ? line : { ...line, money: false as const };
   });
   return { role, email, chat, tz, contract, contractFrom, contractTo, terms, log: lines };
 }

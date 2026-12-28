@@ -131,3 +131,15 @@ test('a restore to a project its person does not see is refused without naming i
     message: 'the plan has no such project',
   });
 });
+
+test('#815 AC1: a line whose words are not told still names the agent that made it, and none where a person did', () => {
+  const [first, second, ...rest] = makeMovedPayment().log ?? [];
+  assert.ok(first !== undefined && second !== undefined);
+  const payment = makePlanPayment({ log: [{ ...first, agent: 'Agent' }, second, ...rest] });
+  const access: Access = { ...ROLE_TEMPLATES.owner, projects: ['site'] };
+  const [seen] = planSeen(makeEmptyPlan({ payments: [payment] }), makeViewer(access)).payments ?? [];
+  assert.deepEqual(seen?.log?.slice(0, 2), [
+    { ...makeLogEntry('payment.edit', { summary: 'Payment changed' }), agent: 'Agent' },
+    makeLogEntry('payment.edit', { summary: 'Payment changed' }),
+  ]);
+});

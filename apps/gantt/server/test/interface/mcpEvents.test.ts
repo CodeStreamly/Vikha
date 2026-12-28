@@ -58,7 +58,8 @@ test('a receipt another agent records is told by poll once, from the cursor of t
       'payment.received:PL-1:0',
       {
         ...{ payment: 'PL-1', title: 'Launch payment', project: 'acmewebsite', currency: 'EUR' },
-        ...{ summary: 'Agent: received 100 EUR on 2026-12-02', comment: 'from the bank statement', by: 'dev-1' },
+        ...{ summary: 'received 100 EUR on 2026-12-02', comment: 'from the bank statement' },
+        ...{ by: 'dev-1', agent: 'Agent' },
       },
       'payment.received:PL-1:1',
       [],

@@ -26,9 +26,7 @@ const PAYMENTS = z.object({
 
 /** The procurements as `read_costs` gives them. */
 const COSTS = z.object({
-  costs: z.array(
-    z.object({ title: z.string(), note: z.string(), log: z.array(z.object({ by: z.string(), summary: z.string() })) }),
-  ),
+  costs: z.array(z.object({ title: z.string(), note: z.string(), log: z.array(z.record(z.string(), z.string())) })),
 });
 
 /** The page's plan, read as the page reads it, narrowed to its payments. */
@@ -49,8 +47,9 @@ test('a receipt an agent records is on the page at the NBU rate, logged for its 
       {
         at: '2026-12-03T20:15',
         by: 'dev-1',
+        agent: 'Agent',
         action: 'receipt.add',
-        summary: 'Agent: received 100 EUR on 2026-12-02',
+        summary: 'received 100 EUR on 2026-12-02',
         comment: 'from the bank statement',
         receipt: { before: null, after: { ...receipt, currency: 'EUR' } },
       },
@@ -120,8 +119,8 @@ test('a procurement an agent records is read back, logged for its person as the 
   await tool(fetch, 'record_cost', makeAgentCost());
   const costs = COSTS.parse(JSON.parse(await tool(fetch, 'read_costs'))).costs;
   assert.deepEqual(
-    costs.map((c) => [c.title, c.note, c.log.map((l) => [l.by, l.summary])]),
-    [['Design seats', '', [['dev-1', 'Agent: added Design seats']]]],
+    costs.map((c) => [c.title, c.note, c.log.map((line) => [line['by'], line['agent'], line['summary']])]),
+    [['Design seats', '', [['dev-1', 'Agent', 'added Design seats']]]],
   );
 });
 

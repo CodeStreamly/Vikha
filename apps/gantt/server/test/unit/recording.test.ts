@@ -135,3 +135,14 @@ test('the log entry says who, when, what and why', () => {
 test('a refusal is named as such in a report', () => {
   assert.equal(new RefusedError('no').name, 'RefusedError');
 });
+
+test('#815 AC1: a line names the agent that made the change for its person, and nobody when the person made it', () => {
+  const lines = [makeChange('receipt.add', { agent: 'Agent' }), makeChange()].map((change) => logged(change, 'now'));
+  assert.deepEqual(
+    lines.map((line) => ['agent' in line, line.agent, line.by]),
+    [
+      [true, 'Agent', 'pm-1'],
+      [false, undefined, 'pm-1'],
+    ],
+  );
+});

@@ -32,6 +32,8 @@ export interface ChangingColumns extends OwnedColumns {
 export interface LogColumns extends Pick<OwnedColumns, 'id' | 'workspace_id'> {
   at: string;
   by_person: string;
+  /** The agent that made the change for that person; null when the person did. */
+  agent: string | null;
   action: string;
   summary: string;
   comment: string;

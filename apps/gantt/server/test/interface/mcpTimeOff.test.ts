@@ -37,23 +37,23 @@ async function asking(
 async function first(timeOff: MemoryTimeOff): Promise<unknown[]> {
   const [held] = await timeOff.all();
   const line = held?.log.at(-1);
-  return [held?.state, held?.reason, held?.from, held?.to, line?.by, line?.summary, line?.comment];
+  return [held?.state, held?.reason, held?.from, held?.to, line?.by, line?.agent, line?.summary, line?.comment];
 }
 
 test('AC2: one who may edit time off has it entered for anybody, approved at once, signed as their agent’s', async () => {
   const { client, call } = await asking();
   const days = { from: '2026-12-07', to: '2026-12-09' };
   await call('add_time_off', { person: 'pm-1', ...days, kind: 'sick', note: 'Flu' });
-  const said = 'Agent on behalf of Dana: Person pm-1: time off added, 2026-12-07 to 2026-12-09';
-  assert.deepEqual(await first(client.timeOff), ['approved', '', days.from, days.to, 'dev-1', said, 'agreed']);
+  const said = 'Person pm-1: time off added, 2026-12-07 to 2026-12-09';
+  assert.deepEqual(await first(client.timeOff), ['approved', '', days.from, days.to, 'dev-1', 'Agent', said, 'agreed']);
 });
 
 test('AC2: a member’s agent asks for their own, and it waits for a decision', async () => {
   const { client, call } = await asking({ role: 'member' });
   const answer = await call('add_time_off', { person: 'dev-1', from: '2026-12-07', hours: 4 });
   const day = '2026-12-07';
-  const said = `Agent on behalf of Dana: Person dev-1: time off asked for, ${day}, 4 h`;
-  assert.deepEqual(await first(client.timeOff), ['asked', '', day, day, 'dev-1', said, 'agreed']);
+  const said = `Person dev-1: time off asked for, ${day}, 4 h`;
+  assert.deepEqual(await first(client.timeOff), ['asked', '', day, day, 'dev-1', 'Agent', said, 'agreed']);
   const [held] = await client.timeOff.all();
   assert.deepEqual([answer, held?.kind, held?.note], [{ timeOff: held }, 'leave', '']);
 });
@@ -62,14 +62,13 @@ test('AC2: an agent approves time off that waits, and declines it with the reaso
   const [yes, no] = [await asking(DECIDER, makeKeptTimeOff()), await asking(DECIDER, makeKeptTimeOff())];
   await yes.call('decide_time_off', { timeOff: FIRST_ID, decision: 'approve' });
   await no.call('decide_time_off', { timeOff: FIRST_ID, decision: 'decline', reason: 'We ship' });
-  const line = (what: string): string =>
-    `Agent on behalf of Dana: Person dev-1: time off ${what}, 2026-12-07 to 2026-12-09`;
+  const line = (what: string): string => `Person dev-1: time off ${what}, 2026-12-07 to 2026-12-09`;
   const days = ['2026-12-07', '2026-12-09'];
   assert.deepEqual(
     [await first(yes.client.timeOff), await first(no.client.timeOff)],
     [
-      ['approved', '', ...days, 'dev-1', line('approved'), 'agreed'],
-      ['declined', 'We ship', ...days, 'dev-1', line('declined'), 'agreed'],
+      ['approved', '', ...days, 'dev-1', 'Agent', line('approved'), 'agreed'],
+      ['declined', 'We ship', ...days, 'dev-1', 'Agent', line('declined'), 'agreed'],
     ],
   );
 });
@@ -80,9 +79,9 @@ test('AC2 AC3: an agent changes only what it names of approved time off, and tak
   const changed = await first(client.timeOff);
   await call('withdraw_time_off', { timeOff: FIRST_ID });
   const [held] = await client.timeOff.all();
-  const line = 'Agent on behalf of Dana: Person dev-1: time off';
+  const line = 'Person dev-1: time off';
   const day = '2026-12-07';
-  assert.deepEqual(changed, ['approved', '', day, day, 'dev-1', `${line} changed, ${day}`, 'agreed']);
+  assert.deepEqual(changed, ['approved', '', day, day, 'dev-1', 'Agent', `${line} changed, ${day}`, 'agreed']);
   assert.deepEqual([held?.state, held?.note, held?.kind, held?.log.length], ['withdrawn', 'Trip', 'leave', 2]);
   assert.equal(held?.log.at(-1)?.summary, `${line} withdrawn, ${day}`);
 });

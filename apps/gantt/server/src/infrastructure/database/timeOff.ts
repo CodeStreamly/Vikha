@@ -12,9 +12,10 @@ import { sql, type Insertable, type Selectable } from 'kysely';
 import type { Opened, TimeOffStore } from '../../application/ports.ts';
 import { ConflictError, unchangedSince } from '../../domain/conflict.ts';
 import type { MovedTimeOff, TimeOffStep } from '../../domain/keepingTimeOff.ts';
+import { without } from '../../domain/recording.ts';
 import { changing } from './changes.ts';
 import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
-import { entryOf, entryRow, linesBy } from './rows.ts';
+import { authoredOf, authoredRow, linesBy } from './rows.ts';
 import type { Database } from './schema.ts';
 
 /** One time off's history. */
@@ -44,13 +45,13 @@ function lineWith(entry: LogEntry<TimeOffAction>, kind: TimeOffLineKind | null):
 async function logs({ db, scope }: In, id: string | null = null): Promise<ReadonlyMap<string, Log>> {
   const rows = await db
     .selectFrom('time_off_log')
-    .select(['time_off_id', 'at', 'by_person', 'action', 'summary', 'comment', 'kind'])
+    .select(['time_off_id', 'at', 'by_person', 'agent', 'action', 'summary', 'comment', 'kind'])
     .where('workspace_id', '=', scope)
     .$if(id !== null, (query) => query.where('time_off_id', '=', id))
     .orderBy('time_off_id')
     .orderBy('position')
     .execute();
-  const lineOf = (row: (typeof rows)[number]): Log[number] => lineWith(entryOf(row, TIME_OFF_ACTIONS), row.kind);
+  const lineOf = (row: (typeof rows)[number]): Log[number] => lineWith(authoredOf(row, TIME_OFF_ACTIONS), row.kind);
   return linesBy(rows, (row) => row.time_off_id, lineOf);
 }
 
@@ -63,7 +64,7 @@ interface Place {
 /** The columns of a step at this place of a time off's history. */
 export function stepRow(place: Place, step: TimeOffStep): Omit<Insertable<Database['time_off_log']>, 'workspace_id'> {
   const { before, kind = null, ...entry } = step;
-  return { ...entryRow(entry), ...place, terms_before: before === undefined ? null : JSON.stringify(before), kind };
+  return { ...authoredRow(entry), ...place, terms_before: before === undefined ? null : JSON.stringify(before), kind };
 }
 
 /** Add the step at this place of the time off's history; returns it as the plan shows it, without what was before. */
@@ -72,8 +73,7 @@ async function writeStep({ db, scope }: In, place: Place, step: TimeOffStep): Pr
     .insertInto('time_off_log')
     .values({ ...stepRow(place, step), workspace_id: scope })
     .execute();
-  const { at, by, action, summary, comment, kind = null } = step;
-  return lineWith({ at, by, action, summary, comment }, kind);
+  return without(step, ['before']);
 }
 
 /** The time off of one workspace. */

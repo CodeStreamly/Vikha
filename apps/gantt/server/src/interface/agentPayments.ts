@@ -132,8 +132,8 @@ export const PAYMENTS: readonly Registering[] = [
       const [action, said] = takeBack
         ? (['payment.unsaid', 'took back that the money has not come'] as const)
         : (['payment.notCome', 'the money has not come'] as const);
-      const { lead, ...change } = await signed(services, caller, { action, by, comment });
-      return { payment: await services.money.say(opened, { ...change, summary: `${lead}${said}` }) };
+      const change = await signed(services, caller, { action, by, comment });
+      return { payment: await services.money.say(opened, { ...change, summary: said }) };
     },
   }),
 ];

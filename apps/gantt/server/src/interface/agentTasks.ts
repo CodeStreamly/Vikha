@@ -23,9 +23,9 @@ import { TaskRefusedError } from '../domain/taskRefusals.ts';
 import type { Caller, Need } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { viewerIn } from './agentReach.ts';
-import { AUTHOR } from './agentRecords.ts';
+import { AGENT, AUTHOR } from './agentRecords.ts';
 import { ADDS, READS, tool } from './agentToolSpec.ts';
-import { AGENT, CHANGES, NAMED } from './agentWork.ts';
+import { CHANGES, NAMED } from './agentWork.ts';
 import type { Services } from './services.ts';
 import { COMMENT, SOME } from './taskBodies.ts';
 

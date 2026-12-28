@@ -32,13 +32,10 @@ interface ReceiptRow {
 }
 
 /** A log row; `owner` is the payment's or the procurement's id. */
-export interface LogRow {
+export interface LogRow extends EntryColumns {
   readonly owner: string;
-  readonly at: string;
-  readonly by_person: string;
-  readonly action: string;
-  readonly summary: string;
-  readonly comment: string;
+  /** The agent that made the change for that person; null when the person did. */
+  readonly agent: string | null;
   /** On a step that changed a payment's terms, those before it as JSON; null on every other. */
   readonly terms_before: unknown;
   /** On a step that deleted or changed one receipt of a payment, the receipt as it was, as JSON; null on every other. */
@@ -121,6 +118,12 @@ export function entryOf<A extends string>(row: EntryColumns, actions: readonly [
   };
 }
 
+/** A line of one thing's history as the chart reads it: its entry, and the agent that made the change for its person. */
+export function authoredOf<A extends string>(row: AuthoredColumns, actions: readonly [A, ...A[]]): LogEntry<A> {
+  const entry = entryOf(row, actions);
+  return row.agent === null ? entry : { ...entry, agent: row.agent };
+}
+
 /** The lines of each history, in the order their rows came, by the id of what each is of. */
 export function linesBy<R, L>(
   rows: readonly R[],
@@ -132,9 +135,23 @@ export function linesBy<R, L>(
 }
 
 /** The columns every log has. */
-type EntryColumns = Omit<LogRow, 'owner' | 'terms_before' | 'removed' | 'added'>;
+interface EntryColumns {
+  readonly at: string;
+  readonly by_person: string;
+  readonly action: string;
+  readonly summary: string;
+  readonly comment: string;
+}
+
+/** The columns of a line in the history of one thing: an entry's, and the agent that made the change; null for a person. */
+type AuthoredColumns = EntryColumns & Pick<LogRow, 'agent'>;
 
 /** A log entry's columns. */
 export function entryRow<A extends string>(entry: LogEntry<A>): EntryColumns {
   return { at: entry.at, by_person: entry.by, action: entry.action, summary: entry.summary, comment: entry.comment };
+}
+
+/** The columns of a line in one thing's history. */
+export function authoredRow<A extends string>(entry: LogEntry<A>): AuthoredColumns {
+  return { ...entryRow(entry), agent: entry.agent ?? null };
 }

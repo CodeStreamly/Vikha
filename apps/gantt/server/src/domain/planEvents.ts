@@ -111,9 +111,10 @@ function stepsTold<R extends Logged>(
 ): PlanEvent[] {
   const [action, tell] = about;
   return records.flatMap((record) =>
-    eventsFrom(record.log ?? [], ({ action: done, at, summary, comment, by }, place) => {
+    eventsFrom(record.log ?? [], ({ action: done, at, summary, comment, by, agent }, place) => {
       if (done !== action) return null;
-      return { id: `${name}:${record.id ?? ''}:${String(place)}`, at, data: { ...tell(record), summary, comment, by } };
+      const told = { ...tell(record), summary, comment, by, ...(agent === undefined ? {} : { agent }) };
+      return { id: `${name}:${record.id ?? ''}:${String(place)}`, at, data: told };
     }),
   );
 }

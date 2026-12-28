@@ -116,8 +116,8 @@ async function keptReceipts(
   { payment, opened }: Found,
   { action, said, receipt, received, caller, ...sent }: Receipts & Signing,
 ): Promise<{ readonly payment: GanttPayment }> {
-  const { lead, ...change } = await signed(services, caller, { action, ...sent });
-  const summary = `${lead}${said} ${String(receipt.amount)} ${payment.currency} on ${receipt.date}`;
+  const change = await signed(services, caller, { action, ...sent });
+  const summary = `${said} ${String(receipt.amount)} ${payment.currency} on ${receipt.date}`;
   return { payment: await services.money.save(opened, received, { ...change, summary }) };
 }
 

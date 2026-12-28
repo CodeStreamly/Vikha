@@ -63,9 +63,9 @@ test('#816 AC3: a milestone called by another key is no new event, and is told b
   assert.partialDeepStrictEqual(overdue, [['milestone.late:OLD-1:2026-12-01', { milestone: 'AC-1' }]]);
 });
 
-test('each receipt added is an event at the moment it was recorded; its edits and deletes are none', () => {
+test('each receipt added is an event at the moment it was recorded, naming an agent that did it; its edits and deletes are none', () => {
   const log = [
-    makeLogEntry('receipt.add', { summary: 'received 100 EUR' }),
+    makeLogEntry('receipt.add', { summary: 'received 100 EUR', agent: 'Agent' }),
     makeLogEntry('receipt.delete'),
     makeLogEntry('receipt.add', { at: '2026-12-02T09:00', summary: 'received 50 EUR', comment: 'bank' }),
   ];
@@ -80,7 +80,7 @@ test('each receipt added is an event at the moment it was recorded; its edits an
     {
       id: 'payment.received:P-1:0',
       at: '2026-12-03T14:05',
-      data: { ...told, summary: 'received 100 EUR', comment: '', by: 'dev-1' },
+      data: { ...told, summary: 'received 100 EUR', comment: '', by: 'dev-1', agent: 'Agent' },
     },
   ]);
 });

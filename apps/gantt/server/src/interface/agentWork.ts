@@ -19,13 +19,10 @@ import type { WorkSaid } from '../domain/workSaid.ts';
 import type { Caller, Hints, Need } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { askerOf } from './agentReach.ts';
-import { AUTHOR, byAgent } from './agentRecords.ts';
+import { AGENT, AUTHOR, byAgent } from './agentRecords.ts';
 import { ADDS, CHART, reading, tool } from './agentToolSpec.ts';
 import type { Services } from './services.ts';
 import { CALLED, MAX_ID, MAX_STATUSES } from './workBodies.ts';
-
-/** What the history of a task changed by an agent calls it. */
-export const AGENT = 'Agent';
 
 /** What changing the lists needs, as the page's settings do. */
 const SETTINGS: Need = { area: 'settings', level: 'edit' };

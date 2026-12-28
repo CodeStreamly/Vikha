@@ -8,6 +8,8 @@
 export interface LogEntry<A extends string> {
   at: string;
   by: string;
+  /** The agent that made it for that person; absent when the person did. */
+  agent?: string;
   action: A;
   summary: string;
   comment: string;
@@ -17,6 +19,8 @@ export interface LogEntry<A extends string> {
 export interface Change<A extends string> {
   action: A;
   by: string;
+  /** The agent that makes it for that person: named by the server alone, taken from no form. */
+  agent?: string;
   comment: string;
   summary: string;
 }

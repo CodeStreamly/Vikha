@@ -124,6 +124,11 @@ export function asked(url: Fetch, name: string, args: Readonly<Record<string, un
   return tool(url, name, { ...args, ...AGREED_BY_DEV });
 }
 
+/** The record a tool that saves answers with, in this shape. */
+export async function answeredIn<T>(shape: z.ZodType<T>, ...sent: Parameters<typeof asked>): Promise<T> {
+  return shape.parse(JSON.parse(await asked(...sent)));
+}
+
 /** The app over the fixtures where a tool was called first, for the agreed person. */
 export async function appAfter(...first: [name: string, args: Readonly<Record<string, unknown>>]): Promise<Fetch> {
   const url = await app();

@@ -88,8 +88,9 @@ function inProjects(plan: GanttPlan, projects: readonly string[]): GanttPlan {
 }
 
 /** A line of a history its reader may not know the words of: who and when, and that there was a change. */
-function untold<A extends string>({ at, by, action }: LogEntry<A>, summary: string): LogEntry<A> {
-  return { at, by, action, summary, comment: '' };
+function untold<A extends string>({ at, by, agent, action }: LogEntry<A>, summary: string): LogEntry<A> {
+  const line = { at, by, action, summary, comment: '' };
+  return agent === undefined ? line : { ...line, agent };
 }
 
 /**

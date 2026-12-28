@@ -29,7 +29,7 @@ export type TermsAsked =
 
 /** A change of a payment's terms and what it is checked against: the projects its person sees by id, with their names. */
 interface TermsChanging {
-  readonly change: TermsChange;
+  readonly change: Omit<TermsChange, 'summary'>;
   readonly people: ReadonlySet<string>;
   readonly projects: ReadonlyMap<string, string>;
   readonly currencies: ReadonlySet<string>;

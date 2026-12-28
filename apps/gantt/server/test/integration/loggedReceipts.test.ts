@@ -5,16 +5,15 @@
  * for the deletes and restores made before it was kept, in the currency of then; and the way back.
  */
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
-import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import type { ChangedReceipt } from '../../src/domain/stored.ts';
 import { makeInvoicedReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { importedDoc } from '../support.ts';
-import { COPY_WORKSPACE, rollBack, rollBackThrough, runFile, withWorkspace } from './databases.ts';
+import { COPY_WORKSPACE, rollBackThrough, withWorkspace } from './databases.ts';
+import { assertNoWayBack, makeAgain } from './goingBack.ts';
 
 /** The migration that keeps the receipt on its line. */
 const MIGRATION = '20261223101625_logged_receipts.sql';
@@ -81,7 +80,7 @@ test('#458: a delete kept before and its «Undo» tell the receipt, in the curre
       values ('PL-1', '2026-12-03T14:20', 'dev-1', 'payment.edit', 's', 'annex',
               ${JSON.stringify(makeKeptTerms())}::jsonb, ${COPY_WORKSPACE})`.execute(db);
     await sql`update payments set currency = 'USD' where id = 'PL-1'`.execute(db);
-    await runFile(db, join(MIGRATIONS, MIGRATION));
+    await makeAgain(db, MIGRATION);
     const receipt = makeInvoicedReceipt();
     const deleted = { before: receipt, after: null };
     assert.deepEqual(await receiptsOf(store), [deleted, { before: null, after: receipt }, deleted, undefined]);
@@ -98,13 +97,12 @@ test('#458: the way back keeps what a delete removed, and stops while a step kee
     await rollBackThrough(db, MIGRATION);
     const { rows } = await sql<{ removed: unknown }>`select removed from payment_log`.execute(db);
     assert.deepEqual(rows, [{ removed: makeKeptReceipt() }]);
-    await runFile(db, join(MIGRATIONS, MIGRATION));
+    await makeAgain(db, MIGRATION);
     const step = makeLogEntry('receipt.add', { at: '2026-12-03T14:06', comment: 'ok' });
     const receipt = { before: null, after: makeReceipt() };
     await store.keepReceipts({ id: 'PL-1', seen: 1 }, [makeReceipt()], { ...step, receipt });
-    await assert.rejects(rollBack(db, MIGRATION), {
-      message: 'the payments log keeps receipts added or changed; keep this migration while any exists',
-    });
+    const message = 'the payments log keeps receipts added or changed; keep this migration while any exists';
+    await assertNoWayBack(db, MIGRATION, message);
     assert.deepEqual((await receiptsOf(store))[1], receipt);
   });
 }, 120_000);

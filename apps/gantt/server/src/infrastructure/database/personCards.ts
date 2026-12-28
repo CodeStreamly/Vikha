@@ -9,7 +9,7 @@ import { unchangedSince } from '../../domain/conflict.ts';
 import type { CardStep, ChangedCard, KeptCard } from '../../domain/keepingCards.ts';
 import { changing } from './changes.ts';
 import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
-import { entryOf, entryRow, linesBy } from './rows.ts';
+import { authoredOf, authoredRow, linesBy } from './rows.ts';
 import type { Database } from './schema.ts';
 
 /** The working weeks as a card keeps them. */
@@ -30,13 +30,13 @@ const BEFORE = z.partialRecord(
 /** A row of a card's history. */
 type LogRow = Pick<
   Selectable<Database['person_card_log']>,
-  'at' | 'by_person' | 'action' | 'summary' | 'comment' | 'fields_before'
+  'at' | 'by_person' | 'agent' | 'action' | 'summary' | 'comment' | 'fields_before'
 >;
 
 /** A line of a card's history as its row holds it. */
 function stepOf(row: LogRow): CardStep {
   const before = z.custom<CardStep['before']>((kept) => BEFORE.safeParse(kept).success).parse(row.fields_before);
-  return { ...entryOf(row, ['person.edit']), before };
+  return { ...authoredOf(row, ['person.edit']), before };
 }
 
 /** A card as its row holds it, with its history. */
@@ -59,7 +59,9 @@ function cardRow({ card }: ChangedCard): Omit<Insertable<Database['person_cards'
 /** The histories of the workspace's cards whose person is asked for, each in order, by the person. */
 async function logs({ db, scope }: In, asked: RawBuilder<SqlBool>): Promise<ReadonlyMap<string, readonly CardStep[]>> {
   const all = db.selectFrom('person_card_log').where('workspace_id', '=', scope);
-  const lines = all.where(asked).select(['person', 'at', 'by_person', 'action', 'summary', 'comment', 'fields_before']);
+  const lines = all
+    .where(asked)
+    .select(['person', 'at', 'by_person', 'agent', 'action', 'summary', 'comment', 'fields_before']);
   const rows = await lines.orderBy('person').orderBy('position').execute();
   return linesBy(rows, (row) => row.person, stepOf);
 }
@@ -98,7 +100,7 @@ async function write({ db, scope }: In, person: string, { changed, position }: W
   const { before, ...entry } = changed.step;
   await db
     .insertInto('person_card_log')
-    .values({ ...entryRow(entry), ...place, position, fields_before: JSON.stringify(before) })
+    .values({ ...authoredRow(entry), ...place, position, fields_before: JSON.stringify(before) })
     .execute();
 }
 

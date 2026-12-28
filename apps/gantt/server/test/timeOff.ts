@@ -11,6 +11,7 @@ import { ROLE_TEMPLATES, type KeptTimeOff, type TimeOffAction, type TimeOffChang
 import type { Opened, TimeOffStore } from '../src/application/ports.ts';
 import { unchangedSince } from '../src/domain/conflict.ts';
 import type { MovedTimeOff, TimeOffMaking, TimeOffSent } from '../src/domain/keepingTimeOff.ts';
+import { without } from '../src/domain/recording.ts';
 import { MemoryKept } from './memoryKept.ts';
 
 /** The id of the first time off a store in memory keeps. */
@@ -72,9 +73,7 @@ export class MemoryTimeOff extends MemoryKept<KeptTimeOff> implements TimeOffSto
 
   /** Keep it under this id with the step after these lines. */
   #keep(id: string, log: KeptTimeOff['log'], { off, step }: MovedTimeOff): KeptTimeOff {
-    const { at, by, action, summary, comment, kind } = step;
-    const line = { at, by, action, summary, comment, ...(kind === undefined ? {} : { kind }) };
-    const kept = { ...off, id, log: [...log, line] };
+    const kept = { ...off, id, log: [...log, without(step, ['before'])] };
     this.kept.set(id, kept);
     return kept;
   }

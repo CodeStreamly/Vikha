@@ -47,7 +47,7 @@ export type NamingAsked = PartsAsked | { readonly step: number };
  * records are kept under, the starts of the tasks' keys, and now.
  */
 export interface ProjectChanging extends Pick<ClaimedBeside, 'projects' | 'keptUnder' | 'starts'> {
-  readonly change: ProjectChange;
+  readonly change: Omit<ProjectChange, 'summary'>;
   readonly people: ReadonlySet<string>;
   readonly today: IsoDate;
   /** Now to the minute, as the line of the history is marked. */
@@ -171,7 +171,7 @@ export function remembered(
   { by, ...changing }: Remembering,
 ): ChangedProject | null {
   if (isCalled(held, name)) return null;
-  const change = { action: 'project.edit', by, comment: REMEMBERED, summary: '' } as const;
+  const change = { action: 'project.edit', by, comment: REMEMBERED } as const;
   const formerNames = [...held.formerNames.map((former) => former.name), name];
   return changedProject([held, others], { formerNames }, { ...changing, starts: [], change });
 }
