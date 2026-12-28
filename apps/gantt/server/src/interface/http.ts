@@ -43,7 +43,7 @@ import { signInTrialRoutes } from './signInTrial.ts';
 import { switcherRoutes } from './switcher.ts';
 import { pageText } from './pages.ts';
 import { placeRoutes } from './places.ts';
-import { contentType, staticFile } from './static.ts';
+import { contentType, staticFile, taskPage } from './static.ts';
 import { updateRoutes } from './updates.ts';
 import { calendarRoutes } from './teamCalendar.ts';
 import { trackerRoutes } from './trackerCheck.ts';
@@ -78,11 +78,19 @@ function planRoutes(app: Hono<Bound>, services: Services): void {
   });
 }
 
+/** What an address that names no file of the page is answered: a task's key leads to the task, another is not there. */
+function noFile(c: Ctx): Response {
+  const task = taskPage(pathOf(c));
+  if (task === null) return json(c, 404, { error: 'Not Found' });
+  c.header('Cache-Control', 'no-store');
+  return c.redirect(task, 302);
+}
+
 /** The page's files under the site's folder. */
 function staticRoutes(app: Hono<Bound>, site: Site): void {
   app.get('*', (c) => {
     const target = staticFile(site.static, pathOf(c));
-    if (target === null) return json(c, 404, { error: 'Not Found' });
+    if (target === null) return noFile(c);
     const type = contentType(target);
     const body = type.startsWith('text/html') ? pageText(c, target) : readFileSync(target);
     return sent(c, 200, { body, type });

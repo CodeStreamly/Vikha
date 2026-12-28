@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The page's files: which one a URL names, and the content type it is sent with.
+ * The page's files: which one a URL names, and the content type it is sent with; and the page a task's key alone opens.
  */
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { extname, join, sep } from 'node:path';
@@ -28,6 +28,18 @@ export function staticFile(root: string, urlPath: string): string | null {
   if (!existsSync(named)) return null;
   const target = realpathSync(named);
   return target.startsWith(`${base}${sep}`) && statSync(target).isFile() ? target : null;
+}
+
+/** A task's key as the whole of an address. */
+const TASK = /^\/[A-Za-z][A-Za-z0-9_]*-\d+$/u;
+
+/**
+ * Where the page shows the task whose key, in small letters too, is all the address has; null for another address.
+ *
+ * @security anyone, signed in or not - any key is answered alike, so the answer never tells whether there is such a task
+ */
+export function taskPage(urlPath: string): string | null {
+  return TASK.test(urlPath) ? `/#/tasks?item=${urlPath.slice(1).toUpperCase()}&page=1` : null;
 }
 
 /** The Content-Type a page file is sent with. */
