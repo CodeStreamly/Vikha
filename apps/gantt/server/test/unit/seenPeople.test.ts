@@ -174,7 +174,6 @@ function makeChangedByLee(): Readonly<Record<string, GanttPlan>> {
     procurement: { ...base, costs: [makePlanCost({ project, log: [makeLogEntry('cost.add', line)] })] },
     project: { ...base, projects: base.projects.map((one) => ({ ...one, ...renamed })) },
     check: { ...base, checks: [makeCheckDecision({ project, ...line })] },
-    'problem set aside': { ...base, dismissed: [makeDismissed({ project, ...line })] },
     'time off': { ...base, timeOff: [...base.timeOff, makeApproved('pm-1', 'dev-9')] },
     card: {
       ...base,
@@ -215,7 +214,7 @@ test('one who holds only an invoice task is not sent for an hour or a decision t
     items: [task, ...items],
     worklogs: [{ person: 'dev-9', date: '2026-12-01', hours: 1, key: task.key }],
   });
-  const decided = makePeoplePlan({ items, dismissed: [makeDismissed({ by: 'dev-9' })] });
+  const decided = makePeoplePlan({ items, checks: [makeCheckDecision({ by: 'dev-9' })] });
   const sent = [
     ...(['none', 'view'] as const).map((load) => sentTo(plan, makeMemberAccess('all', { load }))),
     ...(['none', 'view'] as const).map((people) => sentTo(decided, makeMemberAccess('all', { people }))),

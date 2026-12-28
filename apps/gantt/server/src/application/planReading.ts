@@ -15,7 +15,7 @@ import { itemChanges, type ItemChanges } from '../domain/itemChanges.ts';
 import { partNotes } from '../domain/pullFailure.ts';
 import { builtAsked, type Narrowed, type PlanAsk } from '../domain/planAsk.ts';
 import { builtSeen, planSeen, type Built, type Viewer } from '../domain/seen.ts';
-import { decisionsUntold } from '../domain/seenDecisions.ts';
+import { decisionsUntold, withDismissalsTold } from '../domain/seenDecisions.ts';
 import { withoutPicture } from '../domain/profile.ts';
 import { withHolidaysInUse } from '../domain/seenHolidays.ts';
 import { without } from '../domain/recording.ts';
@@ -70,7 +70,8 @@ async function foundFor({ clock, settings }: ReadingSources, built: Built, viewe
   const seen = builtSeen(built, viewer);
   const kept = (await settings.read())?.settings ?? null;
   const problems = problemsSeen(seen.plan, viewer, { today: clock.today(), settings: kept });
-  return { ...seen, problems: openProblems(problems, decisionsUntold(built.plan, viewer.access)) };
+  const plan = withDismissalsTold(seen.plan, { whole: built.plan, problems }, viewer.access);
+  return { ...seen, plan, problems: openProblems(problems, decisionsUntold(built.plan, plan)) };
 }
 
 /** The task without what people wrote on it at length: its description, then and now, and its comments. */

@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { PROBLEM_RULES, type Problem } from '../src/problem.ts';
-import { areaOfRule, factsOfProblem, openProblems } from '../src/problemDecisions.ts';
+import { areaOfRule, dismissalsOf, factsOfProblem, openProblems } from '../src/problemDecisions.ts';
 import { makeCheck, makeDismissal, makeProblem } from './plans.ts';
 
 test('with nothing decided every problem is left', () => {
@@ -96,6 +96,35 @@ test('AC6: a person’s week and a project’s charter, of no project or of one,
   delete week.project;
   const said = makeDismissal({ id: week.id, rule: week.rule, project: null, facts: factsOfProblem(week) });
   assert.deepEqual(openProblems([week], { dismissed: [said] }), []);
+});
+
+test('what was said of these problems is every word on the facts they have now, and of no other', () => {
+  const problem = makeProblem('overdue');
+  const facts = factsOfProblem(problem);
+  const [first, back] = [makeDismissal({ facts }), makeDismissal({ facts, returned: true })];
+  const others = [{ id: 'overdue:AC-2' }, { rule: 'noEstimate' }, { project: null }, { facts: 'due=2026-11-01' }];
+  const told = others.map((over) => dismissalsOf([problem], [makeDismissal({ facts, ...over })]));
+  const older = makeDismissal({ facts: 'due=2026-11-01', at: '2026-12-01T10:00' });
+  assert.deepEqual(
+    [dismissalsOf([problem], [older, first, back]), told],
+    [
+      [first, back],
+      [[], [], [], []],
+    ],
+  );
+});
+
+test('with the last word on other facts nothing is told of a problem, and the others keep theirs', () => {
+  const [problem, other] = [makeProblem('overdue'), makeProblem('overdue', { id: 'overdue:AC-2' })];
+  const said = makeDismissal({ facts: factsOfProblem(problem) });
+  const [later, ofOther] = [makeDismissal({ facts: 'due=2026-11-01', returned: true }), { ...said, id: other.id }];
+  assert.deepEqual(dismissalsOf([problem, other], [said, ofOther, later]), [ofOther]);
+});
+
+test('what was said under a task’s id alone is of the blocker its facts name', () => {
+  const [second, third] = [makeBlocked('AC-2'), makeBlocked('AC-3')];
+  const said = makeDismissal({ id: 'beforeBlocker:AC-1', rule: 'beforeBlocker', facts: factsOfProblem(second) });
+  assert.deepEqual([dismissalsOf([second, third], [said]), dismissalsOf([third], [said])], [[said], []]);
 });
 
 test('AC6: the facts are what a problem tells but names, days gone by and small moves of a daily figure', () => {

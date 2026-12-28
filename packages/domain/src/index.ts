@@ -45,7 +45,7 @@ export { PROBLEM_RULES, type Problem, type ProblemRule } from './problem.ts';
 export { keptProblems } from './problemFilter.ts';
 export { problemsOf } from './problems.ts';
 export { itemByKey } from './planFacts.ts';
-export { areaOfRule, factsOfProblem, openProblems } from './problemDecisions.ts';
+export { areaOfRule, dismissalsOf, factsOfProblem, openProblems } from './problemDecisions.ts';
 export { problemSettingsOf } from './problemSettings.ts';
 export * from './planSync.ts';
 export type * from './project.ts';

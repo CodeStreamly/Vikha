@@ -9,6 +9,7 @@
  */
 import {
   loadRulesOf,
+  ROLE_TEMPLATES,
   type Access,
   type DateChange,
   type GanttCost,
@@ -134,6 +135,11 @@ export function makeDayAway(over: Partial<TimeOffEntry> = {}): TimeOffEntry {
 /** The plan's events read on 3 Dec 2026 under the load's default rules. */
 export function makeReading(over: Partial<PlanReading> = {}): PlanReading {
   return { today: '2026-12-03', load: loadRulesOf(null), ...over };
+}
+
+/** The owner's rights with these areas changed, over these projects. */
+export function makeAreasAccess(areas: Partial<Access['areas']> = {}, projects: Access['projects'] = 'all'): Access {
+  return { projects, areas: { ...ROLE_TEMPLATES.owner.areas, ...areas } };
 }
 
 /** One with this access, this person of the plan (none unless given), in a workspace whose own people are these. */
