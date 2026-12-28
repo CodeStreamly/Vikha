@@ -1,11 +1,30 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** What the list of a person's workspaces says of a sign-in with another account that let nobody in. */
+/**
+ * What the list of a person's workspaces says of a sign-in with another account that let nobody in, and that the only
+ * workspace, opened with no list, is told it too.
+ */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { makeEmail } from '../../fixtures.ts';
 import { makeList, makeUnopened } from '../../picking.ts';
 import { CANCELLED, makePress } from '../../signingIn.ts';
+
+void test('#614: the one workspace opened at once is told why the sign-in with another account came to nothing', async () => {
+  const search = `?pick=workspace&${CANCELLED}`;
+  const [placed, plain] = [
+    await makeList(makeUnopened().slice(0, 1), { search, url: 'https://acme.vikha.local/' }),
+    await makeList(makeUnopened().slice(0, 1), { search }),
+  ];
+  const told = '?signIn=The+person+cancelled&signInWhy=cancelled';
+  assert.deepEqual(
+    [placed, plain].map(({ seen, steps }) => [seen.props.length, steps.at(-1)]),
+    [
+      [0, `go https://acme.vikha.local/${told}`],
+      [0, `go /${told}`],
+    ],
+  );
+});
 
 void test('the reason another account’s sign-in was refused leaves the address with the list drawn', async () => {
   const { props, steps } = await makeList(makeUnopened(), { search: `?pick=workspace&${CANCELLED}` });

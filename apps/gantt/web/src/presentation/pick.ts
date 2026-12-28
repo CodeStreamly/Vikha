@@ -12,7 +12,7 @@
 import type { SignInProps } from '../../../design-system/index.d.ts';
 import type { ErrorReporter } from '../application/ports.ts';
 import type { PageSession, WaitingAccount } from '../application/session.ts';
-import type { SignInRefusal } from '../application/signInPage.ts';
+import { refusedAt, type SignInRefusal } from '../application/signInPage.ts';
 import type { WaitingInvitation, WaitingInvitationSource } from '../application/waitingInvitations.ts';
 import { mustSayWho, type Enter } from '../application/who.ts';
 import { pickWorkspace, type WorkspaceRow, type WorkspaceSource } from '../application/workspaces.ts';
@@ -125,9 +125,8 @@ async function hasOpenedOnly(deps: PickDeps, rows: readonly WorkspaceRow[], go: 
  *
  * @remarks
  * Workspaces that could not be read leave the start to say what is wrong, in the plan's own request. The list says why
- * a sign-in with another account was refused; the reason leaves the address, so it is said once.
- *
- * @knownIssue defect - one whose only workspace opens with no list is told that reason nowhere (#614)
+ * a sign-in with another account was refused; the reason leaves the address, so it is said once, and goes along to the
+ * only workspace, which says it over its plan.
  */
 export async function mountPick(window: PickHost, deps: PickDeps): Promise<void> {
   const { rows } = deps;
@@ -138,7 +137,10 @@ export async function mountPick(window: PickHost, deps: PickDeps): Promise<void>
     go(START);
     return;
   }
-  if (await hasOpenedOnly(deps, rows, go)) return;
   const error = takeRefusal(window) ?? deps.refusal ?? null;
+  const goTold: Go = (url) => {
+    go(error === null ? url : refusedAt(url, error));
+  };
+  if (await hasOpenedOnly(deps, rows, goTold)) return;
   drawingSignIn(window)({ ...listProps(window, { deps, rows, go }), error });
 }
