@@ -61,6 +61,7 @@ const KEPT = {
   repo: TEXT.exactOptional(),
   agents: z.literal(false).nullable().exactOptional(),
   agentsBy: z.object({ by: TEXT, at: SAID }).nullable().exactOptional(),
+  made: z.object({ by: TEXT, at: SAID, comment: TEXT, agent: SAID.exactOptional() }).exactOptional(),
   formerKeys: TEXTS.exactOptional(),
 };
 

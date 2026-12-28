@@ -47,6 +47,7 @@ import { arrive } from './presentation/arriving.ts';
 import { mountInvitation } from './presentation/invitation.ts';
 import { asidesOf } from './presentation/asides.ts';
 import { inviting } from './application/invitation.ts';
+import { readingOf } from './application/rolesKept.ts';
 import { httpInvitations } from './infrastructure/httpInvitations.ts';
 import { mountSignIn, startOf } from './presentation/signIn.ts';
 import { mountSignInHere } from './presentation/signInHere.ts';
@@ -143,7 +144,7 @@ const { redraw: redrawn } = switcherWiring;
 const deleting = { workspace: httpWorkspace(fetchHere), session: sessions, reporter, go: goTo, redraw: redrawn };
 
 /** What the person's own menu and the switcher go through. */
-const { GanttRoles } = window.Vikha;
+const roles = readingOf(window.Vikha.GanttRoles);
 const here = { place: window.location.host, leaving, switcher: switcherWiring };
 
 /** What only the page opened for a person has, and shows even over an open window; the rest is the page's own. */
@@ -169,7 +170,7 @@ function openPlan(session: PageSession, entered: Entered): void {
   const key = { source: httpAgentKey(fetchHere), workspace, reporter, redraw: switcherWiring.redraw };
   const clients = openConnectionsPart(connections, key);
   const today = minuteIn(new Date(), new Intl.DateTimeFormat().resolvedOptions().timeZone).slice(0, 10);
-  const people = openTeam(new MembersKeeper(members, GanttRoles, session.person), reporter, readsMembers(session));
+  const people = openTeam(new MembersKeeper(members, roles, session.person), reporter, readsMembers(session));
   const owner = session.person?.role === 'owner' ? ownerActsIn(entered.workspaces, deleting) : null;
   const setup = openSetup(setups, reporter, { owner, letIn });
   const copySignIn = openGoogleSignIn(httpCopySignIn(fetchHere), { reporter, go: goTo, redraw: switcherWiring.redraw });
@@ -182,7 +183,7 @@ function openPlan(session: PageSession, entered: Entered): void {
     copySignIn: copySignIn.props,
     problems: () => problems.shown(),
     notes: () => notes.props(),
-    team: () => ({ ...people.state(), ...inviting({ ...invitations, roles: GanttRoles }, today) }),
+    team: () => ({ ...people.state(), ...inviting({ ...invitations, roles }, today) }),
     today,
     clock: () => new Date(),
     onRefresh: () => refresh(source),

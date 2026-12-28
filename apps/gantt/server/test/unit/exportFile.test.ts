@@ -42,7 +42,8 @@ function makeKeptItems(): GanttPlan['items'] {
   const history = linesOf({ task: was, work: lists }, { task: now, work: lists }, made).map(({ change }) => change);
   const said = { id: 'c-1', by: 'dev-1', at: made.at, text: 'Ready?' };
   const comments = [said, { ...said, id: 'c-2', to: 'c-1', agent: 'Claude' }];
-  const told = makeTold({ ...full, agentsBy, estimateAt: '2026-12-02' }, { history, comments });
+  const byAgent = { ...full.made, agent: 'Claude' };
+  const told = makeTold({ ...full, agentsBy, estimateAt: '2026-12-02', made: byAgent }, { history, comments });
   return sourcedOwn({ tasks: [told, makeTold(makeOwnTask('ACME-2'))], work: lists }).map(({ item }) => item);
 }
 

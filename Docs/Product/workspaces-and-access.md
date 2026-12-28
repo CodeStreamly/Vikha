@@ -13,7 +13,8 @@ browser at all.
 - **Inviting people.** Once Google is set up, you give one or several e-mail addresses and get a link for each, to send
   yourself. It works for seven days, and can be made anew or withdrawn. The person joins with the Google account of
   that address.
-- **Roles.** The page gives a person one role, manager, team member or finance, and the projects it is for.
+- **Roles.** A person has one role, manager, team member or finance, and the projects it is for. «Roles» lists the other
+  ready ones too: giving one of those, a second role or an exception is refused when saved.
 - **Money is apart.** The owner, managers and finance see it; a team member and a client do not.
 - **Your own settings.** Your name and photo in this company, the language and the look of the page.
 - **Leaving.** You sign out from the menu at your name. The owner may delete the whole company, for good.

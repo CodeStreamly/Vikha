@@ -20,14 +20,20 @@ interface LabelsKnown {
   readonly inUse: ReadonlyMap<string, string>;
 }
 
-/** A label as it is kept: one space between its words, none around them, and a letter with its mark as one sign. */
+/** A sign with no look of its own (a zero-width space, a soft hyphen), but for the joiner of two pictures drawn as one. */
+const UNSEEN = /(\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]?\u200D(?=\p{Extended_Pictographic}))|\p{Cf}/gu;
+
+/**
+ * A label as it is kept: one space between its words, none around them, no sign nobody can see, and a letter with its
+ * mark as one sign.
+ */
 function cleaned(word: string): string {
-  return word.normalize('NFC').trim().replaceAll(/\s+/gu, ' ');
+  return word.replaceAll(UNSEEN, '$1').normalize('NFC').trim().replaceAll(/\s+/gu, ' ');
 }
 
-/** What every spelling of one label shares. */
+/** What every spelling of one label shares; a capital's small letter may come as two signs, put together once more. */
 function shared(word: string): string {
-  return cleaned(word).toLowerCase();
+  return cleaned(word).toLowerCase().normalize('NFC');
 }
 
 /** Whether the label is longer than one may be. */

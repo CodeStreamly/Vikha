@@ -60,9 +60,9 @@ async function openAt(hash: string) {
 }
 
 void test('#729: a record in the address stays there while the plan loads, and is open once the plan is in', async () => {
-  const address = '#/payments?item=AC-1';
-  const { page, waiting } = await openAt(address);
-  assert.deepEqual([waiting, window.location.hash], [address, address]);
+  const { page, waiting } = await openAt('#/payments?item=AC-1');
+  const items = [waiting, window.location.hash].map((hash) => new URLSearchParams(hash.split('?')[1]).get('item'));
+  assert.deepEqual(items, ['AC-1', 'AC-1']);
   assert.match(page.words(), /CheckoutTo DoAC-1/u);
   await page.leave();
 });

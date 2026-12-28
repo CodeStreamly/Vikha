@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WorkspaceMember } from '../../../../design-system/index.d.ts';
 import { InvitationRefusedError, inviting } from '../../../src/application/invitation.ts';
+import { readingOf } from '../../../src/application/rolesKept.ts';
 import { outcomesOf } from '../../calls.ts';
 import { openDesignSystem } from '../../designSystem.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
@@ -18,7 +19,7 @@ const BY = { by: 'dev-1' };
 /** «Invite» and «Send again» on 3 December over this fake server, and what is reported. */
 function makeInviting(fake: ReturnType<typeof fakeInvitations>) {
   const heard = reporter();
-  const ports = { server: fake.server, reporter: heard, roles: GanttRoles };
+  const ports = { server: fake.server, reporter: heard, roles: readingOf(GanttRoles) };
   return { ...inviting(ports, '2026-12-03'), reports: heard.reports };
 }
 
@@ -49,7 +50,12 @@ void test('AC1: everybody invited is listed as invited today, each with their li
 void test('the role and the projects chosen in the form go with the invitation; what cannot be kept invites nobody', async () => {
   const fake = fakeInvitations();
   const { onInvite, reports } = makeInviting(fake);
-  const { roles = [], except = [] } = GanttRoles.edit.give(makeNobody(), [{ role: 'finance', projects: ['pier'] }], []);
+  const { roles = [], except = [] } = GanttRoles.edit.give(
+    {},
+    makeNobody(),
+    [{ role: 'finance', projects: ['pier'] }],
+    [],
+  );
   await onInvite(makeAsked([makeEmail('omar')], { roles, except }), BY);
   const sponsor = makeAsked([makeEmail('nadia')], { roles: [{ role: 'sponsor', projects: 'all' }] });
   await assert.rejects(onInvite(sponsor, BY), { name: 'NotKeptError' });

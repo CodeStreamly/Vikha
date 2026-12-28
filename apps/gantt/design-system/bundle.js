@@ -255,6 +255,13 @@ const WORDS_PAGE = {
   'nav.waits': { ru: 'ждёт: {n}', uk: 'чекає: {n}', en: '{n} waiting' },
   'nav.foldAll': { ru: 'Свернуть все разделы', uk: 'Згорнути всі розділи', en: 'Fold all the sections' },
   'nav.openAll': { ru: 'Развернуть все разделы', uk: 'Розгорнути всі розділи', en: 'Open all the sections' },
+  'nav.openProjects': { ru: 'Развернуть проекты', uk: 'Розгорнути проєкти', en: 'Open all the projects' },
+  'nav.all': { ru: 'Все проекты', uk: 'Усі проєкти', en: 'All projects' },
+  'nav.closed': { ru: 'Закрытые', uk: 'Закриті', en: 'Closed' },
+  'nav.find': { ru: 'Найти проект', uk: 'Знайти проєкт', en: 'Find a project' },
+  'nav.noneFound': { ru: 'Проекта «{q}» нет', uk: 'Проєкту «{q}» немає', en: 'No project «{q}»' },
+  'nav.settings': { ru: 'Настройки проекта', uk: 'Налаштування проєкту', en: 'Project settings' },
+  'nav.p.tasks': { ru: 'Задачи проекта', uk: 'Задачі проєкту', en: 'Project tasks' },
   'nav.more': { ru: 'Ещё', uk: 'Ще', en: 'More' },
   'nav.spaces': { ru: 'Доски', uk: 'Дошки', en: 'Boards' },
   'nav.v.requests': { ru: 'Изменения', uk: 'Зміни', en: 'Changes' },
@@ -296,6 +303,9 @@ const WORDS_PAGE = {
   'place.projectsBody': { ru: 'Проекты появятся здесь, когда их добавят.', uk: 'Проєкти з’являться тут, коли їх додадуть.', en: 'Projects appear here once they are added.' },
   'place.hiddenTitle': { ru: 'Все проекты скрыты', uk: 'Усі проєкти приховано', en: 'All projects are hidden' },
   'place.hiddenBody': { ru: 'Так выбрано в настройке проектов.', uk: 'Так вибрано в налаштуванні проєктів.', en: 'That is what the projects’ setup says.' },
+  'place.hiddenOne': { ru: 'Проект «{name}» скрыт', uk: 'Проєкт «{name}» приховано', en: 'The project «{name}» is hidden' },
+  'place.lostTitle': { ru: 'Такого проекта нет, или он вам не открыт', uk: 'Такого проєкту немає, або він вам не відкритий', en: 'There is no such project, or it is not open to you' },
+  'place.openProject': { ru: 'Открыть проект «{name}»', uk: 'Відкрити проєкт «{name}»', en: 'Open the project «{name}»' },
   'place.ongoingTitle': { ru: 'Здесь только постоянная работа', uk: 'Тут лише постійна робота', en: 'Only ongoing work is here' },
   'place.ongoingBody': { ru: 'У неё нет срока, поэтому нет ни устава, ни закрытия.', uk: 'Вона не має строку, тому немає ні статуту, ні закриття.', en: 'It has no deadline, so it has no charter and no close.' },
   'place.reportsBody': { ru: 'Отчёт о ходе строится из задач: добавьте первую.', uk: 'Звіт про хід будується із задач: додайте першу.', en: 'A status report is built from tasks: add the first one.' },
@@ -422,8 +432,6 @@ const WORDS_PAGE = {
   'filter.component': { ru: 'Компонент', uk: 'Компонент', en: 'Component' },
   'filter.anyComponent': { ru: 'Любой', uk: 'Будь-який', en: 'Any' },
   'filter.toolbar': { ru: 'Фильтры', uk: 'Фільтри', en: 'Filters' },
-  'filter.project': { ru: 'Проект', uk: 'Проєкт', en: 'Project' },
-  'filter.allProjects': { ru: 'Все проекты', uk: 'Усі проєкти', en: 'All projects' },
   'filter.person': { ru: 'Человек', uk: 'Людина', en: 'Person' },
   'filter.everyone': { ru: 'Все люди', uk: 'Усі люди', en: 'Everyone' },
   'filter.status': { ru: 'Статус', uk: 'Статус', en: 'Status' },
@@ -757,6 +765,7 @@ const WORDS_DOOR = {
   'invite.renewed': { ru: 'Новая ссылка готова, прежняя больше не действует', uk: 'Нове посилання готове, попереднє більше не діє', en: 'The new link is ready, the old one no longer works' },
   'invite.withdraw': { ru: 'Отозвать', uk: 'Відкликати', en: 'Withdraw' },
   'invite.withdrawOf': { ru: 'Отозвать приглашение: {who}', uk: 'Відкликати запрошення: {who}', en: 'Withdraw the invitation: {who}' },
+  'invite.roleGone': { ru: 'Выбранной роли больше нет. Выберите другую', uk: 'Обраної ролі більше немає. Виберіть іншу', en: 'The role you chose is gone. Choose another' },
   'inv.noOpen': { ru: 'Приглашение не открылось', uk: 'Запрошення не відкрилося', en: 'The invitation did not open' },
   'inv.title': { ru: 'Приглашение в «{name}»', uk: 'Запрошення у «{name}»', en: 'Invitation to “{name}”' },
   'inv.as': { ru: 'Вы войдёте как {who}.', uk: 'Ви увійдете як {who}.', en: 'You will join as {who}.' },
@@ -871,7 +880,7 @@ const WORDS_DOOR = {
   'consent.as': { ru: 'Вы вошли как {who}', uk: 'Ви увійшли як {who}', en: 'Signed in as {who}' },
   'consent.ws': { ru: 'Пространство', uk: 'Простір', en: 'Workspace' },
   'consent.rightsHint.read': { ru: 'Читает задачи, план, загрузку и встречи — то, что видите вы. Ничего не меняет', uk: 'Читає задачі, план, завантаження й зустрічі — те, що бачите ви. Нічого не змінює', en: 'Reads tasks, the plan, load and meetings - what you see. Changes nothing' },
-  'consent.rightsHint.propose': { ru: 'Ещё и записывает то, что вы ему поручите: пришедшую оплату, закупку, решение по проблеме. Записывает сразу, без вашего «да» в Vikha', uk: 'Ще й записує те, що ви йому доручите: оплату, що надійшла, закупівлю, рішення щодо проблеми. Записує одразу, без вашого «так» у Vikha', en: 'Also records what you ask it to: money received, a procurement, a decision about a problem. At once, without your yes in Vikha' },
+  'consent.rightsHint.propose': { ru: 'Ещё и делает то, что вы ему поручите: заводит и меняет задачи, пишет в них комментарии, записывает пришедшую оплату, закупку, решение по проблеме. Сразу, без вашего «да» в Vikha', uk: 'Ще й робить те, що ви йому доручите: створює й змінює задачі, пише в них коментарі, записує оплату, що надійшла, закупівлю, рішення щодо проблеми. Одразу, без вашого «так» у Vikha', en: 'Also does what you ask it to: makes and changes tasks, comments on them, records money received, a procurement, a decision about a problem. At once, without your yes in Vikha' },
   'consent.sees': { ru: 'Видит только то, что видите вы: без ваших прав — ни денег, ни чужих проектов', uk: 'Бачить лише те, що бачите ви: без ваших прав — ні грошей, ні чужих проєктів', en: 'Sees only what you see: without your rights, no money and no one else’s projects' },
   'consent.asks': { ru: 'Обновить Vikha без вашего «да» и удалить пространство он не может', uk: 'Оновити Vikha без вашого «так» і видалити простір він не може', en: 'It cannot update Vikha without your yes, nor delete a workspace' },
   'consent.noChange': { ru: 'Ничего не записывает и не меняет', uk: 'Нічого не записує й не змінює', en: 'Records and changes nothing' },
@@ -1282,6 +1291,8 @@ const WORDS_WORKSPACE = {
   'hand.open': { ru: 'Передать…', uk: 'Передати…', en: 'Hand over…' },
   'hand.nobody': { ru: 'Пока передать некому: пригласите коллегу, и когда он войдёт, передайте пространство ему.', uk: 'Поки передати нікому: запросіть колегу, і коли він увійде, передайте простір йому.', en: 'There is nobody to hand it to yet: invite a teammate, and once they are in, hand it to them.' },
   'hand.to': { ru: 'Новый владелец', uk: 'Новий власник', en: 'New owner' },
+  'hand.role': { ru: 'Ваша роль после передачи', uk: 'Ваша роль після передачі', en: 'Your role after that' },
+  'hand.err.role': { ru: 'Выберите роль, с которой останетесь', uk: 'Виберіть роль, з якою залишитеся', en: 'Choose the role you stay with' },
   'hand.err.to': { ru: 'Выберите, кому передать', uk: 'Виберіть, кому передати', en: 'Choose who takes it' },
   'hand.failed': { ru: 'Не передано: {why}', uk: 'Не передано: {why}', en: 'Not handed over: {why}' },
   'exdel.name': { ru: 'Придуманные проекты', uk: 'Вигадані проєкти', en: 'Invented projects' },
@@ -1392,6 +1403,7 @@ const WORDS_CLIENTSPACES = {
   'clientws.askHintElse': { ru: 'Он сразу перестанет работать во всех, и там, где в этом браузере вход не выполнен. Вернуть можно, подключив его заново', uk: 'Він одразу перестане працювати в усіх, і там, де в цьому браузері вхід не виконано. Повернути можна, підключивши його знову', en: 'It stops working in all of them at once, also where this browser is not signed in. To bring it back, connect it again' },
   'clientws.keep': { ru: 'Оставить', uk: 'Залишити', en: 'Keep' },
   'clientws.elsewhere': { ru: 'Работает и там, где в этом браузере вход не выполнен', uk: 'Працює й там, де в цьому браузері вхід не виконано', en: 'Also works where this browser is not signed in' },
+  'clientws.alone': { ru: 'Подключён по адресу этого пространства и работает только в нём', uk: 'Підключено за адресою цього простору й працює лише в ньому', en: 'Connected at this workspace’s own address and works in it alone' },
   'clientws.add': { ru: 'Добавить пространство', uk: 'Додати простір', en: 'Add a workspace' },
   'clientws.addTo': { ru: 'Добавить пространство: {client}', uk: 'Додати простір: {client}', en: 'Add a workspace: {client}' },
   'clientws.addGo': { ru: 'Добавить', uk: 'Додати', en: 'Add' },
@@ -1470,7 +1482,7 @@ const WORDS_SETTINGS = {
   'settings.navShow.always': { ru: 'Всегда', uk: 'Завжди', en: 'Always' },
   'settings.navShow.news': { ru: 'Когда что-то ждёт', uk: 'Коли щось чекає', en: 'When something waits' },
   'settings.navShow.hide': { ru: 'В «Ещё»', uk: 'У «Ще»', en: 'Under «More»' },
-  'settings.navShowHint': { ru: 'Порядок меню не меняется; пункт можно только скрыть.', uk: 'Порядок меню не змінюється; пункт можна лише сховати.', en: 'The order of the menu stays; an entry can only be hidden.' },
+  'settings.navShowHint': { ru: 'Одинаково для всех проектов: скрытый пункт стоит в конце каждого проекта, в «Ещё». Порядок не меняется.', uk: 'Однаково для всіх проєктів: схований пункт стоїть у кінці кожного проєкту, у «Ще». Порядок не змінюється.', en: 'The same for every project: a hidden entry stands at the end of each one, under «More». The order stays.' },
   'settings.digest': { ru: 'Сводка статусов', uk: 'Зведення статусів', en: 'Status digest' },
   'settings.digestHint': { ru: 'Статус-отчёты ваших проектов одним письмом', uk: 'Статус-звіти ваших проєктів одним листом', en: 'Your projects’ status reports in one letter' },
   'settings.digest.off': { ru: 'Не присылать', uk: 'Не надсилати', en: 'Off' },
@@ -1680,6 +1692,11 @@ const WORDS_ACCESS = {
   'access.projectsOf': { ru: 'Проекты роли «{name}»', uk: 'Проєкти ролі «{name}»', en: 'Projects of the role “{name}”' },
   'access.addRole': { ru: 'Добавить роль', uk: 'Додати роль', en: 'Add a role' },
   'access.pickRole': { ru: 'Выберите роль', uk: 'Виберіть роль', en: 'Choose a role' },
+  'access.roleGone': { ru: 'Роль удалена', uk: 'Роль видалено', en: 'Role removed' },
+  'roles.err.from': { ru: 'Этой роли больше нет. Выберите, с какой начать', uk: 'Цієї ролі більше немає. Виберіть, з якої почати', en: 'That role is gone. Choose one to start from' },
+  'access.undoneSome': { ru: 'Доступ возвращён с ролями, которые остались', uk: 'Доступ повернуто з ролями, які залишилися', en: 'Access is back with the roles that are left' },
+  'access.undoneNoRole': { ru: 'Доступ возвращён, но роль удалена', uk: 'Доступ повернуто, але роль видалено', en: 'Access is back, but the role was removed' },
+  'access.roleGoneHint': { ru: 'Больше ничего не даёт. Проекты: {projects}', uk: 'Більше нічого не дає. Проєкти: {projects}', en: 'It gives nothing any more. Projects: {projects}' },
   'access.dropRole': { ru: 'Убрать роль «{name}»', uk: 'Прибрати роль «{name}»', en: 'Take the role “{name}” away' },
   'access.held': { ru: 'Открывает больше, чем есть у вас: меняет владелец пространства', uk: 'Відкриває більше, ніж маєте ви: змінює власник простору', en: 'It opens more than you have: the workspace’s owner changes it' },
   'access.heldSome': { ru: 'Ещё, меняет владелец: {projects}', uk: 'Ще, змінює власник: {projects}', en: 'Also, changed by the owner: {projects}' },
@@ -1722,6 +1739,10 @@ const WORDS_ACCESS = {
   'access.mine': { ru: 'Свой доступ менять нельзя: это делает владелец пространства.', uk: 'Свій доступ змінювати не можна: це робить власник простору.', en: 'You cannot change your own access: the workspace’s owner does.' },
   'access.err.projects': { ru: 'Выберите проекты или уберите роль', uk: 'Виберіть проєкти або приберіть роль', en: 'Choose projects or take the role away' },
   'access.err.except': { ru: 'Выберите проекты или уберите исключение', uk: 'Виберіть проєкти або приберіть виняток', en: 'Choose projects or remove the exception' },
+  'access.err.gone': { ru: 'Роли, которую вы дали, больше нет. Выберите другую или уберите её', uk: 'Ролі, яку ви дали, більше немає. Виберіть іншу або приберіть її', en: 'The role you gave is gone. Choose another or take it away' },
+  'access.err.project': { ru: 'Дать доступ можно только к проектам, которые видите вы сами', uk: 'Дати доступ можна лише до проєктів, які бачите ви самі', en: 'You can give access only to projects you see yourself' },
+  'access.err.asleep': { ru: 'Исключение можно дать только на проекте, где у человека есть роль', uk: 'Виняток можна дати лише на проєкті, де людина має роль', en: 'An exception can be given only on a project where the person has a role' },
+  'access.asleep': { ru: 'Не действует: роли нет', uk: 'Не діє: ролі немає', en: 'Not in effect: there is no role' },
   'access.err.over': { ru: 'Дать или забрать можно только то, что есть у вас: {what}', uk: 'Дати або забрати можна лише те, що є у вас: {what}', en: 'You can give or take away only what you have: {what}' },
   'access.you': { ru: 'вы', uk: 'ви', en: 'you' },
   'access.invited': { ru: 'приглашён {date}', uk: 'запрошено {date}', en: 'invited {date}' },
@@ -1739,9 +1760,11 @@ const WORDS_ACCESS = {
   'access.col.role': { ru: 'Роль', uk: 'Роль', en: 'Role' },
   'access.owner': { ru: 'Владелец пространства', uk: 'Власник простору', en: 'Workspace owner' },
   'access.handoverTo': { ru: 'Передать владение', uk: 'Передати володіння', en: 'Hand over ownership' },
-  'access.handoverHint': { ru: 'Владелец один. Вы останетесь менеджером.', uk: 'Власник один. Ви залишитеся менеджером.', en: 'There is one owner. You stay a manager.' },
+  'access.handoverHint': { ru: 'Владелец один. Вы останетесь с ролью «{role}».', uk: 'Власник один. Ви залишитеся з роллю «{role}».', en: 'There is one owner. You stay with the role “{role}”.' },
+  'access.handoverHintPick': { ru: 'Владелец один. Роль, с которой вы останетесь, выбирают при передаче.', uk: 'Власник один. Роль, з якою ви залишитеся, обирають під час передачі.', en: 'There is one owner. You choose the role you stay with when you hand it over.' },
   'access.handoverPick': { ru: 'Кому', uk: 'Кому', en: 'To whom' },
-  'access.handoverConfirm': { ru: 'Владельцем станет {name}: сможет менять всё, в том числе ваш доступ. Вы станете менеджером.', uk: 'Власником стане {name}: зможе змінювати все, зокрема ваш доступ. Ви станете менеджером.', en: '{name} becomes the owner: they can change everything, your access too. You become a manager.' },
+  'access.handoverConfirm': { ru: 'Владельцем станет {name}: сможет менять всё, в том числе ваш доступ.', uk: 'Власником стане {name}: зможе змінювати все, зокрема ваш доступ.', en: '{name} becomes the owner: they can change everything, your access too.' },
+  'access.handoverStay': { ru: 'Вы останетесь с ролью «{role}» на всех проектах.', uk: 'Ви залишитеся з роллю «{role}» на всіх проєктах.', en: 'You stay with the role “{role}” on every project.' },
   'access.handoverYes': { ru: 'Передать владение', uk: 'Передати володіння', en: 'Hand over ownership' },
   'gsi.name': { ru: 'Вход через Google', uk: 'Вхід через Google', en: 'Sign in with Google' },
   'gsi.note': { ru: 'Это настройка всей копии Vikha: она действует во всех её пространствах.', uk: 'Це налаштування всієї копії Vikha: воно діє в усіх її просторах.', en: 'This is a setting of the whole copy of Vikha: it holds for every workspace in it.' },
@@ -1915,7 +1938,7 @@ const WORDS_ACCESS = {
   'roles.kind.charters': { ru: 'Устав и закрытие', uk: 'Статут і закриття', en: 'Charter and close' },
   'roles.kindHint.charters': { ru: 'Зачем проект, его цели, подпись и закрытие', uk: 'Навіщо проєкт, його цілі, підпис і закриття', en: 'Why the project is there, its goals, the signature and the close' },
   'roles.kind.plan': { ru: 'План и сроки', uk: 'План і строки', en: 'Plan and dates' },
-  'roles.kindHint.plan': { ru: 'Вехи, даты, базовый план', uk: 'Віхи, дати, базовий план', en: 'Milestones, dates, the baseline' },
+  'roles.kindHint.plan': { ru: 'Вехи, даты, базовый план. «Создаёт» — новые проекты; новая веха — это «Меняет»', uk: 'Віхи, дати, базовий план. «Створює» — нові проєкти; нова віха — це «Змінює»', en: 'Milestones, dates, the baseline. “Creates” is for new projects; a new milestone is a change' },
   'roles.kind.scope': { ru: 'Требования и содержание', uk: 'Вимоги та зміст', en: 'Requirements and scope' },
   'roles.kindHint.scope': { ru: 'Что делаем, состав работ, качество', uk: 'Що робимо, склад робіт, якість', en: 'What is built, the work in it, quality' },
   'roles.kind.requests': { ru: 'Запросы на изменение', uk: 'Запити на зміну', en: 'Change requests' },
@@ -1957,6 +1980,9 @@ const WORDS_ACCESS = {
   'roles.kind.roles': { ru: 'Роли', uk: 'Ролі', en: 'Roles' },
   'roles.kindHint.roles': { ru: 'Что открывает каждая роль', uk: 'Що відкриває кожна роль', en: 'What each role opens' },
   'roles.g.ready': { ru: 'Готовые роли', uk: 'Готові ролі', en: 'Ready roles' },
+  'roles.g.readyNote': { ru: 'Набор для старта: меняйте эти роли или делайте свои. Что отмечено в роли, то она и даёт', uk: 'Набір для старту: змінюйте ці ролі або робіть свої. Що позначено в ролі, те вона й дає', en: 'A set to start with: change these roles or make your own. A role gives what is ticked in it' },
+  'roles.clientHint': { ru: 'Роль клиента: открыть можно только это и только на его проектах.', uk: 'Роль клієнта: відкрити можна лише це і лише на його проєктах.', en: 'A client’s role: only this can be opened, and only on their projects.' },
+  'roles.clientApart': { ru: 'Кому доступ открыт отдельно, у тех он не изменится.', uk: 'Кому доступ відкрито окремо, у тих він не зміниться.', en: 'Those it was opened to separately keep what they have.' },
   'roles.g.own': { ru: 'Свои роли', uk: 'Свої ролі', en: 'Your own roles' },
   'roles.noOwn': { ru: 'Своих ролей пока нет. Новая начинается копией любой готовой: например, «Аналитик» из «Участника команды».', uk: 'Своїх ролей поки немає. Нова починається копією будь-якої готової: наприклад, «Аналітик» з «Учасника команди».', en: 'No roles of your own yet. A new one starts as a copy of any ready role: say, “Analyst” from “Team member”.' },
   'roles.changed': { ru: 'Изменена', uk: 'Змінена', en: 'Changed' },
@@ -1968,6 +1994,7 @@ const WORDS_ACCESS = {
   'roles.copy': { ru: 'Сделать копию', uk: 'Зробити копію', en: 'Make a copy' },
   'roles.back': { ru: 'Вернуть исходную роль', uk: 'Повернути початкову роль', en: 'Restore the original role' },
   'roles.remove': { ru: 'Удалить роль', uk: 'Видалити роль', en: 'Delete the role' },
+  'roles.removeWhy': { ru: 'Удалить эту роль нельзя: у её людей изменится то, чего нет у вас. Это может владелец пространства.', uk: 'Видалити цю роль не можна: у її людей зміниться те, чого немає у вас. Це може власник простору.', en: 'You cannot delete this role: its people would gain or lose what you do not have. The workspace’s owner can.' },
   'roles.keepIt': { ru: 'Оставить', uk: 'Залишити', en: 'Keep it' },
   'roles.all': { ru: 'Все роли', uk: 'Усі ролі', en: 'All roles' },
   'roles.f.name': { ru: 'Название', uk: 'Назва', en: 'Name' },
@@ -1992,12 +2019,17 @@ const WORDS_ACCESS = {
   'roles.rows': { ru: 'Изменено строк: {n}', uk: 'Змінено рядків: {n}', en: 'Rows changed: {n}' },
   'roles.reaches': { ru: 'Коснётся: {people} · {projects}', uk: 'Торкнеться: {people} · {projects}', en: 'It touches: {people} · {projects}' },
   'roles.reachesNobody': { ru: 'Роль пока ни у кого', uk: 'Роль поки ні в кого', en: 'Nobody has the role yet' },
+  'roles.reachesNone': { ru: 'Никого не коснётся: у всех с этой ролью доступ открыт отдельно', uk: 'Нікого не торкнеться: усім із цією роллю доступ відкрито окремо', en: 'It touches nobody: everyone with the role had it opened to them separately' },
   'roles.err.name': { ru: 'Назовите роль', uk: 'Назвіть роль', en: 'Name the role' },
   'roles.err.taken': { ru: 'Такая роль уже есть', uk: 'Така роль уже є', en: 'There is a role with this name' },
   'roles.mine': { ru: 'Эта роль есть у вас самих: изменить её может владелец пространства.', uk: 'Цю роль маєте ви самі: змінити її може власник простору.', en: 'You have this role yourself: the workspace’s owner can change it.' },
-  'roles.greyed': { ru: 'Серые галочки — то, чего нет у вас: дать это другим вы не можете.', uk: 'Сірі галочки — те, чого немає у вас: дати це іншим ви не можете.', en: 'Grey ticks are what you do not have: you cannot give it to others.' },
+  'roles.err.over': { ru: 'Дать или забрать можно только то, что есть у вас', uk: 'Дати або забрати можна лише те, що є у вас', en: 'You can give or take away only what you have' },
+  'roles.whose.peopleWhy': { ru: 'Команды у каждого свои: дать это может тот, кому открыты все люди', uk: 'Команди в кожного свої: дати це може той, кому відкриті всі люди', en: 'Everyone has teams of their own: only someone who has it for everyone can give this' },
+  'roles.greyed': { ru: 'Серые галочки — то, чего нет у вас: ни дать, ни забрать это вы не можете.', uk: 'Сірі галочки — те, чого немає у вас: ні дати, ні забрати це ви не можете.', en: 'Grey ticks are what you do not have: you can neither give it nor take it away.' },
   'roles.readOnly': { ru: 'Менять роли может владелец пространства и тот, кому он это открыл.', uk: 'Змінювати ролі може власник простору й той, кому він це відкрив.', en: 'The workspace’s owner changes roles, and whoever they opened it to.' },
   'roles.to': { ru: 'Какую роль получат вместо неё: {people}', uk: 'Яку роль отримають замість неї: {people}', en: 'Which role they get instead: {people}' },
+  'roles.sources': { ru: 'Открытых ей источников знаний: {n}. Другой роли они сами не откроются.', uk: 'Відкритих їй джерел знань: {n}. Іншій ролі вони самі не відкриються.', en: 'Sources of knowledge open to it: {n}. They do not open to another role by themselves.' },
+  'roles.sourcesAny': { ru: 'Если этой роли открыты источники знаний, другой роли они сами не откроются.', uk: 'Якщо цій ролі відкрито джерела знань, іншій ролі вони самі не відкриються.', en: 'If sources of knowledge are open to this role, they do not open to another one by themselves.' },
   'roles.free': { ru: 'Роль ни у кого: её можно удалить сразу', uk: 'Роль ні в кого: її можна видалити одразу', en: 'Nobody has the role: it can be deleted at once' },
 };
 
@@ -3592,8 +3624,10 @@ const WORDS_TASKS = {
   'it.no.other': { ru: 'Это из другого проекта. Выберите из проекта этой задачи.', uk: 'Це з іншого проєкту. Оберіть із проєкту цієї задачі.', en: 'This is from another project. Pick one of this task’s project.' },
   'it.no.parent': { ru: 'Подзадача переходит в другой проект вместе со своей задачей: перенесите её.', uk: 'Підзадача переходить в інший проєкт разом зі своєю задачею: перенесіть її.', en: 'A sub-task goes to another project with its task: move that one.' },
   'it.no.fixed': { ru: 'Работа началась, и оценка больше не меняется. Измените остаток.', uk: 'Робота почалася, і оцінка більше не змінюється. Змініть залишок.', en: 'The work has started, so the estimate stays as it is. Change what is left.' },
+  'it.no.long': { ru: 'Метка бывает не длиннее {max} знаков. Укоротите её.', uk: 'Мітка буває не довша за {max} знаків. Скоротіть її.', en: 'Keep a label within {max} characters. Make this one shorter.' },
   'it.err.self': { ru: 'Задача не может блокировать сама себя', uk: 'Задача не може блокувати сама себе', en: 'A task cannot block itself' },
   'it.history': { ru: 'История изменений', uk: 'Історія змін', en: 'History of changes' },
+  'it.made': { ru: 'Создано', uk: 'Створено', en: 'Created' },
   'it.f.remaining': { ru: 'Осталось', uk: 'Залишилося', en: 'Left' },
   'it.h.bySubs': { ru: 'Сумма оценок подзадач', uk: 'Сума оцінок підзадач', en: 'The sum of its sub-tasks\' estimates' },
   'it.noSubsEstimate': { ru: 'Нет — добавьте подзадачи с оценкой', uk: 'Немає — додайте підзадачі з оцінкою', en: 'None yet: add sub-tasks with estimates' },
@@ -9337,8 +9371,9 @@ Object.assign(NS, { GanttRecords });
  * - `rail` - the side menu folded to its icons (default false: open, with the names); the viewer's own
  * - `panes` - the widths a viewer dragged panes to (`{meetList, meetProps, chatList}`: Meetings' list and proposals, Chats' list), in pixels within
  *   their bounds; an absent one is the design's width
- * - `navFolded` - the side menu's folded parts (`spaces` - the boards, and the areas: `governance`, `scope`, …); a folded part shows
- *   only its title; `navMore` - «More» at the menu's end is open (default false); both the viewer's own
+ * - `navFolded` - the side menu's parts the viewer folded: `spaces` - the boards, and the only project of who sees one, by its id; a folded part shows only its title.
+ *   `navOpen` - what they opened of what starts folded: «All projects» (`all`), a project (`p5`), an area in it (`p5:finance`, `p5:more`), the closed projects (`closed`); `navMore` - «More» of «All projects» is open (default
+ *   false); `navLast` - the project whose page was open last, by its id, or null (#787); all the viewer's own
  * - `sideW` - the open side menu's width in pixels, side-w-min…side-w-max, or null (the design's side-w); dragged by
  *   the viewer at the menu's edge; the viewer's own
  * - `weekends` - weekends on the day scale: `show` (default), `hide` (every Saturday and Sunday folds away), `logged`
@@ -9350,7 +9385,7 @@ Object.assign(NS, { GanttRecords });
  * - `digest` - the viewer's own status digest (J): their projects' status reports in one letter - `off`, `daily` or
  *   `weekly` (default); the viewer's own
  * - `navShow` - the side menu's entries by view (E): `always` (default), `news` (only while it has news or is open) or
- *   `hide` (under «More» at the menu's end); project practice order never changes; the viewer's own
+ *   `hide` (under «More» at its project's end); project practice order never changes; the viewer's own
  * - `navBadge` - how an entry says it has news: `count` (default) or `dot`; the viewer's own
  * - `autoUpdate` - a team's copy installs a newer release by itself at night, between 02:00 and 05:00 in the team's
  *   time zone, a copy of the data saved first (default true; absent means on); a release that needs steps by hand is never
@@ -9406,7 +9441,7 @@ Object.assign(NS, { GanttRecords });
  *   spread over the month's working days (a week's norm is its working days' share, less days off); none keeps the
  *   morning bot's weekly norm. (Pay is not a setting: it is kept with its history in «Finance», `rates`.)
  *
- * Where they live: `lang`, `theme`, `labelW`, `colW`, `sideW`, `navFolded`, `navMore`, `rail`, `summary`, `tz`, `skipVersion`, `reloadFor`, `boardFolded`, `boardCols`, `boardCol`, `knownBy`, `boardBacklog`, `boardSubs`, `depth` and `jiraRank` (`PERSONAL`) are the viewer's own and always stay in this browser. The rest is
+ * Where they live: `lang`, `theme`, `labelW`, `colW`, `sideW`, `navFolded`, `navOpen`, `navMore`, `navLast`, `rail`, `summary`, `tz`, `skipVersion`, `reloadFor`, `boardFolded`, `boardCols`, `boardCol`, `knownBy`, `boardBacklog`, `boardSubs`, `depth` and `jiraRank` (`PERSONAL`) are the viewer's own and always stay in this browser. The rest is
  * shared: with a `settings` prop the host keeps it (one set for everyone who opens the Gantt, on the server) and saves
  * what `onSettings` hands back (`shared(s)`); without it, `load()` / `save(s)` keep it in this browser too; the page saves by `keep(was, next)`, only what changed, so two tabs do not undo each other.
  * `clamp(s)` brings any value back inside its bounds. Nothing is written to Jira except a board status change under `jiraSync: 'both'`.
@@ -9427,12 +9462,14 @@ const GanttSettings = (function () {
     get meetList() { return [px('meet-list-w-min'), px('meet-list-w-max')]; }, get meetProps() { return [px('meet-props-w-min'), px('meet-props-w-max')]; },
     get chatList() { return [px('meet-list-w-min'), px('meet-list-w-max')]; } };
   const within = ([lo, hi], v) => (hi ? Math.min(hi, Math.max(lo, v)) : v);
+  /** The side menu's parts as they are kept: one by its id, and a project's area under it; the areas' names, which stand alone no more. */
+  const PART = /^[A-Za-z0-9_-]{1,60}$/, OPENED = /^[A-Za-z0-9_-]{1,60}(:[a-z]{1,20})?$/, GONE = ['governance', 'scope', 'schedule', 'finance', 'stakeholders', 'resources', 'risk', 'all'];
   /**
    * The viewer's own settings (language, theme, the width of the chart's list column, the side menu folded to its
    * icons): kept in this browser even when
    * the host keeps the rest for everyone.
    */
-  const PERSONAL = ['lang', 'theme', 'labelW', 'colW', 'sideW', 'navFolded', 'navMore', 'rail', 'summary', 'boardFolded', 'boardCols', 'boardCol', 'knownBy', 'boardBacklog', 'boardSubs', 'depth', 'jiraRank', 'panes', 'tz', 'skipVersion', 'reloadFor', 'digest', 'navShow', 'navBadge'];
+  const PERSONAL = ['lang', 'theme', 'labelW', 'colW', 'sideW', 'navFolded', 'navOpen', 'navMore', 'navLast', 'rail', 'summary', 'boardFolded', 'boardCols', 'boardCol', 'knownBy', 'boardBacklog', 'boardSubs', 'depth', 'jiraRank', 'panes', 'tz', 'skipVersion', 'reloadFor', 'digest', 'navShow', 'navBadge'];
   /**
    * The settings a first visit starts with. The language is the browser's when Vikha speaks it, else English
    * (GanttI18n.browser); the theme follows the system (`system`: light when the browser does not say).
@@ -9517,8 +9554,10 @@ const GanttSettings = (function () {
       if ((k === 'meetList' || k === 'meetProps' || k === 'chatList') && isFinite(v)) panes[k] = within(BOUNDS[k], v);
     });
     o.panes = panes;
-    // the side menu's folded groups: known group keys only
-    o.navFolded = Array.isArray(o.navFolded) ? o.navFolded.filter((g) => ['spaces', 'governance', 'scope', 'schedule', 'finance', 'stakeholders', 'resources', 'risk'].indexOf(g) >= 0) : [];
+    // the side menu's folded and opened parts: an area by itself, as it was kept before the projects came first, is no part any more; «All projects» starts folded, so only its opening is kept
+    o.navFolded = Array.isArray(o.navFolded) ? o.navFolded.filter((g) => typeof g === 'string' && PART.test(g) && GONE.indexOf(g) < 0) : [];
+    o.navOpen = Array.isArray(o.navOpen) ? o.navOpen.filter((g, k, a) => typeof g === 'string' && OPENED.test(g) && a.indexOf(g) === k) : [];
+    if (!(typeof o.navLast === 'string' && PART.test(o.navLast))) o.navLast = null;
     // the source trusted first: known kinds and sources only
     const trust = {}, chosen = o.trust && typeof o.trust === 'object' ? o.trust : {};
     ['scope', 'price', 'received', 'work', 'promise'].forEach((k) => { if (['contract', 'payments', 'tracker', 'notes'].indexOf(chosen[k]) >= 0) trust[k] = chosen[k]; });
@@ -9577,18 +9616,22 @@ NS.GanttSettings = GanttSettings;
  * | `people` | the people of the teams the person leads, with their work on every project |
  * | `own` | what is about the person or given to them |
  *
- * A role record: `{id, from, name, can}` - `can` `{<kind>: {do: [acts], whose}}`; a kind that is not in it is closed, so
- * what a later Vikha brings stays closed until a person opens it. The ready roles (READY) come with Vikha; the workspace
- * keeps (`data.roles`) only those it changed and its own ones, a copy of a role each (`from`, `name`).
+ * A role record: `{id, from, name, can, client}` - `can` `{<kind>: {do: [acts], whose}}`; a kind that is not in it is closed, so
+ * what a later Vikha brings stays closed until a person opens it. What is ticked in it is all that it gives: neither its name
+ * nor its id opens anything. The ready roles (READY) are a set to start from; the workspace keeps (`data.roles`) only those it
+ * changed and its own ones, a copy of a role each (`from`, `name`). `client: true` marks a client's role: the ready Client and
+ * every copy of it, a copy's copy too; it holds the four kinds that can be opened to a client and no other (`offers`), and who has
+ * such roles alone gets a client's plan (GanttClient).
  *
  * A member: `roles` `[{role, projects: 'all' | id[]}]` - which role on which projects; `except`
  * `[{projects, can}]` - rows of their own that stand in place of their roles' rows on these projects, as far as they have
- * a role there; the one that names a project counts before the one for all. A member with no
- * `roles` has the access of `role` and `access` (GanttAccess): `kept` reads it as roles, with nothing gained and nothing lost.
+ * a role there that the workspace has; the one that names a project counts before the one for all. A member with no `roles` has the ready role `role`
+ * names, on `access.projects`, and an exception for each area set by hand in `access.areas`: `kept` reads it as roles.
  *
  * What a person may do comes from (`by`): `owner`; their roles, each by its id; `except`; `self` - everyone on the team
  * sees what is about themselves (MINE), whatever their roles. The widest counts, and `gives` names all that give it.
  *
+ * @invariant Rights come from here alone: what the roles have ticked, the exceptions, what is one's own, and being the owner.
  * @invariant The workspace's owner may everything; no role and no exception narrows it.
  * @invariant A person with no role on a project does not see that it exists, unless a role of theirs reaches every project.
  * @invariant Contracts and pay are closed to every ready role but finance; a person always sees their own.
@@ -9611,10 +9654,11 @@ const GanttRoles = (function () {
   /**
    * The kinds of data: `of` whose record it is (`project`, `person`, `space` - the workspace's), `acts` and `whose` it
    * offers, `views` it opens, `area` the area of GanttAccess it is part of. An act Vikha does not have is not offered.
+   * Of the plan `create` is a new project (#136), had by who has it on any; a milestone and a baseline are changes of it.
    */
   const KINDS = [
     ofProject('charters', 'chart', 'see create change decide', 'charters sourcing'),
-    ofProject('plan', 'chart', 'see change decide', 'portfolio project changes charts'),
+    ofProject('plan', 'chart', 'see create change decide', 'portfolio project changes charts'),
     ofProject('scope', 'chart', FOUR + ' decide', 'requirements scope quality'),
     ofProject('requests', 'chart', FOUR + ' decide', 'requests'),
     ofProject('acceptance', 'chart', 'see change decide', 'acceptance'),
@@ -9651,7 +9695,7 @@ const GanttRoles = (function () {
   const see = (ids) => ids.split(' ').reduce((o, id) => Object.assign(o, { [id]: 'see' }), {});
   /** What each ready role opens: the acts, and `@whose` where it is not the kind's usual one. */
   const COMES = {
-    manager: { charters: 'see create change', plan: 'see change decide', scope: FOUR + ' decide', requests: 'see create change decide', acceptance: 'see change decide', reports: 'see create change',
+    manager: { charters: 'see create change', plan: 'see create change decide', scope: FOUR + ' decide', requests: 'see create change decide', acceptance: 'see change decide', reports: 'see create change',
       tasks: FOUR, meetings: 'see create change', risks: FOUR, knowledge: FOUR, agents: 'see change', payments: 'see create change', costs: 'see create change', team: FOUR, people: 'see', load: 'see',
       timeOff: 'see', clients: FOUR, log: 'see' },
     sponsor: Object.assign(see('scope acceptance reports risks knowledge payments costs team clients'), { charters: 'see decide', plan: 'see decide', requests: 'see decide' }),
@@ -9666,44 +9710,82 @@ const GanttRoles = (function () {
     finance: Object.assign(see('charters plan scope requests acceptance reports tasks risks knowledge agents team people load timeOff clients'), { payments: FOUR + ' decide', costs: FOUR, contracts: FOUR + ' @all' }),
   };
 
+  /** The mark of a client's role, for the ready one it comes with. */
+  const marked = (id) => (id === 'client' ? { client: true } : {});
   /** A kind by its id. */
   const kindOf = (id) => KINDS.find((k) => k.id === id);
   /** Whose records a kind reaches until another is chosen: the role's projects, or the whole workspace where it is the workspace's. */
   const usual = (k) => (k.whose.includes('projects') ? 'projects' : k.whose[0]);
-  /** Whose records a kind may reach in a role: the client's never goes past the projects it is given on. */
-  const whoses = (role, id) => kindOf(id).whose.filter((w) => role.id !== 'client' || w === 'projects' || !kindOf(id).whose.includes('projects'));
-  /** A role's row of a kind, a fresh copy: `{do, whose}`; closed (`do` empty) when the role does not hold it. */
+  /** The acts a kind has in a role, none - it is not in it: of a client's role only what can be opened to a client (GanttClient.offers); any other row of it is closed, whatever is kept there. */
+  const offers = (role, id) => (role.client ? NS.GanttClient.offers(id) : kindOf(id).acts);
+  /** Whether the workspace keeps teams; an empty list - it does, and has none yet. What lives by them is offered only then: the reach `people` (`whoses`) and the ready role that comes with it (`offered`). */
+  const teamed = (data) => !!data.teams;
+  /** Whose records a kind reaches in a role that keeps it so: a client's never goes past the projects it is given on. */
+  const reaches = (role, id) => kindOf(id).whose.filter((w) => !role.client || w === 'projects' || !kindOf(id).whose.includes('projects'));
+  /**
+   * A role's row of a kind, a fresh copy: `{do, whose}`; closed (`do` empty) when the role does not hold it. A reach the kind does not have
+   * is read as the widest of its own that is not wider, and with none such the row is closed.
+   */
   function row(role, id) {
     const k = kindOf(id), r = (role.can || {})[id];
     if (!r) return { do: [], whose: usual(k) };
-    return { do: k.acts.filter((a) => r.do.includes(a)), whose: whoses(role, id).includes(r.whose) ? r.whose : usual(k) };
+    const whose = r.whose === undefined ? usual(k) : reaches(role, id).find((w) => WHOSE.includes(r.whose) && WHOSE.indexOf(w) >= WHOSE.indexOf(r.whose));
+    return whose ? { do: offers(role, id).filter((a) => r.do.includes(a)), whose } : { do: [], whose: usual(k) };
   }
+  /** Whose records a row of a role may be given, as `reaches`: the people of own teams only where the workspace keeps teams; a row that says so already keeps it among them. */
+  const whoses = (data, role, id) => reaches(role, id).filter((w) => w !== 'people' || teamed(data) || row(role, id).whose === w);
   /** A ready role as it comes with Vikha, a fresh copy; null for any other id. */
   function ready(id) {
     if (!READY.includes(id)) return null;
-    return { id, ready: true, can: KINDS.reduce((can, k) => {
+    return Object.assign({ id, ready: true }, marked(id), { can: KINDS.reduce((can, k) => {
       const words = (COMES[id][k.id] || '').split(' ').filter(Boolean), at = words.find((w) => w[0] === '@');
       return words.length ? Object.assign(can, { [k.id]: { do: words.filter((w) => w !== at), whose: at ? at.slice(1) : usual(k) } }) : can;
-    }, {}) };
+    }, {}) });
   }
-  /** What a role opens or closes from one state of it to another: `[{kind, act, on} | {kind, whose}]`; nothing - the same. */
-  function diff(was, now) {
+  /**
+   * Whether a role that is to be saved is a client's: as the workspace has it under this id, for a new one as the role it is copied from (`from`); null - that one is not there.
+   * What the draft says of itself does not count: a role neither gains the mark by a save nor loses it.
+   */
+  function mark(roles, role) {
+    const of = (id) => (READY.includes(id) ? marked(id) : (roles || []).find((r) => r.id === id)), was = of(role.id) || of(role.from);
+    return was ? !!was.client : null;
+  }
+  /**
+   * A role that is to be saved put right, before anything asks what it opens or keeps it: its mark by what the workspace has (`mark`; one of no known
+   * source - a team's, so that none of its rows is passed over) and its rows by what such a role offers. Every check and the save read this one, never the draft.
+   */
+  function settled(roles, draft) {
+    const role = Object.assign({}, draft); delete role.client;
+    if (mark(roles, draft)) role.client = true;
+    return Object.assign(role, { can: KINDS.reduce((o, k) => ((draft.can || {})[k.id] && offers(role, k.id).length ? Object.assign(o, { [k.id]: row(role, k.id) }) : o), {}) });
+  }
+  /** What a role opens or closes from one state of it to another: `[{kind, act, on} | {kind, whose} | {client}]`, the last - the draft says of itself another mark than `was` has; its rows are read as `was` is marked, so that none is hidden by it; nothing - the same. */
+  function diff(was, draft) {
+    const now = Object.assign({}, draft, { client: was.client });
     return KINDS.flatMap((k) => {
       const a = row(was, k.id), b = row(now, k.id);
       return k.acts.filter((x) => a.do.includes(x) !== b.do.includes(x)).map((x) => ({ kind: k.id, act: x, on: b.do.includes(x) }))
         .concat(a.do.length && b.do.length && a.whose !== b.whose ? [{ kind: k.id, whose: b.whose }] : []);
-    });
+    }).concat(!was.client !== !draft.client ? [{ client: !!draft.client }] : []);
   }
   /** What differs in a ready role from how it comes, as `diff` says it; nothing for a role of the workspace's own. */
   function differs(role) { const was = ready(role.id); return was ? diff(was, role) : []; }
   /** One of the ready roles as the workspace has it: `changed` where it changed it. */
-  const readyIn = (kept, id) => { const r = kept.find((x) => x.id === id); return r ? Object.assign({}, r, { ready: true, changed: differs(r).length > 0 }) : ready(id); };
+  const readyIn = (kept, id) => { const r = kept.find((x) => x.id === id); return r ? Object.assign(settled(kept, r), { ready: true, changed: differs(r).length > 0 }) : ready(id); };
   /** The workspace's roles: the ready ones - `changed` where it changed one - then its own. */
   function list(data) {
     const kept = data.roles || [];
     return READY.map((id) => readyIn(kept, id))
       .concat(kept.filter((r) => !READY.includes(r.id)));
   }
+  const COME = READY.reduce((o, id) => Object.assign(o, { [id]: ready(id) }), {});
+  /** What a role by its id opens, `{can, client}`, and nothing else of it, null when there is none: what every question of a right asks, so it makes no copy; it is only read. */
+  function opensBy(data, id) {
+    const r = (data.roles || []).find((x) => x.id === id);
+    return !READY.includes(id) ? r || null : r ? { can: r.can, client: id === 'client' } : COME[id];
+  }
+  /** The roles to give, to copy or to invite with: all of them, but for the ready one that comes with the reach `people` where the workspace keeps no teams. Who has it already keeps it. */
+  const offered = (data) => list(data).filter((r) => teamed(data) || !r.ready || !KINDS.some((k) => row(ready(r.id), k.id).whose === 'people'));
   /** A role by its id; null when there is none. Asked of every member and every record, so the others are not made for it. */
   const byId = (data, id) => (READY.includes(id) ? readyIn(data.roles || [], id) : (data.roles || []).find((r) => r.id === id) || null);
 
@@ -9711,78 +9793,101 @@ const GanttRoles = (function () {
   /** A role with an act given or taken in a kind: any act needs seeing, so giving one opens it and taking seeing takes them all. */
   function tick(role, id, act, on) {
     const k = kindOf(id), r = row(role, id);
-    if (!k.acts.includes(act)) return role;
+    if (!offers(role, id).includes(act)) return role;
     const next = on ? r.do.concat(['see', act]) : act === 'see' ? [] : r.do.filter((a) => a !== act);
     return withRow(role, id, { do: k.acts.filter((a) => next.includes(a)), whose: r.whose });
   }
   /** A role with a kind reaching `whose` records; one the kind does not offer changes nothing. */
-  const reach = (role, id, whose) => (whoses(role, id).includes(whose) ? withRow(role, id, Object.assign(row(role, id), { whose })) : role);
+  const reach = (role, id, whose) => (reaches(role, id).includes(whose) ? withRow(role, id, Object.assign(row(role, id), { whose })) : role);
   /**
-   * A new role of the workspace's own: a copy of one that exists, under its own name. Its id is never one that was there:
+   * A new role of the workspace's own: a copy of one that exists, under its own name; of a client's role - a client's too, with what such a role holds. Its id is never one that was there:
    * someone who left may still name a removed role, and two people may make a role at the same moment.
    */
   function copy(data, id, name) {
-    const can = byId(data, id).can;
+    const of = byId(data, id);
     // @allow-clock - an id that is not taken
-    return { id: 'R-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), from: id, name, can: KINDS.reduce((o, k) => (can[k.id] ? Object.assign(o, { [k.id]: row({ can }, k.id) }) : o), {}) };
+    return Object.assign({ id: 'R-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), from: id, name, can: KINDS.reduce((o, k) => (of.can[k.id] && offers(of, k.id).length ? Object.assign(o, { [k.id]: row(of, k.id) }) : o), {}) }, of.client ? { client: true } : {});
   }
 
   /** Every project's id, and `*` for one that is not there yet: only what is had on all projects reaches it. */
   const everyProject = (data) => (data.projects || []).map((p) => p.id).concat('*');
   const covers = (projects, id) => projects === 'all' || projects.includes(id);
   /**
-   * A member with roles in place of the one role and the areas they were given (GanttAccess), their access unchanged:
-   * where an area says something else than the role, the row is an exception of theirs. One who has roles, and the owner,
-   * stay as they are.
+   * What an area set by hand lets a person do with a kind of it: `edit` - every act, `view` - only seeing, anything else - nothing.
+   * A new project is more than changing a plan, so `edit` gives it only where their role comes with it.
    */
-  function kept(m) {
+  const byHand = (k, level, r) => (level === 'edit' ? k.acts.filter((a) => k.id !== 'plan' || a !== 'create' || r.do.includes(a)) : level === 'view' ? ['see'] : []);
+  /**
+   * A member as roles and exceptions, whichever way they were given: one kept by a ready role's name (`role`) has that role as the
+   * workspace has it, on the projects said by hand (none said - all; a client - none), and for each area set by hand an exception
+   * for its kinds and no other. The right to give roles is no area's; a client's area can only be closed by hand, what is
+   * open in it their role says. A name that is no ready role is of a role the workspace has or had: on the projects said and no other, and by hand only closed.
+   * One who has roles, and the owner, stay as they are.
+   */
+  function kept(data, m) {
     if (!m || m.roles || m.role === 'owner') return m;
-    const A = NS.GanttAccess, projects = A.effective(m).projects, role = ready(m.role) || ready('member'), can = {};
-    KINDS.forEach((k) => {
-      const r = row(role, k.id), lvl = A.level(m, k.area);
-      // a client opens what waits for their answer, not the whole area; the roles were the owner's alone
-      const acts = k.id === 'roles' ? [] : lvl === 'none' ? [] : m.role === 'client' ? r.do : lvl === 'edit' ? k.acts : ['see'];
-      // the people's records were never narrowed by project
-      const whose = k.of === 'person' && projects !== 'all' ? 'all' : r.whose;
-      if (acts.join() !== r.do.join() || (acts.length && whose !== r.whose)) can[k.id] = { do: acts.slice(), whose };
-    });
-    return Object.assign({}, m, { roles: [{ role: role.id, projects }], except: Object.keys(can).length ? [{ projects: 'all', can }] : [] });
+    const known = READY.includes(m.role) ? opensBy(data, m.role) : null, role = known || { can: {} }, narrow = !known || !!role.client, { areas = {}, projects = narrow ? [] : 'all' } = m.access || {};
+    const can = KINDS.filter((k) => k.id !== 'roles' && areas[k.area] !== undefined && (!narrow || areas[k.area] === 'none'))
+      .reduce((o, k) => { const r = row(role, k.id); return Object.assign(o, { [k.id]: { do: byHand(k, areas[k.area], r), whose: r.whose } }); }, {});
+    return Object.assign({}, m, { roles: m.role ? [{ role: m.role, projects }] : [], except: Object.keys(can).length ? [{ projects: 'all', can }] : [] });
   }
   /** Who has a role and where: `{people, projects}` - the members' keys (GanttAccess.key) and the projects' ids; one who left is not there. */
   function holders(data, id) {
-    const has = (data.members || []).filter((m) => m.state !== 'left').map((m) => ({ m, on: ((kept(m) || {}).roles || []).filter((x) => x.role === id) })).filter((x) => x.on.length);
+    const has = (data.members || []).filter((m) => m.state !== 'left').map((m) => ({ m, on: ((kept(data, m) || {}).roles || []).filter((x) => x.role === id) })).filter((x) => x.on.length);
     return { people: has.map((x) => NS.GanttAccess.key(x.m)), projects: (data.projects || []).filter((p) => has.some((x) => x.on.some((y) => covers(y.projects, p.id)))).map((p) => p.id) };
   }
-  /** How many people have a role, on how many projects: `{people, projects}`. */
-  function touches(data, id) { const h = holders(data, id); return { people: h.people.length, projects: h.projects.length }; }
+  /** The roles the workspace's list shows, there and wherever roles are chosen among: those to give (`offered`), and one that is not offered but was changed, is had by somebody or is chosen already (`chosen`, ids). */
+  function shown(data, chosen) { const gives = offered(data).map((r) => r.id); return list(data).filter((r) => gives.includes(r.id) || r.changed || (chosen || []).includes(r.id) || holders(data, r.id).people.length); }
+  /**
+   * Whom a change of a role to `now` touches, and on how many projects: `{people, projects}` - those whose rights by the role are others after it. A row that
+   * changed does not count for a person where an exception of theirs stands in its place, so who has one on every project of theirs is not among them.
+   */
+  function touches(data, now) {
+    const was = byId(data, now.id), rows = was ? diff(was, settled(data.roles, now)) : [], after = Object.assign({}, data, { roles: edit.save(data.roles, now) });
+    const asks = rows.filter((x) => x.kind).flatMap((x) => (x.act ? [[x.kind, x.act]] : row(byId(after, now.id), x.kind).do.map((a) => [x.kind, a])));
+    // (what is set by hand for one kept by the role's name follows the role)
+    const by = (d, m, k, a, p) => given(d, kept(d, m), k, a, p).filter((x) => x.by === now.id || !m.roles).map((x) => x.whose).join();
+    const all = (data.projects || []).map((p) => p.id), at = all.length ? all : ['*'];
+    const hit = (data.members || []).filter((m) => m.state !== 'left' && m.role !== 'owner').filter((m) => kept(data, m).roles.some((x) => x.role === now.id))
+      .map((m) => at.filter((p) => asks.some(([k, a]) => by(data, m, k, a, p) !== by(after, m, k, a, p)))).filter((l) => l.length);
+    return { people: hit.length, projects: new Set(hit.flat()).size };
+  }
 
-  /** Whether a member has a role on a project. */
-  const on = (m, project) => (m.roles || []).some((x) => covers(x.projects, project));
+  /** Whether a member has a role on a project; one that the workspace does not have any more is none. */
+  const on = (data, m, project) => (m.roles || []).some((x) => covers(x.projects, project) && !!opensBy(data, x.role));
+  /** The exception of a member's that stands for a kind on a project: the one that names it before the one for all of theirs. */
+  function standing(m, id, project) { const there = (m.except || []).filter((x) => x.can[id] && covers(x.projects, project)); return there.find((x) => x.projects !== 'all') || there[0]; }
   /**
    * What gives a member an act on a project's records: their exception there - the one for this project before the one for
    * all of theirs - else their roles; a row that reaches everyone or their own people counts on every project, any other
-   * only where they have a role. One who is a client and nothing else is bound to their projects by every row.
+   * only where they have a role. What an exception gives needs a role that the workspace has beside it; what it takes away counts always: where their role is
+   * gone it only cuts what the others give there, to its acts and to the narrower reach. One who is a client and nothing else is bound to their projects by every row, and has only what can be opened to a client.
    */
   function given(data, m, id, act, project) {
-    const there = (m.except || []).filter((x) => x.can[id] && covers(x.projects, project)), own = there.find((x) => x.projects !== 'all') || there[0];
-    const bound = kindOf(id).of !== 'space' && NS.GanttClient.only(m.roles || []);
-    const wide = (x, r) => (covers(x.projects, project) && on(m, project)) || (!bound && (r.whose === 'all' || r.whose === 'people'));
-    const from = own ? [{ by: 'except', projects: own.projects, r: row(own, id) }]
-      : (m.roles || []).map((x) => ({ by: x.role, projects: x.projects, r: row(byId(data, x.role) || { can: {} }, id) }));
-    return from.filter((x) => x.r.do.includes(act) && wide(x, x.r)).map((x) => ({ by: x.by, whose: x.r.whose }));
+    const own = standing(m, id, project);
+    // the one for all of theirs gives beside any role of theirs that the workspace has, but not where the role they were given is gone
+    const beside = !!own && (on(data, m, project) || (own.projects === 'all' && (m.roles || []).some((x) => opensBy(data, x.role)) && !m.roles.some((x) => covers(x.projects, project))));
+    const bound = NS.GanttClient.only(data, m.roles || []);
+    if (bound && !NS.GanttClient.offers(id).includes(act)) return [];
+    const wide = (x, r) => (covers(x.projects, project) && on(data, m, project)) || (!bound && (r.whose === 'all' || r.whose === 'people'));
+    // (a role reaches here only where its own row does, and still does once the exception has cut it)
+    const cut = own ? row(own, id) : null, less = (r) => (!cut ? r : { do: r.do.filter((a) => cut.do.includes(a)), whose: WHOSE[Math.max(WHOSE.indexOf(r.whose), WHOSE.indexOf(cut.whose))] });
+    const from = beside ? [{ by: 'except', projects: own.projects, r: cut, whole: cut }]
+      : (m.roles || []).map((x) => { const whole = row(opensBy(data, x.role) || { can: {} }, id); return { by: x.role, projects: x.projects, r: less(whole), whole }; });
+    return from.filter((x) => x.r.do.includes(act) && wide(x, x.whole) && wide(x, x.r)).map((x) => ({ by: x.by, whose: x.r.whose }));
   }
   /**
    * What lets a member do something with a kind of data on a project (none named: on any): `[{by, whose}]`, the widest
    * first; empty - they may not. `by`: a role's id, `except`, `owner`, or `self` for what is about themselves.
    */
   function gives(data, member, id, act, project) {
-    const m = kept(member);
+    const m = kept(data, member);
     if (!m || m.state === 'left' || !kindOf(id).acts.includes(act)) return [];
     if (m.role === 'owner') return [{ by: 'owner', whose: 'all' }];
     // named none, the projects there are and one still to come: a workspace may have none yet
     const at = project ? [project] : everyProject(data);
     // a task of theirs on a project they have no role on would give away that the project exists
-    const here = kindOf(id).of !== 'project' || at.some((p) => on(m, p));
+    const here = kindOf(id).of !== 'project' || at.some((p) => on(data, m, p));
     const self = here && (MINE[id] || '').split(' ').includes(act) && (data.people || []).some((p) => p.id === m.person) ? [{ by: 'self', whose: 'own' }] : [];
     return at.flatMap((p) => given(data, m, id, act, p)).concat(self).filter((x, i, l) => l.findIndex((y) => y.by === x.by && y.whose === x.whose) === i)
       .sort((a, b) => WHOSE.indexOf(a.whose) - WHOSE.indexOf(b.whose));
@@ -9791,9 +9896,9 @@ const GanttRoles = (function () {
   const may = (data, m, id, act, project) => gives(data, m, id, act, project).length > 0;
   /** Whether a member sees that a project exists: they have a role on it, or one that reaches every project. */
   function sees(data, member, project) {
-    const m = kept(member);
+    const m = kept(data, member);
     if (!m || m.state === 'left') return false;
-    return m.role === 'owner' || on(m, project) || KINDS.some((k) => k.of === 'project' && gives(data, m, k.id, 'see', project).some((x) => x.whose === 'all'));
+    return m.role === 'owner' || on(data, m, project) || KINDS.some((k) => k.of === 'project' && gives(data, m, k.id, 'see', project).some((x) => x.whose === 'all'));
   }
   /**
    * Who is on a project and with which roles: `{team, others}` - `team` its own people (GanttTeam.people) and whoever has a role given on this very
@@ -9807,7 +9912,7 @@ const GanttRoles = (function () {
     const order = list(data).map((r) => r.id), crew = NS.GanttTeam.people(data, project).map((p) => p.id), here = data.members.filter((m) => m.state !== 'left');
     const named = (NS.GanttCharters.of(data, project) || {}).manager, lead = (data.people || []).some((p) => p.id === named) ? named : null, own = lead && !crew.includes(lead) ? [lead].concat(crew) : crew;
     const line = (m, id) => {
-      const k = m ? kept(m) : null, roles = ((k && k.roles) || []).filter((x) => covers(x.projects, project)).map((x) => ({ role: x.role, everywhere: x.projects === 'all' }));
+      const k = m ? kept(data, m) : null, roles = ((k && k.roles) || []).filter((x) => covers(x.projects, project)).map((x) => ({ role: x.role, everywhere: x.projects === 'all' }));
       return { id: id || m.person || m.email, person: id || m.person || null, email: (m && m.email) || null, team: crew.includes(id || m.person), owner: !!m && m.role === 'owner', sees: !!m && sees(data, m, project), invited: !!m && m.state === 'invited', manages: !!lead && (id || m.person) === lead,
         roles: roles.sort((a, b) => a.everywhere - b.everywhere || order.indexOf(a.role) - order.indexOf(b.role)),
         except: ((k && k.except) || []).some((x) => covers(x.projects, project) && Object.keys(x.can).some((id2) => kindOf(id2).of !== 'space')) };
@@ -9822,7 +9927,7 @@ const GanttRoles = (function () {
   const projects = (data, id) => (data.projects || []).filter((p) => !data.access || may(data, data.access, id, 'see', p.id));
   /** The people whose records of a kind a member sees, or does another act with (`act`): their ids, or `all`. */
   function people(data, member, id, act) {
-    const m = kept(member), what = act || 'see', from = gives(data, m, id, what);
+    const m = kept(data, member), what = act || 'see', from = gives(data, m, id, what);
     // a role on every project reaches everybody, those between projects too
     if (from.some((x) => x.whose === 'all') || gives(data, m, id, what, '*').some((x) => x.whose === 'projects')) return 'all';
     const mine = (data.projects || []).filter((p) => gives(data, m, id, what, p.id).some((x) => x.whose === 'projects'));
@@ -9833,35 +9938,38 @@ const GanttRoles = (function () {
   /**
    * What a role opens that a member may not give, as they do not have it themselves on every one of `projects` (all, when
    * none are named): `[{kind, act}]`; empty - they may give it. Of one's own, everybody has what `MINE` says already; any
-   * other act on it is theirs to give only when they have that act somewhere.
+   * other act on it is theirs to give only when they have that act somewhere. The people of one's own teams are others for each person, and who leads a team
+   * changes: only who has the act for everyone gives it with that reach. A role is read as it would be saved (`settled`): a
+   * draft that calls itself a client's hides none of its rows.
    */
-  function beyond(data, member, role, projects) {
-    const at = projects && projects !== 'all' ? projects : everyProject(data);
+  function beyond(data, member, draft, projects) {
+    const role = settled(data.roles, draft), at = projects && projects !== 'all' ? projects : everyProject(data);
     return KINDS.flatMap((k) => { const r = row(role, k.id); return r.do.filter((a) => (r.whose === 'own' ? !(MINE[k.id] || '').split(' ').includes(a) && !may(data, member, k.id, a)
-      : !at.every((p) => gives(data, member, k.id, a, p).some((x) => x.whose === 'all' || x.whose === r.whose)))).map((a) => ({ kind: k.id, act: a })); });
+      : !at.every((p) => gives(data, member, k.id, a, p).some((x) => x.whose === 'all' || (x.whose === r.whose && r.whose !== 'people'))))).map((a) => ({ kind: k.id, act: a })); });
   }
 
   /** The acts of a kind a member may not give through a role on `projects` (all, when none are named), as far as the role reaches in it now: they do not have them themselves. */
-  const barred = (data, member, role, id, projects) => beyond(data, member, { can: { [id]: { do: kindOf(id).acts, whose: row(role, id).whose } } }, projects).map((x) => x.act);
+  const barred = (data, member, role, id, projects) => beyond(data, member, { can: { [id]: { do: kindOf(id).acts, whose: row(settled(data.roles, role), id).whose } } }, projects).map((x) => x.act);
   /** A role without what a member may not give (`beyond`): what a copy they make starts from. */
-  const within = (data, member, role) => beyond(data, member, role).reduce((r, x) => tick(r, x.kind, x.act, false), role);
+  const within = (data, member, role) => beyond(data, member, role).reduce((r, x) => tick(r, x.kind, x.act, false), settled(data.roles, role));
   /**
-   * What a change of a role gives that its maker may not, `[{kind, act}]`: an act, or the same one reaching wider, that the
-   * role did not have (`was`; null - a new one) and they do not have either. Empty - they may save it: what the role had
-   * already is not given again. A ready role brought back is a change like any other.
+   * What a change of a role gives or takes away that its maker does not have themselves, `[{kind, act}]`: an act, or the same one reaching wider, that is in one of the two (`was`; null - a
+   * new role) and not in the other. Empty - they may save it: what stays as it is is neither given nor taken. A ready role brought back is a change like any other.
+   * `projects` - where it holds, all when none are named.
    */
-  const adds = (data, member, was, now) => beyond(data, member, now).filter((x) => {
-    const a = row(was || {}, x.kind), b = row(now, x.kind);
-    return !a.do.includes(x.act) || (a.whose !== 'all' && a.whose !== b.whose);
-  });
+  function adds(data, member, was, draft, projects) {
+    const now = settled(data.roles, draft), had = was ? settled(data.roles, was) : { can: {} };
+    const more = (x, y) => beyond(data, member, y, projects).filter((z) => { const a = row(x, z.kind), b = row(y, z.kind); return !a.do.includes(z.act) || (a.whose !== 'all' && a.whose !== b.whose); });
+    return more(had, now).concat(more(now, had)).filter((x, i, l) => l.findIndex((y) => y.kind === x.kind && y.act === x.act) === i);
+  }
   /** Whether a member may change a role: the owner any; another who may change roles - any but their own, so nobody widens their own access. */
   function changes(data, member, id) {
-    const m = kept(member);
+    const m = kept(data, member);
     return !!m && (m.role === 'owner' || (may(data, m, 'roles', 'change') && !(m.roles || []).some((x) => x.role === id)));
   }
 
   /** The projects an exception of a member's stands on: those named, or for `all` every one they have a role on. */
-  const stands = (data, m, projects) => (projects !== 'all' ? projects : everyProject(data).filter((p) => on(m, p)));
+  const stands = (data, m, projects) => (projects !== 'all' ? projects : everyProject(data).filter((p) => on(data, m, p)));
   /**
    * What a person has on `projects` before an exception there, as a role `{can}`: what their roles give, and for chosen
    * projects their exception for all of them. What is about themselves is not in it. The acts of several roles add up; on
@@ -9869,7 +9977,7 @@ const GanttRoles = (function () {
    * that an act ticked beside them widens none.
    */
   function base(data, member, projects) {
-    const k0 = kept(member), m = Object.assign({}, k0, { except: projects === 'all' ? [] : (k0.except || []).filter((x) => x.projects === 'all') }), at = stands(data, m, projects);
+    const k0 = kept(data, member), m = Object.assign({}, k0, { except: projects === 'all' ? [] : (k0.except || []).filter((x) => x.projects === 'all') }), at = stands(data, m, projects);
     const can = {};
     KINDS.forEach((k) => {
       const each = at.map((p) => k.acts.map((act) => ({ act, at: Math.min(...given(data, m, k.id, act, p).map((x) => WHOSE.indexOf(x.whose))) })).filter((x) => x.at < WHOSE.length));
@@ -9897,42 +10005,117 @@ const GanttRoles = (function () {
   }
   /** Whether a person may give and take another's roles: the owner anybody's; one who may change roles - anybody's but their own and the owner's. */
   function assigns(data, giver, m) {
-    const g = kept(giver);
+    const g = kept(data, giver);
     if (!g || !m || m.role === 'owner') return false;
     return g.role === 'owner' || (may(data, g, 'roles', 'change') && NS.GanttAccess.key(g) !== NS.GanttAccess.key(m));
   }
   /**
-   * What a change of a member's roles and exceptions gives or takes away that the one who makes it does not have
-   * themselves: `[{kind, act}]`; empty - they may save it. What stays as it was is not asked about.
+   * What a change of a member's roles and exceptions gives or takes away that the one who makes it does not have themselves: `[{kind, act}]`; empty - they may save it. Two things are asked:
+   *
+   * - what the record newly carries: every act of a role newly given on a project, and of an exception's row that is new or changed there, whatever it does today: it may count later, when
+   *   another role comes or goes. A row that reaches further than the role's projects is asked on every one it reaches;
+   * - what the person comes to, by `gives`, the function that says what they may do, before and after: an act that appears, goes or reaches otherwise. It is asked of the roles alone too.
+   *
+   * On every project there is or is named and on one still to come. Being there is part of the change: one who comes (`was` null or left) is judged from nothing to what they have, one who
+   * leaves (`now` left or null) by the same measure, what is taken away with them; so the act and its «Undo» are one question. Between two records of one who left - by what the record carries.
+   *
+   * A project they come to see, or that their record newly names, is one the giver sees (`{project}`; `*` - those still to come).
+   *
+   * Nobody gives a role that the workspace does not have (`{role}`; one that is gone may stay as it was or be taken away), nor puts an exception on a project where the person has no role that
+   * is there (`{except}`, its kind). And nobody is made the owner so: that is a handover.
    */
-  function passes(data, giver, was, now) {
-    const a = kept(was) || {}, b = kept(now) || {}, eq = (x, y) => JSON.stringify(x) === JSON.stringify(y);
-    const rest = (x, list) => {
-      const y = list.find((r) => r.role === x.role);
-      return !y || (x.projects === 'all' && y.projects !== 'all') ? x.projects : y.projects === 'all' ? [] : x.projects.filter((p) => !y.projects.includes(p));
+  function passes(data, giver, was, now) { return judge(data, giver)(was, now); }
+  /** All that a record carries of access, to compare. */
+  const carried = (m) => JSON.stringify([m.role, m.roles, m.except || []]);
+  /**
+   * What `passes` asks, for one giver and as many changes as are asked about: what the giver has, and what a person had before (`was`, by the record itself), is worked out once.
+   * Projects that every record in question names alike get the same answer, so one of them is asked for all. `kinds(project, before, after)` - the only rows the change can move there (`removing`); all when absent.
+   */
+  function judge(data, giver) {
+    const g = kept(data, giver) || {}, whole = g.role === 'owner' && g.state !== 'left', lacked = new Map(), seen = new Map(), hadBy = new Map();
+    const once = (map, key, fn) => { if (!map.has(key)) map.set(key, fn()); return map.get(key); };
+    const lack = (id, act, whose, p) => once(lacked, [id, act, whose, p].join(' '), () => beyond(data, giver, { can: { [id]: { do: [act], whose } } }, [p]));
+    const there = (m) => !!m && m.state !== 'left', none = { role: 'member', roles: [], except: [] };
+    const ask = (was, now, kinds) => {
+      if (!was && !now) return [];
+      const turn = there(was) !== there(now), leaves = turn && there(was), old = (kept(data, was) || none).except || [];
+      // (who leaves takes with them what they would be given back)
+      const [a, b] = (turn ? [none, leaves ? was : now] : [was || none, now || none]).map((m) => Object.assign({}, kept(data, m), { state: 'active' })), bare = (m) => Object.assign({}, m, { except: [] }), found = [];
+      const records = [a, b, g].flatMap((m) => (m.roles || []).concat(m.except || [])), named = records.slice(0, records.length - (g.roles || []).concat(g.except || []).length).flatMap((x) => (x.projects === 'all' ? [] : x.projects));
+      // one project stands for those that the same records name (`like`)
+      const first = {}, like = {}, every = Array.from(new Set(everyProject(data).concat(named)));
+      every.forEach((p) => { const k = records.map((x) => (covers(x.projects, p) ? 1 : 0)).join(''); if (first[k] === undefined) first[k] = p; like[p] = first[k]; });
+      const at = Object.values(first), lacks = (id, act, whose, p) => { if (!whole) found.push(...lack(id, act, whose, p)); };
+      const reach = (l, other) => l.map((x) => x.whose).filter((w, i, all) => all.indexOf(w) === i && !other.some((y) => y.whose === w || y.whose === 'all'));
+      const has = (x, p) => (a.roles || []).some((y) => y.role === x.role && covers(y.projects, p));
+      const same = (x, id, p) => (a.except || []).some((y) => (y.projects === 'all') === (x.projects === 'all') && covers(y.projects, p) && JSON.stringify(y.can[id]) === JSON.stringify(x.can[id]));
+      const names = (m, p) => (m.roles || []).concat(m.except || []).some((x) => covers(x.projects, p));
+      if (b.role === 'owner' && a.role !== 'owner') found.push({ role: 'owner' });
+      const unseen = at.filter((p) => !once(seen, p, () => sees(data, giver, p)) && ((names(b, p) && !names(a, p)) || (sees(data, b, p) && !sees(data, a, p))));
+      every.filter((p) => unseen.includes(like[p])).forEach((p) => found.push({ project: p }));
+      (b.roles || []).forEach((x) => {
+        const more = at.filter((p) => covers(x.projects, p) && !has(x, p)), role = more.length ? byId(data, x.role) : null;
+        if (more.length && !role && !leaves) found.push({ role: x.role });
+        if (role) KINDS.forEach((k) => { const r = row(role, k.id); (['all', 'people'].includes(r.whose) ? at : more).forEach((p) => r.do.forEach((act) => lacks(k.id, act, r.whose, p))); });
+      });
+      (b.except || []).forEach((x) => Object.keys(x.can).forEach((id) => at.filter((p) => covers(x.projects, p) && !same(x, id, p)).forEach((p) => {
+        const r = row(x, id);
+        // one that stood there already, its role gone, only takes away
+        if (x.projects !== 'all' && !on(data, b, p)) { if (!turn || !old.some((y) => y.projects !== 'all' && covers(y.projects, p) && JSON.stringify(y.can[id]) === JSON.stringify(x.can[id]))) found.push({ except: id }); } else r.do.forEach((act) => lacks(id, act, r.whose, p));
+      })));
+      // where no exception stands on either side the two are one question
+      const both = [[a, b, ''], [bare(a), bare(b), 'bare ']], had = turn ? new Map() : once(hadBy, was, () => new Map()), pairsAt = (p) => ([a, b].some((m) => (m.except || []).some((x) => covers(x.projects, p))) ? both : both.slice(0, 1));
+      if (!whole) at.map((p) => [p, pairsAt(p)]).forEach(([p, pairs]) => (kinds ? kinds(p, a, b) : KINDS).forEach((k) => k.acts.forEach((act) => pairs.forEach(([x, y, key]) => {
+        const before = once(had, key + k.id + ' ' + act + ' ' + p, () => gives(data, x, k.id, act, p)), after = gives(data, y, k.id, act, p);
+        reach(after, before).concat(reach(before, after)).forEach((whose) => lacks(k.id, act, whose, p));
+      }))));
+      // a record that is changed in the same save as its person leaves is asked about too: it counts once they are back
+      if (leaves && now && carried(kept(data, was)) !== carried(kept(data, now))) found.push(...ask(Object.assign({}, was, { state: 'left' }), now));
+      return found.filter((x, i, l) => l.findIndex((y) => JSON.stringify(x) === JSON.stringify(y)) === i);
     };
-    const roles = (l, other) => (l || []).flatMap((x) => { const at = rest(x, other || []); return at.length ? beyond(data, giver, byId(data, x.role) || { can: {} }, at) : []; });
-    // an exception opens some acts and closes others: both have to be the giver's; a row that stays is asked about only where
-    // it begins or ceases to count, since a role given or taken on a project takes the exception there with it
-    const excepts = (m, other) => (m.except || []).flatMap((x) => {
-      const twin = (other.except || []).find((y) => eq(x.projects, y.projects)) || { can: {} };
-      const counts = (who, at) => stands(data, who, at).filter((p) => on(who, p)), here = counts(m, x.projects), there = twin.projects ? counts(other, twin.projects) : [];
-      const from = base(data, m, x.projects), only = (r, s, id) => ({ can: { [id]: { do: r.do.filter((act) => !s.do.includes(act) || r.whose !== s.whose), whose: r.whose } } });
-      return Object.keys(x.can).flatMap((id) => { const r = row(x, id), s = row(from, id), at = eq(x.can[id], twin.can[id]) ? here.filter((p) => !there.includes(p)) : stands(data, m, x.projects);
-        return at.length ? beyond(data, giver, only(r, s, id), at).concat(beyond(data, giver, only(s, r, id), at)) : []; });
-    });
-    return roles(b.roles, a.roles).concat(roles(a.roles, b.roles), excepts(b, a), excepts(a, b)).filter((x, i, l) => l.findIndex((y) => eq(x, y)) === i);
+    return ask;
+  }
+  /** Of these projects, one for each lot that all of these records name alike, with its lot: `[{project, alike}]`. What `passes` says of a change on one it says on the others. */
+  function lots(data, projects, ...records) {
+    const l = records.flatMap((m) => { const k = kept(data, m) || {}; return (k.roles || []).concat(k.except || []); }), by = {};
+    projects.forEach((p) => { const k = l.map((x) => (covers(x.projects, p) ? 1 : 0)).join(''); (by[k] = by[k] || []).push(p); });
+    return Object.values(by).map((alike) => ({ project: alike[0], alike }));
+  }
+  /**
+   * What the removal of a role gives or takes away that the one who removes it does not have: each person who has it, one who left too, comes to `to` in its place (null - to nothing), and `passes` judges
+   * that change. The findings of the first person it is refused for; empty - they may.
+   */
+  function removes(data, giver, id, to) { return removing(data, giver, id)(to); }
+  /** The same for one role and any number of others in its place: `(to) => findings`. People whose access reads the same are judged once. */
+  function removing(data, giver, id) {
+    if (giver && giver.role === 'owner') return () => [];
+    const seen = new Set(), asks = judge(data, giver), gone = opensBy(data, id);
+    const who = (data.members || []).map((m) => kept(data, m)).filter((m) => (m.roles || []).some((x) => x.role === id) && !seen.has(carried(m)) && seen.add(carried(m)));
+    return (to) => {
+      const other = to ? opensBy(data, to) : null;
+      // one role in place of another moves only the rows that differ, while the person stays a client or one of the team and keeps their exceptions
+      const rows = gone && other ? KINDS.filter((k) => JSON.stringify(row(gone, k.id)) !== JSON.stringify(row(other, k.id))) : null;
+      // where the person has neither of the two only a row that reaches past its projects moves
+      const far = (rows || []).filter((k) => [gone, other].some((r) => ['all', 'people'].includes(row(r, k.id).whose)));
+      const kinds = (p, a, b) => (a.roles.concat(b.roles).some((x) => (x.role === id || x.role === to) && covers(x.projects, p)) ? rows : far);
+      for (const m of who) {
+        const now = edit.move(data, [m], id, to)[0], alike = NS.GanttClient.only(data, m.roles) === NS.GanttClient.only(data, now.roles) && (m.except || []).length === (now.except || []).length;
+        const not = asks(m, now, alike && rows ? kinds : null); if (not.length) return not;
+      }
+      return [];
+    };
   }
   /** The kind an area is open to change by; the activity log only reads. */
   const LEADS = { tasks: 'tasks', meetings: 'meetings', chart: 'plan', load: 'team', timeOff: 'timeOff', money: 'payments', people: 'people', settings: 'settings' };
   /**
    * A member with the areas and projects their roles come to (GanttAccess `access`), for the screens that ask by area: an
    * area is seen when a kind of it is, and open to change when its main kind is (LEADS), on any project. What is about
-   * themselves is not an area, nor does the right to give roles open the settings. The owner, and one whose access was
-   * never told in roles, stay as they are.
+   * themselves is not an area, nor does the right to give roles open the settings. Their roles are said whichever way they were
+   * kept (`kept`), and `role` says a client where they are one (GanttClient.seat). The owner stays as they are.
    */
-  function areas(data, m) {
-    if (!m || m.role === 'owner' || !m.roles) return m;
+  function areas(data, member) {
+    if (!member || member.role === 'owner') return member;
+    const m = NS.GanttClient.seat(data, kept(data, member));
     const has = (k, act) => gives(data, m, k.id, act).some((x) => x.whose !== 'own');
     const level = (area) => (!KINDS.some((k) => k.area === area && k.id !== 'roles' && has(k, 'see')) ? 'none' : LEADS[area] && has(kindOf(LEADS[area]), 'change') ? 'edit' : 'view');
     return Object.assign({}, m, { access: { areas: NS.GanttAccess.AREAS.reduce((o, x) => Object.assign(o, { [x]: level(x) }), {}),
@@ -9950,49 +10133,74 @@ const GanttRoles = (function () {
     });
   }
   /** The projects where that one sum gives a rate away to someone who has the role: their ids, each once. */
-  function leaks(data, role) {
+  function leaks(data, draft) {
+    const role = settled(data.roles, draft);
     if (!oneSum(role)) return [];
     const all = (data.projects || []).map((p) => p.id), wide = row(role, 'costs').whose === 'all';
-    const found = (data.members || []).filter((m) => m.state !== 'left' && m.role !== 'owner').flatMap((m) => ((kept(m) || {}).roles || []).filter((x) => x.role === role.id)
+    const found = (data.members || []).filter((m) => m.state !== 'left' && m.role !== 'owner').flatMap((m) => ((kept(data, m) || {}).roles || []).filter((x) => x.role === role.id)
       .flatMap((x) => tells(data, wide || x.projects === 'all' ? all : x.projects, m.person)));
     return Array.from(new Set(found.map((x) => x.project)));
   }
 
   /** The lists after a save. */
   const edit = {
-    /** The workspace's roles with one saved. */
+    /** The workspace's roles with one saved; whose it is, a client's or a team's, comes from what the workspace has (`mark`), never from the save. */
     save(roles, role) {
-      const x = Object.assign({}, role); delete x.ready; delete x.changed;
-      return NS.GanttRecords.put(roles, x);
+      const x = settled(roles, role); delete x.ready; delete x.changed;
+      // copied from a role that is gone: nobody can tell whose it is, so there is no such role
+      return mark(roles, role) === null && role.from ? roles || [] : NS.GanttRecords.put(roles, x);
     },
     /** The workspace's roles without one: its own is gone, a ready one is again as it comes. */
     drop(roles, id) { return NS.GanttRecords.drop(roles, id); },
     /**
-     * A member with these roles and exceptions in place of all they had: `role` says a client only while they are nothing
-     * else, `access` is gone, and an exception stays only where a role does.
+     * A member with these roles of the workspace (`data.roles`) and exceptions in place of all they had: `role` says a client only while
+     * they are nothing else, and with no role that the workspace has what it said before; `access` is gone, and an exception stays only where a role does.
      */
-    give(m, roles, excepts) {
-      const except = excepts.map((x) => (x.projects === 'all' ? x : { projects: x.projects.filter((p) => on({ roles }, p)), can: x.can })).filter((x) => roles.length && x.projects.length && Object.keys(x.can).length);
-      const x = Object.assign({}, m, { role: roles.length && roles.every((r) => r.role === 'client') ? 'client' : 'member', roles, except });
+    give(data, m, roles, excepts) {
+      const except = excepts.map((x) => (x.projects === 'all' ? x : { projects: x.projects.filter((p) => roles.some((r) => covers(r.projects, p))), can: x.can })).filter((x) => roles.length && x.projects.length && Object.keys(x.can).length);
+      const x = Object.assign({}, m, { role: NS.GanttClient.word(data, m, roles), roles, except });
+      delete x.access; if (roles.length) delete x.roleGone;
+      return x;
+    },
+    /**
+     * A member who is given their access back, with the roles that the workspace still has; with every one there - as they were. The others are not carried again: with none left they have
+     * no role and see nothing, and `roleGone` says why until a role is given; a client stays a client. An exception stays where a role does, or where it takes something away.
+     */
+    back(data, m) {
+      const k = kept(data, m), had = k.roles || [], roles = had.filter((x) => opensBy(data, x.role));
+      if (m.role === 'owner' || roles.length === had.length) return m;
+      const now = Object.assign({}, k, { roles, state: 'active' }), lie = (x, p) => !on(data, now, p) && !KINDS.some((y) => x.can[y.id] && y.acts.some((a) => !gives(data, now, y.id, a, p).length && gives(data, Object.assign({}, now, { except: now.except.filter((z) => z !== x) }), y.id, a, p).length));
+      const except = !roles.length ? [] : (now.except || []).map((x) => (x.projects === 'all' ? x : Object.assign({}, x, { projects: x.projects.filter((p) => !lie(x, p)) }))).filter((x) => x.projects.length);
+      const x = Object.assign({}, m, { role: NS.GanttClient.is(data, m) ? 'client' : 'member', roles, except }, roles.length ? {} : { roleGone: true });
       delete x.access;
       return x;
     },
-    /** The members with another role in place of one, or without it (`to` null); who has both keeps the one, on the projects of the two. */
-    move(members, from, to) {
-      return members.map((m) => (!m.roles || !m.roles.some((x) => x.role === from) ? m : Object.assign({}, m, { roles: m.roles.reduce((l, x) => {
+    /**
+     * The members with another role in place of one, or without it (`to` null); who has both keeps the one, on the projects of the two. `data` - the workspace while it
+     * still has the role. `role` says a client only while they are nothing else, and with no role left that the workspace has what it said before; a client who becomes one of the team leaves what was opened to them as a client behind: it would close the same things to them now.
+     */
+    move(data, members, from, to) {
+      const moved = (m) => m.roles.reduce((l, x) => {
         const role = x.role === from ? to : x.role;
         if (!role) return l;
         const was = l.find((y) => y.role === role);
         if (!was) return l.concat([{ role, projects: x.projects }]);
         const projects = was.projects === 'all' || x.projects === 'all' ? 'all' : Array.from(new Set(was.projects.concat(x.projects)));
         return l.map((y) => (y === was ? { role, projects } : y));
-      }, []) })));
+      }, []);
+      return members.map((one) => {
+        const m = kept(data, one);
+        if (!(m.roles || []).some((x) => x.role === from)) return one;
+        const roles = moved(m), role = NS.GanttClient.word(data, m, roles);
+        const x = Object.assign({}, m, { role, roles }, role !== 'client' && NS.GanttClient.is(data, m) ? { except: [] } : {}); delete x.access;
+        return x;
+      });
     },
   };
 
   /** The views of no kind of data: a person's own, open to everyone of the team and holding nothing of anybody else, and the chats, whose list the server cuts for each person. */
   const OWN_VIEWS = ['myday', 'chats', 'told'];
-  return { ACTS, WHOSE, KINDS, OWN_VIEWS, GROUPS, MINE, READY, ready, row, whoses, list, byId, diff, differs, tick, reach, copy, kept, holders, touches, gives, may, sees, onProject, projects, people, beyond, barred, within, adds, changes, stands, base, excepted, except, access, assigns, passes, areas, oneSum, tells, leaks, edit };
+  return { ACTS, WHOSE, KINDS, OWN_VIEWS, GROUPS, COMES, MINE, READY, ready, row, offers, whoses, list, offered, shown, opensBy, byId, diff, differs, tick, reach, copy, kept, holders, touches, gives, may, sees, onProject, projects, people, beyond, barred, within, adds, removes, removing, changes, stands, base, excepted, except, access, assigns, passes, judge, lots, areas, oneSum, tells, leaks, edit };
 })();
 
 Object.assign(NS, { GanttRoles });
@@ -10666,8 +10874,8 @@ function sampleRegisters(made) {
     { id: 'ws3', name: 'Northwind Ops', logo: null, url: 'https://northwind-ops.vikha.local', email: 'ilya.chernov@northwind.example', role: 'member', members: 23, lastIn: '2026-11-30' },
     { id: 'ws4', name: 'Halcyon Labs', logo: null, url: 'https://halcyon-labs.vikha.local', email: 'ilya@halcyon.example', role: 'client', expired: true, members: 12, lastIn: '2026-09-14' },
   ];
-  // who is in this workspace and what each may see and change (GanttAccess): a role is the template, `access` what was
-  // changed by hand - Leyla sees three projects only, Arman also sees money, Marko may look into the workspace's settings; Daniel was invited by a link he has not opened; Andrei left (his hours stay)
+  // who is in this workspace and what each may see and change (GanttAccess): `role` names a ready role, `access` holds what was
+  // set by hand for them (GanttRoles.kept) - Leyla sees three projects only, Arman also sees money, Marko may look into the workspace's settings; Daniel was invited by a link he has not opened; Andrei left (his hours stay)
   const members = [
     { person: 'u9', email: 'ilya@lumen.example', role: 'owner', state: 'active', joined: '2024-09-02' },
     { person: 'u1', role: 'manager', state: 'active', joined: '2024-09-10' },
@@ -15080,10 +15288,10 @@ const GanttItems = (function () {
   }
 
   /** A refusal's kind (beside the server's sentence) in the page's words, and the name the form has for a field the server calls otherwise. */
-  const REFUSED = { beforeStart: 'it.err.dueBeforeStart', beforeNotBefore: 'it.err.limits', number: 'err.number', self: 'it.err.self', gone: 'it.no.gone', status: 'it.no.status', level: 'it.no.level', project: 'it.no.project', parent: 'it.no.parent', fixed: 'it.no.fixed' };
+  const REFUSED = { beforeStart: 'it.err.dueBeforeStart', beforeNotBefore: 'it.err.limits', number: 'err.number', self: 'it.err.self', gone: 'it.no.gone', status: 'it.no.status', level: 'it.no.level', project: 'it.no.project', parent: 'it.no.parent', fixed: 'it.no.fixed', long: 'it.no.long' };
   const EMPTY = { title: 'it.err.title', project: 'it.err.project', parent: 'it.err.parent' }, ASKED = { kind: 'type', state: 'status' };
   /**
-   * What the server refused of the task `v`: `{field, of, key}` - the form's field it is said at, the task's own field whose change takes it back, and the words for its kind (null - none here, the server's sentence is said); null - it names no field.
+   * What the server refused of the task `v`: `{field, of, key, vals}` - the form's field it is said at, the task's own field whose change takes it back, the words for its kind (null - none here, the server's sentence is said) and what they name (a label's limit); null - it names no field.
    * What a task stands under is one field for the server (`parent`) and two for the form: a sub-task's task, any other's milestone.
    *
    * @task VK-26 (CodeStreamly/Vikha#28)
@@ -15091,7 +15299,7 @@ const GanttItems = (function () {
   function refused(x, v) {
     if (!x || !x.field) return null;
     const of = x.field === 'parent' && v.type !== 'subtask' ? 'epic' : x.field, under = of === 'parent' || of === 'epic';
-    return { field: ASKED[of] || of, of, key: (x.kind === 'empty' ? EMPTY[of] : x.kind === 'project' && under ? 'it.no.other' : REFUSED[x.kind]) || null };
+    return { field: ASKED[of] || of, of, key: (x.kind === 'empty' ? EMPTY[of] : x.kind === 'project' && under ? 'it.no.other' : REFUSED[x.kind]) || null, vals: x.kind === 'long' ? { max: NS.GanttLabels.MAX } : null };
   }
 
   /** The workspace's own fields that differ, in words: `[{name, from, to}]`. */
@@ -15115,12 +15323,12 @@ const GanttItems = (function () {
   /**
    * The item after a save: the draft over the old one (or a new one with its key), the category from the status, the
    * day it closed (Done or Canceled today; reopened - none), and a history line for each field that changed. A new
-   * item's history is empty - its creation is its `created` day and the log's line.
+   * item's history is empty - its creation is `made`: by whom, when and with what words.
    */
   function apply(data, old, v, change) {
     const c = change || {};
     const at = c.at || data.today;
-    const base = old || { key: nextKey(data), created: data.today, closed: null, spent: null, history: [], comments: [] };
+    const base = old || { key: nextKey(data), created: data.today, made: { by: c.by || null, at, comment: (c.comment || '').trim() || null }, closed: null, spent: null, history: [], comments: [] };
     const next = Object.assign({}, base, {
       title: (v.title || '').trim(), type: v.type, project: v.project, epic: v.type === 'epic' ? null : v.epic || null, parent: v.type === 'epic' ? null : v.parent || v.epic || null,
       status: v.status, blockedNote: v.status === 'Blocked' ? (v.blockedNote || '').trim() || null : null, assignee: v.assignee || null, owner: v.type === 'epic' ? v.owner || null : base.owner || null,
@@ -15261,19 +15469,21 @@ Object.assign(NS, { GanttItems });
  * | `priority` | one of GanttTasks `PRIORITIES`; nobody chose one - `normal` |
  * | `labels` | words, one set for the whole workspace: the same word in two projects is one label |
  *
- * The same word is one that differs only in capitals and spaces (`fold`); the spelling in use on other tasks wins (`settle`), so a label that stands on the task being changed alone is
+ * The same word is one that differs only in capitals, spaces and signs nobody can see (`fold`); the spelling in use on other tasks wins (`settle`), so a label that stands on the task being changed alone is
  * written anew as it is typed, its capitals too. What is offered is read from the tasks
  * the plan holds (`used`), and a plan holds only what its reader may see: a label that stands on nothing they see is never named here, and typed by
- * hand it is a new one to them; joining the two is the server's.
+ * hand it is a new one to them. The server keeps it as they typed it: another spelling would tell that the word stands somewhere closed to them. By `fold` the two are one label all the same.
  * @module
  */
 const GanttLabels = (function () {
   /** The longest label, in characters: it stands whole on a line of a phone's window. */
   const MAX = 40;
-  /** A label as it is kept: no space at its ends, one between its words, a letter with its mark («й», «ї») as one sign however it was typed. */
-  const clean = (word) => String(word || '').normalize('NFC').trim().replace(/\s+/g, ' ');
-  /** What two spellings of one label have in common. */
-  const fold = (word) => clean(word).toLowerCase();
+  // a sign that has no look of its own (a zero-width space, a soft hyphen), and the one place where it has a sense: the joiner between two pictures drawn as one
+  const UNSEEN = /(\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]?\u200D(?=\p{Extended_Pictographic}))|\p{Cf}/gu;
+  /** A label as it is kept: no sign nobody can see, no space at its ends, one between its words, a letter with its mark («й», «ї») as one sign however it was typed. Only unseen signs - no label. */
+  const clean = (word) => String(word || '').replace(UNSEEN, '$1').normalize('NFC').trim().replace(/\s+/g, ' ');
+  /** What two spellings of one label have in common. A capital of two signs gives a small letter of two, so they are put together once more. */
+  const fold = (word) => clean(word).toLowerCase().normalize('NFC');
   /** Whether a task of this kind has a priority and labels. */
   const takes = (type) => NS.GanttItems.AGENTS_TYPES.indexOf(type) >= 0;
   /** Whether this very task has them: of such a kind, and kept in Vikha. */
@@ -19849,8 +20059,9 @@ NS.GanttTold = GanttTold;
  * | `kind`, `url` | `link`: a place Vikha does not read, by its web address; nothing of reading is on it (`every`, `readAt` null, no `parts`, no `open`) |
  * | `projects`, `company` | the projects it is about, none, one or several; whether it is about the whole company |
  * | `by` | who linked it |
- * | `shown`, `open` | the roles that see the source: that it is there, its name and where it is; the roles that see its facts, each of them in `shown` too (empty - the person who linked it and the owner only) |
- * | `closed` | on a copy given to a reader: the source is shown to them, what was read from it is not. Never stored |
+ * | `shown`, `open` | ids of the workspace's roles (GanttRoles), of any but a client's: those that see the source - that it is there, its name and where it is; those that see its facts, each of them in `shown` too (empty - the person who linked it and the owner only). An id of a role that is gone may stand there and opens nothing |
+ * | `closed` | on a copy given to a reader: the source is shown to them, what was read from it is not; the copy says what it is, where, what it is about and its state, and nothing else. Never stored |
+ * | `reads`, `elsewhere` | on a copy given to who may not change it; where it leaves out something the source is about, never what or how much. Never stored |
  * | `every`, `readAt`, `came` | how often it is read (EVERY); when it was read last; how many facts were new then |
  * | `state`, `why` | `check` (read, its owner has not confirmed what Vikha understood), `on`, `failed` (`why` - the reason in plain words); `link` - of a `link`, its one state |
  * | `parts` | what Vikha understood, a part of the place each: `{path, n, as, why, example, said}` - `as` proposed, `said` the person's |
@@ -19863,10 +20074,12 @@ NS.GanttTold = GanttTold;
  * `{id, source, project, closed, place, on, canOpen}`: that it is there, its place and day, and the ids of who can open it - never its words.
  *
  * @invariant A text in a source is only text: nothing written there is done, whoever it speaks to.
- * @invariant A client never receives a source or a fact (GanttAccess).
+ * @invariant A client never receives a source or a fact (GanttAccess), and a client's role opens none to anybody.
+ * @invariant A role opens a source where a person has it: on their projects of the source's; what is about the company - to who has it on every project.
  *
  * @task VK-448 (CodeStreamly/Vikha#448)
  * @task VK-584 (CodeStreamly/Vikha#584)
+ * @task VK-806 (CodeStreamly/Vikha#806)
  * @module
  */
 const GanttSources = (function () {
@@ -19874,8 +20087,10 @@ const GanttSources = (function () {
   const KINDS = ['agreement', 'decision', 'date', 'sum', 'contact', 'question'];
   /** How often a source is read. */
   const EVERY = ['hour', 'day', 'week'];
-  /** The roles a source may be opened to: never a client. */
-  const OPEN_TO = ['manager', 'member', 'finance'];
+  /** The roles a source may be opened to, in the order they are offered: those of the workspace's list (GanttRoles.shown) but a client's, and any that is chosen already (`chosen`, ids). */
+  const roles = (data, chosen) => NS.GanttRoles.shown(data, chosen).filter((r) => !r.client);
+  /** Of these ids those of the workspace's roles but a client's, in the order of its list: one of a role that is gone, or of a client's, is not among them. */
+  const among = (data, ids) => NS.GanttRoles.list(data).filter((r) => !r.client && ids.includes(r.id)).map((r) => r.id);
 
   /** Every source. */
   const all = (data) => data.sources || [];
@@ -19889,6 +20104,8 @@ const GanttSources = (function () {
   const forProject = (data, pid) => facts(data).filter((f) => f.project === pid);
   /** A project's sources. */
   const sourcesOf = (data, pid) => all(data).filter((s) => s.projects.includes(pid));
+  /** What a source is about: its projects, and null for the company. */
+  const places = (s) => (s.projects || []).concat(s.company ? [null] : []);
   /** Whether a source is about something a person sees: one of their projects (`inP`), or the company - for who sees every project (`inP(null)`). */
   const touches = (s, inP) => s.projects.some(inP) || (!!s.company && inP(null));
   /** Whether a fact waits for a person: to be confirmed, or taken out since it was deleted in its source. */
@@ -19910,9 +20127,21 @@ const GanttSources = (function () {
   const taken = (s) => parts(s).reduce((n, x) => n + (x.means === 'none' ? 0 : x.n), 0);
 
   /** Whether a member may change a source, open it to a role or unlink it: the one who linked it and the owner - on its whole record, never on one reduced for reading (`reads`). */
-  const owns = (s, m) => !!s && !s.reads && (!m || m.role === 'owner' || (m.role !== 'client' && !!m.person && s.by === m.person));
-  /** Whether a member sees what came from a source (or from `from` of one unlinked). */
-  const seenBy = (s, m) => !!s && !!m && m.role !== 'client' && (m.role === 'owner' || (!!m.person && s.by === m.person) || (OPEN_TO.includes(m.role) && (s.open || []).includes(m.role)));
+  const owns = (s, m) => !!s && !s.reads && !s.closed && (!m || m.role === 'owner' || (m.role !== 'client' && !!m.person && s.by === m.person));
+  /**
+   * Whether a source is a member's to see at any of `at`, projects and null for the company, when it is open to the roles `ids`: the owner's and the one's who linked it at
+   * all of them, anybody else's where they have such a role. A client and one who left see nothing.
+   */
+  function reaches(data, s, m, at, ids) {
+    if (!s || !m || m.state === 'left' || NS.GanttClient.is(data, m)) return false;
+    if (m.role === 'owner' || (!!m.person && s.by === m.person)) return true;
+    const opens = (id) => { const r = ids.includes(id) && NS.GanttRoles.opensBy(data, id); return !!r && !r.client; };
+    return (NS.GanttRoles.kept(data, m).roles || []).some((x) => opens(x.role) && at.some((p) => x.projects === 'all' || x.projects.includes(p)));
+  }
+  /** Whether a member sees what came from a source (or from `from` of one unlinked) at any of `at` (none named - all it is about): by the roles of `open`. */
+  const seenBy = (data, s, m, at) => !!s && reaches(data, s, m, at || places(s), s.open || []);
+  /** Whether a member sees that a source is there and where it is, at any of `at`: by the roles of `shown` and of `open`. A copy that came `closed` was given to its reader already; one who is nobody (GanttLook) is no such reader. */
+  const knownTo = (data, s, m, at) => !!s && (reaches(data, s, m, at || places(s), (s.shown || []).concat(s.open || [])) || (!!s.closed && !!m && !!m.person && !NS.GanttClient.is(data, m)));
   /** What was read in a source; without the right to amounts (`money`) no example and no reason, they are the source's words. */
   const reading = (r, money) => (money ? r : Object.assign({}, r, { parts: (r.parts || []).map((x) => { const y = Object.assign({}, x); delete y.why; delete y.example; return y; }) }));
   /**
@@ -19943,30 +20172,41 @@ const GanttSources = (function () {
     if (!/^https?:\/\/[^\s/]/i.test(t) || /\s/.test(t)) return null;
     try { const u = new URL(t); return !u.hostname ? null : u.username || u.password ? { secret: true } : { url: t }; } catch (e) { return null; }
   }
-  /** The roles a source is shown to: the ones chosen, and those its facts are opened to, since who reads the facts sees the source. Showing a source opens no fact: only `open` does. */
-  const shownTo = (s) => OPEN_TO.filter((r) => (s.shown || []).includes(r) || (s.open || []).includes(r));
+  /** The roles a source is shown to, of those there are: the ones chosen, and those its facts are opened to, since who reads the facts sees the source. Showing a source opens no fact: only `open` does. */
+  const shownTo = (data, s) => among(data, (s.shown || []).concat(s.open || []));
+  /** The roles a source's facts are opened to, of those there are. */
+  const readTo = (data, s) => among(data, s.open || []);
+  /** How many of a plan's sources are open to a role, themselves or with their facts; to a client's or one that is gone - none. */
+  const openTo = (data, id) => all(data).filter((s) => shownTo(data, s).includes(id)).length;
   /**
-   * The form's two choices of roles after a person changed one of them (`key`: `shown` or `open`) to `roles`: who sees the facts sees the source.
+   * The form's two choices of roles after a person changed one of them (`key`: `shown` or `open`) to `ids`: who sees the facts sees the source.
    * `added` - the roles the source got with their facts, `removed` - those whose facts went with the source: the form says them.
    */
-  function choose(v, key, roles) {
-    if (key === 'open') return { shown: OPEN_TO.filter((r) => v.shown.includes(r) || roles.includes(r)), open: roles, added: roles.filter((r) => !v.shown.includes(r)), removed: [] };
-    return { shown: roles, open: v.open.filter((r) => roles.includes(r)), added: [], removed: v.open.filter((r) => !roles.includes(r)) };
+  function choose(data, v, key, ids) {
+    if (key === 'open') return { shown: among(data, v.shown.concat(ids)), open: ids, added: ids.filter((r) => !v.shown.includes(r)), removed: [] };
+    return { shown: ids, open: v.open.filter((r) => ids.includes(r)), added: [], removed: v.open.filter((r) => !ids.includes(r)) };
   }
-  /** Whether a member may read a fact: its source is open to them, they see its project, and an amount only where they see the project's sums (`sums(project)`; null - the company's). */
-  const reads = (data, m, inP, sums, f) => !!f && seenBy(byId(data, f.source) || f.from, m) && inP(f.project) && ((f.kind !== 'sum' && !f.money) || sums(f.project));
+  /** Whether a member may read a fact: its source is open to them on its project, they see that project, and an amount only where they see the project's sums (`sums(project)`; null - the company's). */
+  const reads = (data, m, inP, sums, f) => !!f && seenBy(data, byId(data, f.source) || f.from, m, [f.project == null ? null : f.project]) && inP(f.project) && ((f.kind !== 'sum' && !f.money) || sums(f.project));
   /**
-   * The sources and facts a member may see: `{sources, facts}`; `inP(id)` - whether they see a project's knowledge, `sums(id)` - its amounts; null - the company's.
+   * The sources a member may see, by `shown`, and the facts, by `open`: `{sources, facts}`; `inP(id)` - whether they see a project's knowledge, `sums(id)` - its amounts; null - the company's.
    * What was understood in a source (`parts`), what was left out and its history cover all its projects, so only who may
-   * change it and sees them all gets these - without amounts no examples in the source's words; anyone else a record to read (`reads`),
-   * marked `elsewhere` where a project of it is closed to them (GanttReach).
+   * change it and sees them all gets these - without amounts no examples in the source's words; anyone else a record to read (`reads`), with no count of what came last time, as it is of the whole source,
+   * with the projects it is open to them on, marked `elsewhere` where there is more it is about (GanttReach); who
+   * has none of its facts open gets only that it is there and where (`closed`).
    */
   function seen(data, m, inP, sums) {
     const whole = (s) => owns(s, m) && s.projects.every(inP) && (!s.company || inP(null));
+    const given = (s) => {
+      if (whole(s)) return reading(s, s.projects.every(sums) && (!s.company || sums(null)));
+      const near = places(s).filter((p) => inP(p) && knownTo(data, s, m, [p])), about = { projects: near.filter((p) => p !== null), company: near.includes(null) };
+      const more = near.length < places(s).length || s.elsewhere ? { elsewhere: true } : {};
+      if (s.closed || !seenBy(data, s, m, near)) return Object.assign({ id: s.id, name: s.name, kind: s.kind }, s.kind === 'link' ? { url: s.url } : { repo: s.repo, folder: s.folder }, about, { state: s.state, closed: true }, more);
+      const copy = Object.assign({}, s, about, { parts: [], skipped: 0, log: [], reads: true }, more); delete copy.came;
+      return copy;
+    };
     return {
-      sources: all(data).filter((s) => seenBy(s, m) && touches(s, inP)).map((s) => (whole(s)
-        ? reading(s, s.projects.every(sums) && (!s.company || sums(null)))
-        : Object.assign({}, s, { projects: s.projects.filter(inP), company: !!s.company && inP(null), parts: [], skipped: 0, log: [], reads: true }, s.projects.every(inP) ? {} : { elsewhere: true }))),
+      sources: all(data).filter((s) => places(s).some((p) => inP(p) && knownTo(data, s, m, [p]))).map(given),
       facts: (data.facts || []).filter((f) => reads(data, m, inP, sums, f)),
     };
   }
@@ -19984,7 +20224,7 @@ const GanttSources = (function () {
     },
   };
 
-  return { KINDS, EVERY, OPEN_TO, all, byId, facts, fact, forProject, sourcesOf, touches, waits, waiting, summary, sort, parts, taken, seenBy, reads, owns, seen, repos, place, address, shownTo, choose, reading, edit };
+  return { KINDS, EVERY, roles, all, byId, facts, fact, forProject, sourcesOf, touches, waits, waiting, summary, sort, parts, taken, seenBy, knownTo, reads, owns, seen, repos, place, address, shownTo, readTo, openTo, choose, reading, edit };
 })();
 
 Object.assign(NS, { GanttSources });
@@ -20326,6 +20566,9 @@ Object.assign(NS, { GanttTopics });
  * What is open is kept as the client's role on their projects and, for each project, an exception that names all four
  * (`open`, `opened`): the server reads one shape for everybody.
  *
+ * Who is a client is told by the mark of their roles (GanttRoles, `client`), whatever they are called: one whose every role has it (`is`, `only`).
+ * Such a role holds these four and no other, whoever has it. With a role of the team beside it a person is one of the team.
+ *
  * @invariant A project where nothing is opened to a client is not in their plan: they are not told that it exists.
  * @invariant Of a project's contract only the days they have to answer an acceptance, already worked out, and which days these are (#570): today's for a project (`answerTerms`), those of its own day on one handed over (`answer`).
  * @invariant No sum but the price offered to them; no hours, unless the plan shows the client those thrown away (`clientHours`).
@@ -20361,6 +20604,20 @@ const GanttClient = (function () {
   /** The steps of a record's history that are a client's too: what was asked of them and what was answered. Their words say the act and nothing the client's plan does not hold. */
   const TOLD = ['acceptance.submit', 'acceptance.accept', 'acceptance.reject', 'request.add', 'request.decide', 'charter.approve', 'charter.closing', 'charter.close', 'report.send'];
 
+  /** The roles of these, `[{role, projects}]`, that are a client's in this workspace. */
+  const theirs = (data, roles) => roles.filter((r) => (NS.GanttRoles.opensBy(data, r.role) || {}).client);
+  /** Whether these roles make a person a client and nothing else: what they see is then what was opened to them, not what a role gives. A role the workspace does not have says nothing. */
+  const only = (data, roles) => { const known = roles.filter((r) => NS.GanttRoles.opensBy(data, r.role)); return known.length > 0 && theirs(data, known).length === known.length; };
+  /** Whether a member is a client: by the mark of their roles; with none that the workspace has - as their seat says. */
+  function is(data, m) {
+    if (!m || m.role === 'owner') return false;
+    const roles = NS.GanttRoles.kept(data, m).roles;
+    return roles.some((r) => NS.GanttRoles.opensBy(data, r.role)) ? only(data, roles) : m.role === 'client';
+  }
+  /** A member whose `role` says a client exactly when they are one (`is`): what a page asks of the one it is drawn for. */
+  const seat = (data, m) => (!m || is(data, m) === (m.role === 'client') ? m : Object.assign({}, m, { role: m.role === 'client' ? 'member' : 'client' }));
+  /** The word a member with these roles is kept by: `client` when they make them one, else `member`; with none that the workspace has - as they were. */
+  const word = (data, was, roles) => (is(data, { role: is(data, was) ? 'client' : 'member', roles }) ? 'client' : 'member');
   /** Whether a plan is a client's (GanttAccess.apply). */
   const looks = (data) => !!(data.access && data.access.role === 'client');
   /** Whether the client whose plan it is may answer a kind of record on a project: what waits for them says so, else that it was sent. */
@@ -20377,11 +20634,11 @@ const GanttClient = (function () {
    * agreed inside, was not.
    */
   function sent(data, c, was) {
-    const theirs = (id) => (data.stakeholders || []).some((s) => s.id === id), C = NS.GanttChanges;
+    const client = (id) => (data.stakeholders || []).some((s) => s.id === id), C = NS.GanttChanges;
     if (c.state === 'offered') return true;
     if (C.open(c)) return false;
     if (c.state === 'replaced') { const by = C.byId(data, c.replacedBy), seen = was || []; return !!by && !seen.includes(by.id) && sent(data, by, seen.concat([c.id])); }
-    return theirs(c.decidedBy) || (!C.own(c) && (theirs(c.requester) || c.source === 'client' || c.source === 'acceptance'));
+    return client(c.decidedBy) || (!C.own(c) && (client(c.requester) || c.source === 'client' || c.source === 'acceptance'));
   }
   /** The lists a record has, empty: what the page walks through is there, what stood in it is not. */
   const bare = (r) => Object.keys(r).reduce((o, k) => (Array.isArray(r[k]) ? Object.assign(o, { [k]: [] }) : o), {});
@@ -20426,7 +20683,7 @@ const GanttClient = (function () {
       .map(stone);
     // the people their records mention
     const named = new Set([m.person].concat([].concat(changeRequests, charters, acceptance, statusReports).flatMap((r) => [r.requester, r.decidedBy, r.to, r.sponsor, r.manager, r.approvedBy, r.closedBy, r.handedTo].concat(r.recipients || [], r.log.map((s) => s.by)))));
-    const mine = (m.roles || [{ role: 'client' }]).map((r) => r.role);
+    const mine = NS.GanttRoles.kept(data, m).roles.map((r) => r.role);
     // every other list is there and empty, so that nothing on the page has to ask whether it is
     return Object.assign(bare(data), some(data, SHELL), {
       projects: list('projects', (p) => OPENS.some((k) => has(k, p.id))).map((p) => some(p, ['id', 'name', 'priority', 'deadlines', 'own'])),
@@ -20445,31 +20702,40 @@ const GanttClient = (function () {
   const levels = (kind) => Object.keys(DOES).filter((l) => DOES[l].every((a) => NS.GanttRoles.KINDS.find((k) => k.id === kind).acts.includes(a)));
   /** The acts of a level: nothing, seeing, seeing and deciding. */
   const acts = (l) => (DOES[l] || []).slice();
-  /** Whether these roles make a person a client and nothing else: what they see is then what was opened to them, not what a role gives. */
-  const only = (roles) => roles.length > 0 && roles.every((r) => r.role === 'client');
+  /** All the acts a kind can be opened to a client with; none - it is not one of the four. */
+  const offers = (kind) => (OPENS.includes(kind) ? acts(levels(kind).pop()) : []);
   /** How far a kind is open to a client on a project. */
   const level = (data, m, kind, project) => (NS.GanttRoles.may(data, m, kind, 'decide', project) ? 'answer' : NS.GanttRoles.may(data, m, kind, 'see', project) ? 'read' : 'closed');
   /** What was opened to a client: `{<project>: {<kind>: 'read' | 'answer'}}`; a closed kind is not named, a project of theirs with nothing open is there and empty. */
   function opened(data, m) {
-    const on = (NS.GanttRoles.kept(m).roles || []).filter((r) => r.role === 'client').map((r) => r.projects);
+    const on = theirs(data, NS.GanttRoles.kept(data, m).roles || []).map((r) => r.projects);
     const ids = on.includes('all') ? (data.projects || []).map((p) => p.id) : Array.from(new Set(on.flat()));
     return ids.reduce((o, p) => Object.assign(o, { [p]: OPENS.reduce((k, kind) => { const l = level(data, m, kind, p); return l === 'closed' ? k : Object.assign(k, { [kind]: l }); }, {}) }), {});
   }
   /**
-   * A member as a client with this opened to them (the map of `opened`), in place of all they had: the client's role on
-   * these projects and beside it a row for each of the four things, the closed ones too, so that a later change of the
+   * A member as a client with this opened to them (the map of `opened`), in place of all they had: the client's roles they have - with
+   * none, the ready one - on these projects, one no role of theirs was on under the first of them, and beside them a row for each of the four things, the closed ones too, so that a later change of the
    * role itself opens nothing more to them.
    */
-  function open(m, opens) {
-    const rows = {};
-    Object.keys(opens).forEach((p) => {
+  function open(data, m, opens) {
+    const rows = {}, ids = Object.keys(opens), had = theirs(data, NS.GanttRoles.kept(data, m).roles || []), of = had.length ? had : [{ role: 'client', projects: [] }];
+    const on = (r, p) => r.projects === 'all' || r.projects.includes(p);
+    ids.forEach((p) => {
       const can = OPENS.reduce((o, kind) => { const l = opens[p][kind] || 'closed', can = levels(kind); return Object.assign(o, { [kind]: { do: DOES[can.includes(l) ? l : can[can.length - 1]].slice(), whose: 'projects' } }); }, {}), key = JSON.stringify(can);
       if (rows[key]) rows[key].projects.push(p); else rows[key] = { projects: [p], can };
     });
-    return NS.GanttRoles.edit.give(m, [{ role: 'client', projects: Object.keys(opens) }], Object.values(rows));
+    return NS.GanttRoles.edit.give(data, m, of.map((r, i) => ({ role: r.role, projects: ids.filter((p) => on(r, p) || (!i && !of.some((x) => on(x, p)))) })), Object.values(rows));
   }
-  /** What is opened when these projects are chosen: a new one with what is proposed first, the others as they were. */
-  const chosen = (opens, projects) => projects.reduce((o, p) => Object.assign(o, { [p]: Object.assign({}, opens[p] || PROPOSED) }), {});
+  /**
+   * What these roles of a client propose on a project just chosen: `(project) => {<kind>: 'read' | 'answer'}` - a role of the workspace's own what
+   * is ticked in it, the ready one PROPOSED; of several that are given on it the widest.
+   */
+  const proposed = (data, roles) => (project) => theirs(data, roles).filter((r) => r.projects === 'all' || r.projects.includes(project)).map((r) => NS.GanttRoles.byId(data, r.role)).reduce((o, role) => OPENS.reduce((x, kind) => {
+    const has = NS.GanttRoles.row(role, kind).do, l = role.ready ? PROPOSED[kind] : has.includes('decide') ? 'answer' : has.includes('see') ? 'read' : null;
+    return !l || x[kind] === 'answer' ? x : Object.assign(x, { [kind]: l });
+  }, o), {});
+  /** What is opened when these projects are chosen: a new one with what is proposed first (`first`, as `proposed` gives it; none - nothing), the others as they were. */
+  const chosen = (opens, projects, first) => projects.reduce((o, p) => Object.assign(o, { [p]: Object.assign({}, opens[p] || (first ? first(p) : {})) }), {});
   /** What is opened with a tick set or cleared: answering needs seeing, and closing takes both. */
   function tick(opens, project, kind, act, on) {
     const l = on ? (act === 'decide' ? 'answer' : 'read') : act === 'decide' ? 'read' : null, row = Object.assign({}, opens[project]);
@@ -20477,29 +20743,28 @@ const GanttClient = (function () {
     return Object.assign({}, opens, { [project]: l ? Object.assign(row, { [kind]: l }) : row });
   }
 
-  return { stone, OPENS, TOLD, levels, acts, only, level, opened, open, chosen, tick, looks, answers, yours, some, told, sent, plan };
+  return { stone, OPENS, TOLD, levels, acts, offers, only, is, seat, word, proposed, level, opened, open, chosen, tick, looks, answers, yours, some, told, sent, plan };
 })();
 
 Object.assign(NS, { GanttClient });
 
 // src/data/ganttAccess.js
 /**
- * Who sees and changes what in a workspace: a role is only a starting template, each person's access is their own.
+ * Who sees and changes what in a workspace: a role is a name and its ticks (GanttRoles), and nothing else gives rights.
  *
  * @remarks
- * A member (`WorkspaceMember`):
- * `{person, role, access, state, invited, joined, left}` - `access` `{areas: {<area>: 'none' | 'view' | 'edit'}, projects: 'all' | id[]}` holds what was changed by hand over the role's template (`effective` merges them); `state` `invited` (a link was made, not yet opened), `active`, or `left` (access removed; their tasks, hours
- * and changes stay in history under their name).
+ * A member (`WorkspaceMember`): `{person, role, roles, except, access, state, invited, joined, left}` - `roles` and `except` their roles on
+ * projects and their exceptions (GanttRoles); one kept without them has the ready role `role` names, and `access`
+ * `{areas: {<area>: 'none' | 'view' | 'edit'}, projects: 'all' | id[]}` holds only what was set by hand for them (GanttRoles.kept). `state` `invited`
+ * (a link was made, not yet opened), `active`, or `left` (access removed; their tasks, hours and changes stay in history under their name).
+ * One owner per workspace, who has everything; ownership is handed over, never shared.
  *
- * Areas (AREAS): tasks (the boards), meetings, chart (Portfolio, Project, Changes, Charts), load (People and the
- * load), timeOff (absences on the chart and in People), money (payments, procurement, P&L, rates, budgets - and so
- * every money figure anywhere), people (the people's cards: contacts, contracts), settings (the workspace's settings,
- * projects and people setup), log (the activity log: none - one's own entries, agents' on one's behalf and
- * one's own errors; view - every entry of the projects one sees). Hours times a rate is money: an area that is not money never shows a rate or a sum.
- *
- * Roles (ROLES) only fill the form: owner (everything, always - nobody can narrow the owner), manager, member
- * (a developer, a designer), client (their own projects, read only), finance. The owner then changes any area of any
- * person, and narrows the projects to chosen ones. One owner per workspace; ownership is handed over, never shared.
+ * Areas (AREAS) are the kinds of data taken together, for a screen that asks about several at once: tasks (the boards), meetings, chart (Portfolio,
+ * Project, Changes, Charts), load (People and the load), timeOff (absences on the chart and in People), money (payments, procurement, P&L, rates,
+ * budgets - and so every money figure anywhere), people (the people's cards: contacts, contracts), settings (the workspace's settings, projects and
+ * people setup), log (the activity log: none - one's own entries, agents' on one's behalf and one's own errors; view - every entry of the projects one
+ * sees). Hours times a rate is money: an area that is not money never shows a rate or a sum. `level` and `can` read what a person's roles come to in
+ * them (GanttRoles.areas), and give nothing themselves.
  *
  * `apply(data, member)` - the plan as this person may see it (GanttReach): what is closed to them is not in it at all, never a lock
  * or an empty place. The page then draws what the plan holds.
@@ -20534,7 +20799,7 @@ const GanttAccess = (function () {
   function mayDecide(data, list, records, answer, m) {
     const d = DECIDES[list], x = (records || []).find((r) => r[d.id] === answer[d.id]);
     if (!x || !m) return false;
-    const steps = (m.role !== 'client' && d.inside) || d.steps;
+    const steps = (!NS.GanttClient.is(data, m) && d.inside) || d.steps;
     const project = list === 'acceptance' ? ((data.byKey || {})[x.milestone] || {}).project : x.project;
     if (!project || !NS.GanttRoles.may(data, m, d.kind, 'decide', project) || !(steps[x.state] || []).includes(answer.state)) return false;
     if (list === 'changeRequests' && answer.state === 'approved') return NS.GanttChanges.canApprove(x) && !NS.GanttChanges.toOffer(x);
@@ -20555,21 +20820,6 @@ const GanttAccess = (function () {
   const openLog = (log) => (log || []).filter((s) => s.money !== true && (!/\.edit$/.test(s.action) || s.money === false));
   /** A person's card with no closed fields, in its history too. */
   const openCard = (card) => { const y = Object.assign({}, card, card && card.log ? { log: openLog(card.log) } : {}); CLOSED.forEach((k) => { delete y[k]; }); return y; };
-  const all = (lvl) => AREAS.reduce((o, a) => Object.assign(o, { [a]: lvl }), {});
-  /** The roles: each a template of areas (and whether it starts on chosen projects). */
-  const ROLES = {
-    owner: { areas: Object.assign(all('edit'), { log: 'view' }), projects: 'all' },
-    manager: { areas: Object.assign(all('edit'), { settings: 'view', log: 'view' }), projects: 'all' },
-    member: { areas: { tasks: 'edit', meetings: 'edit', chart: 'view', load: 'view', timeOff: 'view', money: 'none', people: 'view', settings: 'none', log: 'none' }, projects: 'all' },
-    finance: { areas: { tasks: 'view', meetings: 'none', chart: 'view', load: 'view', timeOff: 'view', money: 'edit', people: 'view', settings: 'none', log: 'none' }, projects: 'all' },
-    client: { areas: { tasks: 'view', meetings: 'none', chart: 'view', load: 'none', timeOff: 'none', money: 'none', people: 'none', settings: 'none', log: 'none' }, projects: [] },
-  };
-  /** A role's access, a fresh copy to change. */
-  function template(role) {
-    const r = ROLES[role] || ROLES.member;
-    return { areas: Object.assign({}, r.areas), projects: Array.isArray(r.projects) ? r.projects.slice() : r.projects };
-  }
-
   /**
    * A member's key in the list: the team person's id, else their sign-in e-mail (one who is not on the team yet: invited
    * by an address, or a client who signs in), so a row and a save find the same record.
@@ -20592,52 +20842,42 @@ const GanttAccess = (function () {
    */
   function of(members, who, own) {
     if (own !== undefined) return own && own.state !== 'left' ? own : null;
-    if (!members) return { person: who, role: 'owner', access: template('owner'), state: 'active' };
+    if (!members) return { person: who, role: 'owner', state: 'active' };
     return members.find((m) => m.state !== 'left' && is(m, who)) || null;
   }
 
-  /** A member's access in full: the role's template with what was changed by hand over it; the owner's is all. */
-  function effective(m) {
-    const t = template(m && m.role === 'owner' ? 'owner' : m ? m.role : 'member');
-    if (!m || m.role === 'owner' || !m.access) return t;
-    return { areas: Object.assign(t.areas, m.access.areas || {}), projects: m.access.projects !== undefined ? m.access.projects : t.projects };
-  }
-
-  /** The level a member has in an area: the owner's is always edit; a member who left has none. */
+  /**
+   * The level a member has in an area, of what their roles come to (`access`, as GanttRoles.areas worked it out; asked of one it did not, they have none):
+   * the owner's is always the highest, one who left has none, and a client never changes an area.
+   */
   function level(m, area) {
     if (!m || m.state === 'left') return 'none';
-    if (m.role === 'owner') return AREA_LEVELS[area] ? AREA_LEVELS[area][AREA_LEVELS[area].length - 1] : 'edit';
-    const v = effective(m).areas[area];
-    return LEVELS.indexOf(v) < 0 ? 'none' : v === 'edit' && m.role === 'client' ? 'view' : v;
+    const most = (AREA_LEVELS[area] || LEVELS).slice(-1)[0];
+    if (m.role === 'owner') return most;
+    const v = ((m.access || {}).areas || {})[area];
+    return !LEVELS.includes(v) ? 'none' : v === 'edit' && (m.role === 'client' || most !== 'edit') ? 'view' : v;
   }
   /** Whether a member may at least `need` (`view` by default, or `edit`) in an area. */
   function can(m, area, need) { return LEVELS.indexOf(level(m, area)) >= LEVELS.indexOf(need || 'view'); }
-  /** Whether a member sees a project. */
-  function sees(m, project) {
-    if (!m || m.state === 'left') return false;
-    if (m.role === 'owner') return true;
-    const p = effective(m).projects;
-    return p === 'all' || (Array.isArray(p) && p.indexOf(project) >= 0);
-  }
   /**
    * Whether a member may open a view (GanttApp's `view`): one whose kind of data (GanttRoles) they see on some project of
    * `data`, somebody else's too; the tasks also with their own only. The people and the activity log open for everybody on the
    * team: with nothing opened to them they hold only their own card, load and time off, and their own entries.
    */
-  function opens(m, view, data) {
+  function opens(m, view, data, project) {
     if (!m) return false;
-    if (m.role === 'client') return NS.GanttClient.OPENS.includes(view) && NS.GanttRoles.may(data, m, view, 'see');
+    if (NS.GanttClient.is(data, m)) return NS.GanttClient.OPENS.includes(view) && NS.GanttRoles.may(data, m, view, 'see', project);
     const k = NS.GanttRoles.KINDS.find((x) => x.views.includes(view));
-    return view === 'log' || view === 'people' || !k || NS.GanttRoles.gives(data, m, k.id, 'see').some((x) => x.whose !== 'own' || view === 'tasks');
+    return view === 'log' || view === 'people' || !k || NS.GanttRoles.gives(data, m, k.id, 'see', project).some((x) => x.whose !== 'own' || view === 'tasks');
   }
 
   /**
    * The plan as a member may see it: a client's is another plan altogether (GanttClient), anyone else's holds on each
-   * project what their roles open there (GanttReach). `data.money` says whether sums are in it, `data.access` is the member.
+   * project what their roles open there (GanttReach). `data.money` says whether sums are in it, `data.access` is the member (GanttClient.seat).
    */
-  const apply = (data, m) => (m && m.role === 'client' ? NS.GanttClient.plan(data, m) : NS.GanttReach.plan(data, m));
+  const apply = (data, m) => (NS.GanttClient.is(data, m) ? NS.GanttClient.plan : NS.GanttReach.plan)(data, NS.GanttClient.seat(data, m));
 
-  return { AREAS, AREA_LEVELS, LEVELS, levels, decision, mayDecide, decided, joined, CLOSED, openLog, openCard, ROLES, template, key, is, of, effective, level, can, sees, opens, apply };
+  return { AREAS, AREA_LEVELS, LEVELS, levels, decision, mayDecide, decided, joined, CLOSED, openLog, openCard, key, is, of, level, can, opens, apply };
 })();
 
 Object.assign(NS, { GanttAccess });
@@ -20660,6 +20900,7 @@ Object.assign(NS, { GanttAccess });
  * | `costSums` | what a project cost, one sum a month: for who sees its costs and not everybody's pay (GanttFinance.costSums) |
  * | `timeOff` | their own and of those they decide on in full; of others the days they are away, also where only their load is open: it is counted from them |
  * | `loadElsewhere` | the hours of the people whose load is open that stand on closed projects: one sum a person and week, naming nothing (`elsewhere`) |
+ * | `crews` | who is on a project by a staffing need that is not in the plan they get: for who reaches the project's people by a kind about people, so that these are the same people |
  * | `members` | all of it who looks into the access or the settings; else who is on the projects whose team they see, with the roles there, an address only where the person's card is open |
  * | an invitation's link, `inviteLinks`, `joinDomain` | the owner: a link lets in whoever opens it |
  * | amounts on other records | a request's cost and price, a charter's benefit, an option's price, a risk's and an issue's cost, a run's cost: gone where the costs (the price - the payments) are closed |
@@ -20767,7 +21008,8 @@ const GanttReach = (function () {
    */
   function work(data, act, x) {
     const epic = x.type === 'epic', loose = x.space || x.project == null;
-    return can(data, epic ? 'plan' : 'tasks', act, loose ? undefined : x.project, epic || x.owner == null ? x.assignee : x.owner);
+    // a new milestone is a change of its project's plan, which `create` of it is not: that is a new project
+    return can(data, epic ? 'plan' : 'tasks', epic && act === 'create' ? 'change' : act, loose ? undefined : x.project, epic || x.owner == null ? x.assignee : x.owner);
   }
   /**
    * Whom the one who looks may give a piece of work to: `(person) => boolean`, null - nobody. `act` - `create` or `change`, `x` - what is written: its `type`, `project` and `space`; `was` - the
@@ -20882,7 +21124,7 @@ const GanttReach = (function () {
    * | `item`, `task` | the work itself (`work`) as it is and as it would be again: whose it was, on which project |
    * | `person` | `people` `change` on them; a closed field of the card (GanttAccess.CLOSED) or a pay - `contracts` `change` too; the leave - an answer for their time off |
    * | those of `UNDO` | its kind's `change` on both places, on every project of a record that has several, so never on a cut copy; a project's repositories - `settings` `change` too |
-   * | a deletion of one of those | its kind's `create` where it would stand; an entry that does not say where, in what state or of what kind it was - never |
+   * | a deletion of one of those | its kind's `create` where it would stand, of a baseline `change`; an entry that does not say where, in what state or of what kind it was - never |
    * | any other: `setting`, `source`, `version`, `backup`, one not known yet | never |
    *
    * What is not in the plan they got, and a value closed to them, is not theirs to put back.
@@ -20903,7 +21145,7 @@ const GanttReach = (function () {
     const held = (x && x.kind === 'fee' && x.payments) || [];
     if (was.kind === 'fee' && (was.payments || []).some((id) => !held.includes(id) && !NS.GanttPay.byKey(data, id))) return false;
     const after = standsOn(data, u.list, was), now = x ? standsOn(data, u.list, x) : after, may = (act) => can(data, u.kind, act, now) && can(data, u.kind, act, after);
-    if (!may(gone ? 'create' : 'change') || (x && !Array.isArray(now) && !goes(u.list, now, after, (kind, p) => open(data, kind, p)))) return false;
+    if (!may(gone && u.list !== 'baselines' ? 'create' : 'change') || (x && !Array.isArray(now) && !goes(u.list, now, after, (kind, p) => open(data, kind, p)))) return false;
     const says = !!d && (d.whole || e.changes.some((c) => d.fields.includes(c.field) && (x || c.from != null)) || (!!x && e.changes.some((c) => touches(o.type, x, c.field, c.from, c.to))) || (!!M && !!was.state && !statesOf(M, x ? x.state : null, false, JSON.stringify(now) !== JSON.stringify(after)).includes(was.state)));
     return (!says || may('decide')) && (o.type !== 'project' || !names(['repos']) || can(data, 'settings', 'change'));
   }
@@ -20980,12 +21222,14 @@ const GanttReach = (function () {
    * | `left`, sent as `active` with the address it had | `active` again, when its person had come in at that address (`joined`); else an invitation |
    * | `left`, sent as `invited`, or with another address | an invitation; to another address with nothing of the old one: neither its link nor the day they came in |
    *
+   * Its `role` is a word about its roles, worked out here (GanttClient.word) and never what was sent; a seat with no `roles` keeps the name of the ready role it was given by.
+   *
    * Only the person's own sign-in makes a seat `active` and sets `joined`: neither is taken from a save, nor is an address anywhere but in this table. The owner's seat stays the owner's and in force,
    * and no other becomes one: that is the hand-over's.
    */
-  function seatOf(was, given) {
+  function seatOf(data, was, given) {
     const own = !!was && was.role === 'owner', sent = own ? Object.assign({}, given, { role: 'owner', state: was.state }) : given.role === 'owner' ? Object.assign({}, given, { role: was ? was.role : 'member' }) : given;
-    const { email, joined, ...seat } = sent, mail = (x) => String(x || '').toLowerCase();
+    const { email, joined, ...seat } = own || !sent.roles ? sent : Object.assign({}, sent, { role: NS.GanttClient.word(data, was, sent.roles) }), mail = (x) => String(x || '').toLowerCase();
     if (!was) return Object.assign(seat, { state: 'invited' }, email ? { email } : {});
     const back = was.state === 'left' && sent.state !== 'left', moved = back && !!email && mail(email) !== mail(was.email), came = moved ? null : was.joined;
     const state = sent.state === 'left' ? 'left' : !back ? was.state : sent.state === 'active' && came ? 'active' : 'invited';
@@ -21007,7 +21251,7 @@ const GanttReach = (function () {
     if ('elsewhere' in saved) saved = (({ elsewhere: mark, ...rest }) => rest)(saved);
     const A = NS.GanttAccess, key = list === 'charters' ? 'project' : 'id', of = list === 'members' ? A.key : (x) => x[key], was = (records || []).find((x) => of(x) === of(saved));
     if (list === 'people') { const by = namedBy(data, m, was, saved), { named, ...rest } = saved; saved = by ? Object.assign(rest, { named: by }) : rest; }
-    if (list === 'members') return seatOf(was, saved);
+    if (list === 'members') return seatOf(data, was, saved);
     if (!was || (m && m.role === 'owner')) return saved;
     if (list === 'topics') return NS.GanttTopics.kept(was, plan(data, m).topics.find((t) => t.id === was.id), saved);
     if (list === 'people') {
@@ -21059,7 +21303,7 @@ const GanttReach = (function () {
 
   /** The plan a member on the team gets (see the module). The owner's is all of it, but what others keep to themselves in a source. */
   function plan(data, m) {
-    const R = NS.GanttRoles, A = NS.GanttAccess, C = NS.GanttClient, owner = !!m && m.role === 'owner', me = R.kept(m) || { state: 'left', roles: [] }, known = {};
+    const R = NS.GanttRoles, A = NS.GanttAccess, C = NS.GanttClient, owner = !!m && m.role === 'owner', me = R.kept(data, m) || { state: 'left', roles: [] }, known = {};
     /** Whose records of a kind they see on a project: the widest, or null. */
     const whose = (kind, project) => { const k = kind + ' ' + project; return known[k] !== undefined ? known[k] : (known[k] = (R.gives(data, me, kind, 'see', project)[0] || {}).whose || null); };
     const sees = (project) => { const k = '? ' + project; return known[k] !== undefined ? known[k] : (known[k] = R.sees(data, me, project)); };
@@ -21101,6 +21345,11 @@ const GanttReach = (function () {
     }
     // a project keeps whether it is paid when its payments go: that is not an amount
     out.projects = list('projects', (p) => sees(p.id)).map((p) => (has('payments', p.id) ? p : Object.assign({}, p, { paid: NS.GanttFinance.paid(data, p.id) })));
+    // whose records their rights reach on a project is who works there, whether or not they see its staffing
+    delete out.crews;
+    const crews = out.projects.map((p) => { const T = NS.GanttTeam, here = T.people(out, p.id).map((x) => x.id); return [p.id, T.people(data, p.id).map((x) => x.id).filter((id) => !here.includes(id))]; })
+      .filter(([p, ids]) => ids.length && R.KINDS.some((k) => k.of === 'person' && k.acts.some((a) => R.gives(data, me, k.id, a, p).some((x) => x.whose === 'projects'))));
+    if (crews.length) out.crews = Object.fromEntries(crews);
     // what Vikha would ask about a project's stage goes to who may answer it (#546)
     const answers = new Set(out.projects.filter((p) => NS.GanttStages.may(out, p.id)).map((p) => p.id));
     out.projects = out.projects.map((p) => (answers.has(p.id) ? p : NS.GanttStages.toRead(p)));
@@ -21141,7 +21390,7 @@ const GanttReach = (function () {
       const cap = (level, id, plain) => { const c = plain ? null : G.capState(data, level, id); return c ? { amount: null, warn: c.warn, state: c.state } : plain; };
       const caps = (level, shown) => Object.keys(g.cap[level]).filter((id) => shown(id) !== null).reduce((o, id) => Object.assign(o, { [id]: cap(level === 'projects' ? 'project' : 'person', id, shown(id) ? g.cap[level][id] : null) }), {});
       out.agentLimits = Object.assign({}, data.agentLimits, { cap: { workspace: cap('workspace', null, wide ? g.cap.workspace : null), projects: caps('projects', (id) => (sees(id) ? !!has('costs', id) : null)), people: caps('people', () => wide) } });
-      if (!wide) out.teams = list('teams', () => true).map((t) => (t.cap && t.cap.amount != null ? Object.assign({}, t, { cap: cap('team', t.id, null) }) : t));
+      if (!wide && data.teams) out.teams = list('teams', () => true).map((t) => (t.cap && t.cap.amount != null ? Object.assign({}, t, { cap: cap('team', t.id, null) }) : t));
     }
 
     // the people: their cards, contracts, leave, load and time off, each by whose records are open
@@ -21159,8 +21408,8 @@ const GanttReach = (function () {
     out.worklogs = data.worklogs && list('worklogs', (w) => { const p = item(w.key).project; return p == null || has('plan costs', p) || (whose('tasks', p) || 'own') !== 'own' || (w.person === me.person && sees(p)); });
     // who is in the workspace: a link that lets somebody in is the owner's alone, and who may look into the access gets the rest
     if (data.members) {
-      const team = (x) => (((R.kept(x) || {}).roles) || []).map((r) => (r.projects === 'all' ? r : Object.assign({}, r, { projects: r.projects.filter((p) => has('team', p)) }))).filter((r) => r.projects.length && has('team'));
-      const reached = (x, roles) => (list('people', (p) => p.id === x.person).length || !C.only(roles) ? cards(x.person) : roles.some((r) => (r.projects === 'all' ? has('clients') : r.projects.some((p) => has('clients', p)))));
+      const team = (x) => (((R.kept(data, x) || {}).roles) || []).map((r) => (r.projects === 'all' ? r : Object.assign({}, r, { projects: r.projects.filter((p) => has('team', p)) }))).filter((r) => r.projects.length && has('team'));
+      const reached = (x, roles) => (list('people', (p) => p.id === x.person).length || !C.is(data, Object.assign({}, x, { roles })) ? cards(x.person) : roles.some((r) => (r.projects === 'all' ? has('clients') : r.projects.some((p) => has('clients', p)))));
       const seat = (x) => {
         const roles = team(x), mail = x.email && roles.length && reached(x, roles);
         if (x.role === 'owner') return some(x, ['person', 'role', 'state']);
@@ -21263,6 +21512,7 @@ Object.assign(NS, { GanttPartial });
  *
  * @task VK-476 (CodeStreamly/Vikha#476)
  * @task VK-440 (CodeStreamly/Vikha#440)
+ * @task VK-787 (CodeStreamly/Vikha#787)
  * @module
  */
 const GanttLook = (function () {
@@ -21278,7 +21528,7 @@ const GanttLook = (function () {
   /** What only reads: which moves and fields a task of the tracker has, its history, the tracker's own lists, a day's rate, whether the copy holds another workspace. */
   const ASKED = 'onJiraMoves onJiraFields onJiraProjects onJiraHistory onJiraMeta getRate onWorkspaceDeleteAsk onRecordLike onTopicLike'.split(' ');
   /** What is known already and is the workspace's, not a person's. */
-  const SHOWN = 'rules now grants newProjects syncError seeMoney workspaceAddress workspaceSetup jiraMeta backupAt version support workspaceLast trackerConnected projectMakers taskSource strip mirrorAsOf paymentsAsOf'.split(' ');
+  const SHOWN = 'rules now grants syncError seeMoney workspaceAddress workspaceSetup jiraMeta backupAt version support workspaceLast trackerConnected projectMakers taskSource strip mirrorAsOf paymentsAsOf'.split(' ');
   /** Facts with their acts beside them. */
   const CLOSED = 'ownApps activity github trackerAccounts'.split(' ');
   /** What is a person's own, as they find it when they come for the first time. */
@@ -21331,8 +21581,8 @@ const GanttLook = (function () {
     refreshFails: 'reading again is refused with the look’s own words',
     startView: 'the look opens where a first visit does',
   };
-  /** What the look says itself: whose plan, whose eyes, whose settings. */
-  const OWN = 'data member viewer account settings useHash company workspace preview'.split(' ');
+  /** What the look says itself: whose plan, whose eyes, whose settings, and whether these eyes may make a project. */
+  const OWN = 'newProjects data member viewer account settings useHash company workspace preview'.split(' ');
 
   /** The refusal of everything in the look: `why` is its one sentence, and `final` says there is nothing to try again. */
   const refusal = (why) => () => Promise.reject(Object.assign(new Error(why), { final: true }));
@@ -21356,8 +21606,8 @@ const GanttLook = (function () {
    * every project (`project` null) or on one, with no exception and no name.
    */
   function through(data, role, project) {
-    const R = NS.GanttRoles;
-    return { data: Object.assign({}, data, { roles: R.edit.save(data.roles, role) }), member: R.edit.give({ person: null, state: 'active' }, [{ role: role.id, projects: project ? [project] : 'all' }], []) };
+    const R = NS.GanttRoles, plan = Object.assign({}, data, { roles: R.edit.save(data.roles, role) });
+    return { data: plan, member: R.edit.give(plan, { person: null, state: 'active' }, [{ role: role.id, projects: project ? [project] : 'all' }], []) };
   }
 
   /** Whether the look at a role is offered: to who changes roles and may give this one, everywhere or on a project they see. The owner may give any. */
@@ -21381,7 +21631,13 @@ const GanttLook = (function () {
   /** The page's words in the look: a part's own sentence around a reason («Not saved: …») gives way to the look's (`why`), which says it whole. `look` - that sentence, by which a part knows there is nothing to try again. */
   const words = (L, why) => Object.assign({}, L, { look: why, t: (key, vars) => (vars && vars.why === why ? why : L.t(key, vars)) });
 
-  return { REFUSED, ASKED, SHOWN, CLOSED, FRESH, OUT, OWN, handed, through, offered, offeredAt, words };
+  /** The plan of the one who looks, for a client's eyes: the projects where a page opens to both; the others, whose pages would stand empty, are not in it, their names neither (#787). An owner's stays whole. */
+  function common(data, member) {
+    const AX = NS.GanttAccess, mine = data.access; if (!mine || mine.role === 'owner' || member.role !== 'client') return data;
+    return Object.assign({}, data, { projects: data.projects.filter((p) => NS.GanttClient.OPENS.some((v) => AX.opens(member, v, data, p.id) && AX.opens(mine, v, data, p.id))) });
+  }
+
+  return { REFUSED, ASKED, SHOWN, CLOSED, FRESH, OUT, OWN, handed, through, common, offered, offeredAt, words };
 })();
 
 Object.assign(NS, { GanttLook });
@@ -22887,6 +23143,156 @@ const GanttStages = (function () {
 })();
 
 Object.assign(NS, { GanttStages });
+
+// src/data/ganttMenu.js
+/**
+ * The side menu by project (#787): what is seen over all projects, what lives in one, and which project a page is of.
+ *
+ * @remarks
+ * A page is of a project when its address chooses that one alone (`filters.project`); nothing else in the address says so, so every old link stays good. A page seen only over several projects, or of
+ * none, stands in «All projects» (OVER, and OVER_MORE under its own «More»); any other lives in a project, and one opened with no project is led to one (`home`). What is the person's own
+ * (OWN, a board, «My tasks» over all) is of no project.
+ *
+ * A person who sees one project has no «All projects»: every page is that project's, the two of OUT too.
+ *
+ * - `chosen(plan, filters)` - the projects chosen that this person's plan has, by id; `sole(plan)` - the id of the only one they see, or null.
+ * - `inside(plan, route)` - the project the page is of, by id; null - over all, over several, or the person's own.
+ * - `over(view)` - whether «All projects» offers the page (a pair of views under one entry is one page, NAV_TWINS).
+ * - `of(plan, view, show, item)` - the projects of the record an address names, by id; empty - it names none, or one of no project.
+ * - `lost(plan, route)` - whether a page that lives in a project is asked for in one that is not there: taken away, or not open to the person (the page never says which), or hidden in their settings (it says so). An address that
+ *   names a record there is leads to that record's own project instead (`home`).
+ * - `home(plan, route, by)` - the project a page is led to: the only one; for a page that lives in a project - its record's own, whatever was open last (only a page over all projects opens a record with none), else the one open last (`by.last`), else the first active one, in
+ *   each case where the page is open to the person (`by.opens(view, project)`); null - the address stays as it is (also while the list of problems lies over the page: it is of all projects; and where the page is `lost`: another project is never put in place of the one asked for).
+ * - `right(plan, route, by)` - what to change in the address so that it says what the page shows, or null: the project of `home`; no project that is not there; inside a project no stage but the running, which its bar
+ *   offers no choice of; a new project from a brief, which is of none, over the portfolio. Seen through another's eyes (`by.look`) no address asks for a project: the one chosen beside the look takes the page there, and a record of the one left is closed.
+ * - `first(plan, view, by)` - the first project whose `view` is open to the person; null - none.
+ * - `move(plan, route, patch, by)` - where a step on the page leads: `{view, project}`, `project` - the ids for the address, undefined - as the page had it. In a project the next page is of it too,
+ *   unless the record belongs to another.
+ * - `cleared(plan, route, filters)` - no filter set (`filters` - none of them), the project the page is of kept.
+ * - `list(plan, by)` - the projects as the menu lists them: the active ones by priority, then the closed (`closed`), each with `views` - the pages its roles open there (`by.views`, `by.opens`), `problems` and
+ *   `news` - what waits there (`by.waits`), `settings` - the person may change it (`by.sets`), `paused` - it stands, so what waits there is not urgent.
+ * - `waits(plan, found, reviews, news)` - what waits in each project: `{<id>: {problems, news: {<view>: n}}}`: the problems its own list opens with (`found(id)` - every problem of the plan with that project
+ *   chosen: a paused one raises its own only then), and those of the project itself by the entry that owns them (`news`: `{<rule>: view}`).
+ *
+ * @task VK-787 (CodeStreamly/Vikha#787)
+ */
+const GanttMenu = (function () {
+  /** What «All projects» holds, in its order. */
+  const OVER = ['portfolio', 'problems', 'payments', 'people', 'reports'];
+  /** What stands there under its own «More»: looked up now and then, or read for one project as a rule. */
+  const OVER_MORE = ['clients', 'otherCosts', 'finance', 'meetings', 'knowledge', 'comms', 'risks', 'issues', 'costs', 'pay', 'log'];
+  /** The pages a project does not have while there are several: the list of projects, and people's pay, which is of a month and not of a project. */
+  const OUT = ['portfolio', 'pay'];
+  /** The person's own places. */
+  const OWN = ['myday', 'chats', 'told'];
+  /** What an address chooses for the costs no project takes: a word of its own, never a project that is not there. */
+  const SHARED = 'shared';
+
+  const has = (plan, id) => (plan.projects || []).some((p) => p.id === id);
+  /** The projects an address chooses that the plan holds. */
+  const chosen = (plan, filters) => (NS.GanttView.chosen((filters || {}).project) || []).filter((id) => has(plan, id));
+  /** The one project there is, where there is no other; else null. */
+  const sole = (plan) => ((plan.projects || []).length === 1 ? plan.projects[0].id : null);
+  /** Whether a page stands over all projects. */
+  const over = (view) => { const v = NS.NAV_TWINS[view] || view; return OVER.includes(v) || OVER_MORE.includes(v); };
+  /** Whether a place is of no project whatever the address chooses: the person's own, a board. */
+  const apart = (view, space) => OWN.includes(view) || (view === 'tasks' && !!space && space !== 'mine');
+
+  /** The project the address is inside of, or null: over several, over all, or one's own place. */
+  function inside(plan, route) {
+    const list = chosen(plan, route.filters);
+    return list.length !== 1 || apart(route.view, route.space) || (OUT.includes(route.view) && !sole(plan)) ? null : list[0];
+  }
+
+  /** The list of the plan a register's records stand in, by its view. */
+  const RECORDS = { risks: 'risks', issues: 'issues', requests: 'changeRequests', requirements: 'requirements', quality: 'audits', staffing: 'staffing', sourcing: 'sourcing', comms: 'commPlan', clients: 'stakeholders', meetings: 'meetings', knowledge: 'records' };
+  const PLACED = ['prj', 'ctr', 'plan', 'fin', 'sc', 'tc', 'new'];
+  /** The projects the record an address opens belongs to: none for a record of no project or one that is not there. */
+  function of(plan, view, show, item) {
+    if (!item) return [];
+    const [kind, id] = String(item).split(':'), find = (list, x) => (plan[list] || []).find((y) => y.id === x);
+    const x = PLACED.includes(kind) ? { project: id } : kind === 'line' ? find('requirements', id) : kind === 'src' ? find('sources', id) : view === 'charters' && show === 'lessons' ? find('lessons', item) : ['charters', 'reports'].includes(view) ? { project: item }
+      : view === 'fees' ? find('feeRules', item) || find('costs', item) : ['costs', 'otherCosts'].includes(view) ? find('costs', item) : view === 'team' && show === 'assess' ? find('assessments', item)
+      : (RECORDS[view] && find(RECORDS[view], item)) || (plan.byKey || {})[item] || find('payments', item) || find('tasks', item);
+    return x ? [].concat(x.projects || [], x.project || []).filter((p) => has(plan, p)) : [];
+  }
+
+  /** The projects a page is led to, the most wanted first: the active ones by priority, then the closed; with one stage chosen alone in the address - those of it. */
+  function wanted(plan, filters) {
+    const at = (p) => NS.GanttStages.of(plan, p.id).stage, all = NS.GanttView.byPriority(plan.projects || []), only = NS.GanttStages.open(plan) && ['lead', 'paused', 'closed'].includes((filters || {}).stage) ? all.filter((p) => at(p) === filters.stage) : [];
+    return only.length ? only : NS.GanttStages.runningFirst(plan, all.filter((p) => at(p) !== 'closed')).concat(all.filter((p) => at(p) === 'closed'));
+  }
+  /** The projects an address asks for, and those of them it may keep: the ones there are, and what no project takes. */
+  const asked = (route) => NS.GanttView.chosen((route.filters || {}).project) || [];
+  const known = (plan, route) => asked(route).filter((id) => id === SHARED || has(plan, id));
+  /** Whether none of the projects an address asks for is there. */
+  const gone = (plan, route) => asked(route).length > 0 && !known(plan, route).length;
+  /** Whether the page lives in a project, and the address asks for none that is there. */
+  const lost = (plan, route) => !!(plan.projects || []).length && gone(plan, route) && !over(route.view) && !apart(route.view, route.space) && !(route.view === 'tasks' && route.space)
+    && !of(plan, route.view, route.show, route.item).length;
+
+  /** The project an address with none is led to; null - it stays as it is. */
+  function home(plan, route, by) {
+    if (apart(route.view, route.space) || (route.view === 'tasks' && route.space) || chosen(plan, route.filters).length || lost(plan, route)) return null;
+    if (sole(plan)) return sole(plan);
+    // the list of problems opened over a page that lives in a project is of all of them, whatever lies under it
+    if (over(route.view) || route.problems) return null;
+    const own = of(plan, route.view, route.show, route.item)[0]; if (own) return own;
+    const opens = (id) => by.opens(route.view, id), first = wanted(plan, route.filters).map((p) => p.id);
+    return (by.last && has(plan, by.last) && opens(by.last) ? by.last : null) || first.find(opens) || first[0] || null;
+  }
+
+  /** What the address says wrong, as a step of the page; null - nothing. */
+  function right(plan, route, by) {
+    if (by.look && gone(plan, route)) { const free = { item: null, filters: Object.assign({}, route.filters, { project: [] }) }; return Object.assign(free, right(plan, Object.assign({}, route, free), by)); }
+    if (route.view === 'charters' && route.item === 'brief' && by.opens('portfolio')) return { view: 'portfolio', item: 'brief', filters: { project: [] } };
+    if (lost(plan, route)) return route.problems ? { problems: false } : null;
+    const led = home(plan, route, by), stay = known(plan, route), stage = (route.filters || {}).stage || 'running';
+    if (led) return { filters: Object.assign({}, route.filters, { project: [led] }) };
+    if (stay.length !== asked(route).length) return { filters: Object.assign({}, route.filters, { project: stay }) };
+    return inside(plan, route) && stage !== 'running' ? { filters: Object.assign({}, route.filters, { stage: 'running' }) } : null;
+  }
+  /** The first project whose page is open to the person. */
+  const first = (plan, view, by) => (wanted(plan, {}).find((p) => by.opens(view, p.id)) || {}).id || null;
+
+  /** Where a step leads: the page, and the projects to put in its address (`undefined` - the ones there stay). */
+  function move(plan, route, patch, by) {
+    const cur = inside(plan, route), one = sole(plan), moving = !!patch.view && patch.view !== route.view;
+    // a record opened from a page of a project: its window lies over that project's own chart, not over the list of all of them
+    const view = moving && cur && !one && patch.view === 'portfolio' && patch.item && patch.item !== 'brief' && by.opens('project', cur) ? 'project' : patch.view || route.view;
+    if ((patch.filters && 'project' in patch.filters) || !moving) return { view, project: undefined };
+    const space = 'space' in patch ? patch.space : route.space, to = { view, space, show: patch.show || 'open', item: 'item' in patch ? patch.item : null, problems: patch.problems, filters: {} };
+    if (apart(view, space) || (view === 'tasks' && space)) return { view, project: [] };
+    if (cur && (one || !OUT.includes(view))) { const own = of(plan, view, to.show, to.item); return { view, project: own.length && !own.includes(cur) ? [own[0]] : [cur] }; }
+    const led = home(plan, to, by);
+    return { view, project: led ? [led] : cur ? [] : undefined };
+  }
+  /** The filters after «Clear»: the project one is in stays. */
+  const cleared = (plan, route, filters) => { const id = inside(plan, route); return Object.assign({}, filters, { project: id ? [id] : [] }); };
+
+  /** The projects as the menu shows them: the active ones by priority, then the closed, each with its pages and what waits there. */
+  function list(plan, by) {
+    const closed = (p) => NS.GanttStages.open(plan) && NS.GanttStages.of(plan, p.id).stage === 'closed', all = NS.GanttView.byPriority(plan.projects || []), one = sole(plan);
+    return all.filter((p) => !closed(p)).concat(all.filter(closed)).map((p) => Object.assign({ id: p.id, name: p.name, closed: closed(p), paused: NS.GanttStages.open(plan) && NS.GanttStages.of(plan, p.id).stage === 'paused', settings: by.sets(p.id), views: by.views.filter((v) => !OWN.includes(v) && (one || !OUT.includes(v)) && by.opens(v, p.id)) },
+      (by.waits || {})[p.id] || { problems: 0, news: {} }));
+  }
+
+  /** What waits in each project apart: its problems, and the news of each page. */
+  function waits(plan, found, reviews, news) {
+    const out = {};
+    (plan.projects || []).forEach((p) => {
+      const at = NS.GanttStages.choose(plan, { stage: 'running', project: [p.id] }), own = NS.GanttView.visibleWarnings(at, found(p.id), { project: [p.id] }), n = {};
+      own.forEach((w) => { const v = news[w.rule]; if (v && NS.GanttStages.projectOf(at, w) === p.id) n[v] = (n[v] || 0) + 1; });
+      const review = reviews.filter((x) => x.project === p.id).length; if (review) n.review = review;
+      out[p.id] = { problems: own.length, news: n };
+    });
+    return out;
+  }
+
+  return { OVER, OVER_MORE, OUT, OWN, SHARED, chosen, sole, over, inside, of, lost, home, right, first, move, cleared, list, waits };
+})();
+
+Object.assign(NS, { GanttMenu });
 
 // src/data/ganttContracts.js
 /**
@@ -24717,12 +25123,12 @@ const GanttTeam = (function () {
 
   /** A milestone's matrix row; null when none. */
   const row = (data, key) => (data.raci || []).find((r) => r.milestone === key) || null;
-  /** A project's team: its people (the project's own list), then those a staffing need assigned to it, in that order. */
+  /** A project's team: its people (the project's own list), then those a staffing need assigned to it, in that order; where the plan has no such need, those it says (`crews`). */
   const people = (data, pid) => {
     const p = (data.projects || []).find((x) => x.id === pid);
     // and those assigned to it by a staffing need that has not ended 
     const more = (data.staffing || []).filter((r) => r.project === pid && r.state === 'assigned' && r.person && (!r.to || r.to >= data.today)).map((r) => r.person);
-    return Array.from(new Set(((p && p.team) || []).concat(more))).map((id) => (data.people || []).find((x) => x.id === id)).filter(Boolean);
+    return Array.from(new Set(((p && p.team) || []).concat(more, (data.crews || {})[pid] || []))).map((id) => (data.people || []).find((x) => x.id === id)).filter(Boolean);
   };
   /** The people with a role in a row: `{R: [ids], A: [...], C: [...], I: [...]}`. */
   function byRole(r) {
@@ -24913,7 +25319,7 @@ const GanttAccounts = (function () {
    * manager holds -, by their rights there as they are, whatever the role is called or was copied from.
    */
   const managed = (data) => once(data, 'managed', () => {
-    const R = NS.GanttRoles, on = (x, p) => x.projects === 'all' || x.projects.indexOf(p) >= 0, roles = (m) => (R.kept(m) || {}).roles || [];
+    const R = NS.GanttRoles, on = (x, p) => x.projects === 'all' || x.projects.indexOf(p) >= 0, roles = (m) => (R.kept(data, m) || {}).roles || [];
     const at = (data.projects || []).filter((p) => NS.GanttReach.can(data, 'team', 'change', p.id));
     const seated = (data.members || []).filter((m) => m.person && m.state !== 'left' && roles(m).some((x) => at.some((p) => on(x, p.id)))).map((m) => m.person);
     return new Set(at.flatMap((p) => NS.GanttTeam.people(data, p.id).map((x) => x.id)).concat(seated));
@@ -28028,6 +28434,9 @@ const PrefGroup = React.forwardRef(function PrefGroup({ title, note, empty, part
 function Lead({ children }) {
   return React.createElement('p', { className: "vk-lead",}, addressed(children));
 }
+
+/** A line to heed in a row or in a table's cell: its mark in the middle of the first line, then the words. */
+const heedLine = (x) => React.createElement('span', { className: "vk-rulenote",}, React.createElement(Icon, { name: "alert", size: "s",} ), React.createElement('span', null, x));
 
 // @nocard - shown in Pref's card, as a row of a window that only reads
 /**
@@ -31311,6 +31720,175 @@ const evmScope = (L, data) => L.t(NS.GanttReach.open(data, 'plan', '*') ? 'evm.c
 
 Object.assign(NS, { EvmCurve, EvmCard, EvmApart, ChartWindow, evmScope });
 
+// src/shell/projectNav.jsx
+/**
+ * The parts of the side menu that fold (#787): the boards, «All projects», each project with its areas and pages, the closed ones, and the search among many.
+ * @module
+ */
+
+/** From how many active projects on the menu offers to find one by its name. */
+const NAV_FIND_FROM = 10;
+/** The entries under a part of the menu, however deep. */
+const navEntries = (part) => part.kids.flatMap((x) => (x.kids ? navEntries(x) : [x]));
+
+/**
+ * The menu's parts as a tree: `{boards, all, projects, closed, one}`, each part `{id, kind, title, kids}` - `kids` its entries and the parts inside it, in their order; null - the person has no such part.
+ *
+ * @remarks
+ * `p` - AppSidebar's own properties, `view` - the page open now (none while the list of problems is), `projectOpen` - the project whose settings are. An area with no page for this person is not a part at all, and neither is a «More» with nothing under it.
+ * An entry is `{id, icon, text, n, tone, said, whole, on, off, go}`: `n` what waits there, `whole` its name where its words are not seen (with its project's name before it).
+ */
+function navTree(L, p, view, projectOpen) {
+  const M = NS.GanttMenu, news = p.news || {}, projects = p.projects || [], one = projects.length === 1 ? projects[0].id : null, space = p.space || null;
+  // an entry stands for its view and the views shown under it (NAV_TWINS): offered when any of them is, marked when any is open
+  const twins = (v) => [v].concat(Object.keys(NAV_TWINS).filter((t) => NAV_TWINS[t] === v)), word = (v, pid) => L.t(v === 'problems' ? 'header.problems' : v === 'tasks' && pid ? 'nav.p.tasks' : NAV_LABEL[v] || 'view.' + v);
+  // a page of one project is that project's entry, any other - the entry over all of them; a board and «My tasks» are neither
+  const isOpen = (v, pid) => (v === 'problems' ? !!p.problemsOpen && !projectOpen : twins(v).includes(view) && !(v === 'tasks' && space)) && (p.project || null) === (pid || null);
+  /** The entries of one place - a project (`x`), or all of them - and which the person put under «More». */
+  const place = (x) => {
+    const pid = x ? x.id : null, own = x || { views: p.views || [], problems: p.problems, news }, before = x ? x.name + ' · ' : '';
+    const has = (v) => (v === 'problems' ? !!p.onProblems : (!!x && (p.soon || NAV_SOON).includes(v)) || twins(v).some((t) => own.views.includes(t))), waits = (v) => twins(v).reduce((n, t) => n + ((own.news || {})[t] || 0), 0);
+    const away = (v) => { const m = (p.navShow || {})[v] || 'always'; return v !== 'problems' && !isOpen(v, pid) && (m === 'hide' || (m === 'news' && !waits(v))); };
+    const entry = (v) => { const text = word(v, pid), n = v === 'problems' ? own.problems : waits(v), first = twins(v).find((t) => own.views.includes(t));
+      return !first && v !== 'problems' ? { id: v, icon: VIEW_ICON[v], text, whole: before + text, off: true }
+        : { id: v, icon: VIEW_ICON[v], text, n, tone: v === 'problems' && !own.paused ? 'danger' : 'neutral', whole: before + text + (v === 'problems' && n ? ': ' + n : ''), waits: v === 'problems' && n ? text + ': ' + n : null, on: isOpen(v, pid),
+          go: () => (v === 'problems' ? p.onProblems(pid) : p.onView(isOpen(v, pid) ? view : first, pid)) }; };
+    return { has, away, entry };
+  };
+  const more = (id, list) => (list.length ? [{ id, kind: 'area', title: L.t('nav.more'), kids: list }] : []);
+  const boards = (p.spaces && p.spaces.length) || p.onAddSpace ? { id: 'spaces', kind: 'part', title: L.t('nav.spaces'), kids: (p.spaces || []).map((s) => ({ id: s.id, icon: (s.members || []).length > 1 ? 'people' : 'lock', text: s.name, whole: s.name, on: view === 'tasks' && space === s.id, go: () => p.onSpace(s.id) }))
+    .concat(p.onAddSpace ? [{ id: 'add', icon: 'plus', text: L.t('space.add'), whole: L.t('space.add'), go: p.onAddSpace }] : []) } : null;
+  const every = place(null), first = M.OVER.filter(every.has), over = !one ? first.filter((v) => !every.away(v)).map(every.entry).concat(more('more', first.filter(every.away).concat(M.OVER_MORE.filter(every.has)).map(every.entry))) : [];
+  const project = (x) => {
+    const at = place(x), all = NAV_GROUPS.flatMap((g) => g[1]).filter((v) => at.has(v) && (one || !M.OUT.includes(v)));
+    return { id: x.id, kind: 'project', title: x.name, kids: (p.onMine ? [{ id: 'mine', icon: 'person', text: L.t('nav.mine'), whole: x.name + ' · ' + L.t('nav.mine'), on: view === 'tasks' && space === 'mine' && p.project === x.id, go: () => p.onMine(x.id) }] : [])
+      .concat(NAV_GROUPS.map(([g, list]) => ({ id: x.id + ':' + g, kind: 'area', title: L.t('nav.' + g), kids: list.filter((v) => all.includes(v) && !at.away(v)).map(at.entry) })).filter((a) => a.kids.length), more(x.id + ':more', all.filter(at.away).map(at.entry)),
+        x.settings && p.onProject ? [{ id: 'settings', icon: 'gear', text: L.t('nav.settings'), whole: x.name + ' · ' + L.t('nav.settings'), on: projectOpen === x.id, go: () => p.onProject(x.id) }] : []) };
+  };
+  const gone = projects.filter((x) => x.closed && !one).map(project);
+  return { one, boards, all: over.length ? { id: 'all', kind: 'part', icon: 'building', title: L.t('nav.all'), kids: over } : null, projects: projects.filter((x) => !x.closed || one).map(project),
+    closed: gone.length ? { id: 'closed', kind: 'part', icon: 'archive', title: L.t('nav.closed'), kids: gone } : null };
+}
+
+/**
+ * Which parts of the menu are folded, as the person left them, and what each press changes: `{can, shut(id), press(part, all, el), depth, step(next)}`, `el` - the title pressed.
+ *
+ * @remarks
+ * The boards and the only project of who sees one stand open until they are folded (`navFolded`); «All projects», a project, an area in it and the closed ones stand folded until they are opened (`navOpen`), so the projects' names are what the menu shows first; «More» of «All
+ * projects» has its own (`navMore`). `can` - false where nothing keeps it: all stands open. A press with ⌥ does the same to all of the part's level: the parts of the menu, or the areas of all of them (Apple HIG, Outline views).
+ * `depth` - how far the menu is open now, for DepthButton: 1 - no project is; 2 - some, their areas folded; 3 - an area too.
+ */
+function navFolds(tree, { navFolded, navOpen, navMore, onNavFold }) {
+  const can = !!onNavFold, folded = navFolded || [], opened = navOpen || [], starts = ['spaces'].concat(tree.one || []);
+  const shut = (id) => can && (id === 'more' ? !navMore : starts.includes(id) ? folded.includes(id) : !opened.includes(id));
+  const projects = tree.projects.concat(tree.closed ? tree.closed.kids : []), high = [tree.boards, tree.all, tree.closed].filter(Boolean).concat(projects), low = (list) => list.flatMap((x) => x.kids.filter((k) => k.kids && k.kind === 'area'));
+  const areas = low(high);
+  /** These parts folded or opened; every other one stays as it was, also one this person does not see now. */
+  const put = (list, to) => {
+    const ids = list.map((x) => x.id), front = ids.filter((id) => starts.includes(id)), back = ids.filter((id) => id !== 'more' && !starts.includes(id)), rest = (was, some) => was.filter((x) => !some.includes(x));
+    return Object.assign({}, front.length ? { navFolded: rest(folded, front).concat(to ? front : []) } : {}, back.length ? { navOpen: rest(opened, back).concat(to ? [] : back) } : {}, ids.includes('more') ? { navMore: !to } : {});
+  };
+  const depth = low(high.filter((x) => !shut(x.id))).some((x) => !shut(x.id)) ? 3 : projects.some((x) => !shut(x.id)) ? 2 : 1;
+  const step = (next) => {
+    if (next !== 2) { onNavFold(put(high.concat(areas), next === 1)); return; }
+    const open = high.filter((x) => x !== tree.closed && !(tree.closed && tree.closed.kids.includes(x))), a = put(open, false), b = put(areas, true);
+    onNavFold(Object.assign({}, a, b, { navOpen: opened.filter((x) => !areas.some((y) => y.id === x)).concat(open.map((x) => x.id).filter((id) => !starts.includes(id) && !opened.includes(id))) }));
+  };
+  return { can, shut, depth, step, many: high.length > 1, press: (part, all, el) => { const level = part.kind === 'area' ? areas : high; onNavFold(put(all ? level : [part], !shut(part.id)), el); } };
+}
+
+/**
+ * What the menu is read from now, to stand where it stood once its parts are folded or opened: `[{el, top}]`, the first of them that is still there is held (navHold). It is the title pressed (`el`); with none, in a menu
+ * scrolled down, the first line in sight, then the titles of the parts around it, for one that is folded away.
+ */
+function navHeld(nav, el) {
+  const edge = nav.getBoundingClientRect().top, place = (x) => ({ el: x, top: Math.max(0, x.getBoundingClientRect().top - edge) });
+  if (el) return [place(el)];
+  const first = nav.scrollTop ? [...nav.querySelectorAll('.vk-side__fold, .vk-side__item')].find((x) => x.getBoundingClientRect().bottom > edge) : null, held = first ? [place(first)] : [];
+  for (let part = first && first.closest('.vk-side__group'); part; part = part.parentElement.closest('.vk-side__group')) { const title = part.querySelector(':scope > .vk-side__fold'); if (title && title !== first) held.push(place(title)); }
+  return held;
+}
+/** Scrolls the menu so that what was read (navHeld) stands where it stood. */
+function navHold(nav, held) {
+  const x = held.find((y) => y.el.isConnected);
+  if (x) nav.scrollTop += x.el.getBoundingClientRect().top - nav.getBoundingClientRect().top - x.top;
+}
+
+// @nocard - shown in AppSidebar's card
+/** What waits at an entry or a folded part: the number or a dot; `said` - the same in words, which a reader hears in place of the bare number. */
+const NavWaits = ({ n, tone, said, dot }) => (!n ? null : React.createElement(React.Fragment, null, React.createElement('span', { className: "vk-side__count", 'aria-hidden': said ? true : undefined,}, React.createElement(Counter, { value: n, tone: tone, dot: dot,} )), said ? React.createElement('span', { className: "vk-vh",}, ' ' + said) : null));
+
+// @nocard - shown in AppSidebar's card
+/** One entry of the menu: its icon, its words and what waits there; on the rail the icon alone, named whole. */
+function NavEntry({ x, rail, dot }) {
+  const named = rail ? x.whole || x.text : undefined;
+  return (
+    React.createElement(Pressable, { className: "vk-side__item", 'aria-current': x.on ? 'page' : undefined, 'aria-disabled': x.off ? 'true' : undefined, 'data-tip': named, 'aria-label': named, onClick: x.off ? undefined : () => x.go(),}
+      , React.createElement('span', { className: "vk-side__icon",}, React.createElement(Icon, { name: x.icon, size: "xl",} ), rail && x.n ? React.createElement(Counter, { value: x.n, tone: x.tone, dot: true, over: true,} ) : null)
+      , React.createElement('span', { className: "vk-side__label", 'data-tip': rail ? undefined : x.text, 'data-tip-clip': rail ? undefined : '',}, x.text), rail ? null : React.createElement(NavWaits, { n: x.n, tone: x.tone, said: x.said, dot: dot,} )));
+}
+
+// @nocard - shown in AppSidebar's card
+/**
+ * One part of the menu that folds by its title, with the parts inside it (WAI-ARIA APG, Disclosure navigation: plain buttons that say whether they are open; Apple HIG, Disclosure controls).
+ *
+ * @remarks
+ * Props: `part` (navTree), `folds` (navFolds), `rail`, `dot` (what waits is a dot, not a number), `forced` (open whatever was left: a search has a match in it).
+ *
+ * Folded, its title says what waits inside - the problems where it has any, in the danger tone (a paused project's in the quiet one: nobody acts on them until it runs), else the sum of its entries' news - and, with the open page inside, looks as a current entry and names it to a reader.
+ * A project's title is its name, cut with «…» and whole in its tip, after a tile with its first letter. On the rail the tile (or the icon of «All projects») is the button, and its pages' icons
+ * stand right under it, whatever area is folded; the boards stand there always.
+ */
+function NavPart({ part, folds, rail, dot, forced }) {
+  const L = useI18n(), { id, kind, title, kids } = part, list = navEntries(part), flat = rail && kind === 'part' && !part.icon, can = folds.can && !flat, closed = can && !forced && folds.shut(id), at = 'nav-' + id.replace(':', '-');
+  const here = closed ? list.find((x) => x.on) : null, bad = list.find((x) => x.waits && x.n), n = list.reduce((a, x) => a + (x.n || 0), 0);
+  const count = !closed || !n ? null : bad ? { n: bad.n, tone: bad.tone, said: bad.waits } : { n, tone: 'neutral', said: L.t('nav.waits', { n }) };
+  const inside = here ? React.createElement('span', { className: "vk-vh",}, ', ' + L.t('nav.here', { name: id === 'closed' ? here.whole : here.text })) : null;
+  const press = (e) => folds.press(part, !!(e && e.altKey), e && e.currentTarget), mark = kind === 'project' ? React.createElement(WorkspaceMark, { company: { name: title }, size: "s", quiet: true,} ) : null;
+  if (rail) {
+    return (
+      React.createElement('div', { className: "vk-side__group", role: "group", 'aria-label': title,}
+        , can ? React.createElement(Pressable, { className: 'vk-side__item vk-side__tile' + (here ? ' is-here' : ''), 'aria-expanded': !closed, 'aria-label': title + (here ? ', ' + L.t('nav.here', { name: here.text }) : '') + (count ? ', ' + count.said : ''), 'data-tip': title + (count ? ' · ' + count.said : ''), onClick: press,}
+          , React.createElement('span', { className: "vk-side__icon",}, mark || React.createElement(Icon, { name: part.icon, size: "xl",} ), count ? React.createElement(Counter, { value: count.n, tone: count.tone, dot: true, over: true,} ) : null)) : null
+        , closed ? null : id === 'closed' ? kids.map((x) => React.createElement(NavPart, { key: x.id, part: x, folds: folds, rail: true, dot: dot,} )) : list.map((x, i) => React.createElement(NavEntry, { key: x.id + i, x: x, rail: true,} ))
+      ));
+  }
+  // an area's name may take two lines, so its chevron goes with the last word (`tail` - where that starts); any other title is one line, the chevron after it
+  const tail = title.lastIndexOf(' ') + 1, turn = React.createElement(Icon, { name: closed ? 'chevronRight' : 'chevronDown', size: "s",} );
+  const look = kind === 'project' ? 'vk-side__title vk-side__project' : 'vk-overline vk-side__title';
+  return (
+    React.createElement('div', { className: 'vk-side__group' + (kind === 'area' ? ' vk-side__area' : ''), role: "group", 'aria-labelledby': at,}
+      , can ? (
+        React.createElement(Pressable, { className: look + ' vk-side__fold' + (here ? ' is-here' : ''), id: at, 'aria-expanded': !closed, onClick: press,}
+          , mark, React.createElement('span', { className: "vk-side__name", 'data-tip': title, 'data-tip-clip': "",}, kind === 'area' ? React.createElement(React.Fragment, null, title.slice(0, tail), React.createElement('span', { className: "vk-side__last",}, title.slice(tail), turn)) : title), kind === 'area' ? null : turn, inside, count ? React.createElement(NavWaits, { ...count, dot: dot,} ) : null))
+        : React.createElement('div', { className: look, id: at,}, mark, React.createElement('span', { className: "vk-side__name",}, title))
+      , closed ? null : React.createElement('div', { className: kind === 'project' ? 'vk-side__kids is-in' : 'vk-side__kids',}, kids.map((x) => (x.kids ? React.createElement(NavPart, { key: x.id, part: x, folds: folds, dot: dot,} ) : React.createElement(NavEntry, { key: x.id, x: x, dot: dot,} ))))
+    ));
+}
+
+// @nocard - shown in AppSidebar's card
+/**
+ * The projects of the menu, the active ones and then the closed, with a field to find one by its name where there are many (`NAV_FIND_FROM` active ones; Apple HIG, Outline views: a long list is searched).
+ *
+ * @remarks
+ * Props: `tree`, `folds`, `rail`, `dot`. What is typed narrows both lists at once by the names; «Closed» opens while it has a match; nothing found is said in words, to a reader too (WCAG 2.2, 4.1.3); Esc clears it (SearchField).
+ * The rail has no field.
+ *
+ * States: few, many, found, nothing found.
+ */
+function NavProjects({ tree, folds, rail, dot }) {
+  const L = useI18n(), [q, setQ] = React.useState(''), many = !rail && tree.projects.length >= NAV_FIND_FROM, word = many ? q.trim().toLowerCase() : '', fits = (x) => !word || x.title.toLowerCase().includes(word);
+  const list = tree.projects.filter(fits), gone = tree.closed ? tree.closed.kids.filter(fits) : [], none = !!word && !list.length && !gone.length;
+  return (React.createElement(React.Fragment, null
+    , many ? React.createElement('div', { className: "vk-side__find",}, React.createElement(SearchField, { label: L.t('nav.find'), value: q, onChange: setQ,} )) : null
+    , many ? React.createElement('span', { className: none ? 'vk-side__none' : 'vk-vh', role: "status",}, none ? L.t('nav.noneFound', { q: q.trim() }) : word ? L.t('search.found', { n: list.length + gone.length, all: tree.projects.length + (tree.closed ? tree.closed.kids.length : 0) }) : '') : null
+    , list.length ? React.createElement('div', { className: "vk-side__projects",}, list.map((x) => React.createElement(NavPart, { key: x.id, part: x, folds: folds, rail: rail, dot: dot,} ))) : null
+    , gone.length ? React.createElement(NavPart, { part: Object.assign({}, tree.closed, { kids: gone }), folds: folds, rail: rail, dot: dot, forced: !!word,} ) : null
+  ));
+}
+
+Object.assign(NS, { NavPart, NavProjects, navTree, navFolds, navHeld, navHold });
+
 // src/shell/sideKit.jsx
 /**
  * The side menu: the workspace at the top, its places in parts that fold, the person and the running timer at the foot.
@@ -31331,7 +31909,7 @@ const PROBLEM_SECTIONS = [
 const PROBLEM_RULES = PROBLEM_SECTIONS.reduce((a, x) => a.concat(x[1]), []);
 
 /**
- * The side menu's groups: the seven areas of project practice, in its order - Governance,
+ * The areas inside each project of the side menu: the seven of project practice, in its order - Governance,
  * Scope, Schedule, Finance, Stakeholders, Resources, Risk (the standard is organised by them: what is managed). Inside a
  * group the entries follow the order of the processes they serve, so each reads from planning to doing
  * to control (the standard's focus areas); the activity log, who did what, ends Governance. What is the viewer's own - «My tasks»,
@@ -31368,18 +31946,19 @@ const VIEW_ICON = { myday: 'sun', chats: 'chat', review: 'gitPull', spend: 'acti
  *
  * @remarks
  * Props: `company` (`{name, logo}`; `logo` an image address), `size` (`s` 20 px in lists, `m` 28 px, the default, `l` 56 px where the
- * icon is chosen).
+ * icon is chosen), `quiet` - the letter on the neutral tile: a project's mark in the menu, where the accent is the workspace's own.
  * The mark is decoration: the company's name always stands beside it, so it is hidden from readers.
  *
- * Used in: AppSidebar (the workspace at the top).
+ * Used in: AppSidebar (the workspace at the top; a project's name).
  *
  * @task VK-2 (CodeStreamly/Vikha#5)
+ * @task VK-787 (CodeStreamly/Vikha#787)
  */
-function WorkspaceMark({ company, size }) {
+function WorkspaceMark({ company, size, quiet }) {
   const c = company || {};
   const letter = (c.name || '').trim().charAt(0).toUpperCase();
   return (
-    React.createElement('span', { className: 'vk-wsmark vk-wsmark--' + (size || 'm') + (letter ? '' : ' is-blank'), 'aria-hidden': "true",}
+    React.createElement('span', { className: 'vk-wsmark vk-wsmark--' + (size || 'm') + (letter && !quiet ? '' : ' is-blank'), 'aria-hidden': "true",}
       , c.logo ? React.createElement('img', { src: c.logo, alt: "",} ) : letter || React.createElement(Icon, { name: "building", size: "m",} )
     )
   );
@@ -31633,23 +32212,25 @@ function SideEdge({ value, onDrag, onWidth }) {
 }
 
 /**
- * The side menu, the page's frame on the left: the workspace, what is the viewer's own, their boards, the projects' areas
- * under the line that says when the data was read, and at the foot who you are.
+ * The side menu, the page's frame on the left: the workspace, what is the viewer's own, their boards; under the line that says when the data was read, what is over all projects and each project by its
+ * name, with its areas and pages inside; at the foot who you are.
  *
  * @remarks
  * Props:
  * - `company` - the workspace's company `{name, logo}` from its settings, at the top: its logo, or a letter tile on the
  *   accent when there is none; «Company» when it has no name yet
- * - `view`, `views` (the views to offer: `portfolio`, `project`, `people`, `payments`, `costs`, `finance`, `changes`),
- *   `onView(view)`
- * - `problems` - how many warnings the current filters leave (no count is drawn at 0, or while the plan is not
+ * - `view`, `views` (the views this person may open somewhere, GanttAccess), `onView(view, project)` - the project the page opens in, by id; null - over all of them
+ * - `projects` (GanttMenu.list: `{id, name, closed, views, problems, news, settings}` - each with the pages this person's roles open there and what waits), `project` - the one the open page is of, by id
+ *   (null - over all, or the person's own); `onProject(id)` - «Project settings» at a project's end (absent, or its `settings` false - no such entry), `projectOpen` - the one whose window is open (its settings, where the menu has them; else the page under it stays the current one);
+ *   `empty` - the workspace has no project yet: the menu is the workspace, the settings and the account alone (#787)
+ * - `problems` - how many warnings there are over all projects (no count is drawn at 0, or while the plan is not
  *   read - a badge is hidden when there is nothing to count, as on Apple's and Material's badges); `problemsOpen`,
- *   `onProblems()` - the problems window (none: no problems item - a client's menu)
+ *   `onProblems(project)` - the list of problems, of one project or of all (none: no problems item - a client's menu)
  * - `source` - the name of the place the workspace's tasks come from, as the host gives it (#307; none - the time stands
  *   as «tasks 14:30»); `asOf` - the time its tasks were last read («14:30»; none - the workspace keeps its own tasks
  *   and no tracker is named), or the day («1 дек») once the data is
  *   `stale`: then the time is in the danger ink; `payAsOf` - the time the local
- *   payments database was last read or saved («14:32»); Refresh reads both. They stand at the left of the line above the areas; the button's name holds them
+ *   payments database was last read or saved («14:32»); Refresh reads both. They stand at the left of the line above the projects; the button's name holds them
  *   too. `refreshing` (the button turns, is busy and says so), `onRefresh()` (absent - a client - no button)
  * - `you` - who enters changes here (a person `{name, short}`): the last row is their own menu (PersonMenu); null (not chosen
  *   yet) - the row says «Settings» alone, with the gear, and opens them; `account` (`{name, email, picture}`, who is signed in): the row
@@ -31659,15 +32240,14 @@ function SideEdge({ value, onDrag, onWidth }) {
  *   rail's first entry, centred under it. Its words are off the screen then, so every entry says its own name to a
  *   reader - the workspace's button and «Activity log» too (WCAG 4.1.2)
  * - `onWorkspaceSettings()`, `onInvite()` - the workspace menu's «Workspace settings» and «Invite people to …»; absent - no row
- * - `views` - the views this person may open (GanttAccess), `soon` - the NAV_SOON entries they will be able to (their
- *   area, NAV_SOON_AREA): an entry outside them is not in the menu at all, a group left empty neither
+ * - `soon` - the NAV_SOON entries this person will be able to open (their area, NAV_SOON_AREA): an entry outside them is not in the menu at all, a group left empty neither
  * - `workspaces`, `workspace` (the current id), `switching`, `onWorkspace(id)`, `onAddWorkspace()`, `onSignIn(id)` -
  *   with them the head is the WorkspaceSwitcher; without, the company's mark and name alone
  * - `onDay()`, `dayLate` - «My day» first of all, with how many of its lines are late (0 - no count); absent - no entry (a client).
  *   Unfolded, a reader hears the entry's word and then the count in words («My day 5 late»), from what stands on the screen: a name
  *   written over visible words would not hold them (WCAG 2.5.3 Label in Name); folded, where no word shows, the name says both
- * - `onMine()` - «My tasks» at the very top, above the groups (the usual personal «My tasks» of task tools: the viewer's private
- *   tasks and everything assigned to them); marked while open (`space` is `mine`)
+ * - `onMine(project)` - «My tasks» at the very top (the viewer's private tasks and everything assigned to them), and at the top of each project - those of theirs in it; marked while open (`space` is
+ *   `mine`)
  * - `spaces`, `space`, `onSpace(id)`, `onAddSpace()` - the viewer's boards (shared spaces they are in), a group
  *   «Boards» right under the viewer's own entries: each a place of its own, with the people icon (a board only its owner is
  *   in: the lock); the open one marked (then «Project tasks» is not); «New board» at its end (with `onAddSpace`). No
@@ -31677,24 +32257,26 @@ function SideEdge({ value, onDrag, onWidth }) {
  *   left running is the one way the time goes wrong, so it stays in sight on every view
  * - `navShow` (`{view: 'always' | 'news' | 'hide'}`, the viewer's Settings; E), `news` (`{view: count}` - what waits in
  *   each place: the host's), `navBadge` (`count` or `dot`) - an entry set to `news` shows only while it has news or is
- *   open; a hidden one (and a `news` one with none) goes under «More» at the menu's end (`navMore` - it is open); the order of
- *   Project practice domains never changes - entries are only hidden. An entry with news carries its count (or a dot;
+ *   open; a hidden one (and a `news` one with none) goes under «More» at the end of its project, and of «All projects»; the order of
+ *   the areas never changes - entries are only hidden. An entry with news carries its count (or a dot;
  *   folded, always the dot), «Problems» too
  * - `width`, `onWidth(w)` - the open menu's width (Settings `sideW`; null - side-w): its right edge is a Splitter
  *   (side-w-min…side-w-max; ← → and Home / End; a double click returns side-w), absent while folded
  *
  * The pattern of Apple's sidebar (HIG, Sidebars: top-level places, grouped under short headings, and it can be hidden)
  * and Material's navigation drawer and rail (5+ destinations on a large screen; on a medium one the rail, its icons
- * with badges). 232 px. Top to bottom (#777): the company and «Fold the menu»; what is the viewer's own - «My day», «My tasks»,
- * «Chats», «Notifications» - and their boards; the line with the data's times, «Refresh» and the button that folds or opens every part (DepthButton);
- * the seven areas of project practice (NAV_GROUPS), a pair of views under one entry (NAV_TWINS), «Problems» with its count under
- * «Governance», and «More»; at the foot the running timer and the person.
+ * with badges). 232 px. Top to bottom (#777): the company and «Fold the menu»; the line with the data's times, «Refresh» and the button that folds or opens every part (DepthButton), which stays while the rest scrolls;
+ * what is the viewer's own - «My day», «My tasks», «Chats», «Notifications» - and their boards; then (#787) «All projects» with what is seen over several of them (GanttMenu.OVER), the active projects by priority, each with the seven areas of project practice inside (NAV_GROUPS; a pair of views
+ * under one entry, NAV_TWINS), and «Closed»; at the foot the running timer and the person. The tree and its folding: navTree, navFolds.
  *
- * A part - the boards, an area, «More» - folds by its title (`navFolded`, `navMore`, `onNavFold({navFolded?, navMore?})` - the viewer's own settings,
+ * Three levels - a project, its area, the page - are one more than Apple's guide advises for a sidebar (HIG, Sidebars: no more than two): the projects start folded, so the third is seen only where a
+ * person opened it. Who sees one project has it open and no «All projects»: every page is that project's.
+ *
+ * A part - the boards, «All projects», a project, an area in it, «More», «Closed» - folds by its title (`navFolded`, `navOpen`, `navMore`, `onNavFold({navFolded?, navOpen?, navMore?})` - the viewer's own settings,
  * kept in the browser; absent - nothing folds; Apple HIG, Sidebars and Disclosure controls; WAI-ARIA APG, Disclosure); ⌥ (Alt) with the press does the same
- * to all. Folded, only the title stands: what waits inside at its right as its entries say it - the problems' count in the danger tone where it holds
+ * to all of its level; the button in the line takes three steps: all folded, the projects open with their areas folded, everything open; what is read stays where it was (navHeld). Folded, only the title stands: what waits inside at its right as its entries say it - the problems' count in the danger tone where it holds
  * them, else the sum of its entries' news (counted from the same problems, so never added to them) - and, when the open page is
- * inside, the look of a current entry with the page's name for a reader. Nothing unfolds a part but the person. Folded to the rail every icon stays in its place;
+ * inside, the look of a current entry with the page's name for a reader. Nothing unfolds a part but the person. On the rail «All projects» is its icon and a project a tile with its first letter: a press opens their pages' icons under them, each named with its project;
  * an entry with no screen yet (NAV_SOON) stays in its place, inactive (aria-disabled, still reachable by Tab so a
  * reader hears it; WAI-ARIA APG: disabled items stay focusable in a menu); the list scrolls between head and foot. Folded (64 px) only
  * the icons stay, each named by its tooltip; the problems' count becomes a badge. It opens and folds only by its
@@ -31704,7 +32286,7 @@ function SideEdge({ value, onDrag, onWidth }) {
  * feedback» in the person's menu; with nobody signed in, an entry beside the settings.
  *
  * `onTold` with `toldWait` (how many notifications are unread, #486): «Notifications», the last of the viewer's own; absent - the host has none.
- * `onChats` with `chatsWait` (how many chats hold something unread, #607): «Chats» stands with «My day» and «My tasks», above the areas; absent - the viewer has no chat and may not make one.
+ * `onChats` with `chatsWait` (how many chats hold something unread, #607): «Chats» stands with «My day» and «My tasks», above the projects; absent - the viewer has no chat and may not make one.
  *
  * Used in: GanttApp, on the page's left.
  *
@@ -31726,22 +32308,18 @@ function SideEdge({ value, onDrag, onWidth }) {
  * @task VK-607 (CodeStreamly/Vikha#607)
  * @task VK-486 (CodeStreamly/Vikha#486)
  * @task VK-777 (CodeStreamly/Vikha#777)
+ * @task VK-787 (CodeStreamly/Vikha#787)
  */
-function AppSidebar({ over, timer, onTimer, navFolded, navMore, onNavFold, navShow, navBadge, news, company, view: at, views, soon, onView, spaces, space, onSpace, onDay, dayLate, onMine, onChats, chatsWait, onTold, toldWait, onAddSpace, onWorkspaceSettings, onInvite, problems, problemsOpen, onProblems, source, asOf, stale, payAsOf, refreshing, onRefresh, you, settingsOpen, onSettings, rail, onRail, width, onWidth, workspaces, workspace, switching, onWorkspace, onAddWorkspace, onSignIn, onSignOut, outing, account, onHelp }) {
+function AppSidebar(props) {
+  const { over, timer, onTimer, navBadge, company, view: at, project, space, onDay, dayLate, onMine, onChats, chatsWait, onTold, toldWait, onWorkspaceSettings, onInvite, problemsOpen, projectOpen: asked, empty, source, asOf, stale, payAsOf, refreshing, onRefresh, you, settingsOpen, onSettings, rail, onRail, width, onWidth, workspaces, workspace, switching, onWorkspace, onAddWorkspace, onSignIn, onSignOut, outing, account, onHelp } = props;
   const L = useI18n();
-  // the list of problems is a page of its own: while it is open no view is the current one
-  const view = problemsOpen ? null : at;
+  // the list of problems and a project's settings are pages of their own: while one is open no view is the current one. To who may not change the project its window is no page of the menu: they stay where they were
+  const projectOpen = asked && props.onProject && (props.projects || []).some((x) => x.id === asked && x.settings) ? asked : null;
+  const view = problemsOpen || projectOpen ? null : at;
   // open or folded only by the person (Apple HIG, Sidebars: people show and hide it); it never closes on its own
   const folded = !!rail;
   const done = (f) => () => f();
   const tip = (text) => (folded ? text : undefined);
-  const offer = views || NAV_GROUPS.reduce((a, g) => a.concat(g[1]), []).concat(Object.keys(NAV_TWINS)).filter((v) => v !== 'problems' && NAV_SOON.indexOf(v) < 0);
-  // an entry stands for its view and the views shown under it (NAV_TWINS): offered when any of them is, marked when any is open
-  const twins = (v) => [v].concat(Object.keys(NAV_TWINS).filter((t) => NAV_TWINS[t] === v));
-  // «Tasks» with a board or «My tasks» open is that place, not «Project tasks»
-  const isOpen = (v) => twins(v).indexOf(view) >= 0 && !(v === 'tasks' && space);
-  const first = (v) => twins(v).find((t) => offer.indexOf(t) >= 0) || v;
-  const name = (v) => L.t(NAV_LABEL[v] || 'view.' + v);
   const toggle = () => onRail(!rail);
   // over the page (a phone, a tablet): the focus goes in, Esc and a click beside it close it, and the focus returns to what opened it
   const sideRef = React.useRef(null), isOver = !!(over && over.open);
@@ -31754,12 +32332,13 @@ function AppSidebar({ over, timer, onTimer, navFolded, navMore, onNavFold, navSh
     document.addEventListener('keydown', key);
     return () => { document.removeEventListener('keydown', key); setTimeout(() => { if (back && back.isConnected && document.activeElement === document.body) back.focus(); }, 0); };
   }, [isOver]);
-  // E: an entry the viewer hid, or set to «when it has news» with none, waits under «More» (unless it is open)
-  const newsOf = (v) => twins(v).reduce((n, t) => n + ((news || {})[t] || 0), 0);
-  const away = (v) => { const m = (navShow || {})[v] || 'always'; return !isOpen(v) && (m === 'hide' || (m === 'news' && !newsOf(v))); };
-  const dot = navBadge === 'dot' || folded;
-  // `said` - the count in words («5 late»): a reader hears them after the place's word, in place of the bare number
-  const badge = (n, tone, said) => (!n ? null : React.createElement(React.Fragment, null, React.createElement('span', { className: "vk-side__count", 'aria-hidden': said ? true : undefined,}, React.createElement(Counter, { value: n, tone: tone, dot: dot,} )), said ? React.createElement('span', { className: "vk-vh",}, ' ' + said) : null));
+  // the open page's entry, or the folded part that holds it, is in sight when the page changes: among many projects it can stand far down (#787)
+  React.useEffect(() => {
+    const nav = sideRef.current && sideRef.current.querySelector('.vk-side__nav'), on = nav && nav.querySelector('[aria-current="page"], .is-here'); if (!on || isOver) return; // opened over the page the focus is on its first entry
+    const a = nav.getBoundingClientRect(), b = on.getBoundingClientRect();
+    if (b.top < a.top || b.bottom > a.bottom) nav.scrollTop += b.top - a.top - (a.height - b.height) / 2;
+  }, [at, project, space, problemsOpen, projectOpen, folded, isOver]);
+  const dot = navBadge === 'dot';
   // the open menu's width: the viewer's own (Settings sideW), live while its edge is dragged
   const [dragW, setDragW] = React.useState(null);
   const w = dragW || width || NS.tokenPx('side-w');
@@ -31770,49 +32349,20 @@ function AppSidebar({ over, timer, onTimer, navFolded, navMore, onNavFold, navSh
   // the times in the line above the areas, short; the button's name says them whole
   const sideTimes = [read && L.t('nav.timesSource', read), payAsOf && L.t('nav.timesPay', { pay: payAsOf })].filter(Boolean);
   const again = L.t(refreshing ? 'header.refreshing' : 'header.refresh') + (times ? ' · ' + times : '');
-  // one entry: its icon, its words and what waits there; `said` - the count in words, `whole` - its name on the rail
-  const entry = ({ id, icon, text, n, tone, said, whole, on, off, go }) => (
-    React.createElement(Pressable, { key: id, className: "vk-side__item", 'aria-current': on ? 'page' : undefined, 'aria-disabled': off ? 'true' : undefined, 'data-tip': tip(whole || text), 'aria-label': tip(whole || text), onClick: off ? undefined : () => go(),}
-      , React.createElement('span', { className: "vk-side__icon",}, React.createElement(Icon, { name: icon, size: "xl",} ), folded && n ? React.createElement(Counter, { value: n, tone: tone, dot: true, over: true,} ) : null)
-      , React.createElement('span', { className: "vk-side__label",}, text), folded ? null : badge(n, tone, said)));
-  const place = (v) => (v === 'problems' ? { id: v, icon: VIEW_ICON.problems, text: L.t('header.problems'), n: problems, tone: 'danger', whole: L.t('header.problems') + (problems ? ': ' + problems : ''), on: problemsOpen, go: onProblems }
-    : NAV_SOON.indexOf(v) >= 0 ? { id: v, icon: VIEW_ICON[v], text: name(v), off: true }
-    : { id: v, icon: VIEW_ICON[v], text: name(v), n: newsOf(v), tone: 'neutral', on: isOpen(v), go: () => onView(isOpen(v) ? view : first(v)) });
-  const counted = (id, icon, text, n, tone, said, on, go) => (go ? { id, icon, text, n, tone, said, whole: text + (said ? ': ' + said : ''), on, go } : null);
+  const counted = (id, icon, text, n, tone, said, on, go) => (go ? { id, icon, text, n, tone, said, whole: text + (said ? ': ' + said : ''), on, go: () => go() } : null);
   const toldSaid = NS.GanttTold.count(toldWait || 0);
   const own = [counted('myday', VIEW_ICON.myday, L.t('view.myday'), dayLate, 'danger', dayLate ? L.t('myday.lateN', { n: dayLate }) : null, view === 'myday', onDay),
-    counted('mine', 'person', L.t('nav.mine'), 0, 'neutral', null, view === 'tasks' && space === 'mine', onMine),
+    counted('mine', 'person', L.t('nav.mine'), 0, 'neutral', null, view === 'tasks' && space === 'mine' && !project, onMine),
     counted('chats', VIEW_ICON.chats, L.t('view.chats'), chatsWait, 'neutral', chatsWait ? L.t('chat.waits', { n: chatsWait }) : null, view === 'chats', onChats),
     counted('told', VIEW_ICON.told, L.t('view.told'), toldWait ? toldSaid : 0, 'neutral', toldWait ? L.t('chat.unread', { n: toldSaid }) : null, view === 'told', onTold)].filter(Boolean);
-  // the parts that fold: the boards, the areas with an entry this person has, and «More» with those they hid, in project practice order
-  const has = (v) => (v === 'problems' ? !!onProblems : (soon || NAV_SOON).indexOf(v) >= 0 || twins(v).some((t) => offer.indexOf(t) >= 0));
-  const boards = (spaces && spaces.length) || onAddSpace ? { id: 'spaces', list: (spaces || []).map((sp) => ({ id: sp.id, icon: (sp.members || []).length > 1 ? 'people' : 'lock', text: sp.name, on: view === 'tasks' && space === sp.id, go: () => onSpace(sp.id) }))
-    .concat(onAddSpace ? [{ id: 'add', icon: 'plus', text: L.t('space.add'), go: onAddSpace }] : []) } : null;
-  const areas = NAV_GROUPS.map(([g, list]) => ({ id: g, list: list.filter((v) => has(v) && (v === 'problems' || !away(v))).map(place) })).filter((p) => p.list.length);
-  const hid = NAV_GROUPS.reduce((m, g) => m.concat(g[1]), []).filter((v) => v !== 'problems' && NAV_SOON.indexOf(v) < 0 && has(v) && away(v)), more = hid.length ? { id: 'more', list: hid.map(place) } : null;
-  // folded or open as the person left each; on the rail every icon stands
-  const parts = [boards, ...areas, more].filter(Boolean), folds = !!onNavFold && !folded;
-  const shut = (id) => folds && (id === 'more' ? !navMore : (navFolded || []).indexOf(id) >= 0);
-  const anyOpen = parts.some((p) => !shut(p.id));
-  // an area this person does not see now keeps its state when all fold; «More» keeps its own while it is not there
-  const foldAll = (to) => onNavFold(Object.assign({ navFolded: to ? [...new Set((navFolded || []).concat(parts.map((p) => p.id).filter((id) => id !== 'more')))] : [] }, more ? { navMore: !to } : {}));
-  const fold = (id, all) => (all ? foldAll(!shut(id)) : onNavFold(id === 'more' ? { navMore: !navMore } : { navFolded: shut(id) ? navFolded.filter((x) => x !== id) : (navFolded || []).concat([id]) }));
-  // what waits inside a folded part: the problems where it holds them, else its entries' news - counted from the same problems, so never both
-  const waits = (list) => { const bad = list.find((x) => x.tone === 'danger' && x.n), n = list.reduce((a, x) => a + (x.n || 0), 0); return bad ? badge(bad.n, 'danger', bad.whole) : badge(n, 'neutral', L.t('nav.waits', { n })); };
-  const part = ({ id, list }) => {
-    const closed = shut(id), here = closed ? list.find((x) => x.on) : null;
-    return (
-      React.createElement('div', { key: id, className: "vk-side__group", role: "group", 'aria-labelledby': 'nav-' + id,}
-        , folds ? (
-          React.createElement(Pressable, { className: 'vk-overline vk-side__title vk-side__fold' + (here ? ' is-here' : ''), id: 'nav-' + id, 'aria-expanded': !closed, onClick: (e) => fold(id, !!(e && e.altKey)),}
-            , React.createElement('span', null, L.t('nav.' + id)), React.createElement(Icon, { name: closed ? 'chevronRight' : 'chevronDown', size: "s",} )
-            , here ? React.createElement('span', { className: "vk-vh",}, ', ' + L.t('nav.here', { name: here.text })) : null, closed ? waits(list) : null))
-          : React.createElement('div', { className: "vk-overline vk-side__title" , id: 'nav-' + id,}, L.t('nav.' + id))
-        , closed ? null : list.map(entry)
-      ));
-  };
-  // the line above the areas: when the data was read, reading it again, and all the parts at once
-  const atOnce = folds && parts.length > 1;
+  // #787: with no project in the workspace yet the menu is the workspace, the settings and the account alone
+  const some = !empty, tree = navTree(L, props, view, projectOpen);
+  // what is read stays where it is when parts fold or open: held as they stand before the press, put back before the page is painted
+  const { navFolded, navOpen, navMore, onNavFold } = props, navRef = React.useRef(null), held = React.useRef(null);
+  const folds = navFolds(tree, { navFolded, navOpen, navMore, onNavFold: onNavFold && ((next, el) => { held.current = navRef.current && navHeld(navRef.current, el); onNavFold(next); }) });
+  React.useLayoutEffect(() => { if (held.current && navRef.current) navHold(navRef.current, held.current); held.current = null; }, [navFolded, navOpen, navMore]);
+  // the line under the head, never scrolled: when the data was read, reading it again, and all the parts at once - so its button stays under the pointer whatever it folds. On the rail «Refresh» is an entry above the projects
+  const atOnce = folds.can && !folded && folds.many;
   const line = folded ? (onRefresh ? (
     React.createElement('div', { className: "vk-side__group vk-side__line vk-side__refresh"  ,}
       , React.createElement(Pressable, { className: 'vk-side__item' + (refreshing ? ' is-busy' : ''), 'aria-busy': refreshing || undefined, 'aria-label': again, 'data-tip': again, onClick: refreshing ? undefined : onRefresh,}
@@ -31821,7 +32371,7 @@ function AppSidebar({ over, timer, onTimer, navFolded, navMore, onNavFold, navSh
       React.createElement('div', { className: "vk-side__line",}
         , React.createElement('span', { className: 'vk-side__sub vk-side__times' + (stale ? ' is-stale' : ''),}, sideTimes.map((x, i) => React.createElement(React.Fragment, { key: i,}, i ? ' ' : null, React.createElement('span', null, x + (i < sideTimes.length - 1 ? ' ·' : '')))))
         , onRefresh ? React.createElement('span', { className: "vk-side__refresh",}, React.createElement(IconButton, { icon: "refresh", label: again, busy: !!refreshing, onClick: onRefresh,} )) : null
-        , atOnce ? React.createElement(DepthButton, { depth: anyOpen ? 2 : 1, levels: 2, nameOf: (next) => L.t(next === 1 ? 'nav.foldAll' : 'nav.openAll'), onStep: (next) => foldAll(next === 1),} ) : null
+        , atOnce ? React.createElement(DepthButton, { depth: folds.depth, levels: 3, nameOf: (next) => L.t(next === 1 ? 'nav.foldAll' : next === 2 ? 'nav.openProjects' : 'nav.openAll'), onStep: folds.step,} ) : null
       )) : null;
   // the workspace: its switcher, or the company's mark and name alone
   const mark = workspaces && onWorkspace ? (
@@ -31843,13 +32393,16 @@ function AppSidebar({ over, timer, onTimer, navFolded, navMore, onNavFold, navSh
           , folded ? null : mark
           , over && over.phone ? React.createElement(IconButton, { icon: "close", label: L.t('nav.fold'), onClick: toggle,} ) : React.createElement(SideFold, { folded: folded, onToggle: toggle,} )
         )
-        , React.createElement('nav', { className: "vk-side__nav", 'aria-label': L.t('view.label'),}
+        , some && !folded ? line : null
+        , React.createElement('nav', { ref: navRef, className: "vk-side__nav", 'aria-label': L.t('view.label'),}
           , folded ? React.createElement('div', { className: "vk-side__group vk-side__mark" ,}, mark) : null
-          , own.length ? React.createElement('div', { className: "vk-side__group",}, own.map(entry)) : null
-          , boards ? part(boards) : null
-          , line
-          , areas.map(part)
-          , more ? part(more) : null
+          , some ? React.createElement(React.Fragment, null
+            , own.length ? React.createElement('div', { className: "vk-side__group",}, own.map((x) => React.createElement(NavEntry, { key: x.id, x: x, rail: folded, dot: dot,} ))) : null
+            , tree.boards ? React.createElement(NavPart, { part: tree.boards, folds: folds, rail: folded, dot: dot,} ) : null
+            , folded ? line : null
+            , tree.all ? React.createElement(NavPart, { part: tree.all, folds: folds, rail: folded, dot: dot,} ) : null
+            , React.createElement(NavProjects, { tree: tree, folds: folds, rail: folded, dot: dot,} )
+          ) : null
         )
         , onRefresh ? React.createElement('span', { className: "vk-vh", role: "status",}, refreshing ? L.t('header.refreshing') : '') : null
         , React.createElement('div', { className: "vk-side__foot",}
@@ -32046,8 +32599,8 @@ Object.assign(NS, { ListDetail, DuoRow, DuoBack, usePanes, listPane });
  * @module
  */
 
-/** The project filter's value for the procurements no project takes (FilterBar `showShared`). */
-const SHARED = 'shared';
+/** The project filter's value for the procurements no project takes (it stands in an address alone: the bar offers no choice of a project). */
+const SHARED = NS.GanttMenu.SHARED;
 
 // @nocard - shown in CompareBar's and MyDayView's cards
 /**
@@ -32092,7 +32645,7 @@ function DayStep({ label, date, min, max, onDate, first, last, today }) {
  * few controls people use most; Popovers for options shown on demand) and Material 3 (top app bar; filter chips show
  * what is applied and remove it in one click):
  * - start: «Filters» as its icon (IconButton named «Filters», with the number applied as a badge and in its name): it
- *   opens a popover under it (FilterPanel) - Project, Person, Team (when the workspace has teams: it keeps its people's
+ *   opens a popover under it (FilterPanel) - Person, Team (when the workspace has teams: it keeps its people's
  *   work, G-17), Status, Held by (when agents hold tasks: an agent or a person, G-16) as menus with checkboxes (MultiSelect: several
  *   at once, none means all; Material 3 menus with checkboxes), «Only problems», «Only payments», «Only with
  *   deadlines» (projects run to dates, not ongoing work), how many projects the setup hides; «Reset» and «Done».
@@ -32100,9 +32653,9 @@ function DayStep({ label, date, min, max, onDate, first, last, today }) {
  * - each chosen value as a chip beside the button («Cantora», «Harbor — Agents», «Only problems»): a click removes it.
  *   Nothing in the bar is ever cut or lies on another thing: more chips than fit go on to the next line, one longer than the line ends with
  *   «…» and is whole in its tip and its name; in a window under 1300 px the chips have a line of their own under the bar's
- * - centre: the view's name (`title`), the page's heading, in the bar's very centre (HIG Toolbars: a centred title)
- *   - on every view, the Project view too: which projects it shows is chosen in «Filters» like everywhere else, so
- *   there is one place to choose
+ * - centre: the page's heading in the bar's very centre (HIG Toolbars: a centred title): the name of the project it is of (`project`, #787), in the quieter ink, then the view's own word
+ *   (`title`): «Cantora · Payments»; over all projects the word alone. A project is chosen in the side menu, never here: inside one, no chip says it and «Reset» keeps it; a page over several of
+ *   them has a chip for each, which takes that one off. A page with nothing left to choose has no «Filters»
  * - end: the view's own controls (`tools`: «P&L»' period), «Summary» (`summary`, `onSummary(open)`; absent on a view
  *   with no summary) as its icon, the zoom (`zoom`, `onZoom`; `showZoom` false where there is no timeline) showing
  *   only the scale itself («Week»; «Zoom» is its name for readers), «Compare» (`comparing`, `onCompare()`) as
@@ -32111,9 +32664,7 @@ function DayStep({ label, date, min, max, onDate, first, last, today }) {
  *
  * Props also: `data` (for the choices), `filters` (`{project: id[], person: id[], team: id[], status: ('todo' | 'progress' | 'blocked' | 'done' | 'canceled')[], held: ('agent' | 'person')[], component: string[], priority: string[], label: string[], onlyProblems, onlyPayments, onlyDated}`; an empty list keeps all),
  * `onFilters(next)`, `showPayments` (false where «Only payments» means nothing), `showPlan` (false on «Procurement» and
- * «P&L»: no status, problems, zoom or compare), `showPerson` (false on «P&L»), `showShared` (on «Procurement»: the
- * project filter offers «Shared — the whole company», value `shared`: the procurements no project takes; chosen alone it keeps
- * only them), `showSource` (on «Tasks»: «Source» - Mine / Jira, «Priority», «Label» - several: any of them, only while some task has one - and the assistant among the people), `showStage` (where the running projects are the rule, STAGE_VIEWS: «Stage» - the running projects, all, or those of one stage; a chip while it is not the running ones, which «Reset» brings back; a project chosen by its name says its stage in its chip unless it runs), `hidden` and `onHidden()`
+ * «P&L»: no status, problems, zoom or compare), `showPerson` (false on «P&L»), `showSource` (on «Tasks»: «Source» - Mine / Jira, «Priority», «Label» - several: any of them, only while some task has one - and the assistant among the people), `showStage` (where the running projects are the rule, STAGE_VIEWS, over all projects alone: «Stage» - the running projects, all, or those of one stage; a chip while it is not the running ones, which «Reset» brings back; a project chosen by its name says its stage in its chip unless it runs), `hidden` and `onHidden()`
  * («Hidden projects: N» in the panel opens the projects' setup, so a hidden project never disappears silently), `bare` (a page with nothing to filter,
  * «My day», or a client's page while nothing is open to them: its name and its own tools alone).
  *
@@ -32125,8 +32676,9 @@ function DayStep({ label, date, min, max, onDate, first, last, today }) {
  * @task VK-546 (CodeStreamly/Vikha#546)
  * @task VK-641 (CodeStreamly/Vikha#641)
  * @task VK-492 (CodeStreamly/Vikha#492)
+ * @task VK-787 (CodeStreamly/Vikha#787)
  */
-function FilterBar({ data, title, filters, onFilters, zoom, onZoom, comparing, onCompare, showZoom, showPayments, showPlan, showPerson, showShared, showSource, showStage, hidden, onHidden, summary, onSummary, tools, action, bare }) {
+function FilterBar({ data, title, project, filters, onFilters, zoom, onZoom, comparing, onCompare, showZoom, showPayments, showPlan, showPerson, showSource, showStage, hidden, onHidden, summary, onSummary, tools, action, bare }) {
   const L = useI18n();
   const set = (k) => (v) => onFilters(Object.assign({}, filters, { [k]: v }));
   const projects = NS.GanttView.byPriority(data.projects);
@@ -32147,9 +32699,10 @@ function FilterBar({ data, title, filters, onFilters, zoom, onZoom, comparing, o
   // what is applied, as chips: one per chosen value, each removes itself
   const chips = [];
   const chipsOf = (k, label) => list(k).forEach((v) => chips.push({ key: k + ':' + v, label: label(v), clear: () => set(k)(list(k).filter((x) => x !== v)) }));
-  chipsOf('project', (v) => (v === SHARED ? L.t('cost.shared') : showStage && projects.some((p) => p.id === v) ? stagedName(L, data, projects.find((p) => p.id === v)) : name(projects, v)));
+  // a project of a page over several of them, or what no project takes (an address of before); the one the page is of is said by its title
+  if (!project) chipsOf('project', (v) => (v === SHARED ? L.t('cost.shared') : showStage && projects.some((p) => p.id === v) ? stagedName(L, data, projects.find((p) => p.id === v)) : name(projects, v)));
   // which projects by their stage (#546): the running ones as the page opens, so only another choice is a filter
-  const stage = filters.stage || 'running', staged = showStage && NS.GanttStages.open(data);
+  const stage = filters.stage || 'running', staged = showStage && !project && NS.GanttStages.open(data);
   if (staged && stage !== 'running') chips.push({ key: 'stage', label: L.t('stage.f.stage') + ': ' + L.t('stage.show.' + stage).toLowerCase(), clear: () => set('stage')('running') });
   if (showPerson !== false) chipsOf('person', (v) => name(people, v));
   if (showPerson !== false) chipsOf('team', (v) => name(teams, v));
@@ -32166,17 +32719,18 @@ function FilterBar({ data, title, filters, onFilters, zoom, onZoom, comparing, o
   if (plan && filters.onlyProblems) chips.push({ key: 'problems', label: L.t('filter.onlyProblems'), clear: () => set('onlyProblems')(false) });
   if (plan && showPayments !== false && filters.onlyPayments) chips.push({ key: 'payments', label: L.t('filter.onlyPayments'), clear: () => set('onlyPayments')(false) });
   if (plan && filters.onlyDated) chips.push({ key: 'dated', label: L.t('filter.onlyDated'), clear: () => set('onlyDated')(false) });
-  const reset = () => onFilters(Object.assign({}, filters, { project: [], stage: 'running', person: [], team: [], status: [], held: [], component: [], source: [], priority: [], label: [], onlyProblems: false, onlyPayments: false, onlyDated: false }));
+  const reset = () => onFilters(Object.assign({}, filters, { project: project ? filters.project : [], stage: 'running', person: [], team: [], status: [], held: [], component: [], source: [], priority: [], label: [], onlyProblems: false, onlyPayments: false, onlyDated: false }));
+  const offers = staged || showPerson !== false || showSource || plan || (hidden && !project);
   const zooms = ['day', 'week', 'month', 'quarter'].map((v) => ({ value: v, label: L.t('zoom.' + v) }));
   return (
     React.createElement('div', { className: "vk-filters", role: "toolbar", 'aria-label': L.t('filter.toolbar'),}
       , React.createElement('div', { className: "vk-filters__start",}
-        , bare ? null : React.createElement('span', { className: "vk-filters__btn", ref: btnRef,}
+        , bare || !(offers || chips.length) ? null : React.createElement('span', { className: "vk-filters__btn", ref: btnRef,}
           , React.createElement(IconButton, { icon: "filter", label: L.t('filter.button') + (chips.length ? ': ' + chips.length : ''), pressed: open, badge: chips.length, onClick: () => setOpen((o) => !o),} )
         )
         , chips.length && !bare ? React.createElement('span', { className: "vk-filters__chips",}, chips.map((c) => React.createElement(FilterChip, { key: c.key, label: c.label, checked: true, onChange: c.clear,} ))) : null
       )
-      , React.createElement('h1', { className: "vk-filters__title",}, title)
+      , React.createElement('h1', { className: "vk-filters__title",}, project ? React.createElement('span', { className: "vk-filters__of",}, project + ' · ') : null, title)
       , React.createElement('div', { className: "vk-filters__end",}
         , tools || null
         , onSummary && !bare ? React.createElement(IconButton, { icon: "layers", label: L.t('filter.summary'), pressed: !!summary, onClick: () => onSummary(!summary),} ) : null
@@ -32186,8 +32740,6 @@ function FilterBar({ data, title, filters, onFilters, zoom, onZoom, comparing, o
       )
       , open ? (
         React.createElement(FilterPanel, { anchor: btnRef, onClose: () => setOpen(false), onReset: chips.length ? reset : null,}
-          , React.createElement(MultiSelect, { label: L.t('filter.project'), values: list('project'), onChange: set('project'), allLabel: L.t('filter.allProjects'),
-            options: (showShared ? [{ value: SHARED, label: L.t('cost.shared') }] : []).concat(/* @every-project - a filter, no choice for a record */ projects.map((p) => ({ value: p.id, label: p.name }))),} )
           , staged ? React.createElement(Select, { label: L.t('stage.f.stage'), value: stage, onChange: set('stage'), options: NS.GanttStages.SHOWN.map((v) => ({ value: v, label: L.t('stage.show.' + v) })),} ) : null
           , showPerson !== false ? React.createElement(MultiSelect, { label: L.t('filter.person'), values: list('person'), onChange: set('person'), allLabel: L.t('filter.everyone'),
             options: NS.GanttRecords.options(people),} ) : null
@@ -32210,7 +32762,7 @@ function FilterBar({ data, title, filters, onFilters, zoom, onZoom, comparing, o
             , showPayments !== false ? React.createElement(FilterChip, { label: L.t('filter.onlyPayments'), checked: !!filters.onlyPayments, onChange: set('onlyPayments'),} ) : null
             , React.createElement(FilterChip, { label: L.t('filter.onlyDated'), checked: !!filters.onlyDated, onChange: set('onlyDated'),} )
           ) : null
-          , hidden ? React.createElement('span', { className: "vk-filterpanel__hidden",}, React.createElement(InlineLink, { onClick: () => { setOpen(false); onHidden(); },}
+          , hidden && !project ? React.createElement('span', { className: "vk-filterpanel__hidden",}, React.createElement(InlineLink, { onClick: () => { setOpen(false); onHidden(); },}
             , React.createElement(Icon, { name: "eyeOff", size: "m",} ), L.t('filter.hidden', { n: hidden }))) : null
         )) : null
     )
@@ -32799,6 +33351,7 @@ function ItemDialog({ data: plan, itemKey, warnings, onOpen, onClose, onAcceptan
       , own ? React.createElement(NS.ItemComments, { key: it.key, data: data, item: it, edit: edit || null, copied: writes && tracker === 'mirror', unread: unread, onSeen: onSeen,} )
           : (it.comments || []).length || talks ? React.createElement(NS.ItemComments, { key: it.key, data: data, item: it, edit: talks, jira: true, unread: unread, onSeen: onSeen,} ) : null
       , React.createElement(NS.ItemHistory, { data: data, item: it, host: inJira ? jira : null, title: L.t(own ? 'it.history' : 'item.history'), empty: L.t('item.noHistory', { date: short(it.created < data.historyStart ? data.historyStart : it.created) }),
+        made: it.made ? React.createElement(ReadRow, { name: short(it.made.at.slice(0, 10)), hint: React.createElement(React.Fragment, null, React.createElement(AuthorMark, { data: data, by: it.made.by, agent: it.made.agent,} ), it.made.comment ? ' · ' + it.made.comment : ''),}, L.t('it.made')) : null,
         row: (h, i) => (
           React.createElement(ReadRow, { key: i, name: short(h.at.slice(0, 10)), hint: React.createElement(React.Fragment, null, React.createElement(AuthorMark, { data: data, by: h.by, agent: h.agent,} ), h.comment ? ' · ' + h.comment : ''),}
             , React.createElement('span', null, h.name || L.t('field.' + h.field), " " , historyValue(L, data, h))
@@ -34484,7 +35037,7 @@ function useTakenName(data, id, L) {
  * What the server refuses of a form, said at the field it names.
  *
  * @remarks
- * Arguments: `values` (what the form holds, by field), `read(x)` - what a refusal is of (GanttItems.refused): `{field, of, key}` or null; `L`. Returns `{says(own), send(run)}`: `says(own)(field)` - the error under a field: the form's `own` first
+ * Arguments: `values` (what the form holds, by field), `read(x)` - what a refusal is of (GanttItems.refused): `{field, of, key, vals}` or null; `L`. Returns `{says(own), send(run)}`: `says(own)(field)` - the error under a field: the form's `own` first
  * (`form.says`), else what the server refused of it, in the page's words for its kind, or the server's sentence for a kind that has none; it goes as soon as the field `of` holds something else. `send(run)` runs the save. A field the form did not ask
  * `says` about is not on it: such a refusal is said at the foot, in the same words.
  *
@@ -34499,7 +35052,7 @@ function useRefusedField(values, read, L) {
   return {
     says: (own) => (k) => { here.add(k); return own(k) || (at && at.field === k ? at.text : null); },
     send: (run) => { setTold(null); return Promise.resolve().then(run).catch((x) => {
-      const r = read(x), text = r && (r.key ? L.t(r.key) : x.message);
+      const r = read(x), text = r && (r.key ? L.t(r.key, r.vals) : x.message);
       if (r && shown.current.has(r.field)) { setTold(Object.assign({ text, was: values[r.of] }, r)); x.placed = true; } else if (r && r.key) x.said = text;
       throw x;
     }); },
@@ -36909,7 +37462,7 @@ Object.assign(NS, { CostDialog, FeeRows, costAmount, costDates });
  * @task VK-502 (CodeStreamly/Vikha#502)
  * @task VK-684 (CodeStreamly/Vikha#684)
  */
-function StakeholderDialog({ data, stakeholderId, onClose, edit: given }) {
+function StakeholderDialog({ data, stakeholderId, defaults, onClose, edit: given }) {
   const L = useI18n();
   const S = NS.GanttStakeholders;
   const isNew = stakeholderId === 'new';
@@ -36918,7 +37471,7 @@ function StakeholderDialog({ data, stakeholderId, onClose, edit: given }) {
   // who may keep the register of some projects only says which of them the person is on
   const whole = NS.GanttReach.can(data, 'clients', isNew ? 'create' : 'change', null);
   const fresh = () => Object.assign({ name: '', org: '', role: '', projects: [], email: '', phone: '', telegram: '', slack: '', channel: 'email',
-    power: 'low', interest: 'low', now: 'neutral', wanted: 'supportive', every: null, lastContact: null, owner: edit && edit.author ? edit.author : null, note: '' }, old || {});
+    power: 'low', interest: 'low', now: 'neutral', wanted: 'supportive', every: null, lastContact: null, owner: edit && edit.author ? edit.author : null, note: '' }, isNew ? defaults || {} : {}, old || {});
   const [v, setV] = React.useState(fresh);
   const set = fieldSetter(setV);
   const author = given ? given.author : null;
@@ -37970,7 +38523,7 @@ NS.AcceptanceDialog = AcceptanceDialog;
  * One commission agreement (GanttFees) in a window, to read, pay out, add or change.
  *
  * @remarks
- * Props: `data`, `ruleId` (`new` for a new one), `onClose`, `onPay(defaults)` (opens a new commission under it, filled
+ * Props: `data`, `ruleId` (`new` for a new one), `defaults` (a new one's first values), `onClose`, `onPay(defaults)` (opens a new commission under it, filled
  * with what is owed - `{kind: 'fee', rule, vendor, title, amount, currency, payments, project}`), `onCost(id)` (opens a
  * paid commission), `onContact(id)` (opens the payee's person in the stakeholder register), `edit` (the host's `{author, onAuthor, onSave(rule, change)}`, `change.action` feeRule.add / edit /
  * delete / restore; without it the window only reads).
@@ -37996,14 +38549,14 @@ NS.AcceptanceDialog = AcceptanceDialog;
  * @task VK-440 (CodeStreamly/Vikha#440)
  * @task VK-477 (CodeStreamly/Vikha#477)
  */
-function FeeRuleDialog({ data, ruleId, onClose, onPay, onCost, onContact, edit: given }) {
+function FeeRuleDialog({ data, ruleId, defaults, onClose, onPay, onCost, onContact, edit: given }) {
   const L = useI18n();
   const seen = React.useId();
   const F = NS.GanttFees, M = NS.GanttMoney;
   const isNew = ruleId === 'new';
   const old = isNew ? null : F.byId(data, ruleId);
   const hands = NS.GanttReach.hands(data, given, 'costs', isNew, old ? NS.GanttReach.place(data, old) : undefined), edit = hands.edit;
-  const start = () => Object.assign({ payee: '', contact: null, basis: 'percent', percent: null, amount: null, currency: M.reporting(data), projects: [], from: data.today, until: null, note: '' },
+  const start = () => Object.assign({ payee: '', contact: null, basis: 'percent', percent: null, amount: null, currency: M.reporting(data), projects: [], from: data.today, until: null, note: '' }, isNew ? defaults || {} : {},
     old ? { payee: old.payee, contact: old.contact || null, basis: old.basis, percent: old.percent, amount: old.amount, currency: old.currency || M.reporting(data), projects: (old.projects || []).slice(),
       from: old.from, until: old.until || null, note: old.note || '' } : {});
   const [v, setV] = React.useState(start);
@@ -38341,7 +38894,7 @@ NS.PayDialog = PayDialog;
  *
  * @remarks
  * Project practice (the plan: what, to whom, channel, how often, who sends) and (it goes out and is
- * recorded). Props: `data`, `planId` (`new` for a new one), `onClose`, `onStakeholder(id)` (opens a recipient in the
+ * recorded). Props: `data`, `planId` (`new` for a new one), `defaults` (a new one's first values), `onClose`, `onStakeholder(id)` (opens a recipient in the
  * register), `edit` (the host's `{author, onAuthor, onSave(item, change), onSent(planId, day)}`, `change.action`
  * comm.add / edit / delete / restore; without it the window only reads).
  *
@@ -38359,13 +38912,13 @@ NS.PayDialog = PayDialog;
  *
  * @task VK-32 (CodeStreamly/Vikha#34)
  */
-function CommDialog({ data, planId, onClose, onStakeholder, edit: given }) {
+function CommDialog({ data, planId, defaults, onClose, onStakeholder, edit: given }) {
   const L = useI18n();
   const C = NS.GanttComms, S = NS.GanttStakeholders, D = NS.GanttDates;
   const isNew = planId === 'new';
   const old = isNew ? null : C.byId(data, planId);
   const hands = NS.GanttReach.hands(data, given, 'clients', isNew, old ? old.project : undefined), edit = hands.edit;
-  const start = () => Object.assign({ title: '', kind: 'report', to: [], project: null, channel: 'email', every: 7, start: data.today, until: null, owner: edit && edit.author ? edit.author : null, note: '' },
+  const start = () => Object.assign({ title: '', kind: 'report', to: [], project: null, channel: 'email', every: 7, start: data.today, until: null, owner: edit && edit.author ? edit.author : null, note: '' }, isNew ? defaults || {} : {},
     old ? { title: old.title, kind: old.kind, to: (old.to || []).slice(), project: old.project || null, channel: old.channel, every: old.every, start: old.start, until: old.until || null, owner: old.owner || null, note: old.note || '' } : {});
   const [v, setV] = React.useState(start);
   const set = fieldSetter(setV);
@@ -41815,8 +42368,8 @@ const COMPANY = '@company';
 const factValue = (L, f) => (f.money ? L.fmtMoney(f.money.amount, f.money.currency) : f.date ? L.fmtDate(f.date, { short: true }) : null);
 /** Where a fact came from, in one line: the source's name and the place in it. */
 const factFrom = (data, f) => { const s = NS.GanttSources.byId(data, f.source) || f.from; return [s ? s.name : null, f.place ? f.place.path : null].filter(Boolean).join(' · '); };
-/** When a source was read and what came: «1 Dec, 08:00 · 3 new facts»; of a link - that Vikha does not read it; of one shown without what was read - that its facts are closed. */
-const sourceRead = (L, s) => (s.kind === 'link' ? L.t('kn.unread') : s.closed ? L.t('kn.closedFacts') : s.readAt ? [L.fmtDate(s.readAt.slice(0, 10), { short: true }) + ', ' + s.readAt.slice(11, 16), s.came ? L.t('kn.came', { n: L.plural(s.came, 'n.facts') }) : L.t('kn.cameNone')].join(' · ') : L.t('kn.never'));
+/** When a source was read and what came: «1 Dec, 08:00 · 3 new facts», the day alone where how many came is not sent; of a link - that Vikha does not read it; of one shown without what was read - that its facts are closed. */
+const sourceRead = (L, s) => (s.kind === 'link' ? L.t('kn.unread') : s.closed ? L.t('kn.closedFacts') : s.readAt ? [L.fmtDate(s.readAt.slice(0, 10), { short: true }) + ', ' + s.readAt.slice(11, 16), s.came ? L.t('kn.came', { n: L.plural(s.came, 'n.facts') }) : s.came === 0 ? L.t('kn.cameNone') : null].filter(Boolean).join(' · ') : L.t('kn.never'));
 
 /** The tone of a source's state (Tag). */
 const SOURCE_TONE = { on: 'good', check: 'warning', failed: 'danger', link: 'neutral' };
@@ -41969,12 +42522,13 @@ function ClosedFact({ data, fact: f, onSource, onClose }) {
  * - Linking first asks where the knowledge is kept: a GitHub repository, as above, or another place. Another place is kept as a link by its web address and a name, in one step:
  *   the form says that Vikha does not read it, and asks nothing about reading or facts. A repository's address typed there is said to be one, with the press that goes that way; of a link already saved, that it is unlinked and
  *   the repository linked as a new source. What was typed for one kind stays for the way back and never goes into the other: a repository is named by its folder or itself.
- * - Who sees the source (that it is there, its name and place) and who sees its facts are two choices: a role chosen for the facts is chosen for the source, one taken off the source
+ * - Who sees the source (that it is there, its name and place) and who sees its facts are two choices among the workspace's roles, by their names, a client's not offered (`GanttSources.roles`): a role chosen for the facts is chosen for the source, one taken off the source
  *   is taken off the facts, and the form says so under the field that changed (`GanttSources.choose`). A link has the first alone.
  * - The summary: where, projects, when it was read and what came, how often, who sees it and who sees what came; what was understood;
  *   how many places were left out since they hold passwords, keys, bank or identity details. The foot: «Unlink…»,
  *   «Read now», «Edit».
- * - Who it was only opened to reads it: it is changed by the one who linked it and the owner. Given without what was read (`closed`), it says where it is, what it is about, whether it is
+ * - A copy that leaves out something the source is about (`elsewhere`) says under what it is about that it is a part (SeenOnly), never how much more there is.
+ * - Who it was only opened to reads it, with no history, which is not sent to them: it is changed by the one who linked it and the owner. Given without what was read (`closed`), it says where it is, what it is about, whether it is
  *   read, and who can open the rest.
  * - «Unlink…» asks in the same window whether the confirmed facts stay; of a link it asks nothing.
  *
@@ -41991,13 +42545,14 @@ function ClosedFact({ data, fact: f, onSource, onClose }) {
  * @task VK-582 (CodeStreamly/Vikha#582)
  * @task VK-583 (CodeStreamly/Vikha#583)
  * @task VK-584 (CodeStreamly/Vikha#584)
+ * @task VK-806 (CodeStreamly/Vikha#806)
  */
 function SourceDialog({ data, sourceId, defaults, repos, onRepos, onRead, onUnlink, onFacts, onClose, edit: given }) {
   const L = useI18n(), S = NS.GanttSources, isNew = sourceId === 'new', old = isNew ? null : S.byId(data, sourceId);
   const at = !old ? undefined : old.company ? null : NS.GanttReach.place(data, old), { edit, drops } = NS.GanttReach.hands(data, isNew || S.owns(old, data.access) ? given : null, 'knowledge', isNew, at);
   // who linked it and may not change it on every project it is for reads why
   const says = !!old && !!given && !edit && !drops && S.owns(old, data.access) && NS.GanttReach.shared(data, 'knowledge', old);
-  const fresh = () => Object.assign({ name: '', kind: 'git', url: '', repo: '', folder: '', projects: [], every: 'day', open: [], parts: [] }, isNew ? defaults || {} : {}, old || {}, { shown: old ? S.shownTo(old) : [] });
+  const fresh = () => Object.assign({ name: '', kind: 'git', url: '', repo: '', folder: '', projects: [], every: 'day', open: [], parts: [] }, isNew ? defaults || {} : {}, old || {}, old ? { shown: S.shownTo(data, old), open: S.readTo(data, old) } : { shown: [] });
   const [v, setV] = React.useState(fresh);
   const [step, setStep] = React.useState(isNew ? 'where' : 'read');
   const [keep, setKeep] = React.useState(true);
@@ -42024,14 +42579,14 @@ function SourceDialog({ data, sourceId, defaults, repos, onRepos, onRead, onUnli
   // the first reading: nothing is kept until the person has seen what was understood
   const look = form.submit(() => { const x = clean(); return ask(x).then((r) => { if (live.current) { setV((o) => Object.assign({}, x, r, { name: o.name, url: o.url })); setStep('check'); } }).catch(() => {}); }, L);
   const store = (action, patch, after) => form.submit(() => { const x = Object.assign(clean(), patch); return edit.onSave(x, { action: 'source.' + action, comment: '', summary: L.t('log.source.' + action, { name: label(x) }) }).then(after); }, L);
-  const again = () => { if (busy) return; ask(old).then((r) => edit.onSave(Object.assign({}, old, r, { state: old.state === 'failed' ? 'on' : old.state, why: null }), { action: 'source.read', comment: '', summary: L.t('log.source.read', { name: old.name }) })).catch(() => {}); };
+  const again = () => { if (busy) return; ask(old).then((r) => edit.onSave(Object.assign({}, old, r, { shown: S.shownTo(data, old), open: S.readTo(data, old), state: old.state === 'failed' ? 'on' : old.state, why: null }), { action: 'source.read', comment: '', summary: L.t('log.source.read', { name: old.name }) })).catch(() => {}); };
   const bye = form.submit(() => Promise.resolve(onUnlink(old, keep, { action: 'source.unlink', comment: '', summary: L.t('log.source.unlink', { name: old.name }) })).then(onClose), L);
-  const roles = (l) => l.map((r) => L.t('access.role.' + r)).join(', '), seen = (l) => (l.length ? L.t('kn.seenBy', { who: roles(l) }) : L.t('kn.seenOwn'));
-  const choose = (key) => (l) => { const x = S.choose(v, key, l); setTied({ added: x.added, removed: x.removed }); setV((o) => Object.assign({}, o, { shown: x.shown, open: x.open })); };
+  const roles = (l) => l.map((id) => accessRole(L, data, id)).join(', '), seen = (l) => (l.length ? L.t('kn.seenBy', { who: roles(l) }) : L.t('kn.seenOwn'));
+  const choose = (key) => (l) => { const x = S.choose(data, v, key, l); setTied({ added: x.added, removed: x.removed }); setV((o) => Object.assign({}, o, { shown: x.shown, open: x.open })); };
   // what the other choice did here is said under the hint, to a reader too
   const tiedHint = (hint, key, l) => React.createElement(React.Fragment, null, L.t(hint), React.createElement('span', { className: l.length ? 'vk-addr__state' : undefined, role: "status",}, l.length ? L.t(key, { who: roles(l) }) : null));
   const rolesField = (key, name, hint) => React.createElement(Pref, { name: L.t(name), hint: hint, field: true,}, (a) => React.createElement('div', { id: a.id, tabIndex: -1,}, React.createElement(MultiSelect, { label: L.t(name), values: v[key], onChange: choose(key), placeholder: L.t('kn.seenOwn'),
-    options: S.OPEN_TO.map((r) => ({ value: r, label: L.t('access.role.' + r) })),} )));
+    options: S.roles(data, S.shownTo(data, old || {}).concat(v[key])).map((r) => ({ value: r.id, label: projectRoleName(L, r) })),} )));
   const meansOf = (x) => x.said || x.as, means = (x) => L.t(x === 'none' ? 'kn.kind.none' : 'kn.kinds.' + x);
   const partRows = (list, onMeans) => list.map((x, i) => (
     React.createElement(Pref, { key: x.path, name: x.path, hint: [L.plural(x.n, 'n.notes'), x.example ? '«' + x.example + '»' : null].filter(Boolean).join(' · '), field: true,}
@@ -42098,7 +42653,7 @@ function SourceDialog({ data, sourceId, defaults, repos, onRepos, onRead, onUnli
       , o.closed && !link ? React.createElement(Lead, null, L.t('kn.closedLead')) : null
       , React.createElement(PrefGroup, null
         , React.createElement(ReadRow, { name: L.t('kn.f.where'), hint: link ? L.t('kn.unread') : null,}, React.createElement(SourcePlace, { source: o,} ))
-        , React.createElement(ReadRow, { name: L.t('kn.f.projects'),}, about(o))
+        , React.createElement(ReadRow, { name: L.t('kn.f.projects'), hint: o.elsewhere ? React.createElement(SeenOnly, { kind: "part",} ) : null,}, about(o))
       )
     ));
   return (
@@ -42108,18 +42663,18 @@ function SourceDialog({ data, sourceId, defaults, repos, onRepos, onRead, onUnli
       , o.state === 'failed' ? React.createElement(WarningList, { items: [{ key: 'failed', title: L.t('kn.failedTitle'), text: o.why }],} ) : null
       , React.createElement(PrefGroup, null
         , React.createElement(ReadRow, { name: L.t('kn.f.where'), hint: link ? L.t('kn.unread') : null,}, React.createElement(SourcePlace, { source: o,} ))
-        , React.createElement(ReadRow, { name: L.t('kn.f.projects'),}, about(o))
+        , React.createElement(ReadRow, { name: L.t('kn.f.projects'), hint: o.elsewhere ? React.createElement(SeenOnly, { kind: "part",} ) : null,}, about(o))
         , link ? null : React.createElement(React.Fragment, null, React.createElement(ReadRow, { name: L.t('kn.col.read'), hint: L.t('kn.every.' + o.every),}, sourceRead(L, o))
         , React.createElement(ReadRow, { name: L.t('kn.col.facts'), hint: waits ? L.t('kn.waitN', { n: waits }) : null,}, onFacts && n ? React.createElement(InlineLink, { onClick: onFacts,}, L.plural(n, 'n.facts')) : L.plural(n, 'n.facts')))
-        , React.createElement(ReadRow, { name: L.t('kn.f.shown'),}, seen(S.shownTo(o)))
-        , link ? null : React.createElement(ReadRow, { name: L.t('kn.f.open'),}, seen(o.open))
+        , React.createElement(ReadRow, { name: L.t('kn.f.shown'),}, seen(S.shownTo(data, o)))
+        , link ? null : React.createElement(ReadRow, { name: L.t('kn.f.open'),}, seen(S.readTo(data, o)))
         , skipped(o)
       )
       , (o.parts || []).length ? React.createElement(PrefGroup, { title: L.t('kn.g.parts'),}
         , S.parts(o).map((x) => React.createElement(ReadRow, { key: x.path, name: x.path, hint: L.plural(x.n, 'n.notes'),}, means(x.means)))
         , edit ? React.createElement(PrefActs, null, React.createElement(Button, { onClick: busy ? undefined : () => { setV(fresh()); setStep('check'); },}, L.t('kn.change'))) : null
       ) : null
-      , React.createElement(ChangeLog, { data: data, log: o.log,} )
+      , o.reads ? null : React.createElement(ChangeLog, { data: data, log: o.log,} )
     ));
 }
 
@@ -42926,7 +43481,7 @@ function ItemForm({ data, itemKey, at, edit, onClose, onCancel, onSaved, onOpen,
           /* what it is found by on the board: a story, a task and a bug (GanttLabels) */
           , G.takes(v.type) ? React.createElement(Pref, { name: L.t('it.f.priority'), field: true,}
             , () => React.createElement(Select, { label: L.t('it.f.priority'), hideLabel: true, value: v.priority || 'normal', onChange: set('priority'), options: NS.GanttTasks.PRIORITIES.map((p) => ({ value: p, label: L.t('tasks.prio.' + p) })),} )) : null
-          , G.takes(v.type) ? React.createElement(Pref, { name: L.t('it.f.labels'), hint: L.t('it.h.labels'), optional: true, error: over ? L.t('it.err.label', { max: L.fmtNum(G.MAX), n: L.fmtNum(over) }) : asks ? L.t('it.err.labelLeft', { word }) : null, field: true,}
+          , G.takes(v.type) ? React.createElement(Pref, { name: L.t('it.f.labels'), hint: L.t('it.h.labels'), optional: true, error: over ? L.t('it.err.label', { max: L.fmtNum(G.MAX), n: L.fmtNum(over) }) : asks ? L.t('it.err.labelLeft', { word }) : unsure ? null : e('labels'), field: true,}
             , (a) => React.createElement(NS.LabelsField, { ...a, key: round, label: L.t('it.f.labels'), values: v.labels || [], options: inUse, max: G.MAX, onTyped: setTyped, asks: asks,
               onChange: (x) => set('labels')(G.settle(data, x, old)),} )) : null
           , v.type !== 'epic' ? React.createElement(Pref, { name: L.t('it.f.ai'), hint: L.t('it.h.ai'), field: true,}
@@ -43682,7 +44237,7 @@ function AutomationRows({ ws, put, lock, plan, aiOn, jira }) {
     return (React.createElement('div', { className: "vk-editform", ref: box,}
       , React.createElement(PrefGroup, { title: L.t('auto.g.running'), empty: list.length ? null : L.t('auto.none'),}
         , list.map((a) => (
-          React.createElement(Pref, { key: a.id, name: sentence(a), hint: a.action === 'draftReport' && !aiOn ? L.t('auto.needsAi') : React.createElement(React.Fragment, null, L.t('auto.changes.' + A.changes(a)), said(a) ? React.createElement('span', { className: "vk-rulenote",}, React.createElement(Icon, { name: "alert", size: "s",} ), said(a)) : null),}
+          React.createElement(Pref, { key: a.id, name: sentence(a), hint: a.action === 'draftReport' && !aiOn ? L.t('auto.needsAi') : React.createElement(React.Fragment, null, L.t('auto.changes.' + A.changes(a)), said(a) ? heedLine(said(a)) : null),}
             , React.createElement('span', { className: "vk-suggest__acts",}
               , React.createElement(Toggle, { hideLabel: true, label: L.t('auto.onOf', { what: sentence(a) }), checked: !!a.on, onChange: (x) => save(A.save(list, Object.assign({}, a, { on: x }))),} )
               , React.createElement('span', { 'data-automation': a.id,}, React.createElement(Button, { kind: "ghost", icon: "pencil", onClick: lock ? undefined : () => open(Object.assign({}, a), a.id),}, L.t('auto.edit')))))))
@@ -44372,6 +44927,7 @@ const MCP_RIGHTS = ['read', 'propose'];
  * where the person picks the rights); each connected client: its name and account, «connected · last used», a
  * Segmented of two («Read only», «Read and record»), «Disconnect» beside it, under the name where both do not fit. The right that is chosen already is not saved again.
  * A client with `places` is a block of its own under the card instead, with a row a workspace (ClientSpaces); two of one name are told apart by the day and time they were allowed. One that proves to be in no workspace by now leaves the list, which says so once.
+ * One connected at this workspace's own address (`alone`) says under its name that it works here alone, so nobody looks for «Add a workspace» on it.
  * A client of another kind (`other`: Cursor, a team's own agent) is named by the name it registered with alone. A change
  * the server refuses keeps the row as it was and says why under it, until the next change goes through.
  * The client sees only what the person may see; history names it for that person («Cursor for Ilya Chernov»). Nothing of the person's
@@ -44419,7 +44975,7 @@ function ClientRows({ mcp, onSave, allowed, here, onPlaces, onDisconnect, onSign
         , said
         , list.length ? plain.map((c) => (
           React.createElement(PrefRow, { key: c.id, className: "vk-clientrow",}
-            , React.createElement('div', { className: "vk-clientrow__who",}, React.createElement(PrefText, { name: nameOf(c) + ' · ' + c.account, hint: L.t('mcp.since', { at: when(c.at) }) + ' · ' + (c.last ? L.t('mcp.last', { at: when(c.last) }) : L.t('mcp.never')),} ))
+            , React.createElement('div', { className: "vk-clientrow__who",}, React.createElement(PrefText, { name: nameOf(c) + ' · ' + c.account, hint: L.t('mcp.since', { at: when(c.at) }) + ' · ' + (c.last ? L.t('mcp.last', { at: when(c.last) }) : L.t('mcp.never')) + (c.alone ? ' · ' + L.t('clientws.alone') : ''),} ))
             , React.createElement(PrefPart, { kind: "ctl", as: "div", className: "vk-clientrow__ctl",}
               , c.rights ? React.createElement(Segmented, { label: L.t('mcp.rights'), value: c.rights, onChange: (r) => { if (r !== c.rights) save(c.id, list.map((x) => (x.id === c.id ? Object.assign({}, x, { rights: r }) : x))); },
                 options: MCP_RIGHTS.map((r) => ({ value: r, label: L.t('mcp.rights.' + r) })),} ) : null
@@ -44637,7 +45193,7 @@ function GithubRows({ github, data, onAdd, busy, lock, onProject, app }) {
               , ACCOUNT_ASKED.includes(a.state) ? React.createElement(InlineLink, { href: 'https://github.com/' + a.login, external: true,}, L.t('ghapp.orgPage')) : a.url ? React.createElement(InlineLink, { href: a.url, external: true,}, L.t('gh.manage')) : null
               , a.state === 'gone' && add ? React.createElement(Button, { busy: busy, onClick: busy ? undefined : add,}, L.t('ghapp.askAgain')) : null))))
           : React.createElement(ReadRow, { name: L.t('gh.noAccounts'), hint: L.t('gh.noAccountsHint'),}, "—")
-        , add ? React.createElement(Pref, { name: L.t('ghapp.another'), hint: React.createElement(React.Fragment, null, L.t('ghapp.orgOwner'), NS.GanttGithubApp.mustOpen(app, accounts) ? googleHeed(React.createElement(React.Fragment, null, L.t('ghapp.needsPublic'), " " , L.t('ghapp.publicMeans'), app.url ? React.createElement(React.Fragment, null, " " , React.createElement(InlineLink, { href: app.url, external: true,}, L.t('ghapp.open'))) : null)) : null),}
+        , add ? React.createElement(Pref, { name: L.t('ghapp.another'), hint: React.createElement(React.Fragment, null, L.t('ghapp.orgOwner'), NS.GanttGithubApp.mustOpen(app, accounts) ? heedLine(React.createElement(React.Fragment, null, L.t('ghapp.needsPublic'), " " , L.t('ghapp.publicMeans'), app.url ? React.createElement(React.Fragment, null, " " , React.createElement(InlineLink, { href: app.url, external: true,}, L.t('ghapp.open'))) : null)) : null),}
           , React.createElement(Button, { icon: "plus", busy: busy, onClick: busy ? undefined : add,}, L.t('gh.add'))) : null
       )
       , projects.length ? React.createElement(PrefGroup, { title: L.t('gh.g.projects'),}
@@ -44721,7 +45277,7 @@ function GithubAppStep({ app, draft, put, onApp, lock }) {
           , (a) => React.createElement(TextInput, { ...a, kind: "address", before: "github.com/", value: draft.org, onChange: set('org'), onBlur: draft.org ? form.leave('org') : undefined,} )) : null
         , React.createElement(Pref, { name: step(2, 'ghapp.others'), field: true,}
           , () => two('others', [[false, 'no'], [true, 'yes']]))
-        , React.createElement(PrefLine, { live: true,}, draft.others ? googleHeed(L.t('ghapp.goesPublic') + ' ' + L.t('ghapp.publicMeans')) : L.t('ghapp.private.' + draft.owner))
+        , React.createElement(PrefLine, { live: true,}, draft.others ? heedLine(L.t('ghapp.goesPublic') + ' ' + L.t('ghapp.publicMeans')) : L.t('ghapp.private.' + draft.owner))
         , form.failure ? React.createElement(FieldError, { banner: true,}, form.failure) : null
         , React.createElement(Pref, { name: step(3, 'ghapp.go'), hint: L.t('ghapp.goHint'),}, React.createElement(Button, { kind: "primary", submit: true, busy: form.saving,}, L.t(failed ? 'toast.retry' : 'ghapp.continue')))
       )
@@ -44759,7 +45315,7 @@ function GithubAppWait({ app, onAgain, onCancel, lock }) {
       , asked ? React.createElement(ReadRow, { name: L.t('ghapp.others'),}, L.t(asked.others ? 'ghapp.others.yes' : 'ghapp.others.no')) : null
       , React.createElement(TestRow, { name: L.t('ghapp.wait'), state: act.busy === 'again' ? 'testing' : 'idle', lock: lock || !!act.busy, ready: true, onTest: run('again', onAgain, 'ghapp.noStart'), label: L.t(quiet ? 'ghapp.startAgain' : 'ghapp.openAgain'), icon: "external",}
         , React.createElement(PrefPart, { kind: "hint",}, from === null ? L.t('ghapp.hour') : L.t('ghapp.since', { from: clock(from), to: clock(from + G.HOUR * 60000) }))
-        , quiet ? React.createElement(PrefPart, { kind: "hint",}, googleHeed(L.t('ghapp.quiet.' + (asked && asked.owner === 'org' ? 'org' : 'me'), { cancel: L.t('form.cancel') }))) : null
+        , quiet ? React.createElement(PrefPart, { kind: "hint",}, heedLine(L.t('ghapp.quiet.' + (asked && asked.owner === 'org' ? 'org' : 'me'), { cancel: L.t('form.cancel') }))) : null
       )
       , act.why ? React.createElement(FieldError, { banner: true,}, act.why) : null
       , React.createElement(PrefActs, null, React.createElement(Button, { kind: "ghost", busy: act.busy === 'cancel', onClick: run('cancel', onCancel, 'toast.failed'),}, L.t('form.cancel')))
@@ -49028,6 +49584,8 @@ Object.assign(NS, { TeamsRows, TEAM_BLANK });
 function projectRoleName(L, role) { return role.name || L.t('roles.name.' + role.id); }
 /** The role somebody is invited with, by its name: a ready role's id, or the name of one of the workspace's own as the host sends it. */
 function invitedRole(L, role) { return projectRoleName(L, NS.GanttRoles.ready(role) || { name: role }); }
+/** What a role of the workspace's own is a copy of, in words; null where that one was removed since. */
+function roleOrigin(L, data, role) { const of = NS.GanttRoles.byId(data, role.from); return of ? L.t('roles.copyOf', { name: projectRoleName(L, of) }) : null; }
 /** Whose records a row reaches, in the words of what the kind is about: a project, a person, the workspace. */
 function roleWhose(L, kind, whose) { return L.t('roles.whose.' + (whose === 'own' ? 'own' : kind.of + '.' + whose)); }
 /** An act Vikha does not have for a kind: a dash, said in words to a reader. */
@@ -49067,11 +49625,13 @@ function RoleKindLine({ id, name, says, notes, acts, has, no, open, onOpen, onTi
  *
  * @remarks
  * Props: `data` (the plan), `viewer` (the member who looks: what they do not have is greyed out), `role` (as it stands), `was` (as it was saved, or null: what
- * differs says under its name what it was; `wasKey` - in other words than «Was: …»), `projects` (where its acts are given, all when absent; `chosen` - an exception for chosen projects: the workspace's own rows and «All projects»
- * are not in it), `leaks` (names of the projects where the one sum of people's cost gives a rate away; those the viewer has no part in are counted), `onChange(role)` (absent: read only).
+ * differs says under its name what it was; `wasKey` - in other words than «Was: …»), `chosen` (an exception for chosen projects: the workspace's own rows and «All projects»
+ * are not in it), `leaks` (names of the projects where the one sum of people's cost gives a rate away; those the viewer has no part in are counted), `wrong` (the kinds whose change was refused: said under their names), `may(role, kind)` (an exception: whether the save would take the table changed so in that row; absent - the measure of a role's edit), `onChange(role)` (absent: read only).
  *
+ * - What the viewer does not have they neither give nor take away: such a tick is grey, whether it stands or not (GanttRoles.adds; in an exception GanttRoles.passes, on the record it would make). «People of own teams» are others for everyone, so only who has the act for everyone gives it; the choice stands there and says so.
  * - Any act needs seeing: ticking one ticks «Sees», and clearing «Sees» clears the row (GanttRoles.tick).
  * - An act Vikha does not have for a kind is a dash, said in words to a reader; a closed row says «Closed» in place of whose.
+ * - A client's role has its four rows, and of the acts only seeing and deciding (GanttRoles.offers).
  * - Closed amounts are said to be closed under the row's name, so a person with the role never takes them for zero.
  * - On a phone a kind is one line in words, and opens in place to its ticks: twenty-two rows of six controls do not fit there.
  *
@@ -49085,13 +49645,17 @@ function RoleKindLine({ id, name, says, notes, acts, has, no, open, onOpen, onTi
  * @task VK-440 (CodeStreamly/Vikha#440)
  * @task VK-477 (CodeStreamly/Vikha#477)
  */
-function RoleTable({ data, viewer, role, was, wasKey, projects, chosen, leaks, onChange }) {
-  const L = useI18n(), R = NS.GanttRoles, phone = useUnder('bp-phone'), [open, setOpen] = React.useState(null);
-  // the workspace's settings and roles belong to no project
-  const kinds = R.GROUPS.map(([key, ids]) => ({ key, title: L.t('roles.group.' + key), rows: ids.map((id) => R.KINDS.find((k) => k.id === id)).filter((k) => !chosen || k.whose.length > 1) }));
+function RoleTable({ data, viewer, role, was, wasKey, chosen, leaks, wrong, may, onChange }) {
+  const L = useI18n(), R = NS.GanttRoles, phone = useUnder('bp-phone'), [open, setOpen] = React.useState(null), offers = (k) => R.offers(role, k.id);
+  // a client's role has only what can be opened to a client; the workspace's settings and roles belong to no project
+  const kinds = R.GROUPS.map(([key, ids]) => ({ key, title: L.t('roles.group.' + key), rows: ids.map((id) => R.KINDS.find((k) => k.id === id)).filter((k) => offers(k).length && (!chosen || k.whose.length > 1)) })).filter((g) => g.rows.length);
   const name = (k) => L.t('roles.kind.' + k.id);
   const row = (k) => R.row(role, k.id);
-  const barred = (k) => (onChange ? R.barred(data, viewer, role, k.id, projects) : k.acts);
+  // a change of a row is the viewer's to make when they have all that it gives and takes away
+  const only = (r, k) => Object.assign({}, r, { can: r.can[k.id] ? { [k.id]: r.can[k.id] } : {} });
+  const free = (k, next) => (may ? may(next, k.id) : !R.adds(data, viewer, was ? only(was, k) : null, only(next, k)).length);
+  // (asked once for a row, whatever draws it)
+  const asked = {}, barred = (k) => (asked[k.id] = asked[k.id] || (onChange ? offers(k).filter((a) => !free(k, R.tick(role, k.id, a, !row(k).do.includes(a)))) : k.acts));
   const tick = (k, act, on) => onChange && onChange(R.tick(role, k.id, act, on));
   const changed = (k) => !!was && roleRowLine(L, k, R.row(was, k.id)) !== roleRowLine(L, k, row(k));
   const shut = { payments: 'roles.shut.payments', costs: 'roles.shut.costs', contracts: 'roles.shut.contracts' };
@@ -49100,26 +49664,28 @@ function RoleTable({ data, viewer, role, was, wasKey, projects, chosen, leaks, o
     const closed = !row(k).do.length;
     return (React.createElement(React.Fragment, null, L.t(closed && shut[k.id] ? shut[k.id] : 'roles.kindHint.' + k.id)
       , k.id === 'costs' && !closed && R.oneSum(role) ? React.createElement('span', { className: "vk-roles__line",}, L.t('roles.oneSum')) : null
-      , k.id === 'costs' && leaks.length ? React.createElement('span', { className: "vk-roles__line is-warning" ,}, React.createElement(Icon, { name: "alert", size: "s",} ), L.t('roles.tells', { projects: leaks.join(', ') })) : null
-      , changed(k) ? React.createElement('span', { className: "vk-roles__line is-was" ,}, L.t(wasKey || 'roles.was', { what: roleRowLine(L, k, R.row(was, k.id)) })) : null));
+      , k.id === 'costs' && leaks.length ? React.createElement('span', { className: "vk-roles__line",}, heedLine(L.t('roles.tells', { projects: leaks.join(', ') }))) : null
+      , changed(k) ? React.createElement('span', { className: "vk-roles__line is-was" ,}, L.t(wasKey || 'roles.was', { what: roleRowLine(L, k, R.row(was, k.id)) })) : null
+      , (wrong || []).includes(k.id) ? React.createElement('span', { className: "vk-roles__line", role: "alert",}, heedLine(L.t('roles.err.over'))) : null));
   };
   const whose = (k) => {
     const r = row(k);
     if (!r.do.length) return React.createElement(Meta, null, L.t('roles.shut'));
-    // wider than what the viewer has cannot be given; what stands now stays in the list (`@`: a value of `all` would make it a filter, Select)
-    const options = !onChange ? [] : R.whoses(role, k.id).filter((w) => w === r.whose || (!(chosen && w === 'all' && k.of !== 'person') && !R.beyond(data, viewer, { can: { [k.id]: { do: r.do, whose: w } } }, projects).length));
+    // what the viewer cannot give or take away is not offered, but for the people of own teams, which says why; what stands now stays in the list (`@`: a value of `all` would make it a filter, Select)
+    const options = !onChange ? [] : R.whoses(data, role, k.id).filter((w) => w === r.whose || (!(chosen && w === 'all' && k.of !== 'person') && (w === 'people' || free(k, R.reach(role, k.id, w)))));
+    const off = (w) => w === 'people' && w !== r.whose && !free(k, R.reach(role, k.id, w));
     return options.length > 1 ? React.createElement(Select, { label: L.t('roles.tick', { kind: name(k), act: L.t('roles.col.whose') }), hideLabel: true, value: '@' + r.whose, onChange: (w) => onChange(R.reach(role, k.id, w.slice(1))),
-      options: options.map((w) => ({ value: '@' + w, label: roleWhose(L, k, w) })),} ) : roleWhose(L, k, r.whose);
+      options: options.map((w) => Object.assign({ value: '@' + w, label: roleWhose(L, k, w) }, off(w) ? { off: true, hint: L.t('roles.whose.peopleWhy') } : {})),} ) : roleWhose(L, k, r.whose);
   };
-  const lead = React.createElement(Lead, null, [phone ? null : 'roles.dash', onChange ? 'roles.any' : null, onChange && R.KINDS.some((k) => barred(k).length) ? 'roles.greyed' : null].filter(Boolean).map((k) => L.t(k)).join(' '));
+  const lead = React.createElement(Lead, null, [phone ? null : 'roles.dash', onChange ? 'roles.any' : null, onChange && kinds.some((g) => g.rows.some((k) => barred(k).some((a) => offers(k).includes(a)))) ? 'roles.greyed' : null].filter(Boolean).map((k) => L.t(k)).join(' '));
   if (phone) return (
     React.createElement(React.Fragment, null, onChange ? lead : null, kinds.map((g) => React.createElement(PrefGroup, { key: g.key, title: g.title,}, g.rows.map((k) => (
-      React.createElement(RoleKindLine, { key: k.id, id: k.id, name: name(k), says: roleRowLine(L, k, row(k)), notes: notes(k), acts: k.acts, has: row(k).do, no: barred(k), open: open === k.id, onOpen: (on) => setOpen(on ? k.id : null), onTick: (a, on) => tick(k, a, on),}
+      React.createElement(RoleKindLine, { key: k.id, id: k.id, name: name(k), says: roleRowLine(L, k, row(k)), notes: notes(k), acts: offers(k), has: row(k).do, no: barred(k), open: open === k.id, onOpen: (on) => setOpen(on ? k.id : null), onTick: (a, on) => tick(k, a, on),}
         , row(k).do.length ? React.createElement(Pref, { name: L.t('roles.col.whose'), field: true,}, () => whose(k)) : null)))))));
   return (React.createElement(React.Fragment, null, lead
     , React.createElement(TableFrame, { label: L.t('roles.table'),}, React.createElement(DataTable, { label: L.t('roles.table'), nameLabel: L.t('roles.col.what'), rowKey: (k) => k.id, groups: kinds,
       name: (k) => ({ title: name(k), sub: notes(k) }),
-      cols: R.ACTS.map((a) => ({ key: a, label: L.t('roles.act.' + a), cell: (k) => (k.acts.includes(a)
+      cols: R.ACTS.filter((a) => kinds.some((g) => g.rows.some((k) => offers(k).includes(a)))).map((a) => ({ key: a, label: L.t('roles.act.' + a), cell: (k) => (offers(k).includes(a)
         ? React.createElement(Checkbox, { checked: row(k).do.includes(a), disabled: barred(k).includes(a), label: L.t('roles.tick', { kind: name(k), act: L.t('roles.act.' + a) }), onChange: (on) => tick(k, a, on),} )
         : React.createElement(RoleNoAct, null )) }))
         .concat([{ key: 'whose', label: L.t('roles.col.whose'), start: true, cell: whose }]),} ))));
@@ -49154,9 +49720,15 @@ function RoleLook({ data, viewer, role, name, onLook }) {
  *
  * - The list: a ready role says what it is for and whether the workspace changed it; an own one, what it is a copy of; both, how many people have it on how many projects.
  * - A role: who has it, its table, and at the foot what the change touches before it is saved. «Bring back how it was» puts a ready role's own ticks into the table; saving them is saving a change.
+ * - The ready roles are a set to start from, and the list says so. What is ticked in a role is all that it gives, whatever its name.
+ * - A client's role (`client`: the ready one and every copy of it) says so over its table, that nothing else can be opened by it, and that what was opened to a client separately stays; nothing in the form changes that.
  * - A new role starts as a copy of another and never opens more than its maker has (GanttRoles.within).
  * - «See it as this role» takes the role as it stands in the form, saved or not, and the form is as it was left on the way back (RoleLook).
- * - An own role is deleted in place; the question is which role its people get instead.
+ * - What a change touches is counted by whom it really changes: one with an exception for the changed row on every project of theirs is not among them (GanttRoles.touches).
+ * - Where the workspace keeps no teams, the ready role that lives by them is neither copied nor given in place of another, and is listed only while somebody has it or it was changed (GanttRoles.offered).
+ * - A new role whose source was removed meanwhile is not made until another is chosen to start from.
+ * - It is deleted by who has all that its people would gain or lose (GanttRoles.removing); for anybody else the button is there and says why it is off, and only roles that may be given in its place are offered. It says that sources of knowledge open to it do not open to another role: to the owner with their number, where there are any; to anybody else, who may not see them all, without one.
+ * - An own role is deleted in place; the question is which role its people get instead, and it is answered by the one who asks, no role stands there first: a team's for a team's one, a client's for a client's one.
  * - A role the viewer has is read only for them: nobody widens their own access (OWASP Authorization: least privilege; the server checks it too).
  *
  * Going to another role, tab or page with something not saved asks in the page's bar (UnsavedContext).
@@ -49164,7 +49736,7 @@ function RoleLook({ data, viewer, role, name, onLook }) {
  * Apple HIG, Lists and tables, and Material 3, list-detail: a row opens its detail in place. WCAG 2.2: 2.4.3 - the focus goes to what opened and back to its row; 3.3.1 - an error at its field;
  * 3.3.4 - a change of rights says what it touches before it is made.
  *
- * States: the list, no own roles, read only, one opened, one's own role, changed, a new one, invalid, saving, refused, deleting with people and without.
+ * States: the list, no own roles, read only, one opened, one's own role, a client's, changed, a new one, invalid, a row that may not be changed, saving, refused, deleting with people and without, one that the viewer may not delete.
  *
  * Used in: WorkspaceSettingsPage («People»).
  *
@@ -49177,7 +49749,7 @@ function RolesRows({ data, viewer, edit }) {
   const [ed, setEd] = React.useState(null);
   // a role that is there opens on its name, a new one on the field for it
   const { box: ref, from } = useFormPlace('data-role', ed ? ed.role.id : null, ed && ed.was ? 'h2' : 'input');
-  const all = R.list(data), name = (r) => projectRoleName(L, r);
+  const all = R.list(data), offered = R.offered(data), gives = (id) => offered.some((r) => r.id === id), name = (r) => projectRoleName(L, r);
   const can = (what) => !!edit && R.may(data, viewer, 'roles', what);
   const moved = !!ed && (!ed.was ? !!ed.role.name.trim() || ed.touched : R.diff(ed.was, ed.role).length > 0 || (ed.role.name || '') !== (ed.was.name || ''));
   useUnsaved(moved);
@@ -49191,13 +49763,19 @@ function RolesRows({ data, viewer, edit }) {
     if (asks === asked.current) return; asked.current = asks;
     const el = ref.current && ref.current.querySelector(asks ? '[data-role="gone"] button' : '.vk-btn--danger-ghost'); if (el) el.focus();
   }, [asks]);
+  // the role goes for each of its people as if their access were changed by hand: what they gain and lose is the viewer's to have
+  const gone = ed && ed.was && !ed.was.ready && !moved && can('delete') && can('change') && R.changes(data, viewer, ed.was.id) ? ed.was : null, theirs = gone ? held(gone.id).people.length : 0;
+  const same = gone ? offered.filter((r) => r.id !== gone.id && !!r.client === !!gone.client) : [], judged = React.useMemo(() => (gone ? R.removing(data, viewer, gone.id) : null), [data, viewer, gone]), fits = (to) => !judged(to).length;
+  const freed = React.useMemo(() => !!gone && (theirs ? same.some((r) => fits(r.id)) : fits(null)), [data, viewer, gone]);
+  // which role its people get is chosen, none is taken for the person; with nobody's role to give them it cannot be removed: they would be left with none
+  const others = React.useMemo(() => (asks && freed ? same.filter((r) => fits(r.id)) : []), [data, viewer, gone, asks, freed]);
   if (!ed) {
-    const item = (r) => React.createElement('div', { key: r.id, 'data-role': r.id,}, React.createElement(ListRow, { title: name(r), sub: r.ready ? L.t('roles.about.' + r.id) : L.t('roles.copyOf', { name: name(R.byId(data, r.from) || { name: r.from }) }), onClick: () => show(r),
+    const item = (r) => React.createElement('div', { key: r.id, 'data-role': r.id,}, React.createElement(ListRow, { title: name(r), sub: r.ready ? L.t('roles.about.' + r.id) : roleOrigin(L, data, r), onClick: () => show(r),
       aside: React.createElement(React.Fragment, null, r.changed ? React.createElement(Tag, { tone: "info",}, L.t('roles.changed')) : null, React.createElement('span', null, held(r.id).line)),} ));
-    const own = all.filter((r) => !r.ready);
+    const there = R.shown(data), own = there.filter((r) => !r.ready);
     return (
       React.createElement('div', { className: "vk-editform", ref: ref,}
-        , React.createElement(PrefGroup, { title: L.t('roles.g.ready'),}, all.filter((r) => r.ready).map(item))
+        , React.createElement(PrefGroup, { title: L.t('roles.g.ready'), note: L.t('roles.g.readyNote'),}, there.filter((r) => r.ready).map(item))
         , React.createElement(PrefGroup, { title: L.t('roles.g.own'), empty: own.length ? null : L.t('roles.noOwn'),}, own.map(item))
         , can('create') ? React.createElement(PrefActs, { 'data-role': "new",}, React.createElement(Button, { icon: "plus", onClick: () => start('member', 'new'),}, L.t('roles.new'))) : null
         , can('change') || can('create') ? null : React.createElement(Lead, null, L.t('roles.readOnly'))
@@ -49205,26 +49783,33 @@ function RolesRows({ data, viewer, edit }) {
   }
   const role = ed.role, was = ed.was, busy = !!act.busy, own = !role.ready, h = was ? held(was.id) : null;
   const lock = busy || (was ? !can('change') || !R.changes(data, viewer, was.id) : !can('create'));
-  const put = (x) => setEd((o) => Object.assign({}, o, { role: x, touched: true }));
+  const put = (x) => setEd((o) => Object.assign({}, o, { role: x, touched: true, over: null }));
   const titled = own ? role.name || '' : '', twin = own && all.some((r) => r.id !== role.id && name(r).trim().toLowerCase() === titled.trim().toLowerCase());
-  const wrong = !own ? null : !titled.trim() ? 'roles.err.name' : twin ? 'roles.err.taken' : null;
+  // the role a new one is copied from was removed meanwhile: whose it would be is not known, so another is chosen before it is made
+  const source = !was && !R.byId(data, role.from);
+  const wrong = !own ? null : source ? 'roles.err.from' : !titled.trim() ? 'roles.err.name' : twin ? 'roles.err.taken' : null;
   const rows = was ? new Set(R.diff(was, role).map((x) => x.kind)).size : 0;
+  const hit = rows ? R.touches(data, role) : null;
   const back = role.ready ? R.diff(R.ready(role.id), role) : [];
   const save = (e) => {
     e.preventDefault(); if (lock) return;
-    if (wrong) { setEd((o) => Object.assign({}, o, { tried: true })); setTimeout(() => { const el = ref.current && ref.current.querySelector('[aria-invalid="true"]'); if (el) el.focus(); }, 0); return; }
+    if (wrong) { setEd((o) => Object.assign({}, o, { tried: true })); setTimeout(() => { const el = ref.current && ref.current.querySelector('[aria-invalid="true"], .is-invalid .vk-select__btn'); if (el) el.focus(); }, 0); return; }
     if (was && !moved) { shut(); return; }
-    const made = Object.assign({ id: role.id, can: role.can }, own ? { from: role.from, name: titled.trim() } : {}), action = !was ? 'role.add' : role.ready && !back.length ? 'role.back' : 'role.edit';
+    // what the viewer has was changed while the form was open: said at each row it is about
+    const over = Array.from(new Set(R.adds(data, viewer, was, role).map((x) => x.kind)));
+    if (over.length) { setEd((o) => Object.assign({}, o, { over })); return; }
+    const made = Object.assign({ id: role.id, can: role.can }, own ? { from: role.from, name: titled.trim() } : {}, own && role.client ? { client: true } : {}), action = !was ? 'role.add' : role.ready && !back.length ? 'role.back' : 'role.edit';
     // the history says each row that changed, the toast only the role
     const said = L.t('log.' + action, { name: name(made) }), what = was ? R.KINDS.map((k) => [L.t('roles.kind.' + k.id), roleRowLine(L, k, R.row(was, k.id)), roleRowLine(L, k, R.row(role, k.id))]).filter((x) => x[1] !== x[2]).map((x) => x[0] + ': ' + x[1] + ' → ' + x[2]) : [];
     act.run('save', () => edit.onSave(made, { action, comment: '', said, summary: [said].concat(what).join('; '), seen: was }), shut);
   };
-  // which role its people get: the one it was a copy of, unless it opens more than the viewer may give; then the one that opens least
-  // with nobody's role to give them it cannot be removed: they would be left with none
-  const opens = (r) => R.KINDS.reduce((n, k) => n + R.row(r, k.id).do.length, 0);
-  const others = was && own ? all.filter((r) => r.id !== was.id && !R.beyond(data, viewer, r).length) : [];
-  const to = ed.gone && h.people.length ? ed.gone.to || (others.find((r) => r.id === was.from) || others.slice().sort((a, b) => opens(a) - opens(b))[0] || {}).id : null;
-  const remove = () => act.run('gone', () => edit.onSave(was, { action: 'role.remove', to, comment: '', said: true, summary: to ? L.t('log.role.removeTo', { name: name(was), to: name(R.byId(data, to)) }) : L.t('log.role.remove', { name: name(was) }) }), shut);
+  const to = ed.gone && h.people.length && others.some((r) => r.id === ed.gone.to) ? ed.gone.to : null, none = asks && h.people.length > 0 && !to, sources = asks ? NS.GanttSources.openTo(data, was.id) : 0;
+  // only the owner has every source in their plan: to anybody else a number would be of those they see
+  const closes = !asks || was.client ? null : !viewer || viewer.role !== 'owner' ? L.t('roles.sourcesAny') : sources ? L.t('roles.sources', { n: sources }) : null;
+  const remove = () => {
+    if (none) { setEd((o) => Object.assign({}, o, { gone: Object.assign({}, o.gone, { tried: true }) })); setTimeout(() => { const el = ref.current && ref.current.querySelector('[data-role="gone"] .vk-select__btn'); if (el) el.focus(); }, 0); return; }
+    act.run('gone', () => edit.onSave(was, { action: 'role.remove', to, comment: '', said: true, summary: to ? L.t('log.role.removeTo', { name: name(was), to: name(R.byId(data, to)) }) : L.t('log.role.remove', { name: name(was) }) }), shut);
+  };
   const who = h ? (data.members || []).filter((m) => h.people.includes(NS.GanttAccess.key(m))).map((m) => ((data.people || []).concat(data.stakeholders || []).find((p) => p.id === m.person) || { name: m.email || m.person }).name).join(', ') : '';
   const mine = !!was && can('change') && !R.changes(data, viewer, was.id);
   // a project the viewer has no part in is counted, never named: they do not know that it exists
@@ -49233,29 +49818,31 @@ function RolesRows({ data, viewer, edit }) {
     React.createElement('div', { ref: ref,}, React.createElement(EditForm, { form: { saving: busy }, lock: lock, onSubmit: save,}
       , React.createElement('div', { className: "vk-roles__head",}, React.createElement(Button, { kind: "ghost", icon: "chevronLeft", onClick: busy ? undefined : leave,}, L.t('roles.all'))
         , React.createElement('h2', { className: "vk-setpage__part", tabIndex: -1,}, was ? name(was) : L.t('roles.new')), was && back.length ? React.createElement(Tag, { tone: "info",}, L.t('roles.changed')) : null
-        , role.ready ? React.createElement(Lead, null, L.t('roles.about.' + role.id)) : null)
+        , role.ready ? React.createElement(Lead, null, L.t('roles.about.' + role.id)) : null, role.client ? React.createElement(Lead, null, L.t('roles.clientHint'), " " , L.t('roles.clientApart')) : null)
       , React.createElement(PrefGroup, null
-        , own ? React.createElement(Pref, { name: L.t('roles.f.name'), error: ed.tried && wrong ? L.t(wrong) : null, field: true,}, (a) => React.createElement(TextInput, { ...a, value: titled, onChange: (v) => put(Object.assign({}, role, { name: v })), maxLength: 40,} )) : null
+        , own ? React.createElement(Pref, { name: L.t('roles.f.name'), error: ed.tried && wrong && !source ? L.t(wrong) : null, field: true,}, (a) => React.createElement(TextInput, { ...a, value: titled, onChange: (v) => put(Object.assign({}, role, { name: v })), maxLength: 40,} )) : null
         , was ? React.createElement(Pref, { name: L.t('roles.f.held'), hint: who || null,}, React.createElement(Meta, null, h.line))
-          : React.createElement(Pref, { name: L.t('roles.f.from'), hint: L.t('roles.h.from'), field: true,}, () => React.createElement(Select, { label: L.t('roles.f.from'), hideLabel: true, value: role.from, options: all.map((r) => ({ value: r.id, label: name(r) })),
-            onChange: (id) => put(Object.assign(R.within(data, viewer, R.copy(data, id, role.name)), { id: role.id, from: id })),} ))
+          : React.createElement(Pref, { name: L.t('roles.f.from'), hint: L.t('roles.h.from'), error: source ? L.t('roles.err.from') : null, field: true,}, (a) => React.createElement('div', { id: a.id, tabIndex: -1, 'aria-invalid': a.invalid || undefined,}, React.createElement(Select, { label: L.t('roles.f.from'), hideLabel: true, value: source ? '' : role.from, options: (source ? [{ value: '', label: L.t('access.pickRole') }] : []).concat(offered.map((r) => ({ value: r.id, label: name(r) }))),
+            onChange: (id) => id && put(Object.assign(R.within(data, viewer, R.copy(data, id, role.name)), { id: role.id, from: id })),} )))
       )
       , mine ? React.createElement(Lead, null, L.t('roles.mine')) : lock && !busy ? React.createElement(Lead, null, L.t('roles.readOnly')) : null
-      , React.createElement(RoleTable, { data: data, viewer: viewer, role: role, was: was, leaks: leaks, onChange: lock ? null : put,} )
-      , edit && edit.onPreview ? React.createElement(RoleLook, { data: data, viewer: viewer, role: role, name: own ? titled.trim() || L.t('roles.new') : name(role), onLook: busy ? undefined : edit.onPreview,} ) : null
+      , React.createElement(RoleTable, { data: data, viewer: viewer, role: role, was: was, leaks: leaks, wrong: ed.over, onChange: lock ? null : put,} )
+      , edit && edit.onPreview && !source ? React.createElement(RoleLook, { data: data, viewer: viewer, role: role, name: own ? titled.trim() || L.t('roles.new') : name(role), onLook: busy ? undefined : edit.onPreview,} ) : null
+      , gone && !freed ? React.createElement('div', { id: "roles-kept",}, React.createElement(Lead, null, L.t('roles.removeWhy'))) : null
       , act.why ? React.createElement(FieldError, { banner: true,}, act.said) : null
-      , lock && !busy ? (can('create') ? React.createElement(PrefActs, null, React.createElement(Button, { icon: "copy", onClick: () => start(was.id, was.id),}, L.t('roles.copy'))) : null)
+      , lock && !busy ? (can('create') && gives(was.id) ? React.createElement(PrefActs, null, React.createElement(Button, { icon: "copy", onClick: () => start(was.id, was.id),}, L.t('roles.copy'))) : null)
         : React.createElement('div', { className: "vk-setpage__bar vk-roles__bar" , hidden: !!(u && u.asking) || asks,}
-          , React.createElement('span', { className: "vk-setpage__said", role: "status",}, !was ? L.t('roles.reachesNobody') : !rows ? '' : L.t('roles.rows', { n: rows }) + '. ' + (h.people.length ? L.t('roles.reaches', { people: L.plural(h.people.length, 'n.people'), projects: L.plural(h.projects.length, 'n.projects') }) : L.t('roles.reachesNobody')))
-          , was && own && can('delete') && !moved && (others.length || !h.people.length) ? React.createElement(Button, { kind: "danger-ghost", icon: "trash", onClick: busy ? undefined : () => setEd((o) => Object.assign({}, o, { gone: { to: null } })),}, L.t('roles.remove')) : null
-          , was && !moved && can('create') ? React.createElement(Button, { kind: "ghost", icon: "copy", onClick: busy ? undefined : () => start(was.id, was.id),}, L.t('roles.copy')) : null
+          , React.createElement('span', { className: "vk-setpage__said", role: "status",}, !was ? L.t('roles.reachesNobody') : !rows ? '' : L.t('roles.rows', { n: rows }) + '. ' + (hit.people ? L.t('roles.reaches', { people: L.plural(hit.people, 'n.people'), projects: L.plural(hit.projects, 'n.projects') }) : L.t(h.people.length ? 'roles.reachesNone' : 'roles.reachesNobody')))
+          , gone ? React.createElement(Button, { kind: "danger-ghost", icon: "trash", disabled: !freed, describedBy: freed ? undefined : 'roles-kept', onClick: busy || !freed ? undefined : () => setEd((o) => Object.assign({}, o, { gone: { to: null } })),}, L.t('roles.remove')) : null
+          , was && !moved && can('create') && gives(was.id) ? React.createElement(Button, { kind: "ghost", icon: "copy", onClick: busy ? undefined : () => start(was.id, was.id),}, L.t('roles.copy')) : null
           , back.length && !R.adds(data, viewer, was, R.ready(role.id)).length ? React.createElement(Button, { kind: "ghost", onClick: busy ? undefined : () => put(Object.assign({}, role, { can: R.ready(role.id).can })),}, L.t('roles.back')) : null
           , React.createElement(Button, { kind: "ghost", onClick: busy ? undefined : shut,}, L.t('form.cancel'))
           , React.createElement(Button, { kind: "primary", submit: true, busy: act.busy === 'save',}, L.t(was ? 'form.save' : 'roles.create'))
         )
       , asks ? React.createElement('div', { 'data-role': "gone",}, React.createElement(PrefGroup, { title: L.t('roles.remove'),}
-        , h.people.length ? React.createElement(Pref, { name: L.t('roles.to', { people: L.plural(h.people.length, 'n.people') }), hint: L.t('roles.about.' + to) !== 'roles.about.' + to ? L.t('roles.about.' + to) : null, field: true,}, () => React.createElement(Select, { label: L.t('roles.to', { people: L.plural(h.people.length, 'n.people') }), hideLabel: true, value: to,
-          onChange: (x) => setEd((o) => Object.assign({}, o, { gone: { to: x } })), options: others.map((r) => ({ value: r.id, label: name(r) })),} )) : React.createElement(Pref, { name: L.t('roles.f.held'),}, React.createElement(Meta, null, L.t('roles.free')))
+        , h.people.length ? React.createElement(Pref, { name: L.t('roles.to', { people: L.plural(h.people.length, 'n.people') }), hint: to && R.byId(data, to).ready ? L.t('roles.about.' + to) : null, error: none && ed.gone.tried ? L.t('access.pickRole') : null, field: true,}, (a) => React.createElement('div', { id: a.id, tabIndex: -1, 'aria-invalid': a.invalid || undefined,}, React.createElement(Select, { label: L.t('roles.to', { people: L.plural(h.people.length, 'n.people') }), hideLabel: true, value: to || '',
+          onChange: (x) => x && setEd((o) => Object.assign({}, o, { gone: { to: x } })), options: (to ? [] : [{ value: '', label: L.t('access.pickRole') }]).concat(others.map((r) => ({ value: r.id, label: name(r) }))),} ))) : React.createElement(Pref, { name: L.t('roles.f.held'),}, React.createElement(Meta, null, L.t('roles.free')))
+        , closes ? React.createElement(PrefLine, null, closes) : null
         , React.createElement(PrefActs, null, React.createElement(Button, { kind: "danger", icon: "trash", busy: act.busy === 'gone', onClick: busy ? undefined : remove,}, L.t('roles.remove'))
           , React.createElement(Button, { kind: "ghost", onClick: busy ? undefined : () => setEd((o) => Object.assign({}, o, { gone: null })),}, L.t('roles.keepIt')))
       )) : null
@@ -49286,7 +49873,7 @@ function ProjectPeople({ data, list, onPerson, onRoles }) {
   const L = useI18n(), R = NS.GanttRoles, id = React.useId(), [open, setOpen] = React.useState(false);
   const known = (x) => (data.people || []).find((p) => p.id === x.person) || null;
   const name = (x) => { const p = known(x), s = p || !x.person ? null : NS.GanttStakeholders.byId(data, x.person); return p && onPerson ? React.createElement(InlineLink, { onClick: () => onPerson(p.id),}, p.name) : (p || s || {}).name || x.email || x.id; };
-  const role = (r) => { const own = R.byId(data, r.role); return (own ? projectRoleName(L, own) : r.role) + (r.everywhere ? ' ' + L.t('roles.at.everywhere') : ''); };
+  const role = (r) => { return accessRole(L, data, r.role) + (r.everywhere ? ' ' + L.t('roles.at.everywhere') : ''); };
   const row = (x) => (
     React.createElement(ReadRow, { key: x.id, name: name(x), hint: [x.manages ? L.t('roles.at.manages') : null, x.invited ? L.t('access.invitedOnly') : null].filter(Boolean).join(' · ') || null,}
       , x.owner ? L.t('roles.at.owner') : x.roles.length ? x.roles.map(role).join(', ') : React.createElement(ToneText, { tone: "warning",}, L.t('roles.at.none'))
@@ -49316,8 +49903,13 @@ function accessProjects(L, data, viewer, projects, most) {
   const seen = (data.projects || []).filter((p) => projects.includes(p.id) && NS.GanttRoles.sees(data, viewer, p.id)), far = projects.length - seen.length;
   return (seen.length > (most || 3) ? [L.plural(seen.length, 'n.projects')] : seen.map((p) => p.name)).concat(far ? [L.t('roles.tellsMore', { projects: L.plural(far, 'n.projects') })] : []).join(', ') || L.t('access.noProjects');
 }
-/** A role of a person by its name; one that is not in the workspace, by its id. */
-function accessRole(L, data, id) { return projectRoleName(L, NS.GanttRoles.byId(data, id) || { name: id }); }
+/** A role of a person by its name; of one that is not in the workspace any more, that it was removed. */
+function accessRole(L, data, id) { const role = NS.GanttRoles.byId(data, id); return role ? projectRoleName(L, role) : L.t('access.roleGone'); }
+/** Why a change of somebody's access is not taken, from what GanttRoles.passes answers: a role that is gone, an exception with no role beside it, what is not the viewer's to give or take, a project closed to them. */
+function accessRefused(L, not) {
+  const over = Array.from(new Set(not.filter((x) => x.kind).map((x) => L.t('roles.kind.' + x.kind))));
+  return not.some((x) => x.role) ? L.t('access.err.gone') : not.some((x) => x.except) ? L.t('access.err.asleep') : !over.length ? L.t('access.err.project') : L.t('access.err.over', { what: over.join(', ') });
+}
 /** What lets a person do something, in words: their role, their exception, that it is about themselves, that they are the owner. */
 function accessWhy(L, data, by) {
   const roles = by.filter((x) => !['owner', 'self', 'except'].includes(x)).map((x) => accessRole(L, data, x));
@@ -49350,7 +49942,7 @@ function ProjectsPick({ label, projects, options, held, busy, onChange }) {
 /** What a person's access comes to, for telling whether it changed: a client's by what is opened on each project and whether it reaches the ones to come, anybody else's as it is kept. */
 function accessMark(data, m) {
   const C = NS.GanttClient;
-  return JSON.stringify(C.only(m.roles) ? [m.roles.some((r) => r.projects === 'all'), Object.entries(C.opened(data, m)).sort()] : [m.roles, m.except || []]);
+  return JSON.stringify(C.only(data, m.roles) ? [m.roles.map((r) => r.role), m.roles.some((r) => r.projects === 'all'), Object.entries(C.opened(data, m)).sort()] : [m.roles, m.except || []]);
 }
 
 /**
@@ -49358,7 +49950,7 @@ function accessMark(data, m) {
  */
 function accessTold(L, data, viewer, before, made) {
   const R = NS.GanttRoles, C = NS.GanttClient, say = (projects) => accessProjects(L, data, viewer, projects, 12);
-  const wasClient = C.only(before.roles), client = C.only(made.roles), was = before.except || [], now = made.except || [];
+  const wasClient = C.only(data, before.roles), client = C.only(data, made.roles), was = before.except || [], now = made.except || [];
   const roles = Array.from(new Set(before.roles.concat(made.roles).map((x) => x.role)));
   const of = (l, id) => { const x = l.find((y) => y.role === id); return x ? say(x.projects) : L.t('access.none'); };
   const opens = !wasClient && !client ? [] : Array.from(new Set([before, made].flatMap((m) => Object.keys(C.opened(data, m))))).flatMap((p) => C.OPENS.map((k) => [say([p]) + ', ' + L.t('roles.kind.' + k)].concat([before, made].map((m) => clientOpensSays(L, C.level(data, m, k, p))))));
@@ -49382,6 +49974,8 @@ function accessTold(L, data, viewer, before, made) {
  * role and row changed, as it was and is; `onPreview(member, name)` shows Vikha as they would see it, over the settings; without `edit` the part only reads), `onBack()`, `onRemove` (takes the access away; null - the viewer may not).
  *
  * - «Roles on projects»: a role a row, with its projects - all, those to come too, or chosen ones - and a way to take it away; a role is added from the workspace's roles.
+ * - A role that was removed gives nothing: its row says so and offers another on the same projects, to a client only a client's; while it is gone the exceptions kept beside it say that they are not in effect, so that who chooses another role sees what stands again with it.
+ * - An exception that holds something the viewer has not got stays: its removal is off and says what is not theirs to take.
  * - «Exceptions for this person»: on chosen projects, or on all of theirs, the rows that differ from what the roles give (RoleTable; each says what it is without the exception). The one for a project counts before the one for all.
  * - «What they see and change»: a project at a time, each kind of data with what is done, whose, and why - the role that opens it widest, the exception, or that it is about themselves; what is closed in one sentence. It follows
  *   what is ticked above before it is saved.
@@ -49392,7 +49986,7 @@ function accessTold(L, data, viewer, before, made) {
  *
  * OWASP Authorization: least privilege, denied unless opened. WCAG 2.2: 3.3.4 - a change of rights says what it touches before it is made; 2.4.3 - the focus goes to what a press made. APG, Disclosure: an exception opens in place.
  *
- * States: read only, one's own, no role, a role the viewer may not give, an exception shut and open, changed, invalid, saving, refused.
+ * States: read only, one's own, no role, a role that was removed, a role the viewer may not give, an exception shut and open, changed, invalid, saving, refused.
  *
  * Used in: TeamAccess.
  *
@@ -49403,24 +49997,32 @@ function accessTold(L, data, viewer, before, made) {
 function PersonAccess({ data, viewer, member: newest, name, tags, edit, onBack, onRemove }) {
   const L = useI18n(), R = NS.GanttRoles, C = NS.GanttClient, u = React.useContext(UnsavedContext), act = useRowAct();
   // what someone else gave them meanwhile is drawn as it comes, until something is changed here (#428)
-  const dirty = React.useRef(false), member = useHeld(newest, dirty.current), read = JSON.stringify(R.kept(member));
-  const was = React.useMemo(() => { const k = R.kept(member); return { roles: k.roles || [], except: k.except || [] }; }, [read]);
+  const dirty = React.useRef(false), member = useHeld(newest, dirty.current), read = JSON.stringify(R.kept(data, member));
+  const was = React.useMemo(() => { const k = R.kept(data, member); return { roles: k.roles || [], except: k.except || [] }; }, [read]);
   const [st, setSt] = React.useState({ roles: was.roles, except: was.except, open: null, tried: false }), [at, setAt] = React.useState(null);
   const [taken, setTaken] = React.useState(read);
   if (taken !== read) { setTaken(read); setSt({ roles: was.roles, except: was.except, open: null, tried: false }); }
   const ref = React.useRef(null), next = React.useRef(null);
   const put = (patch) => { act.clear(); setSt((o) => Object.assign({}, o, patch)); };
   const lock = !edit || !R.assigns(data, viewer, member), busy = !!act.busy, still = lock || busy;
-  const given = (roles, except) => R.edit.give(member, roles, except);
+  const given = (roles, except) => R.edit.give(data, member, roles, except);
   const draft = given(st.roles, st.except), before = Object.assign({}, member, was);
   // an exception that was touched keeps only the rows that still differ
-  const made = member.role === 'owner' ? member : C.only(st.roles) ? draft : given(st.roles, st.except.map((x) => (was.except.includes(x) ? x : R.except(data, draft, x.projects, R.excepted(data, draft, x)))));
+  const making = (roles, except) => { const d = given(roles, except); return member.role === 'owner' ? member : C.only(data, roles) ? d : given(roles, except.map((x) => (was.except.includes(x) ? x : R.except(data, d, x.projects, R.excepted(data, d, x))))); };
+  const made = making(st.roles, st.except);
+  // what is offered here is what the save would take: each choice is asked about the record it would make (GanttRoles.passes), so that nothing chosen is refused at the end
+  const judged = React.useMemo(() => R.judge(data, viewer), [data, viewer]), sole = (id) => { const l = R.KINDS.filter((k) => k.id === id); return () => l; };
+  const refused = (x) => judged(member, making(x.roles.filter((y) => y.projects.length), x.except)), takes = (x) => !refused(x).length;
   // one who is a client and nothing else: what is opened to them on each project stands in place of exceptions
-  const client = C.only(st.roles), opens = client ? C.opened(data, draft) : null, wasOpen = C.only(was.roles) ? C.opened(data, before) : null;
-  const opened = (map) => { const m = C.open(member, map); return { roles: m.roles, except: m.except || [] }; };
+  const client = C.only(data, st.roles), opens = client ? C.opened(data, draft) : null, wasOpen = C.only(data, was.roles) ? C.opened(data, before) : null;
+  const opened = (map, roles) => { const m = C.open(data, Object.assign({}, member, { roles: roles || st.roles }), map); return { roles: m.roles, except: m.except || [] }; };
   // their projects changed: who becomes a client starts with what is proposed, or with what they had; who is no longer one alone keeps what was closed to them as exceptions, so a second role opens nothing by itself
   const opensLast = React.useRef(null); if (client) opensLast.current = opens;
-  const give = (roles) => (!C.only(roles) ? { roles, except: st.except } : roles[0].projects === 'all' ? { roles, except: st.except } : opened(C.chosen(opens || opensLast.current || wasOpen || {}, roles[0].projects)));
+  // the only role of a client was removed: they stay a client until another role is chosen, a client's too, and it keeps what was opened to them
+  const live = (l) => l.some((x) => R.byId(data, x.role)), away = !live(was.roles) && !live(st.roles) && C.is(data, before);
+  const kept = (roles) => { const had = C.opened(data, given(roles, st.except)); return Object.keys(had).filter((p) => st.except.some((y) => y.projects === 'all' || y.projects.includes(p))).reduce((o, p) => Object.assign(o, { [p]: had[p] }), {}); };
+  const give = (roles) => (!C.only(data, roles) || roles.some((r) => r.projects === 'all') ? { roles, except: st.except }
+    : opened(C.chosen(opens || opensLast.current || wasOpen || (away ? kept(roles) : {}), Array.from(new Set(roles.flatMap((r) => r.projects))), C.proposed(data, roles)), roles));
   const moved = !lock && accessMark(data, Object.assign({}, member, { roles: st.roles, except: st.except })) !== accessMark(data, before);
   dirty.current = moved;
   useUnsaved(moved);
@@ -49434,43 +50036,67 @@ function PersonAccess({ data, viewer, member: newest, name, tags, edit, onBack, 
   // @every-project - who may reach which, a setting of all (projectOptions)
   const named = (l) => l.map((p) => ({ value: p.id, label: p.name }));
 
+  // a project is given only by who sees it, all of them by who sees all
+  const seesAll = R.sees(data, viewer, '*'), lots = lock ? [] : R.lots(data, mine.map((p) => p.id), member, { roles: st.roles, except: st.except }, viewer);
+  // of these projects, those a choice may be made on; asked once for all that are alike
+  const each = (l, ok) => { const yes = lots.filter((x) => ok(x.project)).flatMap((x) => x.alike); return l.filter((p) => yes.includes(p.id)); };
+  const goneRow = (x) => {
+    const to = (l) => give(st.roles.filter((y) => !l.some((r) => r.role === y.role)).flatMap((y) => (y === x ? l : [y])));
+    const other = lock ? [] : R.offered(data).filter((r) => (!away || r.client) && !st.roles.some((y) => y.role === r.id) && takes(to([{ role: r.id, projects: x.projects }])));
+    return (
+    React.createElement('div', { key: x.role, 'data-given': x.role,}, React.createElement(Pref, { name: L.t('access.roleGone'), hint: L.t('access.roleGoneHint', { projects: say(x.projects, 12) }), field: true,}
+      , () => (lock ? React.createElement(PrefPart, { kind: "value", as: "div",}, React.createElement(PrefPart, { kind: "line", as: "div",}, say(x.projects, 12))) : React.createElement('span', { className: "vk-access__pick",}
+        , React.createElement(Select, { label: L.t('access.roleGone') + ': ' + L.t('access.pickRole'), hideLabel: true, value: "", options: [{ value: '', label: L.t('access.pickRole') }].concat(other.map((r) => ({ value: r.id, label: projectRoleName(L, r) }))),
+          onChange: (id) => { if (!id || busy) return; next.current = '[data-given="' + id + '"] .vk-select__btn'; put(give(st.roles.filter((y) => y.role !== id).map((y) => (y === x ? { role: id, projects: x.projects } : y)))); },} )
+        , React.createElement(IconButton, { icon: "close", label: L.t('access.dropRole', { name: L.t('access.roleGone') }), disabled: busy, onClick: () => { next.current = '[data-given="new"] .vk-select__btn'; put(give(st.roles.filter((y) => y !== x))); },} ))))));
+  };
   const roleRow = (x, i) => {
-    const role = R.byId(data, x.role) || { id: x.role, name: x.role, can: {} }, title = projectRoleName(L, role), free = !R.beyond(data, viewer, role, 'all').length;
-    const may = free ? mine : mine.filter((p) => !R.beyond(data, viewer, role, [p.id]).length), held = x.projects === 'all' ? [] : x.projects.filter((p) => !may.some((y) => y.id === p));
+    if (!R.byId(data, x.role)) return goneRow(x);
+    const role = R.byId(data, x.role), title = projectRoleName(L, role), place = (projects) => give(st.roles.map((y, n) => (n === i ? { role: x.role, projects } : y)));
+    // every project, or from every one to those that are named: to have it nowhere is the most that takes away
+    const free = !lock && seesAll && takes(place(x.projects === 'all' ? [] : 'all'));
+    const may = lock ? [] : x.projects === 'all' ? (free ? mine : []) : each(mine, (p) => takes(place(x.projects.includes(p) ? x.projects.filter((y) => y !== p) : x.projects.concat([p])))), held = x.projects === 'all' ? [] : x.projects.filter((p) => !may.some((y) => y.id === p));
     const shut = lock || (x.projects === 'all' ? !free : x.projects.length > 0 && held.length === x.projects.length);
-    const set = (projects) => put(give(st.roles.map((y, n) => (n === i ? { role: x.role, projects } : y))));
+    const set = (projects) => put(place(projects)), drops = !lock && !held.length && takes(give(st.roles.filter((y) => y !== x)));
     const more = !lock && shut ? L.t('access.held') : held.length && !shut ? L.t('access.heldSome', { projects: say(held) }) : null;
     return (
       React.createElement('div', { key: x.role, 'data-given': x.role,}
         , React.createElement(Pref, { name: title, field: true, error: st.tried && !x.projects.length ? L.t('access.err.projects') : null,
-          hint: React.createElement(React.Fragment, null, client ? L.t('access.clientHint') : role.ready ? L.t('roles.about.' + role.id) : role.from ? L.t('roles.copyOf', { name: accessRole(L, data, role.from) }) : null
+          hint: React.createElement(React.Fragment, null, client ? L.t('access.clientHint') : role.ready ? L.t('roles.about.' + role.id) : role.from ? roleOrigin(L, data, role) : null
             , !shut && !client && x.projects !== 'all' && x.projects.length > 1 ? React.createElement('span', { className: "vk-roles__line is-was" ,}, say(x.projects, 12)) : null, more ? React.createElement('span', { className: "vk-roles__line",}, more) : null),}
           , shut ? React.createElement(PrefPart, { kind: "value", as: "div",}, React.createElement(PrefPart, { kind: "line", as: "div",}, say(x.projects, 12)))
             : (a) => React.createElement('span', { id: a.id, tabIndex: -1, 'aria-invalid': a.invalid || undefined, className: "vk-access__pick",}, pick(L.t('access.projectsOf', { name: title }), x.projects, (free && (!client || x.projects === 'all') ? [every] : []).concat(named(may)), held, set)
-              , held.length ? null : React.createElement(IconButton, { icon: "close", label: L.t('access.dropRole', { name: title }), disabled: busy, onClick: () => { next.current = '[data-given="new"] .vk-select__btn'; put(give(st.roles.filter((y) => y !== x))); },} ))
+              , !drops ? null : React.createElement(IconButton, { icon: "close", label: L.t('access.dropRole', { name: title }), disabled: busy, onClick: () => { next.current = '[data-given="new"] .vk-select__btn'; put(give(st.roles.filter((y) => y !== x))); },} ))
         )
       ));
   };
-  const more = R.list(data).filter((r) => !st.roles.some((x) => x.role === r.id) && (!R.beyond(data, viewer, r, 'all').length || mine.some((p) => !R.beyond(data, viewer, r, [p.id]).length)));
+  const more = lock ? [] : R.offered(data).filter((r) => (!away || r.client) && !st.roles.some((x) => x.role === r.id) && ((seesAll && takes(give(st.roles.concat([{ role: r.id, projects: 'all' }])))) || lots.some((x) => takes(give(st.roles.concat([{ role: r.id, projects: [x.project] }]))))));
 
   // the projects an exception can stand on: those of the person's roles, each in one exception
-  const theirs = mine.filter((p) => st.roles.some((x) => x.projects === 'all' || x.projects.includes(p.id)));
+  const theirs = mine.filter((p) => st.roles.some((x) => R.byId(data, x.role) && (x.projects === 'all' || x.projects.includes(p.id))));
+  // one that changes nothing now, as the role it stood beside is gone: it is kept, and stands again with a role there
+  const asleep = (x) => { const rest = given(st.roles, st.except.filter((y) => y !== x)), at = R.stands(data, draft, x.projects);
+    return st.roles.some((y) => !R.byId(data, y.role)) && at.every((p) => JSON.stringify(R.access(data, draft, p)) === JSON.stringify(R.access(data, rest, p))) && !(x.projects === 'all' ? theirs.length : theirs.some((p) => x.projects.includes(p.id))); };
   const exceptRow = (x, i) => {
-    const id = 'except-' + i, on = st.open === i, others = st.except.filter((y) => y !== x), base = R.base(data, draft, x.projects), now = R.excepted(data, draft, x);
+    const id = 'except-' + i, on = st.open === i, others = st.except.filter((y) => y !== x), base = R.base(data, draft, x.projects), now = R.excepted(data, draft, x), off = asleep(x);
     const stands = R.stands(data, draft, x.projects), tells = R.oneSum(now) ? R.tells(data, stands.filter((p) => p !== '*'), member.person).map((y) => y.project) : [];
-    const free = theirs.filter((p) => !others.some((y) => y.projects !== 'all' && y.projects.includes(p.id))), held = x.projects === 'all' ? [] : x.projects.filter((p) => !free.some((y) => y.id === p));
-    const set = (y) => put({ except: st.except.map((z, n) => (n === i ? y : z)) });
     const some = (can, projects) => (projects === 'all' ? can : Object.keys(can).filter((k) => R.KINDS.find((y) => y.id === k).of !== 'space' || k === 'log').reduce((o, k) => Object.assign(o, { [k]: can[k] }), {}));
+    const swap = (y) => ({ roles: st.roles, except: st.except.map((z, n) => (n === i ? y : z)) }), at = (projects) => swap({ projects, can: some(x.can, projects) });
+    const free = still || !on ? [] : each(theirs.filter((p) => !others.some((y) => y.projects !== 'all' && y.projects.includes(p.id))), (p) => takes(at(x.projects === 'all' ? [p] : x.projects.includes(p) ? x.projects.filter((y) => y !== p) : x.projects.concat([p])))), held = x.projects === 'all' ? [] : x.projects.filter((p) => !free.some((y) => y.id === p));
+    const stays = lock || !on ? [] : refused({ roles: st.roles, except: others });
+    // a row's tick or reach moves that row alone: what the others are refused for is asked once
+    const besides = still || !on ? [] : judged(member, made), may = (role, id) => !besides.some((y) => y.kind && y.kind !== id) && (viewer.role === 'owner' || !judged(member, making(st.roles, swap(R.except(data, draft, x.projects, role)).except), sole(id)).length);
     return (
       React.createElement('div', { key: i, 'data-except': i, className: "vk-roles__kind",}
-        , React.createElement(Disclosure, { label: x.projects.length ? x.projects === 'all' ? L.t('access.allTheirs') : say(x.projects) : L.t('access.newExcept'), open: on, controls: id, onToggle: () => put({ open: on ? null : i }), meta: L.t('access.exceptRows', { n: new Set(R.diff(base, now).map((d) => d.kind)).size }),} )
+        , React.createElement(Disclosure, { label: x.projects.length ? x.projects === 'all' ? L.t('access.allTheirs') : say(x.projects) : L.t('access.newExcept'), open: on, controls: id, onToggle: () => put({ open: on ? null : i }), meta: off ? L.t('access.asleep') : L.t('access.exceptRows', { n: new Set(R.diff(base, now).map((d) => d.kind)).size }),} )
         , on ? React.createElement('div', { id: id, className: "vk-roles__open",}
-          , React.createElement(Pref, { name: L.t('access.exceptOn'), hint: L.t('access.exceptOnHint'), field: true, error: st.tried && !x.projects.length ? L.t('access.err.except') : null,}
-            , lock ? React.createElement(PrefPart, { kind: "value", as: "div",}, React.createElement(PrefPart, { kind: "line", as: "div",}, say(x.projects, 12)))
-              : (a) => React.createElement('div', { id: a.id, tabIndex: -1, 'aria-invalid': a.invalid || undefined,}, pick(L.t('access.exceptOn'), x.projects, (others.some((y) => y.projects === 'all') ? [] : [Object.assign({}, every, { label: L.t('access.allTheirs'), hint: null })]).concat(named(free)), held, (projects) => set({ projects, can: some(x.can, projects) }))))
-          , x.projects.length ? React.createElement(RoleTable, { data: data, viewer: viewer, role: now, was: base, wasKey: "access.before", projects: stands, chosen: x.projects !== 'all', leaks: tells.length ? [say(tells, Infinity)] : [],
-            onChange: still ? null : (role) => set(R.except(data, draft, x.projects, role)),} ) : null
-          , lock ? null : React.createElement(PrefActs, null, React.createElement(Button, { kind: "danger-ghost", icon: "trash", onClick: busy ? undefined : () => { next.current = '[data-except="new"] button'; put({ except: others, open: null }); },}, L.t('access.exceptDrop')))
+          , React.createElement(Pref, { name: L.t('access.exceptOn'), hint: React.createElement(React.Fragment, null, L.t('access.exceptOnHint'), !still && held.length ? React.createElement('span', { className: "vk-roles__line",}, L.t('access.heldSome', { projects: say(held) })) : null), field: true, error: st.tried && !x.projects.length ? L.t('access.err.except') : null,}
+            , lock || off ? React.createElement(PrefPart, { kind: "value", as: "div",}, React.createElement(PrefPart, { kind: "line", as: "div",}, say(x.projects, 12)))
+              : (a) => React.createElement('div', { id: a.id, tabIndex: -1, 'aria-invalid': a.invalid || undefined,}, pick(L.t('access.exceptOn'), x.projects, (others.some((y) => y.projects === 'all') || (x.projects !== 'all' && (!seesAll || !takes(at('all')))) ? [] : [Object.assign({}, every, { label: L.t('access.allTheirs'), hint: null })]).concat(named(free)), held, (projects) => put(at(projects)))))
+          , x.projects.length ? React.createElement(RoleTable, { data: data, viewer: viewer, role: now, was: base, wasKey: "access.before", chosen: x.projects !== 'all', leaks: tells.length ? [say(tells, Infinity)] : [], may: may,
+            onChange: still || off ? null : (role) => put(swap(R.except(data, draft, x.projects, role))),} ) : null
+          , lock ? null : React.createElement(React.Fragment, null, stays.length ? React.createElement('div', { id: id + '-stays',}, React.createElement(Lead, null, accessRefused(L, stays))) : null
+            , React.createElement(PrefActs, null, React.createElement(Button, { kind: "danger-ghost", icon: "trash", disabled: !!stays.length, describedBy: stays.length ? id + '-stays' : undefined, onClick: busy || stays.length ? undefined : () => { next.current = '[data-except="new"] button'; put({ except: others, open: null }); },}, L.t('access.exceptDrop'))))
         ) : null
       ));
   };
@@ -49490,8 +50116,9 @@ function PersonAccess({ data, viewer, member: newest, name, tags, edit, onBack, 
     if (shutOn.length) { bare(); return false; }
     const bad = st.except.findIndex((x) => !x.projects.length);
     if (bad >= 0 || st.roles.some((x) => !x.projects.length)) { put(Object.assign({ tried: true }, bad >= 0 ? { open: bad } : {})); next.current = '.is-invalid .vk-select__btn'; return false; }
-    const over = Array.from(new Set(R.passes(data, viewer, member, made).map((x) => L.t('roles.kind.' + x.kind))));
-    if (over.length) { setSt((o) => Object.assign({}, o, { over: over.join(', ') })); return false; }
+    const not = R.passes(data, viewer, member, made);
+    // a role given here and removed meanwhile: its row says «Role removed», and nobody can be given it
+    if (not.length) { setSt((o) => Object.assign({}, o, { over: accessRefused(L, not) })); return false; }
     return true;
   };
   const look = () => { if (!busy && ready()) edit.onPreview(made, name); };
@@ -49512,13 +50139,13 @@ function PersonAccess({ data, viewer, member: newest, name, tags, edit, onBack, 
       , !lock ? null : React.createElement(Lead, null, L.t(edit && NS.GanttAccess.key(viewer) === NS.GanttAccess.key(member) ? 'access.mine' : 'access.readOnly'))
       , React.createElement(PrefGroup, { title: L.t('access.rolesOn'), empty: st.roles.length || !lock ? null : L.t('access.noRoles'),}
         , st.roles.map(roleRow)
-        , lock || !more.length ? null : React.createElement('div', { 'data-given': "new",}, React.createElement(Pref, { name: L.t('access.addRole'), hint: st.roles.length ? null : L.t('access.noRoles'), field: true,}, () => React.createElement(Select, { label: L.t('access.addRole'), hideLabel: true, value: "", options: [{ value: '', label: L.t('access.pickRole') }].concat(more.map((r) => ({ value: r.id, label: projectRoleName(L, r), hint: r.ready ? L.t('roles.about.' + r.id) : null }))),
+        , lock || !more.length ? null : React.createElement('div', { 'data-given': "new",}, React.createElement(Pref, { name: L.t(member.roleGone && !st.roles.length ? 'access.roleGone' : 'access.addRole'), hint: st.roles.length ? null : L.t('access.noRoles'), field: true,}, () => React.createElement(Select, { label: L.t('access.addRole'), hideLabel: true, value: "", options: [{ value: '', label: L.t('access.pickRole') }].concat(more.map((r) => ({ value: r.id, label: projectRoleName(L, r), hint: r.ready ? L.t('roles.about.' + r.id) : null }))),
           onChange: (id) => { if (!id || busy) return; next.current = '[data-given="' + id + '"] .vk-select__btn'; put(give(st.roles.concat([{ role: id, projects: [] }]))); },} )))
       )
       , client ? Object.keys(opens).length ? React.createElement(PrefGroup, { title: L.t('access.opens'),}, React.createElement('div', { className: "vk-roles__open",}, React.createElement(Lead, null, L.t('access.opensLead'))
         , React.createElement(ClientOpens, { data: data, viewer: viewer, opens: opens, onChange: still ? null : (map) => put(opened(map)),} ))
         , looks('access.preview')) : null : (React.createElement(React.Fragment, null
-      , React.createElement(PrefGroup, { title: L.t('access.excepts'),}
+      , st.roles.length && !live(st.roles) && !st.except.length ? null : React.createElement(PrefGroup, { title: L.t('access.excepts'),}
         , st.except.map(exceptRow)
         , lock || !theirs.length ? st.except.length ? null : React.createElement(Pref, { name: L.t('access.noExcepts'), hint: L.t('access.noExceptsHint'),} )
           : React.createElement('div', { 'data-except': "new",}, React.createElement(Pref, { name: st.except.length ? L.t('access.moreExcept') : L.t('access.noExcepts'), hint: st.except.length ? null : L.t('access.noExceptsHint'),}, React.createElement(Button, { icon: "plus", onClick: busy ? undefined : () => { next.current = '[data-except="' + st.except.length + '"] .vk-select__btn'; put({ except: st.except.concat([{ projects: [], can: {} }]), open: st.except.length }); },}, L.t('access.addExcept'))))
@@ -49533,7 +50160,7 @@ function PersonAccess({ data, viewer, member: newest, name, tags, edit, onBack, 
       )))
       , client && st.tried && shutOn.length ? React.createElement(FieldError, { banner: true,}, L.t('access.err.opens', { projects: say(shutOn, 12) })) : null
       , onRemove ? React.createElement(PrefGroup, null, React.createElement(Pref, { name: L.t(member.state === 'invited' ? 'access.revoke' : 'access.remove'), hint: L.t('access.removeHint'),}, React.createElement(Button, { kind: "danger-ghost", icon: "userMinus", onClick: still ? undefined : onRemove,}, L.t(member.state === 'invited' ? 'access.revoke' : 'access.remove')))) : null
-      , st.over ? React.createElement(FieldError, { banner: true,}, L.t('access.err.over', { what: st.over })) : null
+      , st.over ? React.createElement(FieldError, { banner: true,}, st.over) : null
       , act.why ? React.createElement(FieldError, { banner: true,}, act.said) : null
       , lock ? null : React.createElement('div', { className: "vk-setpage__bar vk-roles__bar" , hidden: !!(u && u.asking),}
         , React.createElement('span', { className: "vk-setpage__said", role: "status",}, changed.length ? L.t('access.changes', { projects: say(changed.map((p) => p.id)) }) : '')
@@ -49561,7 +50188,7 @@ Object.assign(NS, { PersonAccess, accessMark, accessTold });
  *
  * - A thing that is not ticked is closed: the client is told neither that it is there nor that it is closed.
  * - Deciding needs seeing: ticking «Decides» ticks «Sees», clearing «Sees» clears both (GanttClient.tick). A report has nothing to decide on: a dash.
- * - A project just chosen has the change requests ticked to be seen, and nothing else (GanttClient.chosen).
+ * - A project just chosen has the change requests ticked to be seen, and nothing else; by a client's role of the workspace's own, what is ticked in it (GanttClient.proposed).
  *
  * OWASP Authorization: closed unless opened on purpose. Material 3, Checkbox: related options saved together. WAI-ARIA APG, Table: each tick has its own name
  * with its project («Harbor, Reports: Sees»). On a phone a thing is a line in words that opens to its ticks (RoleKindLine).
@@ -49600,10 +50227,10 @@ function clientOpensLine(L, opens, nameOf) {
 
 /** A member's access in one line: their roles with the projects of each; a client's, with what is opened on each of up to three. */
 function accessRoles(L, data, viewer, m) {
-  const R = NS.GanttRoles, C = NS.GanttClient, roles = R.kept(m).roles || [];
-  if (!roles.length) return L.t('access.noRole');
-  const few = C.only(roles) && roles[0].projects !== 'all' && roles[0].projects.length <= 3 && roles[0].projects.every((p) => !viewer || R.sees(data, viewer, p));
-  if (few) return accessRole(L, data, 'client') + ': ' + clientOpensLine(L, C.opened(data, m), (id) => ((data.projects || []).find((p) => p.id === id) || {}).name || id);
+  const R = NS.GanttRoles, C = NS.GanttClient, roles = R.kept(data, m).roles || [];
+  if (!roles.length) return L.t(m.roleGone ? 'access.roleGone' : 'access.noRole');
+  const few = roles.length === 1 && C.only(data, roles) && roles[0].projects !== 'all' && roles[0].projects.length <= 3 && roles[0].projects.every((p) => !viewer || R.sees(data, viewer, p));
+  if (few) return accessRole(L, data, roles[0].role) + ': ' + clientOpensLine(L, C.opened(data, m), (id) => ((data.projects || []).find((p) => p.id === id) || {}).name || id);
   return roles.map((x) => accessRole(L, data, x.role) + ': ' + (x.projects === 'all' ? L.t('access.allProjects').toLowerCase() : accessProjects(L, data, viewer, x.projects))).join('; ');
 }
 
@@ -49754,9 +50381,6 @@ function googleRefusal(L, x, again) {
   return key ? L.t(key) : why ? React.createElement(React.Fragment, null, L.t('gsi.refused.other'), " " , why) : whyOf(L, x);
 }
 
-/** A line to heed in a row: its mark, then the words. */
-const googleHeed = (x) => React.createElement('span', { className: "vk-rulenote",}, React.createElement(Icon, { name: "alert", size: "s",} ), React.createElement('span', null, x));
-
 /**
  * Where the sign-in with Google stands, in the page's words.
  *
@@ -49769,7 +50393,7 @@ const googleHeed = (x) => React.createElement('span', { className: "vk-rulenote"
  */
 function googleSaid(L, google, at, typing, beside) {
   const G = NS.GanttGoogleSignIn, t = google.tested || {}, day = (x) => L.fmtDate(L.at(x).slice(0, 10), { short: true });
-  const before = typing ? [] : G.beforeTest(google).map((k) => (k === 'gsi.other' ? googleHeed(L.t(k)) : L.t(k)));
+  const before = typing ? [] : G.beforeTest(google).map((k) => (k === 'gsi.other' ? heedLine(L.t(k)) : L.t(k)));
   if (at === 'on') return { line: L.t('gsi.at.on', { email: t.email, day: day(t.at) }), tone: 'good', more: google.audience === 'workspace' && t.domain ? [L.t('gsi.at.onDomain', { domain: t.domain })] : [], before };
   if (at === 'failed' && G.secretClosed(google)) return { line: L.t('gsi.at.secretClosed'), tone: 'bad', more: [L.t(G.meanwhile(google))], before };
   if (at === 'failed') return { line: L.t(G.broken(google) ? 'gsi.at.usedFailed' : 'gsi.at.failed'), tone: 'bad', more: [beside ? null : googleWhy(L, google.failed), L.t(G.meanwhile(google))].filter(Boolean), before };
@@ -49847,14 +50471,14 @@ function GoogleSignInSteps({ google, draft, door }) {
     React.createElement(React.Fragment, null
       , React.createElement(StepsRow, { name: googleStep(L, 1, 'gsi.client'), hint: L.t('gsi.clientHint'), steps: [L.t('gsi.make.consent'), L.t('gsi.make.client')], href: GOOGLE_CONSOLE, open: L.t('own.g.open'),} )
       , React.createElement(ReadRow, { name: L.t('gsi.asks'),}, L.t('gsi.asksWhat'))
-      , React.createElement(CopyRow, { name: googleStep(L, 2, 'own.redirect'), hint: G.takesRedirect(google.redirect) ? L.t('gsi.redirectHint') : React.createElement(React.Fragment, null, L.t('gsi.redirectHint'), googleHeed(L.t('gsi.redirectNot'))), text: google.redirect,} )
+      , React.createElement(CopyRow, { name: googleStep(L, 2, 'own.redirect'), hint: G.takesRedirect(google.redirect) ? L.t('gsi.redirectHint') : React.createElement(React.Fragment, null, L.t('gsi.redirectHint'), heedLine(L.t('gsi.redirectNot'))), text: google.redirect,} )
       , lost ? React.createElement(ReadRow, { name: googleStep(L, 3, 'gsi.who'),}, who(v.audience))
         : React.createElement(Pref, { name: googleStep(L, 3, 'gsi.who'), hint: L.t('gsi.whoHint') + ' ' + L.t(whose), field: true,}
           , () => React.createElement(Segmented, { label: L.t('gsi.who'), value: v.audience, onChange: draft.put('audience'), options: G.AUDIENCES.map((x) => ({ value: x, label: who(x) })),} ))
       , lost ? React.createElement(ReadRow, { name: googleStep(L, 4, 'own.clientId'), hint: setBy,}, React.createElement('span', { className: "vk-setup__saved",}, React.createElement(MonoLong, { text: google.clientId || '',} )))
         : React.createElement(SecretRow, { name: googleStep(L, 4, 'own.clientId'), keptHint: setBy, shown: google.clientId || '', saved: set, value: v.clientId, onChange: draft.put('clientId'), lock: lock, error: draft.err('clientId'), again: !!again.clientId, onAgain: draft.replace('clientId'), placeholder: "…apps.googleusercontent.com",} )
       , lost && !again.secret ? React.createElement(ReadRow, { name: L.t('own.secret'),}, React.createElement('span', { className: "vk-meta vk-setup__result is-bad"  ,}, React.createElement(Icon, { name: "alert", size: "s",} ), L.t('gsi.secretLost')))
-        : React.createElement(SecretRow, { name: L.t('own.secret'), hint: shut && v.clientId.trim() === draft.base.clientId ? React.createElement(React.Fragment, null, L.t('gsi.secretHint'), googleHeed(googleWhy(L, google.failed))) : L.t('gsi.secretHint'), keptHint: door || (G.replacing(google) && everyone) ? null : L.t('gsi.secretKept'), saved: !G.needsSecret(google, v.clientId), value: v.secret, onChange: draft.put('secret'), lock: lock, error: draft.bare ? L.t('gsi.refused.noSecret') : draft.err('secret'), again: !!again.secret, onAgain: draft.replace('secret'),} )
+        : React.createElement(SecretRow, { name: L.t('own.secret'), hint: shut && v.clientId.trim() === draft.base.clientId ? React.createElement(React.Fragment, null, L.t('gsi.secretHint'), heedLine(googleWhy(L, google.failed))) : L.t('gsi.secretHint'), keptHint: door || (G.replacing(google) && everyone) ? null : L.t('gsi.secretKept'), saved: !G.needsSecret(google, v.clientId), value: v.secret, onChange: draft.put('secret'), lock: lock, error: draft.bare ? L.t('gsi.refused.noSecret') : draft.err('secret'), again: !!again.secret, onAgain: draft.replace('secret'),} )
     ));
 }
 
@@ -49966,7 +50590,7 @@ function GoogleSignInRows({ google }) {
   const rows = (
     React.createElement(EditForm, { form: form, lock: leaving || taking, onSubmit: save,}, React.createElement(PrefGroup, { note: L.t('gsi.note'),}
       , React.createElement(GoogleSignInSteps, { google: google, draft: draft,} )
-      , open && G.signedOut(google, v.clientId) === 'everyone' ? React.createElement(PrefLine, { live: true,}, googleHeed(L.t('gsi.other'))) : null
+      , open && G.signedOut(google, v.clientId) === 'everyone' ? React.createElement(PrefLine, { live: true,}, heedLine(L.t('gsi.other'))) : null
       , refusal ? React.createElement(FieldError, { banner: true,}, refusal) : null
       , open ? React.createElement(PrefActs, null
         , React.createElement(Button, { kind: "primary", submit: true, busy: form.saving, disabled: leaving || taking,}, L.t('form.save'))
@@ -49977,7 +50601,7 @@ function GoogleSignInRows({ google }) {
         , open && !lost && !shut ? React.createElement(PrefPart, { kind: "hint",}, L.t('gsi.saveFirst')) : null
       )
       , React.createElement(AskRow, { key: turn, about: about, wait: form.saving || leaving, name: L.t(both ? 'gsi.now' : 'gsi.clientName'),
-        hint: used ? React.createElement(React.Fragment, null, React.createElement(MonoLong, { text: used.clientId,} ), React.createElement('br', null ), used.domain ? L.t('gsi.at.onDomain', { domain: used.domain }) : who(used.audience), used.unreadable ? googleHeed(L.t('gsi.now.lost')) : null) : L.t('gsi.clientGone'),
+        hint: used ? React.createElement(React.Fragment, null, React.createElement(MonoLong, { text: used.clientId,} ), React.createElement('br', null ), used.domain ? L.t('gsi.at.onDomain', { domain: used.domain }) : who(used.audience), used.unreadable ? heedLine(L.t('gsi.now.lost')) : null) : L.t('gsi.clientGone'),
         acts: (both ? [{ act: L.t('gsi.cancel'), sure: L.t('gsi.cancelSure'), ask: L.t('gsi.cancelAsk'), askHint: L.t('gsi.cancelGoes'), icon: 'undo', kind: 'ghost', onAct: over(() => google.onCancel()) }] : [])
           .concat(!offered.length ? [] : { act: L.t('gsi.remove'), ask: L.t('gsi.removeAsk'), askHint: G.goes(google.otherWays, both).map((k) => L.t(k)).join(' '), onAct: over(() => google.onRemove()) }),} )
     )));
@@ -50061,21 +50685,20 @@ function agentKeyGone(made, agentKey) {
  */
 function AgentKeyCard({ agentKey, text, over, why, onCalm, onOther, onIssue, onReplace, onRemove, onDone, onClients }) {
   const L = useI18n(), name = L.t('akey.key');
-  const heed = (x) => React.createElement('span', { className: "vk-rulenote",}, React.createElement(Icon, { name: "alert", size: "s",} ), React.createElement('span', null, x));
   const act = (k, onAct, icon, kind) => ({ act: L.t('akey.' + k), onAct, icon, kind });
   const asked = (k, onAct, icon, kind) => Object.assign(act(k, onAct, icon, kind), { ask: L.t('akey.' + k + 'Ask'), askHint: L.t('akey.' + k + 'Goes') });
   const kept = agentKey.state === 'kept', set = agentKey.set || {};
   const about = { is: [agentKey.state, set.by, set.at].join(' '), onPress: onCalm, onOther };
-  const row = text ? React.createElement(CopyRow, { name: name, hint: heed(L.t('akey.saveNow')), text: text,} )
+  const row = text ? React.createElement(CopyRow, { name: name, hint: heedLine(L.t('akey.saveNow')), text: text,} )
     : React.createElement(AskRow, { name: name, about: about, hint: kept ? agentKeySaid(L, agentKey.set) : L.t('akey.none'),
       acts: kept ? [asked('replace', onReplace, 'refresh', 'ghost'), asked('remove', onRemove)] : [act('issue', onIssue, 'key', 'secondary')],} );
   return (
     React.createElement(PrefGroup, null
-      , React.createElement(ReadRow, { name: L.t('akey.access'), hint: L.t('akey.accessHint'),}, heed(L.t('akey.accessWhat')))
+      , React.createElement(ReadRow, { name: L.t('akey.access'), hint: L.t('akey.accessHint'),}, heedLine(L.t('akey.accessWhat')))
       , React.createElement(ReadRow, { name: L.t('akey.history'), hint: L.t('akey.historyHint'),}, L.t('akey.historyWhat'))
       , React.createElement(ReadRow, { name: L.t('akey.self'), hint: L.t('akey.selfHint'),}, onClients ? React.createElement(InlineLink, { onClick: onClients,}, L.t('grant.g')) : L.t('akey.selfWhat'))
       , why ? React.createElement(FieldError, { banner: true,}, why) : null
-      , over ? React.createElement(ReadRow, { name: L.t('akey.yours'),}, heed(agentKeyOver(L, agentKey))) : null
+      , over ? React.createElement(ReadRow, { name: L.t('akey.yours'),}, heedLine(agentKeyOver(L, agentKey))) : null
       , row
       , React.createElement(CopyRow, { name: L.t('akey.address'), hint: L.t('akey.addressHint'), text: agentKey.address,} )
       , React.createElement(CopyRow, { name: L.t('akey.line'), hint: L.t(text ? 'akey.lineWhole' : 'akey.lineBlank'), text: agentKeyLine(text),} )
@@ -51104,7 +51727,10 @@ function DomainJoin({ domain, onChange }) {
  * the change requests to be seen are proposed, the rest is opened on purpose. Once a client is invited the choice is empty again, so that the next one is not given the same projects by
  * oversight. A workspace with no project yet has nothing to choose and nothing to open to a client. The link for many brings whoever opens it in as a team member, for 30 days or until it is turned off.
  *
- * States: nothing typed, items, a role with projects, a client with what is opened, no projects chosen, nothing opened, inviting, invited, refused; no link, a link in force.
+ * A role removed while the form is open leaves nothing chosen: the field says that it is gone and asks for another, nobody is invited and nothing is looked at until one is chosen. The addresses,
+ * the projects and what was opened to a client stay, the last for another client's role.
+ *
+ * States: nothing typed, items, a role with projects, a role that is gone, a client with what is opened, no projects chosen, nothing opened, inviting, invited, refused; no link, a link in force.
  *
  * Used in: TeamAccess, WorkspaceSteps («Team»).
  *
@@ -51118,14 +51744,21 @@ function DomainJoin({ domain, onChange }) {
  */
 function InvitePeople({ data, edit }) {
   const L = useI18n(), R = NS.GanttRoles, C = NS.GanttClient, box = React.useRef(null);
-  const [st, setSt] = React.useState({ items: [], text: '', role: 'member', projects: 'all', opens: {}, busy: null, why: null, made: [], empty: false, tried: false });
-  const put = (x) => setSt((o) => Object.assign({}, o, x));
+  const [st, setSt] = React.useState({ items: [], text: '', role: 'member', projects: 'all', opens: {}, guest: false, busy: null, why: null, made: [], empty: false, tried: false });
   // who joined or was invited meanwhile is judged anew
   const items = NS.GanttInvite.read(st.items.map((x) => x.text).join('\n'), [], data);
   const n = NS.GanttInvite.ready(NS.GanttInvite.read(st.text, items, data)).length;
   const link = NS.GanttInvite.lists(data).links[0] || null;
-  const projects = data.projects || [], client = st.role === 'client', roles = R.list(data).filter((r) => r.id !== 'client' || projects.length), role = roles.find((r) => r.id === st.role);
-  const on = client ? Object.keys(st.opens) : st.projects, shut = client ? projects.filter((p) => st.opens[p.id] && !Object.keys(st.opens[p.id]).length) : [];
+  const projects = data.projects || [], roles = R.offered(data).filter((r) => !r.client || projects.length), role = roles.find((r) => r.id === st.role) || null, client = !!role && !!role.client;
+  // the chosen role was removed meanwhile (`role` null): none is taken for the person; one that was a client's keeps the projects it was opened on
+  const guests = role ? client : st.guest, put = (x) => setSt((o) => Object.assign({}, o, x));
+  // what is opened is kept for each client's role apart: another one proposes its own
+  const opens = st.opens[st.role] || {}, open = (x) => put({ opens: Object.assign({}, st.opens, { [st.role]: x }) }), guest = (m) => C.open(data, Object.assign({}, m, { roles: [{ role: st.role, projects: [] }] }), opens);
+  const pickRole = (id) => {
+    const now = roles.find((x) => x.id === id); if (!now) return;
+    put(Object.assign({ role: id, guest: !!now.client, tried: false }, role || !st.guest ? null : now.client ? { opens: Object.assign({}, st.opens, { [id]: opens }) } : { projects: Object.keys(opens) }));
+  };
+  const on = guests ? Object.keys(opens) : st.projects, shut = client ? projects.filter((p) => opens[p.id] && !Object.keys(opens[p.id]).length) : [];
   const wrong = !projects.length ? null : !on.length ? L.t('err.projects') : shut.length ? L.t('access.err.opens', { projects: shut.map((p) => p.name).join(', ') }) : null;
   const act = (busy, fn, done) => {
     if (st.busy) return;
@@ -51135,17 +51768,17 @@ function InvitePeople({ data, edit }) {
   // what is missing is said on its row, and the focus goes there
   const miss = (x) => { put(Object.assign({ tried: true }, x)); setTimeout(() => { const el = box.current && box.current.querySelector('.is-invalid .vk-select__btn'); if (el) el.focus(); }, 0); };
   const look = () => {
-    if (wrong) { miss(); return; }
+    if (!role || wrong) { miss(); return; }
     const to = NS.GanttInvite.ready(NS.GanttInvite.read(st.text, items, data));
     const m = { person: null, email: to.length === 1 ? to[0] : '', state: 'active' };
-    edit.onPreview(client ? C.open(m, st.opens) : R.edit.give(m, [{ role: st.role, projects: st.projects }], []), m.email || null);
+    edit.onPreview(client ? guest(m) : R.edit.give(data, m, [{ role: st.role, projects: st.projects }], []), m.email || null);
   };
   const invite = () => {
     const all = NS.GanttInvite.read(st.text, items, data), emails = NS.GanttInvite.ready(all);
     if (!emails.length) { put({ items: all, text: '', empty: true }); return; }
-    if (wrong) { miss({ items: all, text: '' }); return; }
+    if (!role || wrong) { miss({ items: all, text: '' }); return; }
     put({ items: all, text: '', tried: false });
-    const m = client ? C.open({}, st.opens) : R.edit.give({}, [{ role: st.role, projects: st.projects }], []);
+    const m = client ? guest({}) : R.edit.give(data, {}, [{ role: st.role, projects: st.projects }], []);
     act('people', () => edit.onInvite({ emails, role: m.role, roles: m.roles, except: m.except }), (made) => ({ made, text: '', items: all.filter((x) => x.state !== 'ok'), opens: {} }));
   };
   // the button just pressed gives its place to another: the focus goes there with it
@@ -51158,12 +51791,13 @@ function InvitePeople({ data, edit }) {
           , (a) => React.createElement(AddressesInput, { a11y: a, items: items, text: st.text, data: data, onChange: (text) => put({ text, empty: false }), onItems: (x) => put({ items: x, empty: false }),} ))
         , edit.onContacts ? React.createElement(ContactsPick, { data: data, chosen: items.map((x) => x.text), onContacts: edit.onContacts,
           onPick: (list) => put({ items: NS.GanttInvite.read(list.join('\n'), items, data), empty: false }),} ) : null
-        , React.createElement(Pref, { name: L.t('access.col.role'), hint: client ? L.t('access.clientHint') : role.ready ? L.t('roles.about.' + role.id) : L.t('roles.copyOf', { name: accessRole(L, data, role.from) }), field: true,}
-          , () => React.createElement(Select, { label: L.t('access.col.role'), hideLabel: true, value: st.role, onChange: (role) => put({ role, tried: false }), options: roles.map((r) => ({ value: r.id, label: projectRoleName(L, r) })),} ))
+        , React.createElement(Pref, { name: L.t('access.col.role'), error: !role && st.tried ? L.t('access.pickRole') : null, hint: React.createElement(React.Fragment, null, !role ? null : client ? L.t('access.clientHint') : role.ready ? L.t('roles.about.' + role.id) : roleOrigin(L, data, role)
+          , React.createElement('span', { role: "status",}, role ? null : React.createElement('span', { className: "vk-roles__line",}, heedLine(L.t('invite.roleGone'))))), field: true,}
+          , (a) => React.createElement('div', { id: a.id, tabIndex: -1, 'aria-invalid': a.invalid || undefined,}, React.createElement(Select, { label: L.t('access.col.role'), hideLabel: true, value: role ? role.id : '', onChange: pickRole, options: (role ? [] : [{ value: '', label: L.t('access.pickRole') }]).concat(roles.map((r) => ({ value: r.id, label: projectRoleName(L, r) }))),} )))
         , projects.length ? React.createElement(Pref, { name: L.t('invite.projects'), hint: on === 'all' ? L.t('access.allHint') : L.t('invite.projectsHint'), error: st.tried ? wrong : null, field: true,}
-          , (a) => React.createElement('div', { id: a.id, tabIndex: -1, 'aria-invalid': a.invalid || undefined,}, React.createElement(ProjectsPick, { label: L.t('invite.projects'), projects: on, busy: st.busy === 'people', options: (client ? [] : [{ value: 'all', label: L.t('access.allProjects'), hint: L.t('access.allHint') }]).concat(/* @every-project - who may reach which, a setting of all */ projects.map((p) => ({ value: p.id, label: p.name }))),
-            onChange: (list) => put(client ? { opens: C.chosen(st.opens, list) } : { projects: list }),} ))) : null
-        , client && on.length ? React.createElement('div', { className: "vk-roles__open", 'data-opens': "",}, React.createElement(Lead, null, L.t('access.opensLead')), React.createElement(ClientOpens, { data: data, opens: st.opens, onChange: st.busy === 'people' ? null : (opens) => put({ opens }),} )) : null
+          , (a) => React.createElement('div', { id: a.id, tabIndex: -1, 'aria-invalid': a.invalid || undefined,}, React.createElement(ProjectsPick, { label: L.t('invite.projects'), projects: on, busy: st.busy === 'people', options: (guests ? [] : [{ value: 'all', label: L.t('access.allProjects'), hint: L.t('access.allHint') }]).concat(/* @every-project - who may reach which, a setting of all */ projects.map((p) => ({ value: p.id, label: p.name }))),
+            onChange: (list) => (guests ? open(C.chosen(opens, list, C.proposed(data, [{ role: st.role, projects: list }]))) : put({ projects: list })),} ))) : null
+        , client && on.length ? React.createElement('div', { className: "vk-roles__open", 'data-opens': "",}, React.createElement(Lead, null, L.t('access.opensLead')), React.createElement(ClientOpens, { data: data, opens: opens, onChange: st.busy === 'people' ? null : open,} )) : null
         , React.createElement(PrefActs, null, edit.onPreview ? React.createElement(Button, { kind: "ghost", icon: "eye", onClick: look,}, L.t(client ? 'access.preview' : 'access.previewPerson')) : null, React.createElement(Button, { icon: st.busy === 'people' ? 'refresh' : 'userPlus', busy: st.busy === 'people', onClick: invite,}, n > 1 ? L.t('invite.goN', { n }) : L.t('invite.go')))
         , React.createElement('div', { role: "status", className: "vk-invite__said",}, st.made.length ? (
           React.createElement(Pref, { name: L.t('invite.made', { n: L.plural(st.made.length, 'n.people') }), hint: L.t('invite.madeHint'),}
@@ -51246,7 +51880,7 @@ Object.assign(NS, { InvitePeople, InviteList });
  *
  * @remarks
  * Props: `data` (the plan: `members`, `people`, `projects`, `roles`, `teams`), `viewer` (the member who looks), `edit` (`{onSave(member, change), onInvite({emails, role, roles, except}), onInviteAgain(member), onLink(), onLinkOff(link)}` - promises; without it the part only
- * reads; `onInvite` absent - the viewer gives roles but invites nobody).
+ * reads; `onInvite` absent - the viewer gives roles but invites nobody; `first` - `{key}` of the person to open now, `onFirst()` - they are open).
  *
  * - «Invite people» (InvitePeople): several addresses at once with a role, or one link for many; «Invitations» (InviteList): those waiting, to send
  *   again or withdraw, and those accepted. What is typed there stays while a person is open.
@@ -51255,7 +51889,7 @@ Object.assign(NS, { InvitePeople, InviteList });
  * - A row opens the person in the list's place (PersonAccess): their roles, exceptions, and what they see and change, with why.
  * - «Remove access» there (with «Undo»): the person moves to «Left»; their tasks, hours and changes stay in history
  *   under their name. «Give access back» on their row, which then says «back in the team» and has the focus; one who left and was sent a new invitation is «invited again»: they come in only by
- *   their own sign-in. An invitation not yet opened is withdrawn the same way.
+ *   their own sign-in. They have again the roles that there still are (GanttRoles.edit.back); with none left the row says that the role was removed. An invitation not yet opened is withdrawn the same way.
  * - The owner is handed over in «Owner and deletion» (HandoverRows), not here. One owner, never two.
  * - A project the viewer has no role on is counted, never named; roles beyond the viewer's own are neither taken away nor given back by them (GanttRoles.passes).
  *
@@ -51283,11 +51917,14 @@ function TeamAccess({ data, viewer, edit }) {
   // a member: their person, or - not on the team yet - their sign-in e-mail standing for the name
   const who = (m) => (m.person ? person(m.person) : { id: m.email, name: m.email, short: String(m.email || '?').slice(0, 1).toUpperCase() });
   const change = (m, patch, action, word, then) => act.run(AX.key(m), () => edit.onSave(Object.assign({}, m, patch), { action, comment: '', summary: L.t(word, { name: who(m).name }) }), then);
-  // one who gives roles takes away and gives back only what they could give
-  const could = (m) => !!edit && R.assigns(data, viewer, m) && !R.passes(data, viewer, { person: m.person, email: m.email, role: 'member', roles: [], state: 'active' }, Object.assign({}, m, { state: 'active' })).length;
+  // one who gives roles takes away and gives back only what they could give (with the roles there still are)
+  const could = (m) => !!edit && R.assigns(data, viewer, m) && !(m.state === 'left' ? R.passes(data, viewer, m, Object.assign({}, R.edit.back(data, m), { state: 'active' })) : R.passes(data, viewer, m, Object.assign({}, m, { state: 'left' }))).length;
   const remove = (m) => change(m, { state: 'left', left: data.today }, 'member.delete', m.state === 'invited' ? 'log.member.revoke' : 'log.member.remove');
-  const back = (m) => change(m, { state: 'active', left: null }, 'member.restore', 'log.member.restore', () => { from.current = AX.key(m); setReturned(AX.key(m)); });
+  const back = (m) => change(R.edit.back(data, m), { state: 'active', left: null }, 'member.restore', 'log.member.restore', () => { from.current = AX.key(m); setReturned(AX.key(m)); });
   const here = members.filter((m) => m.state !== 'left');
+  // whom the page asks to see: the note of an undo leads to one who came back with no role
+  const first = edit && edit.first;
+  React.useEffect(() => { if (!first) return; from.current = first.key; act.clear(); setOpen(first.key); edit.onFirst(); }, [first]);
   // a withdrawn invitation is nobody who left
   const gone = members.filter((m) => m.state === 'left' && m.joined);
   const one = open ? here.find((m) => AX.key(m) === open) : null;
@@ -51300,7 +51937,7 @@ function TeamAccess({ data, viewer, edit }) {
       React.createElement('div', { key: k, 'data-member': k,}, React.createElement(ListRow, { lead: React.createElement(Avatar, { person: p, size: "m",} ), wrap: true, onClick: owner || left ? undefined : () => { from.current = k; act.clear(); setOpen(k); },
         title: React.createElement(React.Fragment, null, p.name, AX.key(viewer) === k ? React.createElement(Meta, null, '\u00a0· ' + L.t('access.you')) : null),
         sub: owner ? L.t('access.role.owner') + ' · ' + L.t('access.roleHint.owner').toLowerCase() : left ? L.t('access.left', { date: day(m.left) }) : accessRoles(L, data, viewer, m),
-        aside: React.createElement(React.Fragment, null, owner ? React.createElement(Icon, { name: "crown", size: "s",} ) : null, left ? null : tags(m), !owner && !left && (R.kept(m).except || []).length && !NS.GanttClient.only(R.kept(m).roles || []) ? React.createElement(Tag, { tone: "neutral",}, L.t('access.exceptTag')) : null
+        aside: React.createElement(React.Fragment, null, owner ? React.createElement(Icon, { name: "crown", size: "s",} ) : null, left ? null : tags(m), !owner && !left && (R.kept(data, m).except || []).length && !NS.GanttClient.is(data, m) ? React.createElement(Tag, { tone: "neutral",}, L.t('access.exceptTag')) : null
           , left && could(m) ? React.createElement(Button, { kind: "ghost", busy: act.busy === k, onClick: () => back(m),}, L.t('access.restore')) : null),} )));
   };
   const inviting = !!(edit && edit.onInvite);
@@ -52441,20 +53078,20 @@ function ItemLinks({ data, item, onOpen }) {
  *
  * @remarks
  * Props: `data`, `item`, `host` (its `history(key, page)` promises `entries` and `next`: an entry has `at`, `by` and `changes` (`field`, `name`,
- * `from`, `to`), the newest first; `next` marks the earlier page, absent when that was all; no host - Vikha's own lines only), `row(line, n)` (how a line of Vikha's own is drawn), `title`, `empty`.
+ * `from`, `to`), the newest first; `next` marks the earlier page, absent when that was all; no host - Vikha's own lines only), `row(line, n)` (how a line of Vikha's own is drawn), `made` (the line of who made it: the last one, once no earlier ones are left to ask for), `title`, `empty`.
  *
  * Jira is asked only when the person wants its history: it can be years long. A change both know is one line (GanttSets.history). Each line of Jira's names
  * Jira beside who made it.
  *
  * Material 3, Progressive disclosure; Apple HIG, Loading: the lines already here stay in sight while more are read.
  *
- * States: Vikha's own lines, asking Jira, both in one list, earlier ones left, Jira did not answer, nothing at all.
+ * States: Vikha's own lines, who made it alone, asking Jira, both in one list, earlier ones left, Jira did not answer, nothing at all.
  *
  * Used in: ItemDialog.
  *
  * @task VK-413 (CodeStreamly/Vikha#413)
  */
-function ItemHistory({ data, item, host, row, title, empty }) {
+function ItemHistory({ data, item, host, row, made, title, empty }) {
   const L = useI18n(), [got, setGot] = React.useState(null), [busy, setBusy] = React.useState(false), [why, setWhy] = React.useState(null);
   const live = React.useRef(null);
   React.useEffect(() => { live.current = item.key; setGot(null); setBusy(false); setWhy(null); return () => { live.current = null; }; }, [item.key]);
@@ -52469,10 +53106,11 @@ function ItemHistory({ data, item, host, row, title, empty }) {
   const value = (x, day) => (x == null || x === '' ? '—' : day && /^\d{4}-\d{2}-\d{2}$/.test(x) ? L.fmtDate(x, { short: true }) : String(x));
   const more = host && host.history && (!got || got.next);
   return (
-    React.createElement(PrefGroup, { title: title, empty: !lines.length && !(host && host.history) ? empty : null,}
-      , !lines.length && host && host.history ? React.createElement(PrefLine, null, got ? L.t('hist.none') : empty) : null
+    React.createElement(PrefGroup, { title: title, empty: !lines.length && !made && !(host && host.history) ? empty : null,}
+      , !lines.length && !made && host && host.history ? React.createElement(PrefLine, null, got ? L.t('hist.none') : empty) : null
       , lines.map((h, n) => (h.source === 'vikha' ? row(h, n) : React.createElement(ReadRow, { key: 'j' + n, name: L.fmtDate(h.at.slice(0, 10), { short: true }), hint: h.by && h.by.automation ? L.t(h.by.rule ? 'jrule.byRule' : 'jrule.by', { name: h.by.rule }) : who(h.by) + ' · Jira',}
         , React.createElement(PrefPart, { kind: "text",}, h.name, ": " , value(h.from, h.field), " → "  , value(h.to, h.field)))))
+      , got && got.next ? null : made
       , more ? React.createElement(PrefActs, null
         , React.createElement(Button, { icon: why ? 'refresh' : 'history', busy: busy, onClick: ask,}, L.t(why ? 'jira.retry' : got ? 'hist.earlier' : 'hist.jira'))
         , React.createElement('span', { className: 'vk-meta vk-setup__result' + (why ? ' is-bad' : ''), role: why ? 'alert' : 'status',}, why ? React.createElement(React.Fragment, null, React.createElement(Icon, { name: "alert", size: "s",} ), L.t('hist.unread', { why })) : busy ? L.t('hist.asking') : '')) : null
@@ -53424,6 +54062,7 @@ function CheckOffWindow({ data, rule, projects, edit, onBack, onClose }) {
  * @task VK-23 (CodeStreamly/Vikha#25)
  * @task VK-553 (CodeStreamly/Vikha#553)
  * @task VK-546 (CodeStreamly/Vikha#546)
+ * @task VK-787 (CodeStreamly/Vikha#787)
  */
 function ProblemsDialog({ warnings, data, filters, onStage, onGo, onClose, only, onAll, dismissed, edit, onLimits, days }) {
   const L = useI18n();
@@ -53451,9 +54090,11 @@ function ProblemsDialog({ warnings, data, filters, onStage, onGo, onClose, only,
   const paused = NS.GanttView.byPriority(data.projects).map((p) => ({ p, list: shown.filter((w) => pausedOf(w) === p.id) })).filter((x) => x.list.length);
   shown.filter((w) => !pausedOf(w)).forEach((w) => { (groups[w.rule] = groups[w.rule] || []).push(w); });
   const fp = NS.GanttView.chosen((filters || {}).project);
-  const off = only ? [] : C.off(data), gone = only ? [] : dismissed || [];
+  // in one project (#787) every list here is that project's, and the title says whose they are
+  const here = (pid) => !fp || !pid || fp.includes(pid), of = fp && fp.length === 1 ? data.projects.find((p) => p.id === fp[0]) : null;
+  const off = only ? [] : C.off(data).filter((r) => here(r.project)), gone = only ? [] : (dismissed || []).filter((x) => here(NS.GanttStages.projectOf(data, x.warning)));
   // the milestones whose day is said not to be agreed, until their day to look again (#553)
-  const quiet = only && only !== 'noMilestoneDate' ? [] : NS.GanttRules.undated(data).filter((s) => s.state === 'notAgreed' && s.answer && NS.GanttStages.raises(data, s.project)), mayDay = (project) => !!days && days.can(project);
+  const quiet = only && only !== 'noMilestoneDate' ? [] : NS.GanttRules.undated(data).filter((s) => s.state === 'notAgreed' && s.answer && here(s.project) && NS.GanttStages.raises(data, s.project)), mayDay = (project) => !!days && days.can(project);
   const answer = (key, where, n) => () => { setFoldOpen(where === 'quiet'); setMode({ answer: key, where, n }); };
   const takeBack = (s, n) => () => { setFailure(null); days.onSave([s.key], null).then(() => land({ where: 'quiet', n }), (x) => setFailure(refusedAct(L, x))); };
   const dayActs = (w, where, n) => { const s = w.rule === 'noMilestoneDate' && mayDay(w.project) ? NS.GanttRules.dayState(data, data.byKey[w.key]) : null;
@@ -53476,7 +54117,7 @@ function ProblemsDialog({ warnings, data, filters, onStage, onGo, onClose, only,
   const giveBack = (x) => send({ id: x.record.id, rule: x.record.rule, project: x.record.project, facts: x.record.facts, returned: true },
     { action: 'problem.return', summary: L.t('log.problem.return', { what: ruleName(x.record.rule) + ' · ' + problemFace(L, data, x.warning).title }) });
   return (
-    React.createElement(Dialog, { title: React.createElement('span', { className: "vk-dialog__titleline", ref: top,}, React.createElement('span', null, L.t('problems.title')), React.createElement(Counter, { value: shown.length, tone: "danger",} )), onClose: onClose,}
+    React.createElement(Dialog, { title: React.createElement('span', { className: "vk-dialog__titleline", ref: top,}, React.createElement('span', null, of ? React.createElement('span', { className: "vk-filters__of",}, of.name + ' · ') : null, L.t('problems.title')), React.createElement(Counter, { value: shown.length, tone: "danger",} )), onClose: onClose,}
       , only ? React.createElement(Lead, null, L.t('problems.only', { rule: ruleName(only) }), " · "  , React.createElement(InlineLink, { onClick: onAll,}, L.t('problems.all'))) : null
       , only || !filters ? null : React.createElement(StageCount, { data: data, list: fp ? data.projects.filter((p) => fp.includes(p.id)) : data.projects, named: fp, shown: filters.stage, onStage: onStage, about: "problems",} )
       , failure ? React.createElement(FieldError, { banner: true,}, failure) : null
@@ -53837,7 +54478,7 @@ function CopySpace({ copy, space, onOpen, onDone }) {
   const goes = [self ? 'goes.me' : 'goes.owner', !has ? null : mine ? 'goes.youStay' : 'goes.stays', 'goes.log', self || mine ? null : 'goes.noAccess'].filter(Boolean);
   return (
     React.createElement('div', { ref: ref, 'data-space': w.id,}
-      , React.createElement(Pref, { className: "vk-wsdel__row vk-copyspace" , name: w.name, hint: has ? L.t('copyAdmin.owner', { name: has.name || has.email, email: has.email }) : React.createElement('span', { className: "vk-rulenote",}, React.createElement(Icon, { name: "alert", size: "s",} ), React.createElement('span', null, L.t('copyAdmin.noOwner'))),}
+      , React.createElement(Pref, { className: "vk-wsdel__row vk-copyspace" , name: w.name, hint: has ? L.t('copyAdmin.owner', { name: has.name || has.email, email: has.email }) : heedLine(L.t('copyAdmin.noOwner')),}
         , open ? null : React.createElement(Button, { kind: "ghost", icon: "crown", expanded: false, label: L.t('copyAdmin.handOf', { name: w.name }), onClick: () => show(true),}, L.t('hand.open')))
       , open ? (
         React.createElement(PrefRow, { className: "vk-wsdel__inline",}
@@ -56091,7 +56732,7 @@ const workNames = (L, data, me, pids) => namesOf(L, data, me, (m) => pids.some((
  *
  * @remarks
  * Props:
- * - `title`, `body` - the page's own words: what is not here yet, and what brings it or who can
+ * - `title`, `body` - the page's own words: what is not here yet, and what brings it or who can; `body` absent - the title says it all (the page of a project that is not there, #787)
  * - `acts` - `[{label, onClick, icon}]`, the next step first; `icon` - a plus when it is not said, null for none; empty for who may add nothing: the body says who can then
  * - `note` - one quiet line under the acts: what of the page is closed to who looks; none - nothing is
  *
@@ -56109,7 +56750,7 @@ function NextStep({ title, body, acts, note }) {
     React.createElement('div', { className: "vk-state",}
       , React.createElement('span', { className: "vk-state__icon",}, React.createElement(Icon, { name: "layers", size: "xxl",} ))
       , React.createElement('h2', { className: "vk-state__title",}, title)
-      , React.createElement('p', { className: "vk-state__body",}, body)
+      , body ? React.createElement('p', { className: "vk-state__body",}, body) : null
       , acts && acts.length ? React.createElement('div', { className: "vk-state__acts",}, acts.map((a) => React.createElement(Button, { key: a.label, icon: a.icon === undefined ? 'plus' : a.icon, onClick: a.onClick,}, a.label))) : null
       , note ? React.createElement(Meta, { block: true,}, note) : null
     )
@@ -56241,39 +56882,43 @@ function useRowAct() {
  * «Hand the workspace over»: the owner picks an active member, types the workspace's name and the member is the owner at once.
  *
  * @remarks
- * Props: `workspace` (`{id, name}`), `members` (`[{value, label}]`, the active ones without the owner and the clients), `onHandover(personId)` (a promise; a
+ * Props: `workspace` (`{id, name}`), `members` (`[{value, label}]`, the active ones without the owner and the clients), `roles` (`[{value, label}]`, the team's roles of the workspace, one of which this person stays with on every project; absent - the host decides) and `role` (the one chosen beforehand, or null), `onHandover(personId, role)` (a promise; a
  * rejection is the server's reason, said under the field, and nothing has changed). The host passes it to the owner only, never for a copy entered by name.
  *
  * - The act cannot be taken back by who did it, so it is confirmed by the name typed, in place, never in a window (Apple HIG, Alerts: the button
  *   says what it does and is not the default; WCAG 2.2, 3.3.4: a legal or data act is confirmed before it is done).
- * - Said before it is done: the new owner can change everything, this person's own access too, and this person stays a manager.
+ * - Said before it is done: the new owner can change everything, this person's own access too, and which role this person stays with, by its name in the workspace; with none proposed it is asked for.
  *
- * States: closed, nobody to hand it to, asking, nobody picked, the name not matching, handing over, refused.
+ * States: closed, nobody to hand it to, asking, nobody picked, no role picked, the name not matching, handing over, refused.
  *
  * Used in: WorkspaceSettingsPage («Owner and deletion», the owner only).
  *
  * @task VK-398 (CodeStreamly/Vikha#398)
  */
-function HandoverRows({ workspace, members, onHandover }) {
+function HandoverRows({ workspace, members, roles, role: first, onHandover }) {
   const L = useI18n();
   const name = (workspace && workspace.name) || '';
-  const [open, turn, ref] = useAskUnder(), [to, setTo] = React.useState(''), [typed, setTyped] = React.useState(''), [tried, setTried] = React.useState(false);
+  const [open, turn, ref] = useAskUnder(), [to, setTo] = React.useState(''), [stay, setStay] = React.useState(first || ''), [typed, setTyped] = React.useState(''), [tried, setTried] = React.useState(false);
   const act = useRowAct();
   const match = !!name && typed.trim().toLowerCase() === name.trim().toLowerCase();
-  const close = () => { setTo(''); setTyped(''); setTried(false); act.clear(); turn(false); };
-  const go = (e) => { e.preventDefault(); if (act.busy) return; setTried(true); if (to && match) act.run('go', () => onHandover(to), close); };
+  const mine = (id) => ((roles || []).find((r) => r.value === id) || {}).label, kept = mine(stay) ? stay : '';
+  const close = () => { setTo(''); setStay(first || ''); setTyped(''); setTried(false); act.clear(); turn(false); };
+  const go = (e) => { e.preventDefault(); if (act.busy) return; setTried(true); if (to && match && (kept || !roles)) act.run('go', () => onHandover(to, kept || null), close); };
   const picked = (members || []).find((m) => m.value === to);
   return (
     React.createElement('div', { className: "vk-editform", ref: ref,}, React.createElement(PrefGroup, { title: L.t('access.owner'),}
-      , React.createElement(Pref, { className: "vk-wsdel__row", name: L.t('access.handoverTo'), hint: L.t(members.length ? 'access.handoverHint' : 'hand.nobody'),}
+      , React.createElement(Pref, { className: "vk-wsdel__row", name: L.t('access.handoverTo'), hint: !members.length ? L.t('hand.nobody') : mine(first) ? L.t('access.handoverHint', { role: mine(first) }) : L.t('access.handoverHintPick'),}
         , open || !members.length ? null : React.createElement(Button, { kind: "danger-ghost", icon: "crown", expanded: false, onClick: () => turn(true),}, L.t('hand.open')))
       , open ? (
         React.createElement(PrefRow, { className: "vk-wsdel__inline",}
           , React.createElement(EditForm, { className: "vk-wsdel is-bare" , form: { saving: !!act.busy }, onSubmit: go,}
             , React.createElement(CardField, { label: L.t('hand.to'), error: tried && !to ? L.t('hand.err.to') : null,}
-              , (a) => React.createElement('div', { id: a.id, tabIndex: -1,}, React.createElement(Select, { label: L.t('hand.to'), value: to, onChange: (v) => setTo(v || ''), options: [{ value: '', label: L.t('access.handoverPick') }].concat(members),} ))
+              , (a) => React.createElement('div', { id: a.id, tabIndex: -1,}, React.createElement(Select, { label: L.t('hand.to'), hideLabel: true, value: to, onChange: (v) => setTo(v || ''), options: [{ value: '', label: L.t('access.handoverPick') }].concat(members),} ))
             )
-            , picked ? React.createElement('p', { className: "vk-wsdel__lead",}, L.t('access.handoverConfirm', { name: picked.label })) : null
+            , roles ? React.createElement(CardField, { label: L.t('hand.role'), error: tried && !kept ? L.t('hand.err.role') : null,}
+              , (a) => React.createElement('div', { id: a.id, tabIndex: -1,}, React.createElement(Select, { label: L.t('hand.role'), hideLabel: true, value: kept, onChange: (v) => setStay(v || ''), options: (mine(first) ? [] : [{ value: '', label: L.t('access.pickRole') }]).concat(roles),} ))
+            ) : null
+            , picked ? React.createElement('p', { className: "vk-wsdel__lead",}, L.t('access.handoverConfirm', { name: picked.label }), kept ? ' ' + L.t('access.handoverStay', { role: mine(kept) }) : null) : null
             , React.createElement(CardField, { label: L.t('wsdel.name'), hint: L.t('wsdel.nameHint', { name }), error: act.why ? L.t('hand.failed', { why: act.why }) : tried && !match ? L.t('wsdel.err.name', { name }) : null,}
               , (a) => React.createElement(TextInput, { ...a, value: typed, onChange: setTyped, autoComplete: "off",} )
             )
@@ -56398,6 +57043,7 @@ const WORK_GROUPS = [['todo', ['backlog', 'todo']], ['progress', ['progress', 'r
  *   workspace or of a type, is not turned into another: said at the meaning, also when the server refuses it (`{field: 'means', kind: 'last' | 'type', type}`) for a list changed meanwhile.
  * - A type has a name, a level (chosen once: a sub-task never becomes a milestone) and either every status of the workspace or some of them. What its records are (#445) is said and asked
  *   only where the workspace keeps it (`work.typeMeans`).
+ * - «Save» with nothing changed sends nothing and closes the form.
  * - An open form stands on the entry it was opened on, also when somebody saved another one meanwhile: a second «Save» is refused as the first was, until it is closed and opened again.
  * - A field has a name, a kind (chosen once), the choices of a list one per line and the types that have it; removing one says on how many tasks it is filled.
  * - «Remove» asks where the tasks go, in place, and says how many there are; the last status work can start or finish in, and the last type of its
@@ -56456,6 +57102,8 @@ function WorkRows({ list, data, edit }) {
   const toWrong = () => setTimeout(() => { const el = ref.current && ref.current.querySelector('[aria-invalid="true"]'); if (el) el.focus(); }, 0);
   const save = (e) => {
     e.preventDefault(); if (busy) return;
+    // nothing changed: «Save» only closes the form, as in every other one
+    if (was && JSON.stringify(Object.assign({}, v, { lines: undefined, name: v.name.trim() })) === ed.was) { shut(); return; }
     if (Object.keys(errs).length) { setEd((o) => Object.assign({}, o, { tried: true })); toWrong(); return; }
     act.run('save', () => edit.onSave(draft(), list, was), shut).then((ok) => { if (!ok) toWrong(); });
   };
@@ -56857,7 +57505,7 @@ Object.assign(NS, { FEEDBACK_GITHUB_MAX, FEEDBACK_MAIL_MAX, FEEDBACK_DETAILS, FE
  * «Add a meeting» (`item=meeting:new`): a text transcript file read in, then what the meeting was.
  *
  * @remarks
- * Props: `data` (with `meetings`, `people`, `projects`), `onClose`, `edit` (the host's saving: `{people, author, onAuthor, onSave(meeting, change)}`, `change.action` meeting.add; the promise gives the saved meeting with its id), `onSaved(m)`
+ * Props: `data` (with `meetings`, `people`, `projects`), `defaults` (its first values), `onClose`, `edit` (the host's saving: `{people, author, onAuthor, onSave(meeting, change)}`, `change.action` meeting.add; the promise gives the saved meeting with its id), `onSaved(m)`
  * (the page opens it).
  *
  * «Transcript file» - a text file (.txt, Fireflies' text export first): once read, it says how many lines and who
@@ -56873,11 +57521,11 @@ Object.assign(NS, { FEEDBACK_GITHUB_MAX, FEEDBACK_MAIL_MAX, FEEDBACK_DETAILS, FE
  *
  * @task VK-7 (CodeStreamly/Vikha#10)
  */
-function MeetingDialog({ data, onClose, edit, onSaved }) {
+function MeetingDialog({ data, defaults, onClose, edit, onSaved }) {
   const L = useI18n();
   const M = NS.GanttMeetings;
   const [file, setFile] = React.useState(null);
-  const [v, setV] = React.useState({ title: '', day: data.today, time: '', projects: [], series: '', people: [] });
+  const [v, setV] = React.useState(() => Object.assign({ title: '', day: data.today, time: '', projects: [], series: '', people: [] }, defaults || {}));
   const set = fieldSetter(setV);
   const inputId = useFieldId('mf');
   const author = edit ? edit.author : null;
@@ -57998,7 +58646,7 @@ const GanttView = (function () {
   const looseShut = (data, project, depth) => (depth || 'milestones') === 'milestones' && data.items.some((i) => i.project === project && i.type === 'epic');
 
   /** Whether a person narrowed what a page shows: any filter chosen, the search, another stage than the running projects. Only then may an empty page speak of filters (#749). */
-  const filtered = (f) => [f.project, f.person, f.team, f.status, f.held, f.component, f.source, f.priority, f.label].some(chosen) || !!f.text || !!(f.stage && f.stage !== 'running') || !!(f.onlyProblems || f.onlyPayments || f.onlyDated);
+  const filtered = (f) => (chosen(f.project) || []).length > 1 || [f.person, f.team, f.status, f.held, f.component, f.source, f.priority, f.label].some(chosen) || !!f.text || !!(f.stage && f.stage !== 'running') || !!(f.onlyProblems || f.onlyPayments || f.onlyDated);
 
   /** Whether the one who looks may add a milestone or a task to a project here: its tasks are kept in Vikha, its stage takes them, and their role gives one of the two. */
   const takesWork = (data, pid) => NS.GanttStages.takes(data, 'tasks', pid) && NS.GanttItems.canCreate(data, pid) && (NS.GanttReach.can(data, 'tasks', 'create', pid, true) || NS.GanttReach.can(data, 'plan', 'change', pid));
@@ -58030,21 +58678,23 @@ const GanttView = (function () {
     return { limits: list.some((i) => !!(i.notBefore || i.notAfter)), past: list.some((i) => { const p = parentEnd(data, i); return !!p && D.dayNum(i.due) > D.dayNum(p.due); }) };
   }
 
-  /** The warnings the filters leave: an item's warning when its item matches, a person's when the person does. One other stage alone (a lead, paused, closed) narrows them as its projects chosen by name would. */
+  /** The warnings the filters leave: with projects chosen, a warning of a project is judged by that project (GanttStages.projectOf), whatever else it names; then an item's when its item matches, a person's when the person does. One other stage alone (a lead, paused, closed) narrows them as its projects chosen by name would. */
   function visibleWarnings(data, warnings, asked) {
     const only = NS.GanttStages.narrowed(data, asked), filters = only ? Object.assign({}, asked, { project: only }) : asked;
     if (only && !only.length) return [];
-    const ctx = context(data, { filters: Object.assign({}, filters, { onlyProblems: false }), warnings });
+    const ctx = context(data, { filters: Object.assign({}, filters, { onlyProblems: false, project: [] }), warnings });
     const fp = chosen(filters.project), fw = chosen(filters.person), fs = chosen(filters.status);
     const worksIn = NS.GanttIndex.of(data).memo('worksIn', fp ? fp.join(',') : 'all', () => new Set(data.items
       .filter((i) => i.type === 'subtask' && fp && fp.includes(i.project)).map((i) => i.assignee)));
     return warnings.filter((w) => {
+      const own = fp && NS.GanttStages.projectOf(data, w);
+      if (own && !fp.includes(own)) return false;
       // a payment with no invoice task, or one whose task is not open to who looks: its project says where it stands
-      if (w.payment && !data.byKey[w.key]) return !fp || fp.includes(w.project);
-      // a risk review: its project (or the company's) and its owner
-      if (w.risk) return (!fp || !w.project || fp.includes(w.project)) && (!fw || fw.includes(w.args.owner)) && !fs;
+      if (w.payment && !data.byKey[w.key]) return !fp || !!own;
+      // a risk review: its owner; the company's stands in every project
+      if (w.risk) return (!fw || fw.includes(w.args.owner)) && !fs;
       if (w.key) return ctx.matches(data.byKey[w.key]);
-      const works = !fp || worksIn.has(w.person);
+      const works = !fp || !!own || worksIn.has(w.person);
       return works && (!fw || fw.includes(w.person)) && !fs;
     });
   }
@@ -59246,7 +59896,8 @@ function SpendView({ data, onAll, by, period, filters, onOpen, onLimits, empty }
   const span = NS.GanttFinance.listSpan(data, period);
   const from = Dt.isoOf(span.from), to = Dt.isoOf(span.to);
   const fp = NS.GanttView.chosen(filters.project), fw = NS.GanttView.chosen(filters.person);
-  const ran = S.runs(data), runs = S.between(ran, from, to), asked = (x) => (!fp || fp.includes(x.project)) && (!fw || fw.includes(x.person));
+  // in one project its own runs are all there is: none there is said as it is, not as a filter's doing (#787)
+  const ran = S.runs(data).filter((x) => !fp || fp.length > 1 || fp.includes(x.project)), runs = S.between(ran, from, to), asked = (x) => (!fp || fp.includes(x.project)) && (!fw || fw.includes(x.person));
   const list = runs.filter(asked), ever = ran.some(asked);
   const groups = S.grouped(list, by);
   if (!list.length && (runs.length || (ran.length && !ever))) return empty || null;
@@ -62549,6 +63200,7 @@ Object.assign(NS, { TasksView, MineCount, TaskCard, taskOwner });
  *
  * Used in: GanttApp, on a phone.
  *
+ * `project` - the name of the project they are in, before the title; null - over all of them (#787).
  * `onStage(stage)` - the press beside how many projects their stage leaves out of the list, `filters.stage` the one chosen (stagedRows).
  *
  * @task VK-3 (CodeStreamly/Vikha#6)
@@ -62556,8 +63208,9 @@ Object.assign(NS, { TasksView, MineCount, TaskCard, taskOwner });
  * @task VK-421 (CodeStreamly/Vikha#421)
  * @task VK-443 (CodeStreamly/Vikha#443)
  * @task VK-546 (CodeStreamly/Vikha#546)
+ * @task VK-787 (CodeStreamly/Vikha#787)
  */
-function PhoneView({ data, viewer, space, onOpen, onAdd, filters, onStage, onClear, empty }) {
+function PhoneView({ data, project: of, viewer, space, onOpen, onAdd, filters, onStage, onClear, empty }) {
   const L = useI18n();
   const K = NS.GanttTasks;
   const [rest, setRest] = React.useState(false);
@@ -62570,7 +63223,7 @@ function PhoneView({ data, viewer, space, onOpen, onAdd, filters, onStage, onCle
   return (
     React.createElement('div', { className: "vk-phone",}
       , React.createElement('div', { className: "vk-phone__body",}
-        , React.createElement('div', { className: "vk-phone__top",}, React.createElement('h1', { className: "vk-phone__title",}, L.t('nav.mine'))
+        , React.createElement('div', { className: "vk-phone__top",}, React.createElement('h1', { className: "vk-phone__title",}, React.createElement('span', null, of ? React.createElement('span', { className: "vk-filters__of",}, of + ' · ') : null, L.t('nav.mine')))
           , onAdd ? React.createElement(Button, { kind: "primary", icon: "plus", onClick: onAdd,}, L.t('tasks.add')) : null)
         , React.createElement('div', null, React.createElement(MineCount, { open: openOf(all), shown: openOf(cards), left: left, rest: rest, onRest: setRest, onAll: onClear,} ), staged.line)
         , groups.length ? groups.map(({ g, list }) => (
@@ -63638,7 +64291,7 @@ function daysOffLine(L, ws) {
  * - Connections: every service with its state; a service opens its own page. Jira's holds all of it: the card, the connection, what Vikha read, fields, statuses, people, task types, the move.
  * - AI and agents: the key, the models, the code, the clients let in; the agent key (kept at once, there whatever the agents' switch says); limits and caps.
  * - Rules and automations. System: the version and its updates; on a company's copy, for its administrator (`copy` with its lists, `onSaid(text)` - what was done, for the page's note), «This
- *   copy» (ThisCopy): the administrators, the workspaces and a line to the version and to the sign-in; data and backups; the owner: handing the workspace over (`handover`: `{members, onHandover(personId)}`, HandoverRows) and deleting it.
+ *   copy» (ThisCopy): the administrators, the workspaces and a line to the version and to the sign-in; data and backups; the owner: handing the workspace over (`handover`: `{members, roles, role, onHandover(personId, role)}`, HandoverRows) and deleting it.
  *
  * One draft for the whole page: going from section to section keeps it, and a bar at the foot says that something is not saved, with «Save» and
  * «Don't save». Leaving the settings with a draft asks in that same bar. A draft left by the browser's own «Back» is there again when
@@ -63846,7 +64499,7 @@ function WorkspaceSettingsPage({ setup, today, moment, work, entities, onClose, 
     : k === 'rules' ? React.createElement(NS.RulesPart, { ...rules, tracker: ws.source === 'jira',} ) : k === 'version' ? React.createElement(NS.VersionPart, { ...version, copy: copy,} )
     : k === 'copy' ? React.createElement(NS.ThisCopy, { copy: copy, version: version, googleSignIn: googleSignIn, onVersion: () => go('version'), onSignIn: () => go('sso'), onSaid: onSaid,} )
     : k === 'owner' ? React.createElement('div', { className: "vk-setpage__stack",}
-      , handover ? React.createElement(NS.HandoverRows, { workspace: workspace || { id: null, name: ws.name }, members: handover.members, onHandover: handover.onHandover,} ) : null
+      , handover ? React.createElement(NS.HandoverRows, { workspace: workspace || { id: null, name: ws.name }, members: handover.members, roles: handover.roles, role: handover.role, onHandover: handover.onHandover,} ) : null
       , onDelete ? React.createElement(WorkspaceDeleteRows, { workspace: workspace || { id: null, name: ws.name }, onAsk: onDeleteAsk, onDelete: onDelete,} ) : null)
     : k === 'workstatuses' || k === 'worktypes' || k === 'workfields' ? React.createElement(NS.WorkRows, { key: k, list: k.slice(4), data: work.data, edit: work.edit,} )
     : k === 'entities' ? React.createElement(NS.EntityRows, { list: entities.list, edit: entities.edit,} )
@@ -64294,8 +64947,14 @@ function usePageState(props) {
   const whole = React.useMemo(() => staged, [set, stages]);
   // its problems: the finished list the host gives, else what the rules find. They run on everything: a person's load counts every project
   const { blockedLimit, hoursMissing, lateDays, horizonWeeks, loadUnder, loadOver, reviewHours, soonDays } = settings;
-  const found = React.useMemo(() => (problems ? NS.GanttDomain.inPlan(whole, problems)
-    : NS.GanttDomain.found(whole, { blockedLimit, hoursMissing, lateDays, horizonWeeks, loadUnder, loadOver, reviewHours, soonDays })), [whole, problems, blockedLimit, hoursMissing, lateDays, horizonWeeks, loadUnder, loadOver, reviewHours, soonDays]);
+  const findIn = (x) => (problems ? NS.GanttDomain.inPlan(x, problems)
+    : NS.GanttDomain.found(x, { blockedLimit, hoursMissing, lateDays, horizonWeeks, loadUnder, loadOver, reviewHours, soonDays }));
+  const found = React.useMemo(() => findIn(whole), [whole, problems, blockedLimit, hoursMissing, lateDays, horizonWeeks, loadUnder, loadOver, reviewHours, soonDays]);
+  // what the menu counts is the running projects' whatever stage or project the page has chosen (#787)
+  const usualFound = React.useMemo(() => (whole.stagesShown ? findIn(NS.GanttStages.running(whole)) : found), [found]);
+  // a paused project raises its own problems only where it is chosen: what its own list opens with, whichever page is open now (#787)
+  const pausedFound = React.useMemo(() => { const by = {}; set.projects.forEach((p) => { if (NS.GanttStages.open(set) && NS.GanttStages.of(set, p.id).stage === 'paused') by[p.id] = findIn(NS.GanttStages.choose(set, { stage: 'running', project: [p.id] })); }); return by; },
+    [set, problems, blockedLimit, hoursMissing, lateDays, horizonWeeks, loadUnder, loadOver, reviewHours, soonDays]);
   // a switched-off project's own problems leave the list with it; whoever asks this plan for its problems reads the list
   const plan = React.useMemo(() => {
     const p = NS.GanttView.visiblePlan(whole, settings);
@@ -64373,6 +65032,7 @@ function usePageState(props) {
       || NS.GanttPay.byKey(plan, k) || (route.view === 'payments' && k === 'new') || (route.view === 'costs' && (k === 'new' || NS.GanttCosts.byId(plan, k)))
       || (route.view === 'comms' && (k === 'new' || k === 'calendar' || NS.GanttComms.byId(plan, k)))
       || (route.view === 'otherCosts' && (k === 'new' || NS.GanttCosts.byId(plan, k)))
+      || (route.view === 'portfolio' && k === 'brief')
       || (/^prj:/.test(k) && (plan.projects.some((p) => 'prj:' + p.id === k) || k === 'prj:new'))
       || (/^ctr:/.test(k) && NS.GanttContracts.open(plan) && plan.projects.some((p) => ['ctr:' + p.id, 'ctr:' + p.id + ':new'].includes(k)))
       || (/^plan:/.test(k) && plan.projects.some((p) => 'plan:' + p.id === k))
@@ -64456,14 +65116,12 @@ function usePageState(props) {
   React.useEffect(() => { if (!seeAs && seeFrom.current) { const el = seeFrom.current; seeFrom.current = null; if (el.isConnected) el.focus(); } }, [seeAs]);
 
   // #749: the choice of where the tasks are kept, awaited over whatever the page shows
-  // each view keeps its own filters (a filter narrows the view it is on: Apple HIG, Material 3): leaving a view keeps
-  // them for when you come back; a view first opened starts unfiltered - the Project view on the first running project by priority (none runs - on the first of all)
-  const keptFilters = React.useRef({});
-  const firstProject = () => NS.GanttStages.runningFirst(plan, NS.GanttView.byPriority(plan.projects))[0];
-  const firstFilters = (v) => {
-    const top = firstProject();
-    return Object.assign({}, GANTT_DEFAULT_ROUTE.filters, v === 'project' && top ? { project: [top.id] } : {});
-  };
+  // each view keeps its own filters in each project (a filter narrows the view it is on: Apple HIG, Material 3): leaving it keeps
+  // them for when you come back; a view first opened starts unfiltered. Which project a page is of: GanttMenu (#787)
+  const keptFilters = React.useRef({}), M = NS.GanttMenu;
+  const projectBy = { last: settings.navLast, look: !!preview, opens: (v, pid) => AX.opens(member, v, fullRef.current, pid) };
+  const keptAs = (r) => r.view + '|' + (M.inside(plan, r) || '');
+  const inProject = M.inside(plan, route), noFilters = () => M.cleared(plan, route, GANTT_DEFAULT_ROUTE.filters);
   // #765: the address is written at once, and the focus, gone with the row that was pressed, stands on the name of the workspace that opened (on a narrow page - on the title)
   React.useLayoutEffect(() => {
     if (!hashOn || !ganttLeftAt(workspace)) return;
@@ -64481,10 +65139,15 @@ function usePageState(props) {
   };
   const go = (patch, replace) => {
     setMenu(false);
-    const moving = patch.view && patch.view !== route.view;
-    if (moving) keptFilters.current[route.view] = route.filters;
-    const base = moving ? keptFilters.current[patch.view] || firstFilters(patch.view) : route.filters;
-    const next = Object.assign({}, route, patch, { filters: Object.assign({}, base, patch.filters || {}) });
+    const led = M.move(plan, route, patch, projectBy), moving = led.view !== route.view, was = keptAs(route);
+    const project = led.project || (patch.filters && patch.filters.project), to = project ? { view: led.view, space: 'space' in patch ? patch.space : route.space, filters: { project } } : null;
+    const at = to ? keptAs(to) : moving ? led.view + '|' : was;
+    // the list of problems lies over a page with every filter off: closed, it gives the page its own back
+    if (at !== was && !route.problems) keptFilters.current[was] = route.filters;
+    const base = at !== was ? keptFilters.current[at] || GANTT_DEFAULT_ROUTE.filters : (route.problems && patch.problems === false && keptFilters.current[was]) || route.filters;
+    const next = Object.assign({}, route, patch, { view: led.view, filters: Object.assign({}, base, project ? { project } : {}, patch.filters || {}) });
+    // in one project there is no stage to choose
+    if (M.inside(plan, next)) next.filters.stage = 'running';
     // a topic belongs to «Knowledge»; what the list alone shows leaves it, and the list stays the list whatever is chosen in it (#116)
     if (moving && !('topic' in patch)) next.topic = next.by = null; else if (next.view === 'knowledge' && !('by' in patch) && !('topic' in patch)) { if (patch.show && patch.show !== 'open') next.topic = null; if (!moving && (patch.show || patch.filters) && !knownByTopics(route, settings)) next.by = 'list'; }
     // from a record's page the next record is a page too; a list opened anew shows its records over it
@@ -64526,15 +65189,17 @@ function usePageState(props) {
     const saving = onSettings ? onSettings(s) : null;
     if (saving && typeof saving.then === 'function') saving.then(null, (err) => (err && err.conflict
       ? note(L.t('toast.conflict'), 'failed', { label: L.t('strip.reload'), run: onReload || (() => window.location.reload()) })
-      : failed(err, () => setSettings(settingsRef.current))));
+      : failed(err, () => tellSettings(toldAs(settingsRef.current)))));
   };
+  const toldAs = (s) => Object.assign({ dark: s.theme === 'dark' || (s.theme === 'system' && systemDark()) }, s), sharedOf = (s) => JSON.stringify(NS.GanttSettings.shared(s));
   const setSettings = (next) => {
     const s = NS.GanttSettings.clamp(next), was = settingsRef.current;
     settingsRef.current = s;
     setSettingsState(s);
     if (preview) return;
     NS.GanttSettings.keep(was, s, hostKeeps);
-    tellSettings(Object.assign({ dark: s.theme === 'dark' || (s.theme === 'system' && systemDark()) }, s));
+    // the viewer's own ones (what the menu remembers among them) are this browser's alone: the host hears of what it shares; the theme has its own word to it below
+    if (sharedOf(was) !== sharedOf(s)) tellSettings(toldAs(s));
   };
   const patchSettings = (patch) => setSettings(Object.assign({}, settingsRef.current, patch));
   React.useEffect(() => { tellSettings(Object.assign({ dark }, settings)); }, [dark]);
@@ -64544,20 +65209,20 @@ function usePageState(props) {
     [settings.chainRoot, settings.newWork, settings.clientHours, settings.chainWarn]);
   // what the team switched off or said is not a problem leaves every list and count at once (#444)
   const judged = React.useMemo(() => NS.GanttChecks.split(plan, NS.GanttDomain.found(plan)), [plan]);
-  const allWarnings = judged.open;
+  const allWarnings = judged.open, usualWarnings = React.useMemo(() => (usualFound === found ? allWarnings : NS.GanttChecks.split(plan, NS.GanttView.onlyVisible(plan, usualFound)).open), [plan, usualFound]);
+  const pausedWarnings = React.useMemo(() => Object.keys(pausedFound).reduce((by, id) => Object.assign(by, { [id]: NS.GanttChecks.split(plan, NS.GanttView.onlyVisible(plan, pausedFound[id])).open }), {}), [plan, pausedFound]);
   // the projects the Project view shows: the chosen ones the data has, else every shown project by priority
   const byPriority = NS.GanttView.byPriority(plan.projects);
   const chosenProjects = (NS.GanttView.chosen(route.filters.project) || []).filter((id) => plan.projects.some((p) => p.id === id));
   const projectIds = chosenProjects.length ? byPriority.map((p) => p.id).filter((id) => chosenProjects.includes(id)) : byPriority.map((p) => p.id);
   // G-17: a chosen team narrows every view as its people do
   const effFilters = NS.GanttTeam.withTeams(plan, route.filters);
-  // the Project view opened by its address with no project chosen starts on the same one as from the menu
-  const startedOn = React.useRef(false);
+  // #787: the address is put right (a page that lives in a project is led to one; what is not there leaves it); the project opened last is remembered
   React.useEffect(() => {
-    if (startedOn.current || state !== 'ready') return;
-    startedOn.current = true;
-    if (route.view === 'project' && !NS.GanttView.chosen(route.filters.project) && byPriority[0]) nav({ filters: { project: [firstProject().id] } }, true);
-  }, [state]);
+    const right = state === 'ready' ? M.right(plan, route, projectBy) : null;
+    if (right) nav(right, true);
+    else if (state === 'ready' && inProject && inProject !== settings.navLast) patchSettings({ navLast: inProject });
+  }, [state, plan, route]);
   // each view counts its own problems: the Payments view, the payment ones only
   // in «My tasks» the person's own only (#443)
   const viewWarnings = NS.GanttView.visibleWarnings(plan, allWarnings, mineOn && me ? Object.assign({}, effFilters, { person: [me] }) : effFilters);
@@ -64565,9 +65230,12 @@ function usePageState(props) {
   // what waits for review counts on its own entry: the open pull requests of tasks the viewer may see (GanttCodeReview)
   // a choice of stages counts nothing in here: these are the running projects', as a chosen project changes nothing in them
   // the reviews are those the list opens with, of the same projects
-  const news = React.useMemo(() => { const usual = NS.GanttStages.running(plan); return Object.assign(NS.GanttStages.raised(usual, allWarnings).reduce((m, w) => { const v = NEWS_VIEW[w.rule]; if (v) m[v] = (m[v] || 0) + 1; return m; }, {}),
-    { review: NS.GanttStages.listed(usual, NS.GanttCodeReview.queue(usual)).length || undefined }); }, [allWarnings, plan]);
-  const warnings = route.view === 'payments' ? viewWarnings.filter((w) => w.payment) : viewWarnings;
+  const news = React.useMemo(() => { const usual = NS.GanttStages.running(plan); return Object.assign(NS.GanttStages.raised(usual, usualWarnings).reduce((m, w) => { const v = NEWS_VIEW[w.rule]; if (v) m[v] = (m[v] || 0) + 1; return m; }, {}),
+    { review: NS.GanttStages.listed(usual, NS.GanttCodeReview.queue(usual)).length || undefined }); }, [usualWarnings, plan]);
+  // #787: the menu's counts, whatever the page has chosen: the problems over all projects as their own list opens, and what waits in each project apart
+  const waits = React.useMemo(() => ({ all: NS.GanttStages.raised(NS.GanttStages.running(plan), usualWarnings).length, by: M.waits(plan, (id) => pausedWarnings[id] || usualWarnings, NS.GanttCodeReview.queue(plan), NEWS_VIEW) }), [usualWarnings, pausedWarnings, plan]);
+  // the list of problems is the same whatever page it was opened over
+  const warnings = route.view === 'payments' && !route.problems ? viewWarnings.filter((w) => w.payment) : viewWarnings;
   const open = (key) => nav({ item: key, unplaced: false, problems: false, settings: false });
   // the register's side: the one chosen, or the side of the risk open (a link from Problems or an issue)
   const openRisk = route.view === 'risks' && route.item ? NS.GanttRisks.byId(plan, route.item) : null;
@@ -64580,8 +65248,8 @@ function usePageState(props) {
   return { setLoaded: setOwn, places, windowPlan, full, fullRef, author, asks, setAuthorState, hashOn, route, settings, L, dark, state, setState, inVikha, asOf, syncedAt, setAsOf, payAsOf,
     setPayAsOf, setRenamed, hostLook, company, workspaces, loggedWeekends, me, AX, member, may, able, logPlace, logEntries, setupHere, setSetupHere, wsTz, myCard, zone, at,
     meHere, signed, myToday, seeAs, see, seeRole, seeEnd, scoped, plan, personal, boards, mineOn, openSpace, hereSpace, refreshing, setRefreshing, shape, phone, menu, setMenu, toast, setToast,
-    note, noteGone, signOut, outing, failed, logExport, ownStrip, setOwnStrip, unfolded, setUnfolded, flashKey, setFlashKey, takeResult, unsaved, aside, onClickCapture, keptFilters,
-    firstFilters, nav, asked, fb, reportOn, fbEnv, helpKind, helpCode, report, aboutHelp, openAbout, settingsRef, setSettings, patchSettings, loadUnder, loadOver,
+    note, noteGone, signOut, outing, failed, logExport, ownStrip, setOwnStrip, unfolded, setUnfolded, flashKey, setFlashKey, takeResult, unsaved, aside, onClickCapture, inProject, noFilters, projectBy, waits,
+    nav, asked, fb, reportOn, fbEnv, helpKind, helpCode, report, aboutHelp, openAbout, settingsRef, setSettings, patchSettings, loadUnder, loadOver,
     reviewHours, chainRules, judged, allWarnings, chosenProjects, projectIds, effFilters, news, warnings, open, riskSide, toggle, foldAll };
 }
 
@@ -64678,23 +65346,23 @@ function usePageTasks(props, app) {
   // record as it was (`was(next)`, else the one deleted) is saved again with `<kind>.restore`. `said` (true, or the
   // toast's own words, or what they are made of once it is saved: `said(saved)`) and `undo` (an action of the caller's, `undoSaid` its button) stay here; the host gets the change without them
   const SAID = /^(check\.|timeOff\.|problem\.|receipt\.|invoice\.|contract\.|payment\.(add|out|back)$|cost\.|rate\.delete$|task\.delete$|stakeholder\.(add|contact|delete)$|risk\.(add|delete)$|charter\.(add|approve|closing|close|check)$|lesson\.(add|delete)$|request\.(add|decide|done|delete)$|report\.send$|scope\.baseline$|staffing\.(add|assign|delete)$|requirement\.(add|delete)$|audit\.(add|check|delete)$|assessment\.(add|delete)$|teamCharter\.add$|issue\.(add|resolve|delete)$|acceptance\.|feeRule\.(add|delete)$|bonus\.|payroll\.|share\.|comm\.(add|delete|sent)$|calendar\.|meeting\.(proposal|open|project)$|member\.|team\.|entity\.|workspace\.handover$|item\.create$)/;
-  const saveVia = (host, after, was) => {
+  const saveVia = (host, after, was, undone) => {
     const save = (next, change) => {
       const told = change.said || SAID.test(change.action);
       const dropped = /\.delete$/.test(change.action);
       const before = dropped ? (was ? was(next) : next) : null;
       const out = Object.assign({ by: writer.author }, change);
-      delete out.said; delete out.undo; delete out.undoSaid; delete out.open;
+      delete out.said; delete out.undo; delete out.undoSaid; delete out.open; delete out.openSaid;
       return Promise.resolve()
         .then(() => host(next, out))
         .then((saved) => {
           after(next, saved, out);
           const text = typeof change.said === 'function' ? change.said(Object.assign({}, next, saved || {})) : typeof change.said === 'string' ? change.said : told ? change.summary : L.t(dropped ? 'toast.deleted' : 'toast.saved', { what: change.summary });
-          const restore = before ? () => save(before, { action: change.action.replace(/delete$/, 'restore'), comment: '', summary: L.t('log.undo', { what: change.summary }), said: L.t('toast.undone') })
+          const restore = before ? () => save(before, Object.assign({ action: change.action.replace(/delete$/, 'restore'), comment: '', summary: L.t('log.undo', { what: change.summary }), said: L.t('toast.undone') }, undone ? undone(before) : {}))
             .catch((err) => failed(err, restore)) : null;
           const undo = change.undo ? () => Promise.resolve(change.undo(saved)).catch((err) => failed(err, null)) : restore;
           // G: a record made with «Add another» - its window did not open, so the toast offers «Open»
-          const act = undo ? { label: change.undoSaid || L.t('toast.undo'), run: undo } : change.open ? { label: L.t('toast.open'), run: () => change.open(saved) } : null;
+          const act = undo ? { label: change.undoSaid || L.t('toast.undo'), run: undo } : change.open ? { label: change.openSaid || L.t('toast.open'), run: () => change.open(saved) } : null;
           note(text, dropped || change.undo ? 'deleted' : 'done', act);
           return saved;
         });
@@ -64840,9 +65508,9 @@ function usePageWorkspace(props, app) {
     onAgentRun, onAgentStop, grants, onGrantAllow, onGrantDisconnect, onExport, version, available, onReload, workspace, workspaceAddress, account, onLimitsSave, activity, trackerAccounts,
     trackerConnected, taskSource, syncError } = props;
   const { setLoaded, full, fullRef, route, settings, L, syncedAt, setRenamed, hostLook, company, workspaces, me, AX, member, may, able, setupHere, setSetupHere, setState, wsTz, zone,
-    plan, personal, scoped, refreshing, logEntries, mineOn, hereSpace, note, failed, nav, see, seeRole, patchSettings, backupHere, setBackupHere, withList, writer, saveVia, tasksEdit, taskSave, taskEdit, itemEdit, putItem, ways, refresh } = app;
+    plan, personal, scoped, refreshing, logEntries, mineOn, hereSpace, note, failed, nav, asked, see, seeRole, patchSettings, backupHere, setBackupHere, withList, writer, saveVia, tasksEdit, taskSave, taskEdit, itemEdit, putItem, ways, refresh } = app;
   // what the server refuses of a task moved or added on the board is said there, in the page's words for its kind: the board shows no field to say it at
-  const inWords = (v) => (x) => { const r = NS.GanttItems.refused(x, v); if (r && r.key) x.said = L.t(r.key); throw x; };
+  const inWords = (v) => (x) => { const r = NS.GanttItems.refused(x, v); if (r && r.key) x.said = L.t(r.key, r.vals); throw x; };
   // a card of a task kept in Vikha carried to another column or, by priority, another lane (#492): its status, its priority or both change here at once (a history line, the
   // board's move as the change) and is saved through onItemSave; refused, the card goes back to where the server has it and the promise says why; a later move of the same card wins
   const moveItem = onItemSave && able('tasks', 'change') ? (key, to) => {
@@ -64938,10 +65606,14 @@ function usePageWorkspace(props, app) {
   // «Team and access»: a person's roles and exceptions, saved by the owner and by whoever may give roles (GanttRoles.assigns: never their own); a removal can be undone (the member as they were).
   // The invitations are the owner's: one makes a person and a link; the hand-over makes another the owner and the viewer a manager
   const isOwner = member.role === 'owner', givesRoles = isOwner || (!!full.members && NS.GanttRoles.may(full, member, 'roles', 'change'));
-  const memberSave = onMemberSave && givesRoles ? saveVia(onMemberSave, (next, got) => {
+  const [firstMember, setFirstMember] = React.useState(null), backNow = (m) => NS.GanttRoles.edit.back(fullRef.current, m);
+  // who comes back has the roles there still are; with none left the note leads to them, for another
+  const undoneMember = (m) => { const x = backNow(m), to = () => { nav({ setup: 'workspace:access', item: null, problems: false, settings: false }); setFirstMember({ key: NS.GanttAccess.key(m) }); };
+    return x === m ? {} : x.roles.length ? { said: L.t('access.undoneSome') } : { said: L.t('access.undoneNoRole'), openSaid: L.t('access.pickRole'), open: asked(to) }; };
+  const memberSave = onMemberSave && givesRoles ? saveVia((next, change) => onMemberSave(change.action === 'member.restore' ? backNow(next) : next, change), (next, got) => {
     const saved = NS.GanttReach.kept(fullRef.current, member, 'members', fullRef.current.members, got), k = NS.GanttAccess.key(saved);
     withList('members', (list) => (list.some((x) => NS.GanttAccess.key(x) === k) ? list.map((x) => (NS.GanttAccess.key(x) === k ? saved : x)) : list.concat([saved])));
-  }, (next) => (fullRef.current.members || []).find((x) => NS.GanttAccess.key(x) === NS.GanttAccess.key(next)) || null) : null;
+  }, (next) => (fullRef.current.members || []).find((x) => NS.GanttAccess.key(x) === NS.GanttAccess.key(next)) || null, undoneMember) : null;
   // G-17: «Teams» (the owner's): each team saved at once; a removal can be undone (the team as it was)
   const teamSave = onTeamSave && may('settings', 'edit') && member.role === 'owner' ? saveVia(onTeamSave, (next, saved, out) => {
     withList('teams', (list) => (/\.delete$/.test(out.action) ? NS.GanttTeam.edit.dropTeam(list, saved.id) : NS.GanttTeam.edit.saveTeam(list, saved)));
@@ -64949,9 +65621,10 @@ function usePageWorkspace(props, app) {
   const teamsEdit = teamSave ? { onSave: teamSave, onRemove: teamSave } : null;
   // #440: the roles on projects: a ready one brought back leaves the workspace's list, one removed gives its people another
   const roleSave = onRoleSave ? saveVia(onRoleSave, (next, saved, out) => {
+    const had = fullRef.current;
     withList('roles', (list) => (/\.(back|remove)$/.test(out.action) ? NS.GanttRoles.edit.drop(list, saved.id) : NS.GanttRoles.edit.save(list, saved)));
     // nobody keeps a role that is gone, one who left included
-    if (out.action === 'role.remove') withList('members', (list) => NS.GanttRoles.edit.move(list, saved.id, out.to));
+    if (out.action === 'role.remove') withList('members', (list) => NS.GanttRoles.edit.move(had, list, saved.id, out.to));
   }) : null;
   const rolesEdit = roleSave ? { onSave: roleSave, onPreview: props.preview ? null : seeRole } : null;
   // #241: the workspace's own statuses and types: the lists saved whole, the tasks they move follow at once; the host may answer with the lists as it has them now, and those are shown
@@ -64977,9 +65650,12 @@ function usePageWorkspace(props, app) {
   // #398: one act of the host's, so there is never a workspace with two owners or none; both members come back as they are now
   const [ownerChange, setOwnerChange] = React.useState(() => ownerNews || null);
   const nameOf = (id) => (full.people.find((p) => p.id === id) || { name: id }).name;
+  // the role the former owner stays with, on every project: one of the team's, the ready Manager proposed where the workspace offers it
+  const stays = NS.GanttRoles.offered(full).filter((r) => !r.client);
   const handover = onHandover && member && member.role === 'owner' && full.members ? {
-    members: full.members.filter((m) => m.person && m.role !== 'owner' && m.role !== 'client' && m.state === 'active').map((m) => ({ value: m.person, label: nameOf(m.person) })),
-    onHandover: (to) => Promise.resolve().then(() => onHandover(to, { by: me })).then((made) => {
+    members: full.members.filter((m) => m.person && m.role !== 'owner' && !NS.GanttClient.is(full, m) && m.state === 'active').map((m) => ({ value: m.person, label: nameOf(m.person) })),
+    roles: stays.map((r) => ({ value: r.id, label: NS.projectRoleName(L, r) })), role: stays.some((r) => r.id === 'manager') ? 'manager' : null,
+    onHandover: (to, role) => Promise.resolve().then(() => onHandover(to, Object.assign({ by: me }, role ? { role } : {}))).then((made) => {
       withList('members', (list) => list.map((x) => made.find((m) => m.person === x.person) || x));
       setOwnerChange({ from: me, to });
       note(L.t('strip.owner.gave', { name: nameOf(to) }));
@@ -64993,7 +65669,7 @@ function usePageWorkspace(props, app) {
     onEnd: (id) => Promise.resolve().then(() => onSessionEnd(id)).then(() => setPlacesHere((l) => l.filter((x) => x.id !== id))),
     onEndOthers: () => Promise.resolve().then(() => onSessionEnd('others')).then(() => setPlacesHere((l) => l.filter((x) => x.here))) } : null;
   const teamEdit = memberSave ? {
-    onSave: memberSave, onPreview: props.preview ? null : see,
+    onSave: memberSave, first: firstMember, onFirst: () => setFirstMember(null), onPreview: props.preview ? null : see,
     onInvite: onInvite && isOwner ? (f) => Promise.resolve().then(() => onInvite(f, { by: writer.author })).then((made) => {
       withList('members', (list) => NS.GanttInvite.joined(list, made, fullRef.current));
       return made;
@@ -65293,7 +65969,7 @@ function usePageAgents(props, app) {
     withList('charters', (list) => NS.GanttCharters.edit.save(list, NS.GanttReach.kept(fullRef.current, member, 'charters', list, saved)));
   }) }) : null;
   // the phases and their gates (project practice): one record per project
-  const phaseEdit = onPhasesSave && able('plan') ? Object.assign({}, writer, { onSave: saveVia(onPhasesSave, (next, saved) => {
+  const phaseEdit = onPhasesSave && able('plan', ['change', 'decide']) ? Object.assign({}, writer, { onSave: saveVia(onPhasesSave, (next, saved) => {
     withList('phases', (list) => NS.GanttPhases.edit.save(list, saved));
   }) }) : null;
   const lessonEdit = onLessonSave && able('knowledge') ? Object.assign({}, writer, { onSave: saveVia(onLessonSave, (next, saved, change) => {
@@ -65970,7 +66646,7 @@ function topicWindow({ plan, route, view, edit, on, nav, here, openTopic }) {
 function pageViews(props, app) {
   const { trackerConnected, projectMakers, onJiraMoves, activity, version, support, errorCode, errorKind } = props;
   const { full, windowPlan, route, settings, L, state, me, member, may, able, logEntries, setupHere, myToday, plan, personal, mineOn, hereSpace, phone, note,
-    unfolded, setUnfolded, flashKey, setFlashKey, aside, keptFilters, firstFilters, nav, fb, reportOn, helpKind, report, aboutHelp, settingsRef, patchSettings,
+    unfolded, setUnfolded, flashKey, setFlashKey, aside, inProject, noFilters, nav, fb, reportOn, helpKind, report, aboutHelp, settingsRef, patchSettings,
     loadUnder, loadOver, reviewHours, chainRules, projectIds, effFilters, allWarnings, warnings, open, riskSide, toggle, foldAll, retry, importEdit, taskEdit, moveTask,
     setJiraAsk, moveJira, jiraFlow, openSet, moveItem, patchTask, lanes, laneKind, handoffTask, teamEdit, ready, meetingEdit, acceptProposal,
     rejectProposal, aiSetup, agentsOff, codeSetup, missed, agentWork, moveToColumn, propose, widen, meetProject, openTask, costEdit, decideOff, commEdit,
@@ -65992,7 +66668,7 @@ function pageViews(props, app) {
   // `stay`: put back from the list at the page's end, in the view it was pressed in
   const payShown = (id, stay) => {
     const p = NS.GanttPay.byKey(fullRef.current, id), only = NS.GanttView.chosen(route.filters.project);
-    nav({ item: null, show: stay ? route.show : 'open', filters: Object.assign({}, route.filters, { onlyProblems: false }, p && only && !only.includes(p.project) ? { project: [] } : {}) });
+    nav({ item: null, show: stay ? route.show : 'open', filters: Object.assign({}, route.filters, { onlyProblems: false }, p && only && !only.includes(p.project) ? { project: inProject && p.project ? [p.project] : [] } : {}) });
     setFlashKey(id); setPayFocus(id);
   };
   const setupProjects = setupOn ? () => nav({ setup: 'projects', item: null, problems: false, settings: false }) : null;
@@ -66031,10 +66707,9 @@ function pageViews(props, app) {
       if (it.type === 'subtask') { if (depth === 'subtasks') n.delete(it.parent); else n.add(it.parent); }
       return n;
     });
-    // its project among the chosen ones, so the row is not filtered away
-    const kept = route.view === 'project' ? route.filters : keptFilters.current.project || firstFilters('project');
-    const fp = NS.GanttView.chosen(kept.project);
-    nav({ view: 'project', problems: false, item: it.key, filters: fp && !fp.includes(it.project) ? { project: fp.concat([it.project]) } : { project: kept.project } });
+    // in its own project, or among the several chosen, so the row is not filtered away
+    const fp = NS.GanttMenu.chosen(plan, route.filters);
+    nav({ view: 'project', problems: false, item: it.key, filters: { project: route.view === 'project' && fp.includes(it.project) ? fp : [it.project] } });
     setFlashKey(it.key);
   };
   // an entry of the log is taken back by who may change what it is about, and on a closed project a payment's alone
@@ -66048,8 +66723,14 @@ function pageViews(props, app) {
   };
   // an entry of the menu opens its own place: what stood over the last one (its problems, a setting, a record) is closed (#625)
   const REST = { item: null, problems: false, settings: false, setup: false, unplaced: false, reimport: false, baseline: false, set: null };
-  const onView = (v) => morph(() => nav(Object.assign({}, REST, { view: v, space: null, day: null })));
-  const onSpace = (id) => morph(() => nav(Object.assign({}, REST, { view: 'tasks', space: id, lanes: null })));
+  // `pid` - the project it is opened in; with none it is over all projects, and a page that lives in a project is led to one (#787)
+  const onView = (v, pid) => morph(() => nav(Object.assign({}, REST, { view: v, space: null, day: null }, pid ? { filters: { project: [pid] } } : NS.GanttMenu.over(v) ? { filters: { project: [] } } : {})));
+  const onSpace = (id, pid) => morph(() => nav(Object.assign({}, REST, { view: 'tasks', space: id, lanes: null, filters: { project: pid ? [pid] : [] } })));
+  // the list of problems lies over the project's chart or the list of projects with every filter off, so it holds what the menu counted
+  const onProblems = (pid) => {
+    const M = NS.GanttMenu, may = (v) => views.includes(v) && (!pid || app.projectBy.opens(v, pid)), under = (pid ? ['project'].concat(views.filter((v) => !M.OUT.includes(v) && !M.OWN.includes(v))) : M.OVER.concat(M.OVER_MORE)).find(may) || view;
+    nav({ view: under, problems: true, item: null, space: null, unplaced: false, settings: false, filters: Object.assign({}, GANTT_DEFAULT_ROUTE.filters, { project: pid ? [pid] : [] }) });
+  };
   // a project's name (Portfolio, Payments) opens the Project view with that project chosen
   const toProject = (id) => nav({ view: 'project', item: null, filters: { project: [id] } });
   const compareCounts = route.compare && state === 'ready'
@@ -66063,9 +66744,16 @@ function pageViews(props, app) {
   const noPlan = !jiraGone && state === 'ready' && bare && PLAN_VIEWS.includes(view) && !(view === 'payments' && (full.payments || []).length);
   // a client to whom nothing is open (#497): whether there is nothing yet or it is closed they cannot tell, and the page says neither, nor who works here
   const shut = NS.GanttClient.looks(plan) && !((plan.full || plan).projects || []).length && view !== 'chats' && view !== 'told' && state !== 'loading' && state !== 'error';
+  // #787: the page of a project that is not there, or not open to who looks (never said which), or hidden in their settings; the one way on: all projects, or the first one where the person sees no such list
+  const M = NS.GanttMenu, lost = state === 'ready' && !shut && M.lost(plan, route), hidden = lost && app.scoped.projects.find((p) => p.id === (NS.GanttView.chosen(route.filters.project) || [])[0]);
+  const lostWay = () => {
+    if (views.includes('portfolio') && !M.sole(plan)) return [{ label: L.t('nav.all'), icon: null, onClick: () => onView('portfolio') }];
+    const at = M.first(plan, view, app.projectBy), to = at || M.first(plan, 'project', app.projectBy), p = to && plan.projects.find((x) => x.id === to);
+    return p ? [{ label: L.t('place.openProject', { name: p.name }), icon: null, onClick: () => onView(at ? view : 'project', p.id) }] : [];
+  };
   const makeProject = projectNew || null;
   // the projects the page is of, and whether any of them has work: the Gantt chart opens on a project by itself, which is no filter of the reader's while there is nothing in it
-  const ofPage = view === 'project' ? projectIds : (plan.projects || []).map((x) => x.id), hasWork = (plan.items || []).some((i) => ofPage.includes(i.project));
+  const ofPage = view === 'project' ? projectIds : inProject ? [inProject] : (plan.projects || []).map((x) => x.id), hasWork = (plan.items || []).some((i) => ofPage.includes(i.project));
   // a register by project reads the projects and their stage alone: a person left in its address narrows nothing there
   const read = ['acceptance', 'scope', 'reports', 'quality', 'team', 'charters'].includes(view) ? { project: route.filters.project, stage: route.filters.stage } : route.filters;
   const asked = NS.GanttView.filtered(view === 'project' && !hasWork ? Object.assign({}, read, { project: [] }) : read);
@@ -66093,7 +66781,7 @@ function pageViews(props, app) {
   };
   const noMatch = noPlan ? noProjects() : jiraGone && jiraGone !== 'archive' && !(plan.items || []).length
     ? React.createElement(StateView, { kind: "empty", title: L.t('state.jiraOffTitle'), body: L.t('state.jiraOffBody.' + jiraGone),} )
-    : asked ? React.createElement(StateView, { kind: "noMatch", actionLabel: L.t('state.clearFilters'), onAction: () => nav({ filters: GANTT_DEFAULT_ROUTE.filters }),} ) : own();
+    : asked ? React.createElement(StateView, { kind: "noMatch", actionLabel: L.t('state.clearFilters'), onAction: () => nav({ filters: noFilters() }),} ) : own();
   const common = { data: plan, filters: route.filters, zoom: route.zoom, compare: route.compare, warnings, found: allWarnings, selectedKey: route.item, flashKey, onOpen: open, empty: noMatch };
   // the line that says how many projects a page leaves out by their stage: its press counts every stage in, and back (#546)
   const onStage = (stage) => nav({ filters: Object.assign({}, route.filters, { stage }) }, true);
@@ -66107,6 +66795,7 @@ function pageViews(props, app) {
   else if (state === 'loading') body = React.createElement(ChartSkeleton, null );
   else if (state === 'error') body = React.createElement(StateView, { kind: "error", body: away ? asSentence(away) : trackerName ? L.t('state.errorBody.source', { source: trackerName }) : null, actionLabel: L.t('state.retry'), onAction: retry, code: errorCode || null, reportLabel: L.t('help.report'), onReport: reportOn ? report(errorCode) : null,} );
   else if (shut) body = React.createElement(NextStep, { title: L.t('place.clientTitle'), body: L.t('place.clientBody'),} );
+  else if (lost) body = hidden ? React.createElement(NextStep, { title: L.t('place.hiddenOne', { name: hidden.name }), body: L.t('place.hiddenBody'), acts: (setupProjects ? [{ label: L.t('setup.projects'), icon: null, onClick: setupProjects }] : []).concat(lostWay()),} ) : React.createElement(NextStep, { title: L.t('place.lostTitle'), acts: lostWay(),} );
   else if (noPlan) body = noProjects();
   else if (state === 'empty') body = React.createElement(StateView, { kind: "empty",} );
   else {
@@ -66133,7 +66822,7 @@ function pageViews(props, app) {
     else if (view === 'requirements') body = React.createElement(RequirementsView, { data: plan, onStage: onStage, filters: route.filters, selectedKey: route.item, onOpen: (id) => nav({ item: id, problems: false, settings: false }), empty: noMatch,} );
     else if (view === 'quality') body = React.createElement(QualityView, { data: plan, onStage: onStage, show: route.show === 'report' ? 'report' : 'audits', filters: route.filters, selectedKey: route.item, onOpen: (id) => nav({ item: id, problems: false, settings: false }), empty: noMatch,
       onAdd: app.auditEdit && able('scope', 'create') && NS.GanttStages.takes(plan, 'scope', NS.GanttView.chosen(route.filters.project)) ? () => nav({ show: 'open', item: 'new', problems: false, settings: false }) : null,
-      onClear: () => nav({ filters: GANTT_DEFAULT_ROUTE.filters }),} );
+      onClear: () => nav({ filters: noFilters() }),} );
     else if (view === 'team') body = React.createElement(TeamView, { data: plan, onStage: onStage, show: route.show === 'charter' || route.show === 'assess' || (!agentsOff && (route.show === 'agents' || route.show === 'needs' || route.show === 'runs')) ? route.show : 'raci', filters: route.filters, selectedKey: route.item,
       onOpen: (id) => (route.show === 'needs' || route.show === 'runs' ? nav({ view: 'portfolio', item: id, show: 'open' }) : nav({ item: id, problems: false, settings: false })), empty: noMatch, runs: runsEdit,} );
     else if (view === 'charters') body = React.createElement(CharterView, { data: plan, onStage: onStage, show: chartersShow, filters: route.filters, selectedKey: route.item, onOpen: (id) => nav({ item: id, problems: false, settings: false }), empty: noMatch,} );
@@ -66161,10 +66850,10 @@ function pageViews(props, app) {
     else if (view === 'finance') body = React.createElement(FinanceView, { data: plan, filters: route.filters, period: route.period, selectedKey: route.item,
       onProject: (id) => nav({ item: 'fin:' + id, problems: false, settings: false }),} );
     else if (view === 'charts') body = React.createElement(ChartsView, { data: plan, filters: route.filters, onStage: onStage, loadLimits: { loadUnder, loadOver, reviewHours },} );
-    else if (view === 'tasks' && phone && mineOn) body = React.createElement(PhoneView, { data: plan, viewer: me, space: personal ? personal.id : null, onOpen: (id) => nav({ item: id }), onAdd: taskEdit && able('tasks', 'create') ? () => nav({ item: 'new' }) : null,
-      filters: route.filters, onStage: onStage, onClear: () => nav({ filters: GANTT_DEFAULT_ROUTE.filters }, true), empty: noMatch,} );
+    else if (view === 'tasks' && phone && mineOn) body = React.createElement(PhoneView, { data: plan, project: pageProject(app), viewer: me, space: personal ? personal.id : null, onOpen: (id) => nav({ item: id }), onAdd: taskEdit && able('tasks', 'create') ? () => nav({ item: 'new' }) : null,
+      filters: route.filters, onStage: onStage, onClear: () => nav({ filters: noFilters() }, true), empty: noMatch,} );
     else if (view === 'tasks') body = React.createElement(TasksView, { data: plan, onStage: onStage, filters: route.filters, onFilters: (f) => nav({ filters: f }, true), lanes: lanes, selectedKey: route.item, empty: noMatch,
-      onClear: () => nav({ filters: GANTT_DEFAULT_ROUTE.filters }, true), onBacklog: () => patchSettings({ boardBacklog: true }),
+      onClear: () => nav({ filters: noFilters() }, true), onBacklog: () => patchSettings({ boardBacklog: true }),
       shutCols: settings.boardCols, onShutCols: (cols) => patchSettings({ boardCols: cols }), column: settings.boardCol, onColumn: (c) => patchSettings({ boardCol: c }),
       onOpen: (id) => nav({ item: id, problems: false, settings: false }), onMove: moveTask, onJiraMove: moveJira, jiraMoves: onJiraMoves || null, onJiraPick: jiraFlow ? (key) => setJiraAsk({ key, column: null }) : null, onItemMove: moveToColumn || moveItem, onNote: note, agents: agentWork ? { code: codeSetup, missed } : null,
       onPatch: taskEdit ? patchTask : null, onQuickAdd: app.quickAdd, quickGoes: app.quickGoes, emptySays: mineOn || hereSpace || app.teamAdds ? null : workBody(L.t('tasks.emptyBody')),
@@ -66182,7 +66871,7 @@ function pageViews(props, app) {
     else body = React.createElement(ChangesView, { data: plan, filters: route.filters, onStage: onStage, compare: route.compare, onOpen: open,
       empty: React.createElement(StateView, { kind: "empty", title: L.t('changes.emptyTitle'), body: L.t('changes.emptyBody'),} ),} );
   }
-  return { aboutWin, onAddPeople, onRoles, setupOn, openPay, payShown, setupProjects, setupPeople, goProblem, morph, onView, onSpace, toProject, compareCounts, toSources, shut,
+  return { aboutWin, onAddPeople, onRoles, setupOn, openPay, payShown, setupProjects, setupPeople, goProblem, morph, onView, onSpace, onProblems, toProject, compareCounts, toSources, shut, lost,
     body };
 }
 
@@ -66330,7 +67019,8 @@ function pageAction(props, app) {
     staffEdit, sourceEdit, sourcingEdit, setStaffFrom, setCostFrom, chartersShow, view, payAdd, setPayFrom } = app;
   // «New …» is there for who may create such a record somewhere (ADDS), and not over closed projects alone: they take a payment, nothing else (GanttStages.takes)
   const G = NS.GanttReach, S = NS.GanttStages, news = (pid) => NS.GanttView.takesWork(plan, pid);
-  const adds = able(ADDS[view] || 'plan', 'create') && S.takes(plan, ADDS[view] || 'plan', NS.GanttView.chosen(route.filters.project));
+  // (a view of no kind of its own is the plan's: what is new there is a change of it, `create` of the plan being a new project)
+  const adds = able(ADDS[view] || 'plan', ADDS[view] ? 'create' : 'change') && S.takes(plan, ADDS[view] || 'plan', NS.GanttView.chosen(route.filters.project));
   // the button goes with the last unread one: the focus stays in the bar
   if (view === 'told') return app.toldBar && app.toldBar.onAll ? React.createElement(Button, { icon: "check", onClick: () => { app.toldBar.onAll(); setTimeout(() => { const el = document.querySelector('.vk-filters__end .vk-chip'); if (el && document.activeElement === document.body) el.focus(); }, 0); },}, L.t('told.markAll')) : null;
   if (view === 'chats') return app.chatEdit ? React.createElement(Button, { kind: "primary", icon: "plus", onClick: () => nav({ item: 'chat:new', show: 'open', problems: false, settings: false }),}, L.t('chat.new')) : null;
@@ -66367,6 +67057,60 @@ function pageAction(props, app) {
           : view === 'meetings' && meetingEdit && adds ? React.createElement(Button, { kind: "primary", icon: "plus", onClick: () => nav({ item: 'meeting:new', problems: false, settings: false }),}, L.t('meet.add')) : null;
 }
 
+// src/screens/pageMenu.jsx
+/**
+ * The page's side of its menus (#787): what the side menu and the foot of a phone are given, and what the open page is called.
+ * @module
+ */
+
+/** The open page's own word: a board by its name, «My tasks», «Project tasks» in one project, any other view by its title. */
+const pageWord = ({ L, view, mineOn, openSpace, inProject }) => (view === 'tasks' && mineOn ? L.t('nav.mine') : view === 'tasks' && openSpace ? openSpace.name : view === 'tasks' && inProject ? L.t('nav.p.tasks') : L.t(NS.NAV_LABEL[NS.NAV_TWINS[view] || view] || 'view.' + view));
+
+/** The name of the project the open page is of; null - it is over all of them, or the person's own. */
+const pageProject = ({ plan, inProject }) => (plan.projects.find((p) => p.id === inProject) || {}).name || null;
+
+/**
+ * The side menu of the open page (AppSidebar): the projects with the pages this person's roles open in each, what waits there, and where every entry leads.
+ *
+ * @param props - GanttApp's own props.
+ * @param app - What the page's parts gave, by name.
+ *
+ * @task VK-787 (CodeStreamly/Vikha#787)
+ */
+function pageMenu(props, app) {
+  const { workspace, switching, onWorkspace, onAddWorkspace, onSignIn, copy } = props;
+  const { full, scoped, plan, route, settings, L, state, asOf, company, workspaces, may, setupHere, signed, boards, mineOn, openSpace, refreshing, shape, phone, menu, setMenu, signOut, outing, nav, asked, openAbout, setSettings,
+    patchSettings, news, waits, refresh, writer, spaceEdit, hm, stale, myTimer, client, views, view, shown, tracked, trackerName, onAddPeople, onView, onSpace, onProblems, dayLate, inProject, projectBy, projectEdit } = app;
+  const read = state === 'ready', ref = /^prj:(.+)$/.exec(route.item || ''), projectOpen = ref && ref[1] !== 'new' ? ref[1] : null;
+  const sets = (id) => !!projectEdit && (!!projectEdit.whole || NS.GanttReach.can(plan, 'plan', 'change', id));
+  const projects = NS.GanttMenu.list(plan, { views, opens: projectBy.opens, sets, waits: read ? waits.by : null });
+  return (
+    React.createElement(AppSidebar, { over: shape === 'desk' ? null : { phone, open: menu, onOpen: setMenu }, timer: myTimer ? { key: myTimer.key, title: (plan.byKey[myTimer.key] || {}).title || '', startedAt: myTimer.startedAt } : null, onTimer: myTimer ? () => nav({ item: myTimer.key, problems: false, settings: false }) : null,
+      company: company, workspaces: workspaces, workspace: workspace, switching: switching, onWorkspace: asked(onWorkspace),
+      onAddWorkspace: asked(NS.GanttCopyAdmin.gives(copy, onAddWorkspace)), onSignIn: asked(onSignIn), onSignOut: asked(signOut), outing: outing, account: signed, view: view, views: views,
+      onInvite: onAddPeople, onView: onView,
+      projects: projects, project: inProject, empty: (read || state === 'empty') && !scoped.projects.length, projectOpen: projectOpen,
+      onProject: (id) => nav({ item: 'prj:' + id, problems: false, settings: false, unplaced: false }),
+      onWorkspaceSettings: setupHere && may('settings') ? () => nav({ setup: 'workspace', item: null, problems: false, settings: false, unplaced: false }) : null,
+      spaces: boards, space: view === 'tasks' ? (mineOn ? 'mine' : openSpace ? openSpace.id : null) : null, onSpace: onSpace, onDay: client ? null : () => onView('myday'), dayLate: read ? dayLate : 0, onMine: client ? null : (id) => onSpace('mine', id), onChats: app.chatsOpen ? () => onView('chats') : null, chatsWait: app.chatsWait, onAddSpace: spaceEdit ? () => nav({ item: 'space:new', problems: false, settings: false, unplaced: false }) : null, problems: read ? waits.all : 0, problemsOpen: !!route.problems,
+      onProblems: client ? null : onProblems, source: trackerName, asOf: !tracked ? null : stale ? L.fmtDate(stale.since.slice(0, 10), { short: true }) : hm(asOf), stale: !!stale, payAsOf: hm(shown), soon: NAV_SOON.filter((v) => may(NAV_SOON_AREA[v])), refreshing: refreshing, onRefresh: client ? null : () => { setMenu(false); refresh(); },
+      you: full.people.find((p) => p.id === writer.author) || null, settingsOpen: !!route.settings,
+      onSettings: () => nav({ settings: route.settings ? false : shape === 'desk' ? 'app' : 'all', item: null, unplaced: false, problems: false }),
+      rail: shape === 'desk' ? settings.rail : !menu, onRail: (r) => (shape === 'desk' ? setSettings(Object.assign({}, settings, { rail: r })) : setMenu(!r)),
+      width: settings.sideW, onWidth: (w) => setSettings(Object.assign({}, settings, { sideW: w })),
+      navShow: settings.navShow, navBadge: settings.navBadge, news: read ? news : null,
+      navFolded: settings.navFolded, navOpen: settings.navOpen, navMore: settings.navMore, onNavFold: patchSettings,
+      onTold: app.toldOpen ? () => onView('told') : null, toldWait: app.toldWait, onHelp: openAbout,} ));
+}
+
+/** The menu at the foot of a phone (PhoneNav): its places are over all projects, so inside one of several none of them is the page open now; to who sees one project they are its own. */
+function pageFoot(app) {
+  const { plan, route, state, views, view, mineOn, inProject, waits, menu, setMenu, client, onView, onSpace, onProblems, dayLate } = app;
+  const inside = inProject && !NS.GanttMenu.sole(plan);
+  return React.createElement(PhoneNav, { views: views, view: inside && NS.GanttMenu.over(view) ? null : view, mine: mineOn && !inside, problems: state === 'ready' ? waits.all : 0, problemsOpen: !!route.problems && !inside, menu: menu, onMenu: setMenu,
+    onDay: client ? null : () => onView('myday'), dayLate: state === 'ready' ? dayLate : 0, onMine: client ? null : () => onSpace('mine'), chatsWait: app.chatsWait, toldWait: app.toldWait, onView: onView, onProblems: client ? null : () => onProblems(null),} );
+}
+
 // src/screens/pageClosed.jsx
 /**
  * A closed project's records in the windows of the page: to read only but for its payments (GanttStages.readOnly), decided here once for every window.
@@ -66395,7 +67139,7 @@ function openRecord(app) {
   // a project's card and its contract open over any view, and the way back leads to that view: none of its own windows is meant
   if (/^(prj|ctr):/.test(asked.item || '')) return { view: 'portfolio', route: asked, pay: null };
   // an address of a new record opens for who may create one there; for anyone else it is the view alone
-  const makes = /^(new|brief|(fee|src|rec|meeting|topic):new)$/.test(asked.item || ''), route = makes && !able(asked.item === 'brief' ? 'charters' : ADDS[view] || 'plan', 'create') ? Object.assign({}, asked, { item: null }) : asked;
+  const makes = /^(new|brief|(fee|src|rec|meeting|topic):new)$/.test(asked.item || ''), route = makes && !able(asked.item === 'brief' ? 'charters' : ADDS[view] || 'plan', asked.item === 'brief' || ADDS[view] ? 'create' : 'change') ? Object.assign({}, asked, { item: null }) : asked;
   return { view, route, pay: openPay || null };
 }
 
@@ -66467,6 +67211,8 @@ function pageWindows(props, given) {
     onRoles, setupOn, openPay, contractEdit, setupPeople, goProblem, toProject, wsTz, payAdd, payFrom, setPayFrom, setPayFocus, payShown, accountsHere, partRead, trackerName, recordEdit, riskFrom, setRiskFrom } = app;
   // the project a new record starts on: the one chosen, else the only one, where they may create such a record and it is not closed
   const here = (kind) => { const l = plan.projects.map((p) => p.id).filter((id) => NS.GanttReach.can(plan, kind, 'create', id) && NS.GanttStages.takes(plan, kind, id)); return (NS.GanttView.chosen(route.filters.project) || []).find((id) => l.includes(id)) || (l.length === 1 ? l[0] : null); };
+  // #787: what is made inside a project begins with it, and may be changed; over all it begins with none where a record may be of no project
+  const born = (kind) => (app.inProject && here(kind) === app.inProject ? app.inProject : null), bornIn = (kind) => [born(kind)].filter(Boolean);
   // a link leads only where the viewer may go; anywhere else the name stands as text
   const to = (v, go) => (views.indexOf(v) >= 0 ? go : null);
   // a payment from its contract: here, and as an address of its own for a form that must keep what was typed
@@ -66502,11 +67248,11 @@ function pageWindows(props, given) {
   const whoNew = projectNew ? null : projectWho(L, full, member, projectMakers);
   return (
     React.createElement(WindowNoteContext.Provider, { value: shutNote,}
-        , route.item && state === 'ready' && view === 'risks' ? React.createElement(RiskDialog, { data: plan, riskId: route.item, onChangeRequest: crGo, defaults: route.item === 'new' ? riskFrom || { kind: riskSide, response: riskSide === 'opportunity' ? 'enhance' : 'mitigate' } : null, onClose: () => { setRiskFrom(null); nav({ item: null }); }, edit: riskEdit,
+        , route.item && state === 'ready' && view === 'risks' ? React.createElement(RiskDialog, { data: plan, riskId: route.item, onChangeRequest: crGo, defaults: route.item === 'new' ? riskFrom || { project: born('risks'), kind: riskSide, response: riskSide === 'opportunity' ? 'enhance' : 'mitigate' } : null, onClose: () => { setRiskFrom(null); nav({ item: null }); }, edit: riskEdit,
           onSource: to('meetings', (s) => nav({ view: 'meetings', item: s.meeting, line: s.line, space: null })),
           onOccurred: issueEdit ? (r) => { setIssueFrom({ risk: r.id, title: r.title, project: r.project, owner: r.owner, priority: NS.GanttRisks.level(NS.GanttRisks.score(r)) === 'high' ? 'high' : 'normal' }); nav({ view: 'issues', item: 'new' }); } : null,
           onIssue: (id) => nav({ view: 'issues', item: id }),} ) : null
-        , route.item && state === 'ready' && view === 'issues' ? React.createElement(IssueDialog, { data: plan, issueId: route.item, onLesson: lessonGo, onChangeRequest: crGo, defaults: route.item === 'new' ? issueFrom : null, onClose: () => nav({ item: null }), edit: issueEdit,
+        , route.item && state === 'ready' && view === 'issues' ? React.createElement(IssueDialog, { data: plan, issueId: route.item, onLesson: lessonGo, onChangeRequest: crGo, defaults: route.item === 'new' ? issueFrom || { project: born('risks') } : null, onClose: () => nav({ item: null }), edit: issueEdit,
           onRisk: (id) => nav({ view: 'risks', item: id }),} ) : null
         , route.item && state === 'ready' && /^plan:/.test(route.item) ? React.createElement(PlanDialog, { key: route.item, data: plan, projectId: route.item.slice(5), inherit: Object.assign({ blockedLimit: settings.blockedLimit }, chainRules),
           onClose: () => nav({ item: null }), onProject: (pid) => nav({ item: 'prj:' + pid }), edit: planEdit,} ) : null
@@ -66553,8 +67299,8 @@ function pageWindows(props, given) {
         , route.item && state === 'ready' && view === 'team' && route.show === 'agents' ? React.createElement(AgentDialog, { key: route.item, data: plan, ai: aiSetup, agentId: route.item.slice(3), onClose: () => nav({ item: null }),
           onItem: (key) => nav({ view: 'portfolio', item: key, show: 'open' }), onPerson: (id) => nav({ view: 'people', item: 'person:' + id }),} ) : null
         , route.item && state === 'ready' && view === 'team' && route.show !== 'charter' && route.show !== 'assess' && route.show !== 'agents' && route.show !== 'needs' && route.show !== 'runs' ? React.createElement(RaciDialog, { key: route.item, data: plan, milestone: route.item, onClose: () => nav({ item: null }), onItem: (key) => nav({ view: 'portfolio', item: key, show: 'open' }), edit: raciEdit,} ) : null
-        , route.item === 'brief' && state === 'ready' && view === 'charters' && chartersShow === 'projects' && agentRun && onDraftProject && onCreateProject ? React.createElement(BriefDialog, { data: plan, ai: aiSetup, onDraft: onDraftProject, onCreate: onCreateProject,
-          onCreated: (id) => { nav({ item: id || null }); note(L.t('br.created')); }, onClose: () => nav({ item: null }),} ) : null
+        , route.item === 'brief' && state === 'ready' && (view === 'portfolio' || (view === 'charters' && chartersShow === 'projects')) && agentRun && onDraftProject && onCreateProject ? React.createElement(BriefDialog, { data: plan, ai: aiSetup, onDraft: onDraftProject, onCreate: onCreateProject,
+          onCreated: (id) => { nav(id ? { view: 'charters', show: 'open', item: id, filters: { project: [id] } } : { item: null }); note(L.t('br.created')); }, onClose: () => nav({ item: null }),} ) : null
         , route.item && state === 'ready' && view === 'charters' && chartersShow === 'phases' ? React.createElement(PhaseDialog, { key: route.item, data: plan, projectId: route.item, onClose: () => nav({ item: null }), edit: phaseEdit,
           assist: agentRun && phaseEdit && onPhaseCheck ? { onCheck: onPhaseCheck, saves: { risk: riskEdit && riskEdit.onSave, lesson: lessonEdit && lessonEdit.onSave, criteria: accEdit && accEdit.onSave },
             onOpen: (kind, id) => nav({ view: { item: 'portfolio', risk: 'risks', issue: 'issues', request: 'requests', meeting: 'meetings', lesson: 'charters' }[kind], item: id, show: kind === 'lesson' ? 'lessons' : 'open' }) } : null,
@@ -66570,21 +67316,21 @@ function pageWindows(props, given) {
           onItem: to('portfolio', (key) => nav({ view: 'portfolio', item: key })),
           onFix: taskEdit ? (d) => { setTaskFrom(d); nav({ view: 'tasks', item: 'new', space: null, line: null }); } : null,
           onChangeRequest: requestEdit ? (d) => { setCrFrom(d); nav({ view: 'requests', item: 'new' }); } : null,} ) : null
-        , route.item && state === 'ready' && view === 'clients' ? React.createElement(StakeholderDialog, { data: plan, stakeholderId: route.item, onClose: () => nav({ item: null }), edit: shEdit,} ) : null
+        , route.item && state === 'ready' && view === 'clients' ? React.createElement(StakeholderDialog, { data: plan, stakeholderId: route.item, defaults: { projects: bornIn('clients') }, onClose: () => nav({ item: null }), edit: shEdit,} ) : null
         , route.item === 'calendar' && state === 'ready' && view === 'comms' ? React.createElement(CalendarDialog, { data: plan, viewer: me, onClose: () => nav({ item: null }), edit: calEdit,} ) : null
-        , route.item && route.item !== 'calendar' && state === 'ready' && view === 'comms' ? React.createElement(CommDialog, { key: route.item, data: plan, planId: route.item, onClose: () => nav({ item: null }), edit: commEdit,
+        , route.item && route.item !== 'calendar' && state === 'ready' && view === 'comms' ? React.createElement(CommDialog, { key: route.item, data: plan, planId: route.item, defaults: { project: born('clients') }, onClose: () => nav({ item: null }), edit: commEdit,
           onStakeholder: (id) => nav({ view: 'clients', item: id }),} ) : null
         , route.item && state === 'ready' && view === 'otherCosts' ? React.createElement(CostDialog, { key: route.item, data: plan, costId: route.item, defaults: route.item === 'new' ? { kind: 'overhead', category: 'other', project: null } : null,
           onClose: () => nav({ item: null }), edit: costEdit, unplacedHref: unplacedHref,} ) : null
         , route.item && state === 'ready' && view === 'pay' && /^pay:/.test(route.item)
           ? React.createElement(PayDialog, { key: route.item, data: plan, person: route.item.slice(4), month: route.month || NS.GanttPayroll.defaultMonth(plan), onClose: () => nav({ item: null }), edit: payEdit, onRate: setupPeople,} ) : null
         , route.item && state === 'ready' && view === 'fees' && (route.item === 'new' || NS.GanttFees.byId(plan, route.item))
-          ? React.createElement(FeeRuleDialog, { key: route.item, data: plan, ruleId: route.item, onClose: () => nav({ item: null }), edit: feeEdit,
+          ? React.createElement(FeeRuleDialog, { key: route.item, data: plan, ruleId: route.item, defaults: { projects: bornIn('costs') }, onClose: () => nav({ item: null }), edit: feeEdit,
             onPay: costEdit ? (d) => { setFeeFrom(d); nav({ item: 'fee:new' }); } : null, onCost: (id) => nav({ item: id }), onContact: (id) => nav({ view: 'clients', item: id }),} ) : null
         , route.item && state === 'ready' && view === 'fees' && (route.item === 'fee:new' || NS.GanttCosts.byId(plan, route.item))
-          ? React.createElement(CostDialog, { key: route.item, data: plan, costId: route.item === 'fee:new' ? 'new' : route.item, defaults: route.item === 'fee:new' ? Object.assign({ kind: 'fee', billing: 'once' }, feeFrom) : null,
+          ? React.createElement(CostDialog, { key: route.item, data: plan, costId: route.item === 'fee:new' ? 'new' : route.item, defaults: route.item === 'fee:new' ? Object.assign({ kind: 'fee', billing: 'once', project: born('costs') }, feeFrom) : null,
             onClose: () => nav({ item: feeFrom && feeFrom.rule && route.item === 'fee:new' ? feeFrom.rule : null }), edit: costEdit, unplacedHref: unplacedHref,} ) : null
-        , route.item && state === 'ready' && view === 'costs' ? React.createElement(CostDialog, { key: route.item, data: plan, costId: route.item, defaults: route.item === 'new' ? costFrom : null, onSourcing: (id) => nav({ view: 'sourcing', item: id }), onClose: () => nav({ item: null }), edit: costEdit, unplacedHref: unplacedHref,} ) : null
+        , route.item && state === 'ready' && view === 'costs' ? React.createElement(CostDialog, { key: route.item, data: plan, costId: route.item, defaults: route.item === 'new' ? costFrom || { project: born('costs') } : null, onSourcing: (id) => nav({ view: 'sourcing', item: id }), onClose: () => nav({ item: null }), edit: costEdit, unplacedHref: unplacedHref,} ) : null
         , openPay ? React.createElement(PaymentDialog, { data: plan, payment: openPay, warnings: allWarnings, onOpen: open, onClose: () => nav({ item: null }), onGone: () => { nav({ item: null }); setPayFocus('out'); }, edit: edit, costEdit: costEdit, unplacedHref: unplacedHref, pointEdit: accEdit, onEntities: toEntities, onContract: (pid) => nav({ item: 'ctr:' + pid }), rules: settings, onDifference: openDiff, seen: (paySeen || {})[openPay.id] || null, onSeen: onPaySeen,} ) : null
         , route.item === 'new' && state === 'ready' && view === 'payments' && payAdd ? React.createElement(PaymentEditWindow, { data: plan, edit: payAdd, defaults: payFrom || { project: here('payments') }, onSaved: (saved) => { setPayFrom(null); payShown(saved.id); },
           onBack: () => { setPayFrom(null); nav({ item: null }); }, onClose: () => { setPayFrom(null); nav({ item: null }); },} ) : null
@@ -66593,9 +67339,9 @@ function pageWindows(props, given) {
           onAddPayment: payAdd && views.indexOf('payments') >= 0 ? (pid) => { setPayFrom({ project: pid }); nav({ view: 'payments', item: 'new' }); } : null,
           onChangeRequest: requestEdit ? (d) => { setCrFrom(d); nav({ view: 'requests', item: 'new' }); } : null,} ) : null
         , route.item && state === 'ready' && view === 'tasks' && (route.item === 'new' ? taskEdit : (plan.tasks || []).some((t) => t.id === route.item))
-          ? React.createElement(TaskDialog, { data: plan, taskId: route.item, onClose: () => nav({ item: null }), edit: taskEdit, defaults: Object.assign({ space: hereSpace ? hereSpace.id : null }, route.item === 'new' ? taskFrom : null), spaces: plan.spaces,
+          ? React.createElement(TaskDialog, { data: plan, taskId: route.item, onClose: () => nav({ item: null }), edit: taskEdit, defaults: Object.assign({ space: hereSpace ? hereSpace.id : null, project: born('tasks') }, route.item === 'new' ? taskFrom : null), spaces: plan.spaces,
             onSource: (s) => nav({ view: 'meetings', item: s.meeting, line: s.line, space: null }),} ) : null
-        , route.item === 'meeting:new' && state === 'ready' && view === 'meetings' ? React.createElement(MeetingDialog, { data: plan, onClose: () => nav({ item: null }), edit: meetingEdit,
+        , route.item === 'meeting:new' && state === 'ready' && view === 'meetings' ? React.createElement(MeetingDialog, { data: plan, defaults: { projects: bornIn('meetings') }, onClose: () => nav({ item: null }), edit: meetingEdit,
           onSaved: (m) => { if (m && m.id) nav({ item: m.id }, true); },} ) : null
         , route.item === 'chat:new' && view === 'chats' && app.chatEdit ? React.createElement(ChatDialog, { chats: app.chats, onCreate: app.chatEdit.onCreate, onSaved: app.chatEdit.onSaved, onClose: () => nav({ item: null }),} ) : null
         , route.item && state === 'ready' && /^space:/.test(route.item)
@@ -66606,9 +67352,9 @@ function pageWindows(props, given) {
         , route.item && state === 'ready' && /^person:/.test(route.item)
           ? React.createElement(PersonDialog, { key: route.item, data: plan, viewer: me, tz: wsTz, accounts: accountsHere, decideOff: decideOff, personId: route.item.slice(7), onClose: () => nav({ item: null }), onOpen: (key) => nav({ item: key }), edit: personEdit, seeMoney: (seeMoney == null || !!seeMoney) && money,
             notes: notesHere[route.item.slice(7)] || null, onNote: saveNote ? (text) => saveNote(route.item.slice(7), text) : null,} ) : null
-        , route.item && state === 'ready' && !REGISTERS.includes(view) && view !== 'costs' && view !== 'finance' && !openPay && !/^(person|off):/.test(route.item) && !/^space:/.test(route.item) && !/^(prj|ctr):/.test(route.item) && !/^plan:/.test(route.item) && view !== 'meetings' && view !== 'chats' && !(view === 'payments' && route.item === 'new') && !(view === 'tasks' && (route.item === 'new' || (plan.tasks || []).some((t) => t.id === route.item))) ? React.createElement(ItemDialog, { data: plan, itemKey: route.item, warnings: allWarnings, onOpen: open, onClose: () => nav({ item: null }), onChangeRequest: crGo, delivery: deliveryEdit, agentRun: agentRun, agentWork: agentWork, edit: itemEdit, time: timeEdit, jira: jiraItem, onSet: openSet,
+        , route.item && state === 'ready' && !REGISTERS.includes(view) && view !== 'costs' && view !== 'finance' && !openPay && route.item !== 'brief' && !/^(person|off):/.test(route.item) && !/^space:/.test(route.item) && !/^(prj|ctr):/.test(route.item) && !/^plan:/.test(route.item) && view !== 'meetings' && view !== 'chats' && !(view === 'payments' && route.item === 'new') && !(view === 'tasks' && (route.item === 'new' || (plan.tasks || []).some((t) => t.id === route.item))) ? React.createElement(ItemDialog, { data: plan, itemKey: route.item, warnings: allWarnings, onOpen: open, onClose: () => nav({ item: null }), onChangeRequest: crGo, delivery: deliveryEdit, agentRun: agentRun, agentWork: agentWork, edit: itemEdit, time: timeEdit, jira: jiraItem, onSet: openSet,
           unread: (unreadReplies || {})[route.item] || null, onSeen: onRepliesSeen ? (id) => onRepliesSeen(route.item, id) : null,
-          rules: settings, onDifference: openDiff, onMark: markItem, days: dayEdit, onQuestion: taskEdit ? askAbout : null, labelHref: to('tasks', (word) => ganttRouteHash(Object.assign(parseGanttRoute(''), { view: 'tasks', filters: Object.assign({}, GANTT_DEFAULT_ROUTE.filters, { label: [word], stage: NS.GanttStages.of(plan, (NS.GanttKinds.find(plan, route.item) || {}).project).stage }) }))), onNew: itemEdit ? (at) => nav({ item: 'new:' + plan.byKey[at.parent].project + ':' + at.parent }) : null,
+          rules: settings, onDifference: openDiff, onMark: markItem, days: dayEdit, onQuestion: taskEdit ? askAbout : null, labelHref: to('tasks', (word) => ganttRouteHash(Object.assign(parseGanttRoute(''), { view: 'tasks', filters: Object.assign({}, GANTT_DEFAULT_ROUTE.filters, { project: [(NS.GanttKinds.find(plan, route.item) || {}).project].filter(Boolean), label: [word], stage: NS.GanttStages.of(plan, (NS.GanttKinds.find(plan, route.item) || {}).project).stage }) }))), onNew: itemEdit ? (at) => nav({ item: 'new:' + plan.byKey[at.parent].project + ':' + at.parent }) : null,
           onAcceptance: (key) => nav({ view: 'acceptance', item: key, problems: false }),} ) : null
         /* a new task kept in Vikha: «New task» of the Project view, «Add a task» of a milestone, «Add a sub-task» of a task */
         , route.item && state === 'ready' && /^new:/.test(route.item) && itemEdit ? (() => { const [, pid, parent] = route.item.split(':'), at = pid || undefined;
@@ -66669,19 +67415,20 @@ function lookAccount(L, data, look, member) {
  * @task VK-440 (CodeStreamly/Vikha#440)
  * @task VK-476 (CodeStreamly/Vikha#476)
  * @task VK-667 (CodeStreamly/Vikha#667)
+ * @task VK-787 (CodeStreamly/Vikha#787)
  */
 function AccessPreview({ data, part, look, host, settings, company, workspace, dark, onClose }) {
   const L = useI18n(), top = React.useRef(null), byRole = look.eyes === 'role', [project, setProject] = React.useState(null);
   const [start] = React.useState(() => Object.assign({}, NS.GanttSettings.DEFAULTS, NS.GanttSettings.shared(settings), { lang: settings.lang, theme: settings.theme }));
   React.useEffect(() => { if (top.current) top.current.focus(); }, []);
   // the same objects while nothing changes: the page keeps what it worked out of them
-  const seen = React.useMemo(() => (byRole ? NS.GanttLook.through(data, look.role, project) : { data, member: look.member }), [data, look, project]);
+  const seen = React.useMemo(() => (byRole ? NS.GanttLook.through(data, look.role, project) : { data: NS.GanttLook.common(data, look.member), member: look.member }), [data, look, project]);
   const [given] = React.useState(() => NS.GanttLook.handed(host, L.t('access.previewOff')));
   return (
     React.createElement('div', { className: "vk-preview", 'data-theme': dark ? 'dark' : 'light', lang: settings.lang,}
       , React.createElement('div', { className: "vk-preview__top", ref: top, tabIndex: -1,}, React.createElement(StatusStrip, { kind: "preview", eyes: look.eyes, who: look.who, part: part, onAction: onClose,
         projects: byRole ? data.projects : undefined, project: project, onProject: byRole ? setProject : undefined,} ))
-      , React.createElement(GanttApp, { ...given, preview: true, data: seen.data, member: seen.member, viewer: NS.GanttAccess.key(seen.member), account: lookAccount(L, data, look, seen.member), settings: start, useHash: false, company: company, workspace: workspace,} )
+      , React.createElement(GanttApp, { ...given, preview: true, newProjects: NS.GanttRoles.may(seen.data, seen.member, 'plan', 'create'), data: seen.data, member: seen.member, viewer: NS.GanttAccess.key(seen.member), account: lookAccount(L, data, look, seen.member), settings: start, useHash: false, company: company, workspace: workspace,} )
     ));
 }
 
@@ -66781,8 +67528,8 @@ Object.assign(NS, { AccessPreview });
  * - `paymentsAsOf` - the same for the payments database (`data.paymentsAsOf` until a Refresh finds a newer one or a
  *   payment is saved: then the saved change's time)
  * - `settings` - the shared settings the host keeps (`GanttSettings` shape) instead of this browser's saved ones;
- *   the viewer's own language and theme always come from this browser. `onSettings(s)` hears every change with
- *   `dark` added (the prototype colours its own page with the theme); a host stores `GanttSettings.shared(s)`. It may
+ *   the viewer's own language and theme always come from this browser. `onSettings(s)` hears of the page's theme (`dark`) and of every
+ *   change of what is shared, never of what is the viewer's own (what the side menu remembers, #787); a host stores `GanttSettings.shared(s)`. It may
  *   return a promise of the save: rejected with an error whose `conflict` is true (someone saved the shared settings
  *   first, HTTP 409), the page's Toast says so in the viewer's language with «Reload» (`onReload()`, else the page
  *   reloads itself); rejected otherwise, «Not saved: <message>» with «Try again». Nothing to hold: return nothing
@@ -66829,8 +67576,8 @@ Object.assign(NS, { AccessPreview });
  * - `newsMail` (`{on, onSave(on)}`) - the hosted Vikha only: whether the viewer gets its news by e-mail, changed in their settings (#394)
  * - `onContacts()` - the address book of the owner's account, `[{name, email, picture}]`: access is asked then, only to pick whom to invite (#391)
  * - `onDomainJoin(on, {by})` with the data's `joinDomain` (`{name, on}`) - anyone with a verified address at the company's domain may join (#389)
- * - `onHandover(person, {by})` (#398) - the workspace handed to an active member in one act: resolves with both members saved (the new owner, the
- *   former one a manager) or rejects with nothing changed; absent on a copy entered by name. `ownerNews` (`{from, to}`) - an owner changed and this viewer, one of
+ * - `onHandover(person, {by, role})` (#398) - the workspace handed to an active member in one act: resolves with both members saved (the new owner, the
+ *   former one with `role` alone, on every project, nothing kept from before; no `role` - the host's choice) or rejects with nothing changed; absent on a copy entered by name. `ownerNews` (`{from, to}`) - an owner changed and this viewer, one of
  *   the two, has not closed the strip that says so; `onOwnerSeen()` - they closed it. `onLeave()` - the viewer leaves the workspace.
  * - `sessions` (`[{id, browser, system, lastAt, here}]`) and `onSessionEnd(id | 'others')` (#399) - where the viewer alone is signed in, and ending it.
  * - `onProfileSave(person, patch)` - the viewer's own name or photo changed in «My settings» (#393): their id and `{name}` or
@@ -66885,7 +67632,7 @@ Object.assign(NS, { AccessPreview });
  * - `onMemberSave(member, change)` - «Team and access» (`setup=workspace:access`), for the owner and whoever may give roles: a person's roles on projects
  *   and exceptions changed (member.edit; GanttRoles.passes says what its maker may not give), access removed or an invitation withdrawn (member.delete; «Undo» saves the
  *   member as they were, member.restore), given back (member.restore), the workspace handed over
- *   (workspace.handover - the host keeps one owner: the new owner first, then the old one as a manager); a promise of
+ *   (workspace.handover - the host keeps one owner: the new owner first, then the old one with the role they chose); a promise of
  *   the saved member
  * - `data.teams` (G-17, GanttTeam) - the workspace's teams: the filters' «Team» (`team=` in the address) keeps their
  *   people's work on every view. `onTeamSave(team, change)` - the owner's «Teams» (`setup=workspace:teams`): a team
@@ -67190,8 +67937,8 @@ function GanttPage(props) {
     jiraFlow, spaceEdit, teamsEdit, rolesEdit, workEdit, entitiesEdit, ownerChange, setOwnerChange, nameOf, handover, leave, signIns, teamEdit, addressOf, workspaceEdit, limitsEdit,
     moveFromJira, LZ, hm, stale, partRead, partStrip, backup, updateDue, reloadStuck, reloadNewer, ready, aiSetup, grantsHost, accountsHere, agentUsage, ffEdit, asst, setAsst, asVia, asKeep,
     claudeEdit, mailEdit, slackMeEdit, mcpEdit, asBack, asClose, baselineEdit, myTimer, client, views, view, money, brief, shown, tracked, trackerName, aboutWin,
-    onAddPeople, setupOn, setupProjects, morph, onView, onSpace, compareCounts, toSources, shut, inVikha, body, dayLate } = app;
-  const viewName = view === 'project' && chosenProjects.length === 1 ? (plan.projects.find((p) => p.id === chosenProjects[0]) || {}).name : view === 'tasks' && mineOn ? L.t('nav.mine') : view === 'tasks' && openSpace ? openSpace.name : L.t(NS.NAV_LABEL[NS.NAV_TWINS[view] || view] || 'view.' + view);
+    onAddPeople, setupOn, setupProjects, morph, onView, onSpace, compareCounts, toSources, shut, lost, inVikha, body, dayLate } = app, noTools = shut || lost;
+  const viewName = pageWord(app);
   // #433: a window over the page knows its address; what the route opens is a page by itself, or a window that can become one
   const placeOver = { href: hashOn && typeof location !== 'undefined' ? location.href : null };
   const isDocument = ganttIsDocument(route), asPage = !!route.item && !isDocument && !ganttShortAct(route.item);
@@ -67282,7 +68029,7 @@ function GanttPage(props) {
   }
 
   // the key at the foot of a chart, and the assistant's button: over a chart it stands on the key's top, whatever the key's height; on any other page in the window's corner
-  const chartKey = !REGISTERS.includes(view) && view !== 'myday' && view !== 'chats' && view !== 'told' && view !== 'changes' && view !== 'costs' && view !== 'finance' && view !== 'charts' && view !== 'tasks' && view !== 'meetings' && !brief && !phone && state === 'ready' ? React.createElement(Legend, { compare: !!route.compare, payments: view === 'payments', people: view === 'people', stones: view === 'portfolio', ...(view === 'project' ? NS.GanttView.rare(plan, projectIds) : null), money: money,
+  const chartKey = !REGISTERS.includes(view) && view !== 'myday' && view !== 'chats' && view !== 'told' && view !== 'changes' && view !== 'costs' && view !== 'finance' && view !== 'charts' && view !== 'tasks' && view !== 'meetings' && !brief && !phone && !lost && state === 'ready' ? React.createElement(Legend, { compare: !!route.compare, payments: view === 'payments', people: view === 'people', stones: view === 'portfolio', ...(view === 'project' ? NS.GanttView.rare(plan, projectIds) : null), money: money,
         coins: view === 'payments' || view === 'people' ? undefined : NS.GanttView.payTones(plan, view === 'project' || chosenProjects.length ? projectIds : projectIds.filter((id) => NS.GanttStages.shows(plan, id, route.filters.stage || 'running'))),} ) : null;
   const asking = assistant && !client && aiSetup && aiSetup.on && state === 'ready';
   const askButton = !asking || (phone && menu) || route.ask || route.item || route.set || route.settings || route.setup || route.problems || route.unplaced || route.reimport || route.baseline || route.help ? null : React.createElement(AssistantButton, { refocus: asBack, waiting: NS.GanttAssistant.waiting(asst.threads), onClick: () => nav({ ask: '1' }, true),} );
@@ -67295,30 +68042,17 @@ function GanttPage(props) {
     , React.createElement('div', { className: 'vk-app' + (phone ? ' vk-app--phone' : ''), onClickCapture: onClickCapture, 'data-theme': dark ? 'dark' : 'light', lang: settings.lang, style: company && company.accent ? { '--accent': company.accent } : undefined,}
       , React.createElement(TipLayer, null )
       , React.createElement(Toast, { toast: toast, onDone: noteGone,} )
-      , phone && !menu ? null : React.createElement(AppSidebar, { over: shape === 'desk' ? null : { phone, open: menu, onOpen: setMenu }, timer: myTimer ? { key: myTimer.key, title: (plan.byKey[myTimer.key] || {}).title || '', startedAt: myTimer.startedAt } : null, onTimer: myTimer ? () => nav({ item: myTimer.key, problems: false, settings: false }) : null,
-        company: company, workspaces: workspaces, workspace: workspace, switching: switching, onWorkspace: asked(onWorkspace),
-        onAddWorkspace: asked(NS.GanttCopyAdmin.gives(copy, onAddWorkspace)), onSignIn: asked(onSignIn), onSignOut: asked(signOut), outing: outing, account: signed, view: view, views: views,
-        onInvite: onAddPeople, onView: onView,
-        onWorkspaceSettings: setupHere && may('settings') ? () => nav({ setup: 'workspace', item: null, problems: false, settings: false, unplaced: false }) : null,
-        spaces: boards, space: view === 'tasks' ? (mineOn ? 'mine' : openSpace ? openSpace.id : null) : null, onSpace: onSpace, onDay: client ? null : () => onView('myday'), dayLate: state === 'ready' ? dayLate : 0, onMine: client ? null : () => onSpace('mine'), onChats: app.chatsOpen ? () => onView('chats') : null, chatsWait: app.chatsWait, onAddSpace: spaceEdit ? () => nav({ item: 'space:new', problems: false, settings: false, unplaced: false }) : null, problems: state === 'ready' ? warnings.length : 0, problemsOpen: !!route.problems,
-        onProblems: client ? null : () => nav({ problems: true, item: null, unplaced: false, settings: false }), source: trackerName, asOf: !tracked ? null : stale ? L.fmtDate(stale.since.slice(0, 10), { short: true }) : hm(asOf), stale: !!stale, payAsOf: hm(shown), soon: NAV_SOON.filter((v) => may(NAV_SOON_AREA[v])), refreshing: refreshing, onRefresh: client ? null : () => { setMenu(false); refresh(); },
-        you: full.people.find((p) => p.id === writer.author) || null, settingsOpen: !!route.settings,
-        onSettings: () => nav({ settings: route.settings ? false : shape === 'desk' ? 'app' : 'all', item: null, unplaced: false, problems: false }),
-        rail: shape === 'desk' ? settings.rail : !menu, onRail: (r) => (shape === 'desk' ? setSettings(Object.assign({}, settings, { rail: r })) : setMenu(!r)),
-        width: settings.sideW, onWidth: (w) => setSettings(Object.assign({}, settings, { sideW: w })),
-        navShow: settings.navShow, navBadge: settings.navBadge, news: state === 'ready' ? news : null,
-        navFolded: settings.navFolded, navMore: settings.navMore, onNavFold: patchSettings,
-        onTold: app.toldOpen ? () => onView('told') : null, toldWait: app.toldWait, onHelp: openAbout,} )
+      , phone && !menu ? null : pageMenu(props, app)
       , React.createElement('div', { className: "vk-stage",}
       , place.page ? over : null
       , React.createElement('div', { className: "vk-page",}
-      , phone && (mineOn || (view === 'chats' && route.item && route.item !== 'chat:new')) ? null : React.createElement(FilterBar, { data: plan, title: viewName, bare: shut || view === 'myday' || view === 'chats' || view === 'told', summary: settings.summary, onSummary: view === 'log' || view === 'told' || view === 'people' || view === 'changes' || view === 'charts' || view === 'tasks' || view === 'meetings' ? null : (x) => setSettings(Object.assign({}, settings, { summary: x })),
-        tools: shut ? null : pageTools(props, app),
-        action: shut ? null : pageAction(props, app),
+      , phone && (mineOn || (view === 'chats' && route.item && route.item !== 'chat:new')) ? null : React.createElement(FilterBar, { data: plan, title: viewName, project: pageProject(app), bare: noTools || view === 'myday' || view === 'chats' || view === 'told', summary: settings.summary, onSummary: view === 'log' || view === 'told' || view === 'people' || view === 'changes' || view === 'charts' || view === 'tasks' || view === 'meetings' ? null : (x) => setSettings(Object.assign({}, settings, { summary: x })),
+        tools: noTools ? null : pageTools(props, app),
+        action: noTools ? null : pageAction(props, app),
         hidden: plan.hiddenCount, onHidden: setupProjects, filters: route.filters, onFilters: (f) => nav({ filters: f }, true), zoom: route.zoom, onZoom: (z) => morph(() => nav({ zoom: z }, true)),
         comparing: !!route.compare, onCompare: () => nav({ compare: route.compare ? null : NS.GanttDates.addDays(plan.today, -14) }),
-        showZoom: !phone && view !== 'chats' && view !== 'told' && (!REGISTERS.includes(view) && !brief && view !== 'changes' && view !== 'costs' && view !== 'finance' && view !== 'charts' && view !== 'tasks' && view !== 'meetings'), showPayments: money && view !== 'chats' && view !== 'told' && view !== 'review' && view !== 'spend' && view !== 'flow' && view !== 'issues' && view !== 'risks' && view !== 'clients' && view !== 'charters' && view !== 'people' && view !== 'payments' && view !== 'finance' && view !== 'charts' && view !== 'tasks' && view !== 'meetings', showPlan: view !== 'told' && view !== 'review' && view !== 'spend' && view !== 'flow' && view !== 'issues' && view !== 'risks' && view !== 'clients' && view !== 'charters' && view !== 'costs' && view !== 'finance' && view !== 'charts' && view !== 'tasks' && view !== 'meetings', showStage: STAGE_VIEWS.includes(view), showSource: view === 'tasks' && !openSpace, showPerson: view !== 'finance' && view !== 'charts' && view !== 'clients', showShared: view === 'costs',} )
-      , route.compare && view !== 'myday' && view !== 'chats' && view !== 'told' && !REGISTERS.includes(view) && view !== 'costs' && view !== 'finance' ? React.createElement(CompareBar, { date: route.compare, min: plan.historyStart, max: plan.today, onDate: (d) => nav({ compare: d }, true),
+        showZoom: !phone && view !== 'chats' && view !== 'told' && (!REGISTERS.includes(view) && !brief && view !== 'changes' && view !== 'costs' && view !== 'finance' && view !== 'charts' && view !== 'tasks' && view !== 'meetings'), showPayments: money && view !== 'chats' && view !== 'told' && view !== 'review' && view !== 'spend' && view !== 'flow' && view !== 'issues' && view !== 'risks' && view !== 'clients' && view !== 'charters' && view !== 'people' && view !== 'payments' && view !== 'finance' && view !== 'charts' && view !== 'tasks' && view !== 'meetings', showPlan: view !== 'told' && view !== 'review' && view !== 'spend' && view !== 'flow' && view !== 'issues' && view !== 'risks' && view !== 'clients' && view !== 'charters' && view !== 'costs' && view !== 'finance' && view !== 'charts' && view !== 'tasks' && view !== 'meetings', showStage: STAGE_VIEWS.includes(view), showSource: view === 'tasks' && !openSpace, showPerson: view !== 'finance' && view !== 'charts' && view !== 'clients',} )
+      , route.compare && !lost && view !== 'myday' && view !== 'chats' && view !== 'told' && !REGISTERS.includes(view) && view !== 'costs' && view !== 'finance' ? React.createElement(CompareBar, { date: route.compare, min: plan.historyStart, max: plan.today, onDate: (d) => nav({ compare: d }, true),
         counts: compareCounts || { later: 0, earlier: 0, added: 0, closed: 0 }, onClose: () => nav({ compare: null, baseline: false }),
         baselines: plan.baselines, onFix: baselineEdit ? () => nav({ baseline: true, item: null, problems: false, settings: false }) : null,} ) : null
       , place.page ? null : strips
@@ -67346,8 +68080,7 @@ function GanttPage(props) {
         onSkillRun: (sk) => Promise.resolve(assistant.onSkillRun(sk)).then(asKeep), onOpen: (key) => nav({ item: key }), mayWorkspace: setupOn,
         onSettings: (w) => nav(w === 'connections' ? { settings: 'connections' } : { setup: 'workspace:ai' }),} )
         : chartKey ? null : askButton) : null
-      , phone ? React.createElement(PhoneNav, { views: views, view: view, mine: mineOn, problems: state === 'ready' ? warnings.length : 0, problemsOpen: !!route.problems, menu: menu, onMenu: setMenu,
-        onDay: client ? null : () => onView('myday'), dayLate: state === 'ready' ? dayLate : 0, onMine: client ? null : () => onSpace('mine'), chatsWait: app.chatsWait, toldWait: app.toldWait, onView: onView, onProblems: client ? null : () => nav({ problems: true, item: null, unplaced: false, settings: false }),} ) : null
+      , phone ? pageFoot(app) : null
     )
     )
       ))
