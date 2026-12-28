@@ -20,7 +20,9 @@ worktree is ready: `scripts/worktree_create.sh` ran `bash scripts/setup.sh` in i
 - Check your work with the stages' own commands inside the sandbox: the tests, `eslint`, `prettier --check`, `tsc`,
   the repository checks' tests, whichever cover the files you changed. Run light, since the main session's full run may
   go beside yours: single test files with two test workers, never a whole suite or Stryker. The two at once overload
-  the Mac, and tests fail on their time limits.
+  the Mac, and tests fail on their time limits. A run gets its limit from
+  `timeout --kill-after=5 200 <command>`, which ends the processes the run started too; `perl -e 'alarm ...'` leaves
+  them alive. No command of yours still runs when you report.
 - Every file you make beside the work (a copy of a source file before you break it, a patch, a log) goes into
   `_to_delete/` at the root of your own worktree, which git ignores. Never into `$TMPDIR`, `/tmp` or the scratchpad:
   every worker shares them, and one restores another's file over its own.
