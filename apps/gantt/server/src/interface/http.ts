@@ -121,7 +121,7 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   routes.forEach((add) => {
     add(app, services);
   });
-  connectionRoutes(app, served);
+  connectionRoutes(app, served, hosts);
   oauthRoutes(app, served);
   consentRoutes(app, served, site);
   workspaceRoutes(app, site);

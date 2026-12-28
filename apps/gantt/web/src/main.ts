@@ -66,6 +66,8 @@ import { stepsAddress } from './presentation/workspaceSteps.ts';
 import { minuteIn } from './domain/wallClock.ts';
 import { mountNoWorkspace } from './presentation/noWorkspace.ts';
 import { waysOn } from './presentation/leading.ts';
+import { comingBack, type SigningAway } from './presentation/signInAway.ts';
+import { tabAwayChoice } from './infrastructure/tabAwayChoice.ts';
 import { ownerActsIn } from './presentation/deleting.ts';
 import { httpWorkspace } from './infrastructure/httpWorkspace.ts';
 import { listenUncaught } from './presentation/uncaught.ts';
@@ -88,10 +90,8 @@ let redraw = (): void => undefined;
 const reloadHere = (): void => {
   window.location.reload();
 };
-/** Go to another page of the copy, or to another of its addresses. */
-const goTo = (url: string): void => {
-  window.location.assign(url);
-};
+/** Go to another page of the copy, or to another of its addresses; be led there. */
+const { go: goTo, lead } = waysOn(window);
 /** The tasks' statuses and types, drawn again as the server has them when somebody changed them under a form. */
 const work = new WorkKeeper({
   store: kept.work,
@@ -124,6 +124,10 @@ const workspaces = { source: httpWorkspaces(fetchHere), reporter };
 /** The pages opened in place of the copy, by a person who is in or an account that waits for a workspace. */
 const [invited, store] = [httpWaitingInvitations(fetchHere), kept.profile];
 const asides = asidesOf(window, { workspaces, invited, store, enter });
+
+/** What was chosen for an AI client before a sign-in to one more workspace, and coming back to it. */
+const away = tabAwayChoice(window.sessionStorage, { clock: () => new Date(), reporter });
+const back = comingBack(window, { ...workspaces, store: away });
 
 /** The switcher's wiring: a switch at the server then a reload, an add's steps, signing in again, drawing again. */
 const switcherWiring = {
@@ -165,10 +169,10 @@ function follow({ readOver, ...opened }: OpenedParts, started: PageState): void 
 }
 
 /** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */
-function openPlan(session: PageSession, entered: Entered): void {
+function openPlan(session: PageSession, entered: Entered, signing: SigningAway): void {
   const workspace = ownedWorkspace(session, entered.workspaces.rows());
   const key = { source: httpAgentKey(fetchHere), workspace, reporter, redraw: switcherWiring.redraw };
-  const clients = openConnectionsPart(connections, key);
+  const clients = openConnectionsPart(connections, key, signing);
   const today = minuteIn(new Date(), new Intl.DateTimeFormat().resolvedOptions().timeZone).slice(0, 10);
   const people = openTeam(new MembersKeeper(members, roles, session.person), reporter, readsMembers(session));
   const owner = session.person?.role === 'owner' ? ownerActsIn(entered.workspaces, deleting) : null;
@@ -211,8 +215,10 @@ function openPlan(session: PageSession, entered: Entered): void {
 async function openEntered(session: PageSession, refusal: string | null): Promise<void> {
   const { person } = session;
   const rows = person === null ? null : await readWorkspaces(workspaces.source, reporter);
+  const { isLeaving, ...signing } = await back.entered(session, rows, refusal);
+  if (isLeaving) return;
   if (person !== null && (await asides.choose({ ...session, person }, rows, refusal))) return;
-  openPlan(session, { refusal, workspaces: new EnteredWorkspaces(workspaces.source, rows) });
+  openPlan(session, { refusal, workspaces: new EnteredWorkspaces(workspaces.source, rows) }, signing);
 }
 
 /** Who signed out on the page before this one, taken whatever is shown. */
@@ -223,7 +229,7 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
   const session = await readSession(sessions, reporter);
   arrive(window, session, {
     nowhere: mountNoWorkspace,
-    lead: waysOn(window).lead,
+    lead,
     sayWho: (who) => {
       mountSignInHere(window, who, { enter, signedOut });
     },
@@ -234,7 +240,7 @@ void moveToHttps({ location: window.location, probe: httpsProbe(fetchHere), repo
     make: (making) => void asides.make(making),
     join: (person) => void asides.join(person),
     pick: (picking) => void asides.pick(picking),
-    wait: (waiting) => void asides.wait(waiting),
+    wait: (session) => void back.outside(session.waiting, () => asides.wait(session)),
     open: (entered, refusal) => void openEntered(entered, refusal),
   });
 });

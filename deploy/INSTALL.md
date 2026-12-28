@@ -170,9 +170,9 @@ connected, with their rights and «Disconnect»; who may edit the workspace's se
    `http://127.0.0.1:<VIKHA_PORT>/mcp`.
 
 2. **Allow it** (the person, in the browser): in Claude Code run `/mcp`, pick `vikha` and sign in (or
-   `claude mcp login vikha` from the shell). The copy's own window opens and names the client: pick «Read only» or
-   «Read and record», then «Allow». Expected: the window says it is done and Claude Code shows `vikha` connected;
-   Settings → Connections lists the client.
+   `claude mcp login vikha` from the shell). The copy's own window opens and names the client: tick the
+   workspaces it may work in, pick «Read only» or «Read and record» in each, then «Allow». Expected: the window says it
+   is done and Claude Code shows `vikha` connected; Settings → Connections lists the client.
 
 3. **Check it works:** in a new Claude Code session, ask it to read the plan in Vikha. Expected: it calls `read_plan`
    and names the team's projects. A client allowed to read only is refused each tool that records; its rights change

@@ -9,7 +9,7 @@
  * Dana is the owner of Acme (`acme-1`) by default; a test adds the workspaces and roles it asserts on. Pinned by
  * `test/smoke/switchingFactories.test.ts`.
  */
-import type { HeldSignIn, KeptSignIn, SignInWay } from '../src/application/switcher.ts';
+import type { HeldSignIn, KeptSignIn, SignInWay, SwitcherRow } from '../src/application/switcher.ts';
 import { Sealer } from '../src/infrastructure/sealing.ts';
 import { signInLine } from '../src/interface/signInCookies.ts';
 import { slotFor } from '../src/interface/signIns.ts';
@@ -181,5 +181,14 @@ export function browsing(
     }
     const read = await answer.text();
     return [answer.status, read === '' ? null : JSON.parse(read), set.map((line) => line.split('=')[0] ?? '')];
+  };
+}
+
+/** Acme's row as the switcher gives it to its owner. */
+export function makeSwitcherRow(over: Partial<SwitcherRow> = {}): SwitcherRow {
+  return {
+    ...{ id: 'workspace-1', name: 'Acme', address: 'acme', logo: null, email: null, person: 'Dana' },
+    ...{ role: 'owner', members: 1, lastIn: null, current: false, expired: false },
+    ...over,
   };
 }

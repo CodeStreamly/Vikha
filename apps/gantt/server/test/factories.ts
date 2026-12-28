@@ -235,6 +235,7 @@ export function makeConnection(over: Partial<Connection> = {}): Connection {
     connectedAt: 1_800_000_000,
     lastUsedAt: null,
     rights: 'read',
+    resource: RESOURCE,
     person: null,
     ...over,
   };

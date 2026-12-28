@@ -14,10 +14,24 @@
  * request: `/mcp/authorize` may send the browser on to a client as it opens, so no sign-in ends there. A request too
  * long to be kept through that sign-in is not offered it, for it would be lost: the name alone is offered, and where
  * there is none the server's refusal says to sign in first.
+ *
+ * From the window the person may also sign in to a workspace it lists or to one it does not, by an account, on the same
+ * terms: what they chose waits in this tab (`awayChoice.ts`) and is taken up when the window opens again. At a
+ * workspace's own address, where that one alone is offered, there is no other to sign in to.
  */
 import type { ClientConsentProps, ClientSpace } from '../../../design-system/index.d.ts';
 import { CONSENT_PAGE, isPageKept } from '@vikha/domain';
-import type { ClientRights, ErrorReporter } from './ports.ts';
+import {
+  backOf,
+  cameBy,
+  chosenIn,
+  wayFrom,
+  type AwayStore,
+  type Came,
+  type CameBack,
+  type ChosenPlace,
+} from './awayChoice.ts';
+import type { ErrorReporter } from './ports.ts';
 import { RequestRefusedError } from './ports.ts';
 import { mustSignIn, readSession, type PageSession, type SessionSource } from './session.ts';
 import { pageAt } from './signInPage.ts';
@@ -37,7 +51,7 @@ export interface ConsentAsk {
 
 /** What the person chose for a client they allow: every workspace it works in, with its rights there; it leaves the rest. */
 export interface ConsentChoice {
-  readonly workspaces: readonly { readonly id: string; readonly rights: ClientRights }[];
+  readonly workspaces: readonly ChosenPlace[];
 }
 
 /** An Allow whose workspaces changed since they were shown: ClientConsent draws them as they are and asks again. */
@@ -52,6 +66,11 @@ export class ChoiceChangedError extends RequestRefusedError {
   }
 }
 
+/** A request whose client is not registered with the copy any more: nothing can be allowed, and it is said so. */
+export class ClientGoneError extends RequestRefusedError {
+  override readonly name = 'ClientGoneError';
+}
+
 /** The person's answer in the consent window: Allow with what they chose, or Cancel. */
 export type ConsentAnswer = ({ readonly answer: 'allow' } & ConsentChoice) | { readonly answer: 'cancel' };
 
@@ -60,17 +79,28 @@ export type ConsentAnswer = ({ readonly answer: 'allow' } & ConsentChoice) | { r
  * client opened the window with).
  */
 export interface ConsentServer {
-  /** What to show for the request; rejects with a `RequestRefusedError` when the request is not one to ask. */
+  /**
+   * What to show for the request; rejects with a `RequestRefusedError` when the request is not one to ask, a
+   * `ClientGoneError` when the client is not registered here.
+   */
   ask(request: string): Promise<ConsentAsk>;
   /** Give the person's answer; resolves to where the browser goes next, back to the client. */
   answer(request: string, answer: ConsentAnswer): Promise<string>;
 }
 
-/** What ClientConsent shows before the person answers: the client, who is signed in, the workspaces and the one chosen first, or why it cannot ask. */
-export type ConsentOpened = Pick<
+/**
+ * What ClientConsent shows before the person answers: the client, who is signed in, the workspaces, the one chosen first
+ * and what a sign-in brought back, or why it cannot ask.
+ */
+type ConsentShown = Pick<
   ClientConsentProps,
-  'client' | 'person' | 'workspaces' | 'workspace' | 'state' | 'why'
+  'client' | 'person' | 'workspaces' | 'workspace' | 'chosen' | 'back' | 'state' | 'why'
 >;
+
+/** The window opened, and the way a person signs in from it to one more workspace; null where there is none. */
+export interface ConsentOpened extends ConsentShown {
+  readonly way: string | null;
+}
 
 /** The consent server, where the page's failures go, and how the browser is sent back to the client. */
 interface ConsentPorts {
@@ -106,9 +136,15 @@ function withoutAccounts(session: PageSession): PageSession {
   return { ...session, ways: session.ways.filter((way) => !accounts.includes(way)) };
 }
 
-/** The window that cannot ask, and why. */
-function failedFor(why: string): ConsentOpened {
-  return { client: null, workspaces: [], state: 'failed', why };
+/** The window that cannot ask, and why; a client the copy does not know any more is told to connect again. */
+function failedFor(why: string, state: 'failed' | 'gone' = 'failed'): ConsentOpened {
+  return { client: null, workspaces: [], state, why, way: null };
+}
+
+/** The window whose request could not be asked about; a failure that is no refusal is reported. */
+function notOpened(reporter: ErrorReporter, error: unknown): ConsentOpened {
+  if (!(error instanceof RequestRefusedError)) reporter.report(error, { action: 'open the consent window' });
+  return failedFor(reasonOf(error), error instanceof ClientGoneError ? 'gone' : 'failed');
 }
 
 /**
@@ -119,7 +155,8 @@ function failedFor(why: string): ConsentOpened {
  * The kind is always `other`: the name is the client's own word, never checked, and ClientConsent shows Vikha's own
  * label in place of the name for a known kind, which would vouch for a name anyone can give. A copy without sign-in
  * asks nobody to sign in: its server takes the answer of whoever is on its machine. Somebody in no workspace who may
- * make one is told to: a client is let into a workspace, and entering again would lead back here.
+ * make one is told to: a client is let into a workspace, and entering again would lead back here. At a workspace's own
+ * address that one alone is offered, so there is no way in to another.
  */
 export async function openConsent(
   { server, reporter, session: sessions, askToSignIn }: OpeningPorts,
@@ -140,11 +177,37 @@ export async function openConsent(
       person,
       workspaces,
       workspace,
+      way: session.copyAddress === undefined ? wayFrom(session, page) : null,
     };
   } catch (error: unknown) {
-    if (!(error instanceof RequestRefusedError)) reporter.report(error, { action: 'open the consent window' });
-    return failedFor(reasonOf(error));
+    return notOpened(reporter, error);
   }
+}
+
+/** Whom the window names, and the workspace open in it. */
+function whoIn({ person, workspace = null }: ConsentOpened): Pick<Came, 'email' | 'workspace'> {
+  return { email: person?.email ?? null, workspace };
+}
+
+/** The window with the choice that waited for it while the person signed in, and how that ended; as it is with none. */
+export function withChoice(
+  opened: ConsentOpened,
+  store: Pick<AwayStore, 'take'>,
+  at: CameBack & { readonly page: string },
+): ConsentOpened {
+  if (opened.state !== undefined) return opened;
+  const away = store.take();
+  if (away?.client !== null || away.page !== at.page) return opened;
+  const came = away.came ?? cameBy(at, whoIn(opened));
+  return { ...opened, chosen: chosenIn(away.chosen), back: backOf(away, came, opened.workspaces) };
+}
+
+/** Whether the client is not registered here any more, as the server says when asked of the request again. */
+function isClientGone(server: ConsentServer, request: string): Promise<boolean> {
+  return server.ask(request).then(
+    () => false,
+    (error: unknown) => error instanceof ClientGoneError,
+  );
 }
 
 /**
@@ -152,13 +215,18 @@ export async function openConsent(
  *
  * @remarks
  * Rejects when the server did not allow it, so ClientConsent says why; the browser goes back to the client only when
- * the refusal names where it waits, so the client hears it too.
+ * the refusal names where it waits, so the client hears it too. A refusal does not say that the client is gone, so the
+ * request is asked about again.
+ *
+ * @throws ClientGoneError when the client is not registered here any more; else the server's refusal or the failure.
  */
 export async function allowClient(ports: ConsentPorts, request: string, choice: ConsentChoice): Promise<void> {
   try {
     ports.go(await ports.server.answer(request, { answer: 'allow', ...choice }));
   } catch (error: unknown) {
     handOn(ports, error, 'allow a client');
+    if (error instanceof ChoiceChangedError || !(error instanceof RequestRefusedError)) throw error;
+    if (error.back === null && (await isClientGone(ports.server, request))) throw new ClientGoneError(error.message);
     throw error;
   }
 }

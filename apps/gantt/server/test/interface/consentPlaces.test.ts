@@ -19,6 +19,7 @@ import {
   makePlaceRow,
   makeQuillbrook,
   makeQuillbrookRow,
+  makeUnaddressedRow,
   quillbrookRanOut,
   ranOut,
   reachIn,
@@ -33,7 +34,7 @@ const LUMEN = { id: 'lumen-1', name: 'Lumen Works' };
 
 /** The row of Lumen Works, whose sign-in ran out. */
 function makeLumenRow(): Record<string, unknown> {
-  return makePlaceRow({ ...LUMEN, email: 'dana@acme.example', person: null, role: null, expired: true });
+  return makeUnaddressedRow({ ...LUMEN, email: 'dana@acme.example', person: null, role: null, expired: true });
 }
 
 test('AC1: the window is told every workspace this browser entered, with who is entered there, the role and whether it ran out', async () => {
@@ -137,10 +138,11 @@ test('AC5: a workspace whose sign-in ran out tells what the client may do there,
   const [row] = z.array(z.unknown()).parse(rowsIn(await window(), 'places'));
   await allow([IN_ACME]);
   await exchange('secret-4');
+  const quillbrook = { id: 'quill-1', name: 'Quillbrook' };
   const expired = { email: makeEmail(), person: null, role: null, expired: true };
   assert.deepEqual(
     [row, standing(store)],
-    [makeQuillbrookRow({ ...expired, rights: 'read' }), ['workspace-1 propose Ola']],
+    [makeUnaddressedRow({ ...quillbrook, ...expired, rights: 'read' }), ['workspace-1 propose Ola']],
   );
 });
 

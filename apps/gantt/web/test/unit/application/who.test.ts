@@ -41,13 +41,7 @@ void test('the page asks for the name only where the copy offers it and nobody i
 });
 
 void test('the ways of signing in are those offered besides the name', () => {
-  assert.deepEqual(
-    [
-      signInWays({ person: null, ways: ['google', 'name'], names: [] }),
-      signInWays({ person: null, ways: ['name'], names: [] }),
-    ],
-    [['google'], []],
-  );
+  assert.deepEqual([signInWays({ ways: ['google', 'name'] }), signInWays({ ways: ['name'] })], [['google'], []]);
 });
 
 void test('a copy signs in when it offers any way but the name', () => {

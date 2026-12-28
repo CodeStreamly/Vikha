@@ -76,8 +76,16 @@ export interface Connection {
   /** When a token of it last called the MCP entry; null until one does. */
   readonly lastUsedAt: number | null;
   readonly rights: AgentRights;
+  /** The MCP entry it connected at. */
+  readonly resource: string;
   /** Who allowed it; null when no person is recorded, so its agent works with the owner's access. */
   readonly person: GrantPerson | null;
+}
+
+/** A grant read with its client's name and when a token of it last called; null until one does. */
+export interface UsedGrant extends Grant {
+  readonly name: string;
+  readonly lastUsedAt: number | null;
 }
 
 /** What a one-time code brings a client in one workspace: rights as this person, or, with none, the end of what it had. */

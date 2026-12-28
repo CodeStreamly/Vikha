@@ -27,7 +27,7 @@ test('a connected client is listed with its name, when it was connected, never u
   assert.deepEqual(await connections.list(), [
     {
       ...{ grant: 'client-2', name: 'Acme Agent', connectedAt: 1_800_000_000, lastUsedAt: null, rights: 'read' },
-      person: null,
+      ...{ resource: RESOURCE, person: null },
     },
   ]);
 });

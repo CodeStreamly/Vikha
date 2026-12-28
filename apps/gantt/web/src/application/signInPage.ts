@@ -13,14 +13,23 @@ export interface PageAddress {
   readonly hash: string;
 }
 
-/** The page at this path and query, without the reason a sign-in came back with. */
+/** What a sign-in that let nobody in tells in the query of the page it ends on: its sentence, its kind and the account. */
+const [SAID, KIND, ACCOUNT] = ['signIn', 'signInWhy', 'signInAccount'] as const;
+
+/** The account a sign-in came back with that is in no team of the copy, so it was not let in; null for any other end. */
+export function strangerIn(search: string): string | null {
+  const query = new URLSearchParams(search);
+  return query.get(KIND) === 'not-a-member' ? query.get(ACCOUNT) : null;
+}
+
+/** The page at this path and query, without what a sign-in that let nobody in told of itself. */
 export function pageAt(pathname: string, search: string): string {
   const query = new URLSearchParams(search);
-  query.delete('signIn');
+  for (const told of [SAID, KIND, ACCOUNT]) query.delete(told);
   return query.size === 0 ? pathname : `${pathname}?${query.toString()}`;
 }
 
-/** The page at this address with the view of the plan it names, without the reason a sign-in came back with. */
+/** The page at this address with the view of the plan it names, without what a sign-in told of itself. */
 export function pageOf({ pathname, search, hash }: PageAddress): string {
   const page = pageAt(pathname, search);
   return isViewNamed(hash) ? `${page}${hash}` : page;

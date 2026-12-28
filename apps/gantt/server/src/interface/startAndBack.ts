@@ -9,7 +9,8 @@
  * answer on, as it came, to the one the sign-in began at, where the browser's cookie is. A sign-in ends on the page of
  * the copy it started from, which the start names (`?page=/workspace/delete`) and the cookie keeps; on the copy's start
  * when it names none, or one it may not end on (`domain/returnPage.ts`). A refused or cancelled one goes back there
- * with `signIn=<reason>` in the query, which the page shows on its sign-in screen. An answer to no sign-in the browser
+ * with `signIn=<reason>` in the query, which the page shows on its sign-in screen; beside the sentence an account in no
+ * workspace is told as a fixed kind with its address, `signInWhy=not-a-member&signInAccount=<address>`. An answer to no sign-in the browser
  * keeps ends so on the start, also before the copy's first client is in use, when only its trial is answered here. The
  * tokens never reach the page, a log line or an error report.
  *
@@ -68,14 +69,19 @@ function endOf(c: Ctx): string {
   return begunSignIn(c)?.page ?? START;
 }
 
-/** What an invitation's page is told beside the sentence: why it did not let its person in, and the account refused. */
-interface InviteTold {
+/**
+ * What the page is told beside the sentence: an invitation's, why it did not let its person in, and the account refused;
+ * any other, the fixed kind of the sign-in's end, and whose account it was.
+ */
+interface Told {
   readonly reason?: InvitationRefusal | 'unproven';
   readonly account?: string;
+  readonly signInWhy?: 'not-a-member';
+  readonly signInAccount?: string;
 }
 
 /** The page the sign-in started from, told why it did not happen. */
-function refused(c: Ctx, reason: string, beside: InviteTold = {}): Response {
+function refused(c: Ctx, reason: string, beside: Told = {}): Response {
   const told = Object.entries({ signIn: reason, ...beside }).map(
     ([name, value]) => `${name}=${encodeURIComponent(value)}`,
   );
@@ -87,6 +93,12 @@ function notJoined(c: Ctx, { reason, why, invitation, account }: NotSignedIn): R
   const kind = why === 'address not vouched for' ? 'unproven' : invitation;
   if (kind === undefined) return refused(c, reason);
   return refused(c, reason, { reason: kind, ...(account === undefined ? {} : { account }) });
+}
+
+/** The page told that nobody came in: the account in no workspace by its kind, any other end by its sentence alone. */
+function notIn(c: Ctx, { reason, stranger }: NotSignedIn): Response {
+  if (stranger === undefined) return refused(c, reason);
+  return refused(c, reason, { signInWhy: 'not-a-member', signInAccount: stranger });
 }
 
 /** The start an account in no workspace ends on: on the copy's own machine of the address it began at (#766), else of the copy's. */
@@ -166,7 +178,7 @@ function ownMachine(c: Ctx, services: Services): Entrance | null {
 /** The sign-in finished on the copy: the workspace asked for opened on the page it started from, or why not. */
 async function cameIn(c: Ctx, served: ServedWorkspaces, finish: Finish): Promise<Response> {
   const finished = await finish(ownMachine(c, served.first()));
-  if (!finished.ok) return refused(c, finished.reason);
+  if (!finished.ok) return notIn(c, finished);
   const asked = c.get('at')?.id ?? cookieOf(c, OPEN) ?? null;
   return signedInto(c, served, { ...finished, asked, page: endOf(c), dropped: [NO_BEGUN] });
 }

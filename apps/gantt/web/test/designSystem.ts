@@ -20,6 +20,8 @@ interface DesignSystem
     Pick<
       Window['Vikha'],
       | 'AgentKeyRows'
+      | 'ClientConsent'
+      | 'ClientRows'
       | 'GanttClient'
       | 'GanttInvite'
       | 'GanttItems'

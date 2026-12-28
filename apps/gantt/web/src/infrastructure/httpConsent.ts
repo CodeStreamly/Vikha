@@ -10,39 +10,21 @@
  * `POST /mcp/consent` with `{request, answer, workspaces: [{id, rights}]}` answers `{redirect}`, or refuses with 400 and
  * `{error, redirect}`, or with 409 and `{error, workspaces}` when the workspaces changed since they were shown, which is a
  * {@link ChoiceChangedError} with them as they are. Either answers 403 `{error}` to a person who is not in the
- * workspace. Any other refusal is a {@link RequestRefusedError} with what the server says and,
- * when it names one, where the client waits.
+ * workspace. A request of a client the copy does not know any more is a {@link ClientGoneError}, any other refusal a
+ * {@link RequestRefusedError} with what the server says and, when it names one, where the client waits.
  */
 import { RequestRefusedError } from '../application/ports.ts';
-import { ChoiceChangedError } from '../application/consent.ts';
+import { ChoiceChangedError, ClientGoneError } from '../application/consent.ts';
 import type { ConsentAnswer, ConsentAsk, ConsentServer } from '../application/consent.ts';
-import { everyOf, fieldOf, jsonRequest, namedOf, oneOf, readRequest, textOf } from './serverAnswer.ts';
+import { CHANGED, placesIn } from './clientPlaces.ts';
+import { fieldOf, jsonRequest, readRequest, textOf } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
 /** The statuses of a request the server refuses: a bad one, one from a client it does not know, and one of a person not in the workspace. */
 const REFUSED = new Set([400, 401, 403]);
 
-/** The status of an Allow whose workspaces changed since they were shown. */
-const CHANGED = 409;
-
-/** The rights a client can have in a workspace. */
-const RIGHTS = ['read', 'propose'] as const;
-
-/** A workspace entered in this browser, as the window draws it; null when the value names none. */
-function placeOf(value: unknown): ConsentAsk['workspaces'][0] | null {
-  const named = namedOf(value);
-  const role = textOf(value, 'role');
-  return (
-    named && {
-      ...named,
-      ...{ logo: textOf(value, 'logo'), email: textOf(value, 'email'), person: textOf(value, 'person') },
-      ...(role === null ? {} : { role }),
-      expired: fieldOf(value, 'expired') === true,
-      ...(fieldOf(value, 'off') === 'role' ? { off: 'role' as const } : {}),
-      rights: oneOf(RIGHTS, fieldOf(value, 'rights')),
-    }
-  );
-}
+/** The refusal of a request whose client is not registered with the copy (RFC 6749 §5.2). */
+const UNKNOWN_CLIENT = 'invalid_client';
 
 /** The body of a reply, read as JSON; rejects with the status, and why it could not be read, when it is not JSON. */
 async function bodyOf(reply: Reply): Promise<unknown> {
@@ -53,18 +35,21 @@ async function bodyOf(reply: Reply): Promise<unknown> {
   }
 }
 
+/** The refusal a body tells of; null when it tells of none. */
+function refusalIn(status: number, body: unknown): RequestRefusedError | null {
+  const [code, said] = [textOf(body, 'error'), textOf(body, 'error_description') ?? textOf(body, 'error')];
+  if (said === null) return null;
+  const places = status === CHANGED ? placesIn(body, 'workspaces') : null;
+  if (places !== null) return new ChoiceChangedError(said, places);
+  if (!REFUSED.has(status)) return null;
+  return code === UNKNOWN_CLIENT ? new ClientGoneError(said) : new RequestRefusedError(said, textOf(body, 'redirect'));
+}
+
 /** The answer's body when the server took the request; rejects with its refusal or the status. */
 async function takenBody(reply: Reply): Promise<unknown> {
   const body = await bodyOf(reply);
   if (reply.ok) return body;
-  const said = fieldOf(body, 'error_description') ?? fieldOf(body, 'error');
-  const back = fieldOf(body, 'redirect');
-  const places = reply.status === CHANGED ? everyOf(fieldOf(body, 'workspaces'), placeOf) : null;
-  if (places !== null) throw new ChoiceChangedError(String(said), places);
-  if (REFUSED.has(reply.status) && typeof said === 'string') {
-    throw new RequestRefusedError(said, typeof back === 'string' ? back : null);
-  }
-  throw new Error(`HTTP ${String(reply.status)}`);
+  throw refusalIn(reply.status, body) ?? new Error(`HTTP ${String(reply.status)}`);
 }
 
 /** Who is signed in, when the answer names them: their email null when they entered by name. */
@@ -77,7 +62,7 @@ function personOf(body: unknown): ConsentAsk['person'] {
 /** What the window shows, when the answer holds the client's name and readable workspaces. */
 function askOf(body: unknown): ConsentAsk | null {
   const client = textOf(fieldOf(body, 'client'), 'name');
-  const workspaces = everyOf(fieldOf(body, 'places'), placeOf);
+  const workspaces = placesIn(body, 'places');
   if (client === null || workspaces === null) return null;
   return { client, person: personOf(body), workspaces, workspace: textOf(body, 'workspace') };
 }

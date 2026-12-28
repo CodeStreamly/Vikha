@@ -35,7 +35,7 @@ import { AccessRefused, type GrantPerson } from '../domain/access.ts';
 import { mailboxOf } from '../domain/enteredNames.ts';
 import { json, sent, withBody, type Bound, type Ctx } from './answering.ts';
 import { firstLine, isMalformed } from './bodies.ts';
-import { CHOICE, placesIn, shownPlace } from './clientPlaces.ts';
+import { CHOICE, placesIn, shownPlaces } from './clientPlaces.ts';
 import { NOT_BY_ROLE } from './clientsHere.ts';
 import { letInto, offeredTo } from './consentPlaces.ts';
 import { fieldsOf, refused, resourceOf } from './oauth.ts';
@@ -144,7 +144,7 @@ function personIn(c: Ctx): { readonly name: string; readonly email: string | nul
 async function shown(c: Ctx, served: ServedWorkspaces, asked: Asked): Promise<Response> {
   const workspaces = (await choicesOf(c, served)).filter(mayLetIn).map(({ id, name }) => ({ id, name }));
   const workspace = servicesIn(c).workspace.held()?.id ?? null;
-  const places = (await offeredTo(c, served, asked.client)).map(shownPlace);
+  const places = shownPlaces(c, await offeredTo(c, served, asked.client));
   return json(c, 200, { client: { name: asked.client.name }, person: personIn(c), workspaces, workspace, places });
 }
 

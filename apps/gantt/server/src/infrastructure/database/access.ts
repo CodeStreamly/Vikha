@@ -22,6 +22,7 @@ interface ConnectionRow {
   readonly connected_at: number;
   readonly last_used_at: number | null;
   readonly rights: 'read' | 'propose';
+  readonly resource: string;
   readonly person: GrantPerson | null;
 }
 
@@ -54,7 +55,7 @@ export class DbAgentAccess extends WorkspaceStore implements AgentAccessStore {
   async connections(): Promise<Connection[]> {
     const { rows } = await sql<ConnectionRow>`SELECT g.id::text AS grant, c.name,
         extract(epoch FROM g.created_at)::float8 AS connected_at,
-        extract(epoch FROM g.last_used_at)::float8 AS last_used_at, g.rights, ${personOf('g')}
+        extract(epoch FROM g.last_used_at)::float8 AS last_used_at, g.rights, g.resource, ${personOf('g')}
       FROM agent_grants g JOIN agent_clients c ON c.id = g.agent_client_id AND c.workspace_id = g.workspace_id
       WHERE g.revoked_at IS NULL AND g.workspace_id = ${this.scope} ORDER BY g.created_at, g.id`.execute(this.db);
     return rows.map((row) => ({
@@ -63,6 +64,7 @@ export class DbAgentAccess extends WorkspaceStore implements AgentAccessStore {
       connectedAt: row.connected_at,
       lastUsedAt: row.last_used_at,
       rights: row.rights,
+      resource: row.resource,
       person: row.person,
     }));
   }

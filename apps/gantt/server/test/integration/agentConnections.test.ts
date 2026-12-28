@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { z } from 'zod';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
@@ -139,5 +140,45 @@ test('the grants beside one are those of its connection, and of no other', async
     const [theirs] = all.filter((grant) => grant.connection === other);
     const beside = await client.whole.beside([theirs?.id ?? '']);
     assert.deepEqual([all.length, beside], [3, [theirs]]);
+  });
+});
+
+test('AC5: the clients a person let in to a workspace are found with every workspace they work in, and nobody else’s', async () => {
+  await withMigrated(async (db) => {
+    const { client, connection, acme, lumen } = await inBoth(db);
+    await client.into([makeCodePlace({ workspace: acme, person: makeOmar() })], 3);
+    const { email } = makeGrantPerson();
+    const found = async (...people: { workspace: string; email: string }[]): Promise<unknown> =>
+      (await client.whole.letInBy(people)).map((one) => [one.connection, one.workspace, one.name, one.lastUsedAt]);
+    const both = [
+      [connection, acme, client.client.name, null],
+      [connection, lumen, client.client.name, null],
+    ].sort();
+    const [theirs, omars] = [
+      await found({ workspace: lumen, email }),
+      await found({ workspace: lumen, email: makeOmar().email }),
+    ];
+    assert.deepEqual([z.array(z.array(z.string().nullable())).parse(theirs).sort(), omars], [both, []]);
+  });
+});
+
+test('a grant that ended proves no client, while the one beside it still does', async () => {
+  await withMigrated(async (db) => {
+    const { client, acme, lumen } = await inBoth(db);
+    const store = new DbAgentAccess(db, scopeFor(acme));
+    await store.revokeGrant((await store.connections())[0]?.grant ?? '');
+    const { email } = makeGrantPerson();
+    const [left, stays] = [
+      await client.whole.letInBy([{ workspace: acme, email }]),
+      await client.whole.letInBy([{ workspace: lumen, email }]),
+    ];
+    assert.deepEqual([left, stays.map(({ workspace }) => workspace)], [[], [lumen]]);
+  });
+});
+
+test('no grant is beside one whose id is none of the copy’s', async () => {
+  await withMigrated(async (db) => {
+    const { client } = await inBoth(db);
+    assert.deepEqual(await client.whole.beside(['client-9']), []);
   });
 });

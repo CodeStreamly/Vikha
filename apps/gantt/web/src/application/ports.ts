@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What the page needs from outside: the plan, the settings and money received, from the local server.
- *
- * @remarks
- * Infrastructure implements these ports.
+ * What the page needs from outside, which infrastructure implements: the plan, the settings and money received, from
+ * the local server.
  */
 import type {
   CheckDecision,
@@ -18,6 +16,7 @@ import type {
   WorkspaceWhy,
 } from '@vikha/domain';
 import type {
+  ClientSpace,
   CostChange,
   GanttAppProps,
   GanttSettingsShape,
@@ -178,6 +177,8 @@ export type ClientRights = NonNullable<McpClient['rights']>;
 export interface Connection {
   /** The grant the client holds: what a change of its rights or its disconnection names. */
   readonly id: string;
+  /** What stays the same while the client moves, its grant does not; only to the person who let it in. */
+  readonly key?: string;
   /** The name the client gave itself when it registered: its own word, never checked. */
   readonly name: string;
   /** When the person allowed it, an ISO time. */
@@ -187,6 +188,12 @@ export interface Connection {
   readonly rights: ClientRights;
   /** The name of the person who allowed it; null when the server names nobody. */
   readonly allowedBy: string | null;
+  /** The workspaces this browser knows, with its rights where it is in; only to the person who let it in. */
+  readonly places?: ClientSpace[];
+  /** Whether it works where this browser is not signed in too. */
+  readonly elsewhere?: boolean;
+  /** It connected at this workspace's own address, so it works here alone and has no `places`. */
+  readonly alone?: true;
 }
 
 /** The server refused a client's request (unknown client, a redirect it never registered, a used request): said to the person, not a fault of the page. */

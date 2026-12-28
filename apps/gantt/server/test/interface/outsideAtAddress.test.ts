@@ -14,7 +14,7 @@ import type { SignedIn } from '../../src/application/signInPorts.ts';
 import { makeEmail } from '../factories.ts';
 import { ACME, HOME, openAt, QUILLBROOK, said, type AnswerAt } from '../hostBrowser.ts';
 import { makeSession, makeSignedIn } from '../signingIn.ts';
-import { signInAt } from '../visiting.ts';
+import { refusedStart, signInAt } from '../visiting.ts';
 import { heldAs, holding, invited, madeMember, makeOmar, waitingCopy } from '../waiting.ts';
 
 /** The copy these tests ask. */
@@ -78,8 +78,7 @@ test('AC3: a sign-in begun at a workspace’s address by one invited elsewhere e
 
 test('AC3: a sign-in that let nobody in says why at the workspace’s address it began at', async () => {
   const { browser } = await waitingCopy({ on: 'machine' });
-  const reason = `${makeEmail('omar')} may not sign in to this copy; ask its owner to add you`;
-  assert.equal((await signInAt(browser, ACME)).to, `/?signIn=${encodeURIComponent(reason)}`);
+  assert.equal((await signInAt(browser, ACME)).to, refusedStart(makeEmail('omar')));
 });
 
 test('AC3: what is the workspace’s own stays closed to them, as to nobody', async () => {

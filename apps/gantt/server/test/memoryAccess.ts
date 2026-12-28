@@ -8,7 +8,7 @@
  * connection's own id (`client-2` with the counting secrets), another workspace's that id and the workspace's
  * (`client-2-quill-1`), so a test writes out every id it expects.
  */
-import type { PlaceRights, PlacesMove } from '../src/application/accessPorts.ts';
+import type { PersonIn, PlaceRights, PlacesMove } from '../src/application/accessPorts.ts';
 import type { AgentAccessStore, AgentConnections } from '../src/application/ports.ts';
 import type {
   AgentClient,
@@ -19,6 +19,7 @@ import type {
   IssuedToken,
   KeptCode,
   KeptToken,
+  UsedGrant,
 } from '../src/domain/access.ts';
 import { replacedBy } from '../src/domain/replacing.ts';
 import { MemoryTokens } from './memoryTokens.ts';
@@ -153,6 +154,18 @@ export class MemoryAccess implements AgentAccessStore, AgentConnections {
     return Promise.resolve(this.#live((grant) => connections.includes(grant.connection)));
   }
 
+  /** Every live grant of the connections these people let in, with its client's name and last use. */
+  letInBy(people: readonly PersonIn[]): Promise<UsedGrant[]> {
+    const theirs = this.#live(({ workspace, person }) =>
+      people.some((one) => one.workspace === workspace && one.email === person?.email),
+    ).map(({ connection }) => connection);
+    const used = this.#live(({ connection }) => theirs.includes(connection)).map((grant) => ({
+      ...grant,
+      ...this.#usedBy(grant),
+    }));
+    return Promise.resolve(used);
+  }
+
   /** Move the connection unless it stood elsewhere. */
   move({ connection, known, was, to, at }: PlacesMove): Promise<boolean> {
     const live = this.#live((grant) => grant.connection === connection);
@@ -214,11 +227,15 @@ export class MemoryAccess implements AgentAccessStore, AgentConnections {
   #listed(workspace: string): Promise<Connection[]> {
     const live = this.#live((grant) => grant.workspace === workspace);
     return Promise.resolve(
-      live.map(({ id, client, connectedAt, rights, person }) => {
-        const lastUsedAt = this.grants.get(id)?.lastUsedAt ?? null;
-        return { grant: id, name: this.clients.get(client)?.name ?? '', connectedAt, lastUsedAt, rights, person };
+      live.map(({ id, client, connectedAt, rights, resource, person }) => {
+        return { grant: id, ...this.#usedBy({ id, client }), connectedAt, rights, resource, person };
       }),
     );
+  }
+
+  /** The name of the grant's client, and when it was last used. */
+  #usedBy({ id, client }: Pick<Grant, 'id' | 'client'>): Pick<UsedGrant, 'name' | 'lastUsedAt'> {
+    return { name: this.clients.get(client)?.name ?? '', lastUsedAt: this.grants.get(id)?.lastUsedAt ?? null };
   }
 
   /** Start a grant in its workspace, its last use kept when it was there before; its id. */

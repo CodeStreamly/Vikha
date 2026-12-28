@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ChoiceChangedError } from '../../src/application/consent.ts';
+import { ChoiceChangedError, ClientGoneError } from '../../src/application/consent.ts';
 import { RequestRefusedError } from '../../src/application/ports.ts';
 import { httpConsent } from '../../src/infrastructure/httpConsent.ts';
 import { makeConsentAsk, makePlace, makeWorkspaces } from '../connecting.ts';
@@ -60,7 +60,12 @@ void test('a refused request is a RequestRefusedError with the reason the server
   });
   await assert.rejects(
     httpConsent(unknown.fetchFn).ask(REQUEST),
-    new RequestRefusedError('This client is not registered with the copy'),
+    new ClientGoneError('This client is not registered with the copy'),
+  );
+  const unsound = fakeServer(400, { error: 'invalid_request', error_description: 'A PKCE challenge is required' });
+  await assert.rejects(
+    httpConsent(unsound.fetchFn).ask(REQUEST),
+    new RequestRefusedError('A PKCE challenge is required'),
   );
   const used = fakeServer(400, { error: 'The request was already answered', redirect: null });
   await assert.rejects(

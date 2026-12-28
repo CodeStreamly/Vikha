@@ -14,7 +14,7 @@ import { makeEmail } from '../factories.ts';
 import { ACME, HOME, openAt, said, type AnswerAt } from '../hostBrowser.ts';
 import { demoMadeFor } from '../naming.ts';
 import { makeSession, makeSignedIn } from '../signingIn.ts';
-import { signInAt } from '../visiting.ts';
+import { refusedStart, signInAt } from '../visiting.ts';
 import { heldAs, holding, invited, makeOmar, NET, waitingCopy } from '../waiting.ts';
 
 /** The copy these tests ask. */
@@ -174,8 +174,7 @@ test('AC3: an account in none ends its sign-in on the start of the copy’s own 
 test('AC4: an account in no workspace that nobody invited is refused at sign-in, and its session ended', async () => {
   const copy = await waitingCopy();
   const { to } = await signInAt(copy.browser, NET);
-  const reason = `${makeEmail('omar')} may not sign in to this copy; ask its owner to add you`;
-  assert.deepEqual([to, copy.identities.ended], [`/?signIn=${encodeURIComponent(reason)}`, ['access-1']]);
+  assert.deepEqual([to, copy.identities.ended], [refusedStart(makeEmail('omar')), ['access-1']]);
 });
 
 test('AC4: on its own machine an account whose last workspace was deleted makes one and owns it', async () => {

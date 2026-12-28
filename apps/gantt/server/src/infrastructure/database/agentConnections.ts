@@ -14,7 +14,7 @@
  * @security every row of a connection - found by the digest of a secret its client holds, or by a grant the caller proved
  */
 import { sql, type RawBuilder, type Transaction } from 'kysely';
-import type { AgentConnections, PlacesMove } from '../../application/accessPorts.ts';
+import type { AgentConnections, PersonIn, PlacesMove } from '../../application/accessPorts.ts';
 import type {
   AgentClient,
   AgentRights,
@@ -23,6 +23,7 @@ import type {
   IssuedToken,
   KeptCode,
   KeptToken,
+  UsedGrant,
 } from '../../domain/access.ts';
 import { codesOfPeopleDropped, endedOf } from './agentEnds.ts';
 import { keepTokens, keptCode, redeemed } from './agentExchange.ts';
@@ -172,10 +173,25 @@ export class DbAgentConnections extends DbStore implements AgentConnections {
     return this.#live(sql`g.agent_client_id = ${client}::uuid`);
   }
 
-  /** Every live grant of the connections these grants are of, the first started first. */
+  /** Every live grant of the connections these grants are of, the first started first; an id that is no UUID is of none. */
   async beside(grants: readonly string[]): Promise<Grant[]> {
     return this.#live(sql`g.connection_id IN (
-      SELECT connection_id FROM agent_grants WHERE id = ANY(${[...grants]}::uuid[]))`);
+      SELECT connection_id FROM agent_grants WHERE id = ANY(${grants.filter(isUuid)}::uuid[]))`);
+  }
+
+  /** Every live grant of the connections one of these people has a live grant of in their workspace, with its client. */
+  async letInBy(people: readonly PersonIn[]): Promise<UsedGrant[]> {
+    const [workspaces, emails] = [people.map(({ workspace }) => workspace), people.map(({ email }) => email)];
+    const { rows } = await sql<UsedGrant>`SELECT ${GRANT_COLUMNS}, c.name,
+        extract(epoch FROM g.last_used_at)::float8 AS "lastUsedAt"
+      FROM agent_grants g JOIN agent_clients c ON c.id = g.agent_client_id AND c.workspace_id = g.workspace_id
+      WHERE g.revoked_at IS NULL AND g.connection_id IN (
+        SELECT given.connection_id FROM agent_grants given
+          JOIN unnest(${workspaces}::uuid[], ${emails}::text[]) AS known(workspace_id, email)
+            ON known.workspace_id = given.workspace_id AND known.email = given.person_email
+          WHERE given.revoked_at IS NULL)
+      ORDER BY g.created_at, g.workspace_id, g.id`.execute(this.db);
+    return rows;
   }
 
   /** Move the live connection to this set of workspaces; false, changing nothing, when it stood elsewhere. */

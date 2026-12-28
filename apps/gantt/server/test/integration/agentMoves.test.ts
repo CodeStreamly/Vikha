@@ -147,7 +147,7 @@ async function makePlaces(db: Kysely<Database>, count: number): Promise<CodePlac
   return rows.map(({ id }) => makeCodePlace({ workspace: id, person: makeGrantPerson() }));
 }
 
-/** How many queries each step of a connection takes in this many workspaces: kept, redeemed, read, moved. */
+/** How many queries each step of a connection takes in this many workspaces: kept, redeemed, read, found, moved. */
 async function counts(db: Kysely<Database>, count: number): Promise<number[]> {
   const counted = (call: (whole: DbAgentConnections) => Promise<unknown>): Promise<number> =>
     queriesOf(db, (counting) => call(new DbAgentConnections(counting)));
@@ -163,6 +163,7 @@ async function counts(db: Kysely<Database>, count: number): Promise<number[]> {
     await counted((whole) => whole.redeem(digest, NOW, [makeIssuedToken(count)])),
     await counted((whole) => whole.ofClient(client.id)),
     await counted(async (whole) => whole.beside((await whole.ofClient(client.id)).map((grant) => grant.id))),
+    await counted((whole) => whole.letInBy(places.map(({ workspace }) => ({ workspace, email: makeEmail() })))),
     await counted((whole) => whole.move({ ...makeMove(connection, known), was, to })),
   ];
 }
@@ -173,8 +174,8 @@ test('AC2: letting a client in and moving it take as many queries for one worksp
     assert.deepEqual(
       [one, await counts(db, 20)],
       [
-        [2, 9, 1, 2, 10],
-        [2, 9, 1, 2, 10],
+        [2, 9, 1, 2, 1, 10],
+        [2, 9, 1, 2, 1, 10],
       ],
     );
   });

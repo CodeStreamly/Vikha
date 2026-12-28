@@ -11,6 +11,7 @@ import type {
   IssuedToken,
   KeptCode,
   KeptToken,
+  UsedGrant,
 } from '../domain/access.ts';
 
 /** The outside AI clients let into one workspace: the clients it keeps, and their grants there. */
@@ -48,6 +49,12 @@ export interface PlacesMove {
   readonly to: readonly PlaceRights[];
   /** When it is made, in seconds since the epoch. */
   readonly at: number;
+}
+
+/** Somebody in a workspace, by the address their grants there name them by. */
+export interface PersonIn {
+  readonly workspace: string;
+  readonly email: string;
 }
 
 /** The connections of outside AI clients over all of the copy's workspaces, each with its codes and tokens (as digests). */
@@ -96,6 +103,8 @@ export interface AgentConnections {
   ofClient(client: string): Promise<Grant[]>;
   /** Every live grant of the connections these grants are of. */
   beside(grants: readonly string[]): Promise<Grant[]>;
+  /** Every live grant of the connections one of these people let into their workspace, the first started first. */
+  letInBy(people: readonly PersonIn[]): Promise<UsedGrant[]>;
   /**
    * Move the live connection to this set of workspaces, at once; false, changing nothing, when it stood elsewhere or one
    * of them is gone.

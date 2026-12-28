@@ -9,12 +9,15 @@ import { test } from 'vitest';
 import { z } from 'zod';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { Membership } from '../../src/application/workspacePorts.ts';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { CountingSecrets } from '../access.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
-import { ACME, HOME, hostBrowser, openAt, QUILLBROOK, type HostBrowser } from '../hostBrowser.ts';
+import { ACME, enterAt, HOME, hostBrowser, openAt, QUILLBROOK, said, type HostBrowser } from '../hostBrowser.ts';
 import { makeGoogle, stopTheClock } from '../ownSignIn.ts';
 import { makeMembership } from '../switching.ts';
+import { refusedStart } from '../visiting.ts';
+import { makeWorkspaceSettings } from '../workspaces.ts';
 
 stopTheClock();
 
@@ -27,17 +30,23 @@ const [IN_ACME, IN_QUILLBROOK] = [
   makeMembership({ id: 'quill-1', name: 'Quillbrook', address: 'quillbrook', role: 'member' }),
 ];
 
-/** A browser on a copy with its own Google client, Dana in these workspaces. */
-async function googleBrowser(theirs: readonly Membership[]): Promise<HostBrowser> {
-  const { belonging, door } = await openKeptCopy();
-  belonging.theirs.set(makeEmail(), ['workspace-1']);
+/** Settings → Connections with the mark of a sign-in started there. */
+const SETTINGS = '/#/settings?tab=connections&came=1';
+
+/** A browser on a copy with its own Google client, Dana in these workspaces, and others by name in theirs. */
+async function googleBrowser(
+  theirs: readonly Membership[],
+  others: Readonly<Record<string, readonly Membership[]>> = {},
+): Promise<HostBrowser> {
+  const { belonging, door } = await openKeptCopy(theirs.length > 0 ? {} : { settings: makeWorkspaceSettings() });
+  if (theirs.length > 0) belonging.theirs.set(makeEmail(), ['workspace-1']);
   const signIn = new SignInService(makeGoogle().google, new CountingSecrets(), door);
-  return hostBrowser({ signIn }, { others: { [makeEmail()]: theirs } });
+  return hostBrowser({ signIn }, { others: { [makeEmail()]: theirs, ...others } });
 }
 
 /** Where each step of a sign-in started at this origin sends the browser: to the provider's way back, on, and to its end. */
-async function signedInAt(browser: HostBrowser, origin: string): Promise<(string | null)[]> {
-  const started = await browser.ask(`${origin}/auth/start/google?page=${encodeURIComponent(PAGE)}`);
+async function signedInAt(browser: HostBrowser, origin: string, page = PAGE): Promise<(string | null)[]> {
+  const started = await browser.ask(`${origin}/auth/start/google?page=${encodeURIComponent(page)}`);
   const to = new URL(started.to ?? '').searchParams;
   const query = new URLSearchParams({ code: 'code-1', state: to.get('state') ?? '' }).toString();
   const on = await browser.ask(`${to.get('redirect_uri') ?? ''}?${query}`);
@@ -81,4 +90,44 @@ test('an answer that belongs to no sign-in of the copy says it expired, whatever
   const browser = await googleBrowser([IN_ACME]);
   const { status, to } = await browser.ask(`${HOME}/auth/back?error=access_denied&state=made-up`);
   assert.deepEqual([status, to], [302, '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again']);
+});
+
+/** The rows of a browser's workspaces at Acme's address: each one's name, whose it is and whether it ran out. */
+const ROWS = z.object({
+  workspaces: z.array(
+    z
+      .object({ name: z.string(), person: z.string().nullable(), email: z.string().nullable(), expired: z.boolean() })
+      .transform(({ name, person, email, expired }) => [name, person ?? email, expired]),
+  ),
+});
+
+test('#770 AC5: an account of another workspace signed in from Settings at Acme’s address is kept beside Acme’s person, whose page it stays', async () => {
+  const browser = await googleBrowser([IN_QUILLBROOK], { [nameEmail('Ola')]: [IN_ACME] });
+  await enterAt(browser, ACME);
+  const [, , end] = await signedInAt(browser, ACME, SETTINGS);
+  const { body } = await browser.ask(`${ACME}/api/workspaces`);
+  const session = await browser.ask(`${ACME}/api/session`);
+  assert.deepEqual(
+    [end, said(session).person?.name, ROWS.parse(body).workspaces],
+    [
+      SETTINGS,
+      'Ola',
+      [
+        ['Acme', 'Ola', false],
+        ['Quillbrook', makeEmail(), false],
+      ],
+    ],
+  );
+});
+
+test('#770 AC5: an account in no team signed in from Settings at Acme’s address is refused there, told which one it was', async () => {
+  const browser = await googleBrowser([], { [nameEmail('Ola')]: [IN_ACME] });
+  await enterAt(browser, ACME);
+  const [, , end] = await signedInAt(browser, ACME, SETTINGS);
+  const { body } = await browser.ask(`${ACME}/api/workspaces`);
+  const view = SETTINGS.slice(1);
+  assert.deepEqual(
+    [end, ROWS.parse(body).workspaces],
+    [`${refusedStart(makeEmail())}${view}`, [['Acme', 'Ola', false]]],
+  );
 });

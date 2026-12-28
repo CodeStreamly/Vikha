@@ -30,6 +30,9 @@ export const ANSWERS = {
   shown: z.object({ workspace: z.string() }),
   allowed: z.object({ redirect: z.string() }),
   tokens: z.object({ access_token: z.string(), refresh_token: z.string() }),
+  listed: z.object({
+    clients: z.array(z.object({ places: z.array(z.object({ name: z.string(), rights: z.string().nullable() })) })),
+  }),
 };
 
 /** The use cases over the database, a client registered and a code issued for it: the code and the client's id. */

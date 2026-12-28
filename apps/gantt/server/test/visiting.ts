@@ -54,3 +54,10 @@ export async function signInAt(browser: HostBrowser, origin: string, page?: stri
 export function daysIn({ visits }: MemorySwitcherWorkspaces): string[][] {
   return [...visits].map(([whose, day]) => [whose.slice(0, whose.indexOf(' ')), day]).sort();
 }
+
+/** The start a sign-in ends on for an account in no team, let in by nobody: why, and which account it was. */
+export function refusedStart(email: string): string {
+  const told = { signIn: `${email} may not sign in to this copy; ask its owner to add you` };
+  const query = Object.entries({ ...told, signInWhy: 'not-a-member', signInAccount: email });
+  return `/?${query.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')}`;
+}

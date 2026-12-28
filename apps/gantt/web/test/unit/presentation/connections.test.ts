@@ -10,7 +10,7 @@ import type { GanttAppProps } from '../../../../design-system/index.d.ts';
 import { ConnectionsKeeper } from '../../../src/application/connections.ts';
 import type { Connection } from '../../../src/application/ports.ts';
 import { openClients } from '../../../src/presentation/connections.ts';
-import { fakeConnections, makeConnection } from '../../connecting.ts';
+import { fakeConnections, makeConnection, makeSigning } from '../../connecting.ts';
 import { reporter } from '../../fixtures.ts';
 
 /** Where the page is, and where agents connect to it. */
@@ -28,9 +28,10 @@ function makeOpened(
   failing: 'every call' | 'changes' = 'every call',
 ) {
   const [store, seen, drawn] = [fakeConnections(clients, failure, failing), reporter(), [] as (string[] | null)[]];
-  const here = openClients(new ConnectionsKeeper(store, ORIGIN), seen, () => {
+  const redraw = (): void => {
     drawn.push(shownIn(here.props()));
-  });
+  };
+  const here = openClients(new ConnectionsKeeper(store, ORIGIN), { reporter: seen, redraw, signing: makeSigning() });
   return { store, seen, drawn, here };
 }
 

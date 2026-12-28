@@ -19,7 +19,7 @@ import type { PlaceRights } from './accessPorts.ts';
 import type { HeldSignIn, SwitcherRow, WorkspaceSwitcher } from './switcher.ts';
 
 /** What a choice shows of a workspace: the switcher's own row, less what only the switcher needs. */
-type KnownRow = Pick<SwitcherRow, 'id' | 'name' | 'logo' | 'email' | 'person' | 'role' | 'expired'>;
+type KnownRow = Pick<SwitcherRow, 'id' | 'name' | 'address' | 'logo' | 'email' | 'person' | 'role' | 'expired'>;
 
 /** A workspace the browser knows, and the person who acts there; null on a copy without sign-in. */
 export interface KnownWorkspace {
@@ -57,7 +57,7 @@ export async function knownWorkspaces(
 }
 
 /** The last of these grants the person who acts in the workspace gave there. */
-function grantIn({ row, by }: KnownWorkspace, grants: readonly Grant[]): Grant | undefined {
+export function grantIn<G extends Grant>({ row, by }: KnownWorkspace, grants: readonly G[]): G | undefined {
   return grants.findLast(({ workspace, person }) => workspace === row.id && person?.email === by?.email);
 }
 

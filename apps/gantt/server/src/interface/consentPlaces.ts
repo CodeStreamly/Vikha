@@ -17,7 +17,7 @@ import type { PlaceRights } from '../application/accessPorts.ts';
 import { chosenPlaces, standingOffers, type KnownWorkspace, type Offer } from '../application/knownWorkspaces.ts';
 import type { AgentClient } from '../domain/access.ts';
 import { json, type Ctx } from './answering.ts';
-import { CHANGED, shownPlace } from './clientPlaces.ts';
+import { CHANGED, shownPlaces } from './clientPlaces.ts';
 import { knownIn } from './heldSignIns.ts';
 import type { ServedWorkspaces } from './services.ts';
 
@@ -25,7 +25,15 @@ import type { ServedWorkspaces } from './services.ts';
 function ownersFirst(served: ServedWorkspaces): readonly KnownWorkspace[] {
   const held = served.first().workspace.held();
   if (held === null) return [];
-  const row = { id: held.id, name: held.name, logo: null, email: null, person: null, expired: false };
+  const row = {
+    id: held.id,
+    name: held.name,
+    address: held.address,
+    logo: null,
+    email: null,
+    person: null,
+    expired: false,
+  };
   return [{ row: { ...row, role: 'owner' }, by: null }];
 }
 
@@ -40,7 +48,7 @@ export async function offeredTo(c: Ctx, served: ServedWorkspaces, client: AgentC
 
 /** The answer to a choice that does not hold any more: the workspaces as they are. */
 function changedSince(c: Ctx, offers: readonly Offer[]): Response {
-  return json(c, 409, { ...CHANGED, workspaces: offers.map(shownPlace), redirect: null });
+  return json(c, 409, { ...CHANGED, workspaces: shownPlaces(c, offers), redirect: null });
 }
 
 /** The client let into every workspace chosen, or into none: where the person goes. */

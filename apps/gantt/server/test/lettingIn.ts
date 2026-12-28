@@ -22,7 +22,7 @@ import { makeAccess } from './access.ts';
 import { CALLED, type Fetch } from './agent.ts';
 import { askedAt, authorizeQuery, exchangeFields, readCall } from './authorizing.ts';
 import { CALLBACK, makeEmail, makeGrantPerson } from './factories.ts';
-import { ACME, enterAt, HOME, HostBrowser, type AnswerAt } from './hostBrowser.ts';
+import { ACME, enterAt, HOME, HostBrowser, QUILLBROOK, type AnswerAt } from './hostBrowser.ts';
 import type { MemoryAccess } from './memoryAccess.ts';
 import { switcherApp } from './switcherApp.ts';
 import { makeKeptSignIn, makeMembership, makeNameWay, type MemorySwitcherWorkspaces } from './switching.ts';
@@ -44,15 +44,20 @@ export function makeQuillbrook(over: Partial<Membership> = {}): Membership {
   return makeMembership({ id: 'quill-1', name: 'Quillbrook', address: 'quillbrook', role: 'member', ...over });
 }
 
-/** A workspace's row as the page is told it: Acme, its owner Ola's by name, the client not in it. */
-export function makePlaceRow(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
+/** Acme's row as the page is told it where its address is not known: its owner Ola's by name, the client not in it. */
+export function makeUnaddressedRow(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
   const who = { person: 'Ola', email: null, role: 'owner' };
   return { id: 'workspace-1', name: 'Acme', logo: null, ...who, expired: false, rights: null, ...over };
 }
 
+/** A workspace's row on a copy that gives each its address: Acme's. */
+export function makePlaceRow(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
+  return makeUnaddressedRow({ url: ACME, ...over });
+}
+
 /** Quillbrook's row: a member's. */
 export function makeQuillbrookRow(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
-  return makePlaceRow({ id: 'quill-1', name: 'Quillbrook', role: 'member', ...over });
+  return makePlaceRow({ id: 'quill-1', name: 'Quillbrook', role: 'member', url: QUILLBROOK, ...over });
 }
 
 /** A browser, the memory the clients are kept in, who belongs where, and calls of the copy. */

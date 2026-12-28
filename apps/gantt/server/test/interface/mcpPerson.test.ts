@@ -11,7 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { makePlaceRow } from '../lettingIn.ts';
+import { makeUnaddressedRow } from '../lettingIn.ts';
 import { z } from 'zod';
 import { CALLED } from '../agent.ts';
 import { authorizeQuery, callWith, read, readCall, toCopy, toolsWith } from '../authorizing.ts';
@@ -153,7 +153,7 @@ test('a member may answer the consent window: what it asks is shown to her, not 
   const asked = await read(await client.fetch(fromDana(toCopy(`/mcp/consent?${authorizeQuery()}`))));
   const workspaces = [{ id: 'workspace-1', name: 'Acme' }];
   const { name, email } = makeSignedIn();
-  const places = [makePlaceRow({ email, person: null, role: 'member', rights: 'read' })];
+  const places = [makeUnaddressedRow({ email, person: null, role: 'member', rights: 'read' })];
   assert.deepEqual(asked, [
     200,
     { client: { name: 'Acme Agent' }, person: { name, email }, workspaces, workspace: 'workspace-1', places },

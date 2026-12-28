@@ -17,49 +17,32 @@
  * client that works in others too goes on there. One whose role is `client` lets no AI client in: they are answered 403
  * when they ask more rights for one from before.
  *
- * A client the person signed in let in comes with `places`, every workspace their browser knows with the client's rights
- * in it, and with `elsewhere: true` when it works in others besides (`connectionPlaces.ts`, where both are changed).
+ * The clients a person let in are theirs in whichever workspace: one let in to another workspace their browser knows
+ * stands in the list too, after those of this one, with a grant from there as `id`. Each of theirs comes once, with
+ * `places`, every workspace the browser knows with the client's rights in it, with `elsewhere: true` when it works in
+ * others besides (`connectionPlaces.ts`, where both are changed), and with `key`, which stays the same while the client
+ * moves, as `id` does not. A client that connected at a workspace's own address works there alone: it comes with
+ * `alone: true` and none of these, and stands in no other workspace's list.
  */
 import type { Hono } from 'hono';
 import { NotFoundError } from '../application/money.ts';
 import { isMore } from '../application/knownWorkspaces.ts';
-import type { Connection } from '../domain/access.ts';
+import type { CopyHosts } from '../domain/copyHosts.ts';
 import { json, withBody, type Bound, type Ctx } from './answering.ts';
 import { invalid, isMalformed, MAX_BODY, rightsChange } from './bodies.ts';
-import { clientHere, clientsHere, NOT_BY_ROLE } from './clientsHere.ts';
-import { endedEverywhere, movedAs, placesOfTheirs } from './connectionPlaces.ts';
+import { clientRows } from './clientRows.ts';
+import { clientHere, NOT_BY_ROLE } from './clientsHere.ts';
+import { endedEverywhere, movedAs, type Asked } from './connectionPlaces.ts';
 import { homeField } from './places.ts';
 import type { ServedWorkspaces, Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import { accessIn, roleOfAsker } from './rights.ts';
+import { roleOfAsker } from './rights.ts';
 
 /** A grant's id in a path: a UUID in the copy, any short id in tests. */
 const GRANT = '/api/connections/:grant{[A-Za-z0-9-]{1,64}}';
 
 /** Why a change of a client that was disconnected meanwhile, or never let in, is refused, as the page shows it. */
 const NOT_CONNECTED = 'This client is not connected any more';
-
-/** A moment in seconds as an ISO time. */
-function isoOf(seconds: number): string {
-  return new Date(seconds * 1000).toISOString();
-}
-
-/**
- * A connected client as the page gets it.
- *
- * @security one who may see the workspace's people - who allowed the client, by name and email
- */
-function shown(client: Connection, isPersonSeen: boolean): Record<string, unknown> {
-  const lastUsedAt = client.lastUsedAt === null ? null : isoOf(client.lastUsedAt);
-  return {
-    id: client.grant,
-    name: client.name,
-    connectedAt: isoOf(client.connectedAt),
-    lastUsedAt,
-    rights: client.rights,
-    ...(isPersonSeen ? { allowedBy: client.person } : {}),
-  };
-}
 
 /**
  * The client of the grant given the rights the body sets; null once it has them, else why the asker's role gives no more.
@@ -86,25 +69,16 @@ async function disconnected(c: Ctx, grant: string): Promise<null> {
   return null;
 }
 
-/** What is asked of the clients of the workspace served, whichever others the copy has. */
-interface Asked {
-  readonly c: Ctx;
-  readonly served: ServedWorkspaces;
-}
-
 /**
  * The connected clients after the change with 200, or what the page shows for a change that could not be made: what the
  * change answers itself, if anything.
  */
-async function changed({ c, served }: Asked, change: () => Promise<Response | null>): Promise<Response> {
+async function changed(asked: Asked, change: () => Promise<Response | null>): Promise<Response> {
+  const { c } = asked;
   try {
     const refused = await change();
     if (refused !== null) return refused;
-    const isPersonSeen = accessIn(c, servicesIn(c)).areas.people !== 'none';
-    const clients = await clientsHere(c);
-    const places = await placesOfTheirs(c, served, clients);
-    const rows = clients.map((client) => ({ ...shown(client, isPersonSeen), ...places.get(client.grant) }));
-    return json(c, 200, { clients: rows, ...homeField(c) });
+    return json(c, 200, { clients: await clientRows(asked), ...homeField(c) });
   } catch (error: unknown) {
     if (isMalformed(error)) return json(c, 400, { error: invalid('change of rights', error) });
     if (error instanceof NotFoundError) return json(c, 404, { error: NOT_CONNECTED });
@@ -113,15 +87,15 @@ async function changed({ c, served }: Asked, change: () => Promise<Response | nu
 }
 
 /** The routes of Settings → Connections, in the workspace each request is served from. */
-export function connectionRoutes(app: Hono<Bound>, served: ServedWorkspaces): void {
-  const asked = (c: Ctx): Asked => ({ c, served });
+export function connectionRoutes(app: Hono<Bound>, served: ServedWorkspaces, hosts: CopyHosts): void {
+  const asked = (c: Ctx): Asked => ({ c, served, hosts });
   app.get('/api/connections', (c) => changed(asked(c), () => Promise.resolve(null)));
   app.put(GRANT, (c) =>
     withBody(c, MAX_BODY, (text) => changed(asked(c), () => rightsSet(c, c.req.param('grant'), text))),
   );
   app.delete(GRANT, (c) => changed(asked(c), () => disconnected(c, c.req.param('grant'))));
   app.put(`${GRANT}/places`, (c) =>
-    withBody(c, MAX_BODY, (text) => changed(asked(c), () => movedAs(c, served, { grant: c.req.param('grant'), text }))),
+    withBody(c, MAX_BODY, (text) => changed(asked(c), () => movedAs(asked(c), { grant: c.req.param('grant'), text }))),
   );
-  app.delete(`${GRANT}/everywhere`, (c) => changed(asked(c), () => endedEverywhere(c, served, c.req.param('grant'))));
+  app.delete(`${GRANT}/everywhere`, (c) => changed(asked(c), () => endedEverywhere(asked(c), c.req.param('grant'))));
 }

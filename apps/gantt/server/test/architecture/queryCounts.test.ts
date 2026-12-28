@@ -103,6 +103,7 @@ test('a method is counted only by a counting test that calls it and names its cl
 const LISTED = [
   'DbAgentAccess.connections',
   'DbAgentConnections.beside',
+  'DbAgentConnections.letInBy',
   'DbAgentConnections.ofClient',
   'DbAgentConnections.redeem',
   'DbAgentConnections.rotate',

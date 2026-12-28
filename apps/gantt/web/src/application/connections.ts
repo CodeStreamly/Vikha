@@ -6,10 +6,12 @@
  * @remarks
  * GanttApp shows the copy's MCP address and the clients (`mcp`), and reports the whole next state when a person
  * changes a client's rights or disconnects one (`onMcpSave`); the keeper turns that state into the server's calls,
- * one after another. The address is at the copy's own wherever the page is, for a client let into one workspace is
+ * one after another. A client the person let in themselves is shown by its workspaces (`places`): what it may do in each
+ * is moved as a whole set (`onMcpPlaces`), and its connection ended everywhere at once (`onMcpDisconnect`). The address is at the copy's own wherever the page is, for a client let into one workspace is
  * refused at another's. GanttApp follows a later `mcp`, so the page is drawn without waiting for the clients.
  */
-import type { McpClient, McpState } from '../../../design-system/index.d.ts';
+import type { ClientSpace, McpClient, McpState } from '../../../design-system/index.d.ts';
+import type { ChosenPlace } from './awayChoice.ts';
 import { NoAccessError } from './noAccess.ts';
 import type { ClientRights, Connection, ErrorReporter } from './ports.ts';
 import { Serial } from '@vikha/domain';
@@ -20,14 +22,47 @@ export interface ConnectedClients {
   readonly home: string | null;
 }
 
+/**
+ * A move of a client: the workspaces it works in from now on, of those this browser knows, and those the page showed it
+ * in when the person pressed.
+ */
+export interface ClientMove {
+  readonly workspaces: readonly ChosenPlace[];
+  readonly was: readonly ChosenPlace[];
+}
+
+/** A move that does not hold any more: nothing was changed, and GanttApp draws the places as they are. */
+export class PlacesChangedError extends Error {
+  readonly kind = 'changed';
+  readonly places: ClientSpace[];
+  override readonly name = 'PlacesChangedError';
+
+  constructor(message: string, places: ClientSpace[]) {
+    super(message);
+    this.places = places;
+  }
+}
+
 /** The AI clients connected to the copy, kept by the server; each call resolves to the clients after it. */
 export interface ConnectionsStore {
   /** The connected clients; rejects when the server cannot be reached. */
   list(): Promise<ConnectedClients>;
   /** Give the client these rights; rejects when no client is connected by that id or the server refused. */
   change(id: string, rights: ClientRights): Promise<ConnectedClients>;
+  /**
+   * Move the client to these workspaces, all or none; rejects with a {@link PlacesChangedError} when one may not be given
+   * by now or the client stood elsewhere, else as `change` does.
+   */
+  move(id: string, move: ClientMove): Promise<ConnectedClients>;
+  /** End the client's connection in every workspace, those this browser does not know too; rejects as `change` does. */
+  end(id: string): Promise<ConnectedClients>;
   /** Disconnect the client: its tokens stop working at once; rejects as `change` does. */
   revoke(id: string): Promise<ConnectedClients>;
+}
+
+/** What GanttApp knows a client by: what stays the same while it moves, so its block is not drawn anew. */
+function shownId({ id, key }: Connection): string {
+  return key ?? id;
 }
 
 /**
@@ -42,13 +77,16 @@ export interface ConnectionsStore {
  */
 function shown(connection: Connection): McpClient {
   return {
-    id: connection.id,
+    id: shownId(connection),
     client: 'other',
     name: connection.name,
     account: connection.allowedBy ?? '',
     at: connection.connectedAt,
     last: connection.lastUsedAt,
     rights: connection.rights,
+    ...(connection.places && { places: connection.places }),
+    ...(connection.elsewhere && { elsewhere: true }),
+    ...(connection.alone && { alone: true }),
   };
 }
 
@@ -60,7 +98,8 @@ interface ClientChange {
 
 /** What `next` changes of these clients: one missing from it is disconnected, one whose rights differ is given them. */
 function changesTo(clients: readonly Connection[], next: McpState): ClientChange[] {
-  return clients.flatMap(({ id, rights }) => {
+  return clients.flatMap((connection) => {
+    const [id, { rights }] = [shownId(connection), connection];
     const found = next.clients.find((client) => client.id === id);
     const after = found === undefined ? null : (found.rights ?? rights);
     return after === rights ? [] : [{ id, rights: after }];
@@ -106,11 +145,61 @@ export class ConnectionsKeeper {
     });
   }
 
+  /**
+   * Move the client to these workspaces, once the calls before it are done; resolves to the clients as the server kept
+   * them.
+   *
+   * @throws PlacesChangedError when the move does not hold any more: the client's places are then the fresh ones.
+   */
+  move(id: string, move: ClientMove): Promise<McpState> {
+    return this.#calls.run(async () => {
+      try {
+        this.#kept = await this.#store.move(this.#grantOf(id), move);
+      } catch (error: unknown) {
+        if (error instanceof PlacesChangedError) this.#place(id, error.places);
+        throw error;
+      }
+      return this.#state();
+    });
+  }
+
+  /** End the client's connection in every workspace, once the calls before it are done. */
+  end(id: string): Promise<McpState> {
+    return this.#calls.run(async () => {
+      this.#kept = await this.#store.end(this.#grantOf(id));
+      return this.#state();
+    });
+  }
+
+  /** The clients as last answered. */
+  shown(): McpState {
+    return this.#state();
+  }
+
+  /** The grant the server knows the client by now. */
+  #grantOf(id: string): string {
+    return this.#shown(id)?.id ?? id;
+  }
+
+  /** The client GanttApp knows by this id. */
+  #shown(id: string): Connection | undefined {
+    return this.#kept.clients.find((client) => shownId(client) === id);
+  }
+
+  /** Remember the client's places as they are; one that proves to work nowhere is no client any more. */
+  #place(id: string, places: ClientSpace[]): void {
+    const placed = this.#kept.clients.map((client) => (shownId(client) === id ? { ...client, places } : client));
+    const isNowhere = places.every(({ rights }) => rights === null);
+    const clients = placed.filter((client) => shownId(client) !== id || client.elsewhere === true || !isNowhere);
+    this.#kept = { ...this.#kept, clients };
+  }
+
   /** Ask the server for the change, unless an earlier call left the client so already. */
   async #make({ id, rights }: ClientChange): Promise<void> {
-    const now = this.#kept.clients.find((client) => client.id === id)?.rights ?? null;
+    const now = this.#shown(id)?.rights ?? null;
     if (now === rights) return;
-    this.#kept = rights === null ? await this.#store.revoke(id) : await this.#store.change(id, rights);
+    const grant = this.#grantOf(id);
+    this.#kept = rights === null ? await this.#store.revoke(grant) : await this.#store.change(grant, rights);
   }
 
   #state(): McpState {

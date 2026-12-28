@@ -48,6 +48,7 @@ void test('the clients are shown with the address, who allowed them as their acc
 void test('#709: agents connect at the copy’s own address, shown at a workspace’s before a change and after it', async () => {
   const [store, home] = [fakeConnections([makeConnection()]), 'https://vikha.local'];
   const answering = {
+    ...store,
     list: async () => ({ ...(await store.list()), home }),
     change: async (id: string, rights: 'read' | 'propose') => ({ ...(await store.change(id, rights)), home }),
     revoke: async (id: string) => ({ ...(await store.revoke(id)), home }),

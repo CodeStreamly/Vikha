@@ -6,12 +6,14 @@
  * @remarks
  * A row: `{"id", "name", "logo", "email", "person", "role", "expired", "rights"}`, the first seven as the switcher's
  * list has them (`switcher.ts`), `rights` what the client may do there now for that person (null: it is not in), and
- * `"off": "role"` where the person's role lets no client in. A choice: `[{"id", "rights"}]`, no workspace twice. A choice
+ * `"off": "role"` where the person's role lets no client in, and its address as `"url"` where the switcher tells it. A choice: `[{"id", "rights"}]`, no workspace twice. A choice
  * that does not hold by the time it is made is answered 409 `{"error", "kind": "changed"}` with the rows as they are.
  */
 import { z } from 'zod';
 import type { PlaceRights } from '../application/accessPorts.ts';
 import { offFor, type Offer } from '../application/knownWorkspaces.ts';
+import type { Ctx } from './answering.ts';
+import { urlField } from './places.ts';
 
 /** The most workspaces a choice names. */
 const MOST = 100;
@@ -34,8 +36,8 @@ export function placesIn(choice: z.infer<typeof CHOICE>): readonly PlaceRights[]
 }
 
 /** The row of a workspace as the page gets it. */
-export function shownPlace(offer: Offer): Record<string, unknown> {
-  const { id, name, logo, email, person, role } = offer.row;
+function shownPlace(c: Ctx, offer: Offer): Record<string, unknown> {
+  const { id, name, address, logo, email, person, role } = offer.row;
   const off = offFor(offer);
   return {
     id,
@@ -47,5 +49,11 @@ export function shownPlace(offer: Offer): Record<string, unknown> {
     expired: offer.row.expired,
     ...(off === null ? {} : { off }),
     rights: offer.rights,
+    ...urlField(c, address),
   };
+}
+
+/** The rows of these workspaces as the page gets them. */
+export function shownPlaces(c: Ctx, offers: readonly Offer[]): readonly Record<string, unknown>[] {
+  return offers.map((offer) => shownPlace(c, offer));
 }
