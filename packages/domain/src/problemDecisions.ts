@@ -86,6 +86,13 @@ function checkKey(rule: string, project: string | null): string {
   return JSON.stringify([rule, project]);
 }
 
+/** The projects the check of this rule is switched off for by these decisions, each by itself. */
+export function projectsOff(rule: ProblemRule, checks: readonly CheckDecision[] = []): ReadonlySet<string> {
+  const ofRule = checks.filter((one) => one.rule === rule);
+  const off = [...lastOf(ofRule, ({ project }) => checkKey(rule, project)).values()].filter(({ on }) => !on);
+  return new Set(off.map(({ project }) => project).filter((project) => project !== null));
+}
+
 /** The rule, the project and the facts somebody's word is about, as one key. */
 function wordKey({ rule, project, facts }: Pick<Dismissal, 'rule' | 'project' | 'facts'>): string {
   return JSON.stringify([rule, project, facts]);

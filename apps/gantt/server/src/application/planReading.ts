@@ -65,11 +65,15 @@ export function planSources(of: WorkspaceGiven & { readonly settings: SettingsSt
 /**
  * The built plan as the viewer may see it, with the problems found in that, those decided about too: the plan holds the
  * decisions the viewer is told of, and what any other is about is left out.
+ *
+ * @remarks
+ * The problems are found by every check switched off, told to the viewer or not: a week over the norm is judged by them.
  */
 async function foundFor({ clock, settings }: ReadingSources, built: Built, viewer: Viewer): Promise<PlanFound> {
   const seen = builtSeen(built, viewer);
   const kept = (await settings.read())?.settings ?? null;
-  const problems = problemsSeen(seen.plan, viewer, { today: clock.today(), settings: kept });
+  const judged = { ...seen.plan, checks: built.plan.checks ?? [] };
+  const problems = problemsSeen(judged, viewer, { today: clock.today(), settings: kept });
   const plan = withDismissalsTold(seen.plan, { whole: built.plan, problems }, viewer.access);
   return { ...seen, plan, problems: openProblems(problems, decisionsUntold(built.plan, plan)) };
 }

@@ -93,8 +93,6 @@ function refuseUnlessEditor({ areas }: Access, rule: string): void {
  *
  * @throws DecisionRefusedError when they may not; OutOfReachError when it is for the workspace and they do not see every
  * project; RefusedError as {@link entryFor}.
- *
- * @knownIssue defect - a check of a person's whole week is taken for one project too, where it changes nothing (#793)
  */
 export function checkDecided(
   { rule, project }: Pick<CheckDecision, 'rule' | 'project'>,

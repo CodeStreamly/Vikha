@@ -183,6 +183,13 @@ test('one who is told of no decision is sent the problems that are left, with no
   assert.deepEqual([plan.checks, plan.dismissed, problems], [[], [], ['overdue:AC-2']]);
 });
 
+test('one told of no decision reads a week over the norm without the hours of a project its check is off for', async () => {
+  const kept = { checks: [makeCheckDecision({ rule: 'overNorm' })] };
+  const outside = { role: 'member', access: { areas: { people: 'none' } } } as const;
+  const [plan, problems] = await opened(await deciding(outside, new MemoryDecisions(kept), makeOverNorm));
+  assert.deepEqual([plan.checks, problems], [[], ['overdue:AC-1']]);
+});
+
 test('AC6: a problem nobody said is not one cannot be taken back', async () => {
   const back = { problem: { id: 'overdue:AC-1' }, change: makeDecisionChange('problem.return') };
   assert.equal((await sent(await deciding(), '', back))[0], 404);

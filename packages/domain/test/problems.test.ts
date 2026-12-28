@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import type { CheckDecision } from '../src/decisions.ts';
 import type { GanttItem, GanttPlan } from '../src/plan.ts';
 import type { GanttProject } from '../src/project.ts';
 import type { Problem, ProblemRule } from '../src/problem.ts';
@@ -12,6 +13,7 @@ import type { ProblemSettings } from '../src/problemSettings.ts';
 import { problemsOf } from '../src/problems.ts';
 import {
   makeBuilding,
+  makeCheck,
   makeFinance,
   makePayment,
   makePerson,
@@ -117,6 +119,79 @@ test('AC3: a week over a person’s norm is overNorm, of the person and the Mond
   assert.deepEqual(told('overNorm', { people: [makePerson()], items: [makeWork({ estimate: 50 })] }), [
     { id: 'overNorm:dana:20794', rule: 'overNorm', msg: 'overNorm', person: 'dana', monday: 20794, args },
   ]);
+});
+
+/** The hours of each week over the norm told of Dana on this plan, somebody free beside her. */
+function weeksOver(plan: Partial<GanttPlan>): unknown[] {
+  const people = [makePerson({ id: 'pat' }), makePerson()];
+  return told('overNorm', { people, ...plan }).map(({ args }) => args['planned']);
+}
+
+/** Dana's work of one week in two projects: this many hours at the site, and in the app. */
+function makeShared(site: number, app: number): GanttItem[] {
+  return [makeWork({ estimate: site }), makeWork({ key: 'AC-2', project: 'app', estimate: app })];
+}
+
+/** The check of the weekly norm switched off for the site, or with this changed. */
+function makeNormOff(over: Partial<CheckDecision> = {}): CheckDecision {
+  return makeCheck({ rule: 'overNorm', project: 'site', ...over });
+}
+
+test('a week over the norm is judged without the hours of a project the check is off for, and told with them', () => {
+  const off = [makeNormOff()];
+  assert.deepEqual(
+    [weeksOver({ items: makeShared(30, 30), checks: off }), weeksOver({ items: makeShared(30, 50), checks: off })],
+    [[], [80]],
+  );
+});
+
+test('of two over the norm in one week, the check being off for a project, only the one over it elsewhere is told', () => {
+  const [people, patAtApp] = [
+    [makePerson(), makePerson({ id: 'pat' })],
+    makeWork({ key: 'AC-2', project: 'app', assignee: 'pat', estimate: 50 }),
+  ];
+  const plan = { people, items: [makeWork({ estimate: 50 }), patAtApp], checks: [makeNormOff()] };
+  assert.deepEqual(
+    told('overNorm', plan).map(({ person }) => person),
+    ['pat'],
+  );
+});
+
+test('the check of the norm off elsewhere, on again, of another rule or for the workspace leaves the week as it is', () => {
+  const nowhere = { ...makeWork({ key: 'AC-3', project: null }), estimate: 60 };
+  const decided = [
+    [makeNormOff({ project: 'shop' })],
+    [makeNormOff(), makeNormOff({ on: true })],
+    [makeNormOff({ rule: 'overdue' })],
+  ];
+  assert.deepEqual(
+    [
+      decided.map((checks) => weeksOver({ items: makeShared(30, 30), checks })),
+      weeksOver({ items: [nowhere], checks: [makeNormOff({ project: null })] }),
+    ],
+    [[[60], [60], [60]], [60]],
+  );
+});
+
+test('the hours logged on a project the check of the norm is off for go too; those of a task not here stay', () => {
+  const items = makeShared(10, 10);
+  const logged = ['AC-1', 'GONE-1'].map((key) => [
+    makeWorklog({ key, hours: 30 }),
+    makeWorklog({ key: 'AC-2', hours: 30 }),
+  ]);
+  assert.deepEqual(
+    logged.map((worklogs) => weeksOver({ items, worklogs, checks: [makeNormOff()] })),
+    [[], [60]],
+  );
+});
+
+test('work estimated by its sub-tasks is not counted whole once the check of the norm is off for their project', () => {
+  const items = [
+    makeWork({ key: 'AC-3', project: 'app', estimate: 50 }),
+    makeWork({ type: 'subtask', parent: 'AC-3', estimate: 10 }),
+    makeWork({ key: 'AC-2', project: 'app', estimate: 35 }),
+  ];
+  assert.deepEqual([weeksOver({ items }), weeksOver({ items, checks: [makeNormOff()] })], [[45], []]);
 });
 
 test('AC3: a project whose work has begun with no charter, on a plan that keeps them, is charterMissing', () => {
