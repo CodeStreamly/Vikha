@@ -26,6 +26,7 @@ project with its own pages, and your own menu at the foot. You find it as you le
 - **Your own menu.** Your name at the foot opens your settings, «Help and feedback» and the way out.
 - **Who may.** Everybody, each for themselves: how you left the menu is kept in this browser. What you may not open is
   not in it.
+- **With an agent.** The menu is for people: an agent asks for what it needs by name.
 
 ## Not built yet
 

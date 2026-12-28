@@ -9,7 +9,8 @@ the work under them.
 - **How a project stands.** The planned, earned and spent hours, and two figures from them: SPI says whether it is behind
   its plan, CPI whether it takes more hours than estimated. The forecast says how many hours it will end with.
 - **The critical path.** The chart marks the work that sets the end day of a milestone.
-- **What if it slips.** In a task you try a later finish and see what it would push. Nothing is changed.
+- **What if it slips.** In a task you try a later finish and see which tasks and milestones it would push. Nothing changes
+  until you press «Move»: then the tasks kept in Vikha take their new days.
 - **What moved.** «Compare» sets the chart against an earlier day. The change log lists the date changes since that day.
 - **The figures as charts.** Under «Status reports»: earned value, money by month, margin and load.
 - **A project of your own.** The owner and managers press «New project» in the portfolio. Kept «In Vikha», it has a name,
@@ -20,8 +21,9 @@ the work under them.
   to a project, or to a «New project…» of that name, which takes the payment at once.
 - **Names.** A project can be renamed and keeps the names it had, so its payments stay with it.
 
-More: [How do I read the chart?](projects/chart.md) and
-[Is the date of a milestone still real?](projects/milestone-date.md)
+More: [How do I read the chart?](projects/chart.md),
+[Is the date of a milestone still real?](projects/milestone-date.md) and
+[When will a milestone likely be done?](projects/likely-day.md)
 
 ## Not built yet
 

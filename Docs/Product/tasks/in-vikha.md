@@ -20,21 +20,19 @@ task may also stand under no milestone.
 - **The estimate.** Once the work starts, the estimate stays as it was, and you change only what is left.
 - **Talking about it.** Comments and answers to them. Nobody changes them later.
 - **Cancelling it.** A cancelled task stays with its history and can be opened again. Nothing is deleted.
-- **Through an AI agent.** Yours does the same under your rights, and each change and comment says that an agent
-  made it for you ([AI agents](../agents.md)).
-- **Its key.** The project's code and a number, never given twice: `VH-1`, `VH-2`. Give the project another code, and its
-  tasks are numbered by it, each with its own number where that one is free. A task moved to another project takes the
-  next number there. It still opens by every key it had. In a project with no code the letters are the company's own.
-- **Its link.** The key after your workspace's address: `https://acme.vikha.local/VH-1`.
-- **A code for the keys.** 2 to 10 Latin letters and digits, a letter first. One that another project has, or whose tasks
-  had it, is refused. A code can be changed and not taken away.
-
-A milestone is made and changed by whoever may change the plan; any other task by whoever may change tasks.
+- **Its key and its link.** `VH-12`, and the address it opens at:
+  [What are a task's key and link?](key-and-link.md)
+- **Who may.** A milestone is made and changed by whoever may change the plan; any other task by whoever may change
+  tasks.
+- **With an agent.** `create_task`, `change_task` and `comment_task` do the same under your rights, `read_task` gives a
+  task whole; each change and comment says that an agent made it for you.
 
 ## Not yet
 
 - Tasks of your own that belong to no project (#6)
 - Fields of the company's own (#503)
-- Copying that link from the task, with its project and milestone above the title (#818)
 - Which status may follow which: today any may follow any (#774)
 - Moving a project from Jira into Vikha with its history (#30)
+
+Where the truth is: [making and changing](https://github.com/CodeStreamly/Vikha/blob/main/apps/gantt/server/src/domain/savingTasks.ts),
+[who may](https://github.com/CodeStreamly/Vikha/blob/main/apps/gantt/server/src/domain/taskRights.ts).

@@ -16,6 +16,8 @@ You see what a project brings in one currency, even when clients pay in several.
   so. Check the totals of such a project by hand.
 - **No rate for the day.** A receipt from the file with none counts at the planning rate: its month is marked «≈», and
   the problems ask for the rate.
+- **Who may.** Rates and totals are seen by whoever sees the money; a rate is typed by whoever may change it, with the
+  money that came.
 - **With an agent.** `record_receipt` takes the National Bank's rate unless told another; `read_rate` tells the rate of
   a day.
 

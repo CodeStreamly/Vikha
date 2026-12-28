@@ -33,7 +33,7 @@ You see the day each milestone is due, whether the work under it fits that day, 
 
 - Dates approved at the start, so that a moved date does not hide a delay (#479)
 - «Not agreed» as the answer to a missing day, with whom you asked and when to look again (#553)
-- A day forecast from the pace of the team (#287), and which epics are milestones, confirmed by you (#587)
+- Which epics are milestones, confirmed by you (#587)
 - The client's acceptance of a milestone, step by step (#21)
 
 Where the truth is: [when it is late](https://github.com/CodeStreamly/Vikha/blob/main/packages/domain/src/overdue.ts),

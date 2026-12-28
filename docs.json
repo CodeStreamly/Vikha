@@ -64,12 +64,20 @@
           {
             "group": "Projects and the chart",
             "root": "Docs/Product/projects",
-            "pages": ["Docs/Product/projects/chart", "Docs/Product/projects/milestone-date"]
+            "pages": [
+              "Docs/Product/projects/chart",
+              "Docs/Product/projects/milestone-date",
+              "Docs/Product/projects/likely-day"
+            ]
           },
           {
             "group": "Tasks and the tracker",
             "root": "Docs/Product/tasks",
-            "pages": ["Docs/Product/tasks/in-vikha", "Docs/Product/tasks/priority-and-labels"]
+            "pages": [
+              "Docs/Product/tasks/in-vikha",
+              "Docs/Product/tasks/key-and-link",
+              "Docs/Product/tasks/priority-and-labels"
+            ]
           },
           {
             "group": "People, load and time off",

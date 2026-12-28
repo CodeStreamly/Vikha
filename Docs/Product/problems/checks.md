@@ -5,7 +5,7 @@ description: 'What each check means, and when it finds something.'
 
 «Problems» in the side menu lists each problem under the name of its check; a click opens the work, the payment or the
 person. You see those of your own projects, about money only if you see money, about hours only if you see the load.
-What you can do about one: [Deciding on a problem](deciding.md).
+What you can do about one: [Deciding on a problem](deciding.md). An agent reads the list with `read_plan`.
 
 - **A payment**, once the day it is [expected](../money/expected.md) by its contract or invoice has passed. «Payment
   not confirmed»: nothing came. «Payment overdue»: somebody said, on that day or later, that it has not come. «Payment

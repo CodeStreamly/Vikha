@@ -20,7 +20,8 @@ nothing in Jira.
   step means. One that has tasks is removed only after you say where they go. An agent can do the same.
 - **Time.** Hours written in Jira count in the plan and in each person's load.
 
-More: [How do I make and change a task in Vikha?](tasks/in-vikha.md) and
+More: [How do I make and change a task in Vikha?](tasks/in-vikha.md),
+[What are a task's key and link?](tasks/key-and-link.md) and
 [How do I find a task by its priority or label?](tasks/priority-and-labels.md)
 
 ## Not built yet
