@@ -23,6 +23,7 @@ does not name is agreed before either writes it.
 | the agents' tools, their rights and answers                             | Dev                                      | Design draws the screens that show agents and their access                                                                 |
 | what the server tells a person                                          | Design, the text in each language        | Dev sends a fixed kind beside its English sentence; the page shows the sentence while a kind has no text                   |
 
+- An issue stands in the view of whoever acts next; each version sorts those it touches (`take-design-version`).
 - A new record is handed over in its issue: the criteria, a table of role by field (sent, reduced to what, not sent)
   and, for answers, a table of the state now, who may move it, the states allowed and what the server sets itself; an
   example only where the words read two ways, no server function and no test of one.

@@ -14,3 +14,12 @@ description: Bring a new version of the Vikha design system into apps/gantt/desi
    tag, its commit and each sha256 into `VERSION.json`. A release file it says `VERSION.json` does not take is a new
    file of the version: add it to `files` and run it again.
 3. Do each version's «For Dev»: new props, callbacks, renamed globals. Run `bash scripts/quality.sh`.
+4. The version's «Tasks» says one of three of every open issue it touches; the design session sets the cards by it:
+   - `#<n>: <what Dev does>`: ours now, in Todo;
+   - `#<n> done: <what holds>`: whole with this version. Check it in the code, then name it in the footers of the commit
+     that takes the version (`Closes #<n>`), since nothing else closes it;
+   - `#<n> drawing: <what is left>`: stays on the Design view.
+
+   A line that is wrong goes back to the design session with its number; neither side moves the other's cards.
+
+5. An issue closed here may stand in `Docs/Product/` as not built yet: grep its number there.
