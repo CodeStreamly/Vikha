@@ -200,14 +200,15 @@ launch() {
   IFS='|' read -r name folder command <<< "$1"
   (cd "${ROOT}/${folder}" && CI=true ${sandbox[@]+"${sandbox[@]}"} bash -c "${command}") > "${LOGS}/${name//:/-}.log" 2>&1
 }
-pids=() starts=() ends=() next=0
-# Note when each started stage ended, then start more until JOBS run.
+pids=() starts=() ends=() codes=() next=0
+# Note when each started stage ended and take its exit there and then: in a long run its number is given to another
+# process, and this shell forgets the exit with it. Then start more until JOBS run.
 refill() {
   local live k count=0
   live=" $(jobs -rp | tr '\n' ' ' || true) "
   for ((k = 0; k < next; k++)); do
     if [[ -n "${ends[k]:-}" ]]; then continue; fi
-    if [[ "${live}" == *" ${pids[k]} "* ]]; then count=$((count + 1)); else ends[k]=$(date +%s); fi
+    if [[ "${live}" == *" ${pids[k]} "* ]]; then count=$((count + 1)); else wait "${pids[k]}"; codes[k]=$?; ends[k]=$(date +%s); fi
   done
   while ((next < ${#together[@]} && count < JOBS)); do
     launch "${together[next]}" &
@@ -222,8 +223,7 @@ for i in "${!run[@]}"; do
   log="${LOGS}/${name//:/-}.log"
   if ((i < ${#together[@]})); then
     while refill && [[ -z "${ends[i]:-}" ]]; do sleep 0.5; done
-    wait "${pids[i]}"
-    code=$? seconds=$((ends[i] - starts[i]))
+    code=${codes[i]} seconds=$((ends[i] - starts[i]))
   else
     start=$(date +%s)
     launch "${run[${i}]}"

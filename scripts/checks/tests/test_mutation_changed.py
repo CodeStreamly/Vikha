@@ -90,6 +90,8 @@ def test_a_survivor_on_a_changed_line_fails_and_stryker_mutates_only_that_line(
                 "--allowEmpty",
                 "--reporters",
                 "progress,json",
+                "--concurrency",
+                "33%",
                 "--incremental",
                 "--incrementalFile",
                 "reports/mutation/stryker-changed-stryker.config.json",
@@ -183,9 +185,11 @@ def test_a_command_runner_runs_every_changed_mutant_again_since_it_cannot_tell_w
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     package = make_package(tmp_path, runner="command")
-    assert run_on_change(package, monkeypatch) == (
+    failed, [args] = run_on_change(package, monkeypatch)
+    assert (failed, args[:3], "--incremental" in args) == (
         [],
-        [["stryker.config.json", "--mutate", "src/money.ts:2-2", "--allowEmpty", "--reporters", "progress,json"]],
+        ["stryker.config.json", "--mutate", "src/money.ts:2-2"],
+        False,
     )
 
 

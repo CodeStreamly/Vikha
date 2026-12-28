@@ -29,6 +29,9 @@ from pydantic import ConfigDict, TypeAdapter, with_config
 from repo import report
 
 BASE = "origin/main"
+# a third of the processors: the gate runs this for three packages at once, and Stryker's own default, all of them but
+# one for each run (its docs' `concurrency`), leaves nothing to whoever works on the machine
+WORKERS = "33%"
 FAILED = frozenset({"Survived", "NoCoverage"})
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
 
@@ -179,6 +182,7 @@ def check(config_path: Path) -> list[str]:
     # well and writes no report, which is no failure. Any other run that writes no report fails.
     # --reporters: the config's clear-text would print the unkilled mutants of every earlier run beside this one's
     run = [config_path.name, "--mutate", ",".join(mutate), "--allowEmpty", "--reporters", "progress,json"]
+    run += ["--concurrency", WORKERS]
     if config["testRunner"] != "command":  # the command runner names no tests, so a changed test would go unseen
         incremental = f"reports/mutation/stryker-changed-{config_path.stem}.json"  # beside the reports git ignores
         try_again(Path(incremental))
