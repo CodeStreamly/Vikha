@@ -74,7 +74,7 @@
           {
             "group": "People, load and time off",
             "root": "Docs/Product/people",
-            "pages": ["Docs/Product/people/load"]
+            "pages": ["Docs/Product/people/load", "Docs/Product/people/time-off"]
           },
           {
             "group": "Problems",

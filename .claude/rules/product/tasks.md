@@ -15,6 +15,8 @@ paths:
   A team may also keep its tasks in Vikha itself, or mix both, and leave a tracker step by step.
 - **Each project says where its tasks are kept**, when it is made: in Vikha, or together with a tracker, which is read
   first; a change written back to it comes once tasks kept in Vikha work. A workspace is never asked for all (#729).
+- **Each project kept in Vikha has a short key of its own**, chosen when it is made (`VH`), and its tasks are numbered by
+  it (`VH-1`). The key is written in commits, so a task is found for good by every key it has or had (#816, #92).
 - **Statuses and types** are one pool, the workspace's. A type stands on one of three levels (over tasks, a task, a
   sub-task) and goes through statuses of the pool. A **named set** says which types, and which statuses of each, a
   project works with; projects may share one, a project given none works by the whole pool, and none has a type or a

@@ -16,6 +16,10 @@ paths:
 - **An action is described once** and is there at the same time for the agent inside Vikha, over MCP and in a terminal,
   for a developer or an administrator who works there. It is built for a thousand of them: an agent is shown the main
   ones and finds the rest.
+- **Whatever a person does on the page, their agent does too** (#815): a save of the page and the agent's action for it
+  come in the same change. The everyday work is done by the agent through these actions; the page is where a person
+  looks, and it is still tested in full. Only what is a person's alone stays on the page: signing in, letting a client
+  in, a key or a password, deleting a workspace; the agent says where that is done.
 - **A person lets an AI client into the workspaces they choose**, one, several or all, with rights for each. The agent
   names the workspace it means and every answer names it too; with several and none named nothing is done. A workspace
   made or joined later is not opened by itself (#770).

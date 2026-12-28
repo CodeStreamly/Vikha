@@ -19,7 +19,8 @@ away.
 - **The team's calendar.** Google Calendar can be connected in the company's settings: approved time off is written
   there by the name alone, and an event made there comes in as a request.
 
-More: [How the load of a week is worked out](people/load.md)
+More: [How the load of a week is worked out](people/load.md) ·
+[How to ask for time off, and what happens then](people/time-off.md)
 
 ## Not built yet
 
