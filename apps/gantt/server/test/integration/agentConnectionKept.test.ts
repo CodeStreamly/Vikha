@@ -11,7 +11,6 @@ import { test } from 'vitest';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { makeCodePlace } from '../access.ts';
-import { makeIssuedToken } from '../factories.ts';
 import { withMigrated } from './databases.ts';
 import { addingLumen, dana, digestOf, inBoth, makeOmar, NOW, tokensOf, type LetIn } from './letIn.ts';
 
@@ -88,7 +87,8 @@ test('a code that takes the client out of a workspace too is exchanged once, eac
 test('what is over is read no more: a refresh token turned, and every grant of a client disconnected', async () => {
   await withMigrated(async (db) => {
     const { client, connection } = await inBoth(db);
-    await client.whole.rotate(digestOf(2), [makeIssuedToken(3)], NOW);
+    await client.whole.rotate(digestOf(2), tokensOf(3), NOW);
+    await client.whole.arrived(digestOf(3), NOW + 1);
     const turned = await client.worksIn(2, NOW + 30);
     const grants = (await client.grants()).map(({ id }) => id);
     await client.whole.disconnect(connection);

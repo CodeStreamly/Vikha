@@ -7,8 +7,9 @@
  * @remarks
  * A code and a token are of a connection, which may work in several workspaces, each by a grant of its own: a token
  * works while one of its grants does, and carries the widest rights of them. A code works once, and so does a refresh
- * token (OAuth 2.1 §4.3.1, rotation for a public client) but for the few seconds a client may ask again in
- * (`RENEWED_AGAIN_SECONDS`): one presented after that ends the whole connection.
+ * token (OAuth 2.1 §4.3.1, rotation for a public client), but a client may ask again with it for a few seconds
+ * (`RENEWED_AGAIN_SECONDS`), and later as long as nothing issued for it was used: the answer never came. One presented
+ * after that ends the whole connection.
  */
 import {
   ACCESS_SECONDS,
@@ -37,7 +38,7 @@ export interface Tokens {
 
 /**
  * An access token found good: its client, each grant it works for with the widest rights of them, when it stops
- * working, and its digest, by which it is checked again.
+ * working, whether it called before, and its digest, by which it is checked again.
  */
 export interface Verified {
   readonly client: string;
@@ -45,6 +46,7 @@ export interface Verified {
   readonly rights: AgentRights;
   readonly grants: readonly Grant[];
   readonly expiresAt: number;
+  readonly isUsed: boolean;
   readonly digest: string;
 }
 
@@ -161,7 +163,7 @@ export class TokenService {
   }
 
   /**
-   * Turn a refresh token into new tokens of its connection; the one sent stops working within seconds.
+   * Turn a refresh token into new tokens of its connection; the one sent stops working once they are used.
    *
    * @throws AccessRefused `invalid_client`, `invalid_grant` (unknown, expired, revoked or used) or `invalid_target`.
    */
@@ -178,10 +180,12 @@ export class TokenService {
     return tokens ?? this.#usedAgain(kept.connection, USED_REFRESH);
   }
 
-  /** What an access token that works for this resource now opens; null for any other token. */
+  /** What an access token its client calls with for this resource now opens; null for any other token. */
   async verify(token: string, resource: string): Promise<Verified | null> {
     const verified = await this.stillGood(this.#parts.secrets.digest(token));
-    return verified !== null && isOurResource(verified.resource, resource) ? verified : null;
+    if (verified === null || !isOurResource(verified.resource, resource)) return null;
+    if (!verified.isUsed) await this.#parts.whole.arrived(verified.digest, this.#parts.moment.seconds());
+    return verified;
   }
 
   /** The client called now in the workspace of this grant, which Settings there shows. */
@@ -199,8 +203,8 @@ export class TokenService {
   async stillGood(digest: string): Promise<Verified | null> {
     const kept = await this.#parts.whole.token(digest, this.#parts.moment.seconds());
     if (kept?.kind !== 'access' || kept.expiresAt <= this.#parts.moment.seconds()) return null;
-    const { client, resource, grants, expiresAt } = kept;
+    const { client, resource, grants, expiresAt, isUsed } = kept;
     if (grants.length === 0) return null;
-    return { client, resource, rights: widest(grants.map((grant) => grant.rights)), grants, expiresAt, digest };
+    return { client, resource, rights: widest(grants.map(({ rights }) => rights)), grants, expiresAt, isUsed, digest };
   }
 }

@@ -60,11 +60,13 @@ test('a code of one person ends nothing the same client has by another', async (
   });
 });
 
-test('a refresh token turns over the whole connection, again within half a minute only, and its next tokens work in every workspace', async () => {
+test('a refresh token turns over the whole connection, once its next token called only within half a minute, and these work in every workspace', async () => {
   await withMigrated(async (db) => {
     const { client } = await inBoth(db);
+    const first = await client.whole.rotate(digestOf(2), [makeIssuedToken(3)], NOW);
+    await client.whole.arrived(digestOf(3), NOW + 1);
     const turns = [
-      await client.whole.rotate(digestOf(2), [makeIssuedToken(3)], NOW),
+      first,
       await client.whole.rotate(digestOf(2), [makeIssuedToken(4)], NOW + 29),
       await client.whole.rotate(digestOf(2), [makeIssuedToken(5)], NOW + 30),
     ];

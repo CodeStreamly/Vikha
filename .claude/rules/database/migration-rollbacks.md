@@ -20,8 +20,8 @@ paths:
   today's columns: it writes before the newer migrations are undone (`newerThan`, `rollBack`) and runs them again,
   oldest first (`runFile`), before it reads. `rollBack` leaves `schema_migrations` as it was, so `migrate` runs
   nothing again.
-- **A migration still being written** may change after the running app applied it, and the development database
-  keeps the old shape. `.venv/bin/python scripts/checks/dev_migration_undo.py <version>` runs its rollback and takes
+- **A migration still being written** may change after the running app applied it (the empty file the CLI makes is
+  applied too, at the next change of a server file), and the development database keeps the old shape. `.venv/bin/python scripts/checks/dev_migration_undo.py <version>` runs its rollback and takes
   it out of `schema_migrations` in one transaction, as the app's role. It works only on the development stack, where
   `apps/gantt/.env` is development's. The app applies the migration again at its next start (a change to a server
   file restarts it).

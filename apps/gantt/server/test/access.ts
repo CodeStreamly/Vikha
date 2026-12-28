@@ -13,10 +13,10 @@ import type { AgentAccess } from '../src/application/access.ts';
 import type { AccessParts } from '../src/application/access.ts';
 import { agentAccessOver, type Connections } from '../src/application/connections.ts';
 import type { Moment, Secrets } from '../src/application/ports.ts';
-import type { TokenService } from '../src/application/tokens.ts';
+import type { TokenService, Verified } from '../src/application/tokens.ts';
 import { AccessRefused, type AgentClient, type CodePlace, type KeptToken } from '../src/domain/access.ts';
 import { RefusedError } from '../src/domain/recording.ts';
-import { makeAuthorizationAsk, makeRegistration, makeTokenAsk, RESOURCE } from './factories.ts';
+import { makeAuthorizationAsk, makeGrant, makeRegistration, makeTokenAsk, RESOURCE } from './factories.ts';
 import { MemoryAccess } from './memoryAccess.ts';
 
 /** Secrets that count up: `client-1`, `secret-1`, and digests anyone can read. */
@@ -126,6 +126,20 @@ export function makeConnectionParts(): Pick<AccessParts, 'store' | 'whole' | 'mo
 /** The first workspace as a code lets a client into it: to read, by nobody, unless changed. */
 export function makeCodePlace(over: Partial<CodePlace> = {}): CodePlace {
   return { workspace: 'workspace-1', rights: 'read', person: null, ...over };
+}
+
+/** What the first access token opens: the first workspace, to read, for an hour, unless changed. */
+export function makeVerified(over: Partial<Verified> = {}): Verified {
+  return {
+    client: 'client-1',
+    resource: RESOURCE,
+    rights: 'read',
+    grants: [makeGrant()],
+    expiresAt: 1_800_003_600,
+    isUsed: false,
+    digest: 'sha:secret-2',
+    ...over,
+  };
 }
 
 /** The refusal the promise rejects with, as its code and description. */

@@ -45,7 +45,7 @@ test('AC6: a client disconnected in one workspace renews its tokens for the othe
 
 test('a used refresh token sent again half a minute later ends the connection in every workspace', async () => {
   const { tokens, store, moment } = await inTwo();
-  await tokens.refresh(refreshing('secret-3'));
+  await tokens.verify((await tokens.refresh(refreshing('secret-3'))).access, RESOURCE);
   moment.at += 30;
   const refused = await refusedAs(tokens.refresh(refreshing('secret-3')));
   assert.deepEqual(
@@ -57,7 +57,7 @@ test('a used refresh token sent again half a minute later ends the connection in
 test('a used refresh token sent again ends the connection after its own time ran out too', async () => {
   const { tokens, store, moment } = await inTwo();
   moment.at += 86_400;
-  await tokens.refresh(refreshing('secret-3'));
+  await tokens.verify((await tokens.refresh(refreshing('secret-3'))).access, RESOURCE);
   moment.at = store.tokens.get('sha:secret-3')?.expiresAt ?? 0;
   const [, why] = await refusedAs(tokens.refresh(refreshing('secret-3')));
   assert.deepEqual([why, (await store.ofClient('client-1')).length], ['The refresh token was used or revoked', 0]);

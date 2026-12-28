@@ -25,11 +25,11 @@ export const ACCESS_SECONDS = 3600;
 export const REFRESH_SECONDS = 2_592_000;
 
 /**
- * How long a refresh token turned over still renews its connection: thirty seconds.
+ * How long a refresh token turned over still renews its connection whatever became of the new tokens: thirty seconds.
  *
  * @remarks
- * A client that lost the answer, or whose windows asked at once, sends the same token again; one that comes later ends
- * the connection.
+ * The windows of one client may ask at once. Later it renews only while none of the tokens it was turned into was used:
+ * the client lost the answer then, and the thirty seconds start anew. One sent after that ends the connection.
  */
 export const RENEWED_AGAIN_SECONDS = 30;
 
@@ -127,6 +127,8 @@ export interface IssuedToken {
 export interface KeptToken extends Pick<Grant, 'connection' | 'client' | 'resource'> {
   readonly kind: TokenKind;
   readonly expiresAt: number;
+  /** Whether it called already, or was turned over: its client has it. */
+  readonly isUsed: boolean;
   readonly grants: readonly Grant[];
 }
 

@@ -71,14 +71,21 @@ export interface AgentConnections {
    * The token with this digest, with each grant it works for at this moment; null when none was issued.
    *
    * @remarks
-   * A refresh token turned over works on for `RENEWED_AGAIN_SECONDS`, counted from the first time.
+   * A refresh token turned over works on for `RENEWED_AGAIN_SECONDS`, counted from the renewal that began them, and
+   * after them while no token it was turned into was used.
    */
   token(digest: string, at: number): Promise<KeptToken | null>;
   /**
    * Turn the refresh token over at this moment and keep the new ones in each workspace its connection works in, at
    * once: its rights there; none, keeping nothing, if it works no more.
+   *
+   * @remarks
+   * Turned over again after `RENEWED_AGAIN_SECONDS`, it revokes what it was turned into before, which reached nobody,
+   * and they begin anew.
    */
   rotate(refresh: string, tokens: readonly IssuedToken[], at: number): Promise<AgentRights[]>;
+  /** An access token called for the first time, at this moment: its client has it. */
+  arrived(access: string, at: number): Promise<void>;
   /** End the connection: every grant of it, in every workspace. */
   end(connection: string): Promise<void>;
   /** End it as its person asks: no code of theirs for the client that waits to be redeemed lets it in anywhere either. */

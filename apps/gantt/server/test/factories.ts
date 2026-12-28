@@ -10,7 +10,7 @@
  */
 import { moneyOf, type LogEntry } from '@vikha/domain';
 import type { AuthorizationAsk, Registration } from '../src/application/access.ts';
-import type { TokenAsk, Verified } from '../src/application/tokens.ts';
+import type { TokenAsk } from '../src/application/tokens.ts';
 import type { AgentClient, Connection, Grant, GrantPerson, IssuedCode, IssuedToken } from '../src/domain/access.ts';
 import type { StoredCost, StoredReceipt } from '../src/domain/stored.ts';
 import type { Team } from '../src/domain/team.ts';
@@ -251,19 +251,6 @@ export function makeIssuedCode(over: Partial<IssuedCode> = {}): IssuedCode {
     resource: RESOURCE,
     expiresAt: 1_800_000_300,
     places: [{ workspace: 'workspace-1', rights: 'read', person: null }],
-    ...over,
-  };
-}
-
-/** What the first access token opens: the first workspace, to read, for an hour, unless changed. */
-export function makeVerified(over: Partial<Verified> = {}): Verified {
-  return {
-    client: 'client-1',
-    resource: RESOURCE,
-    rights: 'read',
-    grants: [makeGrant()],
-    expiresAt: 1_800_003_600,
-    digest: 'sha:secret-2',
     ...over,
   };
 }

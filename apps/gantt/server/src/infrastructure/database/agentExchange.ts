@@ -39,19 +39,25 @@ export async function keptCode(db: Db, digest: string, hold: RawBuilder<unknown>
   return { digest, connection, client, redirectUri, challenge, resource, expiresAt, places, isUsed };
 }
 
+/** Tokens to keep for a connection, and the refresh token turned over into them; null when a code brought them. */
+interface Issued {
+  readonly connection: string;
+  readonly tokens: readonly IssuedToken[];
+  readonly from: string | null;
+}
+
 /** Keep the tokens in each workspace the connection works in: its rights in each; none when it ended. */
 export async function keepTokens(
   trx: Transaction<Database>,
-  connection: string,
-  tokens: readonly IssuedToken[],
+  { connection, tokens, from }: Issued,
 ): Promise<AgentRights[]> {
   const values = tokens.map((t) => sql`(${t.digest}::text, ${t.kind}::text, ${t.expiresAt}::float8)`);
   const { rows } = await sql<{ readonly rights: AgentRights }>`WITH live AS (
       SELECT id, workspace_id, rights FROM agent_grants
       WHERE connection_id = ${connection}::uuid AND revoked_at IS NULL),
     kept AS (
-      INSERT INTO agent_tokens (digest, kind, expires_at, agent_grant_id, workspace_id)
-      SELECT t.digest, t.kind, to_timestamp(t.expires_at), live.id, live.workspace_id
+      INSERT INTO agent_tokens (digest, kind, expires_at, renewed_from, agent_grant_id, workspace_id)
+      SELECT t.digest, t.kind, to_timestamp(t.expires_at), ${from}::text, live.id, live.workspace_id
       FROM live CROSS JOIN (VALUES ${sql.join(values)}) AS t (digest, kind, expires_at))
     SELECT rights FROM live`.execute(trx);
   return rows.map((row) => row.rights);
@@ -106,7 +112,7 @@ export async function redeemed(trx: Transaction<Database>, { digest, at, tokens 
   await carriedOver(trx, code.connection, carried);
   await grantsEnded(trx, ended);
   await startGrants(trx, digest, at);
-  const rights = await keepTokens(trx, code.connection, tokens);
+  const rights = await keepTokens(trx, { connection: code.connection, tokens, from: null });
   await tellEach(trx, [...new Set([...code.places, ...ended].map(({ workspace }) => workspace))]);
   return rights;
 }
