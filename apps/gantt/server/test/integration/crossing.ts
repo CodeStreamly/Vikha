@@ -16,13 +16,13 @@ import {
   manageAgentKey,
   inviteEverything,
   readEverything,
-  toolCalls,
   writeEverything,
 } from './acmeCalls.ts';
 import { connectEverything, manageConnections } from './acmeClients.ts';
 import { withMatch } from '../../src/domain/trackerMatch.ts';
 import { makeEmail } from '../factories.ts';
 import { AcmeBrowser, acmeHeld, seedAcme, wiredCopy, type Called, type WiredCopy } from './acmeCopy.ts';
+import { toolCalls } from './acmeTools.ts';
 import { keepTasks } from './crossedTasks.ts';
 import { withMigrated } from './databases.ts';
 import { emptyIn, heldBy, namesOf, plantQuillbrook, QUILLBROOK_MARKS, workspaceTables } from './quillbrook.ts';

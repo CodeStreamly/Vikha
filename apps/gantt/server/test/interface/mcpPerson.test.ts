@@ -121,7 +121,8 @@ test('a client that may propose records nothing beyond its person: no money, no 
 test('a receipt on a payment of a project its person does not see is not found', async () => {
   const dana = { role: 'finance' as const, access: { areas: { money: 'edit' as const }, projects: ['elsewhere'] } };
   const client = await danasClient('propose', { dana });
-  assert.deepEqual(await called(client, 'record_receipt', makeAgentReceipt()), [true, 'PL-1']);
+  const refused = 'No payment «PL-1» among those that may be seen';
+  assert.deepEqual(await called(client, 'record_receipt', makeAgentReceipt()), [true, refused]);
 });
 
 test('what the client of the owner records says on whose behalf, and Connections names who allowed it', async () => {

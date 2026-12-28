@@ -158,7 +158,7 @@ export async function authored<C extends { readonly by: string }>(c: Ctx, servic
 }
 
 /** Why an assignment that remembers the name is refused to one who may not name the project. */
-const NOT_REMEMBERED =
+export const NOT_REMEMBERED =
   'Only one who may change what the project is called may remember this name: ' +
   'assign the payment without remembering it';
 

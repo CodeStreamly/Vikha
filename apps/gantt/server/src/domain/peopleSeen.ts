@@ -30,7 +30,7 @@ import { filled } from './values.ts';
 
 /** A day or days away; where they stand and why only for one who may know. */
 type AwaySeen = Pick<TimeOffEntry, 'from' | 'to' | 'hours'> &
-  Partial<Pick<TimeOffEntry, 'note' | 'kind' | 'state' | 'reason' | 'asked' | 'by'>>;
+  Partial<Pick<TimeOffEntry, 'id' | 'note' | 'kind' | 'state' | 'reason' | 'asked' | 'by'>>;
 
 /** A person of the plan; `email` (null: none known), `card`, `weeks`, `countries`, `leave` (empty: not counted) and `timeOff` only for one who may see them. */
 export interface PersonSeen {
@@ -49,10 +49,9 @@ export interface PersonSeen {
   readonly timeOff?: readonly AwaySeen[];
 }
 
-/** Where time off stands and why, without what the days or their person's row already say. */
+/** Where time off stands and why, and the id it is decided on by, without what its days or its person's row already say. */
 function whyOf(away: Partial<TimeOffEntry>): Omit<AwaySeen, 'from' | 'to' | 'hours'> {
   const why = { ...away };
-  delete why.id;
   delete why.person;
   delete why.log;
   return why;

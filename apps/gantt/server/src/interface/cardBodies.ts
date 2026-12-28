@@ -36,7 +36,7 @@ const MAX_SET = 200;
 const LEAVE = z.strictObject({ days: z.number() }).nullable();
 
 /** What the card says: the agreement only from one it was sent to. */
-const CARD = z.strictObject({
+export const CARD = z.strictObject({
   role: FIELD,
   email: FIELD,
   chat: FIELD,

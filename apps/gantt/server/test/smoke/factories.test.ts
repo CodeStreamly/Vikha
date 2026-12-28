@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
 import { ITEM } from '../../src/infrastructure/parse.ts';
-import { COST, RECEIPT } from '../../src/interface/agentRecords.ts';
+import { COST } from '../../src/interface/agentCosts.ts';
+import { RECEIPT } from '../../src/interface/agentReceipts.ts';
 import {
   makeAgentCost,
   makeAgentReceipt,

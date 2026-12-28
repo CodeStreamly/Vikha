@@ -52,20 +52,20 @@ test('AC1: what a person asks for waits, with the day it was asked and nobody de
   assert.deepEqual(step, { ...makeTimeOffChange('timeOff.ask'), at: '2026-12-03T14:05' });
 });
 
-test('AC1: hours are of one day, above zero and at most eight, kept to a hundredth', () => {
+test('AC1: hours are of one day, above zero and at most a whole day of 24, kept to a hundredth', () => {
   const day = { from: '2026-12-07', to: '2026-12-07' };
   const asked = (hours: number): unknown =>
     movedTimeOff(null, makeSentTimeOff({ ...day, hours }), makeMaking('timeOff.ask')).off.hours;
-  assert.deepEqual([asked(8), asked(1.234)], [8, 1.23]);
-  const range = 'the hours of a day are above zero and at most 8';
+  assert.deepEqual([asked(24), asked(1.234)], [24, 1.23]);
+  const range = 'the hours of a day are above zero and at most 24';
   assert.deepEqual(
-    [askedFor({ ...day, hours: 0 }), askedFor({ ...day, hours: 8.01 }), askedFor({ hours: 2 })],
+    [askedFor({ ...day, hours: 0 }), askedFor({ ...day, hours: 24.01 }), askedFor({ hours: 2 })],
     [range, range, 'hours are of one day only'],
   );
 });
 
 test('AC1: hours that round to nothing are not taken', () => {
-  assert.equal(askedFor({ to: '2026-12-07', hours: 0.001 }), 'the hours of a day are above zero and at most 8');
+  assert.equal(askedFor({ to: '2026-12-07', hours: 0.001 }), 'the hours of a day are above zero and at most 24');
 });
 
 test('AC1: days that end before they start, are without end or carry too long a note are refused', () => {

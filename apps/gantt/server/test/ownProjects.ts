@@ -28,6 +28,11 @@ export function makeAsked(over: Partial<ProjectAsked> = {}): ProjectAsked {
   return { name: 'Harbor', code: null, formerNames: [], ...days, ...over };
 }
 
+/** «Harbor» as an agent says it, coded `HRB`, for pm-1, as agreed. */
+export function makeHarborSaid(): Readonly<Record<string, unknown>> {
+  return { name: 'Harbor', code: 'hrb', start: '2026-12-07', deadline: '2027-02-26', by: 'pm-1', comment: 'agreed' };
+}
+
 /** The change that makes a project, by pm-1, with no reason; any of it may be given. */
 export function makeAdding(over: Partial<ProjectChange> = {}): ProjectChange {
   return makeProjectChange('project.add', { comment: '', ...over });

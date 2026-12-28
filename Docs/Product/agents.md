@@ -12,8 +12,9 @@ Each person connects their own AI client, and it works in Vikha for them. Yours 
   you take the tick off, it is disconnected. A company made later is not added by itself.
 - **What it can read.** The plan with its problems, the team with load and time off, the payments, the purchases, the
   currency rates, the company's statuses and types, and one task whole, with its comments and history.
-- **What it can record.** Money received, a purchase, a decision about a problem, a change to the statuses and types,
-  and a task of a project kept in Vikha: made, changed and commented on ([Tasks in Vikha](tasks/in-vikha.md)).
+- **What it can record.** Money received, a purchase and time off: entered, changed, taken away and brought back. A
+  payment's terms, a person's card without what was agreed with them, a decision about a problem, the statuses and types,
+  a project made or changed, and a [task kept in Vikha](tasks/in-vikha.md): made, changed and commented on.
 - **It is recorded at once.** A client allowed to record writes straight into Vikha, without your yes there, and the
   history says that an agent did it for you.
 - **See and stop.** On the same page you see the clients you connected, change what each may do and disconnect it. One
@@ -26,6 +27,7 @@ Each person connects their own AI client, and it works in Vikha for them. Yours 
 ## Not built yet
 
 - One more company given to a client in «Connections» (#770): today you connect the client again
+- The rest of what you do on the page, done by the agent too: people's rights, pay and the settings (#815)
 - Your yes in Vikha to each change a client proposed (#487)
 - Your own tasks listed, made and moved by an agent (#8), and tasks taken from a queue (#278)
 - An agent of the company's own, on its key (#164), and a chat with it (#153)

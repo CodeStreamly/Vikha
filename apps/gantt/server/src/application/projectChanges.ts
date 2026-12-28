@@ -5,18 +5,24 @@
  * each change kept with who, when and why, and put back from its history.
  */
 import type { ProjectChange } from '@vikha/domain';
-import { changedProject, pickedOut, type NamingAsked } from '../domain/changingProjects.ts';
+import { changedProject, pickedOut, type ChangedProject, type NamingAsked } from '../domain/changingProjects.ts';
 import { madeProject, type ProjectAsked, type ProjectMade } from '../domain/makingProjects.ts';
 import { knownWith } from '../domain/projects.ts';
 import { projectShown, type ProjectShown } from '../domain/projectShown.ts';
 import { isProjectReached } from '../domain/seen.ts';
 import type { Asker } from './author.ts';
+import type { Led } from './leading.ts';
 import { NotFoundError, type Books, type OpenedAmong } from './money.ts';
 import type { ProjectsStore } from './ports.ts';
 
 /** What changing a project needs: the projects kept, the plan they are drawn on, and the clock. */
 interface ProjectBooks extends Omit<Books, 'payments'> {
   readonly store: ProjectsStore;
+}
+
+/** The project changed, its line in the history starting with these words. */
+function led({ project, step }: ChangedProject, lead: string): ChangedProject {
+  return { project, step: { ...step, summary: `${lead}${step.summary}` } };
 }
 
 /** What the projects are called. */
@@ -37,7 +43,11 @@ export class ProjectsService {
    * @throws NotFoundError (also for a project its person does not see), RefusedError or ConflictError (its message
    * goes to the form).
    */
-  async change(opened: OpenedAmong, asked: NamingAsked, change: ProjectChange): Promise<ProjectShown> {
+  async change(
+    opened: OpenedAmong,
+    asked: NamingAsked,
+    { lead = '', ...change }: Led<ProjectChange>,
+  ): Promise<ProjectShown> {
     if (!isProjectReached(opened.projects, opened.id)) throw new NotFoundError(opened.id);
     const { store, plans, clock } = this.#books;
     const { plan } = await plans.last();
@@ -46,7 +56,7 @@ export class ProjectsService {
     const at = { change, people, projects: opened.projects, today: clock.today(), at: clock.minute() };
     const saved = await plans.rebuiltAfter((keptUnder) =>
       store.change(opened, (known) =>
-        changedProject(pickedOut(knownWith(known, plan.projects), opened.id), asked, { ...at, keptUnder }),
+        led(changedProject(pickedOut(knownWith(known, plan.projects), opened.id), asked, { ...at, keptUnder }), lead),
       ),
     );
     return projectShown(saved);
@@ -58,14 +68,18 @@ export class ProjectsService {
    *
    * @throws RefusedError (its message goes to the form).
    */
-  async add({ access, email }: Asker, asked: ProjectAsked, change: ProjectMade): Promise<ProjectShown> {
+  async add(
+    { access, email }: Asker,
+    asked: ProjectAsked,
+    { lead = '', ...change }: Led<ProjectMade>,
+  ): Promise<ProjectShown> {
     const { store, plans, clock } = this.#books;
     const { plan } = await plans.last();
     const people = new Set(plan.people.map(({ id }) => id));
     const at = { change, people, projects: access.projects, at: clock.minute() };
     const maker = access.projects === 'all' ? null : (email?.toLowerCase() ?? null);
     const saved = await plans.rebuiltAfter((keptUnder) =>
-      store.add((known) => madeProject(knownWith(known, plan.projects), asked, { ...at, keptUnder }), maker),
+      store.add((known) => led(madeProject(knownWith(known, plan.projects), asked, { ...at, keptUnder }), lead), maker),
     );
     return projectShown(saved);
   }

@@ -113,12 +113,21 @@ const ROUTES = [
 /** Every tool an agent is offered, by name. */
 const TOOL_NAMES = [
   'add_status',
+  'add_time_off',
   'add_type',
+  'change_cost',
+  'change_payment',
+  'change_person',
+  'change_project',
+  'change_receipt',
   'change_status',
   'change_task',
+  'change_time_off',
   'change_type',
   'comment_task',
+  'create_project',
   'create_task',
+  'decide_time_off',
   'delete_workspace',
   'dismiss_problem',
   'mark_task',
@@ -136,10 +145,17 @@ const TOOL_NAMES = [
   'record_cost',
   'record_receipt',
   'refresh_plan',
+  'remove_cost',
+  'remove_receipt',
   'remove_status',
   'remove_type',
+  'restore_cost',
+  'restore_payment',
+  'restore_receipt',
+  'say_money_not_come',
   'start_update',
   'switch_check',
+  'withdraw_time_off',
 ];
 
 /**
@@ -267,7 +283,7 @@ test(
       costs: ['CO-001', 'CO-002'],
       settings: { motto: 'Acme motto' },
       members: ['lee@acme.example', 'omar@acme.example'],
-      projects: ['Acme Shop', 'Harbor'],
+      projects: ['Acme Shop', 'Harbor', 'Pier'],
     });
     assert.deepEqual(run.left, ['Acme Annex', 'Quillbrook Studio']);
   },

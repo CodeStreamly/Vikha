@@ -26,7 +26,7 @@ const CARD = { name: 'person', what: 'card', missing: 'person' } as const;
 const NOTE = { name: 'note', what: 'note', missing: 'person' } as const;
 
 /** What cards and notes are kept with, in whichever workspace the copy holds. */
-function sourcesOf(services: Services): Parameters<typeof keepCard>[0] & Parameters<typeof keepNote>[0] {
+export function cardSources(services: Services): Parameters<typeof keepCard>[0] & Parameters<typeof keepNote>[0] {
   return { ...workspaceSources(services), cards: services.cards, notes: services.notes };
 }
 
@@ -36,7 +36,7 @@ function cardKept(c: Ctx, person: string): Promise<Response> {
   return saved(c, CARD, async (text) => {
     const { card, seen, change } = cardSave(text);
     const by = { asker: askerIn(c, services), change: await authored(c, services, change) };
-    return keepCard(sourcesOf(services), { person, card, seen }, by);
+    return keepCard(cardSources(services), { person, card, seen }, by);
   });
 }
 
@@ -44,7 +44,7 @@ function cardKept(c: Ctx, person: string): Promise<Response> {
 function noteKept(c: Ctx): Promise<Response> {
   const services = servicesIn(c);
   const asker = askerIn(c, services);
-  return saved(c, NOTE, (text) => keepNote(sourcesOf(services), noteSave(text), asker));
+  return saved(c, NOTE, (text) => keepNote(cardSources(services), noteSave(text), asker));
 }
 
 /** The routes of the cards and the notes. */
@@ -52,7 +52,7 @@ export function cardRoutes(app: Hono<Bound>): void {
   app.post('/api/people/:person/card', (c) => cardKept(c, c.req.param('person')));
   app.get('/api/notes', async (c) => {
     const services = servicesIn(c);
-    return json(c, 200, { notes: await ownNotes(sourcesOf(services), askerIn(c, services)) });
+    return json(c, 200, { notes: await ownNotes(cardSources(services), askerIn(c, services)) });
   });
   app.put('/api/notes', (c) => noteKept(c));
 }

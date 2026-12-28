@@ -183,6 +183,9 @@ export function namingAccessIn(
   return access;
 }
 
+/** Why one who is neither the owner nor a manager makes no project. */
+export const MAKERS_ONLY = 'Only the owner and the managers of this workspace make projects';
+
 /**
  * Whom the request comes from, who makes projects in Vikha itself.
  *
@@ -192,7 +195,7 @@ export function namingAccessIn(
  */
 export function makerIn(c: Ctx, services: Services): Asker {
   if (!isOfNobody(c, services) && !keptBy(c, 'addsProjects', GUARD)) {
-    throw new NamingRefusedError('Only the owner and the managers of this workspace make projects');
+    throw new NamingRefusedError(MAKERS_ONLY);
   }
   return askerIn(c, services);
 }

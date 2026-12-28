@@ -108,9 +108,9 @@ test('part of a day takes at most the person’s working day, to a hundredth', (
   assert.deepEqual([hours('Pat', 7), hours('Pat', 1.234), hours('Dana', 8)], [4, 1.23, 8]);
 });
 
-test('more hours than part of a day may take are the whole day', () => {
+test('part of a working day of ten hours keeps its nine', () => {
   const people = [{ id: 'dev-1', name: 'Dana', short: 'D', norm: 50 }];
-  assert.equal(begunWith([makeTimeOff({ hours: 9 })], { people })[0]?.off.hours, null);
+  assert.equal(begunWith([makeTimeOff({ hours: 9 })], { people })[0]?.off.hours, 9);
 });
 
 test('an event Vikha could not keep is left alone: of no time, or longer than five years', () => {

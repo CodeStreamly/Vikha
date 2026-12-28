@@ -31,8 +31,8 @@ import { changeProblem, logged, RefusedError } from './recording.ts';
 /** The longest time off taken, in days: about five years, so its days are never counted without end. */
 const MAX_DAYS = 1830;
 
-/** The most hours part of a day may take. */
-export const MAX_HOURS = 8;
+/** The most hours part of a day may take: all of it, since how long a day of theirs is differs by person. */
+const MAX_HOURS = 24;
 
 /** The longest note or reason. */
 export const MAX_TEXT = 2000;

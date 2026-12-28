@@ -115,3 +115,18 @@ export async function tool(url: Fetch, name: string, args: object = {}): Promise
   const called = CALLED.parse(await result(url, 'tools/call', { name, arguments: args }));
   return called.content[0]?.text ?? '';
 }
+
+/** Whom an agent saves for, and why. */
+export const AGREED_BY_DEV = { by: 'dev-1', comment: 'agreed' };
+
+/** What a tool that saves answers, called for the agreed person: the record kept, or why not. */
+export function asked(url: Fetch, name: string, args: Readonly<Record<string, unknown>>): Promise<string> {
+  return tool(url, name, { ...args, ...AGREED_BY_DEV });
+}
+
+/** The app over the fixtures where a tool was called first, for the agreed person. */
+export async function appAfter(...first: [name: string, args: Readonly<Record<string, unknown>>]): Promise<Fetch> {
+  const url = await app();
+  await asked(url, ...first);
+  return url;
+}

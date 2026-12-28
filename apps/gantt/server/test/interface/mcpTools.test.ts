@@ -81,7 +81,7 @@ test('before any payment is imported, a receipt names a payment that is not ther
   const called = CALLED.extend({ isError: z.boolean() }).parse(
     await result(fetch, 'tools/call', { name: 'record_receipt', arguments: makeAgentReceipt() }),
   );
-  assert.deepEqual([called.isError, called.content[0]?.text], [true, 'PL-1']);
+  assert.deepEqual([called.isError, called.content[0]?.text], [true, 'No payment «PL-1» among those that may be seen']);
 });
 
 test('a rate the agent gives is kept as a manual one', async () => {
@@ -107,7 +107,7 @@ test('what the page would refuse comes back as a tool error with its message, an
     [answers, kept],
     [
       [
-        [true, 'NOPE-1'],
+        [true, 'No payment «NOPE-1» among those that may be seen'],
         [true, 'who enters it is not a person of the plan'],
       ],
       1,

@@ -10,8 +10,8 @@
  * behalf of a person of the plan, its summary starting `Agent on behalf of <person>:` (`Agent:` for the owner's key),
  * so the history shows an agent made it. A refusal the page would show comes back as a tool
  * error with its readable message (`agentAnswers.ts`). The tools that delete the workspace or change the running copy ask
- * a person first ({@link ASKS}); one that changes a task, or changes or removes a status or a type, says so by its
- * hint, by which a client asks its person.
+ * a person first ({@link ASKS}); one that changes or removes what is kept says so by its hint, by which a client asks
+ * its person.
  */
 import { McpServer, type ServerExtension } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -19,12 +19,18 @@ import { readPeople } from '../application/people.ts';
 import { planSources } from '../application/planReading.ts';
 import { answered, type Need } from './agentAnswers.ts';
 import { ASKS } from './agentAsks.ts';
+import { COSTS } from './agentCosts.ts';
 import { DECISIONS } from './agentDecisions.ts';
 import { placesTold, type AgentPlaces, type Registering } from './agentPlaces.ts';
+import { PAYMENTS } from './agentPayments.ts';
+import { PEOPLE_CHANGED } from './agentPeople.ts';
 import { READINGS, REFRESH } from './agentPlan.ts';
+import { PROJECTS } from './agentProjects.ts';
 import { askerOf } from './agentReach.ts';
-import { byAgent, COST, RECEIPT, recordCost, recordReceipt } from './agentRecords.ts';
+import { RECEIPTS } from './agentReceipts.ts';
+import { byAgent } from './agentRecords.ts';
 import { TASKS } from './agentTasks.ts';
+import { TIME_OFF } from './agentTimeOff.ts';
 import { ADDS, CHART, MONEY, reading, READS, tool } from './agentToolSpec.ts';
 import { WORK } from './agentWork.ts';
 
@@ -38,9 +44,6 @@ const INSTRUCTIONS =
 
 /** What reading the team needs: the people, or the chart, which names them with their weekly hours. */
 const PEOPLE: Need = { area: 'people', level: 'view', orArea: 'chart' };
-
-/** What recording money needs. */
-const MONEY_EDIT: Need = { area: 'money', level: 'edit' };
 
 /** A tracker match an agent asks for: the tracker person (null: nobody), and why. */
 const MATCH = z.object({
@@ -78,7 +81,7 @@ const TOOLS: readonly Registering[] = [
         'Weeks say the hours of each day from Monday, each from its day until the next; before the first: Monday to Friday. ' +
         'Countries say whose public holidays are their days off, each from its day until the next; none, or null: the workspace’s, as read_plan gives them. ' +
         'Leave says the days of leave of this year, and of the next once some are taken: how many, used, waiting for a decision and left; empty: not counted. ' +
-        'Time off takes hours only once approved: its state says so, and days with no state are. The id is what record_receipt and record_cost take as «by». ' +
+        'Time off takes hours only once approved: its state says so, and days with no state are. The id is what a tool that saves takes as «by»; that of a time off, where given, is what the time-off tools take. ' +
         'One with nameOnly is there only because a history names them: nothing of theirs is told or can be changed.',
       need: PEOPLE,
     },
@@ -122,21 +125,15 @@ const TOOLS: readonly Registering[] = [
     run: (services, { person, comment }, caller) =>
       services.match.match(caller.person?.email ?? null, { person, comment, lead: byAgent(caller) }),
   }),
-  tool({
-    ...{ name: 'record_receipt', title: 'Record money received on a payment', hints: ADDS, input: RECEIPT },
-    need: MONEY_EDIT,
-    description: 'Adds one receipt to a payment, as the receipt form does.',
-    run: recordReceipt,
-  }),
-  tool({
-    ...{ name: 'record_cost', title: 'Record a procurement', hints: ADDS, input: COST },
-    need: MONEY_EDIT,
-    description: 'Adds a procurement, as the procurement window does.',
-    run: recordCost,
-  }),
   ...DECISIONS,
   ...WORK,
+  ...PROJECTS,
   ...TASKS,
+  ...TIME_OFF,
+  ...PEOPLE_CHANGED,
+  ...RECEIPTS,
+  ...PAYMENTS,
+  ...COSTS,
   ...ASKS,
 ];
 

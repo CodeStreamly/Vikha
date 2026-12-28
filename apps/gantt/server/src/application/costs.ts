@@ -18,7 +18,7 @@ import { checked, nextId } from '../domain/costs.ts';
 import { changeProblem, logged, RefusedError } from '../domain/recording.ts';
 import { COST_STEPS, restorable } from '../domain/restoring.ts';
 import { costAmong, isProjectReached, OutOfReachError } from '../domain/seen.ts';
-import { costKept, costShown } from '../domain/stored.ts';
+import { costKept, costShown, type StoredCost } from '../domain/stored.ts';
 import { NotFoundError, type Books } from './money.ts';
 import type { CostsStore } from './ports.ts';
 
@@ -67,6 +67,19 @@ export class CostsService {
     return costAmong(saved, projects, payments);
   }
 
+  /**
+   * The procurement of this id as it was removed, its log as it stood before the delete; null when none was, or when it
+   * stands on a project or a payment its person does not see.
+   */
+  async removed(id: string, projects: Access['projects']): Promise<GanttCost | null> {
+    const held = await this.#store.deleted(id);
+    if (held === null) return null;
+    const { plan } = await this.#books.plans.last();
+    if (!this.#isInReach(held, projects, await this.#paymentsSeen(plan, projects))) return null;
+    const project = this.#books.plans.projectNow(held.project);
+    return { ...costShown({ ...held, project }), log: held.log.slice(0, -1) };
+  }
+
   /** The procurement kept with this entry in its log, a new one under the next id. */
   async #keep(cost: GanttCost, entry: LogEntry<CostAction>, seen: number): Promise<GanttCost> {
     const id = cost.id ?? nextId(await this.#store.ids());
@@ -108,11 +121,15 @@ export class CostsService {
    */
   async #reached(cost: GanttCost, projects: Access['projects'], payments: ReadonlySet<string>): Promise<void> {
     const kept = cost.id === null ? null : ((await this.#store.get(cost.id)) ?? (await this.#store.deleted(cost.id)));
-    const touched = kept === null ? [cost.project] : [cost.project, this.#books.plans.projectNow(kept.project)];
-    const isFiledInReach = touched.every((project) => isProjectReached(projects, project));
-    if (!isFiledInReach || kept?.payments?.some((id) => !payments.has(id)) === true) {
+    if (!isProjectReached(projects, cost.project) || (kept !== null && !this.#isInReach(kept, projects, payments))) {
       throw new OutOfReachError('this procurement stands on may save it');
     }
+  }
+
+  /** Whether the procurement as kept stands only on projects and payments its person sees. */
+  #isInReach(kept: StoredCost, projects: Access['projects'], payments: ReadonlySet<string>): boolean {
+    if (!isProjectReached(projects, this.#books.plans.projectNow(kept.project))) return false;
+    return kept.payments?.every((id) => payments.has(id)) ?? true;
   }
 
   /**

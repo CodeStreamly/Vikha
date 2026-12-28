@@ -14,7 +14,7 @@
  * note. Part of a day keeps its hours, at most the person's working day, a fifth of their week.
  */
 import { roundHalfEven, type GanttPerson, type KeptTimeOff } from '@vikha/domain';
-import { MAX_HOURS, MAX_TEXT, termsProblem, type MovedTimeOff } from './keepingTimeOff.ts';
+import { MAX_TEXT, termsProblem, type MovedTimeOff } from './keepingTimeOff.ts';
 import { byId, memberByEmail, namesOf, type Team } from './team.ts';
 import { isFor, type TimeOff } from './timeOff.ts';
 
@@ -75,11 +75,9 @@ export function ownersOf(event: TimeOff, reading: Reading): readonly GanttPerson
   return creator === null ? [] : [creator];
 }
 
-/** The hours the event takes of the person's day; null for whole days, and for more than part of a day may take. */
+/** The hours the event takes of the person's day, at most all of them; null for whole days. */
 export function hoursOf({ hours }: TimeOff, { norm }: GanttPerson): number | null {
-  if (hours === null) return null;
-  const taken = roundHalfEven(Math.min(hours, norm / WORKING_DAYS), 2);
-  return taken > MAX_HOURS ? null : taken;
+  return hours === null ? null : roundHalfEven(Math.min(hours, norm / WORKING_DAYS), 2);
 }
 
 /** What the event says of the person's time off: its days, the hours of a part of a day, and its title as the note. */

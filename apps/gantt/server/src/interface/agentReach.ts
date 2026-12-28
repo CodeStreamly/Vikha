@@ -19,7 +19,7 @@
  * @security every call of an agent - it reaches the workspaces its credential is of, and no other
  */
 import type { AuthInfo } from '@modelcontextprotocol/server';
-import { accessOf, ROLE_TEMPLATES, type Access } from '@vikha/domain';
+import { accessOf, ROLE_TEMPLATES, type Access, type MemberRights } from '@vikha/domain';
 import { viewerOf, type Asker } from '../application/author.ts';
 import type { AgentRights, Grant, GrantPerson } from '../domain/access.ts';
 import type { Viewer } from '../domain/seen.ts';
@@ -30,10 +30,12 @@ import type { ServedWorkspaces, Services } from './services.ts';
 export interface Reach {
   readonly access: Access;
   readonly person: GrantPerson | null;
+  /** The rights as the workspace keeps them, for what no area says: who makes projects, who is a client. */
+  readonly member: MemberRights;
 }
 
 /** Whom an agent asks for: its access, known by its person's email (null: the owner's). */
-export function askerOf({ access, person }: Reach): Asker {
+export function askerOf({ access, person }: Omit<Reach, 'member'>): Asker {
   return { access, email: person?.email ?? null };
 }
 
@@ -54,7 +56,11 @@ export interface OpenedWorkspace {
 }
 
 /** The owner's reach: the workspace's key, and a grant that names nobody. */
-export const OWNERS: Reach = { access: ROLE_TEMPLATES.owner, person: null };
+export const OWNERS: Reach = {
+  access: ROLE_TEMPLATES.owner,
+  person: null,
+  member: { role: 'owner', access: {}, state: 'active' },
+};
 
 /** The start of a principal that holds a workspace's key. */
 const KEY = 'key:';
@@ -92,7 +98,7 @@ async function reachOfGrant(services: Services, grant: Pick<Grant, 'person'>): P
   const { person } = grant;
   if (person === null) return services.signIn === null ? OWNERS : null;
   const member = await services.team.grantedAs(person.email);
-  return member?.state === 'active' ? { access: accessOf(member), person } : null;
+  return member?.state === 'active' ? { access: accessOf(member), person, member } : null;
 }
 
 /** The workspace opened with the key of this digest, with the owner's reach; none once the key was replaced. */

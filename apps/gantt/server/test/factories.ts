@@ -18,7 +18,8 @@ import type { TimeOff } from '../src/domain/timeOff.ts';
 import type { ReleaseUpgrade, UpgradeStep } from '../src/domain/upgrades.ts';
 import type { RawFields, RawHistory } from '../src/infrastructure/atlassian/raw.ts';
 import type { HttpRequest } from '../src/infrastructure/http.ts';
-import type { AgentCost, AgentReceipt } from '../src/interface/agentRecords.ts';
+import type { AgentCost } from '../src/interface/agentCosts.ts';
+import type { AgentReceipt } from '../src/interface/agentReceipts.ts';
 
 /** A person of the team. */
 type Member = Team['members'][number];

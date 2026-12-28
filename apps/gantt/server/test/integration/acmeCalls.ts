@@ -10,7 +10,7 @@
  * person enters by name.
  */
 import { z } from 'zod';
-import { makeAgentCost, makeAgentReceipt, makeEmail } from '../factories.ts';
+import { makeEmail } from '../factories.ts';
 import { makeInvitee } from '../inviting.ts';
 import { TOOLS } from '../agent.ts';
 import { makeDecisionChange } from '../decisions.ts';
@@ -23,6 +23,7 @@ import { makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { makeStatusAdded } from '../work.ts';
 import { makeWorkspaceChange } from '../workspaces.ts';
 import { ACME_KEY, type AcmeBrowser } from './acmeCopy.ts';
+import { toolCalls } from './acmeTools.ts';
 
 /** The path of a workspace's agent key. */
 const KEY = '/api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key';
@@ -190,59 +191,6 @@ export async function inviteEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('GET /api/invitations', toCopy('/api/invitations'));
   const open = { workspace: 'quillbrook', email: lee.email };
   await browser.send('POST /api/invitations/accept-open', posted('/api/invitations/accept-open', open));
-}
-
-/** The tools of the statuses and types: each list read, given an entry, that renamed and removed. */
-function workCalls(): (readonly [string, Readonly<Record<string, unknown>>])[] {
-  const why = { by: 'dev-1', comment: 'agreed' };
-  return [
-    ['read_statuses_and_types', {}],
-    ['add_status', { name: 'On hold', means: 'waiting', ...why }],
-    ['change_status', { status: 'On hold', name: 'Parked', ...why }],
-    ['remove_status', { status: 'Parked', ...why }],
-    ['add_type', { name: 'Shoot', level: 'task', statuses: null, ...why }],
-    ['change_type', { type: 'Shoot', name: 'Filming', ...why }],
-    ['remove_type', { type: 'Filming', ...why }],
-  ];
-}
-
-/** The tools of the tasks kept in Vikha: one made, and the first one read, changed and commented on. */
-function taskCalls(): (readonly [string, Readonly<Record<string, unknown>>])[] {
-  const [task, by] = ['WORK-1', 'dev-1'];
-  return [
-    ['read_task', { task }],
-    ['create_task', { title: 'Cart', project: 'Harbor', by, comment: 'agreed' }],
-    ['change_task', { task, status: 'In Progress', by, comment: 'agreed' }],
-    ['comment_task', { task, text: 'Started', by }],
-  ];
-}
-
-/**
- * Each tool an agent calls, by name, with what it sends: a receipt on the first payment, a procurement, an update, a
- * delete.
- */
-export function toolCalls(): (readonly [string, Readonly<Record<string, unknown>>])[] {
-  return [
-    ['read_workspaces', {}],
-    ['read_plan', {}],
-    ['read_payments', {}],
-    ['read_costs', {}],
-    ['read_people', {}],
-    ['read_rate', { date: '2026-12-02', currency: 'EUR' }],
-    ['read_updates', {}],
-    ['refresh_plan', {}],
-    ['read_tracker_match', {}],
-    ['match_tracker_person', { person: null, comment: '' }],
-    ['record_receipt', { ...makeAgentReceipt() }],
-    ['record_cost', { ...makeAgentCost() }],
-    ['switch_check', { rule: 'overdue', project: null, to: 'off', by: 'dev-1', comment: 'agreed' }],
-    ['dismiss_problem', { problem: 'overdue:NO-1', by: 'dev-1', comment: 'agreed' }],
-    ['mark_task', { task: 'AC-3', mark: 'shared', by: 'dev-1', comment: 'agreed' }],
-    ...workCalls(),
-    ...taskCalls(),
-    ['start_update', { version: '9.9.9' }],
-    ['delete_workspace', {}],
-  ];
 }
 
 /** The JSON-RPC message of an MCP answer, sent as JSON or as its one event. */
