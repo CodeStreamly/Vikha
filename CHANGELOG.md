@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.22.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.21.0...vikha-v0.22.0) (2026-12-29)
+
+
+### Features
+
+* **#440:** a role is a name with rights ticked in it, and a company keeps roles of its own ([0915a3b](https://github.com/CodeStreamly/Vikha/commit/0915a3b0f05ac481da85798b6978cc55de4f3fe5)), closes [#440](https://github.com/CodeStreamly/Vikha/issues/440)
+* **#729:** a new project is kept in Vikha or together with a project of Jira picked in its window ([1f5fcc3](https://github.com/CodeStreamly/Vikha/commit/1f5fcc370e0b67fd03e65d217d82f3005114c494)), closes [#729](https://github.com/CodeStreamly/Vikha/issues/729)
+* **#770:** one window lets an AI client into one workspace, several or all of them ([076e647](https://github.com/CodeStreamly/Vikha/commit/076e647cb69a0fc94c7cba8a5796810afe13abf9)), closes [#770](https://github.com/CodeStreamly/Vikha/issues/770)
+* **#787:** the design v2026.12.27.2, where the side menu goes by projects ([a289d3f](https://github.com/CodeStreamly/Vikha/commit/a289d3fa130d44260aa64388fc13ff0ae420b079)), closes [#787](https://github.com/CodeStreamly/Vikha/issues/787) [#806](https://github.com/CodeStreamly/Vikha/issues/806) [#439](https://github.com/CodeStreamly/Vikha/issues/439) [#440](https://github.com/CodeStreamly/Vikha/issues/440) [#28](https://github.com/CodeStreamly/Vikha/issues/28) [#492](https://github.com/CodeStreamly/Vikha/issues/492) [#241](https://github.com/CodeStreamly/Vikha/issues/241)
+* **#815:** an agent makes projects and keeps time off, people's cards, payments and procurements ([b402838](https://github.com/CodeStreamly/Vikha/commit/b402838723968cefa8e221320ada2e2771dfac15)), closes [#815](https://github.com/CodeStreamly/Vikha/issues/815)
+* **#815:** the history of money, projects, days off and cards names the agent that made a change ([0554cb1](https://github.com/CodeStreamly/Vikha/commit/0554cb1f85f6302ea5f1f4190818af80485899fb)), closes [#815](https://github.com/CodeStreamly/Vikha/issues/815)
+* **#816:** a project kept in Vikha has a key of its own, and its tasks are numbered by it ([e6e6601](https://github.com/CodeStreamly/Vikha/commit/e6e66014e217bec829a9d6fe0da31b6c60882961)), closes [#816](https://github.com/CodeStreamly/Vikha/issues/816)
+* **#818:** a task opens at its key alone after the workspace's address ([5091213](https://github.com/CodeStreamly/Vikha/commit/50912134c06dd57544d8d09f0dbce155e96859f6)), closes [#818](https://github.com/CodeStreamly/Vikha/issues/818)
+
+
+### Bug Fixes
+
+* **#403:** «Problems» judges overload by a person's hours a month from Settings, as «People» does ([96076a6](https://github.com/CodeStreamly/Vikha/commit/96076a61a7b0643948618e1fbb55f16485e15db8)), closes [#403](https://github.com/CodeStreamly/Vikha/issues/403)
+* **#614:** one with a single workspace is told why signing in with another account came to nothing ([e6c030f](https://github.com/CodeStreamly/Vikha/commit/e6c030f359b586ff476101281313db4be1c39451)), closes [#614](https://github.com/CodeStreamly/Vikha/issues/614)
+* **#689:** why a sign-in let nobody in is said in the language of the page ([743877d](https://github.com/CodeStreamly/Vikha/commit/743877d2ccc24dba0540232618510da0138fca10)), closes [#689](https://github.com/CodeStreamly/Vikha/issues/689)
+* **#690:** the updater reads a copy's version in every form Docker Compose takes ([3d7bd53](https://github.com/CodeStreamly/Vikha/commit/3d7bd53be797d38da580373b28585680ff902694)), closes [#690](https://github.com/CodeStreamly/Vikha/issues/690)
+* **#793:** «Over the weekly norm» off for one project judges a person's week without its hours ([4e6de93](https://github.com/CodeStreamly/Vikha/commit/4e6de93725cbdafe0a2700e1f2ee6ab08f0a8a93)), closes [#793](https://github.com/CodeStreamly/Vikha/issues/793)
+* **#822:** a problem said not to be one is told to whoever finds it in their own plan ([11f63cf](https://github.com/CodeStreamly/Vikha/commit/11f63cf306a312220b9e4220919b0448f4527e42)), closes [#822](https://github.com/CodeStreamly/Vikha/issues/822)
+* a client that renews its connection twice at once, or loses the answer, stays connected ([18cd93f](https://github.com/CodeStreamly/Vikha/commit/18cd93fb7e996e5edd49c7c84fb03be1ab1a0215))
+* a client whose renewed connection never reached it renews again, even the next morning ([ba01620](https://github.com/CodeStreamly/Vikha/commit/ba016207696bf76b9596c280700b3c6ce882a550))
+* an agent that names what is not there is answered in a sentence ([30b60f1](https://github.com/CodeStreamly/Vikha/commit/30b60f15f73e2d35a680c49a8e45992d85a4d055))
+* the gate takes a stage's exit when the stage ends, so a long run loses none ([87b9e07](https://github.com/CodeStreamly/Vikha/commit/87b9e07d223284c20f10f9ec6a5e9c5910f3e8d5))
+
 ## [0.21.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.20.0...vikha-v0.21.0) (2026-12-27)
 
 
