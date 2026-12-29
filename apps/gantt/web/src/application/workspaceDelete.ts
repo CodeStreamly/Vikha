@@ -12,7 +12,7 @@
  * server's to say: its refusal is shown in the form and is no fault of the page; any other failure is also reported.
  */
 import { orReported } from './fallback.ts';
-import type { AccessRole } from '@vikha/domain';
+import type { AccessRole } from '../../../design-system/index.d.ts';
 import { mustSignIn, readSession, type PageSession, type SessionSource, type SignedInPerson } from './session.ts';
 import { ledAcross, onlyHere, openHere, type PageAt } from './ownAddress.ts';
 import { PICK_PAGE } from './signInPage.ts';

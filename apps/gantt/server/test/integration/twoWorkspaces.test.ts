@@ -89,6 +89,7 @@ const ROUTES = [
   'POST /api/who',
   'POST /api/workspace/calendar',
   'POST /api/workspace/delete',
+  'POST /api/workspace/roles',
   'POST /api/workspace/tracker',
   'POST /api/workspace/work',
   'POST /api/workspaces',
@@ -210,6 +211,8 @@ const TABLES = [
   'workspace_invitations',
   'workspace_log',
   'workspace_members',
+  'workspace_role_log',
+  'workspace_roles',
   'workspace_visits',
 ];
 
@@ -242,8 +245,8 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'DELETE /api/connections/:grant{[A-Za-z0-9-]{1,64}}/everywhere': 200 },
     ...{ 'POST /api/sign-out': 204, 'POST /api/workspace/delete': 204, 'DELETE /api/workspace/example': 422 },
     ...{ 'POST /api/workspace/calendar': 409, 'GET /api/workspace/calendar': 404, 'POST /api/workspace/tracker': 422 },
-    ...{ 'POST /api/workspace/work': 200, 'POST /api/tasks': 200, 'POST /api/tasks/:key': 200 },
-    ...{ 'POST /api/tasks/:key/comments': 200 },
+    ...{ 'POST /api/workspace/roles': 200, "POST Quillbrook's role": 409, 'POST /api/workspace/work': 200 },
+    ...{ 'POST /api/tasks': 200, 'POST /api/tasks/:key': 200, 'POST /api/tasks/:key/comments': 200 },
     ...{ 'GET /api/copy/sign-in': 404, 'GET /auth/trial': 404, 'PUT /api/copy/sign-in': 404 },
     ...{ 'DELETE /api/copy/sign-in/trial': 404, 'DELETE /api/copy/sign-in': 404 },
     ...{ 'POST /api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key': 409 },

@@ -9,8 +9,9 @@
  * The tokens never leave: the tracker's token only as whether one is set, the calendar's secret address and the key of
  * the account that connected one not at all. The other calendars of that account are its owner's to see: anybody else
  * is told of the chosen one alone.
- * The team goes only to one who may see the people. Where the copy's environment sets a value (a workspace drafted from
- * it), the view shows the environment's value, the one the copy runs on, and names the part as fixed.
+ * Of the team only those the person is told of go to them (`domain/seatsSeen.ts`). Where the copy's environment sets a
+ * value (a workspace drafted from it), the view shows the environment's value, the one the copy runs on, and names the
+ * part as fixed.
  */
 import {
   FIXED_PARTS,
@@ -22,6 +23,7 @@ import {
 } from '@vikha/domain';
 import { mailboxOf } from '../domain/enteredNames.ts';
 import { holdsExample } from '../domain/example.ts';
+import { isSeatTold } from '../domain/seatsSeen.ts';
 import { settingsRunning, type Fixed } from '../domain/settingsRunning.ts';
 import { automationsSeen } from '../domain/settingsSeen.ts';
 import type { Team } from '../domain/team.ts';
@@ -66,7 +68,7 @@ function personShown({ id, name, email }: Team['members'][number]): WorkspacePer
 }
 
 /** The workspace's settings as the copy runs on them, as this person may see them; null in an empty copy. */
-export async function workspaceView(copy: HeldCopy, { access, email }: Asker): Promise<WorkspaceView | null> {
+export async function workspaceView(copy: HeldCopy, { rights, email }: Asker): Promise<WorkspaceView | null> {
   const workspace = copy.held();
   if (workspace === null) return null;
   const { fixed, calendars } = copy.parts();
@@ -79,8 +81,8 @@ export async function workspaceView(copy: HeldCopy, { access, email }: Asker): P
     teamCalendar: await teamCalendarOf(copy, workspace, email),
     connectsCalendar: calendars.accounts() !== null,
     timezone: team.timezone,
-    team: access.areas.people === 'none' ? [] : team.members.map(personShown),
-    automations: automationsSeen(workspace.settings.automations ?? [], access.projects),
+    team: team.members.filter(({ id, email }) => isSeatTold(rights, { email, person: id })).map(personShown),
+    automations: automationsSeen(workspace.settings.automations ?? [], rights),
     fixed: FIXED_PARTS.filter((part) => fixed[part] !== undefined),
     example: holdsExample(workspace.settings),
   };

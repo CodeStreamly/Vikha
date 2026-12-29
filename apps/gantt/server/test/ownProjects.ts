@@ -6,8 +6,7 @@
  * @remarks
  * The defaults are pinned by `test/smoke/projectFactories.test.ts`.
  */
-import { ROLE_TEMPLATES } from '@vikha/domain';
-import type { ProjectChange } from '@vikha/domain';
+import type { ProjectChange, ProjectsSeen } from '@vikha/domain';
 import type { Asker } from '../src/application/author.ts';
 import type { ProjectAsked } from '../src/domain/makingProjects.ts';
 import type { PickAsked, TrackerProjectFound } from '../src/domain/pickedProjects.ts';
@@ -16,6 +15,7 @@ import { without } from '../src/domain/recording.ts';
 import type { ProjectShown } from '../src/domain/projectShown.ts';
 import type { SourcedTask } from '../src/domain/tasks.ts';
 import { makeKnown, makeProjectChange, originTasks, type Renaming } from './projects.ts';
+import { makeRights, rightsByEach } from './rights.ts';
 
 /** «Harbor», made in Vikha, from 7 Dec 2026 to 26 Feb 2027. */
 export function makeHarbor(over: Partial<KnownProject> = {}): KnownProject {
@@ -62,8 +62,18 @@ export function makeMade(comment = ''): ProjectStep {
 }
 
 /** Dana, who sees every project unless given these. */
-export function makeMaker(projects: Asker['access']['projects'] = 'all'): Asker {
-  return { access: { ...ROLE_TEMPLATES.manager, projects }, email: 'Dana@acme.example' };
+export function makeMaker(projects: ProjectsSeen = 'all'): Asker {
+  return { rights: makeRights({ projects }), email: 'Dana@acme.example' };
+}
+
+/** Dana, who sees the money of every project and makes the plan of the website alone. */
+export function makePlannerOfSite(): Asker {
+  const ground = { projects: [{ id: 'acmewebsite', team: [] }], people: [] };
+  const rows = [
+    [{ plan: { do: ['see', 'create'], whose: 'projects' } }, ['acmewebsite']],
+    [{ payments: { do: ['see'], whose: 'projects' } }, 'all'],
+  ] as const;
+  return { ...makeMaker(), rights: rightsByEach(rows, ground) };
 }
 
 /** «Harbor» made in this copy, any of it asked otherwise. */

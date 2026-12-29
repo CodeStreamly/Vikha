@@ -9,8 +9,9 @@ import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
+import type { SeatTold } from '../../src/domain/rolesTold.ts';
 import { EventReader, followedOver } from '../changing.ts';
-import { MemoryMembers } from '../copying.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { danasClient, toldBy } from '../grantPeople.ts';
 import { folder, KeptReports, services } from '../serving.ts';
@@ -38,8 +39,12 @@ function makeDana(people: 'none' | 'view'): WorkspaceMember {
 }
 
 /** A member as the list sends them: Dana unless changed. */
-function makeRow(over: Partial<WorkspaceMember> = {}): Partial<WorkspaceMember> {
-  return { email: makeEmail(), person: 'dev-1', role: 'member', access: {}, state: 'active', ...over };
+function makeRow(over: Partial<WorkspaceMember> = {}): Partial<SeatTold> {
+  const { role = 'member' } = over;
+  const isOwner = role === 'owner';
+  const word = isOwner ? 'owner' : 'member';
+  const given = { word, roles: isOwner ? [] : [{ role, projects: 'all' as const }], except: [] } as const;
+  return { email: makeEmail(), person: 'dev-1', access: {}, state: 'active', ...given, ...over, role };
 }
 
 test('AC1: one who sees the people is sent a member off the team by their email', async () => {
@@ -55,6 +60,7 @@ test('AC1: one who sees the people is sent a member off the team by their email'
           makeRow(),
           makeRow({ email: makeEmail('omar'), person: null, role: 'finance', state: 'invited' }),
         ],
+        roles: [],
       },
     ],
   );
@@ -62,6 +68,11 @@ test('AC1: one who sees the people is sent a member off the team by their email'
 
 test('#457: the session says what the person themselves may do, whether they may see the people or not', async () => {
   const session = z.object({ person: z.object({ rights: z.unknown() }) });
+  const MEMBER = { role: 'member', state: 'active', word: 'member', roles: [{ role: 'member', projects: 'all' }] };
+  const peopleOpen = (does: readonly 'see'[]) => {
+    const row = { do: does, whose: 'projects' };
+    return { projects: 'all', can: { people: row, clients: row } };
+  };
   const rightsOf = async (dana: WorkspaceMember): Promise<unknown> => {
     const send = await asDana(makeEmail('nadia'), await makeKept(dana, makeOmar()));
     return session.parse((await send('/api/session'))[1]).person.rights;
@@ -69,8 +80,8 @@ test('#457: the session says what the person themselves may do, whether they may
   assert.deepEqual(
     [await rightsOf(makeDana('none')), await rightsOf(makeDana('view'))],
     [
-      { role: 'member', access: { areas: { people: 'none' } }, state: 'active' },
-      { role: 'member', access: { areas: { people: 'view' } }, state: 'active' },
+      { ...MEMBER, access: { areas: { people: 'none' } }, except: [peopleOpen([])] },
+      { ...MEMBER, access: { areas: { people: 'view' } }, except: [peopleOpen(['see'])] },
     ],
   );
 });
@@ -110,10 +121,8 @@ test('#377: one who entered by name is sent as their card says once they are on 
   const headers = { Host: '127.0.0.1', Cookie: 'vikha_access=access-1' };
   const answer = await app.fetch(new Request('http://127.0.0.1/api/members', { headers }));
   assert.deepEqual(await answer.json(), {
-    members: [
-      { email: nameEmail('Ola'), person: 'dev-8', role: 'owner', access: {}, state: 'active' },
-      { email: makeEmail(), person: 'dev-1', role: 'member', access: {}, state: 'active' },
-    ],
+    members: [makeRow({ email: nameEmail('Ola'), person: 'dev-8', role: 'owner' }), makeRow()],
+    roles: [],
   });
 });
 

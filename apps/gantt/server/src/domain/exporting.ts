@@ -13,16 +13,19 @@
  */
 import {
   oneProject,
-  ROLE_TEMPLATES,
+  taskPlacesOf,
   type ExportedMoney,
   type ExportedSettings,
   type GanttPerson,
   type GanttPlan,
+  type TaskPlaces,
   type WorkspaceExport,
   type WorkspaceView,
 } from '@vikha/domain';
 import { RefusedError, without } from './recording.ts';
-import { historyAmong, peopleReached, planSeen, type Viewer } from './seen.ts';
+import { OWNERS_RIGHTS } from './rights.ts';
+import { peopleReached, planSeen, type Viewer } from './seen.ts';
+import { historyAmong } from './seenMoney.ts';
 import { withAuthorsNamed } from './seenPeople.ts';
 import { filled } from './values.ts';
 
@@ -54,21 +57,20 @@ interface Held {
 }
 
 /**
- * The plan already seen by a person, with this project alone.
+ * The plan already seen by a person, with this project alone: the hours on its tasks they are not sent too.
  *
  * @throws UnknownProjectError when the project is not among those seen.
  */
-function ofProject(seen: GanttPlan, project: string): Held {
+function ofProject(seen: GanttPlan, project: string, places: TaskPlaces): Held {
   if (!seen.projects.some(({ id }) => id === project)) throw new UnknownProjectError(project);
   const { costs = [], unplaced = [] } = seen;
-  const access = { ...ROLE_TEMPLATES.owner, projects: [project] };
   const own = { ...seen, costs: costs.filter((cost) => cost.project === project) };
-  const viewer = { access, person: null, team: new Set<string>() };
+  const viewer = { rights: OWNERS_RIGHTS.within(project), team: new Set<string>(), places };
   const plan = {
     ...planSeen(own, viewer),
     unplaced: unplaced
       .filter((payment) => payment.project === project)
-      .map((payment) => ({ ...payment, log: historyAmong({ ...payment, project }, access.projects) })),
+      .map((payment) => ({ ...payment, log: historyAmong({ ...payment, project }, [project]) })),
   };
   return { plan: withAuthorsNamed(plan, seen.people), reached: peopleReached(own, viewer) };
 }
@@ -114,10 +116,13 @@ function settingsOf({ tracker, ai, automations, holidays }: WorkspaceView): Expo
 export function exported(from: Exporting, viewer: Viewer, project: string | null): WorkspaceExport {
   const { view, madeBy, madeAt } = from;
   const plan = withoutDecisions(from.plan);
-  const { areas, projects } = viewer.access;
+  const { rights } = viewer;
   const seen = planSeen(plan, viewer);
-  const held = project === null ? { plan: seen, reached: peopleReached(plan, viewer) } : ofProject(seen, project);
-  const isWhole = project === null && projects === 'all';
+  const held =
+    project === null
+      ? { plan: seen, reached: peopleReached(plan, viewer) }
+      : ofProject(seen, project, taskPlacesOf(plan.items));
+  const isWhole = project === null && rights.sees(null);
   return {
     format: 'vikha-export',
     version: 1,
@@ -126,7 +131,7 @@ export function exported(from: Exporting, viewer: Viewer, project: string | null
     project,
     workspace: { name: view.name, timezone: view.timezone },
     plan: workOf(held, view.team),
-    money: areas.money === 'none' ? null : moneyOf(held.plan),
-    settings: isWhole && areas.settings !== 'none' ? settingsOf(view) : null,
+    money: rights.may('payments', 'see') || rights.may('costs', 'see') ? moneyOf(held.plan) : null,
+    settings: isWhole && rights.may('settings', 'see') ? settingsOf(view) : null,
   };
 }

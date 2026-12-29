@@ -27,7 +27,7 @@ const OUT_OF_REACH = 'Only a person who sees every project this procurement stan
 
 /** Dana's client, Dana kept with the money edit right on another project only. */
 function elsewhere(): Promise<DanasClient> {
-  const access = { areas: { money: 'edit' as const }, projects: ['Elsewhere'] };
+  const access = { areas: { money: 'edit' as const }, projects: ['elsewhere'] };
   return danasClient('propose', { dana: { role: 'finance', access } });
 }
 
@@ -84,11 +84,11 @@ test('a person who sees every project still records a procurement of no project'
   assert.equal(status, 200);
 });
 
-test('their AI client reads the procurements of no project, never those of a project they do not see', async () => {
+test('their AI client reads the procurements of their projects, never those of no project or of one they do not see', async () => {
   const client = await danasClient('propose', { dana: { role: 'finance' } });
   await called(client, makeAgentCost({ project: WEBSITE }));
   await called(client, makeAgentCost({ title: 'Fonts' }));
-  await client.setDana({ role: 'finance', access: { areas: { money: 'edit' }, projects: ['Elsewhere'] } });
+  await client.setDana({ role: 'finance', access: { areas: { money: 'edit' }, projects: [WEBSITE] } });
   const [, text] = await readCall(await client.fetch(callWith('secret-2', 'read_costs', {})));
   const answer = z.object({ result: z.object({ content: z.array(z.object({ text: z.string() })) }) }).parse(text);
   const read = z
@@ -96,7 +96,7 @@ test('their AI client reads the procurements of no project, never those of a pro
     .parse(JSON.parse(answer.result.content[0]?.text ?? '{}'));
   assert.deepEqual(
     read.costs.map((cost) => cost.title),
-    ['Fonts'],
+    [makeAgentCost().title],
   );
 });
 
@@ -111,7 +111,7 @@ test('a fee names only payments its person sees: another one is refused as if it
   ]);
 });
 
-test('a fee kept for a payment a person does not see is not theirs to change, and is kept as it was', async () => {
+test('a fee kept for a payment a person does not see is not there for them, and is kept as it was', async () => {
   const client = await danasClient('propose', { dana: { role: 'finance' } });
   const added = await costSaved(client, makeFee({ project: WEBSITE, payments: ['PL-1', 'PL-3'] }));
   const { cost } = z.object({ cost: z.looseObject({}) }).parse(added[1]);
@@ -119,7 +119,7 @@ test('a fee kept for a payment a person does not see is not theirs to change, an
   const refused = await costSaved(client, { ...cost, amount: 900, payments: ['PL-1'] }, 'cost.edit');
   await client.setDana({ role: 'finance' });
   const again = await costSaved(client, cost, 'cost.edit');
-  assert.deepEqual([added[0], refused, again[0]], [200, [403, { error: OUT_OF_REACH }], 200]);
+  assert.deepEqual([added[0], refused, again[0]], [200, [404, { error: 'no procurement CO-001 on the chart' }], 200]);
 });
 
 test('AC4: an AI client that names a project nobody has is refused, never booked on the whole company', async () => {

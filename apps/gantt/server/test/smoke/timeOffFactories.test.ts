@@ -5,7 +5,6 @@
  * that keeps what it is told at the version it was opened on.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import {
   FIRST_ID,
@@ -34,12 +33,12 @@ test('time off is Dana’s three days of leave, waiting since Thursday, and sent
   assert.deepEqual([makeKeptTimeOff({ note: '' }).note, makeSentTimeOff({ hours: 2 }).hours], ['', 2]);
 });
 
-test('Dana changes time off as a member, and Pat decides on it as a manager', () => {
+test('Dana changes time off as a member, and Pat decides on it as one who may edit it', () => {
   const change = { action: 'timeOff.ask', by: 'dev-1', comment: '', summary: 'told by the page' };
   assert.deepEqual(makeTimeOffChange('timeOff.ask'), change);
   const [dana, pat] = [makeMaking('timeOff.ask'), makeDeciding('timeOff.approve', { at: '2026-12-04T09:00' })];
-  assert.deepEqual([dana.change, dana.access, dana.role], [change, ROLE_TEMPLATES.member, 'member']);
-  assert.deepEqual([pat.change.by, pat.access, pat.role], ['pm-1', ROLE_TEMPLATES.manager, 'manager']);
+  assert.deepEqual([dana.change, dana.rights.mayByRole('timeOff', 'decide', 'pm-1')], [change, false]);
+  assert.deepEqual([pat.change.by, pat.rights.mayByRole('timeOff', 'decide', 'dev-1')], ['pm-1', true]);
   assert.deepEqual([dana.at, pat.at, [...pat.people]], ['2026-12-03T14:05', '2026-12-04T09:00', ['dev-1', 'pm-1']]);
 });
 

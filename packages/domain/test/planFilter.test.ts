@@ -13,19 +13,23 @@ import { test } from 'vitest';
 import type { GanttCost } from '../src/cost.ts';
 import type { GanttItem } from '../src/plan.ts';
 import { filterPlan, isFiltering, type PlanFilter } from '../src/planFilter.ts';
+import { taskPlacesOf } from '../src/taskPlaces.ts';
 import { makeCost, makePayment, makePlan, makeUnplaced, makeWork } from './plans.ts';
 
 /** The day the filters are asked. */
 const TODAY = '2026-12-03';
 
+/** That day, every task hours were logged on being on the plan. */
+const ASKED = { today: TODAY, places: taskPlacesOf([]) };
+
 /** Whether the filter keeps a task of these fields. */
 function isTaskKept(filter: PlanFilter, over: Partial<GanttItem> = {}): boolean {
-  return filterPlan(makePlan({ items: [makeWork(over)] }), filter, TODAY).plan.items.length === 1;
+  return filterPlan(makePlan({ items: [makeWork(over)] }), filter, ASKED).plan.items.length === 1;
 }
 
 /** Whether the filter keeps a procurement of these fields. */
 function isCostKept(filter: PlanFilter, over: Partial<GanttCost> = {}): boolean {
-  return filterPlan(makePlan({ costs: [makeCost(over)] }), filter, TODAY).plan.costs?.length === 1;
+  return filterPlan(makePlan({ costs: [makeCost(over)] }), filter, ASKED).plan.costs?.length === 1;
 }
 
 /** Each named case with whether it was kept. */
@@ -94,7 +98,7 @@ test('overdue keeps a task with no due day past its milestone’s, though the mi
   ];
   const plan = makePlan({ items: [past, ahead, ...dayless] });
   const kept = [{ overdue: true }, { overdue: true, people: ['dana'] }].map((filter) =>
-    filterPlan(plan, filter, TODAY).plan.items.map(({ key }) => key),
+    filterPlan(plan, filter, ASKED).plan.items.map(({ key }) => key),
   );
   assert.deepEqual(kept, [['AC-9', 'AC-1'], ['AC-1']]);
 });
@@ -106,7 +110,7 @@ test('a parent does not come with its children, nor a child with its parent; the
   ];
   const plan = makePlan({ items: [parent, child] });
   assert.deepEqual(
-    [filterPlan(plan, { people: ['dana'] }, TODAY), filterPlan(plan, { task: 'AC-9' }, TODAY)].map((filtered) =>
+    [filterPlan(plan, { people: ['dana'] }, ASKED), filterPlan(plan, { task: 'AC-9' }, ASKED)].map((filtered) =>
       filtered.plan.items.map(({ key, epic }) => [key, epic]),
     ),
     [[['AC-1', 'AC-9']], [['AC-9', null]]],
@@ -118,7 +122,7 @@ test('a payment is in a period on the day it is expected and each day money came
   const payment = makePayment({ received: [{ date: '2026-11-05', amount: 10 }] });
   const plan = makePlan({ items: [milestone], payments: [payment] });
   const kept = (from: string, to = from): number | undefined =>
-    filterPlan(plan, { from, to }, TODAY).plan.payments?.length;
+    filterPlan(plan, { from, to }, ASKED).plan.payments?.length;
   assert.deepEqual(
     [kept('2026-12-21'), kept('2026-11-05'), kept('2026-12-15'), kept('2026-11-06', '2026-12-20')],
     [1, 1, 0, 0],
@@ -128,13 +132,13 @@ test('a payment is in a period on the day it is expected and each day money came
 test('a payment with no agreed day is of its own project, and one of no project is of none', () => {
   const unplaced = [makeUnplaced({ id: 'P-1', reason: 'noDate', project: 'site' }), makeUnplaced({ id: 'P-2' })];
   const kept = (projects: string[]): string[] | undefined =>
-    filterPlan(makePlan({ unplaced }), { projects }, TODAY).plan.unplaced?.map(({ id }) => id);
+    filterPlan(makePlan({ unplaced }), { projects }, ASKED).plan.unplaced?.map(({ id }) => id);
   assert.deepEqual([kept(['site']), kept(['app'])], [['P-1'], []]);
 });
 
 test('a receivable the chart could not place is in a period by its contract and receipts', () => {
   const plan = makePlan({ unplaced: [makeUnplaced({ received: [{ date: '2026-11-05', amount: 10 }] })] });
-  const kept = (filter: PlanFilter): number | undefined => filterPlan(plan, filter, TODAY).plan.unplaced?.length;
+  const kept = (filter: PlanFilter): number | undefined => filterPlan(plan, filter, ASKED).plan.unplaced?.length;
   assert.deepEqual(
     [
       kept({ from: '2026-12-15', to: '2026-12-15' }),
@@ -178,7 +182,7 @@ test('what is asked only of a task keeps no payment and no procurement, and a pe
   const plan = makePlan({ items: [makeWork()], payments: [makePayment()], costs: [makeCost({ owner: 'dana' })] });
   const asked: PlanFilter[] = [{ task: 'AC-1' }, { statuses: ['In Progress'] }, { dueBefore: '2027-01-01' }];
   assert.deepEqual(
-    [...asked, { people: ['dana'] }].map((filter) => filterPlan(plan, filter, TODAY).leftOut),
+    [...asked, { people: ['dana'] }].map((filter) => filterPlan(plan, filter, ASKED).leftOut),
     [
       { items: 0, payments: 1, costs: 1 },
       { items: 0, payments: 1, costs: 1 },

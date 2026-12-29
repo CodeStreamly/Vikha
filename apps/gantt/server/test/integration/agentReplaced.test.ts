@@ -10,6 +10,7 @@ import { test } from 'vitest';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
+import { seatOf } from '../memoryMembers.ts';
 import { makeCodePlace } from '../access.ts';
 import { makeEmail, makeIssuedToken } from '../factories.ts';
 import { withMigrated } from './databases.ts';
@@ -92,12 +93,12 @@ test('AC6, AC7: one who left a workspace and joined again finds no client there;
     const { client, acme, lumen } = await inBoth(db);
     await client.into([makeCodePlace({ workspace: lumen, person: makeOmar() })], 5);
     const code = await client.asked([dana(acme), dana(lumen)]);
-    const members = new DbMembers(db);
+    const members = new DbMembers(db, assert.fail);
     const member = { email: makeEmail(), person: null, role: 'member', state: 'left' } as const;
     const change = { by: makeEmail('nadia'), note: '' };
-    await members.keep(lumen, { ...change, member: workspaceMember(member) });
+    await members.change(lumen, seatOf({ ...change, member: workspaceMember(member) }));
     await client.whole.rotate(digestOf(2), [makeIssuedToken(3)], NOW);
-    await members.keep(lumen, { ...change, member: workspaceMember({ ...member, state: 'active' }) });
+    await members.change(lumen, seatOf({ ...change, member: workspaceMember({ ...member, state: 'active' }) }));
     assert.deepEqual(
       [await client.worksIn(3), await client.stands(), (await client.whole.code(code.digest))?.places.length],
       [1, ['Acme propose Dana', 'Lumen Works read Omar'], 1],

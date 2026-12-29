@@ -35,7 +35,7 @@ const CHECK = [checkSave, { name: 'check', what: 'decision about a check', missi
 const MARK = [markSave, { name: 'mark', what: 'mark on a task', missing: 'task' }] as const;
 
 /** A decision about a problem, as it is read and called. */
-const PROBLEM = [problemSave, { name: 'problem', what: 'decision about a problem', missing: 'problem' }] as const;
+const PROBLEM = [problemSave, { name: 'problem', what: 'decision about a problem' }] as const;
 
 /** The routes of the decisions; what each of them needs is judged on the plan as the person sees it. */
 export function decisionRoutes(app: Hono<Bound>): void {

@@ -9,9 +9,10 @@
  * @security a tracker's account and its projects - checked only by one who sees every project, and with the token kept
  *   only at the address and for the account it was typed for
  */
-import type { Access, TrackerAsked, TrackerSeen } from '@vikha/domain';
+import type { TrackerAsked, TrackerSeen } from '@vikha/domain';
 import { RefusedError } from '../domain/recording.ts';
 import { signInAsked } from '../domain/trackerCheck.ts';
+import type { Rights } from '../domain/rights.ts';
 import { refuseUnlessAllSeen } from '../domain/wholeWorkspace.ts';
 import type { TrackerAccounts } from './trackerPorts.ts';
 import type { CopyWorkspace } from './workspace.ts';
@@ -28,13 +29,13 @@ export class TrackerCheck {
   }
 
   /**
-   * What the tracker says of the account asked about, to one who sees these projects.
+   * What the tracker says of the account asked about, to one with these rights.
    *
    * @throws OutOfReachError when they do not see every project; RefusedError when no workspace is held, and as
    * {@link signInAsked} and {@link TrackerAccounts.seenBy} do.
    */
-  async check(projects: Access['projects'], asked: TrackerAsked): Promise<TrackerSeen> {
-    refuseUnlessAllSeen(projects, "checks the tracker's connection");
+  async check(rights: Rights, asked: TrackerAsked): Promise<TrackerSeen> {
+    refuseUnlessAllSeen(rights, "checks the tracker's connection");
     const held = this.#copy.held();
     if (held === null) throw new RefusedError('This copy holds no workspace');
     return this.#accounts.seenBy(signInAsked(held, asked, this.#copy.parts().fixed));

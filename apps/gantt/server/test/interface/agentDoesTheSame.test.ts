@@ -81,7 +81,7 @@ const BY_PERSON: Shared = [
 const WAITING = [
   ...['DELETE /api/workspace/example', 'POST /api/invitations', 'POST /api/updates/check', 'POST /api/workspaces'],
   ...['PUT /api/members', 'PUT /api/settings', 'PUT /api/updates/channel', 'PUT /api/updates/night'],
-  'PUT /api/workspace',
+  ...['POST /api/workspace/roles', 'PUT /api/workspace'],
 ];
 
 /** Every name of the groups. */

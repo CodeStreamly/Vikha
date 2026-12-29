@@ -63,7 +63,7 @@ export function makeCardStep(over: Partial<CardStep> = {}): CardStep {
 /** Pat, who is sent the agreement and may set the leave, changing a card on a plan with Dana and Pat, at 14:05 on 3 Dec 2026. */
 export function makeCardChanging(over: Partial<CardChanging> = {}): CardChanging {
   const people = new Set(['dev-1', 'pm-1']);
-  const may = { isAgreementSeen: true, canSetLeave: true };
+  const may = { contacts: 'change', agreement: 'change', canSetLeave: true } as const;
   return { change: makeCardChange(), people, ...may, at: '2026-12-03T14:05', ...over };
 }
 

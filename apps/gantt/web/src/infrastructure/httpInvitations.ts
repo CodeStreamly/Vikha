@@ -15,8 +15,8 @@ import {
   type Invited,
   type OpenInvitation,
 } from '../application/invitation.ts';
-import { memberOf, ROLES } from './httpMembers.ts';
-import { fieldOf, jsonRequest, oneOf, type Fetch, type Reply } from './serverAnswer.ts';
+import { memberOf } from './httpMembers.ts';
+import { fieldOf, jsonRequest, type Fetch, type Reply } from './serverAnswer.ts';
 
 /** The statuses the server refuses with, saying why. */
 const REFUSED = new Set([400, 401, 403, 404, 410, 422]);
@@ -34,10 +34,9 @@ function failureOf(status: number, body: unknown): Error {
 /** The invitation an answer says a link opens; null when a field is missing or of another type. */
 function invitationOf(body: unknown): OpenInvitation | null {
   const workspace = fieldOf(fieldOf(body, 'workspace'), 'name');
-  const [email, by] = [fieldOf(body, 'email'), fieldOf(body, 'by')];
-  const role = oneOf(ROLES, fieldOf(body, 'role'));
+  const [email, role, by] = [fieldOf(body, 'email'), fieldOf(body, 'role'), fieldOf(body, 'by')];
   if (typeof workspace !== 'string' || typeof email !== 'string' || typeof by !== 'string') return null;
-  return role === null ? null : { workspace, email, role, by };
+  return typeof role === 'string' ? { workspace, email, role, by } : null;
 }
 
 /** The length of a day in a moment the server writes: `2026-12-10`. */

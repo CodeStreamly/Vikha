@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** Invoice tasks on the plan a person sees: there with the money area, absent with all that comes with them without it. */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type GanttPlan, type GanttProject } from '@vikha/domain';
+import { readyRole, type GanttPlan, type GanttProject } from '@vikha/domain';
 import { test } from 'vitest';
 import { planSeen } from '../../src/domain/seen.ts';
+import { namedOnInvoiceTasks } from '../../src/domain/seenMoney.ts';
 import { makeInvoicedPlan, makeMilestone, makeViewer } from '../planning.ts';
+import { rightsBy, rightsByEach } from '../rights.ts';
+import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** Every project, the time off, and no money. */
 const NO_MONEY: Access = ROLE_TEMPLATES.member;
@@ -80,4 +83,21 @@ test('the workspace’s own people and the person themselves are on the plan wha
       [everyone, everyone],
     ],
   );
+});
+
+test('a colleague who holds nothing on a project but its invoice is not sent to one who sees no payments', () => {
+  const plan = makeInvoicedPlan();
+  const team = new Set(['dev-1', 'pm-1', 'dev-9']);
+  const sentTo = (id: 'member' | 'manager'): string[] => {
+    const rights = rightsBy({ ...readyRole(id), id: 'R-1' }, plan, { projects: ['site'] });
+    return planSeen(plan, { rights, team }).people.map((one) => one.id);
+  };
+  assert.deepEqual([sentTo('member').includes('dev-9'), sentTo('manager').includes('dev-9')], [false, true]);
+});
+
+test('the team of a project is told of only where its payments are open, whatever its invoices name', () => {
+  const plan = makeInvoicedPlan({ projects: [makeProject('site', ['dev-1']), makeProject('app', ['pm-1'])] });
+  const rights = rightsByEach([[{ payments: { do: ['see'], whose: 'projects' } }, ['app']]], plan);
+  const named = namedOnInvoiceTasks({ ...plan, items: [] }, rights);
+  assert.deepEqual([...named], ['dev-1']);
 });

@@ -13,7 +13,7 @@
  */
 import { CostsService } from '../src/application/costs.ts';
 import { PaymentsService } from '../src/application/money.ts';
-import type { WorkAdding, WorkspaceMember } from '@vikha/domain';
+import type { WorkAdding } from '@vikha/domain';
 import type {
   DemoCard,
   DemoContent,
@@ -23,8 +23,6 @@ import type {
   DemoRequest,
   DemoMember,
   DemoSpan,
-  MemberChange,
-  MembersStore,
   TaskSource,
 } from '../src/application/ports.ts';
 import { ProfilesService } from '../src/application/profiles.ts';
@@ -42,6 +40,7 @@ import type { Fixed } from '../src/domain/settingsRunning.ts';
 import { deleteExample, makeRecords, type MemoryRecords } from './memoryRecords.ts';
 import { paymentsDoc, sourcedTasks, teamFile } from './support.ts';
 import { MemoryConnecting } from './connecting.ts';
+import { MemoryMembers } from './memoryMembers.ts';
 import { namingOver } from './projects.ts';
 import { MemoryBelonging, MemoryFolders, MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { NOBODY } from './signingIn.ts';
@@ -234,7 +233,7 @@ function partsOver({ calendar, connecting, fixed, ...records }: MadeOver, worksp
   const away = connecting.sourcesOf(workspace, zone);
   const plans = new PlanService({ tasks: tasksOf(workspace), team, clock, calendar: away, projects: store, ...kept });
   const books = { payments, plans, clock };
-  const [money, bought] = [new PaymentsService(books), new CostsService(costs, books)];
+  const [money, bought] = [new PaymentsService(books), new CostsService(costs, { ...books, team })];
   const kinds = { projects: namingOver(store, books), tasks: tasksOver(ownTasks, books) };
   const parts = { money, costs: bought, ...kinds, decisions, work };
   const own = { profiles, team, zone, clock, tracker: trackerOf(workspace), fixed: workspace === null ? {} : fixed };
@@ -279,22 +278,4 @@ export async function openExample(brought: Partial<MemoryStudio>): Promise<Memor
   Object.assign(memory.studio, brought);
   await memory.copy.welcome(makeNewcomer());
   return memory;
-}
-
-/** The members kept in memory, per workspace, with every change in order. */
-export class MemoryMembers implements MembersStore {
-  readonly changes: (MemberChange & { readonly workspace: string })[] = [];
-
-  /** The workspace's last change per email. */
-  kept(workspace: string): Promise<WorkspaceMember[]> {
-    const last = new Map<string, WorkspaceMember>();
-    for (const change of this.changes) if (change.workspace === workspace) last.set(change.member.email, change.member);
-    return Promise.resolve([...last.values()]);
-  }
-
-  /** Keep the change. */
-  keep(workspace: string, change: MemberChange): Promise<void> {
-    this.changes.push({ workspace, ...change });
-    return Promise.resolve();
-  }
 }

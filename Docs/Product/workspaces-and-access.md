@@ -13,9 +13,10 @@ browser at all.
 - **Inviting people.** Once Google is set up, you give one or several e-mail addresses and get a link for each, to send
   yourself. It works for seven days, and can be made anew or withdrawn. The person joins with the Google account of
   that address.
-- **Roles.** A person has one role, manager, team member or finance, and the projects it is for. «Roles» lists the other
-  ready ones too: giving one of those, a second role or an exception is refused when saved.
-- **Money is apart.** The owner, managers and finance see it; a team member and a client do not.
+- **Roles.** A person has one role and the projects it is for. A role is a name with rights ticked in it; the company
+  changes the ready ones and adds its own: [What does a role give?](workspaces-and-access/roles.md)
+- **Money is apart.** From the start the owner, project managers, sponsors and finance see it; what people are paid, only
+  the owner, finance and each person their own.
 - **Your own settings.** Your name and photo in this company, the language and the look of the page.
 - **Leaving.** You sign out from the menu at your name. The owner may delete the whole company, for good.
 
@@ -23,8 +24,7 @@ browser at all.
 
 - Invitations sent by e-mail, or one link for everybody (#390)
 - Handing the company over to another owner (#398)
-- A role on each project, and a sponsor, an observer and other roles (#439)
-- Roles changed or added by the company, and exceptions to them (#440)
+- A role on each project, several roles for one person, and exceptions (#439)
 - A client let into a project (#442)
 - A new company's days counted by its own clock: Kyiv time until it is set (#731)
 - Seeing where you are signed in, and signing out everywhere else (#399)

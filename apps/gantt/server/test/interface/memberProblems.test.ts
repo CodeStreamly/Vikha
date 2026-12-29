@@ -9,16 +9,17 @@
  * Called without a socket, as the router answers; Dana (`access-1`) is on the team, Nadia owns the workspace.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, workspaceMember, type WorkspaceMember, type WorkspaceProblems } from '@vikha/domain';
+import { workspaceMember, type WorkspaceMember, type WorkspaceProblems } from '@vikha/domain';
 import { test } from 'vitest';
 import type { CopyWorkspace } from '../../src/application/workspace.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import { followedOver } from '../changing.ts';
-import { MemoryMembers } from '../copying.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { makeSignedInApp } from '../signedIn.ts';
 import { makeWorkspaceChange, makeSaver } from '../workspaces.ts';
+import { makeRights } from '../rights.ts';
 
 /** Every choice the owner has, the first again last. */
 function makeChoices(): readonly WorkspaceProblems[] {
@@ -108,7 +109,7 @@ test('AC6: an open page of one without the settings is told each time the choice
   const { changes, feed } = followedOver(over);
   await choose(over.workspace, { to: 'github' });
   const stop = new AbortController();
-  const member = { access: () => Promise.resolve(ROLE_TEMPLATES.member), email: makeEmail(), held: null };
+  const member = { rights: () => Promise.resolve(makeRights({ role: 'member' })), email: makeEmail(), held: null };
   const marks = changes.marks(member, stop.signal);
   const first = (await marks.next()).value;
   await choose(over.workspace, { to: 'off' });

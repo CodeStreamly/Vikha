@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Keeping a person's card: changed by one who may edit people, over the version they opened
+ * Keeping a person's card: changed by one who may change that person's, over the version they opened
  * (`domain/keepingCards.ts`).
  *
  * @remarks
@@ -9,9 +9,11 @@
  * the person as the one asking sees them, since the page puts them in place of its own.
  */
 import type { CardChange, GanttPerson } from '@vikha/domain';
-import { changedCard, withCard, type CardSent } from '../domain/keepingCards.ts';
+import { changedCard, withCard, type CardChanging, type CardSent, type PartOpen } from '../domain/keepingCards.ts';
+import { LackingRightError, OF_PEOPLE } from '../domain/needs.ts';
 import { peopleReached } from '../domain/seen.ts';
-import { isAgreementSeen, withCardSeen } from '../domain/seenCards.ts';
+import type { Rights } from '../domain/rights.ts';
+import { isAgreementTold, isCardSeen, withCardSeen } from '../domain/seenCards.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
 import { NotFoundError } from './money.ts';
 import type { CardsStore, Clock } from './ports.ts';
@@ -32,11 +34,23 @@ export interface CardAsked {
   readonly card: CardSent;
 }
 
+/** What the agreement and the rest of this person's card are to somebody. */
+function partsOpen(rights: Rights, id: string): Pick<CardChanging, 'contacts' | 'agreement'> {
+  const openTo = (kind: 'people' | 'contracts', isTold: boolean): PartOpen => {
+    if (rights.mayByRole(kind, 'change', id)) return 'change';
+    return isTold ? 'see' : 'closed';
+  };
+  return {
+    contacts: openTo('people', isCardSeen(rights, id)),
+    agreement: openTo('contracts', isAgreementTold(rights, id)),
+  };
+}
+
 /**
  * Keep what this change makes of the person's card; returns the person as the one asking sees them.
  *
  * @throws NotFoundError for a person the one asking does not see; ConflictError when the card changed since it was
- * opened; RefusedError as `changedCard`.
+ * opened; LackingRightError for a card they are not sent, whose version they cannot know; what `changedCard` throws.
  */
 export async function keepCard(
   { plans, copy, clock, cards }: CardSources,
@@ -47,9 +61,11 @@ export async function keepCard(
   const viewer = await viewerOf(copy, asker);
   const person = peopleReached(plan, viewer).find((one) => one.id === id);
   if (person === undefined) throw new NotFoundError(id);
+  const { rights } = viewer;
+  if (!isCardSeen(rights, id)) throw new LackingRightError(OF_PEOPLE.seen);
   const people = new Set(plan.people.map((one) => one.id));
-  const may = { isAgreementSeen: isAgreementSeen(viewer, id), canSetLeave: viewer.access.areas.timeOff === 'edit' };
-  const changing = { change, people, ...may, at: clock.minute() };
+  const canSetLeave = rights.mayByRole('timeOff', 'decide', id);
+  const changing = { change, people, ...partsOpen(rights, id), canSetLeave, at: clock.minute() };
   const kept = await cards.change({ id, seen }, (held) => changedCard(held, card, changing));
-  return withCardSeen(withCard(person, kept), viewer);
+  return withCardSeen(withCard(person, kept), rights);
 }

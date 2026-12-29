@@ -27,9 +27,11 @@ const MAX_NOTE = 2000;
 /** The longest title or vendor. */
 const MAX_TEXT = 200;
 
-/** What a procurement may refer to: the plan's people and projects, and our database's payments. */
-interface Known {
+/** What a procurement may refer to: the plan's people and projects, those it may be given to, and our database's payments. */
+export interface Known {
   readonly people: ReadonlySet<string>;
+  /** Whose a procurement may be, as its person knows them. */
+  readonly owners: ReadonlySet<string | null>;
   readonly projects: ReadonlySet<string>;
   readonly payments: ReadonlySet<string>;
 }
@@ -84,7 +86,7 @@ function moneyOf(cost: GanttCost): string | null {
 function unknownRef(cost: GanttCost, known: Known): string | null {
   const refs = [
     ['project', cost.project, known.projects],
-    ['owner', cost.owner, known.people],
+    ['owner', cost.owner, known.owners],
   ] as const;
   const wrong = refs.find(([, value, held]) => value !== null && !held.has(value));
   return wrong === undefined ? null : `${wrong[0]} ${String(wrong[1])} is not on the plan`;

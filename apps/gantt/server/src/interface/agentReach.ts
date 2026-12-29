@@ -19,24 +19,22 @@
  * @security every call of an agent - it reaches the workspaces its credential is of, and no other
  */
 import type { AuthInfo } from '@modelcontextprotocol/server';
-import { accessOf, ROLE_TEMPLATES, type Access, type MemberRights } from '@vikha/domain';
 import { viewerOf, type Asker } from '../application/author.ts';
 import type { AgentRights, Grant, GrantPerson } from '../domain/access.ts';
+import type { Rights } from '../domain/rights.ts';
 import type { Viewer } from '../domain/seen.ts';
 import { keyDigest } from './agentKey.ts';
 import type { ServedWorkspaces, Services } from './services.ts';
 
-/** What an agent reads and does with: an access, and the person it acts for (none for the owner's). */
+/** What an agent reads and does with: the rights, and the person it acts for (none for the owner's). */
 export interface Reach {
-  readonly access: Access;
+  readonly rights: Rights;
   readonly person: GrantPerson | null;
-  /** The rights as the workspace keeps them, for what no area says: who makes projects, who is a client. */
-  readonly member: MemberRights;
 }
 
-/** Whom an agent asks for: its access, known by its person's email (null: the owner's). */
-export function askerOf({ access, person }: Omit<Reach, 'member'>): Asker {
-  return { access, email: person?.email ?? null };
+/** Whom an agent asks for: its rights, known by its person's email (null: the owner's). */
+export function askerOf({ rights, person }: Reach): Asker {
+  return { rights, email: person?.email ?? null };
 }
 
 /** Whom an agent reads the plan of this workspace for, as the plan is narrowed for them. */
@@ -55,12 +53,10 @@ export interface OpenedWorkspace {
   readonly grant: Grant | null;
 }
 
-/** The owner's reach: the workspace's key, and a grant that names nobody. */
-export const OWNERS: Reach = {
-  access: ROLE_TEMPLATES.owner,
-  person: null,
-  member: { role: 'owner', access: {}, state: 'active' },
-};
+/** The owner's reach in this workspace: the workspace's key, and a grant that names nobody. */
+async function ownersReach({ team }: Services): Promise<Reach> {
+  return { rights: await team.ownersRights(), person: null };
+}
 
 /** The start of a principal that holds a workspace's key. */
 const KEY = 'key:';
@@ -91,21 +87,21 @@ export function principalIn(verified: AuthInfo | undefined): string | null {
 }
 
 /**
- * The reach of a grant now: its person's access while they are in the workspace; with no person, the owner's on a
+ * The reach of a grant now: its person's rights while they are in the workspace; with no person, the owner's on a
  * copy without sign-in and none on one with it.
  */
 async function reachOfGrant(services: Services, grant: Pick<Grant, 'person'>): Promise<Reach | null> {
   const { person } = grant;
-  if (person === null) return services.signIn === null ? OWNERS : null;
+  if (person === null) return services.signIn === null ? ownersReach(services) : null;
   const member = await services.team.grantedAs(person.email);
-  return member?.state === 'active' ? { access: accessOf(member), person, member } : null;
+  return member?.state === 'active' ? { rights: await services.team.rightsOf(member, person.email), person } : null;
 }
 
 /** The workspace opened with the key of this digest, with the owner's reach; none once the key was replaced. */
 async function openedByKey(served: ServedWorkspaces, digest: string): Promise<readonly OpenedWorkspace[]> {
   const services = await served.forKey(digest);
   const isKept = services !== null && (await services.agentKeys.digest()) === digest;
-  return isKept ? [{ services, reach: OWNERS, rights: 'propose', grant: null }] : [];
+  return isKept ? [{ services, reach: await ownersReach(services), rights: 'propose', grant: null }] : [];
 }
 
 /** The workspace this grant opens; null once its person left it. */

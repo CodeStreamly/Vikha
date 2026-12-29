@@ -11,15 +11,14 @@
  * @security every save - who may make a project is judged by the person the client acts for, as on the page, and its
  *   author is that person; only the workspace's key names another
  */
-import { mayAddProjects } from '@vikha/domain';
 import { z } from 'zod';
 import type { Asker } from '../application/author.ts';
 import { heldClock } from '../application/copyParts.ts';
 import type { NamingAsked } from '../domain/changingProjects.ts';
 import type { ProjectShown } from '../domain/projectShown.ts';
 import { RefusedError } from '../domain/recording.ts';
-import { isProjectReached } from '../domain/seen.ts';
-import type { Caller, Need } from './agentAnswers.ts';
+import { PROJECT_NAMED } from '../domain/needs.ts';
+import type { Caller } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { askerOf } from './agentReach.ts';
 import { AUTHOR, projectSaid, signed } from './agentRecords.ts';
@@ -28,9 +27,6 @@ import { CHANGES } from './agentWork.ts';
 import { MAKERS_ONLY } from './rights.ts';
 import type { Services } from './services.ts';
 import { PROJECT_KEY } from './workspaceBodies.ts';
-
-/** What changing what a project is called needs, as the page's form does. */
-const NAMING: Need = { area: 'chart', level: 'edit', orArea: 'settings' };
 
 /** The names a project had. */
 const FORMER = z
@@ -89,7 +85,7 @@ const CHANGE = z.strictObject({
  * @throws RefusedError when they do not.
  */
 function makerOf(caller: Caller): Asker {
-  if (!mayAddProjects(caller.member)) throw new RefusedError(MAKERS_ONLY);
+  if (!caller.rights.may('plan', 'create')) throw new RefusedError(MAKERS_ONLY);
   return askerOf(caller);
 }
 
@@ -111,14 +107,12 @@ async function change(services: Services, sent: z.infer<typeof CHANGE>, caller: 
   const { by, comment, project: called, ...said } = sent;
   const asked: NamingAsked = said;
   if (Object.keys(said).length === 0) throw new RefusedError('Name at least one field to change');
-  const { projects } = caller.access;
+  const { rights } = caller;
   const id = await projectSaid(services, called, caller);
-  const held = (await services.plan.last()).plan.projects.find(
-    (one) => one.id === id && isProjectReached(projects, id),
-  );
+  const held = (await services.plan.last()).plan.projects.find((one) => one.id === id && rights.sees(id));
   if (held === undefined) throw new RefusedError(`No project «${called}» among those that may be seen`);
   const line = await signed(services, caller, { action: 'project.edit', by, comment });
-  return services.projects.change({ id: held.id, seen: held.log?.length ?? 0, projects }, asked, line);
+  return services.projects.change({ id: held.id, seen: held.log?.length ?? 0, rights }, asked, line);
 }
 
 /** The tools of the projects. */
@@ -130,7 +124,7 @@ export const PROJECTS: readonly Registering[] = [
     description:
       'Makes a project and answers with it: one whose tasks are kept in Vikha, for which only name is needed, or one ' +
       'of the connected tracker’s, for which only tracker is: it is only read, and its tasks come with the first ' +
-      'pull, which starts by itself. Making one is for the owner and the managers of the workspace.',
+      'pull, which starts by itself. Making one is for whoever may make projects in the workspace.',
     run: async (services, sent, caller) => ({ project: await create(services, sent, caller) }),
   }),
   tool({
@@ -138,13 +132,13 @@ export const PROJECTS: readonly Registering[] = [
     description:
       'The projects the connected tracker shows the workspace’s account, to make one of with create_project: the key ' +
       'and the name of each, and whether it is taken already, with the project that has it where the person sees ' +
-      'that one. For the owner and the managers of the workspace.',
+      'that one. For whoever may make projects in the workspace.',
     hints: { ...READS, openWorldHint: true },
     input: z.object({}),
     run: (services, _sent, caller) => services.trackerProjects.list(makerOf(caller)),
   }),
   tool({
-    ...{ name: 'change_project', title: 'Change a project', hints: CHANGES, need: NAMING, input: CHANGE },
+    ...{ name: 'change_project', title: 'Change a project', hints: CHANGES, need: PROJECT_NAMED, input: CHANGE },
     description:
       'Changes the fields named of a project and leaves the others as they are. Each change is a line of its ' +
       'history, with who made it, when and why. A name it leaves stays among its former names. Only a project whose ' +

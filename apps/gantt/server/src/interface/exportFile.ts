@@ -46,7 +46,14 @@ const TEXT = SAID.nullable();
 const NUMBER = z.number().nullable();
 
 /** The fields every line of a history has besides its action. */
-const LINE = { at: SAID, by: SAID, agent: SAID.exactOptional(), summary: SAID, comment: SAID };
+const LINE = {
+  at: SAID,
+  by: SAID,
+  agent: SAID.exactOptional(),
+  summary: SAID,
+  comment: SAID,
+  closed: z.literal(true).exactOptional(),
+};
 
 /** The agreement on a card, only when the person exporting is sent it. */
 const AGREEMENT = {

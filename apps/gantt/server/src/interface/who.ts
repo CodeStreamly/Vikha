@@ -22,7 +22,7 @@
  * name's: there every name gets 403 with `reason: "account-only"`, and so does, at the copy's own address, a name that
  * is in such workspaces alone.
  */
-import { mayAddProjects, type MemberRights, type WorkspaceMember } from '@vikha/domain';
+import type { MemberRights, WorkspaceMember } from '@vikha/domain';
 import type { Hono, MiddlewareHandler } from 'hono';
 import type { KeptName } from '../application/signInPorts.ts';
 import type { TeamAccess } from '../application/teamAccess.ts';
@@ -31,6 +31,7 @@ import { json, type Bound, type Ctx } from './answering.ts';
 import { arriving } from './arriving.ts';
 import { mailboxOf } from '../domain/enteredNames.ts';
 import { NotAllowedError } from '../domain/members.ts';
+import { givenTold, rolesSeen, type GivenTold, type RoleTold } from '../domain/rolesTold.ts';
 import { whoEnters } from './bodies.ts';
 import { bare, cookie } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
@@ -58,18 +59,40 @@ interface NewProjects {
   readonly projectMakers?: readonly string[];
 }
 
-/** A person as the page is told them: their address, null when they entered by name (#377), and their own rights. */
-type Told<P> = Omit<P, 'email'> & { readonly email: string | null; readonly rights: MemberRights | null } & NewProjects;
+/** What the person told may do: their role, what was set by hand, whether they are in, and what they were given. */
+type RightsTold = MemberRights & GivenTold;
+
+/** The person's rights, null for one who is not in the workspace, and the roles kept there that they are told of. */
+interface PlaceTold {
+  readonly rights: RightsTold | null;
+  readonly roles: readonly RoleTold[];
+}
+
+/** A person as the page is told them: their address, null when they entered by name (#377), and their own place. */
+type Told<P> = Omit<P, 'email'> & { readonly email: string | null } & PlaceTold & NewProjects;
+
+/**
+ * The person's place in the workspace, as their own row of its access has it.
+ *
+ * @security the roles of the workspace - all of them to who sees its roles or settings, else the person's own alone
+ */
+async function placeOf(team: TeamAccess, member: WorkspaceMember | null, email: string): Promise<PlaceTold> {
+  if (member === null) return { rights: null, roles: [] };
+  const [roles, held] = [await team.roles(), await team.rightsOf(member, email)];
+  const { role, access, state } = member;
+  return { rights: { role, access, state, ...givenTold(roles, member) }, roles: rolesSeen(roles, [member], held) };
+}
 
 /**
  * Whether the person makes projects, or who does.
  *
  * @security the people of the team who make projects - told to one who is in the workspace, never to a client of it
  */
-async function makingOf(team: TeamAccess, member: WorkspaceMember | null): Promise<NewProjects> {
-  if (mayAddProjects(member)) return { newProjects: true };
-  const isColleague = member?.state === 'active' && member.role !== 'client';
-  return isColleague ? { projectMakers: await team.projectMakers() } : {};
+async function makingOf(team: TeamAccess, member: WorkspaceMember | null, email: string): Promise<NewProjects> {
+  if (member?.state !== 'active') return {};
+  const held = await team.rightsOf(member, email);
+  if (held.may('plan', 'create')) return { newProjects: true };
+  return !held.isClient ? { projectMakers: await team.projectMakers() } : {};
 }
 
 /**
@@ -83,8 +106,8 @@ export async function toldOf<P extends { readonly email: string }>(
   person: P,
 ): Promise<Told<P>> {
   const member = await team.memberOf(person.email);
-  const rights = member === null ? null : { role: member.role, access: member.access, state: member.state };
-  return { ...person, email: mailboxOf(person.email), rights, ...(await makingOf(team, member)) };
+  const place = await placeOf(team, member, person.email);
+  return { ...person, email: mailboxOf(person.email), ...place, ...(await makingOf(team, member, person.email)) };
 }
 
 /** The person entering by this name: at a workspace's address only one already in it, elsewhere anyone. */

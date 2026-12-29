@@ -24,6 +24,7 @@ import { DbSettings } from '../../src/infrastructure/database/stores.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { wire } from '../../src/wiring.ts';
+import { seatOf } from '../memoryMembers.ts';
 import { EventReader } from '../changing.ts';
 import { makeNewcomer } from '../copying.ts';
 import { makeEmail, makeLogEntry, makeReceipt, makeStoredFee } from '../factories.ts';
@@ -71,7 +72,7 @@ function writesIn(db: Kysely<Database>, id: string): Write[] {
     ['caught up', () => workspaces.keepCaughtUp(id, '2026-12-03')],
     ['workspace', () => workspaces.keepChange(renamed, entry)],
     ['workspace moved', () => workspaces.keepChange({ ...renamed, address: 'acme-works' }, entry)],
-    ['member', () => new DbMembers(db).keep(id, { member, by: makeEmail('nadia'), note: '' })],
+    ['member', () => new DbMembers(db, assert.fail).change(id, seatOf({ member, by: makeEmail('nadia'), note: '' }))],
     ['settings', () => settings.keep('{"motto": "Ship it"}', null)],
     ['import', () => payments.load(importedDoc(), '2026-12-01T10:00')],
     ['receipts', () => payments.keepReceipts({ id: 'PL-1', seen: 0 }, [makeReceipt()], received)],

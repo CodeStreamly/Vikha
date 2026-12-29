@@ -14,7 +14,7 @@ import { makeOmar } from '../waiting.ts';
 /** Dana as a session shows her, and what it says an owner may do. */
 const [DANA, OWNERS] = [
   { name: 'Dana', email: makeEmail(), picture: null },
-  { role: 'owner', access: {}, state: 'active' },
+  { ...{ role: 'owner', access: {}, state: 'active' }, ...{ word: 'owner', roles: [], except: [] } },
 ];
 
 test("the owner's session is Dana's, both ways offered, the copy not empty, no names; fresh on every call", () => {
@@ -24,7 +24,7 @@ test("the owner's session is Dana's, both ways offered, the copy not empty, no n
       [
         200,
         {
-          person: { ...DANA, member: 'dev-1', role: 'owner', rights: OWNERS, newProjects: true },
+          person: { ...DANA, member: 'dev-1', role: 'owner', rights: OWNERS, roles: [], newProjects: true },
           ways: ['google', 'name'],
           empty: false,
           names: [],
@@ -47,7 +47,7 @@ test('Omar’s account is his own, vouched for by Google; an override changes on
 test('the person named is Dana (dev-1), the owner, who makes projects, no photo; an override changes its field; fresh each call', () => {
   assert.deepEqual(
     [makePersonNamed(), makePersonNamed({ role: 'member' })['role'], makePersonNamed() === makePersonNamed()],
-    [{ ...makeViewerNamed(), rights: OWNERS, newProjects: true }, 'member', false],
+    [{ ...makeViewerNamed(), rights: OWNERS, roles: [], newProjects: true }, 'member', false],
   );
 });
 

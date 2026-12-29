@@ -9,7 +9,7 @@
  * the app; Lee (`dev-9`) approved Pat's time off and is named by nothing else Dana is sent.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type KeptTimeOff, type TimeOffAction } from '@vikha/domain';
+import { taskPlacesOf, type KeptTimeOff, type TimeOffAction } from '@vikha/domain';
 import { test } from 'vitest';
 import { keepTimeOff } from '../../src/application/keptTimeOff.ts';
 import { NotFoundError } from '../../src/application/money.ts';
@@ -41,12 +41,15 @@ import {
 import { makeMilestone, makeMove, makeViewer } from '../planning.ts';
 import { makePicture, MemoryProfiles, profilesOver } from '../profiles.ts';
 import { makeKeptTimeOff, makeSentTimeOff, makeTimeOffChange, MemoryTimeOff } from '../timeOff.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { rightsTo } from '../rights.ts';
+import { ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** Dana's rights. */
 const ACCESS = makeMemberAccess(['app'], { people: 'edit', timeOff: 'edit' });
 
 /** Dana, asking. */
-const DANA = { access: ACCESS, email: makeEmail() };
+const DANA = { rights: rightsTo(ACCESS, 'dev-1', makeDecidedPlan()), email: makeEmail() };
 
 /** What every use case here is run over: the plan as last built, the copy and the clock. */
 function makeSources() {
@@ -58,7 +61,7 @@ function makeSources() {
 
 /** Dana doing this to the time off with this id (null: it begins), of this person. */
 function movedBy(timeOff: MemoryTimeOff, action: TimeOffAction, [id, person]: [string | null, string]) {
-  const by = { asker: DANA, role: 'member' as const, change: makeTimeOffChange(action) };
+  const by = { asker: DANA, change: makeTimeOffChange(action) };
   const off = makeSentTimeOff({ person, reason: 'We ship' });
   return keepTimeOff({ ...makeSources(), timeOff }, { id, seen: 0, off }, by);
 }
@@ -101,7 +104,10 @@ test.each([
 ] as const)(
   'to one who sees %s, no setting of one there by name is told, and a save leaves it as kept',
   async (_seen, projects, timeOff) => {
-    const asker = { access: makeMemberAccess(projects, { timeOff }), email: makeEmail() };
+    const asker = {
+      rights: rightsTo(makeMemberAccess(projects, { timeOff }), 'dev-1', makeDecidedPlan()),
+      email: makeEmail(),
+    };
     const plan = makePeoplePlan({
       ...makeDecidedPlan(),
       timeOff: [makeApproved('pm-1', 'dev-9'), makeApproved('dev-1', 'dev-9')],
@@ -189,7 +195,7 @@ test('a plan filtered down to where only a history names one whose records are s
     clock: { today: () => '2026-12-09' },
     settings: { read: () => Promise.resolve(null) },
   };
-  const { people } = (await readPlan(sources, { task: 'AC-1' }, { ...DANA, access: ROLE_TEMPLATES.owner })).plan;
+  const { people } = (await readPlan(sources, { task: 'AC-1' }, { ...DANA, rights: OWNERS_RIGHTS })).plan;
   assert.deepEqual(
     people.map((one) => [one.id, 'nameOnly' in one]),
     [
@@ -208,7 +214,10 @@ test('a file names who decided without their email, of all a person sees and of 
     madeAt: '2026-12-03T20:15',
   };
   const emails = [null, 'app'].map((project) =>
-    exported(from, makeViewer(ACCESS, 'dev-1', TEAM), project).plan.people.map(({ id, email }) => [id, email]),
+    exported(from, { rights: DANA.rights, team: new Set(TEAM) }, project).plan.people.map(({ id, email }) => [
+      id,
+      email,
+    ]),
   );
   const [pat, lee] = [
     ['pm-1', makeEmail('pm-1')],
@@ -252,8 +261,15 @@ test.each([
 test.each([{ people: ['pm-1'] }, { projects: ['app'] }, { mine: true }])(
   'the plan asked for with %j keeps whoever decided on a time off it keeps',
   (ask) => {
-    const plan = planSeen(makeDecidedPlan(), makeViewer(DECIDING, 'dev-1', TEAM));
-    const asked = builtAsked({ plan, notes: [] }, ask, { me: 'pm-1', today: '2026-12-03' }).plan;
+    const plan = planSeen(makeDecidedPlan(), {
+      rights: rightsTo(DECIDING, 'dev-1', makeDecidedPlan()),
+      team: new Set(TEAM),
+    });
+    const asked = builtAsked({ plan, notes: [] }, ask, {
+      me: 'pm-1',
+      today: '2026-12-03',
+      places: taskPlacesOf([]),
+    }).plan;
     assert.deepEqual(
       [asked.timeOff, asked.people.map(({ id }) => id)],
       [[makeApproved('pm-1', 'dev-9')], ['pm-1', 'dev-9']],

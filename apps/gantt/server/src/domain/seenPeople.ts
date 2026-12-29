@@ -12,7 +12,7 @@
  *   for a line of a history alone
  */
 import { withAuthors, type GanttPerson, type GanttPlan } from '@vikha/domain';
-import type { Looking } from './looking.ts';
+import type { Rights } from './rights.ts';
 import { withCardSeen } from './seenCards.ts';
 import { timeOffSeen } from './seenTimeOff.ts';
 import { DEFAULT_WEEK_HOURS } from './team.ts';
@@ -31,8 +31,8 @@ export function withAuthorsNamed(plan: GanttPlan, everybody: readonly GanttPerso
  * The plan with the people reached, each with their card and days away as the one who looks may see them, and by name
  * alone whoever else a history sent names.
  */
-export function withPeopleReached(plan: GanttPlan, isReached: (id: string) => boolean, looking: Looking): GanttPlan {
-  const people = plan.people.filter(({ id }) => isReached(id)).map((one) => withCardSeen(one, looking));
+export function withPeopleReached(plan: GanttPlan, isReached: (id: string) => boolean, rights: Rights): GanttPlan {
+  const people = plan.people.filter(({ id }) => isReached(id)).map((one) => withCardSeen(one, rights));
   const days = plan.timeOff.filter(({ person }) => isReached(person));
-  return withAuthorsNamed({ ...plan, people, timeOff: timeOffSeen(days, looking) }, plan.people);
+  return withAuthorsNamed({ ...plan, people, timeOff: timeOffSeen(days, rights) }, plan.people);
 }

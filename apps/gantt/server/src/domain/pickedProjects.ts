@@ -10,14 +10,14 @@
  * @security one who sees only some projects - a project of the tracker taken by another they do not see is told taken
  *   and no more, and so are the tasks whose keys start as its own do
  */
-import type { Access, TrackerProjectListed, TrackerProjects } from '@vikha/domain';
+import type { TrackerProjectListed, TrackerProjects } from '@vikha/domain';
 import type { ChangedProject } from './changingProjects.ts';
 import { madeOf, refuseMaker, type AnyMaking, type NamesAsked } from './makingProjects.ts';
 import { codeOfKey } from './namingChecks.ts';
 import { projectKey } from './projectKeys.ts';
 import type { KnownProject } from './projects.ts';
 import { RefusedError } from './recording.ts';
-import { isProjectReached } from './seen.ts';
+import type { Rights } from './rights.ts';
 import { filled } from './values.ts';
 
 /** A project as the tracker has it now, with the id Vikha keeps for it as a source. */
@@ -65,21 +65,21 @@ function isRead(chosen: TrackerProjects, key: string): boolean {
   return chosen === 'all' || chosen.includes(key);
 }
 
-/** What of a tracker's project is told is taken by: the projects known, those read, and those the person sees. */
+/** What of a tracker's project is told is taken by: the projects known, those read, and the person's rights. */
 interface TakenBeside {
   readonly known: readonly KnownProject[];
   readonly chosen: TrackerProjects;
-  readonly projects: Access['projects'];
+  readonly rights: Rights;
 }
 
-/** The tracker's projects as they are offered to one who sees these: each taken or not, and by what they see. */
+/** The tracker's projects as they are offered to one with these rights: each taken or not, and by what they see. */
 export function listedFor(
   found: readonly TrackerProjectFound[],
-  { known, chosen, projects }: TakenBeside,
+  { known, chosen, rights }: TakenBeside,
 ): TrackerProjectListed[] {
   return found.map(({ key, name, source }) => {
     const holder = holderOf(known, source);
-    const isSeen = holder !== undefined && isProjectReached(projects, holder.id);
+    const isSeen = holder !== undefined && rights.sees(holder.id);
     return {
       key,
       name,
@@ -90,11 +90,11 @@ export function listedFor(
 }
 
 /** Refuse a project whose tasks' keys would start as those of tasks kept in Vikha do, or would. */
-function refuseSameStart(known: readonly KnownProject[], key: string, { starts, projects }: Picking): void {
+function refuseSameStart(known: readonly KnownProject[], key: string, { starts, rights }: Picking): void {
   const holders = starts.flatMap(({ start, project }) => (start === key ? [project] : []));
   const [holder] = [...holders, ...known.flatMap((one) => (projectKey(one) === key ? [one.id] : []))];
   if (holder === undefined) return;
-  const seen = known.find(({ id }) => id === holder && isProjectReached(projects, id));
+  const seen = known.find(({ id }) => id === holder && rights.sees(id));
   const whose = seen === undefined ? 'another project' : `«${seen.name}»`;
   throw new RefusedError(
     `The keys of tasks of ${whose}, kept in Vikha, start with ${key}, as those of the tracker’s project do: ` +
@@ -117,7 +117,7 @@ export function pickedProject(
   const { key, name, source } = found;
   const held = holderOf(known, source);
   if (held !== undefined || isRead(picking.chosen, key)) {
-    const isSeen = held !== undefined && isProjectReached(picking.projects, held.id);
+    const isSeen = held !== undefined && picking.rights.sees(held.id);
     throw new TrackerProjectTakenError(key, isSeen ? held.name : null);
   }
   refuseSameStart(known, key, picking);

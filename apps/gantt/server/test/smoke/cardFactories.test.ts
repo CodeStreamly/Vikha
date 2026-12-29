@@ -39,13 +39,13 @@ test('a card is Dana’s, a contractor for the year, sent without the agreement'
   );
 });
 
-test('a change is Pat’s, by one who is sent the agreement and may set the leave, and its line says the role was empty', () => {
+test('a change is Pat’s, by one who may set the agreement and the leave, and its line says the role was empty', () => {
   const change = { action: 'person.edit', by: 'pm-1', comment: '', summary: 'told by the page' };
   assert.deepEqual([makeCardChange(), makeCardChange({ by: 'dev-1' }).by], [change, 'dev-1']);
   const { people, ...changing } = makeCardChanging({ at: '2026-12-04T09:00' });
   assert.deepEqual(
     [changing, [...people]],
-    [{ change, isAgreementSeen: true, canSetLeave: true, at: '2026-12-04T09:00' }, ['dev-1', 'pm-1']],
+    [{ change, contacts: 'change', agreement: 'change', canSetLeave: true, at: '2026-12-04T09:00' }, ['dev-1', 'pm-1']],
   );
   assert.deepEqual(makeCardStep(), { ...change, at: '2026-12-03T14:05', before: { role: '' } });
 });

@@ -36,7 +36,7 @@ import { endedEverywhere, movedAs, type Asked } from './connectionPlaces.ts';
 import { homeField } from './places.ts';
 import type { ServedWorkspaces, Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import { roleOfAsker } from './rights.ts';
+import { rightsIn } from './rights.ts';
 
 /** A grant's id in a path: a UUID in the copy, any short id in tests. */
 const GRANT = '/api/connections/:grant{[A-Za-z0-9-]{1,64}}';
@@ -55,7 +55,7 @@ async function rightsSet(c: Ctx, grant: string, text: string): Promise<Response 
   const rights = rightsChange(text);
   const before = (await clientHere(c, grant)).rights;
   if (rights === before) return null;
-  const isMoreOff = roleOfAsker(c, services) === 'client' && isMore(rights, before);
+  const isMoreOff = rightsIn(c).isClient && isMore(rights, before);
   if (isMoreOff) return json(c, 403, { error: NOT_BY_ROLE });
   await services.connections.change(grant, rights);
   return null;

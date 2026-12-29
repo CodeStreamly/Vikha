@@ -77,6 +77,11 @@ export function everyOf<T>(value: unknown, read: (item: unknown) => T | null): T
   return items.length === listed.length ? items : null;
 }
 
+/** The projects a value chooses, every one or by their ids or keys; null when it chooses none so. */
+export function projectsOf(value: unknown): 'all' | string[] | null {
+  return value === 'all' ? value : everyOf(value, (id) => (typeof id === 'string' ? id : null));
+}
+
 /** The status of a save over a version no longer kept. */
 const CONFLICT = 409;
 

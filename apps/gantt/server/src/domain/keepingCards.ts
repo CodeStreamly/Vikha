@@ -9,8 +9,9 @@
  * What a change touched is told here from the card as kept, never taken from the page: a line that touched the agreement
  * is read only by those the agreement is sent to (`seenCards.ts`).
  *
- * @security the agreement and the days of leave - the first changes only by one it is sent to, the second only by one who
- *   edits time off; whatever anyone else sends of them, they stay as they were
+ * @security a card - the agreement changes only by one who may change the person's contract, the rest only by one who
+ *   may change their card, and of it the days of leave only by one who also decides on their time off; a part closed to
+ *   whoever sends it stays as it was, whatever they send, so an answer never tells them of it
  */
 import {
   AGREEMENT_FIELDS,
@@ -25,6 +26,7 @@ import {
   type PersonWeek,
 } from '@vikha/domain';
 import { countriesOf } from './keepingCountries.ts';
+import { LackingRightError, OF_PEOPLE } from './needs.ts';
 import { weeksOf } from './keepingWeeks.ts';
 import { changeProblem, FieldRefusedError, logged, RefusedError, without } from './recording.ts';
 
@@ -61,11 +63,18 @@ export interface ChangedCard {
   readonly step: CardStep;
 }
 
-/** Who changes a card and why: the plan's people, whether they are sent the agreement and may set the leave, and now to the minute. */
+/** What a part of a card is to one who sends it: theirs to change, only told, or closed to them. */
+export type PartOpen = 'change' | 'see' | 'closed';
+
+/**
+ * Who changes a card and why: the plan's people, what the agreement and the rest of the card are to them, whether they
+ * may set the leave, and now to the minute.
+ */
 export interface CardChanging {
   readonly change: CardChange;
   readonly people: ReadonlySet<string>;
-  readonly isAgreementSeen: boolean;
+  readonly contacts: PartOpen;
+  readonly agreement: PartOpen;
   readonly canSetLeave: boolean;
   readonly at: string;
 }
@@ -104,16 +113,36 @@ function leaveOf(leave: PersonLeave | null): PersonLeave | null {
   return { days: Math.round(leave.days * 10) / 10 };
 }
 
-/** What the card says once this is sent: the agreement and the leave as they were, unless the one who sends them may change them. */
-function said(held: CardFields, sent: CardSent, { isAgreementSeen, canSetLeave }: CardChanging): CardFields {
+/** What the card says once this is sent: a part closed to the one who sends it as it was, and the leave unless they may change it. */
+function said(
+  held: CardFields,
+  sent: CardSent,
+  { contacts: rest, agreement: agreed, canSetLeave }: CardChanging,
+): CardFields {
   const { role, email, chat, tz, weeks, countries, leave, ...agreement } = { ...daysOf(held), ...sent };
   const contacts = { role: role.trim(), email: email.trim(), chat: chat.trim(), tz };
+  const days = {
+    weeks: weeksOf(weeks),
+    countries: countriesOf(countries),
+    leave: canSetLeave ? leaveOf(leave) : held.leave,
+  };
   return {
     ...held,
-    ...contacts,
-    ...{ weeks: weeksOf(weeks), countries: countriesOf(countries), leave: canSetLeave ? leaveOf(leave) : held.leave },
-    ...(isAgreementSeen ? agreementOf({ ...held, ...agreement }) : {}),
+    ...(rest === 'closed' ? {} : { ...contacts, ...days }),
+    ...(agreed === 'closed' ? {} : agreementOf({ ...held, ...agreement })),
   };
+}
+
+/**
+ * Refuse a change of a part of the card that the one who sends it is told and may not change.
+ *
+ * @throws LackingRightError naming what they may not change.
+ */
+function refuseBeyond(before: Partial<CardFields>, { contacts, agreement }: CardChanging): void {
+  const isAgreed = AGREEMENT_FIELDS.some((key) => key in before);
+  const isRest = Object.keys(before).some((key) => !AGREEMENT_FIELDS.some((one) => one === key));
+  if (isRest && contacts !== 'change') throw new LackingRightError(OF_PEOPLE.changed);
+  if (isAgreed && agreement !== 'change') throw new LackingRightError(OF_PEOPLE.agreed);
 }
 
 /** Refuse a card whose address or days are wrong, naming the field. */
@@ -137,7 +166,7 @@ function changedOf(held: CardFields, card: CardFields): Partial<CardFields> {
 /**
  * The card as this change leaves it, with the line of its history; `held` is null for a person who has none yet.
  *
- * @throws RefusedError when nothing changed, or when the address, the days, the weeks, the countries, the leave, who changes it, why or the summary is wrong.
+ * @throws LackingRightError when a part they may not change did; RefusedError when nothing changed, or when the address, the days, the weeks, the countries, the leave, who changes it, why or the summary is wrong.
  */
 export function changedCard(held: KeptCard | null, sent: CardSent, changing: CardChanging): ChangedCard {
   const { change, people, at } = changing;
@@ -145,8 +174,9 @@ export function changedCard(held: KeptCard | null, sent: CardSent, changing: Car
   if (problem !== null) throw new RefusedError(problem);
   const was: CardFields = held === null ? EMPTY : without(held, ['person', 'log']);
   const card = said(was, sent, changing);
-  checked(card);
   const before = changedOf(was, card);
+  refuseBeyond(before, changing);
+  checked(card);
   if (Object.keys(before).length === 0) throw new RefusedError('nothing of the card changed');
   return { card, step: { ...logged(change, at), before } };
 }

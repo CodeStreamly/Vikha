@@ -30,8 +30,8 @@ paths:
 - **The switcher lists every workspace this browser has entered**, each under its own sign-in (a name on a local
   copy, a Google account), as Slack does; a row whose sign-in ran out leads to signing in again. «Add» there makes a
   new workspace without leaving the address or signing out, owned by the account the person chooses (#767).
-- Access is **flexible, per person**: a role is only a template; rights are set per area (tasks, chart, load, time
-  off, money, people, settings), per project, view or edit. Two developers may see different things.
+- **A role is any name and the rights ticked in it**, by kind of data and by how far each reaches; the name opens
+  nothing. The ready roles are a set to start from (#440). Two developers may see different things.
 - **What belongs to the whole workspace** (a check, an automation, a problem of no single project, its own settings) is
   changed only by a person who sees every project; one limited to some changes those projects' settings only.
 - **A workspace has several managers, each with their own projects**: a manager renames only the projects opened to

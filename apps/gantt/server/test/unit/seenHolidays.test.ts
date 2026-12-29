@@ -6,14 +6,7 @@
  * the countries in use.
  */
 import assert from 'node:assert/strict';
-import {
-  NO_HOLIDAYS,
-  ROLE_TEMPLATES,
-  type Access,
-  type GanttPlan,
-  type PublicHolidays,
-  type WorkspaceHolidays,
-} from '@vikha/domain';
+import { NO_HOLIDAYS, type GanttPlan, type PublicHolidays, type WorkspaceHolidays } from '@vikha/domain';
 import { test } from 'vitest';
 import { leftToAct } from '../../src/application/planReading.ts';
 import { withRecords } from '../../src/application/planRecords.ts';
@@ -22,6 +15,7 @@ import { makeCountry, makeKeptCard, MemoryCards } from '../cards.ts';
 import { makeEmptyPlan, makePeopleAway, makeViewer } from '../planning.ts';
 import { MemoryPayments } from '../support.ts';
 import { makeWorkspaceHolidays } from '../workspaces.ts';
+import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** The plan of a workspace in Poland on 3 Dec 2026, Dana on it from Germany; `said` changes what it says of holidays. */
 async function planned(said: Partial<WorkspaceHolidays> = {}): Promise<GanttPlan> {

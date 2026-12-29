@@ -5,7 +5,6 @@
  * does not name, or the workspace's agent key; nobody for anyone else.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { authorOf, viewerOf } from '../../src/application/author.ts';
 import { teamFrom } from '../../src/domain/team.ts';
@@ -13,6 +12,7 @@ import type { Workspace } from '../../src/domain/workspace.ts';
 import { makeKeptWorkspace, makeSeedTeam } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
+import { makeRights } from '../rights.ts';
 
 /** A copy holding this workspace (none when null), over the fixtures' team. */
 function makeCopy(held: Workspace | null): Parameters<typeof authorOf>[0] {
@@ -40,11 +40,11 @@ test('each caller is recorded by who the chart names them, else as the owner cho
 });
 
 test('one asking looks as who the chart names them, beside the workspace’s own people', async () => {
-  const access = ROLE_TEMPLATES.member;
+  const rights = makeRights({ role: 'member' });
   const [dana, nobody] = [
-    await viewerOf(makeCopy(ownedByPat()), { access, email: makeEmail() }),
-    await viewerOf(makeCopy(null), { access, email: makeEmail() }),
+    await viewerOf(makeCopy(ownedByPat()), { rights }),
+    await viewerOf(makeCopy(null), { rights }),
   ];
-  assert.deepEqual([dana.person, nobody.person, dana.access], ['dev-1', null, access]);
+  assert.deepEqual([dana.rights, nobody.rights], [rights, rights]);
   assert.deepEqual([dana.team, nobody.team], [new Set(['dev-1', 'pm-1']), new Set(['dev-1', 'pm-1'])]);
 });

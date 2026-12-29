@@ -16,6 +16,7 @@ import type { OwnTask, TasksHeld, TasksWritten } from '../domain/ownTasks.ts';
 import { NOT_ON_PLAN, RefusedError } from '../domain/recording.ts';
 import { changedTask, madeBy, madeTask, taskToSave, type TaskSaver } from '../domain/savingTasks.ts';
 import { planSeen, type Viewer } from '../domain/seen.ts';
+import { isItemWhole, type Placed } from '../domain/seenItems.ts';
 import { TaskChangedError, TaskMovedOnError, TaskUnseenError } from '../domain/taskRefusals.ts';
 import type { KeysBeside } from '../domain/taskNumbers.ts';
 import { fieldsMeant, itemCalled, keyMeant, newTaskMeant, type TaskAddingSaid } from '../domain/taskSaid.ts';
@@ -186,13 +187,15 @@ export class OwnTasksService {
     const { items, projects, people } = await this.#seen(asker);
     const seen = new Map(items.map(({ key, kind }) => [key, kind]));
     const reached = new Set(projects.map(({ id }) => id));
+    const { rights } = asker.viewer;
     const sight = {
       isSeen: (key: string) => seen.has(key),
       isElsewhere: (key: string) => seen.has(key) && seen.get(key) === undefined,
       isReached: (project: string | null) => project !== null && reached.has(project),
+      isWhole: (task: Placed) => isItemWhole(rights, task),
       people: new Set(people.map(({ id }) => id)),
     };
-    return { by: by.id, at: clock.minute(), sight, access: asker.viewer.access };
+    return { by: by.id, at: clock.minute(), sight, rights };
   }
 
   /** The task the save was of, as its person sees it on the plan built after it. */

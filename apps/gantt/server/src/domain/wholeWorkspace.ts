@@ -6,14 +6,14 @@
  * @security every change of what all projects share - one limited to some projects is refused, whatever their right to
  *   the settings
  */
-import type { Access } from '@vikha/domain';
-import { isProjectReached, OutOfReachError } from './seen.ts';
+import type { Rights } from './rights.ts';
+import { OutOfReachError } from './seen.ts';
 
 /**
  * Refuse one who does not see every project what only a person who does so does, in these words.
  *
- * @throws OutOfReachError when these projects are not all of them.
+ * @throws OutOfReachError when they do not see every one there is and will be.
  */
-export function refuseUnlessAllSeen(projects: Access['projects'], does: string): void {
-  if (!isProjectReached(projects, null)) throw new OutOfReachError(does);
+export function refuseUnlessAllSeen(rights: Rights, does: string): void {
+  if (!rights.sees(null)) throw new OutOfReachError(does);
 }

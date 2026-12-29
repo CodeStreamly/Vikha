@@ -41,7 +41,7 @@ async function offered(dana: DanasClient): Promise<unknown> {
 }
 
 /** The refusal of one who makes no projects. */
-const REFUSED = [403, { error: 'Only the owner and the managers of this workspace make projects' }];
+const REFUSED = [403, { error: 'Only someone who may make projects in this workspace makes one' }];
 
 test('AC1: a manager makes a project, recorded by them, and it is on the plan at once', async () => {
   const copy = await renamingCopy();

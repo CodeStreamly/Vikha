@@ -116,10 +116,10 @@ test('AC1: the owner invites Omar and gets his link once; «Team and access» li
   const { dana } = await makeInvitingApp();
   const sent = await dana.post('/api/invitations', makeInvitee());
   const member = { ...{ email: makeEmail('omar'), person: null, role: 'member' }, access: {}, state: 'invited' };
+  const given = { word: 'member', roles: [{ role: 'member', projects: 'all' }], except: [] };
   const [link, expires] = ['http://127.0.0.1/invite#secret-1', '2027-01-22T08:00:00.000Z'];
-  assert.deepEqual([sent.status, sent.body], [201, { member, person: null, link, expires }]);
-  const listed = await dana.open('/api/members');
-  assert.partialDeepStrictEqual(listed.body, { members: [{ role: 'owner' }, member] });
+  assert.deepEqual([sent.status, sent.body], [201, { member: { ...member, ...given }, person: null, link, expires }]);
+  assert.partialDeepStrictEqual((await dana.open('/api/members')).body, { members: [{ role: 'owner' }, member] });
 });
 
 test('Omar invited to one project is kept with that one, and a link sent again changes nothing of it', async () => {
@@ -279,7 +279,7 @@ test('AC7: the owner’s own address is not invited, and somebody in already nei
   const { dana, store } = await makeInvitingApp();
   assert.equal((await dana.post('/api/invitations', makeInvitee({ email: makeEmail() }))).status, 403);
   await dana.post('/api/invitations', makeInvitee());
-  await store.redeem('sha:secret-1', 1_800_000_000);
+  await store.redeem('sha:secret-2', 1_800_000_000);
   const again = await dana.post('/api/invitations', makeInvitee());
   assert.deepEqual([again.status, again.body], [422, { error: 'This person is in the workspace already' }]);
 });

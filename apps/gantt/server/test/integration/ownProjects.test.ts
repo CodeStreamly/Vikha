@@ -13,6 +13,7 @@ import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
+import { seatOf } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { makeHarbor, makeMade } from '../ownProjects.ts';
 import { makeKnown, makeLumen, makeProjectStep, makeSites } from '../projects.ts';
@@ -50,7 +51,7 @@ test('AC4: its days are changed and its deadline taken away, each kept with what
 async function keepMember(db: Kysely<Database>, id: string, name: string, projects?: string[]): Promise<void> {
   const access = projects === undefined ? {} : { projects };
   const member = workspaceMember({ email: makeEmail(name), person: null, role: 'manager', access });
-  await new DbMembers(db).keep(id, { member, by: makeEmail('nadia'), note: 'let in' });
+  await new DbMembers(db, assert.fail).change(id, seatOf({ member, by: makeEmail('nadia'), note: 'let in' }));
 }
 
 /** The members of every workspace by email: the projects they see, and who changed them last and why. */

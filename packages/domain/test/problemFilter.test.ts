@@ -8,11 +8,15 @@ import { test } from 'vitest';
 import type { GanttPlan } from '../src/plan.ts';
 import { filterPlan, type PlanFilter } from '../src/planFilter.ts';
 import { keptProblems } from '../src/problemFilter.ts';
+import { taskPlacesOf } from '../src/taskPlaces.ts';
 import type { Problem } from '../src/problem.ts';
 import { makePayment, makePlan, makeProblem, makeWork } from './plans.ts';
 
 /** The day the filters are asked on. */
 const TODAY = '2026-12-03';
+
+/** That day, every task hours were logged on being on the plan. */
+const ASKED = { today: TODAY, places: taskPlacesOf([]) };
 
 /** The site's task and payment, the payment's invoice task in another project, and the app's task of Omar's. */
 function makeBusyPlan(): GanttPlan {
@@ -38,7 +42,7 @@ function makeEachProblem(): Problem[] {
 
 /** The ids of the problems this filter keeps. */
 function kept(filter: PlanFilter): string[] {
-  const { plan } = filterPlan(makeBusyPlan(), filter, TODAY);
+  const { plan } = filterPlan(makeBusyPlan(), filter, ASKED);
   return keptProblems(makeEachProblem(), plan, [filter, TODAY]).map(({ id }) => id);
 }
 

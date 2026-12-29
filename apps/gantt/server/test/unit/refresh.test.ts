@@ -13,11 +13,13 @@ import { JiraCache, NoCredentials } from '../../src/infrastructure/atlassian/cac
 import type { PaymentsStore, TaskSource } from '../../src/application/ports.ts';
 import type { PlanSources } from '../../src/application/planSources.ts';
 import { messageOf, PlanService } from '../../src/application/refresh.ts';
+import { PrioritiesUnreadError } from '../../src/domain/pullFailure.ts';
 import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { Team } from '../../src/domain/team.ts';
 import { makeCalendar, makeCalendarSources } from '../calendars.ts';
 import { makeLogEntry, makeMember, makeTimeOff } from '../factories.ts';
 import { MemoryTasks } from '../memoryTasks.ts';
+import { KeptReports } from '../serving.ts';
 import { makeHarbor } from '../ownProjects.ts';
 import { makeOwnTask } from '../ownTasks.ts';
 import { MemoryProjects } from '../projects.ts';
@@ -83,7 +85,8 @@ test('the last plan is built from the cache without pulling', async () => {
 
 test('a refresh pulls and reads the priorities', async () => {
   const source = new FakeTasks(sourcedTasks());
-  const priorities = { read: () => Promise.resolve({ 'Acme — Website': 9 }) };
+  const page = { read: () => Promise.resolve({ 'Acme — Website': 9 }) };
+  const priorities = { page, reporter: new KeptReports() };
   const built = await new PlanService({ ...planSources(source), priorities }).refresh();
   assert.deepEqual([source.pulls, built.plan.projects[0]?.priority], [1, 9]);
 });
@@ -109,17 +112,35 @@ test('Jira failing is an error', async () => {
 });
 
 test('other sources failing cost only themselves', async () => {
+  const reporter = new KeptReports();
   const sources = {
     ...planSources(new FakeTasks(sourcedTasks())),
-    priorities: { read: down },
+    priorities: { page: { read: down }, reporter },
     calendar: makeCalendarSources({ ...makeCalendar(), events: down }),
   };
   const built = await new PlanService(sources).refresh();
   assert.deepEqual(built.plan.items.map((item) => item.key).sort(), ['AC-1', 'AC-2', 'AC-3', 'AC-4', 'AC-5']);
   assert.deepEqual(
-    [built.notes.includes('Priorities not read: down'), built.notes.includes('Time off calendar not read: down')],
+    [
+      built.notes.includes('Priorities not read: their page could not be read'),
+      built.notes.includes('Time off calendar not read: down'),
+    ],
     [true, true],
   );
+});
+
+test('why the priorities were not read is said by its kind; what their page answered goes to the error report alone', async () => {
+  const reporter = new KeptReports();
+  const cause = new Error('Kim is locked out of acme.example');
+  const unread = new PrioritiesUnreadError('access', { cause });
+  const page = { read: () => Promise.reject(unread) };
+  const service = new PlanService({
+    ...planSources(new FakeTasks(sourcedTasks())),
+    priorities: { page, reporter },
+  });
+  const [note] = (await service.refresh()).notes;
+  assert.equal(note, 'Priorities not read: the tracker account may not read their page');
+  assert.deepEqual(reporter.reports, [[unread, { action: 'read the priorities' }]]);
 });
 
 test('a calendar that answers is read once and leaves no note', async () => {
@@ -175,13 +196,13 @@ test('a saved receipt reaches the last plan without a pull, and the notes are no
 
 test('reloading the payments keeps what the other sources noted', async () => {
   const sources = planSources(new FakeTasks(sourcedTasks()), await loadedPayments());
-  const service = new PlanService({ ...sources, priorities: { read: down } });
+  const service = new PlanService({ ...sources, priorities: { page: { read: down }, reporter: new KeptReports() } });
   await service.refresh();
   await service.reloadPayments();
   const { notes } = await service.last();
   assert.deepEqual(
     notes.filter((note) => !note.startsWith('Payments: ')),
-    ['Priorities not read: down'],
+    ['Priorities not read: their page could not be read'],
   );
 });
 

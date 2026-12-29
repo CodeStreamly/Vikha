@@ -11,17 +11,19 @@
  * @security every save - its author is the person the client acts for, so nobody's agent asks, decides or takes back in
  *   another's name; only the workspace's key names another
  */
-import { TIME_OFF_KINDS, type KeptTimeOff, type TimeOffAction, type TimeOffEntry } from '@vikha/domain';
+import { TIME_OFF_KINDS, type TimeOffAction, type TimeOffEntry } from '@vikha/domain';
 import { z } from 'zod';
 import { keepTimeOff, timeOffSources } from '../application/keptTimeOff.ts';
+import { isArranging } from '../domain/keepingTimeOff.ts';
 import type { TimeOffSent } from '../domain/keepingTimeOff.ts';
 import { RefusedError } from '../domain/recording.ts';
+import type { Rights } from '../domain/rights.ts';
 import { planSeen } from '../domain/seen.ts';
 import type { Caller } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { askerOf, viewerIn } from './agentReach.ts';
 import { AUTHOR, signed, type Signing } from './agentRecords.ts';
-import { ADDS, CHART, tool } from './agentToolSpec.ts';
+import { ADDS, tool } from './agentToolSpec.ts';
 import { CHANGES } from './agentWork.ts';
 import type { Services } from './services.ts';
 
@@ -99,20 +101,37 @@ async function kept(
   services: Services,
   step: Step,
   { caller, ...sent }: Signing,
-): Promise<{ readonly timeOff: KeptTimeOff }> {
+): Promise<{ readonly timeOff: TimeOffEntry }> {
   const { action, held, off } = step;
   const change = { ...(await signed(services, caller, { action, ...sent })), summary: await said(services, step) };
-  const who = { asker: askerOf(caller), role: caller.member.role, change };
+  const who = { asker: askerOf(caller), change };
   const asked = { id: held?.id ?? null, seen: held?.log?.length ?? 0, off };
   return { timeOff: await keepTimeOff(timeOffSources(services), asked, who) };
 }
 
-/** The time off of this id as the plan holds it for the person the agent acts for, and what a save of it as it is sends. */
-async function heldOf(services: Services, id: string, caller: Caller): Promise<Omit<Step, 'action'>> {
+/** Which time off is meant, and what is done to it. */
+interface Meant extends Pick<Step, 'action'> {
+  readonly id: string;
+}
+
+/** The kind a save sends: the one told, or any at all from one who is told none and may only take it back. */
+function kindSent({ kind, person }: TimeOffEntry, action: Meant['action'], rights: Rights): TimeOffEntry['kind'] {
+  const isTakenBack = action === 'timeOff.withdraw' && rights.mayFor('timeOff', 'delete', person);
+  return kind ?? (isTakenBack ? 'leave' : undefined);
+}
+
+/**
+ * The time off of this id as the plan holds it for the person the agent acts for, and what a save of it as it is sends:
+ * one who may only take it back is told no kind of it, and it keeps its own.
+ */
+async function heldOf(services: Services, { id, action }: Meant, caller: Caller): Promise<Omit<Step, 'action'>> {
   const { plan } = await services.plan.last();
-  const held = planSeen(plan, await viewerIn(services, caller)).timeOff.find((one) => one.id === id);
-  if (held?.kind === undefined) throw new RefusedError(`No time off «${id}» among those that may be changed`);
-  const { person, from, to, hours, kind, note } = held;
+  const viewer = await viewerIn(services, caller);
+  const held = planSeen(plan, viewer).timeOff.find((one) => one.id === id);
+  const kind = held === undefined ? undefined : kindSent(held, action, viewer.rights);
+  if (held === undefined || kind === undefined)
+    throw new RefusedError(`No time off «${id}» among those that may be changed`);
+  const { person, from, to, hours, note } = held;
   return { held, off: { person, from, to, hours, kind, note } };
 }
 
@@ -121,27 +140,29 @@ async function onHeld(
   services: Services,
   { timeOff, ...why }: { readonly timeOff: string } & Signing,
   { action, changed }: Pick<Step, 'action'> & { readonly changed: Partial<TimeOffSent> },
-): Promise<{ readonly timeOff: KeptTimeOff }> {
-  const { held, off } = await heldOf(services, timeOff, why.caller);
+): Promise<{ readonly timeOff: TimeOffEntry }> {
+  const { held, off } = await heldOf(services, { id: timeOff, action }, why.caller);
   return kept(services, { action, held, off: { ...off, ...changed } }, why);
 }
 
 /** The tools of the time off. */
 export const TIME_OFF: readonly Registering[] = [
   tool({
-    ...{ name: 'add_time_off', title: 'Ask for time off or enter it', hints: ADDS, need: CHART, input: ADD },
+    ...{ name: 'add_time_off', title: 'Ask for time off or enter it', hints: ADDS, input: ADD },
     description:
-      'Keeps time off in Vikha. For one who may edit time off it is entered for anybody and approved at once; ' +
-      'anybody else asks for their own, and it waits for a decision. The answer’s state says which. Only approved ' +
+      'Keeps time off in Vikha. For one who decides on that person’s time off it is entered and approved at once; ' +
+      'anybody else asks for their own, or for one whose time off they may enter, and it waits for a decision. The answer’s state says which. Only approved ' +
       'time off takes hours from the person.',
     run: (services, { by, comment, person, from, to = from, hours, kind, note }, caller) => {
-      const action = caller.access.areas.timeOff === 'edit' ? ('timeOff.add' as const) : ('timeOff.ask' as const);
+      const action = isArranging(caller.rights, 'timeOff.add', person)
+        ? ('timeOff.add' as const)
+        : ('timeOff.ask' as const);
       const off = { person, from, to, hours, kind, note };
       return kept(services, { action, held: null, off }, { caller, by, comment });
     },
   }),
   tool({
-    ...{ name: 'change_time_off', title: 'Change time off', hints: CHANGES, need: CHART, input: CHANGE },
+    ...{ name: 'change_time_off', title: 'Change time off', hints: CHANGES, input: CHANGE },
     description:
       'Changes the days, the hours, the kind or the note of approved time off and leaves the rest as it is. Only for ' +
       'one who may edit time off. Its history keeps what it was before.',
@@ -149,13 +170,13 @@ export const TIME_OFF: readonly Registering[] = [
       onHeld(services, { timeOff, caller, by, comment }, { action: 'timeOff.edit', changed }),
   }),
   tool({
-    ...{ name: 'decide_time_off', title: 'Approve or decline time off', hints: CHANGES, need: CHART, input: DECIDE },
+    ...{ name: 'decide_time_off', title: 'Approve or decline time off', hints: CHANGES, input: DECIDE },
     description: 'Answers time off that waits for a decision. Only for one who may edit time off.',
     run: (services, { decision, reason, ...sent }, caller) =>
       onHeld(services, { ...sent, caller }, { action: `timeOff.${decision}`, changed: { reason } }),
   }),
   tool({
-    ...{ name: 'withdraw_time_off', title: 'Take time off back', hints: CHANGES, need: CHART, input: WITHDRAW },
+    ...{ name: 'withdraw_time_off', title: 'Take time off back', hints: CHANGES, input: WITHDRAW },
     description:
       'Takes back time off that waits or is approved: a person their own until its last day has passed, one who may ' +
       'edit time off anybody’s that is approved. It stays in the history.',

@@ -10,7 +10,14 @@
  *
  * @security one who asks by name - the answer never tells a hidden record from one that does not exist
  */
-import { filterPlan, type GanttPlan, type IsoDate, type LeftOut, type PlanFilter } from '@vikha/domain';
+import {
+  filterPlan,
+  type GanttPlan,
+  type IsoDate,
+  type LeftOut,
+  type TaskPlaces,
+  type PlanFilter,
+} from '@vikha/domain';
 import { PAYMENTS_NOTE } from './placing.ts';
 import { projectNamed } from './projects.ts';
 import { RefusedError } from './recording.ts';
@@ -97,19 +104,19 @@ function notesOf(notes: readonly string[], plan: GanttPlan): string[] {
 
 /**
  * The plan with only what this person of it (null: nobody on it) asks for on this day, its problems, and what was
- * left out.
+ * left out; the hours on a task it does not hold are found by where the task stands.
  *
  * @throws RefusedError when the period asked for ends before it starts.
  */
 export function builtAsked(
   built: Built,
   ask: PlanAsk,
-  at: { readonly me: string | null; readonly today: IsoDate },
+  at: { readonly me: string | null; readonly today: IsoDate; readonly places: TaskPlaces },
 ): Built & { readonly filter: Narrowed } {
   if (ask.from !== undefined && ask.to !== undefined && ask.to < ask.from) {
     throw new RefusedError(`The period ends before it starts: ${ask.from} to ${ask.to}`);
   }
   const { applied, unknown } = understood(built.plan, ask, at.me);
-  const { plan, leftOut } = filterPlan(built.plan, applied, at.today);
+  const { plan, leftOut } = filterPlan(built.plan, applied, at);
   return { plan, notes: notesOf(built.notes, plan), filter: { applied, leftOut, unknown } };
 }

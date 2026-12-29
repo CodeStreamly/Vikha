@@ -2,17 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The workspace's settings as the copy runs on them: none in an empty copy, the tracker's own shape when it has one. */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { workspaceView } from '../../src/application/workspaceView.ts';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
-import { openCopy, openKeptCopy } from '../copying.ts';
+import { SEEN } from '../changingRoles.ts';
+import { makeSeedTeam, openCopy, openKeptCopy } from '../copying.ts';
 import { makeAccountCalendar, makeConnected, MemoryAccounts } from '../connecting.ts';
 import { makeEmail } from '../factories.ts';
 import { makeFixed, makeWorkspaceDraft, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { rightsBy } from '../rights.ts';
 
 /** The copy's owner, asking on a copy without sign-in. */
-const OWNER = { access: ROLE_TEMPLATES.owner, email: null };
+const OWNER = { rights: OWNERS_RIGHTS, email: null };
 
 test('an empty copy has no workspace to show', async () => {
   assert.equal(await workspaceView((await openCopy()).copy, OWNER), null);
@@ -119,5 +121,17 @@ test('#427: a workspace with none connected, or whose environment sets another, 
   assert.deepEqual(
     views.map((view) => view?.teamCalendar),
     [null, null],
+  );
+});
+
+test('one who sees neither the settings nor the people is told of nobody on the team', async () => {
+  const { copy } = await openKeptCopy({ settings: makeWorkspaceSettings({ team: makeSeedTeam() }) });
+  const rights = rightsBy({ id: 'R-1', name: 'Reader', can: { plan: SEEN } }, { projects: [], people: [] });
+  const views = await Promise.all(
+    [rights, OWNERS_RIGHTS].map((asking) => workspaceView(copy, { ...OWNER, rights: asking })),
+  );
+  assert.deepEqual(
+    views.map((view) => view?.team.length),
+    [0, 2],
   );
 });

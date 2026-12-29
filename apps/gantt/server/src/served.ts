@@ -23,19 +23,18 @@ import { heldPeople } from './application/heldPeople.ts';
 import type { OwnSignIn } from './application/ownSignIn.ts';
 import type { ChangeFeed, ErrorReporter, PeopleStores, SettingsStore } from './application/ports.ts';
 import { doorOf } from './application/signInDoor.ts';
-import { TeamAccess } from './application/teamAccess.ts';
+import type { TeamAccess } from './application/teamAccess.ts';
 import { trackerServed, type TrackerServed } from './application/trackerProjects.ts';
 import { heldParts, type Parts } from './application/copyParts.ts';
 import { CopyWorkspace } from './application/workspace.ts';
 import { WorkspaceCalendar } from './application/workspaceCalendar.ts';
 import type { Workspace } from './domain/workspace.ts';
-import { accountsOver, signInFor, signInNowOf } from './copySignIn.ts';
+import { accountsOver, membersOf, signInFor, teamOver } from './copySignIn.ts';
 import { settle, type Env } from './environment.ts';
 import { trackerAccounts } from './infrastructure/atlassian/sources.ts';
 import { DbBelonging } from './infrastructure/database/belonging.ts';
 import { DbEnteredNames } from './infrastructure/database/enteredNames.ts';
 import { invitationsOver } from './infrastructure/database/invitations.ts';
-import { DbMembers } from './infrastructure/database/members.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbAgentConnections } from './infrastructure/database/agentConnections.ts';
@@ -115,9 +114,9 @@ function accessServed({ access: store, whole }: Own): Pick<Services, 'access' | 
 
 /** Following what changes in the workspace, over its plan as last built and the connections it holds at each call. */
 function followedOver(own: () => Own, followed: Followed): ChangesService {
-  const { plans } = heldParts(followed.workspace);
+  const { plans, clock } = heldParts(followed.workspace);
   const connections = { list: () => accessServed(own()).connections.list() };
-  return new ChangesService({ ...followed, plans, connections, secrets: new NodeSecrets() });
+  return new ChangesService({ ...followed, plans, clock, connections, secrets: new NodeSecrets() });
 }
 
 /** The services of a workspace that find what it holds at each call by themselves. */
@@ -153,7 +152,7 @@ function followingOf(around: Around, workspace: CopyWorkspace): Following {
   const { env, db, wide, named, feed, own: ownIn, connecting } = around;
   const [own, settings] = [heldOwn(db, workspace), settingsOf(db, workspace)];
   const keys = keysOf(own);
-  const team = new TeamAccess(workspace, new DbMembers(db), signInNowOf(env, ownIn));
+  const team = teamOver(env, { own: ownIn, reporter: wide.reporter }, membersOf(db))(workspace);
   return {
     planEvents: planEventsOver(workspace, settings),
     changes: followedOver(own, { workspace, settings, team, agentKeys: keys, feed }),
@@ -232,17 +231,14 @@ export async function copyOver(given: Env, db: Kysely<Database>, { own, reporter
     belonging,
     files: folders,
     demo: STUDIO,
-    members: new DbMembers(db),
+    members: membersOf(db),
     partsOf: (held: Workspace | null) => partsFor({ ...ground, isFirst: true }, held),
-    say: (line: string) => {
-      logLine('info', line);
-    },
+    say: logLine.bind(null, 'info'),
   };
   const first = await CopyWorkspace.open(deps, workspace);
   const besideParts = (held: Workspace | null): Promise<Parts> => partsFor({ ...ground, isFirst: false }, held);
   const beside = { ...deps, partsOf: besideParts, isBeside: true };
   const open = (opened: Workspace | null): Promise<CopyWorkspace> => CopyWorkspace.open(beside, opened);
-  const signInNow = signInNowOf(given, own);
-  const teamOf = (held: CopyWorkspace): TeamAccess => new TeamAccess(held, deps.members, signInNow);
+  const teamOf = teamOver(given, { own, reporter }, deps.members);
   return new CopyWorkspaces(first, { store, belonging, visits: new DbVisits(db), open, teamOf });
 }

@@ -5,11 +5,13 @@
  * week over the norm only with the load area.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type GanttPlan, type Settings } from '@vikha/domain';
+import type { GanttPlan, RoleRows, Settings } from '@vikha/domain';
 import { test } from 'vitest';
 import { planSeen } from '../../src/domain/seen.ts';
 import { problemsSeen } from '../../src/domain/seenProblems.ts';
-import { makeEmptyPlan, makeMilestone, makePlanPayment, makeViewer } from '../planning.ts';
+import { makeEmptyPlan, makeMilestone, makePlanPayment, makeViewer, viewerOver } from '../planning.ts';
+import { rightsByEach } from '../rights.ts';
+import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** Dana, 40 hours a week, and two projects, the site and the app, with this in them. */
 function makeTwoProjects(over: Partial<GanttPlan>): GanttPlan {
@@ -35,8 +37,9 @@ function makeTroubled(): GanttPlan {
 
 /** The ids of the problems one with this access is told on this day. */
 function told(access: Access, today = '2026-12-03', settings: Settings | null = null): string[] {
-  const viewer = makeViewer(access);
-  return problemsSeen(planSeen(makeTroubled(), viewer), viewer, { today, settings }).map(({ id }) => id);
+  const whole = makeTroubled();
+  const viewer = viewerOver(whole, makeViewer(access));
+  return problemsSeen(planSeen(whole, viewer), viewer, { today, settings, whole }).map(({ id }) => id);
 }
 
 /** The app's open milestone two days past its day, and three tasks of the site's under it: running, not begun, and Dana's. */
@@ -54,8 +57,9 @@ function makeAcross(): GanttPlan {
 
 /** What one with this access is told on 3 Dec 2026 of work nobody is assigned to and of work overdue: which and why. */
 function toldAcross(access: Access): string[] {
-  const viewer = makeViewer(access);
-  return problemsSeen(planSeen(makeAcross(), viewer), viewer, { today: '2026-12-03', settings: null })
+  const whole = makeAcross();
+  const viewer = viewerOver(whole, makeViewer(access));
+  return problemsSeen(planSeen(whole, viewer), viewer, { today: '2026-12-03', settings: null, whole })
     .filter(({ rule }) => rule === 'noAssignee' || rule === 'overdue')
     .map(({ key, msg }) => `${key ?? ''} ${msg}`);
 }
@@ -110,6 +114,70 @@ test('work somebody is assigned to is never told as nobody’s, whatever of the 
   );
 });
 
+/** Whether one with these ticks on the site is asked for the task that bills its milestone, which the plan holds or not. */
+function isBillAsked(can: RoleRows, isThere: boolean): boolean {
+  const milestone = makeMilestone({ key: 'AC-1', cat: 'progress', status: 'In Progress' });
+  const bill = makeMilestone({ key: 'AC-2', type: 'task', invoice: true });
+  const plan = makeTwoProjects({
+    taskUrlBase: 'https://tasks.example/',
+    items: [milestone, ...(isThere ? [bill] : [])],
+    finance: { reporting: 'EUR', rates: {}, paidShare: 0.95 },
+    payments: [makePlanPayment({ epic: 'AC-1', task: isThere ? 'AC-2' : null })],
+  });
+  const ground = { people: [{ id: 'dev-1' }], projects: [{ id: 'site', team: [] }] };
+  const viewer = { rights: rightsByEach([[can, ['site']]], ground), team: new Set<string>() };
+  const problems = problemsSeen(planSeen(plan, viewer), viewer, { today: '2026-12-03', settings: null, whole: plan });
+  return problems.some(({ rule }) => rule === 'noInvoiceTask');
+}
+
+test('no task to bill a milestone by is said only where every task of the project is sent', () => {
+  const all = { do: ['see'], whose: 'projects' } as const;
+  const own = { do: ['see'], whose: 'own' } as const;
+  const roles: RoleRows[] = [
+    { payments: all },
+    { payments: all, tasks: own },
+    { payments: all, tasks: all },
+    { payments: all, plan: all },
+  ];
+  assert.deepEqual(
+    roles.map((can) => [isBillAsked(can, false), isBillAsked(can, true)]),
+    [
+      [false, false],
+      [false, false],
+      [true, false],
+      [true, false],
+    ],
+  );
+});
+
+/** The milestones Dana, with these ticks on the site, is told are behind: ten hours of hers run in hers, two hundred of others are done or not. */
+function toldOfValue(can: RoleRows, isOthersDone: boolean): string[] {
+  const work = { type: 'task', epic: 'AC-1', start: '2026-11-02', due: '2026-12-01' } as const;
+  const others = isOthersDone ? ({ cat: 'done', status: 'Done', closed: '2026-11-30' } as const) : {};
+  const plan = makeTwoProjects({
+    items: [
+      makeMilestone({ assignee: 'dev-1' }),
+      makeMilestone({ ...work, key: 'AC-2', assignee: 'dev-1', estimate: 10 }),
+      makeMilestone({ ...work, ...others, key: 'AC-3', estimate: 200 }),
+    ],
+  });
+  const viewer = { rights: rightsByEach([[can, ['site']]], plan, 'dev-1'), team: new Set(['dev-1']) };
+  const problems = problemsSeen(planSeen(plan, viewer), viewer, { today: '2026-12-03', settings: null, whole: plan });
+  return problems.filter(({ rule }) => rule === 'lowEvm').map(({ key }) => key ?? '');
+}
+
+test('a milestone behind its plan is said by all of its work alone, never by the part one is sent', () => {
+  const own = { do: ['see'], whose: 'own' } as const;
+  const all = { do: ['see'], whose: 'projects' } as const;
+  assert.deepEqual(
+    [own, all].map((tasks) => [toldOfValue({ tasks }, true), toldOfValue({ tasks }, false)]),
+    [
+      [[], []],
+      [[], ['AC-1']],
+    ],
+  );
+});
+
 test('the problems are of the day asked, whichever day the plan was built', () => {
   assert.deepEqual(told(makeAccess({ load: 'none', money: 'none' }), '2026-12-12'), ['overdue:AC-1', 'overdue:AC-2']);
 });
@@ -123,11 +191,61 @@ test('a project Settings runs without end is asked for no milestone day, and no 
   const [viewer, today] = [makeViewer(ROLE_TEMPLATES.member), '2026-12-03'];
   const kept = [null, { deadlines: { site: 'ongoing' } }];
   assert.deepEqual(
-    kept.map((settings) => problemsSeen(plan, viewer, { today, settings }).map(({ rule }) => rule)),
+    kept.map((settings) => problemsSeen(plan, viewer, { today, settings, whole: plan }).map(({ rule }) => rule)),
     [['noMilestoneDate'], []],
   );
 });
 
 test('the shared settings decide: a project switched off, a load limit raised', () => {
   assert.deepEqual(told(ROLE_TEMPLATES.owner, '2026-12-03', { hiddenProjects: ['app'], loadOver: 130 }), []);
+});
+
+/** The rules, each with the task it names, that Dana with these ticks on these projects is told of over this plan. */
+function toldTo(plan: GanttPlan, rows: Parameters<typeof rightsByEach>[0], cut = planSeen): string[] {
+  const viewer = { rights: rightsByEach(rows, plan, 'dev-1'), team: new Set<string>() };
+  const by = { today: '2026-12-03', settings: null, whole: plan };
+  return problemsSeen(cut(plan, viewer), viewer, by).map(({ rule, key = '' }) => `${rule} ${key}`);
+}
+
+test('money that is late is told with the payments, also where the task it is billed by is not told whole', () => {
+  const plan = makeTwoProjects({
+    items: [
+      makeMilestone({ key: 'AC-2', type: 'task', cat: 'done' }),
+      makeMilestone({ key: 'AC-3', type: 'subtask', parent: 'AC-2', assignee: 'dev-1', cat: 'done' }),
+    ],
+    finance: { reporting: 'EUR', rates: {}, paidShare: 0.95 },
+    payments: [makePlanPayment({ task: 'AC-2' })],
+  });
+  const own: RoleRows = {
+    payments: { do: ['see'], whose: 'projects' },
+    tasks: { do: ['see'], whose: 'own' },
+  };
+  assert.deepEqual(toldTo(plan, [[own, ['site']]]), ['payUnconfirmed AC-2']);
+});
+
+test('a project is said to have no charter only to one who sees the work of that project, not of another', () => {
+  const plan = makeTwoProjects({
+    charters: [],
+    items: [
+      makeMilestone({ key: 'AC-1', type: 'task', project: 'app', cat: 'done', assignee: 'dev-1' }),
+      makeMilestone({ key: 'AC-2', type: 'task', project: 'site', cat: 'done', assignee: 'dev-1' }),
+    ],
+  });
+  const see: RoleRows = { plan: { do: ['see'], whose: 'projects' } };
+  const own: RoleRows = { tasks: { do: ['see'], whose: 'own' } };
+  const kept: typeof planSeen = (whole, viewer) => ({ ...planSeen(whole, viewer), charters: [] });
+  assert.deepEqual(
+    [
+      toldTo(plan, [[see, 'all']], kept),
+      toldTo(
+        plan,
+        [
+          [see, ['site']],
+          [own, ['app']],
+        ],
+        kept,
+      ),
+    ],
+    [['charterMissing ', 'charterMissing '], ['charterMissing ']],
+  );
 });

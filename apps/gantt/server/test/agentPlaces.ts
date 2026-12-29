@@ -8,7 +8,6 @@
  * Quillbrook for Omar and may only read.
  */
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { ROLE_TEMPLATES } from '@vikha/domain';
 import { z } from 'zod';
 import { agentServer } from '../src/interface/agentTools.ts';
 import type { AgentPlace, AgentPlaces } from '../src/interface/agentPlaces.ts';
@@ -16,6 +15,7 @@ import { CALLED, makeCaller, result, tool, TOOLS, type Fetch } from './agent.ts'
 import { openKeptCopy } from './copying.ts';
 import { makeGrantPerson } from './factories.ts';
 import { folder, KeptReports, services } from './serving.ts';
+import { ROLE_TEMPLATES } from './setAreas.ts';
 
 /** A workspace of this name, served apart from any other, where the agent acts for this person with these rights. */
 async function makePlace(

@@ -25,7 +25,6 @@ import {
   canonical,
   FIXED_PARTS,
   USUAL_AI,
-  type Access,
   type FixedPart,
   type WorkspaceChange,
   type WorkspaceProblems,
@@ -34,7 +33,8 @@ import { withCalendar, type CalendarGrant } from './connectedCalendar.ts';
 import { holidaysIn, holidaysSaved } from './holidaysSaved.ts';
 import { asMeant, type SentChange } from './projectSent.ts';
 import { RefusedError } from './recording.ts';
-import { isProjectReached, OutOfReachError } from './seen.ts';
+import type { Rights } from './rights.ts';
+import { OutOfReachError } from './seen.ts';
 import { automationsAsked } from './settingsSeen.ts';
 import { settingsRunning, type Fixed } from './settingsRunning.ts';
 import { givenAddress } from './workspaceAddress.ts';
@@ -199,11 +199,11 @@ export function changedWorkspace(held: Workspace, change: WorkspaceChange, fixed
 }
 
 /**
- * What one who saves the settings brings: the projects they see, and what an account they have just let in gave of its
+ * What one who saves the settings brings: their rights, and what an account they have just let in gave of its
  * calendars (null: none waits for the save).
  */
 export interface SettingsSaver {
-  readonly projects: Access['projects'];
+  readonly rights: Rights;
   readonly given: CalendarGrant | null;
 }
 
@@ -216,11 +216,11 @@ export interface SettingsSaver {
  * address; AddressTakenError when the address is kept for Vikha; RefusedError as {@link changedWorkspace} and
  * {@link withCalendar} do, and when the address may not be one.
  */
-export function settingsSaved(sent: SentChange, by: string, { projects, given }: SettingsSaver): WorkspaceEdit {
+export function settingsSaved(sent: SentChange, by: string, { rights, given }: SettingsSaver): WorkspaceEdit {
   return (held, fixed) => {
-    const automations = automationsAsked(sent.automations, held.settings.automations ?? [], projects);
+    const automations = automationsAsked(sent.automations, held.settings.automations ?? [], rights);
     const change = { ...asMeant(sent, held, fixed), automations };
-    if (!isProjectReached(projects, null)) return automationsSet(held, change, fixed);
+    if (!rights.sees(null)) return automationsSet(held, change, fixed);
     if (movesTheCalendar(held, change, fixed) && roleIn(held.settings, by) !== 'owner') {
       throw new NotOwnerError("Only the workspace's owner changes the calendar time off is read from");
     }

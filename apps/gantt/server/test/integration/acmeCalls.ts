@@ -24,6 +24,7 @@ import { makeStatusAdded } from '../work.ts';
 import { makeWorkspaceChange } from '../workspaces.ts';
 import { ACME_KEY, type AcmeBrowser } from './acmeCopy.ts';
 import { toolCalls } from './acmeTools.ts';
+import { QUILLBROOK_ROLE } from './quillbrook.ts';
 
 /** The path of a workspace's agent key. */
 const KEY = '/api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key';
@@ -129,6 +130,17 @@ async function keepPeople(browser: AcmeBrowser): Promise<void> {
   await browser.send('PUT /api/notes', sent('PUT', '/api/notes', { person: 'pm-1', text: 'Acme note' }));
 }
 
+/** Make a role of Acme's own, then change one by the id only Quillbrook has a role of. */
+async function changeRoles(browser: AcmeBrowser): Promise<void> {
+  const [path, can] = ['/api/workspace/roles', { plan: { do: ['see'], whose: 'projects' } }];
+  const said = { comment: '', summary: 'Changed a role' };
+  const made = { role: { from: 'member', name: 'Acme analyst', can }, change: { ...said, action: 'role.add' } };
+  await browser.send(`POST ${path}`, posted(path, made));
+  const role = { id: QUILLBROOK_ROLE, name: 'Acme crew', can };
+  const taken = { role, change: { ...said, action: 'role.edit', seen: role } };
+  await browser.send(`POST ${path}`, posted(path, taken), "POST Quillbrook's role");
+}
+
 /** Set up the copy's own Google sign-in as Settings does: a client saved, its trial dropped, the client removed. */
 async function setUpSignIn(browser: AcmeBrowser): Promise<void> {
   await browser.send('PUT /api/copy/sign-in', sent('PUT', '/api/copy/sign-in', SAVE));
@@ -168,6 +180,7 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('PUT /api/updates/night', sent('PUT', '/api/updates/night', { on: false }));
   await setUpSignIn(browser);
   await browser.send('PUT /api/members', sent('PUT', '/api/members', makeOmarInvite()));
+  await changeRoles(browser);
   await browser.send('PUT /api/match', sent('PUT', '/api/match', { person: null }));
   await browser.send('POST /api/workspace/calendar', toCopy('/api/workspace/calendar', { method: 'POST' }));
   const account = { site: '', email: '', token: null };

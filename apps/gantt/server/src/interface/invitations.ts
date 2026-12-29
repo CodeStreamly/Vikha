@@ -21,9 +21,12 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { INVITE_PAGE, InvitationRefused, invitationLink, type InvitationRefusal } from '../domain/invitation.ts';
 import { NotAllowedError } from '../domain/members.ts';
+import { givenTold } from '../domain/rolesTold.ts';
 import { renewedBefore } from './addressedPerson.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
-import { ACCESS_GIVEN, read } from './bodies.ts';
+import { read } from './bodies.ts';
+import { ACCESS_GIVEN } from './memberBodies.ts';
+import { ROLE_ID } from './roleBodies.ts';
 import { inviteKept, inviteLine, NO_INVITE } from './inviteCookie.ts';
 import { joining } from './leftSignIns.ts';
 import { loneStanding } from './loneSession.ts';
@@ -49,7 +52,7 @@ const INVITE = z
     name: z.string().trim().min(1).max(200),
     email: z.email().max(320),
     given: z
-      .object({ role: z.enum(['manager', 'member', 'finance', 'client']), access: ACCESS_GIVEN })
+      .object({ role: ROLE_ID.refine((role) => role !== 'owner'), access: ACCESS_GIVEN })
       .strict()
       .nullable(),
   })
@@ -108,9 +111,11 @@ function keptToken(c: Ctx): string {
 function invited(c: Ctx): Promise<Response> {
   return bodyAnswered(c, { limit: LIMIT, forbidding: NotAllowedError }, async (text) => {
     await loneStanding(c);
-    const sent = await servicesIn(c).invitations.invite(signedInPerson(c), read(INVITE, text));
+    const { invitations, team } = servicesIn(c);
+    const sent = await invitations.invite(signedInPerson(c), read(INVITE, text));
+    const member = { ...sent.member, ...givenTold(await team.roles(), sent.member) };
     const link = invitationLink(originOf(c, sent.address), sent.token);
-    return json(c, 201, { member: sent.member, person: null, link, expires: momentOf(sent.expiresAt) });
+    return json(c, 201, { member, person: null, link, expires: momentOf(sent.expiresAt) });
   });
 }
 

@@ -4,15 +4,17 @@
  * Following the plan: what happened in it since a follower's mark, read from the plan as the person may see it.
  *
  * @remarks
- * The events are read from the plan as last built, narrowed to the follower's access first, as the plan the page gets
- * is ({@link planSeen}): one without the money area hears of no payment and no procurement, one limited to some
- * projects only of theirs. A person over capacity is told only to one with the load area, by the load's rules
- * Settings keeps. Nothing is stored: a mark is all a follower keeps.
+ * The events are read from the plan as last built, narrowed to the follower's rights first, as the plan the page gets
+ * is ({@link planSeen}): one to whom the payments of a project are closed hears of none, one limited to some projects
+ * only of theirs. A person over capacity is told only to one with that person's load, by the load's rules Settings
+ * keeps. Nothing is stored: a mark is all a follower keeps.
  */
 import { loadRulesOf } from '@vikha/domain';
 import { caughtUp, eventsAfter, type EventsMark, type EventsPage } from '../domain/eventsMark.ts';
-import { planEvents, type PlanEventName } from '../domain/planEvents.ts';
+import { planEvents, type PlanEvent, type PlanEventName } from '../domain/planEvents.ts';
+import type { Rights } from '../domain/rights.ts';
 import { planSeen } from '../domain/seen.ts';
+import { isLoadSeen } from '../domain/seenHours.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
 import { heldParts } from './copyParts.ts';
 import type { Clock, SettingsStore } from './ports.ts';
@@ -32,8 +34,12 @@ interface EventSources {
   readonly settings: Pick<SettingsStore, 'read'>;
 }
 
-/** The kinds of event each area must be seen to hear, beyond what the plan narrowed to the access holds. */
-const AREA_OF: Partial<Readonly<Record<PlanEventName, 'load'>>> = { 'person.over_capacity': 'load' };
+/** Whether the event tells nobody's load, or that of a person whose load is open to one with these rights. */
+function isHeard(name: PlanEventName, event: PlanEvent, rights: Rights): boolean {
+  if (name !== 'person.over_capacity') return true;
+  const { person } = event.data;
+  return typeof person === 'string' && isLoadSeen(rights, person);
+}
 
 /** The plan's events for those who follow it. */
 export class PlanEventsService {
@@ -55,9 +61,9 @@ export class PlanEventsService {
     const viewer = await viewerOf(this.#sources.copy, ask);
     const today = this.#sources.clock.today();
     const load = loadRulesOf((await this.#sources.settings.read())?.settings ?? null);
-    const area = AREA_OF[name];
-    const isHeard = area === undefined || ask.access.areas[area] !== 'none';
-    const events = isHeard ? planEvents(planSeen(plan, viewer), name, { today, load }) : [];
+    const events = planEvents(planSeen(plan, viewer), name, { today, load }).filter((event) =>
+      isHeard(name, event, viewer.rights),
+    );
     if (mark === null) return { events: [], mark: caughtUp(events, today), hasMore: false };
     return eventsAfter(events, mark, { today, most: ask.most });
   }

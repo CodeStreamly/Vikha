@@ -22,8 +22,9 @@ Vikha sends nobody a message: the request and its answer are seen on the page.
   name in your row on «People» opens, with the reason inside. It is not reopened: ask again.
 - **Changing your mind.** «Withdraw» in the request takes it back, waiting or approved, until its last day has passed.
   To change one that waits, withdraw it and ask again. Whoever decides can change or cancel approved time off.
-- **Who may.** Everybody on the team asks for themselves; a client does not. From the start the owner and managers
-  decide, and what they enter, for themselves or for another, is approved at once.
+- **Who may.** Everybody on the team asks for themselves; a client does not. From the start the owner
+  decides; a role can open it to others, for the people of their projects or for everybody. What such a person enters
+  is approved at once.
 - **With an agent.** `read_people` tells time off and whether it is waiting, approved or declined, as far as you may
   see it. `add_time_off` asks, or enters it at once for one who decides; `decide_time_off`, `change_time_off` and
   `withdraw_time_off` do the rest, by the same rules.

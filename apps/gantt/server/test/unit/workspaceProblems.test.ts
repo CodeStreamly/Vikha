@@ -5,13 +5,13 @@
  * with the settings, GitHub until chosen; the demo gets its choice through the same use case, as its owner.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { workspaceView } from '../../src/application/workspaceView.ts';
 import { changedWorkspace } from '../../src/domain/workspaceChange.ts';
 import { makeEmail } from '../factories.ts';
 import { makeKeptWorkspace, makeNewcomer, openCopy, openKeptCopy } from '../copying.ts';
 import { makeWorkspaceChange, makeWorkspaceSettings, makeSaver } from '../workspaces.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 /** Why the save was made, by Nadia. */
 function makeEntry(): { by: string; comment: string; summary: string } {
@@ -19,7 +19,7 @@ function makeEntry(): { by: string; comment: string; summary: string } {
 }
 
 /** The copy's owner, asking on a copy without sign-in. */
-const OWNER = { access: ROLE_TEMPLATES.owner, email: null };
+const OWNER = { rights: OWNERS_RIGHTS, email: null };
 
 test('AC6: a save sets where problems go in the workspace’s settings, and keeps the rest of them as sent', () => {
   const problems = { to: 'link', link: 'https://forms.lumen.example/bugs' } as const;

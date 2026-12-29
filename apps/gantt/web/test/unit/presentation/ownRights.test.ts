@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { AccessRole } from '@vikha/domain';
+import type { AccessRole } from '../../../../design-system/index.d.ts';
 import { mountPage } from '../../../src/presentation/ganttPage.ts';
 import { makeDrawnWindow, openDesignSystem } from '../../designSystem.ts';
 import { makePageDeps } from '../../drawing.ts';

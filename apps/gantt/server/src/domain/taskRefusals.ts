@@ -6,7 +6,7 @@
  */
 import type { GanttItem, TaskField, TaskWrong } from '@vikha/domain';
 import { ConflictError } from './conflict.ts';
-import { FieldRefusedError } from './recording.ts';
+import { FieldKindError } from './recording.ts';
 
 /**
  * What is wrong with a field: what the form finds by itself, or what only the plan tells.
@@ -44,26 +44,22 @@ const REFUSED_OF: Readonly<Record<string, string>> = {
 };
 
 /** A status or a type removed while tasks stand in it, and nobody said where they go. */
-export class TasksLeftError extends FieldRefusedError {
-  readonly kind = 'tasks';
+export class TasksLeftError extends FieldKindError<'tasks'> {
   /** How many tasks stand in it. */
   readonly tasks: number;
 
   /** The refusal over this many tasks. */
   constructor(tasks: number) {
-    super('to', `It has tasks (${String(tasks)}): say where they go`);
+    super('to', 'tasks', `It has tasks (${String(tasks)}): say where they go`);
     this.tasks = tasks;
   }
 }
 
 /** A task refused for one field of its form; what is wrong as a kind, beside the words. */
-export class TaskRefusedError extends FieldRefusedError {
-  readonly kind: TaskRefusal;
-
+export class TaskRefusedError extends FieldKindError<TaskRefusal> {
   /** The refusal of this kind, of this field of the form. */
   constructor(field: TaskField, kind: TaskRefusal) {
-    super(field, REFUSED_OF[`${field} ${kind}`] ?? REFUSED[kind]);
-    this.kind = kind;
+    super(field, kind, REFUSED_OF[`${field} ${kind}`] ?? REFUSED[kind]);
   }
 }
 

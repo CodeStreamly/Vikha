@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What a task's history names to one who sees only some of the tasks and projects; and which thread an answer is in. */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type TaskChange } from '@vikha/domain';
+import type { TaskChange } from '@vikha/domain';
 import { test } from 'vitest';
 import { threadOf } from '../../src/domain/commentThreads.ts';
 import { buildPlan } from '../../src/domain/plan.ts';
@@ -11,6 +11,7 @@ import { historyOfTasks, toldInProjects } from '../../src/domain/seenHistory.ts'
 import { makeChangeMade } from '../ownTasks.ts';
 import { makeMilestone, makeViewer } from '../planning.ts';
 import { sources } from '../support.ts';
+import { ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** A line of this field. */
 function makeLine(

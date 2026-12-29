@@ -6,7 +6,7 @@
  * leave only for one who may edit time off and for the person themselves.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type GanttPlan, type Settings } from '@vikha/domain';
+import type { GanttPlan, Settings } from '@vikha/domain';
 import { test } from 'vitest';
 import { readPeople } from '../../src/application/people.ts';
 import { teamFrom } from '../../src/domain/team.ts';
@@ -15,6 +15,9 @@ import { makeEmail } from '../factories.ts';
 import { makeEmptyPlan, makeMilestone } from '../planning.ts';
 import { makeKeptTimeOff } from '../timeOff.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
+import { rightsTo } from '../rights.ts';
+import { chartPersonOf } from '../../src/application/author.ts';
+import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** A member's rights with these areas changed. */
 function makeAreas(areas: Partial<Access['areas']> = {}): Access {
@@ -39,14 +42,17 @@ function makeTeamPlan() {
 }
 
 /** The team of this plan as one with this access, known by this email, reads it; Pat owns the copy, matched to their person. */
-function readBy(access: Access, email: string | null, kept: { plan?: GanttPlan; settings?: Settings } = {}) {
+async function readBy(access: Access, email: string | null, kept: { plan?: GanttPlan; settings?: Settings } = {}) {
   const matches = { [makeEmail('pat')]: 'pm-1' };
   const workspace = makeWorkspaceSettings({ team: makeSeedTeam(), owner: makeEmail('pat'), matches });
   const copy = { held: () => makeKeptWorkspace({ settings: workspace }), team: async () => teamFrom(makeSeedTeam()) };
   const { plan = makeTeamPlan(), settings: shared } = kept;
   const plans = { last: () => Promise.resolve({ plan, notes: [] }) };
   const settings = { read: async () => (shared === undefined ? null : { settings: shared, version: 1 }) };
-  return readPeople({ plans, copy, settings }, { access, email });
+  return readPeople(
+    { plans, copy, settings },
+    { rights: rightsTo(access, chartPersonOf(copy, await copy.team(), email), plan), email },
+  );
 }
 
 /** Each person's id with the notes of their days away. */
@@ -55,12 +61,15 @@ async function notesRead(access: Access, email: string | null): Promise<unknown[
   return people.map(({ id, timeOff }) => [id, timeOff?.map((away) => away.note)]);
 }
 
+/** Dana with why she is away, as she reads herself and the owner does. */
+function makeDanaRead(): Readonly<Record<string, unknown>> {
+  const timeOff = [{ from: '2026-12-07', to: '2026-12-08', hours: null, note: 'Dana - sick' }];
+  return { ...{ id: 'dev-1', name: 'Dana Developer', weekHours: 30 }, email: makeEmail(), timeOff };
+}
+
 test('the owner reads everyone on the plan: id, name, weekly hours, email (null when unknown) and time off', async () => {
   assert.deepEqual(await readBy(ROLE_TEMPLATES.owner, null), [
-    {
-      ...{ id: 'dev-1', name: 'Dana Developer', weekHours: 30, email: makeEmail() },
-      timeOff: [{ from: '2026-12-07', to: '2026-12-08', hours: null, note: 'Dana - sick' }],
-    },
+    makeDanaRead(),
     {
       ...{ id: 'pm-1', name: 'Pat', weekHours: 40, email: null },
       timeOff: [{ from: '2026-12-09', to: '2026-12-09', hours: 2, note: 'Pat - dentist' }],
@@ -69,12 +78,9 @@ test('the owner reads everyone on the plan: id, name, weekly hours, email (null 
   ]);
 });
 
-test('#423 AC5: without the people and time off areas only what the plan carries is read, and one’s own days', async () => {
-  assert.deepEqual(await readBy(makeAreas({ people: 'none', timeOff: 'none' }), makeEmail()), [
-    {
-      ...{ id: 'dev-1', name: 'Dana Developer', weekHours: 30 },
-      timeOff: [{ from: '2026-12-07', to: '2026-12-08', hours: null, note: 'Dana - sick' }],
-    },
+test('#423 AC5: without the people, load and time off areas only what the plan carries is read, and one’s own email and days', async () => {
+  assert.deepEqual(await readBy(makeAreas({ people: 'none', load: 'none', timeOff: 'none' }), makeEmail()), [
+    makeDanaRead(),
     { id: 'pm-1', name: 'Pat', weekHours: 40 },
     { id: 'dev-9', name: 'Lee', weekHours: 40 },
   ]);

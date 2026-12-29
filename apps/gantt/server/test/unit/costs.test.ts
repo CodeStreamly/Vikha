@@ -11,7 +11,12 @@ import { logged, RefusedError } from '../../src/domain/recording.ts';
 import { makeFee } from '../support.ts';
 
 /** What a procurement may refer to. */
-const KNOWN = { people: new Set(['dev-1']), projects: new Set(['alpha']), payments: new Set(['PL-1', 'PL-2']) };
+const KNOWN = {
+  people: new Set(['dev-1']),
+  owners: new Set(['dev-1']),
+  projects: new Set(['alpha']),
+  payments: new Set(['PL-1', 'PL-2']),
+};
 
 /** A change by dev-1; any field may be given. */
 function makeChange(action: CostAction = 'cost.add', over: Partial<CostChange> = {}): CostChange {

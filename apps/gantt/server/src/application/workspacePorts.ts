@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What keeping the copy's workspace needs from outside: the database's workspaces and the files beside them; `ports.ts` hands them on. */
-import type { AccessRole, WorkspaceMember } from '@vikha/domain';
+import type { Role, WorkspaceMember } from '@vikha/domain';
+import type { RoleWord } from '../domain/rolesTold.ts';
 import type { Newcomer } from '../domain/newcomers.ts';
 import type { TeamToml } from '../domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
+import type { RolesStore } from './rolePorts.ts';
 
 /** The copy's workspaces: none in a new copy and in one whose workspaces were deleted, else one or more. */
 export interface Workspaces {
@@ -127,7 +129,7 @@ export interface AskedWorkspace extends AskedName {
 export interface Membership extends Addressed {
   /** The icon as a picture's `data:` address; null when it has none. */
   readonly logo: string | null;
-  readonly role: AccessRole;
+  readonly role: RoleWord;
 }
 
 /** A workspace as a person's list shows it: also how many people are in it, and the day they last came into it. */
@@ -170,17 +172,37 @@ export interface SwitcherWorkspaces {
   makeFirst(maker: Newcomer, asked: AskedWorkspace): Promise<Addressed | null>;
 }
 
-/** A member's role, rights or state as set, with who set them (their email) and why. */
-export interface MemberChange {
-  readonly member: WorkspaceMember;
-  readonly by: string;
-  readonly note: string;
+/** The seats of a workspace as kept at the moment one of them is judged. */
+export interface SeatsKept {
+  readonly members: readonly WorkspaceMember[];
+  /** The roles the workspace keeps then. */
+  readonly roles: readonly Role[];
+  /** Whether the person of the seat judged ever came in; false for an address with no seat. */
+  readonly hasComeIn: boolean;
 }
 
-/** The people of a workspace whose role or rights were set, who were invited or who left; never its owner. */
+/** A change of one seat: whose, by their address in lower case, who makes it (their email) and why. */
+export interface SeatChange {
+  readonly email: string;
+  readonly by: string;
+  readonly note: string;
+  /** The member as they will be kept, judged on the seats as they stand then; what it throws keeps nothing. */
+  readonly judge: (kept: SeatsKept) => WorkspaceMember;
+}
+
+/** The people of a workspace whose role or rights were set, who were invited or who left, never its owner; and its roles. */
 export interface MembersStore {
+  /** The roles the workspaces keep, beside the members who have them. */
+  readonly roles: RolesStore;
   /** The workspace's kept members, by email. */
   kept(workspace: string): Promise<WorkspaceMember[]>;
-  /** Keep the member in the workspace, in place of the one kept with their email, saying who and why. */
-  keep(workspace: string, change: MemberChange): Promise<void>;
+  /**
+   * Keep the seat as the change judges it, in place of the one kept with the address: the member kept.
+   *
+   * @remarks
+   * Of two changes of one seat at once the second is judged on what the first left.
+   *
+   * @throws what the change's judgement throws, with nothing kept.
+   */
+  change(workspace: string, change: SeatChange): Promise<WorkspaceMember>;
 }

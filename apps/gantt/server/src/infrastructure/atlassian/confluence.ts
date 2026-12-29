@@ -9,7 +9,9 @@
  */
 import { z } from 'zod';
 import type { Priorities } from '../../application/ports.ts';
+import { PrioritiesUnreadError } from '../../domain/pullFailure.ts';
 import { parsed } from '../parse.ts';
+import { failureOf } from './failure.ts';
 import { readText, type Atlassian } from './site.ts';
 
 /** A page of Confluence's REST API v2, as far as the table is read. */
@@ -76,8 +78,21 @@ export class ConfluencePriorities implements Priorities {
     this.#page = page;
   }
 
-  /** Project name to priority, as the page says now. */
+  /**
+   * Project name to priority, as the page says now.
+   *
+   * @throws PrioritiesUnreadError when it was not read, its `cause` what the page answered.
+   */
   async read(): Promise<Record<string, number>> {
+    try {
+      return await this.#ranked();
+    } catch (error) {
+      throw new PrioritiesUnreadError(failureOf(error), { cause: error });
+    }
+  }
+
+  /** The page asked for and its table read. */
+  async #ranked(): Promise<Record<string, number>> {
     const path = `/wiki/api/v2/pages/${this.#page}`;
     const read = { path, params: { 'body-format': 'storage' }, what: 'Confluence priorities' };
     const page = parsed(PAGE, await readText(this.#account, read));

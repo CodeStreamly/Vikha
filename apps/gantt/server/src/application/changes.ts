@@ -8,14 +8,14 @@
  * change the person may not see leaves their mark as it was, and they are told nothing. Changes heard while a mark is
  * being read are read once more after it, together.
  */
-import type { Access } from '@vikha/domain';
 import { clientsSeen } from '../domain/clientsSeen.ts';
 import { seenMark } from '../domain/seenMark.ts';
 import { roleIn, type WorkspaceSettings } from '../domain/workspace.ts';
 import type { AgentKeys } from './agentKeyPorts.ts';
+import type { Rights } from '../domain/rights.ts';
 import { viewerOf } from './author.ts';
 import type { Connections } from './connections.ts';
-import type { ChangeFeed, Secrets, SettingsStore } from './ports.ts';
+import type { ChangeFeed, Clock, Secrets, SettingsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 import type { TeamAccess } from './teamAccess.ts';
 import type { CopyWorkspace } from './workspace.ts';
@@ -26,19 +26,20 @@ interface ChangeSources {
   readonly workspace: Pick<CopyWorkspace, 'held' | 'parts' | 'team' | 'settled'>;
   readonly plans: Pick<PlanService, 'last'>;
   readonly settings: Pick<SettingsStore, 'read'>;
-  readonly team: Pick<TeamAccess, 'members'>;
+  readonly team: Pick<TeamAccess, 'members' | 'roles'>;
   readonly connections: Pick<Connections, 'list'>;
   readonly agentKeys: Pick<AgentKeys, 'kept'>;
+  readonly clock: Pick<Clock, 'today'>;
   readonly feed: ChangeFeed;
   readonly secrets: Pick<Secrets, 'digest'>;
 }
 
 /**
- * Who follows: their access read again for each mark (null: they may not follow any more), the email they are known by
+ * Who follows: their rights read again for each mark (null: they may not follow any more), the email they are known by
  * (null: the copy's owner), and the mark they hold.
  */
 interface Follower {
-  readonly access: () => Promise<Access | null>;
+  readonly rights: () => Promise<Rights | null>;
   readonly email: string | null;
   readonly held: string | null;
 }
@@ -93,23 +94,25 @@ export class ChangesService {
    * A change of the workspace's settings is heard as soon as it is kept, a moment before this server holds it, so the
    * mark waits until it does.
    */
-  async #mark({ access, email }: Pick<Follower, 'access' | 'email'>): Promise<string | null> {
-    const { workspace, plans, settings, team, connections, secrets } = this.#sources;
+  async #mark({ rights, email }: Pick<Follower, 'rights' | 'email'>): Promise<string | null> {
+    const { workspace, plans, settings, team, connections, clock, secrets } = this.#sources;
     await workspace.settled();
-    const [allowed, held] = [await access(), workspace.held()];
+    const [allowed, held] = [await rights(), workspace.held()];
     if (allowed === null || held === null) return null;
     const shown = {
       name: held.name,
       logo: held.settings.logo ?? null,
       built: await plans.last(),
+      today: clock.today(),
       settings: await settings.read(),
-      workspace: await workspaceView(workspace, { access: allowed, email }),
+      workspace: await workspaceView(workspace, { rights: allowed, email }),
       problems: problemsIn(workspace),
       members: await team.members(),
-      connections: clientsSeen(await connections.list(), { access: allowed, email }),
+      roles: await team.roles(),
+      connections: clientsSeen(await connections.list(), { rights: allowed, email }),
       agentKey: await this.#keyMark(held.settings, email),
     };
-    return seenMark(shown, await viewerOf(workspace, { access: allowed, email }), (text) => secrets.digest(text));
+    return seenMark(shown, await viewerOf(workspace, { rights: allowed }), (text) => secrets.digest(text));
   }
 
   /** The mark of the agent key kept, read for the workspace's owner alone: nobody else is shown the key's part. */

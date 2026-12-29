@@ -21,9 +21,18 @@ import type {
 import { RequestRefusedError, type WorkspaceViews } from '../application/ports.ts';
 import { AddressTakenError } from '../application/workspaces.ts';
 import { teamCalendarOf } from './calendarAnswer.ts';
-import { answered, everyOf, fieldOf, isTextOrNull, jsonRequest, readRequest, textOf } from './serverAnswer.ts';
+import {
+  answered,
+  everyOf,
+  fieldOf,
+  isTextOrNull,
+  jsonRequest,
+  projectsOf,
+  readRequest,
+  textOf,
+} from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
-import { isSeen, projectsOf } from './trackerAnswer.ts';
+import { isSeen } from './trackerAnswer.ts';
 import { aiOf, automationsOf, fixedOf, holidaysOf, problemsOf } from './workspaceAnswer.ts';
 
 /** The answer of one who may not see the settings. */

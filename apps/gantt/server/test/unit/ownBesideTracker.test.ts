@@ -11,6 +11,7 @@ import { projectOf } from '../../src/domain/projects.ts';
 import type { SourcedTask } from '../../src/domain/tasks.ts';
 import { harborMade, makeAsked, makeMaker, makeAdding, tasksBeside } from '../ownProjects.ts';
 import { keptUnderId, makeKnown, makeProjectChange, renamingCopy, type Renaming } from '../projects.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 /** The ids of the plan's projects with whether each is ours, and the project of the task it names so, once the tracker answers this. */
 async function drawn(copy: Renaming, tasks: SourcedTask[]): Promise<unknown[]> {
@@ -27,7 +28,7 @@ async function drawnTwice(copy: Renaming, tasks: SourcedTask[]): Promise<unknown
 
 /** The project made in Vikha changed so, over the line that made it. */
 async function changed(copy: Renaming, asked: NamingAsked): Promise<void> {
-  await copy.naming.change({ id: 'harbor', seen: 1, projects: 'all' }, asked, makeProjectChange());
+  await copy.naming.change({ id: 'harbor', seen: 1, rights: OWNERS_RIGHTS }, asked, makeProjectChange());
 }
 
 /** The website, ours, and the tracker's own under a free id, with its task on it. */

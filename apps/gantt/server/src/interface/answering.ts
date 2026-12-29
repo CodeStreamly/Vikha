@@ -9,7 +9,6 @@
  * it sends one), else it gets 403: a page on another site cannot reach the server through a DNS name it points at
  * 127.0.0.1 (DNS rebinding) nor make the browser write here (cross-site requests).
  */
-import type { Access, AccessRole } from '@vikha/domain';
 import type { Context, MiddlewareHandler } from 'hono';
 import { StoreAwayError } from '../application/ports.ts';
 import type { SignInService } from '../application/signIn.ts';
@@ -17,6 +16,7 @@ import type { Session, SignedIn, Standing } from '../application/signInPorts.ts'
 import type { KeptSignIn } from '../application/switcher.ts';
 import type { Addressed } from '../application/workspacePorts.ts';
 import type { CopyHosts, Place } from '../domain/copyHosts.ts';
+import type { Rights } from '../domain/rights.ts';
 import type { Services } from './services.ts';
 import { requestId } from './bodies.ts';
 import { logLine } from './log.ts';
@@ -29,7 +29,7 @@ export type Whereabouts = 'here' | 'elsewhere' | 'nowhere';
  * What the routes keep about a request: its id, the second it came at, the copy's sign-in as it stood when the request came (null: none), the
  * person its session names once the guard checked it, the browser's
  * sign-in it came through (null: the lone session, `loneSession.ts`) and the workspace it asks for, the services of the workspace
- * it is served from, the person's access and role there.
+ * it is served from, the person's rights there.
  *
  * @remarks
  * Where workspaces have host names (#385): where the request came (`places.ts`), the workspace at that address, the
@@ -49,10 +49,7 @@ export interface Bound {
     signedInBy?: KeptSignIn | null;
     asked?: string | null;
     services?: Services;
-    access?: Access;
-    role?: AccessRole;
-    /** Whether the person makes projects in Vikha itself there. */
-    addsProjects?: boolean;
+    rights?: Rights;
     place?: Place | null;
     at?: Addressed;
     cookies?: string;
@@ -68,7 +65,7 @@ export interface Bound {
 export type Ctx = Context<Bound, string>;
 
 /** What a guard keeps about a request for the routes after it. */
-type Kept = 'now' | 'signedIn' | 'access' | 'role' | 'addsProjects' | 'services';
+type Kept = 'now' | 'signedIn' | 'rights' | 'services';
 
 /**
  * What the guard kept about the request under this name.

@@ -7,11 +7,22 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { accountsOver, signInAuth, signInFor, signInNowOf, signInSetupFor } from '../../src/copySignIn.ts';
+import {
+  accountsOver,
+  membersOf,
+  signInAuth,
+  signInFor,
+  signInNowOf,
+  signInSetupFor,
+  teamOver,
+} from '../../src/copySignIn.ts';
 import type { Door } from '../../src/application/signInPorts.ts';
 import { SignInSetup } from '../../src/application/signInSetup.ts';
 import { openKeptCopy } from '../copying.ts';
+import { logged } from '../logging.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeCopyClient } from '../ownSignIn.ts';
+import { scriptedDatabase } from '../scriptedDatabase.ts';
 import { folder, KeptReports } from '../serving.ts';
 import { openDatabase } from '../servingEmpty.ts';
 import { openSettingUp } from '../signInClients.ts';
@@ -108,4 +119,30 @@ test('a sign-in server that signs in with Google lets anyone in, one that does n
   );
   const hosted = signInNowOf({ ALLOWED_HOSTS: 'vikha.local,vikha.acme.example' }, own)();
   assert.deepEqual([google?.audience, apple?.audience, hosted.isOnOwnMachine], [{ kind: 'anyone' }, null, false]);
+});
+
+/** A role as the database holds it, which opens a kind of data this version does not know. */
+function makeUnknownRow(): Readonly<Record<string, unknown>> {
+  const can = { wages: { do: ['see'], whose: 'all' } };
+  return { key: 'R-1', name: 'Analyst', can, is_client: false, made_from: null };
+}
+
+test('what a role kept in the database opens and this version does not know is told in the log', async () => {
+  const { db } = scriptedDatabase(() => [makeUnknownRow()]);
+  const [roles, lines] = await logged(() => membersOf(db).roles.kept('acme'));
+  assert.deepEqual(
+    [roles.map(({ can }) => can), lines.map(({ level, message }) => [level, message])],
+    [[{}], [['warn', 'the role R-1 opens what is not known here: wages']]],
+  );
+});
+
+test('a plan the rights cannot be read from is reported where the copy reports its errors', async () => {
+  const { copy, own } = { ...(await openKeptCopy()), ...(await openSettingUp(makeCopyClient())) };
+  const [reporter, away] = [new KeptReports(), new Error('The tracker is away')];
+  Object.assign(copy.parts().plans, { ground: () => Promise.reject(away) });
+  await teamOver({}, { own, reporter }, new MemoryMembers())(copy).space();
+  assert.deepEqual(
+    reporter.reports.map(([error]) => error),
+    [away],
+  );
 });

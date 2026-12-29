@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { CheckDecision } from '../src/decisions.ts';
+import { taskPlacesOf } from '../src/taskPlaces.ts';
 import type { GanttItem, GanttPlan } from '../src/plan.ts';
 import type { GanttProject } from '../src/project.ts';
 import type { Problem, ProblemRule } from '../src/problem.ts';
@@ -182,6 +183,19 @@ test('the hours logged on a project the check of the norm is off for go too; tho
   assert.deepEqual(
     logged.map((worklogs) => weeksOver({ items, worklogs, checks: [makeNormOff()] })),
     [[], [60]],
+  );
+});
+
+test('hours logged on a task not here go with the project it stands on, while the check of the norm is off for that', () => {
+  const plan = {
+    items: makeShared(0, 30),
+    worklogs: [makeWorklog({ hours: 30 }), makeWorklog({ key: 'AC-2', hours: 30 })],
+  };
+  const sent = { ...plan, people: [makePerson()], items: plan.items.slice(1), checks: [makeNormOff()] };
+  const standing = ['site', 'app', null].map((project) => ({ places: taskPlacesOf([makeWork({ project })]) }));
+  assert.deepEqual(
+    standing.map((settings) => told('overNorm', sent, settings).length),
+    [0, 1, 1],
   );
 });
 

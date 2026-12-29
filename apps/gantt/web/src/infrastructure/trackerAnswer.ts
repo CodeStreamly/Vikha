@@ -1,13 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The tracker in the server's answers: the projects the workspace reads, and what a check of its connection told. */
-import type { TrackerProjects, TrackerSeen } from '@vikha/domain';
+import type { TrackerSeen } from '@vikha/domain';
 import { everyOf, fieldOf, textOf } from './serverAnswer.ts';
-
-/** The projects a value chooses, every one or by their keys; null when it chooses none so. */
-export function projectsOf(value: unknown): TrackerProjects | null {
-  return value === 'all' ? value : everyOf(value, (key) => (typeof key === 'string' ? key : null));
-}
 
 /** A check's answer: what the tracker told, or the server's reason for refusing. */
 interface SeenAnswer extends TrackerSeen {

@@ -8,14 +8,14 @@
  * owner, the owner of its first workspace; its administrator is not the copy's owner, nor is the owner of another
  * workspace.
  */
-import type { AccessRole } from '@vikha/domain';
+import type { RoleWord } from './rolesTold.ts';
 
 /** What says whether a person is the copy's owner. */
 export interface OwnerFacts {
   /** Whether the copy lives on its own machine: every host name it answers is local. */
   readonly isOnOwnMachine: boolean;
   /** The person's role in the copy's first workspace; null when they have none there, or there is no such workspace. */
-  readonly roleInFirst: AccessRole | null;
+  readonly roleInFirst: RoleWord | null;
   /** Whether their rights in the workspace they are served from let them manage what is asked about. */
   readonly isAllowedHere: boolean;
 }

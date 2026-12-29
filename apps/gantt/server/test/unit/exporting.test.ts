@@ -5,7 +5,7 @@
  * nothing a right they lack would open.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type GanttPlan, type WorkspaceExport } from '@vikha/domain';
+import type { GanttPlan, WorkspaceExport } from '@vikha/domain';
 import { test } from 'vitest';
 import { exported, UnknownProjectError } from '../../src/domain/exporting.ts';
 import { exportRead } from '../../src/interface/exportFile.ts';
@@ -15,6 +15,7 @@ import { makeAgreement, makeCardSent, makeCountry, makeKeptCard, makeWeek } from
 import { makeLumenWork } from '../work.ts';
 import { makeWorkspaceHolidays } from '../workspaces.ts';
 import { makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
+import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** The owner's rights with these areas changed, on these projects. */
 function makeRights(areas: Partial<Access['areas']> = {}, projects: Access['projects'] = 'all'): Access {
@@ -183,7 +184,14 @@ test('AC2: a project’s file holds that project’s work, money and people alon
 test('AC2: a receivable moved from another project says in the project’s file only who changed it and when', () => {
   const [moved] = fileOf(makeRights(), 'site').money?.unplaced ?? [];
   assert.deepEqual(moved?.log, [
-    { at: '2026-12-02T10:00', by: 'pm-1', action: 'payment.edit', summary: 'Payment changed', comment: '' },
+    {
+      at: '2026-12-02T10:00',
+      by: 'pm-1',
+      action: 'payment.edit',
+      summary: 'Payment changed',
+      comment: '',
+      closed: true,
+    },
   ]);
   const kept = makeTwoProjectPlan({
     unplaced: [makeUnplaced({ project: 'site', reason: 'noDate', log: [makeMovedFrom('site')] })],
@@ -209,7 +217,7 @@ test('AC3: without the money right the file holds no money and no invoice task, 
   assert.notEqual(fileOf(makeRights({ money: 'view' })).money, null);
 });
 
-test('AC3: one who sees the site alone gets nothing of the app, no settings, and nothing off the chart', () => {
+test('AC3: one who sees the site alone gets nothing of the app or of no project, and no settings', () => {
   const access = makeRights({}, ['site']);
   const [whole, site] = [fileOf(access), fileOf(access, 'site')];
   assert.deepEqual(workIn(whole)[0], ['site']);
@@ -217,8 +225,8 @@ test('AC3: one who sees the site alone gets nothing of the app, no settings, and
   assert.deepEqual(
     [moneyIn(whole), moneyIn(site)],
     [
-      [['P-1'], [], ['C-1', 'C-3']],
-      [['P-1'], [], ['C-1']],
+      [['P-1'], ['P-8'], ['C-1']],
+      [['P-1'], ['P-8'], ['C-1']],
     ],
   );
 });
@@ -235,7 +243,7 @@ test('AC3: a project’s file says why somebody is away only to one who may know
   });
   const notes = (access: Access) => fileOf(access, 'site', plan).plan.timeOff.map(({ person, note }) => [person, note]);
   assert.deepEqual(
-    [notes(makeRights({ timeOff: 'view' })), notes(makeRights()), notes(makeRights({ timeOff: 'none' }))],
+    [notes(makeRights({ timeOff: 'view' })), notes(makeRights()), notes(makeRights({ timeOff: 'none', load: 'none' }))],
     [
       [
         ['dev-1', 'Sick'],

@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { changedCard, withCard, type CardSent } from '../../src/domain/keepingCards.ts';
+import { changedCard, withCard, type CardChanging, type CardSent } from '../../src/domain/keepingCards.ts';
 import { FieldRefusedError, RefusedError } from '../../src/domain/recording.ts';
 import {
   makeAgreement,
@@ -49,7 +49,7 @@ test('AC2: with no agreement its days are gone, and its terms stay', () => {
 
 test('AC3: whatever one who is not sent the agreement sends of it, it stays and is told in no line', () => {
   const sent = { ...makeCardSent({ role: 'Lead' }), ...makeAgreement({ contract: 'employee', terms: 'Mine' }) };
-  const { card, step } = changedCard(makeKeptCard(), sent, makeCardChanging({ isAgreementSeen: false }));
+  const { card, step } = changedCard(makeKeptCard(), sent, makeCardChanging({ agreement: 'closed' }));
   assert.deepEqual(card, { ...makeCardFields(), role: 'Lead' });
   assert.deepEqual(step.before, { role: 'Developer' });
 });
@@ -57,9 +57,40 @@ test('AC3: whatever one who is not sent the agreement sends of it, it stays and 
 test('AC3: a change of the agreement alone by one who is not sent it changes nothing', () => {
   const sent = { ...makeCardSent(), ...makeAgreement({ terms: 'Mine' }) };
   assert.throws(
-    () => changedCard(makeKeptCard(), sent, makeCardChanging({ isAgreementSeen: false })),
+    () => changedCard(makeKeptCard(), sent, makeCardChanging({ agreement: 'closed' })),
     new RefusedError('nothing of the card changed'),
   );
+});
+
+test('what one is told of a card and may not change is sent back as it was, or the save is refused', () => {
+  const [other, terms] = [makeCardSent({ role: 'Lead' }), makeAgreement({ terms: 'By the month' })];
+  const [reads, agrees] = [makeCardChanging({ agreement: 'see' }), makeCardChanging({ contacts: 'see' })];
+  const save = (sent: CardSent, changing: CardChanging): unknown => {
+    try {
+      return Object.keys(changedCard(makeKeptCard(), sent, changing).step.before);
+    } catch (error: unknown) {
+      return String(error);
+    }
+  };
+  assert.deepEqual(
+    [
+      ...[save({ ...other, ...makeAgreement() }, reads), save({ ...makeCardSent(), ...terms }, agrees)],
+      ...[save({ ...other, ...terms }, reads), save({ ...other, ...terms }, agrees)],
+      save({ ...makeCardSent(), leave: { days: 20 } }, agrees),
+    ],
+    [
+      ...[['role'], ['terms']],
+      'LackingRightError: You may not edit the contracts of this workspace',
+      'LackingRightError: You may not edit the people of this workspace',
+      'LackingRightError: You may not edit the people of this workspace',
+    ],
+  );
+});
+
+test('the agreement is kept by one the rest of the card is closed to, and the rest stays', () => {
+  const sent = { ...makeCardSent({ role: '' }), ...makeAgreement({ terms: 'By the month' }), leave: { days: 20 } };
+  const { card } = changedCard(makeKeptCard(), sent, makeCardChanging({ contacts: 'closed' }));
+  assert.deepEqual(card, makeCardFields({ terms: 'By the month' }));
 });
 
 test('an address is kept with no space around it', () => {

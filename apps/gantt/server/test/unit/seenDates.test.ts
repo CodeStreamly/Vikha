@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The plan's own dates as a person sees them: the start of its history and the last change of its payments. */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type DateChange, type GanttPlan } from '@vikha/domain';
+import type { DateChange, GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { planSeen } from '../../src/domain/seen.ts';
 import { makeLogEntry } from '../factories.ts';
 import { makeEmptyPlan, makeMilestone, makePlanPayment, makeViewer } from '../planning.ts';
+import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** The owner's rights over these projects. */
 function makeOwnerOf(projects: Access['projects']): Access {

@@ -11,6 +11,7 @@ import { buildPlan } from '../../src/domain/plan.ts';
 import { recognized } from '../../src/domain/projects.ts';
 import { makeAdding, makeFound, makeHarbor, makeKeptPick, makePickAsked } from '../ownProjects.ts';
 import { makeChanging, makeKnown, makeLumen, originTasks, saveRefusal } from '../projects.ts';
+import { makeRights } from '../rights.ts';
 import { sources } from '../support.ts';
 
 /** Any part of a pick. */
@@ -84,7 +85,7 @@ test('AC3: a tracker’s project that is one of Vikha’s already is taken by it
 test('AC5: to one who does not see the project that has it, it is taken and no more is said', () => {
   const held = makeKeptPick({ id: 'pier', name: 'Pier' });
   const words = 'The tracker’s project HRB is taken already';
-  assert.deepEqual(taken({ known: [held], projects: ['acmewebsite'] }), [words, null]);
+  assert.deepEqual(taken({ known: [held], rights: makeRights({ projects: ['acmewebsite'] }) }), [words, null]);
 });
 
 test('a tracker’s project the workspace reads already is taken, by name or with every one read', () => {
@@ -102,7 +103,7 @@ test('a tracker’s project whose keys start as those of tasks kept in Vikha is 
   assert.deepEqual(
     [
       saveRefusal(() => picked({}, { known, starts })),
-      saveRefusal(() => picked({}, { known, starts, projects: ['acmewebsite'] })),
+      saveRefusal(() => picked({}, { known, starts, rights: makeRights({ projects: ['acmewebsite'] }) })),
       saveRefusal(() => picked({}, { known, starts: [{ start: 'HRB', project: null }] })),
       saveRefusal(() => picked({}, { known, starts: [{ start: 'PR', project: 'pier' }] })),
     ],

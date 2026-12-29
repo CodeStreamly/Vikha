@@ -22,11 +22,7 @@ import { callerOf } from '../workingAgent.ts';
 const READ_ONLY =
   'This client may only read: the person who connected it can let it record changes in Settings → Connections';
 
-/** What the client is told of a right its person does not have. */
-const lacking = (level: string): string =>
-  `The person who allowed this client may not ${level} the tasks of this workspace`;
-
-/** What it is told of a task or a project that is not there for its person. */
+/** What the client is told of a task or a project that is not there for its person. */
 const unseen = (named: string): string => `No task or project «${named}» among those that may be seen`;
 
 /** Whose the tasks of this level are not. */
@@ -85,26 +81,26 @@ test.each<[string, Partial<WorkspaceMember>, string[], string[]]>([
   [
     'who may only see both saves nothing',
     { role: 'manager', access: { areas: { tasks: 'view', chart: 'view' } } },
-    each('done', lacking('edit')),
-    each('done', lacking('edit')),
+    each('done', notTheirs('milestones')),
+    each('done', notTheirs('tasks')),
   ],
   [
     'who may see the tasks and not the plan reads them',
     { role: 'manager', access: { areas: { tasks: 'view', chart: 'none' } } },
-    each('done', lacking('edit')),
-    each('done', lacking('edit')),
+    each('done', notTheirs('milestones')),
+    each('done', notTheirs('tasks')),
   ],
   [
     'who may see the plan and not the tasks reads them too',
     { role: 'manager', access: { areas: { tasks: 'none', chart: 'view' } } },
-    each('done', lacking('edit')),
-    each('done', lacking('edit')),
+    each('done', notTheirs('milestones')),
+    each('done', notTheirs('tasks')),
   ],
   [
-    'who may see neither reads nothing',
+    'who may see neither reads the milestones alone',
     { role: 'manager', access: { areas: { tasks: 'none', chart: 'none' } } },
-    each(lacking('view'), lacking('edit')),
-    each(lacking('view'), lacking('edit')),
+    each('done', notTheirs('milestones')),
+    [unseen('HARB-2'), notTheirs('tasks'), unseen('HARB-2'), unseen('HARB-2')],
   ],
 ])('AC6: the client of one %s', async (_name, member, milestone, task) => {
   const dana = await harbor();

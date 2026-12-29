@@ -8,9 +8,9 @@
  * left has a kept row; anyone else of the team who can sign in (has an email) is a member. A person is one row, by their
  * email: their place on the team is always the one the team gives that address now, never the one a row was kept with, so
  * a card added or taken away changes the row's name and nothing else. Rights follow from the member by `@vikha/domain`'s
- * rules.
+ * rules; who may change them is `seatChanges.ts`, whom each person is told of `seatsSeen.ts`.
  */
-import { accessGiven, accessOf, canDo, reachesNoFurther, workspaceMember, type WorkspaceMember } from '@vikha/domain';
+import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
 import { knownAs, placeOf } from './ownerAddresses.ts';
 import { memberByEmail, type Team } from './team.ts';
 
@@ -58,42 +58,4 @@ export function rosterMembers(roster: Roster): WorkspaceMember[] {
 export class NotAllowedError extends Error {
   /** The error's name, as reports and the agent's answers show it. */
   override readonly name = 'NotAllowedError';
-}
-
-/**
- * Refuses a change that would reach past its asker; the owner holds everything, so nothing of theirs reaches past it.
- *
- * @throws NotAllowedError when the asker changes their own access, changes someone who holds more than they do, or
- * grants more than they hold.
- */
-function refuseBeyond(roster: Roster, asker: WorkspaceMember, member: WorkspaceMember): void {
-  if (member.email === asker.email) throw new NotAllowedError('Nobody changes their own access; the owner does');
-  const held = accessOf(asker);
-  const before = memberFor(roster, member.email);
-  if (before !== null && !reachesNoFurther(accessGiven(before), held)) {
-    throw new NotAllowedError('Nobody changes someone who holds more than they do');
-  }
-  if (!reachesNoFurther(accessGiven(member), held)) {
-    throw new NotAllowedError('Nobody grants more than they hold themselves');
-  }
-}
-
-/**
- * The member as they will be kept, once the asker, by their email, may make the change.
- *
- * @throws NotAllowedError when the asker may not edit the team, when someone would be made the owner, when the
- * owner's access would change, or when the change reaches past the asker's own access (`refuseBeyond`).
- */
-export function changeMember(roster: Roster, by: string, member: WorkspaceMember): WorkspaceMember {
-  const asker = memberFor(roster, by);
-  if (asker === null || !canDo(asker, 'people', 'edit')) {
-    throw new NotAllowedError('Only someone who may edit the team changes a person’s access');
-  }
-  if (member.role === 'owner') throw new NotAllowedError('The workspace has one owner; nobody is made the owner here');
-  const email = member.email.toLowerCase();
-  const kept = { ...member, email, person: memberByEmail(roster.team, email) };
-  if (knownAs(roster, email) === roster.owner)
-    throw new NotAllowedError('The owner’s access is all of it and is not changed');
-  refuseBeyond(roster, asker, kept);
-  return kept;
 }

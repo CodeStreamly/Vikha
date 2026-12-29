@@ -17,7 +17,7 @@ A problem leaves the list by itself once its cause is gone. Until then you may d
   milestone «Lives without a date» stops «Milestone with no due date».
 - **The limits.** The company's settings, «Rules», say after how many days «blocked» is too long, or what overload is.
 - **Who may.** Whoever may edit the chart and, about money, whoever may edit the money: from the start the owner and
-  managers, and finance about money alone. For the whole company, and to say that a week over the norm is not a
+  project managers, and finance about money alone. For the whole company, and to say that a week over the norm is not a
   problem, one must see every project; to switch a check off for the company, also be allowed to change its settings:
   from the start the owner. Others only read.
 - **With an agent.** `read_plan` lists the problems; `dismiss_problem`, `switch_check` and `mark_task` decide under

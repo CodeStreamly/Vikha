@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The use cases of the tasks kept in Vikha: who may make one at all, and a task found by a key it had (#28). */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import type { OwnTasksService, TaskAsker } from '../../src/application/ownTasks.ts';
 import { PlanService } from '../../src/application/refresh.ts';
@@ -17,6 +16,7 @@ import { makeOwnTask, makeTaskAdding, makeTaskChanging, makeTold } from '../ownT
 import { makeViewer } from '../planning.ts';
 import { MemoryProjects } from '../projects.ts';
 import { MemoryPayments } from '../support.ts';
+import { ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** The workspace at `lumen-works`, which reads these projects of its tracker alone. */
 function lumenWorks(projects: string[]): Workspace {

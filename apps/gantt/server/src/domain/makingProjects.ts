@@ -96,13 +96,13 @@ export function refuseMaker({ change, people }: Pick<AnyMaking, 'change' | 'peop
  * @throws FieldRefusedError naming the field at fault.
  */
 export function madeOf(known: readonly KnownProject[], drafted: Drafted, making: AnyMaking): ChangedProject {
-  const { change, projects, keptUnder, starts, at } = making;
+  const { change, rights, keptUnder, starts, at } = making;
   const { behind, asked, codeMade, told } = drafted;
   const name = asked.name.trim();
   const said = asked.formerNames.map((former) => ({ name: former.trim(), until: null }));
   const formerNames = formerBeside(name, said);
   const held = { id: UNMADE, name, formerNames: [], ...behind };
-  const beside = { held, others: known, projects, keptUnder, starts };
+  const beside = { held, others: known, rights, keptUnder, starts };
   const isTaken = (one: string): boolean => claimRefusal({ field: 'code', said: one }, beside) !== null;
   const code = codeSaid(asked.code) ?? codeMade(isTaken);
   const claims = [

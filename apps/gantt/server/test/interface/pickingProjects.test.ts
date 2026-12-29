@@ -18,7 +18,7 @@ import { makeHarbor } from '../ownProjects.ts';
 import { makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
 
 /** The refusal of one who makes no projects. */
-const REFUSED = [403, { error: 'Only the owner and the managers of this workspace make projects' }];
+const REFUSED = [403, { error: 'Only someone who may make projects in this workspace makes one' }];
 
 /** The refusal where no tracker is connected. */
 const NOT_CONNECTED = {
@@ -33,8 +33,8 @@ const PIER = makeKnown({
   sources: [{ id: 'https://acme.example project 10002', name: 'Lumen App' }],
 });
 
-/** Dana, a manager who sees no project yet. */
-const LIMITED = { role: 'manager', access: { projects: [] } } as const;
+/** Dana, a manager on «Harbor» alone, a project kept in Vikha. */
+const LIMITED = { role: 'manager', access: { projects: ['harbor'] } } as const;
 
 test('AC3: every project of the tracker is offered, one the workspace reads as taken', async () => {
   assert.deepEqual(await listedTo(await pickerOf(await makePicking())), [
@@ -102,13 +102,13 @@ test('AC3: a name and a code typed stay, whatever the tracker calls it', async (
 });
 
 test('AC3: a manager limited to some projects has the one picked opened to them', async () => {
-  const picking = await makePicking();
+  const picking = await makePicking({ known: [makeHarbor()] });
   assert.equal((await pickedBy(await pickerOf(picking, LIMITED)))[0], 200);
   assert.deepEqual(picking.memory.projects.openedTo, [makeEmail()]);
 });
 
 test('AC5: a taken project names the one that has it only to who sees that one', async () => {
-  const picking = await makePicking({ known: [PIER] });
+  const picking = await makePicking({ known: [PIER, makeHarbor()] });
   const told = await Promise.all(
     [{ role: 'manager' } as const, LIMITED].map(async (dana) => {
       const [, answer] = await listedTo(await pickerOf(picking, dana));
@@ -120,7 +120,7 @@ test('AC5: a taken project names the one that has it only to who sees that one',
 });
 
 test('AC5: one taken since the list was read is refused, by whom only to who sees that project, nothing made', async () => {
-  const picking = await makePicking({ known: [PIER] });
+  const picking = await makePicking({ known: [PIER, makeHarbor()] });
   const seeing = await pickedBy(await pickerOf(picking));
   const limited = await pickedBy(await pickerOf(picking, LIMITED));
   const [error, kind] = ['The tracker’s project LUM is taken already', 'jira-taken'];

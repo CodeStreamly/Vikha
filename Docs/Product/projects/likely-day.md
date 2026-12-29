@@ -15,7 +15,8 @@ of days.
   «Nothing left»: every task under it is done.
 - **What moves it.** A task finished brings the days nearer, a task added moves them away. The planned day never moves by
   itself: [Is the date of a milestone still real?](milestone-date.md)
-- **Who may.** Whoever sees the chart and the tasks, in the projects open to them.
+- **Who may.** Whoever has «AI agents» in their role, in the projects open to them: from the start not an observer, nor a
+  client.
 - **With an agent.** No action gives the likely days; `read_plan` gives each task with the day it was closed.
 
 ## Not yet

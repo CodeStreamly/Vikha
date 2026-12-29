@@ -21,7 +21,8 @@ import { memberByEmail, teamFrom } from '../src/domain/team.ts';
 import { roleIn, type Workspace } from '../src/domain/workspace.ts';
 import { oneWorkspace } from '../src/interface/requestWorkspace.ts';
 import type { Services, ServedWorkspaces } from '../src/interface/services.ts';
-import { MemoryMembers, openCopy, type MemoryCopy } from './copying.ts';
+import { openCopy, type MemoryCopy } from './copying.ts';
+import { MemoryMembers } from './memoryMembers.ts';
 import { makeOpening, MemoryBelonging, MemoryVisits, MemoryWorkspaces } from './memoryWorkspaces.ts';
 
 /** The names kept in memory, in the order they were entered. */
@@ -136,7 +137,7 @@ export async function openNamedCopy(
   const belonging = new StoreBelonging(store, first.members);
   const open = (workspace: Workspace | null): Promise<CopyWorkspace> =>
     CopyWorkspace.open({ ...first.deps, belonging, isBeside: true }, workspace);
-  const teamOf = (held: CopyWorkspace): TeamAccess => new TeamAccess(held, first.members, signInNow);
+  const teamOf = (held: CopyWorkspace): TeamAccess => new TeamAccess(held, first.members, { signInNow });
   const [names, visits] = [new MemoryEnteredNames(), new MemoryVisits()];
   const workspaces = new CopyWorkspaces(first.copy, makeOpening({ store, belonging, open, teamOf, visits }));
   const named: NamedCopy = {

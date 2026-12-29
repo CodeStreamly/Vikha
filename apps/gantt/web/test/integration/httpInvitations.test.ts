@@ -85,12 +85,17 @@ void test('an answer that is no success opens nothing, whatever it carries', asy
   assert.deepEqual(read, ['HTTP 300', 'HTTP 500']);
 });
 
+void test('a role of the workspace’s own is read by its name', async () => {
+  const { role } = await httpInvitations(fakeServer(200, makeRead({ role: 'Analyst' })).fetchFn).read('token-1');
+  assert.equal(role, 'Analyst');
+});
+
 void test('an answer the page cannot read is refused whole', async () => {
   const broken = [
     makeRead({ workspace: 'Acme' }),
     makeRead({ workspace: { name: 7 } }),
     makeRead({ email: null }),
-    makeRead({ role: 'admin' }),
+    makeRead({ role: 7 }),
     makeRead({ by: 7 }),
     'nothing',
   ];

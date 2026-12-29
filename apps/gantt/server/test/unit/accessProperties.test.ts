@@ -7,70 +7,81 @@
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
-import {
-  ACCESS_AREAS,
-  accessOf,
-  canDo,
-  seesProject,
-  workspaceMember,
-  type AccessArea,
-  type AccessLevel,
-  type WorkspaceMember,
-} from '@vikha/domain';
+import { PROJECT_TO_COME, ROLE_KINDS, type Role } from '@vikha/domain';
 import { isRegisteredRedirect, type AgentRights } from '../../src/domain/access.ts';
+import { OWNERS_RIGHTS, Rights } from '../../src/domain/rights.ts';
 import { makeAccess, makeCodePlace } from '../access.ts';
-import { beyond, drawnMember, LEVELS, PROJECTS } from '../drawnAccess.ts';
+import { PROJECTS } from '../drawnAccess.ts';
+import { heldBy, ticked, type Tick, type Ticked } from '../drawnRights.ts';
 import { makeAuthorizationAsk, makeGrantPerson, makeRegistration, makeTokenAsk, RESOURCE } from '../factories.ts';
+import { rightsBy } from '../rights.ts';
 
-/** What each role gives before anything is changed by hand, in the order of the areas; a client no project. */
-const GIVEN: Readonly<Record<string, readonly AccessLevel[]>> = {
-  manager: ['edit', 'edit', 'edit', 'edit', 'edit', 'edit', 'edit', 'view', 'view'],
-  member: ['edit', 'edit', 'view', 'view', 'view', 'none', 'view', 'none', 'none'],
-  finance: ['view', 'none', 'view', 'view', 'view', 'edit', 'view', 'none', 'none'],
-  client: ['view', 'none', 'view', 'none', 'none', 'none', 'none', 'none', 'none'],
-};
+/** A plan of the drawn projects with nobody on it. */
+const GROUND = { projects: PROJECTS.map((id) => ({ id, team: [] })), people: [] };
 
-/** The level the person was given in the area: by hand, else by their role; none to one who is not in. */
-function givenIn({ role, access, state }: WorkspaceMember, area: AccessArea): AccessLevel {
-  if (state !== 'active') return 'none';
-  return access.areas?.[area] ?? GIVEN[role]?.[ACCESS_AREAS.indexOf(area)] ?? 'none';
-}
+/** Whether they are in the workspace. */
+const states = fc.constantFrom('active' as const, 'active' as const, 'invited' as const, 'left' as const);
 
-/** The projects opened to the person: by hand, else every one; none to a client, nor to one who is not in. */
-function openedTo({ role, access, state }: WorkspaceMember): readonly string[] {
-  if (state !== 'active' || role === 'client') return [];
-  const projects = access.projects ?? 'all';
-  return projects === 'all' ? PROJECTS : projects;
-}
-
-/** Any person of the workspace. */
-const members = drawnMember('dana');
-
-test.prop([members, fc.constantFrom(...ACCESS_AREAS)])(
-  'a person views and edits an area only as far as they were given it, by hand or by their role, and only while in',
-  (member, area) => {
-    const reach = LEVELS.indexOf(givenIn(member, area));
-    assert.deepEqual([canDo(member, area, 'view'), canDo(member, area, 'edit')], [reach >= 1, reach >= 2]);
-  },
+/** Every act of a kind that is a project's. */
+const PROJECT_TICKS = ROLE_KINDS.filter(({ of }) => of === 'project').flatMap(({ id, acts }) =>
+  acts.map((act): Tick => [id, act]),
 );
 
-test.prop([members])(
-  'a person sees the projects opened to them and no other, a client none, and only while in',
-  (member) => {
+/**
+ * The projects where the person's one role lets them do it, of these and one that is still to come; a reach narrower
+ * than a project opens none to one who is nobody of the plan.
+ */
+function openTo({ can, projects }: Ticked, [kind, act]: Tick): string[] {
+  const row = can[kind];
+  const offered = ROLE_KINDS.find(({ id }) => id === kind);
+  if (row?.do.includes(act) !== true || offered === undefined) return [];
+  if (row.whose === 'own' || row.whose === 'people') return [];
+  const isEverywhere = row.whose === 'all' && offered.whose.includes('all');
+  return [...PROJECTS, PROJECT_TO_COME].filter(
+    (project) => isEverywhere || projects === 'all' || projects.some((id) => id === project),
+  );
+}
+
+test.prop([ticked, states, fc.constantFrom(...PROJECT_TICKS)])(
+  'a person does what their role ticks on the projects it is given on, everywhere when it reaches all, and only while in',
+  (one, state, [kind, act]) => {
+    const [space, member] = heldBy(GROUND, { ...one, person: null });
+    const rights = new Rights(space, { ...member, state });
     assert.deepEqual(
-      PROJECTS.filter((project) => seesProject(member, project)),
-      openedTo(member),
+      [...PROJECTS, PROJECT_TO_COME].filter((project) => rights.may(kind, act, project)),
+      state === 'active' ? openTo(one, [kind, act]) : [],
     );
   },
 );
 
-test.prop([members, drawnMember('nadia')])(
-  'the owner’s rights hold every person’s, whatever was changed by hand on either',
-  (member, other) => {
-    const owner = workspaceMember({ ...other, role: 'owner' });
-    assert.deepEqual(beyond(accessOf(member), accessOf(owner)), []);
+test.prop([ticked, states])('a person sees every project their role is given on, and none unless in', (one, state) => {
+  const [space, member] = heldBy(GROUND, one);
+  const { seen, sees } = { seen: new Rights(space, { ...member, state }), sees: one.projects };
+  const given = PROJECTS.filter((id) => sees === 'all' || sees.includes(id));
+  assert.deepEqual(
+    [given.filter((id) => !seen.sees(id)), PROJECTS.filter((id) => state !== 'active' && seen.sees(id))],
+    [state === 'active' ? [] : given, []],
+  );
+});
+
+test.prop([fc.constantFrom(...ROLE_KINDS), fc.constantFrom(...PROJECTS, null)])(
+  'the owner does everything there is to do, to every project and everybody',
+  ({ acts, id }, project) => {
+    assert.deepEqual(
+      acts.filter((act) => !OWNERS_RIGHTS.may(id, act, project) || !OWNERS_RIGHTS.mayFor(id, act, 'dev-1')),
+      [],
+    );
   },
 );
+
+test('a word that is no kind and no act of one opens nothing, whatever a role says of it', () => {
+  const role: Role = { id: 'R-1', name: 'Drawn', can: { plan: { do: ['see', 'delete'], whose: 'all' } } };
+  const rights = rightsBy(role, GROUND);
+  assert.deepEqual(
+    [rights.may('plan', 'see'), rights.may('plan', 'delete'), rights.may('costs', 'see')],
+    [true, false, false],
+  );
+});
 
 /** What a person may allow a client. */
 const agentRights = fc.constantFrom<AgentRights>('read', 'propose');

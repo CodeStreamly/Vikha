@@ -56,13 +56,13 @@ export class TrackerProjectsService {
    *
    * @throws NotConnectedError when no tracker is connected; RefusedError when it does not answer, saying why.
    */
-  async list({ access }: Asker): Promise<TrackerListed> {
+  async list({ rights }: Asker): Promise<TrackerListed> {
     const { copy, accounts } = this.#over;
     const [held, signIn] = this.#connected();
     const { fixed, projects } = copy.parts();
     const { who, projects: found } = await accounts.listed(signIn);
     const chosen = settingsRunning(held, fixed).tracker.projects;
-    const beside = { known: await projects.known(), chosen, projects: access.projects };
+    const beside = { known: await projects.known(), chosen, rights };
     return { account: who, projects: listedFor(found, beside) };
   }
 

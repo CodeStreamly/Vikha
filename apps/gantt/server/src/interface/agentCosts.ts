@@ -9,10 +9,10 @@
 import type { CostAction, GanttCost } from '@vikha/domain';
 import { z } from 'zod';
 import type { CostsService } from '../application/costs.ts';
+import { OF_COSTS, type Need } from '../domain/needs.ts';
 import { RefusedError, without } from '../domain/recording.ts';
 import { planSeen } from '../domain/seen.ts';
 import type { Caller } from './agentAnswers.ts';
-import { MONEY_EDIT } from './agentPayments.ts';
 import type { Registering } from './agentPlaces.ts';
 import { viewerIn } from './agentReach.ts';
 import { AUTHOR, projectSaid, signed, type Signing } from './agentRecords.ts';
@@ -82,7 +82,7 @@ async function kept(
   { caller, ...why }: Signing,
 ): Promise<{ readonly cost: GanttCost }> {
   const line = { ...(await signed(services, caller, { action, ...why })), summary: `${said} ${cost.title}` };
-  return { cost: await services.costs.save(cost, line, caller.access.projects) };
+  return { cost: await services.costs.save(cost, line, caller.rights) };
 }
 
 /** The procurement of this id among those the person the agent acts for sees. */
@@ -95,7 +95,7 @@ async function costOf(services: Services, id: string, caller: Caller): Promise<G
 
 /** The procurement of this id among those removed that the person the agent acts for saw. */
 async function removedOf({ costs }: { readonly costs: CostsService }, id: string, caller: Caller): Promise<GanttCost> {
-  const cost = await costs.removed(id, caller.access.projects);
+  const cost = await costs.removed(id, caller.rights);
   if (cost === null) throw new RefusedError(`No procurement «${id}» was removed`);
   return cost;
 }
@@ -117,12 +117,12 @@ async function changedBy(services: Services, sent: z.infer<typeof CHANGE>, calle
 
 /** A tool that takes a procurement by its id alone: what it is called and does, and where it finds the procurement. */
 function onOne(
-  named: { readonly name: string; readonly title: string; readonly description: string },
+  named: { readonly name: string; readonly title: string; readonly description: string; readonly need: Need },
   words: Omit<Step, 'cost'>,
   find: typeof costOf,
 ): Registering {
   return tool({
-    ...{ ...named, hints: CHANGES, need: MONEY_EDIT, input: ONE },
+    ...{ ...named, hints: CHANGES, input: ONE },
     run: async (services, { cost: id, ...why }, caller) =>
       kept(services, { ...words, cost: await find(services, id, caller) }, { ...why, caller }),
   });
@@ -131,7 +131,7 @@ function onOne(
 /** The tools of the procurements. */
 export const COSTS: readonly Registering[] = [
   tool({
-    ...{ name: 'record_cost', title: 'Record a procurement', hints: ADDS, need: MONEY_EDIT, input: COST },
+    ...{ name: 'record_cost', title: 'Record a procurement', hints: ADDS, need: OF_COSTS.added, input: COST },
     description: 'Adds a procurement, as the procurement window does.',
     run: async (services, { by, comment, project: called, rate, ...said }, caller) => {
       const project = await projectSaid(services, called, caller);
@@ -140,7 +140,7 @@ export const COSTS: readonly Registering[] = [
     },
   }),
   tool({
-    ...{ name: 'change_cost', title: 'Change a procurement', hints: CHANGES, need: MONEY_EDIT, input: CHANGE },
+    ...{ name: 'change_cost', title: 'Change a procurement', hints: CHANGES, need: OF_COSTS.changed, input: CHANGE },
     description: 'Changes the fields named of a procurement and leaves the others as they are.',
     run: async (services, sent, caller) => {
       const step = { action: 'cost.edit' as const, cost: await changedBy(services, sent, caller), said: 'changed' };
@@ -149,7 +149,7 @@ export const COSTS: readonly Registering[] = [
   }),
   onOne(
     {
-      ...{ name: 'remove_cost', title: 'Remove a procurement' },
+      ...{ name: 'remove_cost', title: 'Remove a procurement', need: OF_COSTS.deleted },
       description: 'Removes a procurement entered by mistake. restore_cost brings it back.',
     },
     { action: 'cost.delete', said: 'removed' },
@@ -157,7 +157,7 @@ export const COSTS: readonly Registering[] = [
   ),
   onOne(
     {
-      ...{ name: 'restore_cost', title: 'Bring a procurement back' },
+      ...{ name: 'restore_cost', title: 'Bring a procurement back', need: OF_COSTS.added },
       description: 'Brings back a procurement that was removed, as it was, with its history.',
     },
     { action: 'cost.restore', said: 'brought back' },

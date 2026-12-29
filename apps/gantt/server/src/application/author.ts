@@ -12,15 +12,15 @@
  * @knownIssue defect - somebody invited into a workspace with no tracker is on nobody's team, so what they may change
  * is offered to them and then refused (#497)
  */
-import type { Access } from '@vikha/domain';
+import type { Rights } from '../domain/rights.ts';
 import type { Viewer } from '../domain/seen.ts';
 import type { Team } from '../domain/team.ts';
 import { personOnChart } from '../domain/trackerMatch.ts';
 import { roleIn, type Workspace } from '../domain/workspace.ts';
 
-/** Who asks: their access, and the email they are known by (null: the copy's owner). */
+/** Who asks: their rights, and the email they are known by (null: the copy's owner). */
 export interface Asker {
-  readonly access: Access;
+  readonly rights: Rights;
   readonly email: string | null;
 }
 
@@ -34,7 +34,7 @@ export interface AuthoredCopy {
  * The person of the plan the chart names for this email (null: the copy's owner); null when it names none or the copy
  * holds no workspace.
  */
-function chartPersonOf(copy: AuthoredCopy, team: Team, email: string | null): string | null {
+export function chartPersonOf(copy: Pick<AuthoredCopy, 'held'>, team: Team, email: string | null): string | null {
   const settings = copy.held()?.settings;
   const known = email ?? settings?.owner;
   if (settings === undefined || known === undefined) return null;
@@ -46,10 +46,10 @@ export async function personOf(copy: AuthoredCopy, email: string): Promise<strin
   return chartPersonOf(copy, await copy.team(), email);
 }
 
-/** The asker as the plan is narrowed for them: their access, who the chart names them as, and the team. */
-export async function viewerOf(copy: AuthoredCopy, { access, email }: Asker): Promise<Viewer> {
+/** The asker as the plan is narrowed for them: their rights, and the team. */
+export async function viewerOf(copy: Pick<AuthoredCopy, 'team'>, { rights }: Pick<Asker, 'rights'>): Promise<Viewer> {
   const team = await copy.team();
-  return { access, person: chartPersonOf(copy, team, email), team: new Set(team.members.map(({ id }) => id)) };
+  return { rights, team: new Set(team.members.map(({ id }) => id)) };
 }
 
 /**

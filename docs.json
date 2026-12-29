@@ -59,7 +59,7 @@
           {
             "group": "Workspaces and access",
             "root": "Docs/Product/workspaces-and-access",
-            "pages": []
+            "pages": ["Docs/Product/workspaces-and-access/roles"]
           },
           {
             "group": "Projects and the chart",

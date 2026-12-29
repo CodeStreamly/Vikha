@@ -9,9 +9,9 @@ import { changedProject, pickedOut, type NamingAsked } from '../domain/changingP
 import { madeProject, type AnyMaking, type ProjectAsked, type ProjectMade } from '../domain/makingProjects.ts';
 import { pickedProject, type Picked } from '../domain/pickedProjects.ts';
 import { startsBeside, type StartHeld } from '../domain/projectKeys.ts';
+import { mayName, NamingRefusedError } from '../domain/naming.ts';
 import { knownWith, type KnownProject } from '../domain/projects.ts';
 import { projectShown, type ProjectShown } from '../domain/projectShown.ts';
-import { isProjectReached } from '../domain/seen.ts';
 import type { KeysBeside } from '../domain/taskNumbers.ts';
 import type { Asker } from './author.ts';
 import { NotFoundError, type Books, type OpenedAmong } from './money.ts';
@@ -36,8 +36,8 @@ interface Making {
 }
 
 /** Whom a project made is opened to, by their email; null for one who sees every project already. */
-function makerOf({ access, email }: Asker): string | null {
-  return access.projects === 'all' ? null : (email?.toLowerCase() ?? null);
+function makerOf({ rights, email }: Asker): string | null {
+  return rights.may('plan', 'see', null) ? null : (email?.toLowerCase() ?? null);
 }
 
 /** What the projects are called. */
@@ -55,17 +55,18 @@ export class ProjectsService {
    * @remarks
    * A project the plan knows by its name alone gets its own row here, so its id stays from now on.
    *
-   * @throws NotFoundError (also for a project its person does not see), RefusedError or ConflictError (its message
+   * @throws NotFoundError (also for a project its person does not see), NamingRefusedError, RefusedError or ConflictError (its message
    * goes to the form).
    */
   async change(opened: OpenedAmong, asked: NamingAsked, change: ProjectMade): Promise<ProjectShown> {
-    if (!isProjectReached(opened.projects, opened.id)) throw new NotFoundError(opened.id);
+    if (!opened.rights.sees(opened.id)) throw new NotFoundError(opened.id);
+    if (!mayName(opened.rights, opened.id)) throw new NamingRefusedError();
     const { store, plans, clock } = this.#books;
     const { plan } = await plans.last();
     if (!plan.projects.some(({ id }) => id === opened.id)) throw new NotFoundError(opened.id);
     const people = new Set(plan.people.map(({ id }) => id));
     const drawn = startsDrawn(plan, await this.#books.keys());
-    const at = { change, people, projects: opened.projects, today: clock.today(), at: clock.minute() };
+    const at = { change, people, rights: opened.rights, today: clock.today(), at: clock.minute() };
     const saved = await plans.rebuiltAfter((keptUnder) =>
       store.change(opened, (known, ours) =>
         changedProject(pickedOut(knownWith(known, plan.projects), opened.id), asked, {
@@ -83,8 +84,8 @@ export class ProjectsService {
   }
 
   /**
-   * Make a project in Vikha itself, with no project of a tracker behind it; one who sees only chosen projects sees it
-   * among them from now on, and nobody else's access changes.
+   * Make a project in Vikha itself, with no project of a tracker behind it; one whose right to the plan does not reach
+   * every project sees it among theirs from now on, and nobody else's access changes.
    *
    * @throws RefusedError (its message goes to the form).
    */
@@ -126,9 +127,9 @@ export class ProjectsService {
   }
 
   /** The plan a project is made beside, and what it is made with whatever is behind it. */
-  async #making({ access }: Asker, change: ProjectMade): Promise<Making> {
+  async #making({ rights }: Asker, change: ProjectMade): Promise<Making> {
     const { plan } = await this.#books.plans.last();
     const people = new Set(plan.people.map(({ id }) => id));
-    return { plan, at: { change, people, projects: access.projects, at: this.#books.clock.minute() } };
+    return { plan, at: { change, people, rights, at: this.#books.clock.minute() } };
   }
 }

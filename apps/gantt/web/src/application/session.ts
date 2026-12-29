@@ -7,9 +7,10 @@
  * On its own machine a copy also offers the way `name`: on the first visit the person types a name (`who.ts`), and
  * the server names them from then on, as it names a person signed in.
  */
-import type { MemberRights } from '@vikha/domain';
+import type { WorkspaceRole as KeptRole } from '../../../design-system/index.d.ts';
 import { orReported } from './fallback.ts';
 import type { ErrorReporter } from './ports.ts';
+import type { TeamRights } from './teamPorts.ts';
 
 /** What a person is in the workspace: its owner, or a member of its team. */
 export type WorkspaceRole = 'owner' | 'member';
@@ -26,7 +27,9 @@ export interface SignedInPerson {
   readonly member: string | null;
   readonly role: WorkspaceRole;
   readonly picture: string | null;
-  readonly rights: MemberRights | null;
+  readonly rights: TeamRights | null;
+  /** The workspace's roles they are told of; absent from a server that keeps none. */
+  readonly roles?: KeptRole[];
   readonly newProjects?: true;
   /** For one who makes none: the ids of the team's people who do; absent when the server names nobody to ask. */
   readonly projectMakers?: readonly string[];

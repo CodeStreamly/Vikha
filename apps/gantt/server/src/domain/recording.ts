@@ -65,6 +65,17 @@ export class FieldRefusedError extends RefusedError {
   }
 }
 
+/** A change refused for one field of its form, what is wrong told as a kind beside the words. */
+export class FieldKindError<K extends string> extends FieldRefusedError {
+  readonly kind: K;
+
+  /** The refusal of this kind, of this field, in these words. */
+  constructor(field: string, kind: K, message: string) {
+    super(field, message);
+    this.kind = kind;
+  }
+}
+
 /** A change to a payment's receipts, who may make it, and the day it is made. */
 interface Recording {
   readonly change: ReceiptChange;

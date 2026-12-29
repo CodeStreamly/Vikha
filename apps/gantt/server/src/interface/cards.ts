@@ -20,7 +20,7 @@ import { askerIn } from './rights.ts';
 import type { Services } from './services.ts';
 
 /** What a card is called in its answer and its refusals. */
-const CARD = { name: 'person', what: 'card', missing: 'person' } as const;
+const CARD = { name: 'person', what: 'card' } as const;
 
 /** What a note is called in them. */
 const NOTE = { name: 'note', what: 'note', missing: 'person' } as const;

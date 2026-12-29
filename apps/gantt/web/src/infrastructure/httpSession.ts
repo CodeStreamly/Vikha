@@ -24,6 +24,7 @@ import type {
   WorkspaceRole,
 } from '../application/session.ts';
 import { rightsOf } from './httpMembers.ts';
+import { rolesTold } from './roleAnswer.ts';
 import { bodyOf, everyOf, failureOf, fieldOf, isNowhere, isTextOrNull, textOf } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
@@ -72,7 +73,7 @@ function makingOf(person: unknown): Pick<SignedInPerson, 'newProjects' | 'projec
  * null.
  *
  * @remarks
- * Rights the page cannot read are none, so it offers nothing the server may refuse.
+ * Rights the page cannot read are none, and so are roles, so it offers nothing the server may refuse.
  */
 function personOf(body: unknown): SignedInPerson | null {
   const person = fieldOf(body, 'person');
@@ -86,7 +87,7 @@ function personOf(body: unknown): SignedInPerson | null {
   ];
   if (typeof name !== 'string' || !isTextOrNull(email) || role === null) return null;
   if (!isTextOrNull(member) || !isTextOrNull(picture)) return null;
-  return { name, email, member, role, picture, rights, ...makingOf(person) };
+  return { name, email, member, role, picture, rights, ...(rolesTold(person) ?? {}), ...makingOf(person) };
 }
 
 /** The copy's own address, when the answer says no workspace has the one asked at; else null. */

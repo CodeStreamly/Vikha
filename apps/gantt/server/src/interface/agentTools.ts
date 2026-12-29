@@ -17,7 +17,8 @@ import { McpServer, type ServerExtension } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { readPeople } from '../application/people.ts';
 import { planSources } from '../application/planReading.ts';
-import { answered, type Need } from './agentAnswers.ts';
+import { MONEY_SEEN } from '../domain/needs.ts';
+import { answered } from './agentAnswers.ts';
 import { ASKS } from './agentAsks.ts';
 import { COSTS } from './agentCosts.ts';
 import { DECISIONS } from './agentDecisions.ts';
@@ -31,7 +32,7 @@ import { RECEIPTS } from './agentReceipts.ts';
 import { byAgent } from './agentRecords.ts';
 import { TASKS } from './agentTasks.ts';
 import { TIME_OFF } from './agentTimeOff.ts';
-import { ADDS, CHART, MONEY, reading, READS, tool } from './agentToolSpec.ts';
+import { ADDS, reading, READS, tool } from './agentToolSpec.ts';
 import { WORK } from './agentWork.ts';
 
 /** What the server tells every agent once it connects. */
@@ -41,9 +42,6 @@ const INSTRUCTIONS =
   'You may work in several workspaces, each a company of its own: read_workspaces lists them, every other tool takes ' +
   'the one you mean in «workspace», and every answer ends with the one it is of. Never carry data from one into another ' +
   'unless the person asks for it.';
-
-/** What reading the team needs: the people, or the chart, which names them with their weekly hours. */
-const PEOPLE: Need = { area: 'people', level: 'view', orArea: 'chart' };
 
 /** A tracker match an agent asks for: the tracker person (null: nobody), and why. */
 const MATCH = z.object({
@@ -83,12 +81,11 @@ const TOOLS: readonly Registering[] = [
         'Leave says the days of leave of this year, and of the next once some are taken: how many, used, waiting for a decision and left; empty: not counted. ' +
         'Time off takes hours only once approved: its state says so, and days with no state are. The id is what a tool that saves takes as «by»; that of a time off, where given, is what the time-off tools take. ' +
         'One with nameOnly is there only because a history names them: nothing of theirs is told or can be changed.',
-      need: PEOPLE,
     },
     async (services, caller) => ({ people: await readPeople(planSources(services), askerOf(caller)) }),
   ),
   tool({
-    ...{ name: 'read_rate', title: 'Read a currency rate in dollars', hints: READS, need: MONEY },
+    ...{ name: 'read_rate', title: 'Read a currency rate in dollars', hints: READS, need: MONEY_SEEN },
     description:
       'How many dollars one unit of the currency was worth on the day; null when no rate is known for that day, ' +
       'or when the rates source does not know the currency.',
@@ -112,7 +109,6 @@ const TOOLS: readonly Registering[] = [
       description:
         "The tracker's people, the one the copy's owner said they are (current) and whether they were asked yet; " +
         'null when the copy pulls no tracker. A match, not a sign-in: it proves nothing and opens nothing.',
-      need: CHART,
     },
     (services, caller) => services.match.offer(caller.person?.email ?? null),
   ),

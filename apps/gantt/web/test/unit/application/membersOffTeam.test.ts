@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WorkspaceMember as ServerMember } from '@vikha/domain';
 import { MembersKeeper, ownRow } from '../../../src/application/members.ts';
-import type { MembersStore } from '../../../src/application/ports.ts';
+import type { MembersStore } from '../../../src/application/teamPorts.ts';
 import { makeEmail } from '../../fixtures.ts';
 import { asTold } from '../../inviting.ts';
 import { makeRights } from '../../signingIn.ts';
@@ -33,10 +33,10 @@ function makeStore(listed: ServerMember[], after = listed): MembersStore & { rea
   const sent: ServerMember[] = [];
   return {
     sent,
-    list: () => Promise.resolve(listed),
+    list: () => Promise.resolve({ members: listed }),
     save: (member) => {
       sent.push(member);
-      return Promise.resolve(after);
+      return Promise.resolve({ members: after });
     },
   };
 }

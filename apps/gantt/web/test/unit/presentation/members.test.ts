@@ -8,7 +8,7 @@ import type { GanttAppProps, WorkspaceMember } from '../../../../design-system/i
 import { emptyPlan } from '../../../src/domain/plan.ts';
 import { openTeam, refreshing, withMembers } from '../../../src/presentation/members.ts';
 import { MembersKeeper } from '../../../src/application/members.ts';
-import type { MembersStore } from '../../../src/application/ports.ts';
+import type { MembersStore } from '../../../src/application/teamPorts.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
 import { asTold } from '../../inviting.ts';
 
@@ -80,8 +80,8 @@ function fakeStore(...roles: ServerMember['role'][]): MembersStore {
     { email, person: 'dev-1', role, access: {}, state: 'active' },
   ];
   return {
-    list: () => Promise.resolve(member(roles.shift() ?? 'owner')),
-    save: (saved) => Promise.resolve([saved]),
+    list: () => Promise.resolve({ members: member(roles.shift() ?? 'owner') }),
+    save: (saved) => Promise.resolve({ members: [saved] }),
   };
 }
 

@@ -5,10 +5,10 @@
  *
  * @remarks
  * The names and the weekly hours go to anyone who sees the plan, which carries them; the hours a month Settings gives
- * somebody only to who sees the load and to themselves, as the settings do (`settingsSeen.ts`); the work email only with the
- * people area. A card, the working weeks, the countries and the leave of a year go as the plan already narrowed them
- * (`seenCards.ts`), the leave worked out as the page shows it. A person's own days away always go to them, and a colleague's only with the time off area; what waits, where it stands and why somebody is
- * away go only to one who may edit time off and to the person themselves.
+ * somebody only to who sees their load and to themselves, as the settings do (`settingsSeen.ts`); the work email only with
+ * their card. A card, the working weeks, the countries and the leave of a year go as the plan already narrowed them
+ * (`seenCards.ts`), the leave worked out as the page shows it. A person's own days away always go to them, and a colleague's as `seenTimeOff.ts` tells; what waits, where it stands and why somebody is
+ * away go only to one who arranges their time off and to the person themselves.
  *
  * @security one who sees the plan but not the team's cards - no email, day away or note beyond their rights leaves
  */
@@ -23,8 +23,9 @@ import {
   type PersonWeek,
   type TimeOffEntry,
 } from '@vikha/domain';
-import type { Viewer } from './seen.ts';
-import { isTimeOffWhole, timeOffSeen } from './seenTimeOff.ts';
+import type { Rights } from './rights.ts';
+import { isLoadSeen } from './seenHours.ts';
+import { isAwaySeen, isTimeOffWhole, timeOffSeen } from './seenTimeOff.ts';
 import { byId, type Team } from './team.ts';
 import { filled } from './values.ts';
 
@@ -58,10 +59,10 @@ function whyOf(away: Partial<TimeOffEntry>): Omit<AwaySeen, 'from' | 'to' | 'hou
 }
 
 /** The person's days away, each saying where it stands and why when the viewer may know. */
-function awaySeen(plan: GanttPlan, id: string, viewer: Viewer): AwaySeen[] {
-  const isWhole = isTimeOffWhole(viewer, id);
+function awaySeen(plan: GanttPlan, id: string, rights: Rights): AwaySeen[] {
+  const isWhole = isTimeOffWhole(rights, id);
   const own = plan.timeOff.filter((away) => away.person === id);
-  return timeOffSeen(own, viewer).map(({ from, to, hours, ...away }) => ({
+  return timeOffSeen(own, rights).map(({ from, to, hours, ...away }) => ({
     from,
     to,
     hours,
@@ -84,10 +85,9 @@ function keptOn(
   };
 }
 
-/** The hours a month Settings gives a person, told to one who sees the load and to the person themselves. */
-function hoursSeen({ access, person }: Viewer, id: string, hours: number | undefined): Pick<PersonSeen, 'monthHours'> {
-  const isTold = access.areas.load !== 'none' || person === id;
-  return isTold && hours !== undefined ? { monthHours: hours } : {};
+/** The hours a month Settings gives a person, told to one who sees their load and to the person themselves. */
+function hoursSeen(rights: Rights, id: string, hours: number | undefined): Pick<PersonSeen, 'monthHours'> {
+  return isLoadSeen(rights, id) && hours !== undefined ? { monthHours: hours } : {};
 }
 
 /** What the people are read with beside the plan: the team, the hours a month Settings gives some of them, and whose records the viewer is sent. */
@@ -97,18 +97,17 @@ interface PeopleKnown extends Pick<LoadRules, 'hoursMonth'> {
 }
 
 /** The people of the plan in its order, each as the viewer may see them; one there by name alone with that said and nothing else. */
-export function peopleSeen(plan: GanttPlan, { team, hoursMonth, reached }: PeopleKnown, viewer: Viewer): PersonSeen[] {
-  const { people, timeOff } = viewer.access.areas;
+export function peopleSeen(plan: GanttPlan, { team, hoursMonth, reached }: PeopleKnown, rights: Rights): PersonSeen[] {
   const members = byId(team);
   return plan.people.map((person) => {
     const { id, name, norm } = person;
     if (!reached.has(id)) return { id, name, weekHours: norm, nameOnly: true };
     return {
       ...{ id, name, weekHours: norm },
-      ...hoursSeen(viewer, id, hoursMonth.get(id)),
-      ...(people === 'none' ? {} : { email: filled(members.get(id)?.email) }),
+      ...hoursSeen(rights, id, hoursMonth.get(id)),
+      ...(rights.mayFor('people', 'see', id) ? { email: filled(members.get(id)?.email) } : {}),
       ...keptOn(plan, person, hoursMonth.get(id)),
-      ...(timeOff === 'none' && viewer.person !== id ? {} : { timeOff: awaySeen(plan, id, viewer) }),
+      ...(isAwaySeen(rights, id) ? { timeOff: awaySeen(plan, id, rights) } : {}),
     };
   });
 }

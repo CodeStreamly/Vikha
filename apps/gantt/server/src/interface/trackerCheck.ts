@@ -14,18 +14,19 @@
  *
  * `GET /api/tracker/projects` answers `{"account", "projects": [{"key", "name", "taken", "project"}]}`, every project of
  * the tracker connected as one is picked for a new project (#729): `project`, the name of the one that has it, only to
- * who sees that one. For the owner and the managers: 200, 403 anybody else, 409 with `reason` `not-connected` where no
+ * who sees that one. For who may make projects: 200, 403 anybody else, 409 with `reason` `not-connected` where no
  * tracker is connected, 422 a tracker that does not answer, in plain words.
  */
 import type { TrackerAsked } from '@vikha/domain';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { NotConnectedError } from '../application/ports.ts';
+import { NamingRefusedError } from '../domain/naming.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { answeredOrRefused, bodyAnswered } from './refusals.ts';
 import { refusedWith } from './refusedWith.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import { accessIn, makerIn, NamingRefusedError } from './rights.ts';
+import { makerIn, rightsIn } from './rights.ts';
 import type { Services } from './services.ts';
 import { askingPerson } from './signIn.ts';
 import { SITE, TEXT, TOKEN } from './workspaceBodies.ts';
@@ -40,7 +41,7 @@ const ASKED: z.ZodType<TrackerAsked> = z.object({ site: SITE, email: TEXT, token
 async function checked(c: Ctx, services: Services, text: string): Promise<Response> {
   if (askingPerson(c, services) === null) return json(c, 401, { error: 'Enter first' });
   const asked = ASKED.parse(JSON.parse(text));
-  return json(c, 200, await services.tracker.check(accessIn(c, services).projects, asked));
+  return json(c, 200, await services.tracker.check(rightsIn(c), asked));
 }
 
 /** `GET /api/tracker/projects`: the projects of the tracker connected, each taken or not. */

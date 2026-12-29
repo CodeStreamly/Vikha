@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import type { TaskDraft } from '@vikha/domain';
 import { test } from 'vitest';
 import { changedTask, madeTask } from '../../src/domain/savingTasks.ts';
-import { allUnder, refusePlace } from '../../src/domain/taskPlaces.ts';
+import { allUnder, isTaskWhole, refusePlace, sightNow } from '../../src/domain/taskPlaces.ts';
 import { TaskUnseenError } from '../../src/domain/taskRefusals.ts';
 import {
   makeFamily,
@@ -131,4 +131,24 @@ test('the tasks under one are found in one pass over them all, however many ther
     };
   });
   assert.deepEqual([allUnder(counted, 'ACME-1').length, reads], [49, 50]);
+});
+
+test('a task that is not its person’s to read whole is still there where it is on their plan', () => {
+  const sight = { ...makeSight(['ACME-3']), isWhole: () => false };
+  const now = sightNow(makeBoth(), sight);
+  assert.deepEqual(
+    ['ACME-1', 'ACME-2', 'ACME-3'].map((key) => now.isSeen(key)),
+    [true, true, false],
+  );
+});
+
+test('a task kept in Vikha is judged as no invoice', () => {
+  const sight = { ...makeSight(), isWhole: ({ invoice }: { readonly invoice?: boolean }) => invoice === false };
+  assert.equal(isTaskWhole(makeHarborDraft(), sight), true);
+});
+
+test('a milestone made since the plan was built is there for whom its tasks are not whole, a task made since is not', () => {
+  const sight = { ...makeSight(['ACME-4', 'ACME-5']), isWhole: () => false };
+  const now = sightNow(makeBoth(), sight);
+  assert.deepEqual([now.isSeen('ACME-4'), now.isSeen('ACME-5')], [true, false]);
 });

@@ -16,9 +16,11 @@ import {
   signsIn,
   type WhoSource,
 } from '../../../src/application/who.ts';
+import type { RoleWhose, WorkspaceRole } from '../../../../design-system/index.d.ts';
 import type { SessionSource } from '../../../src/application/session.ts';
 import { fakeNamedCall } from '../../calls.ts';
 import { reporter } from '../../fixtures.ts';
+import { makeGiven, makeRole } from '../../teamRoles.ts';
 import { makePress, makeRights, makeSignedInPerson, makeTakenBack } from '../../signingIn.ts';
 
 /** A server whose entering answers this (an Error is a rejection), keeping the names it was given. */
@@ -130,6 +132,50 @@ void test('#457: whoever may see the people is given them, on the team or off it
     people.map((person) => readsMembers({ person, ways: ['google', 'name'], names: [] })),
     [true, true, false, false, false],
   );
+});
+
+void test('AC1: whoever sees the roles or the settings by a role of the workspace is given the list, and one who left is not', () => {
+  const seeing = (kind: 'roles' | 'settings' | 'people' | 'tasks', whose: RoleWhose = 'all') =>
+    makeRole({ can: { [kind]: { do: ['see'], whose } } });
+  const access = { projects: ['site'] };
+  const [lead, left] = [
+    makeRights({ role: 'site-lead', access }),
+    makeRights({ role: 'site-lead', access, state: 'left' }),
+  ];
+  const people = [
+    makeSignedInPerson({ rights: lead, roles: [seeing('roles')] }),
+    makeSignedInPerson({ rights: lead, roles: [seeing('settings')] }),
+    makeSignedInPerson({ rights: lead, roles: [seeing('people', 'projects')] }),
+    makeSignedInPerson({ rights: lead, roles: [seeing('people', 'own')] }),
+    makeSignedInPerson({ rights: lead, roles: [seeing('tasks')] }),
+    makeSignedInPerson({ rights: left, roles: [seeing('roles')] }),
+  ];
+  assert.deepEqual(
+    people.map((person) => readsMembers({ person, ways: ['google'], names: [] })),
+    [true, true, true, false, false, false],
+  );
+});
+
+void test('AC1: a role of the workspace opens the list on every project or on those given, and with no project named on none', () => {
+  const roles: WorkspaceRole[] = [{ id: 'site-lead', can: { people: { do: ['see'], whose: 'projects' } } }];
+  const given = (projects: 'all' | string[]) => makeGiven({ roles: [{ role: 'site-lead', projects }] });
+  const people = [
+    makeRights({ role: 'site-lead', access: { projects: 'all' } }),
+    { ...makeRights({ role: 'site-lead', access: { projects: 'all' } }), given: given('all') },
+    { ...makeRights({ role: 'site-lead', access: { projects: ['site'] } }), given: given(['site']) },
+    makeRights({ role: 'site-lead' }),
+  ].map((rights) => makeSignedInPerson({ rights, roles }));
+  assert.deepEqual(
+    people.map((person) => readsMembers({ person, ways: ['google'], names: [] })),
+    [true, true, true, false],
+  );
+});
+
+void test('AC1: a client’s role opens no list, whatever it is ticked for', () => {
+  const role = makeRole({ client: true, can: { people: { do: ['see'], whose: 'projects' } } });
+  const rights = makeRights({ role: 'site-lead', access: { projects: ['site'] } });
+  const person = makeSignedInPerson({ rights, roles: [role] });
+  assert.equal(readsMembers({ person, ways: ['google'], names: [] }), false);
 });
 
 void test('a copy with no sign-in reads nobody’s access: whoever enters on its machine is its owner', () => {

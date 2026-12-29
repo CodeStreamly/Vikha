@@ -52,7 +52,7 @@ test.each([
 test('AC6: an agent of who makes no projects gets neither the list nor a project', async () => {
   const picking = await makePicking();
   const call = await callsOver(picking, { role: 'member' });
-  const refused = [true, 'Only the owner and the managers of this workspace make projects'];
+  const refused = [true, 'Only someone who may make projects in this workspace makes one'];
   assert.deepEqual(
     [await call('read_tracker_projects'), await call('create_project', { tracker: 'LUM', ...AGREED })],
     [refused, refused],

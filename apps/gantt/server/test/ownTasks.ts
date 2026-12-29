@@ -8,12 +8,11 @@
  */
 import {
   EMPTY_TASK,
-  ROLE_TEMPLATES,
-  USUAL_WORK,
-  type Access,
+  type MemberAccess,
   type TaskAdding,
   type TaskChanging,
   type TaskDraft,
+  USUAL_WORK,
   type WorkLists,
 } from '@vikha/domain';
 import type { CommentSaid } from '../src/application/ports.ts';
@@ -21,6 +20,8 @@ import type { OwnTask, OwnTaskTold, TasksHeld } from '../src/domain/ownTasks.ts'
 import { taskToSave, type TaskSaver } from '../src/domain/savingTasks.ts';
 import type { ChangeMade } from '../src/domain/taskLines.ts';
 import type { TaskSight } from '../src/domain/taskPlaces.ts';
+import type { Rights } from '../src/domain/rights.ts';
+import { makeRights } from './rights.ts';
 
 /** The minute every save of these tests is made at. */
 export const NOW = '2026-12-03T14:05';
@@ -78,24 +79,22 @@ export function makeHeldTasks(tasks: readonly OwnTask[] = makeFamily(), work: Wo
 export function makeSight(hidden: readonly string[] = []): TaskSight {
   const isSeen = (named: string | null): boolean => named !== null && !hidden.includes(named);
   const isElsewhere = (key: string): boolean => isSeen(key) && !key.startsWith('ACME-');
-  return { isSeen, isElsewhere, isReached: isSeen, people: new Set(['pm-1', 'dev-1']) };
+  const isWhole = ({ project }: { readonly project: string | null }): boolean => isSeen(project);
+  return { isSeen, isElsewhere, isReached: isSeen, isWhole, people: new Set(['pm-1', 'dev-1']) };
 }
 
-/** One who may change the tasks and only see the plan, as a member may. */
-export const TASKS_ALONE: Access = ROLE_TEMPLATES.member;
+/** A member as they come, who may change the tasks and only see the plan. */
+export const TASKS_ALONE: MemberAccess = {};
 
-/** One who may change the plan and only see the tasks. */
-export const PLAN_ALONE: Access = {
-  projects: 'all',
-  areas: { ...ROLE_TEMPLATES.member.areas, chart: 'edit', tasks: 'view' },
-};
+/** A member who may change the plan and only see the tasks. */
+export const PLAN_ALONE: MemberAccess = { areas: { chart: 'edit', tasks: 'view' } };
 
 /** pm-1 saving now, seeing everything but what is named here, with a manager's rights unless others are said. */
-export const makeTaskSaver = (hidden: readonly string[] = [], access: Access = ROLE_TEMPLATES.manager): TaskSaver => ({
+export const makeTaskSaver = (hidden: readonly string[] = [], rights: Rights = makeRights()): TaskSaver => ({
   by: 'pm-1',
   at: NOW,
   sight: makeSight(hidden),
-  access,
+  rights,
 });
 
 /** A change by pm-1 now, for no reason said. */

@@ -25,8 +25,8 @@ opens the tasks under it. A click opens what you see, and nothing is dragged.
 - **A project's row in the portfolio** says how many milestones it has, how many are late or at risk and how many still
   wait for a due day, its priority, SPI and CPI, and whether it has [problems](../problems.md). «Unpaid» marks one with
   no payment.
-- **Who may.** The owner, managers, the team and finance, for the projects they are given, unless the chart is closed
-  to them. A client does not open it. Coins are for those who see money.
+- **Who may.** Whoever has «Plan and dates» in their role, for the projects they are given: from the start every ready role
+  but a client. Coins are for those who see money.
 - **With an agent.** `read_plan` gives the tasks, their days, what blocks what and the problems. It does not name the
   critical path or a project's SPI and CPI.
 

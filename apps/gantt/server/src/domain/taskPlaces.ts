@@ -12,6 +12,7 @@
  */
 import type { TaskDraft, TaskField, WorkLevel } from '@vikha/domain';
 import { standingOf, taskCalled, type OwnTask, type TasksHeld } from './ownTasks.ts';
+import type { Placed } from './seenItems.ts';
 import { TaskRefusedError, TaskUnseenError } from './taskRefusals.ts';
 
 /** What the person asking sees of the plan. */
@@ -22,17 +23,29 @@ export interface TaskSight {
   readonly isElsewhere: (key: string) => boolean;
   /** Whether they see the project. */
   readonly isReached: (project: string | null) => boolean;
+  /** Whether a task that stands so is sent to them whole, not by its name and dates alone. */
+  readonly isWhole: (task: Placed) => boolean;
   /** The ids of the people they see on the plan. */
   readonly people: ReadonlySet<string>;
 }
 
 /**
- * What the person sees with the tasks held now among it: a task kept in Vikha is seen as the project it stands in now
- * is, whether it was made or sent to another project since their plan was built.
+ * What the person sees with the tasks held now among it: a task kept in Vikha is seen as it stands now, whether it was
+ * made or sent to another project since their plan was built; one not theirs to read whole, where it is on their plan
+ * or is a milestone.
  */
-export function sightNow({ tasks }: TasksHeld, sight: TaskSight): TaskSight {
-  const now = new Map(tasks.map(({ key, draft }) => [key, sight.isReached(draft.project)]));
+export function sightNow({ tasks, work }: TasksHeld, sight: TaskSight): TaskSight {
+  const isSeenNow = ({ key, draft }: OwnTask): boolean => {
+    if (!sight.isReached(draft.project)) return false;
+    return isTaskWhole(draft, sight) || sight.isSeen(key) || standingOf(work, draft).type.level === 'over';
+  };
+  const now = new Map(tasks.map((task) => [task.key, isSeenNow(task)]));
   return { ...sight, isSeen: (key) => now.get(key) ?? sight.isSeen(key) };
+}
+
+/** Whether the person is sent the task whole as its form stands: one kept in Vikha is no invoice's. */
+export function isTaskWhole({ project, assignee }: TaskDraft, sight: TaskSight): boolean {
+  return sight.isWhole({ project, assignee, invoice: false });
 }
 
 /** What a task is to stand in: the tasks held, what is seen of them, and the fields the change names. */
@@ -55,7 +68,7 @@ function refuseProject({ held, sight }: Placing, project: string | null): void {
 /** The task to stand under, one kept in Vikha that the person sees. */
 function parentCalled({ held, sight }: Placing, key: string): OwnTask {
   const parent = held.tasks.find((task) => task.key === key);
-  if (parent !== undefined && sight.isReached(parent.draft.project)) return parent;
+  if (parent !== undefined && sight.isSeen(parent.key)) return parent;
   if (sight.isElsewhere(key)) throw new TaskRefusedError('parent', 'project');
   throw new TaskUnseenError(key);
 }
@@ -104,7 +117,7 @@ export function allUnder(tasks: readonly OwnTask[], key: string): OwnTask[] {
  */
 export function ownCalled({ tasks }: TasksHeld, key: string, sight: TaskSight): OwnTask {
   const task = taskCalled(tasks, key);
-  if (task !== undefined && sight.isReached(task.draft.project)) return task;
+  if (task !== undefined && sight.isSeen(task.key)) return task;
   if (sight.isElsewhere(key)) throw new TaskRefusedError('project', 'project');
   throw new TaskUnseenError(key);
 }

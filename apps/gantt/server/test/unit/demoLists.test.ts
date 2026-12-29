@@ -21,6 +21,7 @@ import {
   statusCalled,
   typeCalled,
 } from '../work.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 /** The names of the statuses and types the workspace gave itself. */
 function ownNames({ statuses, types }: WorkLists): (string | null)[] {
@@ -31,7 +32,7 @@ function ownNames({ statuses, types }: WorkLists): (string | null)[] {
 async function save({ copy }: MemoryCopy, asked: WorkAsked): Promise<void> {
   const { work, plans: plan } = copy.parts();
   await changeWork({ work, plan }, asked, {
-    projects: 'all',
+    rights: OWNERS_RIGHTS,
     by: makeNewcomer().email,
     comment: '',
     moving: makeMoving(),

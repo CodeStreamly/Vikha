@@ -3,7 +3,8 @@ title: 'Money'
 description: 'What clients pay and when it is expected, what is bought, and how much of a project result Vikha can count today.'
 ---
 
-Money is seen only by those who are given it: the owner, the managers and finance from the start.
+Money is seen only by those who are given it: from the start the owner, project managers, sponsors and
+finance.
 
 - **Payments.** Each payment has its amount and day by contract, its project and its milestone. They stand on the
   timeline and in a table by month. Money past its day is overdue only once you say that it has not come.

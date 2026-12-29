@@ -7,7 +7,8 @@
  * @remarks
  * Omar's account signs in with `code-1` and is in neither workspace until a test says so.
  */
-import { workspaceMember } from '@vikha/domain';
+import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
+import type { SeatsKept } from '../src/application/ports.ts';
 import { InvitationService } from '../src/application/invitations.ts';
 import { SignInService } from '../src/application/signIn.ts';
 import { doorOf } from '../src/application/signInDoor.ts';
@@ -102,8 +103,11 @@ export async function waitingCopy({
 /** Omar invited into this workspace (Acme unless a test says) by Dana, as finance. */
 export async function invited({ store }: WaitingCopy, workspace = 'workspace-1', email?: string): Promise<void> {
   const sent = makeSentInvitation(`token of ${workspace}`);
-  const member = { ...sent.change.member, ...(email === undefined ? {} : { email }) };
-  await store.send(workspace, { ...sent, change: { ...sent.change, member } });
+  const { change } = sent;
+  const theirs = { ...change, ...(email === undefined ? {} : { email }) };
+  const judge = (kept: SeatsKept): WorkspaceMember =>
+    email === undefined ? change.judge(kept) : { ...change.judge({ ...kept, members: [] }), email };
+  await store.send(workspace, { ...sent, change: { ...theirs, judge } });
 }
 
 /** Omar an active member of this workspace. */

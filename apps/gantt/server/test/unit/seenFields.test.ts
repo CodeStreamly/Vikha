@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** A part of the plan with no rule for who may see it reaches nobody, the owner included, until it has one. */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, USUAL_WORK, type GanttPlan } from '@vikha/domain';
+import { USUAL_WORK, type GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { planSeen } from '../../src/domain/seen.ts';
 import { makeEmptyPlan, makeViewer } from '../planning.ts';
+import { ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** A plan holding every part it may, the charters too, and a part nobody wrote a rule for. */
 function makeFullPlan(): GanttPlan {

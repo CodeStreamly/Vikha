@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { workspaceMember, type WorkspaceProblems } from '@vikha/domain';
 import { test } from 'vitest';
-import { MemoryMembers } from '../copying.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { asDana, makeSignedInApp } from '../signedIn.ts';
 import { makeWorkspaceChange } from '../workspaces.ts';

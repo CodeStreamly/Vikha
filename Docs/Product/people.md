@@ -15,7 +15,7 @@ away.
 - **What colleagues see.** Only that somebody is away. The reason and the note reach the person and those who decide.
 - **Days of leave.** How many a person has this year, used, waiting for a decision and left.
 - **A person's card.** Role, contacts, working hours by day and the country of their public holidays. What was agreed
-  with them is seen by the person and by those who see money. Your notes on a person are seen by you alone.
+  with them is seen by the person and by those who see people's contracts. Your notes on a person are seen by you alone.
 - **The team's calendar.** Google Calendar can be connected in the company's settings: approved time off is written
   there by the name alone, and an event made there comes in as a request.
 

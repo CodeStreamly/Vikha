@@ -7,6 +7,7 @@
  */
 import type { LoadRules } from './load.ts';
 import { bounded, loadRulesOf, textsIn, type Bounded } from './loadRules.ts';
+import type { TaskPlaces } from './taskPlaces.ts';
 import type { Settings, SettingValue } from './settings.ts';
 
 /** The settings the problems are found by. */
@@ -22,6 +23,8 @@ export interface ProblemSettings {
   readonly isEmptyHidden: boolean;
   /** The projects run without end: asked for no milestone's day, no schedule and no charter. */
   readonly ongoing: ReadonlySet<string | null>;
+  /** Where the tasks stand that hours were logged on and the plan does not hold; none are known when left out. */
+  readonly places?: TaskPlaces;
 }
 
 /** The working days a task may stay blocked: 1 to 20, three by default. */

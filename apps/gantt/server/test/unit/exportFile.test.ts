@@ -5,7 +5,7 @@
  * of another format or version is refused.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, TIME_OFF_LINE_KINDS, USUAL_WORK, type GanttPlan, type WorkspaceExport } from '@vikha/domain';
+import { TIME_OFF_LINE_KINDS, USUAL_WORK, type GanttPlan, type WorkspaceExport } from '@vikha/domain';
 import { test } from 'vitest';
 import { exported } from '../../src/domain/exporting.ts';
 import { linesOf } from '../../src/domain/taskLines.ts';
@@ -20,6 +20,7 @@ import { makeDayAway, makeMilestone, makePlanCost, makePlanPayment, makeViewer }
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { makeChangeMade, makeOwnTask, makeTold, makeWholeDraft } from '../ownTasks.ts';
 import { makeLumenWork, makeWorkStatus } from '../work.ts';
+import { ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** The people of the plan of two projects, each with a card changed twice, once in the agreement, a week, a country and leave set. */
 function makeCarded(): GanttPlan['people'] {
@@ -54,7 +55,7 @@ function makeFullPlan(): GanttPlan {
   const logged = { ...receipt, currency: 'EUR' };
   const asked = { ...makeTimeOffChange('timeOff.ask', { agent: 'Agent' }), at: '2026-12-01T10:00' };
   const fromCalendar = TIME_OFF_LINE_KINDS.map((kind) => ({ ...asked, kind }));
-  const bought = makeLogEntry('cost.add' as const, { agent: 'Agent' });
+  const bought = makeLogEntry('cost.add' as const, { agent: 'Agent', closed: true });
   return makeTwoProjectPlan({
     people: makeCarded(),
     work: makeLumenWork(),
@@ -78,7 +79,10 @@ function makeFullPlan(): GanttPlan {
         trigger: 'after',
         log: [
           makeMovedFrom('app'),
-          { ...makeLogEntry('receipt.edit', { agent: 'Agent' }), receipt: { before: logged, after: logged } },
+          {
+            ...makeLogEntry('receipt.edit', { agent: 'Agent', closed: true }),
+            receipt: { before: logged, after: logged },
+          },
         ],
       }),
     ],

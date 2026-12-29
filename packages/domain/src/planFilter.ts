@@ -18,9 +18,10 @@
  * What only describes the records follows them: the projects asked for or holding a kept record, the hours logged on
  * the kept tasks (all of them, whatever the period), what was said of those tasks, what was decided about the problems of
  * those projects or of the whole workspace, the days away, in the period, of those asked for or holding a kept task,
- * and everybody the answer names; whoever only a history in it names comes without their own card. It reads only the
- * plan it is given, so over a plan already narrowed to a person's rights neither the records nor the counts tell of
- * anything beyond them.
+ * and everybody the answer names; whoever only a history in it names comes without their own card. Hours whose task the
+ * plan does not hold are kept where projects alone are asked for, by the project the task stands on. It reads only the
+ * plan it is given and where those tasks stand, so over a plan already narrowed to a person's rights neither the
+ * records nor the counts tell of anything beyond them.
  */
 import { isOverdue } from './overdue.ts';
 import { expectedDue } from './paymentDue.ts';
@@ -28,6 +29,7 @@ import { peopleHolding, withAuthors } from './peopleNamed.ts';
 import type { GanttCost } from './cost.ts';
 import type { GanttItem, GanttPayment, GanttPerson, GanttPlan, IsoDate, TaskStatus, UnplacedPayment } from './plan.ts';
 import { itemByKey } from './planFacts.ts';
+import type { TaskPlaces } from './taskPlaces.ts';
 
 /** What to keep of a plan: projects and people by id, a task by key; a filter left out, or `overdue` false, keeps all. */
 export interface PlanFilter {
@@ -108,6 +110,11 @@ function itemDays({ start, due }: GanttItem): Span[] {
   return [...between, ...eachDay([start, due])];
 }
 
+/** What a filter asks the hours of a task the plan does not hold: where the task stands, and nothing else is known. */
+function ofHidden(project: string | null): Facts {
+  return { project, person: null, days: [], item: null };
+}
+
 /** What a filter asks a task. */
 function ofItem(item: GanttItem): Facts {
   return { project: item.project, person: item.assignee, days: itemDays(item), item };
@@ -134,11 +141,21 @@ function ofCost({ project, owner, billing, from, to }: GanttCost): Facts {
   return { project, person: owner, days: [[from, billing === 'once' ? from : to]], item: null };
 }
 
+/** The hours the test keeps: those of the tasks kept, and those of a task the plan does not hold by where it stands. */
+function hoursKept(
+  { items, worklogs }: GanttPlan,
+  isKept: (facts: Facts) => boolean,
+  places: TaskPlaces,
+): GanttPlan['worklogs'] {
+  const byKey = new Map(items.map((item) => [item.key, ofItem(item)]));
+  return worklogs.filter(({ key }) => isKept(byKey.get(key) ?? ofHidden(places.get(key) ?? null)));
+}
+
 /** The plan's records the test keeps, each part only where the plan holds it. */
-function recordsKept(plan: GanttPlan, isKept: (facts: Facts) => boolean): GanttPlan {
+function recordsKept(plan: GanttPlan, isKept: (facts: Facts) => boolean, places: TaskPlaces): GanttPlan {
   const items = plan.items.filter((item) => isKept(ofItem(item)));
   const keys = new Set(items.map(({ key }) => key));
-  const kept: GanttPlan = { ...plan, items, worklogs: plan.worklogs.filter(({ key }) => keys.has(key)) };
+  const kept: GanttPlan = { ...plan, items, worklogs: hoursKept(plan, isKept, places) };
   if (plan.payments) kept.payments = plan.payments.filter((payment) => isKept(ofPayment(payment, plan.items)));
   if (plan.unplaced) kept.unplaced = plan.unplaced.filter((payment) => isKept(ofUnplaced(payment)));
   if (plan.costs) kept.costs = plan.costs.filter((cost) => isKept(ofCost(cost)));
@@ -211,8 +228,14 @@ export function keeperOf(filter: PlanFilter, among: Asked): (facts: Facts) => bo
   };
 }
 
+/** What a filter is asked by: the day, and where the tasks stand that hours were logged on. */
+interface FilteredBy {
+  readonly today: IsoDate;
+  readonly places: TaskPlaces;
+}
+
 /** The plan with only what the filter keeps on this day, and how much was left out. */
-export function filterPlan(plan: GanttPlan, filter: PlanFilter, today: IsoDate): FilteredPlan {
-  const kept = recordsKept(plan, keeperOf(filter, { items: plan.items, today }));
+export function filterPlan(plan: GanttPlan, filter: PlanFilter, { today, places }: FilteredBy): FilteredPlan {
+  const kept = recordsKept(plan, keeperOf(filter, { items: plan.items, today }), places);
   return { plan: described(kept, filter), leftOut: leftOutOf(plan, kept) };
 }

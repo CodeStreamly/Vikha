@@ -20,6 +20,7 @@ import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { makeEmail } from '../factories.ts';
 import { FROM_BEFORE } from '../jiraSite.ts';
+import { seatOf } from '../memoryMembers.ts';
 import { makeKeptPick, makeMade } from '../ownProjects.ts';
 import { makeSites } from '../projects.ts';
 import { makeKey, makeWorkspaceDraft, makeWorkspaceSettings } from '../workspaces.ts';
@@ -108,7 +109,7 @@ test('AC3: a line of the settings’ history that is refused leaves no project, 
   await withAcme({}, async (db, projects, id) => {
     const access = { projects: ['acmewebsite'] };
     const member = workspaceMember({ email: makeEmail('dana'), person: null, role: 'manager', access });
-    await new DbMembers(db).keep(id, { member, by: makeEmail('nadia'), note: 'let in' });
+    await new DbMembers(db, assert.fail).change(id, seatOf({ member, by: makeEmail('nadia'), note: 'let in' }));
     const before = await settingsKept(db);
     const entry = { ...makeBeside().entry, comment: 'x'.repeat(100_000) };
     await assert.rejects(projects.pick(pickHarbor, makeBeside({ maker: makeEmail('dana'), entry })), /check/u);
@@ -122,7 +123,7 @@ test('AC3: a project picked is opened to its maker', async () => {
   await withAcme({}, async (db, projects, id) => {
     const access = { projects: ['acmewebsite'] };
     const member = workspaceMember({ email: makeEmail('dana'), person: null, role: 'manager', access });
-    await new DbMembers(db).keep(id, { member, by: makeEmail('nadia'), note: 'let in' });
+    await new DbMembers(db, assert.fail).change(id, seatOf({ member, by: makeEmail('nadia'), note: 'let in' }));
     await projects.pick(pickHarbor, makeBeside({ maker: makeEmail('dana') }));
     const members = await db.selectFrom('workspace_members').select('access').execute();
     assert.deepEqual(members, [{ access: { ...member.access, projects: ['acmewebsite', 'harbor'] } }]);

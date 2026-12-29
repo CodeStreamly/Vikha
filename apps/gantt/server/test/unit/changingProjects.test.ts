@@ -8,6 +8,7 @@ import { test } from 'vitest';
 import { changedProject, type NamingAsked } from '../../src/domain/changingProjects.ts';
 import type { KnownProject } from '../../src/domain/projects.ts';
 import { makeChanging, makeKnown, makeLumen, makeProjectChange, makeProjectStep, refusal } from '../projects.ts';
+import { rightsOn } from '../rights.ts';
 
 /** The website after this change, beside Lumen Works unless others are given. */
 function changed(
@@ -192,8 +193,8 @@ test('AC3: one who does not see the project that holds the name is not told whic
   const elsewhere = makeLumen({ id: 'lumen2', name: 'Lumen' });
   assert.deepEqual(
     [
-      refusal({ name: 'Lumen' }, { projects: ['acmewebsite'] }),
-      refusal({ name: 'Lumen' }, { projects: ['acmewebsite', 'lumen2'], others: [makeLumen(), elsewhere] }),
+      refusal({ name: 'Lumen' }, { rights: rightsOn(['acmewebsite']) }),
+      refusal({ name: 'Lumen' }, { rights: rightsOn(['acmewebsite', 'lumen2']), others: [makeLumen(), elsewhere] }),
     ],
     [
       ['name', '«Lumen» is taken by another project'],

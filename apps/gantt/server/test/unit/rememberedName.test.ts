@@ -4,20 +4,23 @@
  * The name remembered on a project: when it joins the former names, when there is nothing to add, and what is refused.
  */
 import assert from 'node:assert/strict';
+import type { ProjectsSeen } from '@vikha/domain';
 import { test } from 'vitest';
 import { pickedOut, remembered, type Remembering } from '../../src/domain/changingProjects.ts';
 import { FieldRefusedError, RefusedError } from '../../src/domain/recording.ts';
 import { makeKnown, makeLumen } from '../projects.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { rightsOn } from '../rights.ts';
 
 /** Remembering by pm-1 on 3 Dec 2026, who sees every project, no record kept, unless told otherwise. */
 function makeRemembering(over: Partial<Remembering> = {}): Remembering {
   const now = { today: '2026-12-03', at: '2026-12-03T14:05' };
-  return { by: 'pm-1', people: new Set(['pm-1']), projects: 'all', keptUnder: new Set(), ...now, ...over };
+  return { by: 'pm-1', people: new Set(['pm-1']), rights: OWNERS_RIGHTS, keptUnder: new Set(), ...now, ...over };
 }
 
 test('AC6: a name to remember that a project not seen has is refused without naming that project', () => {
-  const refused = (projects: Remembering['projects']): void => {
-    remembered([makeKnown(), [makeLumen()]], 'Lumen', makeRemembering({ projects }));
+  const refused = (projects: ProjectsSeen): void => {
+    remembered([makeKnown(), [makeLumen()]], 'Lumen', makeRemembering({ rights: rightsOn(projects) }));
   };
   assert.throws(
     () => {

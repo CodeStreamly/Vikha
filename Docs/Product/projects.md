@@ -13,7 +13,7 @@ the work under them.
   until you press «Move»: then the tasks kept in Vikha take their new days.
 - **What moved.** «Compare» sets the chart against an earlier day. The change log lists the date changes since that day.
 - **The figures as charts.** Under «Status reports»: earned value, money by month, margin and load.
-- **A project of your own.** The owner and managers press «New project» in the portfolio. Kept «In Vikha», it has a name,
+- **A project of your own.** Whoever may make projects presses «New project» in the portfolio. Kept «In Vikha», it has a name,
   a short code, a start and a deadline; its milestones and tasks are made here, and it takes purchases and payments
   already in Vikha. Its tasks are numbered by the code: `HS-1`, `HS-2` for «Harbor site». With none given, Vikha makes
   one of the name.

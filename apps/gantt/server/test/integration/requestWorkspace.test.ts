@@ -85,7 +85,7 @@ test(
 );
 
 test(
-  "AC2: a person in both workspaces whose cookie names Quillbrook gets Quillbrook's plan, settings and workspace, and none of Acme's",
+  "AC2: a person in both workspaces whose cookie names Quillbrook gets Quillbrook's plan and settings, no settings window as its manager, and nothing of Acme's",
   async () => {
     const run = await withEntered(async (on) => {
       await joinQuillbrook(on, 'active');
@@ -96,10 +96,11 @@ test(
         quillbrook: [plan?.body.includes(ACME_TASK), settings?.body.includes('Quillbrook motto')],
         acme: [acmePlan?.body.includes(ACME_TASK), acmeSettings?.body.includes('Acme motto')],
         acmeSeen: [plan, settings, workspace].some((answer) => answer?.body.includes('Acme motto') === true),
-        names: [workspace?.body.includes('Quillbrook Studio'), acmeWorkspace?.body.includes('Quillbrook')],
+        windows: [workspace?.body, acmeWorkspace?.body.includes('Quillbrook')],
       };
     });
-    assert.deepEqual(run, { quillbrook: [false, true], acme: [true, true], acmeSeen: false, names: [true, false] });
+    const windows = ['{"error":"You may not view the settings of this workspace"}', false];
+    assert.deepEqual(run, { quillbrook: [false, true], acme: [true, true], acmeSeen: false, windows });
   },
   RUN,
 );

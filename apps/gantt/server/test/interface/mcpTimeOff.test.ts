@@ -18,9 +18,9 @@ import { told } from '../toolWords.ts';
 import { callerOf } from '../workingAgent.ts';
 
 /** One who may edit time off. */
-const DECIDER = { role: 'manager', access: { projects: 'all' } } as const;
+const DECIDER = { role: 'member', access: { projects: 'all', areas: { timeOff: 'edit' } } } as const;
 
-/** Dana's client over this time off, Dana a manager unless given, and what a tool answers it: the time off, or why not. */
+/** Dana's client over this time off, Dana one who may edit it unless given, and what a tool answers it: the time off, or why not. */
 async function asking(
   dana: Partial<WorkspaceMember> = DECIDER,
   ...kept: readonly KeptTimeOff[]
@@ -112,7 +112,7 @@ test('AC2: a client is told how time off is asked for and changed', async () => 
     [await told('add_time_off'), await told('change_time_off')],
     [
       [
-        'Keeps time off in Vikha. For one who may edit time off it is entered for anybody and approved at once; anybody else asks for their own, and it waits for a decision. The answer’s state says which. Only approved time off takes hours from the person.',
+        'Keeps time off in Vikha. For one who decides on that person’s time off it is entered and approved at once; anybody else asks for their own, or for one whose time off they may enter, and it waits for a decision. The answer’s state says which. Only approved time off takes hours from the person.',
         {
           ...{ person: 'Whose, by the id read_people gives', from: undefined },
           ...{ to: 'The last day; left out: the first one', hours: HOURS, kind: undefined, note: NOTE },

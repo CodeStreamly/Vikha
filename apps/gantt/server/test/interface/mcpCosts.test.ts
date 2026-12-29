@@ -13,7 +13,8 @@ import { test } from 'vitest';
 import { z } from 'zod';
 import { AGREED_BY_DEV, answeredIn, app, appAfter, asked } from '../agent.ts';
 import { makeAgentCost } from '../factories.ts';
-import { danasClient } from '../grantPeople.ts';
+import { danasClient, danasPlanClient, toldBy } from '../grantPeople.ts';
+import { makeEmptyPlan } from '../planning.ts';
 import { callerOf } from '../workingAgent.ts';
 
 /** The procurement recorded first. */
@@ -107,6 +108,11 @@ test('AC4: what the page refuses of a procurement is refused to an agent, and no
   assert.equal(log.length, 2);
 });
 
+test('a workspace that keeps no procurements answers that there are none', async () => {
+  const client = await danasPlanClient(makeEmptyPlan(), { role: 'finance' });
+  assert.equal(await toldBy(client, 'read_costs'), '{"costs":[]}');
+});
+
 test('AC4: a procurement of a project its person does not see is to their agent as one that is not there', async () => {
   const client = await danasClient('propose', { dana: { role: 'finance' } });
   const call = callerOf(client);
@@ -119,7 +125,7 @@ test('AC4: a procurement of a project its person does not see is to their agent 
   });
   await call('remove_cost', { ...FIRST, ...AGREED_BY_DEV });
   await call('remove_cost', { cost: 'CO-002', ...AGREED_BY_DEV });
-  await client.setDana({ role: 'finance', access: { areas: { money: 'edit' }, projects: ['Elsewhere'] } });
+  await client.setDana({ role: 'finance', access: { areas: { money: 'edit' }, projects: ['elsewhere'] } });
   const [, away] = await call('restore_cost', { ...FIRST, ...AGREED_BY_DEV });
   await client.setDana({ role: 'finance', access: { areas: { money: 'edit' }, projects: [WEBSITE] } });
   const [, unseenPayment] = await call('restore_cost', { cost: 'CO-002', ...AGREED_BY_DEV });

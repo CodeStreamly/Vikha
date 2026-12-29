@@ -9,7 +9,7 @@
  * the workspace and said he is the tracker's `omar`, whom no task names. Lee said who they are there too.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type GanttPlan, type Settings } from '@vikha/domain';
+import type { GanttPlan, Settings } from '@vikha/domain';
 import { test } from 'vitest';
 import type { Asker } from '../../src/application/author.ts';
 import { keepSettings, readSettings, type SettingsSources } from '../../src/application/sharedSettings.ts';
@@ -19,6 +19,7 @@ import { makeEmail } from '../factories.ts';
 import { MemorySettings } from '../memorySettings.ts';
 import { makeApproved, makeMemberAccess, makePeoplePlan } from '../namedPeople.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
+import { makeRights, rightsTo } from '../rights.ts';
 
 /** Settings with this person's hours a month, them first in the order and switched off. */
 function makeEntriesOf(person: string): Settings {
@@ -57,7 +58,7 @@ test.each([
 ])(
   'without the money area one who sees every project neither reads nor changes the entries of one %s',
   async (_who, plan) => {
-    const dana = { access: makeMemberAccess('all', { settings: 'edit' }), email: makeEmail() };
+    const dana = { rights: rightsTo(makeMemberAccess('all', { settings: 'edit' }), 'dev-1'), email: makeEmail() };
     assert.deepEqual(await savedBy(await makeSources(makeEntriesOf('dev-9'), plan), dana, CLEARED), [
       { people: {}, peopleOrder: ['dev-1', 'pm-1'], hiddenPeople: [] },
       { ...makeEntriesOf('dev-9'), peopleOrder: ['dev-9'] },
@@ -66,13 +67,16 @@ test.each([
 );
 
 test('an owner off the team’s list reads their own entries, and a save of just what they read changes nothing', async () => {
-  const omar = { access: ROLE_TEMPLATES.owner, email: makeEmail('omar') };
+  const omar = { rights: makeRights({ role: 'owner', person: 'omar' }), email: makeEmail('omar') };
   const kept = makeEntriesOf('omar');
   assert.deepEqual(await savedBy(await makeSources(kept, makePeoplePlan()), omar), [kept, kept]);
 });
 
 test('one limited to some projects reads no entry of one no task names, and their save leaves them as kept', async () => {
-  const dana = { access: { ...ROLE_TEMPLATES.owner, projects: ['site'] }, email: makeEmail() };
+  const dana = {
+    rights: makeRights({ projects: ['site'], person: 'dev-1', areas: { settings: 'edit' } }),
+    email: makeEmail(),
+  };
   assert.deepEqual(await savedBy(await makeSources(makeEntriesOf('omar'), makePeoplePlan()), dana, CLEARED), [
     { people: {}, peopleOrder: ['dev-1'], hiddenPeople: [] },
     { ...makeEntriesOf('omar'), peopleOrder: ['omar', 'pm-1'] },

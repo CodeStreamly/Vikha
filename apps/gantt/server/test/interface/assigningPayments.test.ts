@@ -7,13 +7,14 @@
  * Dana signs in (`test/grantPeople.ts`), Nadia owning the copy; the payment is filed under «Unknown», which no project has.
  */
 import assert from 'node:assert/strict';
-import type { AccessRole, MemberAccess } from '@vikha/domain';
+import type { MemberAccess } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { posted, read } from '../authorizing.ts';
 import { danasClient, fromDana } from '../grantPeople.ts';
 import { termsChange } from '../moneyServices.ts';
 import { keptUnderId, renamingCopy, type Renaming } from '../projects.ts';
+import type { AccessRole } from '../setAreas.ts';
 
 /**
  * The copy Dana saves in, and her save with this body of the payment filed under «Unknown», unless another is given:

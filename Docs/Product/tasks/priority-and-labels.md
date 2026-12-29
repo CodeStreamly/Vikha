@@ -22,7 +22,8 @@ on the board by that.
   its menu, changes it at once. Jira's tasks stand under «No priority».
 - **What changed.** The task's history says which priority became which, which labels were added and which taken off, by
   whom and when.
-- **Who may.** Whoever may change tasks: from the start the owner, managers and the team. Others only read both.
+- **Who may.** Whoever may change tasks: from the start the owner, project managers, product owners
+  and the team. Others only read both.
 - **With an agent.** `read_plan` and `read_task` give both; `create_task` and `change_task` set them under your rights.
   The labels an agent sends take the place of all the task had.
 
