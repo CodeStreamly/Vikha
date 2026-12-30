@@ -14,12 +14,15 @@
 import assert from 'node:assert/strict';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { test } from 'vitest';
+import { z } from 'zod';
 import { UpdateService } from '../../src/application/updates.ts';
 import { agentServer } from '../../src/interface/agentTools.ts';
 import { makeCaller, type Fetch } from '../agent.ts';
 import { askingClient, called } from '../asking.ts';
+import { KeptChannel } from '../channelFakes.ts';
 import { makeEmail } from '../factories.ts';
 import { danasClient, type DanasClient } from '../grantPeople.ts';
+import { makeRights } from '../rights.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { MACHINE, makeAcme, SERVER, sharedCopy } from '../sharedCopy.ts';
 import { buttonOf, FakeReleases, FakeUpdater, RUNNING } from '../updating.ts';
@@ -115,6 +118,34 @@ test('on a server a client of another workspace starts none, though its person i
   const handler = createMcpHandler(() => agentServer([{ services: served, caller, noteUse: () => Promise.resolve() }]));
   const answer = await asked((request) => handler.fetch(request));
   assert.deepEqual([answer, updater.started], [[ELSEWHERE, true, 0], []]);
+});
+
+/** The channel, who chose it and when, as an agent of a caller with these answers about the copy reads it. */
+async function channelRead(over: Parameters<typeof makeCaller>[0]): Promise<unknown> {
+  const channels = new KeptChannel({ channel: 'edge', by: 'Nadia', at: '2026-12-20T15:00:00Z' });
+  const updates = new UpdateService(RUNNING, new FakeReleases(), buttonOf(new FakeUpdater(), { channels }));
+  const served = { ...(await services(folder(), new KeptReports())), updates };
+  const place = { services: served, caller: makeCaller(over), noteUse: () => Promise.resolve() };
+  const handler = createMcpHandler(() => agentServer([place]));
+  const [text] = await readUpdates((request) => handler.fetch(request));
+  return z.object({ channel: z.unknown() }).parse(JSON.parse(text)).channel;
+}
+
+test('an agent is told who chose the channel only for the copy’s owner who may edit the settings', async () => {
+  const [owns, not] = [() => Promise.resolve(true), () => Promise.resolve(false)];
+  const reader = makeRights({ role: 'member' });
+  assert.deepEqual(
+    [
+      await channelRead({ ownsCopy: owns }),
+      await channelRead({ ownsCopy: not }),
+      await channelRead({ ownsCopy: owns, rights: reader }),
+    ],
+    [
+      { value: 'edge', locked: false, by: 'Nadia', at: '2026-12-20T15:00:00Z' },
+      { value: 'edge', locked: false, by: null, at: null },
+      { value: 'edge', locked: false, by: null, at: null },
+    ],
+  );
 });
 
 test('on its own machine an agent of any workspace reads the copy’s updates and starts the copy’s one', async () => {

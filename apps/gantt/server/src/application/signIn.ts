@@ -207,15 +207,19 @@ export class SignInService {
   }
 
   /**
-   * Is this vouched-for person on the team of the copy's first workspace, or in any of the copy's workspaces?
+   * Is this vouched-for person in any of the copy's workspaces?
    *
    * @remarks
-   * The first of the first workspace's team in becomes its owner when it has none; nobody else ever does.
+   * The first of the first workspace's team in becomes its owner when it has none; nobody else ever does. The team is
+   * read before anybody is judged: that takes a changed team file into the settings the workspaces are judged by.
+   *
+   * @security a sign-in - one whose place in a workspace is no longer active is in none, whatever the team's cards say
    */
   async #admits(person: SignedIn): Promise<boolean> {
     if (!this.#vouched(person)) return false;
-    if (memberByEmail(await this.#door.team(), person.email) === null) return this.#door.belongs(person.email);
-    await this.#door.enter(person.email);
+    const isOnTeam = memberByEmail(await this.#door.team(), person.email) !== null;
+    if (!(await this.#door.belongs(person.email))) return false;
+    if (isOnTeam) await this.#door.enter(person.email);
     return true;
   }
 
@@ -233,7 +237,7 @@ export class SignInService {
    */
   async endLeft(session: Session): Promise<void> {
     const isLive = (await this.#identities.person(session.access)) !== null;
-    const live = isLive ? session : await this.#identities.renew(session.refresh);
+    const live = await (isLive ? session : this.#identities.renew(session.refresh));
     if (live !== null) await this.#identities.end(live.access);
   }
 

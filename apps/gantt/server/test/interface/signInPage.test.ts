@@ -11,14 +11,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
-import { doorOf } from '../../src/application/signInDoor.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import { CountingSecrets } from '../access.ts';
 import { authorizeQuery } from '../authorizing.ts';
 import { openChangingCopy } from '../changingSignIn.ts';
 import { makeCopyClient, stopTheClock } from '../ownSignIn.ts';
 import { folder, KeptReports, services } from '../serving.ts';
-import { cookieHeader, makeProof, MemoryIdentities, NOBODY } from '../signingIn.ts';
+import { cookieHeader, makeProof, MemoryIdentities, teamDoor } from '../signingIn.ts';
 
 stopTheClock();
 
@@ -35,8 +34,7 @@ type Send = (sent: { readonly url: string; readonly cookie?: string }) => Promis
 async function serverCopy(): Promise<Send> {
   const root = folder();
   const over = await services(root, new KeptReports());
-  const door = doorOf(over.workspace, NOBODY);
-  const signIn = new SignInService(new MemoryIdentities(), new CountingSecrets(), door);
+  const signIn = new SignInService(new MemoryIdentities(), new CountingSecrets(), teamDoor(over.workspace));
   const app = makeApp({ ...over, signIn }, { static: root, hosts: new Set(['vikha.local']) });
   return async ({ url, cookie = '' }) =>
     app.fetch(new Request(url, { headers: { Host: 'vikha.local', Cookie: cookie } }));

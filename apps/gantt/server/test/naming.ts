@@ -17,12 +17,11 @@ import { WorkspaceSwitcher } from '../src/application/switcher.ts';
 import type { Addressed } from '../src/application/workspacePorts.ts';
 import type { SignInNow } from '../src/domain/accountAlone.ts';
 import type { Newcomer } from '../src/domain/newcomers.ts';
-import { memberByEmail, teamFrom } from '../src/domain/team.ts';
 import { roleIn, type Workspace } from '../src/domain/workspace.ts';
 import { oneWorkspace } from '../src/interface/requestWorkspace.ts';
 import type { Services, ServedWorkspaces } from '../src/interface/services.ts';
 import { openCopy, type MemoryCopy } from './copying.ts';
-import { MemoryMembers } from './memoryMembers.ts';
+import { isNamedIn, MemoryMembers } from './memoryMembers.ts';
 import { makeOpening, MemoryBelonging, MemoryVisits, MemoryWorkspaces } from './memoryWorkspaces.ts';
 
 /** The names kept in memory, in the order they were entered. */
@@ -98,15 +97,8 @@ class StoreBelonging extends MemoryBelonging {
     const all = [this.#store.kept, ...this.#store.beside].filter((one) => one !== null);
     const owned = all.filter((one) => roleIn(one.settings, address) === 'owner');
     const others = all.filter((one) => !owned.includes(one));
-    const isIn = await Promise.all(others.map((one) => this.#isNamed(one, address)));
+    const isIn = await Promise.all(others.map((one) => isNamedIn(this.#members, one, address)));
     return [...owned, ...others.filter((_, at) => isIn[at])].map((one) => one.id);
-  }
-
-  /** Whether the person's row in the workspace is active, or its team names them when they have none. */
-  async #isNamed({ id, settings }: Workspace, email: string): Promise<boolean> {
-    const row = (await this.#members.kept(id)).find((member) => member.email === email);
-    if (row !== undefined) return row.state === 'active';
-    return memberByEmail(teamFrom(settings.team ?? {}), email) !== null;
   }
 }
 

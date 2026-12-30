@@ -17,7 +17,8 @@ import { McpServer, type ServerExtension } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { readPeople } from '../application/people.ts';
 import { planSources } from '../application/planReading.ts';
-import { MONEY_SEEN } from '../domain/needs.ts';
+import { updatesTold } from '../application/updateStatus.ts';
+import { isMet, MONEY_SEEN, OF_SETTINGS } from '../domain/needs.ts';
 import { answered } from './agentAnswers.ts';
 import { ASKS } from './agentAsks.ts';
 import { COSTS } from './agentCosts.ts';
@@ -99,7 +100,10 @@ const TOOLS: readonly Registering[] = [
       description: 'The running version, the newest release and how the copy updates.',
       isCopyWide: true,
     },
-    (services) => services.updates.status(),
+    async (services, caller) => {
+      const isChooser = isMet(caller.rights, OF_SETTINGS.changed) && (await caller.ownsCopy());
+      return updatesTold(await services.updates.status(), isChooser);
+    },
   ),
   REFRESH,
   reading(

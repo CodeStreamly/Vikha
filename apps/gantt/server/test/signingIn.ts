@@ -9,7 +9,9 @@
  */
 import type { MemberRights } from '@vikha/domain';
 import type { Identities } from '../src/application/ports.ts';
+import { doorOf } from '../src/application/signInDoor.ts';
 import type {
+  Door,
   Exchanged,
   Session,
   SignedIn,
@@ -18,6 +20,7 @@ import type {
   SignInProof,
 } from '../src/application/signInPorts.ts';
 import type { GivenTold } from '../src/domain/rolesTold.ts';
+import { memberByEmail } from '../src/domain/team.ts';
 import type { HttpAnswer } from '../src/infrastructure/http.ts';
 import { SupabaseIdentities } from '../src/infrastructure/supabase/identities.ts';
 import { answersInTurn } from './http.ts';
@@ -197,6 +200,12 @@ const no = (): Promise<boolean> => Promise.resolve(false);
 
 /** A copy that holds a workspace, where nobody belongs beside its own people, and nobody is invited. */
 export const NOBODY = { holdsNone: no, belongs: no, isInvited: no };
+
+/** The door of a copy that lets in the people of its team, as one whose people were never invited one by one. */
+export function teamDoor(copy: Parameters<typeof doorOf>[0]): Door {
+  const belongs = async (email: string): Promise<boolean> => memberByEmail(await copy.team(), email) !== null;
+  return doorOf(copy, { ...NOBODY, belongs });
+}
 
 /** A copy's door that admits anyone. */
 export function anyone(): Promise<null> {

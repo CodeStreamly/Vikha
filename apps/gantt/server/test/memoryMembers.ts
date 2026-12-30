@@ -5,6 +5,8 @@ import type { Role, WorkspaceMember } from '@vikha/domain';
 import type { MembersStore, RoleChange, RolesStore, SeatChange } from '../src/application/ports.ts';
 import type { PlanService } from '../src/application/refresh.ts';
 import type { TeamAccess } from '../src/application/teamAccess.ts';
+import { memberByEmail, teamFrom } from '../src/domain/team.ts';
+import type { Workspace } from '../src/domain/workspace.ts';
 import type { CopyWorkspace } from '../src/application/workspace.ts';
 import type { PlanGround } from '../src/domain/rights.ts';
 
@@ -93,4 +95,15 @@ export class MemoryMembers implements MembersStore {
     this.changes.push({ workspace, ...change });
     return Promise.resolve();
   }
+}
+
+/** Whether the person with this address, lower case, is in the workspace: by an active row, or by its team with no row. */
+export async function isNamedIn(
+  members: MemoryMembers,
+  { id, settings }: Pick<Workspace, 'id' | 'settings'>,
+  email: string,
+): Promise<boolean> {
+  const row = (await members.kept(id)).find((member) => member.email === email);
+  if (row !== undefined) return row.state === 'active';
+  return memberByEmail(teamFrom(settings.team ?? {}), email) !== null;
 }

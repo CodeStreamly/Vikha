@@ -11,6 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { z } from 'zod';
 import { UpdateService } from '../../src/application/updates.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import { posted } from '../authorizing.ts';
@@ -123,6 +124,31 @@ for (const [who, name, why] of [
     assert.deepEqual(await updating(await sharedCopy(MACHINE), name), { answers: refused, changed: NOTHING });
   });
 }
+
+/** When the store of the tests keeps a choice of the channel. */
+const CHOSEN_AT = '2026-12-20T15:00:00Z';
+
+/** Who chose the channel and when, as this person reads the copy's updates. */
+async function chosenBy({ send }: Copy, who: Parameters<Copy['send']>[0]): Promise<unknown> {
+  const [, body] = await send(who, ['GET', '/api/updates']);
+  const { updates } = z.object({ updates: z.object({ channel: z.unknown() }) }).parse(body);
+  return updates.channel;
+}
+
+test('who chose the channel, and when, is told only to one who may choose it', async () => {
+  const [server, machine] = [await sharedCopy(), await sharedCopy(MACHINE)];
+  await server.send('nadia', ['PUT', '/api/updates/channel'], { channel: 'edge' });
+  await machine.send('lee', ['PUT', '/api/updates/channel'], { channel: 'edge' });
+  const told = (by: string | null, at: string | null): unknown => ({ value: 'edge', locked: false, by, at });
+  assert.deepEqual(
+    [await chosenBy(server, 'nadia'), await chosenBy(server, 'omar'), await chosenBy(server, 'dana')],
+    [told('nadia', CHOSEN_AT), told(null, null), told(null, null)],
+  );
+  assert.deepEqual(
+    [await chosenBy(machine, 'nadia'), await chosenBy(machine, 'omar'), await chosenBy(machine, 'dana')],
+    [told('lee', CHOSEN_AT), told('lee', CHOSEN_AT), told(null, null)],
+  );
+});
 
 test('on its own machine the copy’s updates are read from any workspace, by those in it alone', async () => {
   const { send } = await sharedCopy(MACHINE);

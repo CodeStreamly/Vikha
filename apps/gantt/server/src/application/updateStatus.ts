@@ -42,6 +42,17 @@ export interface UpdateStatus {
 }
 
 /**
+ * The versions and updates as one person is told them.
+ *
+ * @security a member of one of the copy's workspaces - who chose the channel may be a person of another one, so their
+ *   name and the moment are told only to who may choose it too
+ */
+export function updatesTold(status: UpdateStatus, isChooser: boolean): UpdateStatus {
+  if (status.channel === null || isChooser) return status;
+  return { ...status, channel: { ...status.channel, by: null, at: null } };
+}
+
+/**
  * The running copy, where releases' notes (the version appended) and commits (the short commit appended) are, and the
  * guide to updating.
  */

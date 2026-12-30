@@ -40,7 +40,7 @@ import type { Fixed } from '../src/domain/settingsRunning.ts';
 import { deleteExample, makeRecords, type MemoryRecords } from './memoryRecords.ts';
 import { paymentsDoc, sourcedTasks, teamFile } from './support.ts';
 import { MemoryConnecting } from './connecting.ts';
-import { MemoryMembers } from './memoryMembers.ts';
+import { isNamedIn, MemoryMembers } from './memoryMembers.ts';
 import { namingOver } from './projects.ts';
 import { MemoryBelonging, MemoryFolders, MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { NOBODY } from './signingIn.ts';
@@ -210,7 +210,7 @@ export interface MemoryCopy extends MemoryRecords {
   readonly connecting: MemoryConnecting;
   /** What the copy is kept with, for one held beside it. */
   readonly deps: CopyDeps;
-  /** The copy as signing in meets it: who belongs is asked of the copy's belonging, and nobody is invited. */
+  /** The copy as signing in meets it: its team, its members and the copy's belonging say who is in, and nobody is invited. */
   readonly door: Door;
 }
 
@@ -261,7 +261,11 @@ export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}
   const say = (line: string): number => said.push(line);
   const deps = { store, belonging, files: folders, demo: studio, members, partsOf, say };
   const copy = await CopyWorkspace.open(deps, await store.first());
-  const belongs = async (email: string): Promise<boolean> => (await belonging.allOf(email)).length > 0;
+  const belongs = async (email: string): Promise<boolean> => {
+    const held = copy.held();
+    const isNamed = held !== null && (await isNamedIn(members, held, email.toLowerCase()));
+    return isNamed || (await belonging.allOf(email)).length > 0;
+  };
   const holdsNone = async (): Promise<boolean> => !(await store.holdsAny());
   const door = doorOf(copy, { ...NOBODY, holdsNone, belongs });
   return { copy, calendar, store, folders, studio, members, belonging, ...records, said, connecting, deps, door };

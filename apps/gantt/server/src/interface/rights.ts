@@ -133,7 +133,9 @@ function rightsGuard(first: Services): MiddlewareHandler<Bound> {
     const [closed, isNamed] = [closedFor(c), c.get('signedIn') !== undefined];
     const rights = await rightsAsked(c, servicesIn(c));
     const here = isNamed ? refusedHere(rights, closed?.need) : null;
-    const refused = closed?.copys === undefined ? here : await refusedCopyWide(c, first, { here, does: closed.copys });
+    const refused = await (closed?.copys === undefined
+      ? here
+      : refusedCopyWide(c, first, { here, does: closed.copys }));
     if (refused !== null) return json(c, 403, { error: refused });
     if (rights !== null) c.set('rights', rights);
     return next();
@@ -174,6 +176,12 @@ export const MAKERS_ONLY = 'Only someone who may make projects in this workspace
 export function makerIn(c: Ctx, services: Services): Asker {
   if (!rightsIn(c).may('plan', 'create')) throw new NamingRefusedError(MAKERS_ONLY);
   return askerIn(c, services);
+}
+
+/** Whether whoever the request comes from may set what the whole copy shares, judged as the routes that set it are. */
+export async function maySetCopy(c: Ctx, first: Services): Promise<boolean> {
+  const here = refusedHere(rightsIn(c), OF_SETTINGS.changed);
+  return (await refusedCopyWide(c, first, { here, does: 'sets what it shares' })) === null;
 }
 
 /** Whom the request asks for: their rights, and the email they are known by (null: the copy's owner). */

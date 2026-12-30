@@ -116,6 +116,18 @@ export async function madeMember({ named }: WaitingCopy, workspace = 'workspace-
   await named.first.members.keep(workspace, { member, by: makeEmail(), note: '' });
 }
 
+/** Omar's card, with his address, on the team of Acme as this person of the chart. */
+export async function carded({ named }: WaitingCopy, account: string): Promise<void> {
+  const omar = { name: 'Omar', account, email: makeEmail('omar') };
+  await named.first.copy.edit(
+    (held) => {
+      const others = (held.settings.team?.person ?? []).filter((one) => one.account !== account);
+      return { ...held, settings: { ...held.settings, team: { person: [...others, omar] } } };
+    },
+    { by: makeEmail(), comment: '', summary: 'Team' },
+  );
+}
+
 /** Omar's place in this workspace: his state there; null when it has no row of his. */
 export async function omarsState({ named }: WaitingCopy, workspace = 'workspace-1'): Promise<string | null> {
   const rows = await named.first.members.kept(workspace);

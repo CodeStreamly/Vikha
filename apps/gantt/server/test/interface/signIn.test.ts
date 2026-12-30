@@ -10,7 +10,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
-import { doorOf } from '../../src/application/signInDoor.ts';
 import { CountingSecrets } from '../access.ts';
 import { ask, folder, get, KeptReports, running, services } from '../serving.ts';
 import {
@@ -20,7 +19,7 @@ import {
   makeProof,
   makeSignedIn,
   MemoryIdentities,
-  NOBODY,
+  teamDoor,
 } from '../signingIn.ts';
 
 /** Run the body with sign-in set up over this server in memory. */
@@ -31,7 +30,7 @@ async function signingIn<T>(
 ): Promise<T> {
   const root = folder();
   const served = await services(root, new KeptReports());
-  const signIn = new SignInService(identities, new CountingSecrets(), doorOf(served.workspace, NOBODY));
+  const signIn = new SignInService(identities, new CountingSecrets(), teamDoor(served.workspace));
   return running({ ...served, signIn }, root, body, hosts);
 }
 
