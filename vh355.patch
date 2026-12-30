@@ -1,0 +1,912 @@
+--- /dev/null
++++ b/apps/gantt/supabase/migrations/20261230224500_workspace_change_numbers.sql
+@@ -0,0 +1,31 @@
++-- SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
++-- SPDX-License-Identifier: AGPL-3.0-only
++-- Every change of a workspace gets the next number, so that a server knows, by one small question at a read, that
++-- another server over the same database saved something since it drew the plan, and draws it again; a notification
++-- alone does not do, since one told while a server slept, or not heard of yet, leaves it showing what was before.
++-- One new table, workspace_changes, one row a workspace; no row of any other touched.
++-- - The number goes up in the transaction that makes the change and tells of it, so it is seen with the change or not
++--   at all, and a change undone leaves it as it was.
++-- - The row of each workspace there is comes with the table. A row made by the first change instead would have its
++--   foreign key checked then, waiting for whoever holds the workspace's row, who may wait for that change in turn; a
++--   workspace made later gets its row by its first change, which has written a row of the workspace's before.
++-- The foreign key takes a SHARE ROW EXCLUSIVE lock on workspaces, which lets reads through and has writes wait, until
++-- this migration's transaction ends (PostgreSQL 17: CREATE TABLE); the rows put in are one a workspace. The row goes
++-- with its workspace. Row level security is on with no policy, which refuses every role but the owner of the table, the
++-- app's role. The way back is supabase/rollbacks/ under the same name.
++
++create table workspace_changes (
++    id            uuid        primary key default gen_random_uuid(),
++    workspace_id  uuid        not null unique references workspaces (id) on delete cascade,
++    change_number bigint      not null default 0 check (change_number >= 0),
++    created_at    timestamptz not null default now(),
++    updated_at    timestamptz
++);
++comment on table workspace_changes is
++    'How many changes of what its pages show were made in a workspace: a server draws the plan again once it grew.';
++comment on column workspace_changes.change_number is
++    'The number of the last change; it goes up in the transaction of each, and is 0 while none was made.';
++
++alter table workspace_changes enable row level security;
++
++insert into workspace_changes (workspace_id) select id from workspaces;
+--- /dev/null
++++ b/apps/gantt/supabase/rollbacks/20261230224500_workspace_change_numbers.sql
+@@ -0,0 +1,8 @@
++-- SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
++-- SPDX-License-Identifier: AGPL-3.0-only
++-- Undoes 20261230224500_workspace_change_numbers: drops the numbers of the workspaces' changes. Nothing a person made is
++-- lost: a number only tells the servers that run now when to draw the plan again, and each draws it once as it starts.
++-- Dropping takes an ACCESS EXCLUSIVE lock on the table and on workspaces, whose foreign key goes with it (PostgreSQL 17:
++-- DROP TABLE), until the transaction ends.
++
++drop table if exists public.workspace_changes;
+--- /dev/null
++++ b/apps/gantt/server/test/unit/planOfOtherServers.test.ts
+@@ -0,0 +1,235 @@
++// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
++// SPDX-License-Identifier: AGPL-3.0-only
++/**
++ * The plan a server drew has what was saved through any other server of the workspace: it is drawn anew once a change was
++ * told since it was drawn, and only then.
++ */
++import assert from 'node:assert/strict';
++import type { GanttPlan } from '@vikha/domain';
++import { test } from 'vitest';
++import type { CalendarSources } from '../../src/application/calendarReading.ts';
++import type { PlanSources } from '../../src/application/planSources.ts';
++import { PlanService } from '../../src/application/refresh.ts';
++import type { OwnTasks } from '../../src/domain/ownTasks.ts';
++import { makeCalendarSources, MemoryCalendar } from '../calendars.ts';
++import { makeTimeOff } from '../factories.ts';
++import { MemoryTasks } from '../memoryTasks.ts';
++import { MemoryWork } from '../memoryWork.ts';
++import { makePlanSources } from '../moneyServices.ts';
++import { makeHarbor } from '../ownProjects.ts';
++import { makeOwnTask, makeTold } from '../ownTasks.ts';
++import { MemoryProjects } from '../projects.ts';
++import { MemoryPayments } from '../support.ts';
++import { MemoryTimeOff } from '../timeOff.ts';
++
++/** A save another server makes. */
++type Save = (held: HeldByMany) => void;
++
++/** The save that keeps the task under this key, with these comments. */
++const keeping =
++  (key: string, ...said: readonly string[]): Save =>
++  (held) => {
++    held.keep(key, ...said);
++  };
++
++/** A workspace several servers hold: its stores, the number of the last change told, and how often its tasks were read. */
++class HeldByMany {
++  readonly work = new MemoryWork();
++  readonly projects = new MemoryProjects([makeHarbor()]);
++  readonly tasks = new MemoryTasks(this.work, this.projects);
++  change = 0;
++  reads = 0;
++  /** What another server does while the tasks are read; nothing unless a test says. */
++  meanwhile: () => void = () => undefined;
++
++  /** Holding «Checkout» of «Harbor», with nothing said on it. */
++  constructor() {
++    this.keep('ACME-1');
++  }
++
++  /** Keep the task under this key, with these comments. */
++  keep(key: string, ...said: readonly string[]): void {
++    const comments = said.map((text) => ({ id: text, text, by: 'pm-1', at: '2026-12-03T14:05' }));
++    const task = makeOwnTask(key);
++    this.tasks.kept.set(key, { ...makeTold(task, { comments }), task });
++  }
++
++  /** Make the save and tell of it, as the database does both at once. */
++  readonly told = (save: Save = () => undefined): Promise<void> => {
++    save(this);
++    this.change += 1;
++    return Promise.resolve();
++  };
++
++  /** The plan of one more server, over these sources too. */
++  server(over: Partial<PlanSources> = {}): PlanService {
++    const all = async (): Promise<OwnTasks> => {
++      this.reads += 1;
++      const tasks = await this.tasks.all();
++      this.meanwhile();
++      return tasks;
++    };
++    const kept = { projects: this.projects, work: this.work, ownTasks: { all } };
++    const lastChange = (): Promise<number> => Promise.resolve(this.change);
++    return new PlanService({ ...makePlanSources(new MemoryPayments()), ...kept, lastChange, ...over });
++  }
++}
++
++/** The tasks of the plan kept in Vikha. */
++const ownOf = ({ items }: GanttPlan): GanttPlan['items'] => items.filter(({ key }) => key.startsWith('ACME-'));
++
++/** A save made through one server: what it is of, the save, what of a plan tells it, and that before and after it. */
++interface Saved {
++  readonly of: string;
++  readonly save: Save;
++  readonly shown: (plan: GanttPlan) => unknown;
++  readonly was: unknown;
++  readonly is: unknown;
++}
++
++/** Call the usual task's status or type by this name. */
++function renameIn(list: 'statuses' | 'types', id: string, name: string): Save {
++  return ({ work }) => {
++    const renamed = { [list]: work.lists[list].map((entry) => (entry.id === id ? { ...entry, name } : entry)) };
++    work.lists = { ...work.lists, ...renamed };
++  };
++}
++
++/** One save of each kind the plan is drawn from. */
++const SAVES: readonly Saved[] = [
++  {
++    ...{ of: 'a task', save: keeping('ACME-2') },
++    ...{ shown: (plan) => ownOf(plan).map(({ key }) => key), was: ['ACME-1'], is: ['ACME-1', 'ACME-2'] },
++  },
++  {
++    ...{ of: 'a comment', save: keeping('ACME-1', 'Agreed') },
++    ...{ shown: (plan) => ownOf(plan)[0]?.comments?.map(({ text }) => text), was: [], is: ['Agreed'] },
++  },
++  {
++    of: 'a project',
++    save: ({ projects }) => {
++      projects.known = [...projects.known, makeHarbor({ id: 'pier', name: 'Pier' })];
++    },
++    ...{ shown: ({ projects }) => projects.filter(({ id }) => id === 'pier').map(({ name }) => name) },
++    ...{ was: [], is: ['Pier'] },
++  },
++  {
++    ...{ of: 'a status', save: renameIn('statuses', 'todo', 'Next') },
++    ...{ shown: (plan) => ownOf(plan)[0]?.statusName, was: null, is: 'Next' },
++  },
++  {
++    ...{ of: 'a type', save: renameIn('types', 'task', 'Job') },
++    ...{ shown: (plan) => ownOf(plan)[0]?.kindName, was: null, is: 'Job' },
++  },
++];
++
++test.for(SAVES)('AC1: $of saved through one server is on the plan of another at its next read', async (saved) => {
++  const held = new HeldByMany();
++  const [server, other] = [held.server(), held.server()];
++  const before = saved.shown((await server.last()).plan);
++  await other.rebuiltAfter(() => held.told(saved.save));
++  assert.deepEqual([before, saved.shown((await server.last()).plan)], [saved.was, saved.is]);
++});
++
++test('AC1: the tasks and the projects a change is made of are as another server saved them too', async () => {
++  const held = new HeldByMany();
++  const [server, other] = [held.server(), held.server()];
++  const harbors = async (): Promise<number> => {
++    const { items = [] } = await server.ground();
++    return items.filter(({ project }) => project === 'harbor').length;
++  };
++  const before = await harbors();
++  await other.rebuiltAfter(() => held.told(keeping('ACME-2')));
++  assert.deepEqual([before, await harbors()], [1, 2]);
++});
++
++test('AC2: with nothing saved since the plan was drawn it is read without its sources, and drawn once for a save', async () => {
++  const held = new HeldByMany();
++  const server = held.server();
++  const readsAfter = async (): Promise<number> => {
++    await server.last();
++    await server.ground();
++    await server.last();
++    return held.reads;
++  };
++  const untouched = await readsAfter();
++  await held.told();
++  assert.deepEqual([untouched, await readsAfter()], [1, 2]);
++});
++
++test('AC2: a server that saved itself drew the plan with its save, and does not draw it again to read it', async () => {
++  const held = new HeldByMany();
++  const server = held.server();
++  await server.last();
++  await server.rebuiltAfter(() => held.told(keeping('ACME-2')));
++  const drawn = held.reads;
++  const { plan } = await server.last();
++  assert.deepEqual([drawn, held.reads, ownOf(plan).length], [2, 2, 2]);
++});
++
++test('AC1: a change told while the plan was being drawn is on it at the next read', async () => {
++  const held = new HeldByMany();
++  const server = held.server();
++  held.meanwhile = () => {
++    held.meanwhile = () => undefined;
++    void held.told(keeping('ACME-2'));
++  };
++  const missed = ownOf((await server.last()).plan).length;
++  assert.deepEqual([missed, ownOf((await server.last()).plan).length], [1, 2]);
++});
++
++test('a number that cannot be asked fails the read, the plan drawn before is not shown in its place', async () => {
++  let isAway = false;
++  const lastChange = (): Promise<number> =>
++    isAway ? Promise.reject(new Error('the database is away')) : Promise.resolve(1);
++  const server = new HeldByMany().server({ lastChange });
++  await server.last();
++  isAway = true;
++  await assert.rejects(server.last(), /^Error: the database is away$/u);
++});
++
++/** Dana's days, put into the team's calendar after it was first read. */
++const DAYS = makeTimeOff({ first: '2026-12-07', last: '2026-12-09' });
++
++/** The team's calendar, read once while it held nothing. */
++async function readEmpty(): Promise<CalendarSources & { readonly calendar: MemoryCalendar }> {
++  const calendar = new MemoryCalendar();
++  const from = makeCalendarSources(calendar, new MemoryTimeOff());
++  await from.taken.take(calendar.key, [], '2026-12-03T14:00');
++  return { ...from, calendar };
++}
++
++/** The first day of each time off that came from the calendar, and how many lines its history has. */
++const cameFrom = async ({ timeOff }: CalendarSources): Promise<(readonly [string, number])[]> =>
++  (await timeOff.all()).map(({ from, log }) => [from, log.length]);
++
++test('a plan drawn for a change told elsewhere takes no earlier reading of the calendar in over a later one', async () => {
++  const [held, calendar] = [new HeldByMany(), await readEmpty()];
++  const [server, other] = [held.server({ calendar }), held.server({ calendar })];
++  calendar.calendar.holds = [DAYS];
++  await server.last();
++  calendar.calendar.holds = [{ ...DAYS, first: '2026-12-08' }];
++  await other.last();
++  await held.told();
++  await server.last();
++  assert.deepEqual([held.reads, await cameFrom(calendar)], [3, [['2026-12-08', 2]]]);
++});
++
++test('a plan drawn for the first pull, made elsewhere, takes in what the calendar held of the people it named', async () => {
++  const [held, calendar, first] = [
++    new HeldByMany(),
++    makeCalendarSources(new MemoryCalendar(DAYS)),
++    { pull: 0, at: '' },
++  ];
++  const { tasks } = makePlanSources(new MemoryPayments());
++  const said = {
++    pullState: () => Promise.resolve({ source: 'Board', failure: null }),
++    ...{ pulledAt: () => Promise.resolve(first.at), standing: () => Promise.resolve(first.pull) },
++  };
++  const server = held.server({ calendar, tasks: { ...tasks, ...said } });
++  await server.last();
++  const before = await cameFrom(calendar);
++  Object.assign(first, { pull: 1, at: '2026-12-03T14:05' });
++  await server.last();
++  assert.deepEqual([before, await cameFrom(calendar)], [[], [['2026-12-07', 1]]]);
++});
+--- /dev/null
++++ b/apps/gantt/server/test/unit/dbChangeNumbers.test.ts
+@@ -0,0 +1,50 @@
++// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
++// SPDX-License-Identifier: AGPL-3.0-only
++/**
++ * What the database is asked about the number of a workspace's last change: one statement gives the next one and tells,
++ * a pull told gives none, and a workspace that changed nothing yet is at none.
++ *
++ * @remarks
++ * What PostgreSQL makes of it is in `test/integration/changeNumbers.test.ts`.
++ */
++import assert from 'node:assert/strict';
++import { test } from 'vitest';
++import { lastChange, tellChanged, tellEach, tellPulled } from '../../src/infrastructure/database/changes.ts';
++import { scopeFor } from '../../src/infrastructure/database/queries.ts';
++import { scriptedDatabase } from '../scriptedDatabase.ts';
++
++/** The workspace asked about. */
++const SCOPE = scopeFor('workspace-1');
++
++/** Whether each statement the database was asked gives a number, and whether it tells, with its values. */
++function numberedAndTold(
++  asked: ReturnType<typeof scriptedDatabase>['asked'],
++): (readonly [boolean, boolean, unknown])[] {
++  return asked.map(({ text, values }) => [
++    text.includes('INSERT INTO workspace_changes'),
++    text.includes('SELECT pg_notify('),
++    values,
++  ]);
++}
++
++test('a change gets its number and is told of in one statement, so neither is ever kept without the other', async () => {
++  const { db, asked } = scriptedDatabase(() => []);
++  await tellChanged({ db, scope: SCOPE });
++  await db.transaction().execute((trx) => tellEach(trx, ['workspace-2', 'workspace-1']));
++  assert.deepEqual(numberedAndTold(asked), [
++    [true, true, ['workspace-1', 'vikha_changes']],
++    [true, true, [['workspace-2', 'workspace-1'], 'vikha_changes']],
++  ]);
++});
++
++test('AC2: a pull is told of with no number, since nobody saved anything', async () => {
++  const { db, asked } = scriptedDatabase(() => []);
++  await tellPulled({ db, scope: SCOPE });
++  assert.deepEqual(numberedAndTold(asked), [[false, true, ['vikha_changes', 'workspace-1']]]);
++});
++
++test('the last change is the number the workspace keeps, and none where it keeps none yet', async () => {
++  const [kept, none] = [scriptedDatabase(() => [{ last: 7 }]), scriptedDatabase(() => [])];
++  const numbers = [await lastChange({ db: kept.db, scope: SCOPE }), await lastChange({ db: none.db, scope: SCOPE })];
++  assert.deepEqual([numbers, kept.asked[0]?.values], [[7, 0], ['workspace-1']]);
++});
+--- /dev/null
++++ b/apps/gantt/server/test/integration/changeNumbers.test.ts
+@@ -0,0 +1,163 @@
++// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
++// SPDX-License-Identifier: AGPL-3.0-only
++/**
++ * The number of a workspace's last change on a real PostgreSQL: each save moves its own workspace's by one, in its own
++ * transaction, a pull moves none; another server over the database draws the plan with what was saved; and a workspace
++ * deleted takes its number with it.
++ */
++import assert from 'node:assert/strict';
++import { join } from 'node:path';
++import { sql, type Kysely } from 'kysely';
++import { test } from 'vitest';
++import { ROLE_TEMPLATES } from '../setAreas.ts';
++import { changing, lastChange, tellChanged, tellEach, tellPulled } from '../../src/infrastructure/database/changes.ts';
++import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
++import { scopeFor } from '../../src/infrastructure/database/queries.ts';
++import type { Database } from '../../src/infrastructure/database/schema.ts';
++import { DbSettings } from '../../src/infrastructure/database/stores.ts';
++import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
++import { Sealer } from '../../src/infrastructure/sealing.ts';
++import { WorkspaceFolders } from '../../src/infrastructure/workspaceFolders.ts';
++import { partsFor } from '../../src/parts.ts';
++import { makeKeptWorkspace } from '../copying.ts';
++import { makeViewer } from '../planning.ts';
++import { ratesOver } from '../rates.ts';
++import { folder, KeptReports } from '../serving.ts';
++import { makeKey, makeWorkspaceSettings } from '../workspaces.ts';
++import { newerThan, rollBackThrough, runFile, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
++import { harborIn, made } from './savedTasks.ts';
++import { namesAndInvitations } from './workspaceWrites.ts';
++
++/** The migration that brings the numbers. */
++const NUMBERS = '20261230224500_workspace_change_numbers.sql';
++
++/** The number of the last change of each of these workspaces. */
++const numbersOf = (db: Kysely<Database>, ids: readonly string[]): Promise<number[]> =>
++  Promise.all(ids.map((id) => lastChange({ db, scope: scopeFor(id) })));
++
++/** The workspaces that have a row of their own, with the number it holds. */
++async function rowsOf(db: Kysely<Database>): Promise<(readonly [string, string])[]> {
++  const rows = await db.selectFrom('workspace_changes').select(['workspace_id', 'change_number']).execute();
++  return rows.map((row) => [row.workspace_id, row.change_number]);
++}
++
++test('AC1: each save of a project, a status, a type, a task or a comment moves the number by one', async () => {
++  await withWorkspace(async (db, _url, id) => {
++    const moved: Record<string, number> = {};
++    let [before = -1] = await numbersOf(db, [id]);
++    const first = before;
++    for (const [name, save] of namesAndInvitations(db, id)) {
++      await save();
++      const [now = -1] = await numbersOf(db, [id]);
++      moved[name] = now - before;
++      before = now;
++    }
++    const projects = { 'projects learned': 1, 'project renamed': 1, 'project made': 1 };
++    const lists = { 'status added': 1, 'another status added': 1, 'type added': 1 };
++    const tasks = { 'task made': 1, 'task changed': 1, 'task commented on': 1 };
++    assert.deepEqual([first, moved], [0, { ...projects, ...lists, ...tasks, invitation: 1, 'invitation used': 1 }]);
++  });
++});
++
++test('AC2: a save undone and a save refused leave the number as it was, and so does a pull', async () => {
++  await withWorkspace(async (db, _url, id) => {
++    const at = { db, scope: scopeFor(id) };
++    await tellChanged(at);
++    const within: number[] = [];
++    const undone = db.transaction().execute(async (trx) => {
++      await tellChanged({ ...at, db: trx });
++      within.push(await lastChange({ ...at, db: trx }));
++      throw new Error('undone');
++    });
++    await assert.rejects(undone, /^Error: undone$/u);
++    await assert.rejects(
++      changing(at, () => Promise.reject(new Error('refused'))),
++      /^Error: refused$/u,
++    );
++    await tellPulled(at);
++    assert.deepEqual([within, await numbersOf(db, [id])], [[2], [1]]);
++  });
++});
++
++test('a save in one workspace never moves the number of another', async () => {
++  await withMigrated(async (db) => {
++    const ids = await twoWorkspaces(db);
++    await new DbSettings(db, scopeFor(ids[1])).keep('{"motto": "Ours"}', null);
++    assert.deepEqual(await numbersOf(db, ids), [0, 1]);
++  });
++});
++
++test('a write of several workspaces moves the number of each once, however they are named', async () => {
++  await withMigrated(async (db) => {
++    const [acme, lumen] = await twoWorkspaces(db);
++    const told: number[][] = [];
++    for (const named of [[lumen, acme, lumen], [acme, lumen], [lumen], []]) {
++      await db.transaction().execute((trx) => tellEach(trx, named));
++      told.push(await numbersOf(db, [acme, lumen]));
++    }
++    assert.deepEqual(told, [
++      [1, 1],
++      [2, 2],
++      [2, 3],
++      [2, 3],
++    ]);
++  });
++});
++
++test('writes made at once are each counted, those that name the same workspaces in another order too', async () => {
++  await withMigrated(async (db) => {
++    const [acme, lumen] = await twoWorkspaces(db);
++    const both = Array.from({ length: 20 }, (_, at) => (at % 2 === 0 ? [acme, lumen] : [lumen, acme]));
++    await Promise.all(both.map((named) => db.transaction().execute((trx) => tellEach(trx, named))));
++    assert.deepEqual(await numbersOf(db, [acme, lumen]), [20, 20]);
++  });
++});
++
++test('a workspace deleted takes its number with it, and telling of one that is gone fails nothing', async () => {
++  await withMigrated(async (db) => {
++    const [acme, lumen] = await twoWorkspaces(db);
++    await tellChanged({ db, scope: scopeFor(acme) });
++    await new DbWorkspaces(db, new Sealer(makeKey())).wipe(acme);
++    await tellChanged({ db, scope: scopeFor(acme) });
++    await tellChanged({ db, scope: scopeFor(null) });
++    await db.transaction().execute((trx) => tellEach(trx, [acme, lumen]));
++    assert.deepEqual([await rowsOf(db), await numbersOf(db, [acme])], [[[lumen, '1']], [0]]);
++  });
++});
++
++/** Acme's parts as one more server over this database makes them, its tracker never asked. */
++function serverOver(db: Kysely<Database>, id: string): ReturnType<typeof partsFor> {
++  const settings = makeWorkspaceSettings({ origin: 'made' });
++  const [store, folders] = [new DbWorkspaces(db, new Sealer(makeKey())), new WorkspaceFolders(folder())];
++  const beside = { accounts: () => null, rates: ratesOver(), reporter: new KeptReports(), filed: { text: null } };
++  return partsFor(
++    { ...{ env: {}, db, store, folders }, ...{ isFirst: false, ...beside } },
++    { ...makeKeptWorkspace({ settings }), id },
++  );
++}
++
++test('AC1 AC2: a task saved through one server is read through another, which draws nothing again after it', async () => {
++  await withWorkspace(async (db, _url, id) => {
++    const store = await harborIn(db, scopeFor(id));
++    const [server, other] = [await serverOver(db, id), await serverOver(db, id)];
++    const before = (await server.plans.last()).plan.items.map(({ key }) => key);
++    await other.plans.rebuiltAfter(() => made(store));
++    const { key, title } = await server.tasks.read({ viewer: makeViewer(ROLE_TEMPLATES.manager) }, 'acme-1');
++    const drawn = (await server.plans.last()).plan.projects;
++    const again = (await server.plans.last()).plan.projects;
++    assert.deepEqual([before, key, title, again === drawn], [[], 'ACME-1', 'Checkout', true]);
++  });
++});
++
++test('a workspace made before the numbers starts at none, down and up again, and moves from there', async () => {
++  await withWorkspace(async (db, _url, id) => {
++    await tellChanged({ db, scope: scopeFor(id) });
++    await rollBackThrough(db, NUMBERS);
++    const { rows } = await sql<{ gone: boolean }>`
++      select to_regclass('public.workspace_changes') is null as gone`.execute(db);
++    for (const file of [NUMBERS, ...newerThan(NUMBERS).toReversed()]) await runFile(db, join(MIGRATIONS, file));
++    const upgraded = await rowsOf(db);
++    await tellChanged({ db, scope: scopeFor(id) });
++    assert.deepEqual([rows, upgraded, await numbersOf(db, [id])], [[{ gone: true }], [[id, '0']], [1]]);
++  });
++}, 120_000);
+--- a/apps/gantt/server/src/application/planDrawing.ts
++++ b/apps/gantt/server/src/application/planDrawing.ts
+@@ -18,7 +18,7 @@
+ import { besideOwn } from '../domain/taskPrefix.ts';
+ import { filled } from '../domain/values.ts';
+ import { CalendarExchange } from './calendarExchange.ts';
+-import { NOT_READ, takeIn, type CalendarRead } from './calendarReading.ts';
++import { NOT_READ, takeIn, type CalendarRead, type PlanRead } from './calendarReading.ts';
+ import { withRecords } from './planRecords.ts';
+ import type { PlanSources } from './planSources.ts';
+ import { projectsLearned } from './projects.ts';
+@@ -26,14 +26,20 @@
+ /** No task kept in Vikha. */
+ const NONE_OWN: OwnTasks = { tasks: [], work: { statuses: [], types: [] } };
+ 
++/** Up to where a plan was drawn, by numbers any server moves: of the last pull and the last change; null where none does. */
++interface Standing {
++  readonly pull: number | null;
++  readonly change: number | null;
++}
++
+ /**
+  * A plan as built, with what it takes to draw it again without reading its sources: the calendar as last read, with
+- * what could not be read beside the tasks then, the people as the tracker and the team name them, the number of the
+- * pull its tasks are of (null: no other server pulls them), and the zone.
++ * what could not be read beside the tasks then, the people as the tracker and the team name them, the pull and the
++ * change it is of, and the zone.
+  */
+ export interface Drawn extends Built {
+   readonly away: CalendarRead;
+-  readonly standing: number | null;
++  readonly standing: Standing;
+   readonly named: GanttPlan['people'];
+   /** The time zone the plan's times are in. */
+   readonly timezone: string;
+@@ -71,20 +77,30 @@
+     return drawn;
+   }
+ 
+-  /** The plan with its tasks as last pulled by any server: as drawn when it is of that pull, else drawn anew. */
++  /**
++   * The plan with what any server pulled and saved last: as drawn when nothing was since, else drawn anew.
++   *
++   * @remarks
++   * Only a pull, which may name people nobody knew, has the calendar's events taken in again. For a change they are not:
++   * of two servers that read the calendar before and after an event moved, each would move its request back, and tell
++   * the other to draw again, without end.
++   */
+   async standing(drawn: Drawn): Promise<Drawn> {
+-    return (await this.#standing()) === drawn.standing ? drawn : this.anew(drawn.away);
++    const { pull, change } = await this.#standing();
++    if (pull !== drawn.standing.pull) return this.anew(drawn.away);
++    return change === drawn.standing.change ? drawn : this.anew(drawn.away, true);
+   }
+ 
+   /**
+    * The plan from the tasks as last pulled, those kept in Vikha and the projects as known now, once what the calendar holds is
+-   * taken in.
++   * taken in, unless it was already.
+    *
+    * @remarks
+-   * Which pull they are of is asked before they are read: a pull kept between the two is drawn at the next read.
++   * Which pull and which change they are of is asked before they are read: one kept between the two is drawn at the next
++   * read.
+    */
+-  async anew(away: CalendarRead): Promise<Drawn> {
+-    const { tasks: source, team: people, clock, projects, calendar } = this.#src;
++  async anew(away: CalendarRead, isTakenIn = false): Promise<Drawn> {
++    const { tasks: source, team: people, clock, projects } = this.#src;
+     const standing = await this.#standing();
+     const own = (await this.#src.ownTasks?.all()) ?? NONE_OWN;
+     const ours = sourcedOwn(own);
+@@ -101,7 +117,7 @@
+       asOf: filled(await source.pulledAt()) ?? lastChanged(own),
+       taskUrlBase: this.#src.taskUrlBase ?? '',
+     });
+-    if (calendar) await takeIn(calendar, away, { team, people: plan.people, tasks: source });
++    if (!isTakenIn) await this.#takeIn(away, { team, people: plan.people, tasks: source });
+     const attached = await this.#attach(plan);
+     const notes = [...away.notes, ...beside.notes, ...attached.notes];
+     return { plan: attached.plan, notes, away, standing, named: plan.people, timezone: team.timezone };
+@@ -126,11 +142,19 @@
+     }
+   }
+ 
+-  /** The number of the pull the tasks are of; null where no other server pulls them. */
+-  async #standing(): Promise<number | null> {
+-    return (await this.#src.tasks.standing?.()) ?? null;
++  /** Take in what the calendar held when it was read, for these people of the plan; nothing without a calendar. */
++  async #takeIn(away: CalendarRead, read: PlanRead): Promise<void> {
++    const { calendar } = this.#src;
++    if (calendar) await takeIn(calendar, away, read);
+   }
+ 
++  /** The last pull and the last change by now. */
++  async #standing(): Promise<Standing> {
++    const { tasks, lastChange } = this.#src;
++    const [pull = null, change = null] = await Promise.all([tasks.standing?.(), lastChange?.()]);
++    return { pull, change };
++  }
++
+   /** The plan with the database's records as they are now, and the notes about them. */
+   #attach(built: GanttPlan): Promise<Built> {
+     const known = knownWith(this.#known, built.projects);
+--- a/apps/gantt/server/src/application/planSources.ts
++++ b/apps/gantt/server/src/application/planSources.ts
+@@ -32,6 +32,8 @@
+   /** The projects known by their source's ids; without it a project is its name. */
+   readonly projects?: ProjectsStore | null;
+   readonly taskUrlBase?: string;
++  /** The number of the last change saved in the workspace, by any server; absent where nothing else saves in it. */
++  readonly lastChange?: () => Promise<number>;
+   /** Tells whoever follows the workspace that its tasks were pulled again. */
+   readonly tell?: () => Promise<void>;
+ }
+--- a/apps/gantt/server/src/application/refresh.ts
++++ b/apps/gantt/server/src/application/refresh.ts
+@@ -7,7 +7,7 @@
+  * Payments, procurements, fees, what was decided about the problems and what people chose to be known by come from our
+  * database; one saved puts them into the last plan again without pulling the tasks. The task source failing on a pull is
+  * an error: the caller keeps the last plan and the page says the refresh failed; why it failed is on the plan (`sync`)
+- * until a pull works again. Tasks another server pulled are drawn at the next read (`planDrawing.ts` draws).
++ * until a pull works again. What another server pulled or saved is drawn at the next read (`planDrawing.ts` draws).
+  */
+ import type { GanttPlan, PullFailure } from '@vikha/domain';
+ import type { PlanGround } from '../domain/rights.ts';
+@@ -49,7 +49,10 @@
+     this.#opening = opening;
+   }
+ 
+-  /** The plan as last built, with the last pull of any server and the payments as they are now; built from the cache the first time. */
++  /**
++   * The plan as last built, with what any server pulled and saved last and the payments as they are now; built from the
++   * cache the first time.
++   */
+   async last(): Promise<Built> {
+     await this.#opening();
+     return this.#line.run(async () => {
+@@ -60,8 +63,8 @@
+   }
+ 
+   /**
+-   * The projects, people and tasks of the plan as last built, with the last pull of any server, whatever its payments
+-   * are by now; built the first time.
++   * The projects, people and tasks of the plan as last built, with what any server pulled and saved last, whatever its
++   * payments are by now; built the first time.
+    */
+   async ground(): Promise<PlanGround> {
+     await this.#opening();
+@@ -148,7 +151,7 @@
+     return this.#src.tasks.pulledAt();
+   }
+ 
+-  /** The plan as last built when it is of the last pull of any server, else drawn anew; built the first time. */
++  /** The plan as last built when no server pulled or saved anything since, else drawn anew; built the first time. */
+   #standing(): Promise<Drawn> {
+     return this.#last === null ? this.#drawing.build(false) : this.#drawing.standing(this.#last);
+   }
+--- a/apps/gantt/server/src/application/calendarReading.ts
++++ b/apps/gantt/server/src/application/calendarReading.ts
+@@ -73,7 +73,7 @@
+ }
+ 
+ /** Whose events they may be: the team and the people of the plan, and how the tasks that name them are pulled. */
+-interface PlanRead {
++export interface PlanRead {
+   readonly team: Team;
+   readonly people: readonly GanttPerson[];
+   readonly tasks: Pick<TaskSource, 'pulledAt' | 'pullState'>;
+--- a/apps/gantt/server/src/infrastructure/database/changes.ts
++++ b/apps/gantt/server/src/infrastructure/database/changes.ts
+@@ -2,9 +2,13 @@
+ // SPDX-License-Identifier: AGPL-3.0-only
+ /**
+  * Changes told through PostgreSQL's own notifications: every write of what a page shows tells its workspace's id in its
+- * own transaction, and each server hears them on one connection of its own.
++ * own transaction, where the change gets its number too, and each server hears them on one connection of its own.
+  *
+  * @remarks
++ * A server that was not told, or not yet, reads the number: it is of every change kept, whoever heard of it. The row
++ * that holds it stays locked until the transaction ends (PostgreSQL 17, Explicit Locking), so a telling is the last
++ * write of its transaction: whoever waits for the row then waits for nobody who waits for them.
++ *
+  * PostgreSQL delivers a notification only once its transaction commits, and never when it is rolled back. A connection
+  * that listens is held for good, so it is not one of the pool's; behind a pooler it needs a session of its own. When it
+  * is lost it is opened again. Everyone who hears is called each time it is opened, the first time too, since what was
+@@ -31,16 +35,53 @@
+   readonly scope: RawBuilder<string>;
+ }
+ 
++/**
++ * Give the next number to the change made in each workspace this query finds, and tell of it: in one statement.
++ *
++ * @remarks
++ * The rows are taken in the order of the workspaces' ids, so two transactions that tell of several never wait for each
++ * other. A workspace deleted in the transaction has no number any more, and is told of all the same.
++ */
++async function tellOf(db: Kysely<Database>, workspaces: RawBuilder<unknown>): Promise<void> {
++  await sql`WITH told AS (${workspaces}), numbered AS (
++      INSERT INTO workspace_changes (workspace_id, change_number)
++        SELECT id, 1 FROM workspaces WHERE id IN (SELECT told.id FROM told) ORDER BY id
++      ON CONFLICT (workspace_id)
++        DO UPDATE SET change_number = workspace_changes.change_number + 1, updated_at = now())
++    SELECT pg_notify(${CHANNEL}, told.id::text) FROM told`.execute(db);
++}
++
+ /** Tell that something a page shows changed in the workspace; inside a transaction, once it commits. */
+-export async function tellChanged({ db, scope }: Telling): Promise<void> {
+-  await sql`SELECT pg_notify(${CHANNEL}, (${scope})::text)`.execute(db);
++export function tellChanged({ db, scope }: Telling): Promise<void> {
++  return tellOf(db, sql`SELECT ${scope} AS id`);
+ }
+ 
+ /** Tell that something a page shows changed in each of these workspaces, once this transaction commits. */
+-export async function tellEach(db: Transaction<Database>, workspaces: readonly string[]): Promise<void> {
+-  await sql`SELECT pg_notify(${CHANNEL}, id) FROM unnest(${[...workspaces]}::text[]) AS told(id)`.execute(db);
++export function tellEach(db: Transaction<Database>, workspaces: readonly string[]): Promise<void> {
++  return tellOf(db, sql`SELECT unnest(${[...workspaces]}::uuid[]) AS id`);
+ }
+ 
++/**
++ * Tell that the workspace's tasks were pulled again, or why they were not.
++ *
++ * @remarks
++ * Nobody saved anything, so it is no change with a number: a pull that brought other tasks has one of its own
++ * (`taskCopies.ts`), and most bring none, which is no reason to draw the plan again.
++ */
++export async function tellPulled({ db, scope }: Telling): Promise<void> {
++  await sql`SELECT pg_notify(${CHANNEL}, (${scope})::text)`.execute(db);
++}
++
++/** The number of the last change made in the workspace; 0 while there was none. */
++export async function lastChange({ db, scope }: Telling): Promise<number> {
++  const row = await db
++    .selectFrom('workspace_changes')
++    .select(sql<number>`change_number::float8`.as('last'))
++    .where('workspace_id', '=', scope)
++    .executeTakeFirst();
++  return row?.last ?? 0;
++}
++
+ /** Write what a page shows of the workspace in one transaction that also tells it changed; what the write answers. */
+ export function changing<T>(at: Telling, write: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
+   return at.db.transaction().execute(async (trx) => {
+--- a/apps/gantt/server/src/infrastructure/database/decisionTables.ts
++++ b/apps/gantt/server/src/infrastructure/database/decisionTables.ts
+@@ -3,7 +3,7 @@
+ /**
+  * The tables of what people decided about the problems, each only ever added to, of what they are known by, of the
+  * statuses and types a workspace's tasks have, and of the tasks kept in Vikha: each with its keys, its links, its
+- * history and what was said on it.
++ * history and what was said on it; and of the number of the last change of all that.
+  */
+ import type { TaskPriority, WorkLevel, WorkMeaning } from '@vikha/domain';
+ import type { ColumnType, Generated } from 'kysely';
+@@ -197,13 +197,20 @@
+   task_comments: TaskCommentsTable;
+ }
+ 
++/** The number of the last change made in a workspace. */
++interface WorkspaceChangesTable extends ChangingColumns {
++  /** A bigint, as text; 0 while no change was made. */
++  change_number: Generated<string>;
++}
++
+ /**
+  * The tables of the projects, the time off, the people's cards, what was decided about problems, what people are known
+- * by, the tasks' statuses and types and the tasks kept in Vikha, by name.
++ * by, the tasks' statuses and types and the tasks kept in Vikha, and the number of their last change, by name.
+  */
+ export interface PlanTables extends ProjectTables, TimeOffTables, CardTables, WorkTables, TaskTables {
+   problem_checks: ProblemChecksTable;
+   problem_dismissals: ProblemDismissalsTable;
+   item_marks: ItemMarksTable;
+   profiles: ProfilesTable;
++  workspace_changes: WorkspaceChangesTable;
+ }
+--- a/apps/gantt/server/src/parts.ts
++++ b/apps/gantt/server/src/parts.ts
+@@ -53,7 +53,7 @@
+ import { GoogleCalendar } from './infrastructure/calendar/google.ts';
+ import { IcsCalendar } from './infrastructure/calendar/ics.ts';
+ import { GoogleToken, savedConsent } from './infrastructure/calendar/token.ts';
+-import { tellChanged } from './infrastructure/database/changes.ts';
++import { lastChange, tellPulled } from './infrastructure/database/changes.ts';
+ import { DbCosts } from './infrastructure/database/costs.ts';
+ import { DbDecisions } from './infrastructure/database/decisions.ts';
+ import { DbPayments } from './infrastructure/database/payments.ts';
+@@ -234,7 +234,8 @@
+     ...{ decisions, timeOff, cards, profiles },
+     ...ownOf(workspace, { projects: known, work, ownTasks }),
+     taskUrlBase: browseBase(accountOf(env)),
+-    tell: () => tellChanged({ db: ground.db, scope }),
++    lastChange: () => lastChange({ db: ground.db, scope }),
++    tell: () => tellPulled({ db: ground.db, scope }),
+   });
+   const books = { payments, plans, clock };
+   const money = new PaymentsService(books);
+--- a/apps/gantt/server/test/unit/parts.test.ts
++++ b/apps/gantt/server/test/unit/parts.test.ts
+@@ -105,6 +105,35 @@
+   assert.deepEqual([same.times('into "tracker_pulls"'), moved.times('into "tracker_pulls"')], [1, 0]);
+ });
+ 
++/** The parts of a demo's workspace whose last change is the one said, and how often the database was asked such a text. */
++async function demoAt(said: { change: number }) {
++  const settings = makeWorkspaceSettings({ origin: 'demo', team: makeTeamToml() });
++  const { db, asked } = scriptedDatabase((text) => {
++    if (text.includes('from "workspace_changes"')) return [{ last: said.change }];
++    if (text.includes('from "workspaces"')) return [{ settings }];
++    return text.includes('AS statuses') ? NO_LISTS : [];
++  });
++  const { plans } = await partsFor(makeGround(db, {}), makeKeptWorkspace({ settings }));
++  return { plans, times: (words: string) => asked.filter(({ text }) => text.includes(words)).length };
++}
++
++test('AC1 AC2: a plan is drawn again when the last change is another one, and read as drawn while it is the same', async () => {
++  const said = { change: 1 };
++  const { plans, times } = await demoAt(said);
++  await plans.last();
++  await plans.last();
++  const same = times('from "tasks"');
++  said.change = 2;
++  await plans.last();
++  assert.deepEqual([same, times('from "tasks"')], [1, 2]);
++});
++
++test('AC2: a refresh tells the open pages and gives no number, so no other server draws its plan again for it', async () => {
++  const { plans, times } = await demoAt({ change: 1 });
++  await plans.refresh();
++  assert.deepEqual([times('pg_notify'), times('INTO workspace_changes')], [1, 0]);
++});
++
+ test('the calendar an account connected is read, and accounts are let in, unless the environment sets a calendar', async () => {
+   const team = { TEAM_FILE: `${FIXTURES}config.toml` };
+   const [kept, set] = [await calendarsWith(team), await calendarsWith({ ...team, TIME_OFF_CALENDAR_ID: 'team' })];
+--- a/apps/gantt/server/test/unit/dbWork.test.ts
++++ b/apps/gantt/server/test/unit/dbWork.test.ts
+@@ -90,7 +90,7 @@
+     'insert into "task_statuses"',
+     'insert into "workspace_log"',
+     'SELECT (SELECT',
+-    'SELECT pg_notify($1,',
++    'WITH told',
+   ]);
+   assert.deepEqual(
+     [asked[1]?.values, asked[4]?.values],
+@@ -203,7 +203,7 @@
+   assert.deepEqual(answered, await makeStore().store.read());
+   assert.deepEqual(steps(), [
+     ...['SELECT id', "SELECT pg_advisory_xact_lock(hashtext('work'),", 'SELECT (SELECT'],
+-    'SELECT pg_notify($1,',
++    'WITH told',
+   ]);
+ });
+ 
+--- a/apps/gantt/server/test/unit/dbAgentKeys.test.ts
++++ b/apps/gantt/server/test/unit/dbAgentKeys.test.ts
+@@ -60,7 +60,7 @@
+     const { keys, steps } = makeStore({ workspace: true, key: true });
+     all.push([await act(keys, MARK), ...steps()]);
+   }
+-  const [held, line, told] = ['SELECT id FROM workspaces', 'insert into "workspace_log', 'SELECT pg_notify'];
++  const [held, line, told] = ['SELECT id FROM workspaces', 'insert into "workspace_log', 'WITH told'];
+   assert.deepEqual(all, [
+     [KEPT, held, 'INSERT INTO agent_key', line, told],
+     [KEPT, held, 'UPDATE agent_key', line, told],
+@@ -79,7 +79,7 @@
+   async ([, act]) => {
+     const { keys, steps } = makeStore({ workspace: false, key: true });
+     assert.equal(await act(keys, MARK), 'gone');
+-    assert.deepEqual(steps(), ['SELECT id FROM workspaces', 'SELECT pg_notify']);
++    assert.deepEqual(steps(), ['SELECT id FROM workspaces', 'WITH told']);
+   },
+ );
+ 
+--- a/apps/gantt/server/test/integration/workspaceTables.ts
++++ b/apps/gantt/server/test/integration/workspaceTables.ts
+@@ -40,6 +40,7 @@
+   'time_off_log',
+   'tracker_pulls',
+   'tracker_tasks',
++  'workspace_changes',
+   'workspace_former_addresses',
+   'workspace_invitations',
+   'workspace_log',
+--- a/apps/gantt/server/test/integration/taskMigration.test.ts
++++ b/apps/gantt/server/test/integration/taskMigration.test.ts
+@@ -35,13 +35,19 @@
+   await new DbPayments(db, scope).load(importedDoc(), '2026-12-01T10:00');
+ }
+ 
++/** The rows of each table of the workspace but its number of changes, which starts over with its own migration. */
++async function keptBy(db: Kysely<Database>, id: string): Promise<Record<string, readonly unknown[]>> {
++  const held = Object.entries(await heldBy(db, id));
++  return Object.fromEntries(held.filter(([table]) => table !== 'workspace_changes'));
++}
++
+ test('every row a workspace had before it is as it was after it, down and up again', async () => {
+   await withWorkspace(async (db, _url, id) => {
+     await planted(db, id);
+-    const before = await heldBy(db, id);
++    const before = await keptBy(db, id);
+     await rollBackThrough(db, TASKS);
+     for (const file of [TASKS, ...newerThan(TASKS).toReversed()]) await runFile(db, join(MIGRATIONS, file));
+-    assert.deepEqual(await heldBy(db, id), before);
++    assert.deepEqual(await keptBy(db, id), before);
+     assert.equal(await made(new DbTasks(db, scopeFor(id))), 'ACME-1');
+   });
+ }, 120_000);
