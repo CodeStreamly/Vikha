@@ -32,12 +32,20 @@ RUN VIKHA_BUILD="${VIKHA_BUILD}" VIKHA_BUILT_AT="${VIKHA_BUILT_AT}" pnpm --filte
 FROM deps AS server
 RUN pnpm install --frozen-lockfile --prod --filter vikha-server...
 
-# 4. The server: TypeScript run by Node as it is (type stripping), the shared domain beside it, the built page.
-# pg_dump saves all of the copy's data to the file its owner asks for (src/infrastructure/dataFiles.ts): of PostgreSQL's
-# own major version, since an older one refuses a newer server.
+# 4. pg_dump, which saves all of the copy's data to the file its owner asks for (src/infrastructure/dataFiles.ts): of
+# PostgreSQL's own major version, since an older one refuses a newer server. Its package brings Perl with it, five times
+# its own size, for commands the server never runs, so the server's image takes the one program out of it.
+FROM node:26-slim AS dump
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client-17
+
+# 5. The server: TypeScript run by Node as it is (type stripping), the shared domain beside it, the built page; and
+# pg_dump with the libraries it is linked to, run once so that a missing one fails the build and not a save.
 FROM node:26-slim AS runtime
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends postgresql-client-17 \
+RUN apt-get update && apt-get upgrade -y \
+  && apt-get install -y --no-install-recommends libpq5 liblz4-1 libzstd1 zlib1g \
   && rm -rf /var/lib/apt/lists/*
+COPY --from=dump /usr/lib/postgresql/17/bin/pg_dump /usr/local/bin/pg_dump
+RUN pg_dump --version
 WORKDIR /app
 COPY --from=server /repo/node_modules node_modules
 COPY --from=server /repo/apps/gantt/server/node_modules apps/gantt/server/node_modules
@@ -66,7 +74,7 @@ HEALTHCHECK --interval=60s --timeout=5s --start-period=10s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:8080/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "src/main.ts"]
 
-# 5. A copy's updater (`--target updater`, pushed as <version>-updater): the same server run as `updater`, with the
+# 6. A copy's updater (`--target updater`, pushed as <version>-updater): the same server run as `updater`, with the
 # Docker CLI and its compose plugin (static binaries from the official docker image), curl, and the upgrade script
 # it runs. It runs as root: it alone is given the Docker socket, which is root's on this machine anyway.
 FROM docker:29.10.2-cli AS docker-cli
