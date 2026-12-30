@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { PostgresCursor, PostgresPool, PostgresPoolClient, PostgresQueryResult } from 'kysely';
 import { StoreAwayError } from '../../src/application/ports.ts';
-import { tellingAway } from '../../src/infrastructure/database/away.ts';
+import { IDLE_MS, tellingAway } from '../../src/infrastructure/database/away.ts';
 
 /** An error with this code, as PostgreSQL's answers and the system's own have one. */
 function coded(code: unknown, message = 'it failed'): Error {
@@ -58,6 +58,15 @@ function poolOf(given: FakeClient | Error, told: string[] = []): PostgresPool {
       return Promise.resolve();
     },
   };
+}
+
+/** A pool that gives these connections in turn, one at each ask, and fails when asked once more. */
+function poolInTurn(...given: FakeClient[]): PostgresPool {
+  const next = (): Promise<FakeClient> => {
+    const client = given.shift();
+    return client === undefined ? Promise.reject(new Error('asked once more')) : Promise.resolve(client);
+  };
+  return { ...poolOf(new Error('never given')), connect: next };
 }
 
 /** What a query over a connection that fails with this is answered with. */
@@ -130,4 +139,54 @@ test.each([
   await assert.rejects(client.query('SELECT 1', []));
   client.release(false);
   assert.deepEqual(connection.told.at(-1), ['release', isClosed]);
+});
+
+test('a connection that waited unused as long as the pool lets one wait is closed, and another is given', async () => {
+  const [slept, fresh] = [new FakeClient(null), new FakeClient(null)];
+  let now = 1_000;
+  const pool = tellingAway(poolInTurn(slept, slept, fresh), () => now);
+  (await pool.connect()).release(false);
+  now += IDLE_MS;
+  const client = await pool.connect();
+  await client.query('SELECT 1', []);
+  assert.deepEqual(
+    [slept.told, fresh.told],
+    [
+      [
+        ['release', false],
+        ['release', true],
+      ],
+      [['SELECT 1', []]],
+    ],
+  );
+});
+
+test('a connection given back a moment ago is given again, however long it was in use', async () => {
+  const connection = new FakeClient(null);
+  let now = 1_000;
+  const pool = tellingAway(poolOf(connection), () => now);
+  const first = await pool.connect();
+  now += IDLE_MS;
+  first.release(false);
+  now += IDLE_MS - 1;
+  await (await pool.connect()).query('SELECT 1', []);
+  assert.deepEqual(connection.told, [
+    ['release', false],
+    ['SELECT 1', []],
+  ]);
+});
+
+test('when every connection of the pool slept, each is closed before one is opened', async () => {
+  const [one, two, opened] = [new FakeClient(null), new FakeClient(null), new FakeClient(null)];
+  let now = 1_000;
+  const pool = tellingAway(poolInTurn(one, two, two, one, opened), () => now);
+  const [first, second] = [await pool.connect(), await pool.connect()];
+  first.release(false);
+  second.release(false);
+  now += 2 * IDLE_MS;
+  (await pool.connect()).release(false);
+  assert.deepEqual(
+    [one.told.at(-1), two.told.at(-1), opened.told],
+    [['release', true], ['release', true], [['release', false]]],
+  );
 });

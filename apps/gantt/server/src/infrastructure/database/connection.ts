@@ -15,7 +15,7 @@ import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { stamp, writeLine } from '../../common/jsonLines.ts';
 import { byText } from '../../domain/days.ts';
-import { tellingAway } from './away.ts';
+import { IDLE_MS, tellingAway } from './away.ts';
 import type { Database } from './schema.ts';
 
 /**
@@ -84,7 +84,7 @@ export function databaseAt(url: string, password: string | null): string {
  */
 export function connect(url: string, password: string | null = null, lost: Lost = logLost): Kysely<Database> {
   for (const id of AS_TEXT) pg.types.setTypeParser(id, asText);
-  const pool = new pg.Pool({ connectionString: databaseAt(url, password), max: 4 });
+  const pool = new pg.Pool({ connectionString: databaseAt(url, password), max: 4, idleTimeoutMillis: IDLE_MS });
   pool.on('error', lost);
   pool.on('acquire', (client) => client.on('error', lost));
   pool.on('release', (_error, client) => client.off('error', lost));

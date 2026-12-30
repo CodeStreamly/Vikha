@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The pool of database connections, telling a database that is away for a moment from a query it refused.
+ * The pool of database connections, telling a database that is away for a moment from a query it refused, and giving no
+ * connection that slept.
  *
  * @remarks
  * PostgreSQL's codes: appendix A of its manual, class 57 (going down, crashed, not up yet). A connection that cannot be
@@ -15,6 +16,9 @@ const AWAY = new Set(['57P01', '57P02', '57P03', 'ECONNREFUSED', 'ECONNRESET', '
 
 /** What pg says, with no code, of a connection that is gone. */
 const GONE = /^Connection terminated|is not queryable$/u;
+
+/** How long a connection waits in the pool unused before it is closed, in milliseconds. */
+export const IDLE_MS = 10_000;
 
 /** Whether the error says that the database is away. */
 function isAway(error: unknown): error is Error {
@@ -33,13 +37,13 @@ async function given<T>(asked: Promise<T>): Promise<T> {
 }
 
 /**
- * This connection, its queries telling when the database is away.
+ * This connection, its queries telling when the database is away; `givenBack` is called just before it is given back.
  *
  * @remarks
  * One that told so is closed when it is given back: its socket may close a moment later, and the pool would hand it to
  * the next query meanwhile.
  */
-function tellingClient(client: PostgresPoolClient): PostgresPoolClient {
+function tellingClient(client: PostgresPoolClient, givenBack: () => void): PostgresPoolClient {
   let isLost = false;
   const told = async <T>(asked: Promise<T>): Promise<T> => {
     try {
@@ -60,16 +64,35 @@ function tellingClient(client: PostgresPoolClient): PostgresPoolClient {
   return {
     query,
     release: (destroy) => {
+      givenBack();
       client.release(isLost || destroy);
     },
   };
 }
 
-/** This pool, its connections and their queries failing with {@link StoreAwayError} while the database is away. */
-export function tellingAway(pool: PostgresPool): PostgresPool {
+/**
+ * This pool, its connections and their queries failing with {@link StoreAwayError} while the database is away, and none
+ * of them one that slept; `now` is the clock in milliseconds.
+ *
+ * @remarks
+ * The pool closes a connection left unused by a timer, and a machine that is paused between two requests runs none: when
+ * it goes on, the connection is still there, while whoever was at its other end may have left long ago, and a query over
+ * it would wait for an answer that never comes. So one that waited longer than the timer lets it is closed here.
+ */
+export function tellingAway(pool: PostgresPool, now: () => number = Date.now): PostgresPool {
+  const unusedSince = new WeakMap<PostgresPoolClient, number>();
+  const awake = async (): Promise<PostgresPoolClient> => {
+    const client = await given(pool.connect());
+    if (now() - (unusedSince.get(client) ?? now()) < IDLE_MS) return client;
+    client.release(true);
+    return awake();
+  };
   return {
     options: pool.options,
-    connect: async () => tellingClient(await given(pool.connect())),
+    connect: async () => {
+      const client = await awake();
+      return tellingClient(client, () => unusedSince.set(client, now()));
+    },
     end: () => pool.end(),
   };
 }
