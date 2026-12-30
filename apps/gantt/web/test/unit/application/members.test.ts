@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import type { WorkspaceMember as ServerMember } from '@vikha/domain';
 import { MembersKeeper, openMembers } from '../../../src/application/members.ts';
 import type { MembersStore } from '../../../src/application/ports.ts';
+import { readingOf } from '../../../src/application/rolesKept.ts';
 import { outcomesOf } from '../../calls.ts';
 import { openDesignSystem } from '../../designSystem.ts';
 import { makeEmail, reporter } from '../../fixtures.ts';
@@ -66,10 +67,10 @@ void test('a change is sent as the person’s access by their email, with its su
 
 void test('a save sends the role and the projects chosen in the form, and nothing of an access it cannot keep', async () => {
   const store = fakeMembers([makeServerMember()]);
-  const keeper = new MembersKeeper(store, GanttRoles);
+  const keeper = new MembersKeeper(store, readingOf(GanttRoles));
   const listed = await keeper.read();
   const given = ['finance', 'sponsor'].flatMap((role) =>
-    listed.map((dana) => GanttRoles.edit.give(dana, [{ role, projects: ['pier'] }], [])),
+    listed.map((dana) => GanttRoles.edit.give({}, dana, [{ role, projects: ['pier'] }], [])),
   );
   const change = { action: 'member.edit', comment: '', summary: 'Dana changed' } as const;
   const told = await outcomesOf(given, (member) => keeper.save(member, change));

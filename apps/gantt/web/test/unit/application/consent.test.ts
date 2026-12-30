@@ -139,18 +139,20 @@ void test('AC6: a sound request opens with the client by the name it gave, the w
     person: { name: 'Dana', email: 'dana@acme.example' },
     workspaces: makeWorkspaces(),
     workspace: 'lumen-1',
+    way: 'google',
   });
   assert.deepEqual(seen.reports, []);
 });
 
 void test("a refused request opens as failed with the server's reason, which is no fault of the page", async () => {
   const seen = reporter();
-  const refused = new RequestRefusedError('This client is not registered with the copy');
+  const refused = new RequestRefusedError('This client may not ask here');
   assert.deepEqual(await openConsent(opening(refused, seen), REQUEST), {
     client: null,
     workspaces: [],
     state: 'failed',
-    why: 'This client is not registered with the copy',
+    why: 'This client may not ask here',
+    way: null,
   });
   assert.deepEqual(seen.reports, []);
 });

@@ -15,6 +15,7 @@ import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
+import { seatOf } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { makeKey, makeWorkspaceSettings } from '../workspaces.ts';
 import { queriesOf, twoWorkspaces, withMigrated } from './databases.ts';
@@ -22,7 +23,7 @@ import { queriesOf, twoWorkspaces, withMigrated } from './databases.ts';
 /** The person kept as a member of the workspace in this state. */
 async function keepMember(db: Kysely<Database>, workspace: string, who: [string, MemberState]): Promise<void> {
   const member = workspaceMember({ email: makeEmail(who[0]), person: null, role: 'member', state: who[1] });
-  await new DbMembers(db).keep(workspace, { member, by: makeEmail('nadia'), note: 'set' });
+  await new DbMembers(db, assert.fail).change(workspace, seatOf({ member, by: makeEmail('nadia'), note: 'set' }));
 }
 
 /** Acme and Lumen Works with their people: Lumen's owner Nadia, Omar in Acme and invited to Lumen, Zora invited, Pat gone. */

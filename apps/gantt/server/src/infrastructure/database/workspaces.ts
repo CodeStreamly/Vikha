@@ -31,6 +31,7 @@ const WORKSPACE_TABLES = [
   'project_log',
   'projects',
   'workspace_log',
+  'workspace_roles',
   'cost_log',
   'cost_payments',
   'costs',

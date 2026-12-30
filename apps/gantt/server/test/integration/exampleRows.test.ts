@@ -24,6 +24,7 @@ import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
+import { seatOf } from '../memoryMembers.ts';
 import { makeCardFields, makeCardStep } from '../cards.ts';
 import { makeDecisionChange } from '../decisions.ts';
 import { makeEmail, makeLogEntry, makeReceipt, makeStoredFee, makeStoredTool } from '../factories.ts';
@@ -88,7 +89,7 @@ async function plantExample(db: Kysely<Database>, id: string): Promise<void> {
   await costs.keep(makeStoredTool({ id: 'CO-102' }), step('cost.add', 'Set up'), 0);
   await costs.remove({ id: 'CO-102', seen: 1 }, step('cost.delete', 'Not needed'));
   const member = workspaceMember({ email: makeEmail('nadia'), person: 'acct-nadia', role: 'manager' });
-  await new DbMembers(db).keep(id, { member, by: makeEmail(), note: 'Set up' });
+  await new DbMembers(db, assert.fail).change(id, seatOf({ member, by: makeEmail(), note: 'Set up' }));
   await new DbProfiles(db, scopeFor(id)).keep(makeEmail('nadia'), { name: 'Nadia K' });
   await decide(db, id, 'Set up');
   await askLeave(db, id, 'Set up');
@@ -104,7 +105,7 @@ async function plantOwn(db: Kysely<Database>, id: string): Promise<void> {
   const fee = makeStoredFee({ id: 'CO-103', payments: ['PL-1', 'OWN-1'] });
   await new DbCosts(db, scopeFor(id)).keep(fee, step('cost.add', 'Ours'), 0);
   const member = workspaceMember({ email: makeEmail('omar'), person: null, role: 'member' });
-  await new DbMembers(db).keep(id, { member, by: makeEmail(), note: '' });
+  await new DbMembers(db, assert.fail).change(id, seatOf({ member, by: makeEmail(), note: '' }));
   await new DbProfiles(db, scopeFor(id)).keep(makeEmail('omar'), { name: 'Omar H' });
   await decide(db, id, 'Ours');
   await askLeave(db, id, 'Ours');
@@ -120,7 +121,7 @@ async function heldIn(db: Kysely<Database>, id: string): Promise<unknown[]> {
     (await payments.all()).map((payment) => payment.id).sort(),
     await costs.ids(),
     (await costs.all()).flatMap((cost) => cost.payments ?? []),
-    (await new DbMembers(db).kept(id)).map((member) => member.email),
+    (await new DbMembers(db, assert.fail).kept(id)).map((member) => member.email),
     (await payments.finance()) === null,
   ];
 }
@@ -199,11 +200,11 @@ test('whoever was let into the example’s projects keeps only their own, and a 
     await plantOwn(db, acme);
     const given = { projects: ['pier', 'harbor', 'lighthouse'] };
     const member = workspaceMember({ email: makeEmail('omar'), person: null, role: 'member', access: given });
-    await new DbMembers(db).keep(acme, { member, by: makeEmail(), note: '' });
+    await new DbMembers(db, assert.fail).change(acme, seatOf({ member, by: makeEmail(), note: '' }));
     await clear(db, acme, PAYMENTS);
     const store = new DbProjects(db, scopeFor(acme));
     const added = await store.add(() => ({ project: makeHarbor(), step: makeMade('Ours') }), null);
-    const kept = await new DbMembers(db).kept(acme);
+    const kept = await new DbMembers(db, assert.fail).kept(acme);
     return [
       kept.map((one) => one.access),
       kept.map((one) => seesProject(one, 'pier')),

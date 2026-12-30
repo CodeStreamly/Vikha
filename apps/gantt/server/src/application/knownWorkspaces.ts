@@ -14,12 +14,13 @@
  * there is `client`
  */
 import type { AgentRights, CodePlace, Grant, GrantPerson } from '../domain/access.ts';
+import { isClientRole } from '../domain/rights.ts';
 import { nameEmail } from '../domain/enteredNames.ts';
 import type { PlaceRights } from './accessPorts.ts';
 import type { HeldSignIn, SwitcherRow, WorkspaceSwitcher } from './switcher.ts';
 
 /** What a choice shows of a workspace: the switcher's own row, less what only the switcher needs. */
-type KnownRow = Pick<SwitcherRow, 'id' | 'name' | 'logo' | 'email' | 'person' | 'role' | 'expired'>;
+type KnownRow = Pick<SwitcherRow, 'id' | 'name' | 'address' | 'logo' | 'email' | 'person' | 'role' | 'expired'>;
 
 /** A workspace the browser knows, and the person who acts there; null on a copy without sign-in. */
 export interface KnownWorkspace {
@@ -57,7 +58,7 @@ export async function knownWorkspaces(
 }
 
 /** The last of these grants the person who acts in the workspace gave there. */
-function grantIn({ row, by }: KnownWorkspace, grants: readonly Grant[]): Grant | undefined {
+export function grantIn<G extends Grant>({ row, by }: KnownWorkspace, grants: readonly G[]): G | undefined {
   return grants.findLast(({ workspace, person }) => workspace === row.id && person?.email === by?.email);
 }
 
@@ -82,7 +83,7 @@ export function standingOffers(known: readonly KnownWorkspace[], grants: readonl
 
 /** Why no client is let into this workspace by the person there: their role; null when they may let it in. */
 export function offFor({ row }: KnownWorkspace): 'role' | null {
-  return row.role === 'client' ? 'role' : null;
+  return row.role !== null && isClientRole(row.role) ? 'role' : null;
 }
 
 /** Whether the person may let a client into this workspace, or give it more there. */

@@ -13,6 +13,8 @@ import type { Workspace } from '../../src/domain/workspace.ts';
 import { makeKeptWorkspace } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeWindowLeft, makeWorkspaceSettings } from '../workspaces.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { rightsOn } from '../rights.ts';
 
 /** Acme's workspace reading these projects. */
 function makeReading(projects: TrackerProjects): Workspace {
@@ -29,7 +31,7 @@ function makeSentBefore(project: string, site = makeWindowLeft().tracker.site): 
 
 /** The projects kept after that page's save over a workspace that reads these. */
 function keptAfter(running: TrackerProjects, project: string, site?: string): TrackerProjects {
-  const edit = settingsSaved(makeSentBefore(project, site), makeEmail('pat'), { projects: 'all', given: null });
+  const edit = settingsSaved(makeSentBefore(project, site), makeEmail('pat'), { rights: OWNERS_RIGHTS, given: null });
   return edit(makeReading(running), {}).settings.tracker.projects;
 }
 
@@ -64,7 +66,7 @@ test.each([
   (text, project) => {
     const fixed: Fixed = { project: text };
     const edit = settingsSaved({ ...makeSentBefore(project), name: 'Lumen' }, makeEmail('pat'), {
-      projects: 'all',
+      rights: OWNERS_RIGHTS,
       given: null,
     });
     const saved = edit(makeReading(['WEB']), fixed);
@@ -77,13 +79,13 @@ test.each<[TrackerProjects, string]>([
   ['all', ''],
 ])('one who sees some projects saves their automations over %j with one project sent as «%s»', (running, project) => {
   const sent = { ...makeSentBefore(project), token: null };
-  const edit = settingsSaved(sent, makeEmail('omar'), { projects: ['acmewebsite'], given: null });
+  const edit = settingsSaved(sent, makeEmail('omar'), { rights: rightsOn(['acmewebsite']), given: null });
   assert.deepEqual(edit(makeReading(running), {}).settings.tracker.projects, running);
 });
 
 test('a list sent is the choice, over every project too', () => {
   const window = makeWindowLeft();
   const sent = { ...window, tracker: { ...window.tracker, projects: ['ACME'] } };
-  const edit = settingsSaved(sent, makeEmail('pat'), { projects: 'all', given: null });
+  const edit = settingsSaved(sent, makeEmail('pat'), { rights: OWNERS_RIGHTS, given: null });
   assert.deepEqual(edit(makeReading('all'), {}).settings.tracker.projects, ['ACME']);
 });

@@ -12,11 +12,12 @@ import { ITEM_MARKS, PROBLEM_RULES, type Change, type CheckAction } from '@vikha
 import { z } from 'zod';
 import { authorOf } from '../application/author.ts';
 import { decideCheck, decideProblem, decidingSources, markItem } from '../application/decisions.ts';
+import { OF_TASKS } from '../domain/needs.ts';
 import type { Caller } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { askerOf } from './agentReach.ts';
 import { AUTHOR, byAgent, projectSaid } from './agentRecords.ts';
-import { ADDS, CHART, tool } from './agentToolSpec.ts';
+import { ADDS, tool } from './agentToolSpec.ts';
 import type { Services } from './services.ts';
 
 /** What is done to a check, by the word an agent sends. */
@@ -76,7 +77,7 @@ async function asked<A extends string>(
 /** The tools that decide about the problems. */
 export const DECISIONS: readonly Registering[] = [
   tool({
-    ...{ name: 'switch_check', title: 'Switch a check of the problems off or on', hints: ADDS, need: CHART },
+    ...{ name: 'switch_check', title: 'Switch a check of the problems off or on', hints: ADDS },
     description:
       'For one project or the whole workspace, as «Checks» on the page does: what a check that is off finds is not ' +
       'listed for anybody. Only for one who edits what the check is about, the chart or the money; for the whole ' +
@@ -91,7 +92,7 @@ export const DECISIONS: readonly Registering[] = [
     },
   }),
   tool({
-    ...{ name: 'dismiss_problem', title: 'Say that a problem is not one', hints: ADDS, need: CHART, input: PROBLEM },
+    ...{ name: 'dismiss_problem', title: 'Say that a problem is not one', hints: ADDS, input: PROBLEM },
     description:
       'Takes one problem off the list for everybody, with the reason, as «Not a problem» on the page does; it comes ' +
       'back by itself once what it rests on changes (a date, an amount, a person). isProblem: true brings it back at ' +
@@ -105,8 +106,8 @@ export const DECISIONS: readonly Registering[] = [
     },
   }),
   tool({
-    ...{ name: 'mark_task', title: 'Mark a task so that a check leaves it alone', hints: ADDS, input: MARK },
-    need: { area: 'chart', level: 'edit' },
+    ...{ name: 'mark_task', title: 'Mark a task so that a check leaves it alone' },
+    ...{ hints: ADDS, need: OF_TASKS.changed, input: MARK },
     description:
       'Keeps in Vikha, never in the tracker, that a milestone lives without a due date or that a task is shared by ' +
       'the team; the plan’s marks hold what is set now, by the task’s key.',

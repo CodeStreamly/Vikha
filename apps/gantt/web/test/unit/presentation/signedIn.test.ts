@@ -145,7 +145,7 @@ void test('#136 AC6: a project of their own is offered only to one the server sa
 });
 
 void test('#453: a sign-in they came back from refused is one failed message over the plan; none, no message', () => {
-  const [refused, fine] = [whoProps(makeSignedInHere({ refusal: 'Cancelled' })), whoProps(makeSignedInHere())];
+  const [refused, fine] = [whoProps(makeSignedInHere({ refusal: () => 'Cancelled' })), whoProps(makeSignedInHere())];
   assert.deepEqual([refused.notice, 'notice' in fine], [{ id: 'signIn', text: 'Cancelled', kind: 'failed' }, false]);
 });
 

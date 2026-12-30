@@ -14,7 +14,7 @@ import { keepTimeOff, timeOffSources } from '../application/keptTimeOff.ts';
 import type { Bound, Ctx } from './answering.ts';
 import { authored, saved } from './money.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import { askerIn, roleOfAsker } from './rights.ts';
+import { askerIn } from './rights.ts';
 import { timeOffSave } from './timeOffBodies.ts';
 
 /** What time off is called in its answer and its refusals. */
@@ -25,7 +25,7 @@ function kept(c: Ctx): Promise<Response> {
   const services = servicesIn(c);
   return saved(c, SAVING, async (text) => {
     const { change, ...asked } = timeOffSave(text);
-    const by = { asker: askerIn(c, services), role: roleOfAsker(c, services) };
+    const by = { asker: askerIn(c, services) };
     return keepTimeOff(timeOffSources(services), asked, { ...by, change: await authored(c, services, change) });
   });
 }

@@ -10,22 +10,20 @@
  * @security every save - only on a payment the person the agent acts for sees, and a name remembered only by one who may
  *   change what the project is called, as on the page
  */
-import { mayNameProjects, type GanttPayment, type UnplacedPayment } from '@vikha/domain';
+import type { GanttPayment, UnplacedPayment } from '@vikha/domain';
 import { z } from 'zod';
 import type { OpenedAmong } from '../application/money.ts';
+import { mayNameAny, NamingRefusedError, NOT_REMEMBERED } from '../domain/naming.ts';
+import { OF_PAYMENTS } from '../domain/needs.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { planSeen } from '../domain/seen.ts';
-import type { Caller, Need } from './agentAnswers.ts';
+import type { Caller } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { viewerIn } from './agentReach.ts';
 import { AUTHOR, projectSaid, signed } from './agentRecords.ts';
 import { tool } from './agentToolSpec.ts';
 import { CHANGES } from './agentWork.ts';
-import { NOT_REMEMBERED } from './money.ts';
 import type { Services } from './services.ts';
-
-/** What changing money needs. */
-export const MONEY_EDIT: Need = { area: 'money', level: 'edit' };
 
 /** Which payment is meant. */
 export const WHICH = z.string().min(1).max(64).describe('The id of the payment (read_payments)');
@@ -73,7 +71,7 @@ export async function found(services: Services, id: string, caller: Caller): Pro
   const seen = planSeen((await services.plan.last()).plan, await viewerIn(services, caller));
   const payment = [...(seen.payments ?? []), ...(seen.unplaced ?? [])].find((one) => one.id === id);
   if (payment === undefined) throw new RefusedError(`No payment «${id}» among those that may be seen`);
-  return { payment, opened: { id, seen: payment.log?.length ?? 0, projects: caller.access.projects } };
+  return { payment, opened: { id, seen: payment.log?.length ?? 0, rights: caller.rights } };
 }
 
 /**
@@ -81,7 +79,7 @@ export async function found(services: Services, id: string, caller: Caller): Pro
  */
 function isAssigned({ payment }: Found, remember: boolean, caller: Caller): boolean {
   const isOff = 'reason' in payment;
-  if (remember && !mayNameProjects(caller.access)) throw new RefusedError(NOT_REMEMBERED);
+  if (remember && !mayNameAny(caller.rights)) throw new NamingRefusedError(NOT_REMEMBERED);
   if (remember && !isOff) throw new RefusedError('Only a payment off the chart was filed under another name');
   return isOff;
 }
@@ -104,7 +102,7 @@ async function changedTerms(
 /** The tools of the payments already there. */
 export const PAYMENTS: readonly Registering[] = [
   tool({
-    ...{ name: 'change_payment', title: 'Change a payment', hints: CHANGES, need: MONEY_EDIT, input: TERMS },
+    ...{ name: 'change_payment', title: 'Change a payment', hints: CHANGES, need: OF_PAYMENTS.changed, input: TERMS },
     description:
       'Changes the fields named of a payment and leaves the others as they are: its project, title, amount, currency, ' +
       'day by contract and days to pay. A payment off the chart (unplaced) is put in its place by the project or the ' +
@@ -112,7 +110,7 @@ export const PAYMENTS: readonly Registering[] = [
     run: changedTerms,
   }),
   tool({
-    ...{ name: 'restore_payment', title: 'Put a payment back', hints: CHANGES, need: MONEY_EDIT },
+    ...{ name: 'restore_payment', title: 'Put a payment back', hints: CHANGES, need: OF_PAYMENTS.changed },
     input: RESTORE_TERMS,
     description: 'Puts back what a payment said before a line of its history that changed it, as a new line.',
     run: async (services, { payment: id, step, by, comment }, caller) => {
@@ -122,7 +120,12 @@ export const PAYMENTS: readonly Registering[] = [
     },
   }),
   tool({
-    ...{ name: 'say_money_not_come', title: 'Say that late money has not come', hints: CHANGES, need: MONEY_EDIT },
+    ...{
+      name: 'say_money_not_come',
+      title: 'Say that late money has not come',
+      hints: CHANGES,
+      need: OF_PAYMENTS.changed,
+    },
     input: LATE,
     description:
       'Says of a payment whose day has passed that its money has not come: until somebody does, Vikha asks whether it ' +

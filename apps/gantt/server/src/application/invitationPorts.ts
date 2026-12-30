@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What inviting a person needs from outside: where invitations are kept; `ports.ts` hands it on. */
 import type { KeptInvitation, WaitingInvitation } from '../domain/invitation.ts';
-import type { MemberChange } from './workspacePorts.ts';
+import type { WorkspaceMember } from '@vikha/domain';
+import type { SeatChange } from './workspacePorts.ts';
 
 /** An invitation as it is sent: its token's digest, whom it is for, who sent it, when it runs out. */
 export interface SentInvitation {
@@ -13,8 +14,8 @@ export interface SentInvitation {
   readonly byName: string;
   /** The second it runs out at. */
   readonly expiresAt: number;
-  /** The invited member as kept, with who invited them and why. */
-  readonly change: MemberChange;
+  /** The seat the invited person is kept in, judged as it is sent. */
+  readonly change: SeatChange;
 }
 
 /**
@@ -24,10 +25,11 @@ export interface SentInvitation {
  */
 export interface InvitationsStore {
   /**
-   * Keep the invited member and the invitation at once, one still open for the same address withdrawn: false, and
-   * nothing kept, when the person is in the workspace by now.
+   * Keep the invited member and the invitation at once, one still open for the same address withdrawn: the member.
+   *
+   * @throws what the judgement of the seat throws, with nothing kept.
    */
-  send(workspace: string, invitation: SentInvitation): Promise<boolean>;
+  send(workspace: string, invitation: SentInvitation): Promise<WorkspaceMember>;
   /** The invitation with this digest, in whichever workspace; null when none is kept. */
   withDigest(digest: string): Promise<KeptInvitation | null>;
   /**

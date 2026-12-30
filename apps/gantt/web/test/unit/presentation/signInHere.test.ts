@@ -10,7 +10,7 @@ import type { SignInProps, SignInWay } from '../../../../design-system/index.d.t
 import type { PageSession } from '../../../src/application/session.ts';
 import { mountSignInHere } from '../../../src/presentation/signInHere.ts';
 import { fakeEnter, keptProps, makeAddress, makeSeen, mountedWith } from '../../mounting.ts';
-import { makePress } from '../../signingIn.ts';
+import { CANCELLED, makePress, makeRefusal } from '../../signingIn.ts';
 
 /** What the page did: SignIn's props as last drawn, and each step it took. */
 interface Asked {
@@ -75,8 +75,8 @@ void test('the names entered in the copy are listed here as on its start', () =>
 });
 
 void test('beside the name, a sign-in that came back refused shows its reason and leaves the workspace named', () => {
-  const { props, steps } = askedOn(['google', 'name'], ['Omar'], `${LUMEN}&signIn=The%20person%20cancelled`);
-  assert.deepEqual([props?.error, steps], ['The person cancelled', ['rewrite /workspace/delete?workspace=lumen-1']]);
+  const { props, steps } = askedOn(['google', 'name'], ['Omar'], `${LUMEN}&${CANCELLED}`);
+  assert.deepEqual([props?.error, steps], [makeRefusal(), ['rewrite /workspace/delete?workspace=lumen-1']]);
 });
 
 void test('a page that names another to end on starts the account there, and a name still loads the page itself', async () => {
@@ -101,7 +101,7 @@ void test('#385 AC4: on a copy on its own machine who is not in the workspace re
   const { props } = askedBy({ person: null, ways: ['name', 'google'], names: [], outsider });
   assert.deepEqual(
     [props?.ways?.map((way) => way.id), props?.error, props?.refused],
-    [['name', 'google'], outsider.why, undefined],
+    [['name', 'google'], { kind: 'not-a-member', message: outsider.why }, undefined],
   );
 });
 

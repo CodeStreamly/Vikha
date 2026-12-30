@@ -13,9 +13,10 @@ import type { GanttPlan, PullFailure } from '@vikha/domain';
 import { PAYMENTS_NOTE } from '../domain/placing.ts';
 import { buildPlan } from '../domain/plan.ts';
 import { knownWith, projectNow, type KnownProject } from '../domain/projects.ts';
+import type { PlanGround } from '../domain/rights.ts';
 import type { Built } from '../domain/seen.ts';
 import type { OwnTasks } from '../domain/ownTasks.ts';
-import { pullFailureWords } from '../domain/pullFailure.ts';
+import { prioritiesNote, pullFailureWords } from '../domain/pullFailure.ts';
 import { lastChanged, sourcedOwn } from '../domain/sourcedOwn.ts';
 import { besideOwn } from '../domain/taskPrefix.ts';
 import { filled } from '../domain/values.ts';
@@ -76,6 +77,15 @@ export class PlanService {
     return this.#line.run(async () => {
       this.#last = this.#last === null ? await this.#build(false) : await this.#repaid(this.#last);
       return this.#synced(this.#last);
+    });
+  }
+
+  /** The projects and people of the plan as last built, whatever its payments are by now; built the first time. */
+  async ground(): Promise<PlanGround> {
+    await this.#opening();
+    return this.#line.run(async () => {
+      this.#last ??= await this.#build(false);
+      return this.#last.plan;
     });
   }
 
@@ -179,14 +189,15 @@ export class PlanService {
     return { ...built, plan: attached.plan, notes: [...notes, ...attached.notes] };
   }
 
-  /** The priorities read again, or a note why not. */
+  /** The priorities read again, or a note why not; what their page answered goes to the error report alone. */
   async #readPriorities(notes: string[]): Promise<void> {
     const { priorities } = this.#src;
     if (priorities === null || priorities === undefined) return;
     try {
-      this.#priorities = await priorities.read();
+      this.#priorities = await priorities.page.read();
     } catch (error) {
-      notes.push(`Priorities not read: ${messageOf(error)}`);
+      priorities.reporter.report(error, { action: 'read the priorities' });
+      notes.push(prioritiesNote(error));
     }
   }
 

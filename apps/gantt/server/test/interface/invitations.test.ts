@@ -279,7 +279,7 @@ test('AC7: the owner’s own address is not invited, and somebody in already nei
   const { dana, store } = await makeInvitingApp();
   assert.equal((await dana.post('/api/invitations', makeInvitee({ email: makeEmail() }))).status, 403);
   await dana.post('/api/invitations', makeInvitee());
-  await store.redeem('sha:secret-1', 1_800_000_000);
+  await store.redeem('sha:secret-2', 1_800_000_000);
   const again = await dana.post('/api/invitations', makeInvitee());
   assert.deepEqual([again.status, again.body], [422, { error: 'This person is in the workspace already' }]);
 });

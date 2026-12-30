@@ -5,6 +5,7 @@
  * kept once it is there, and none for a project of a tracker (#816).
  */
 import assert from 'node:assert/strict';
+import type { ProjectsSeen } from '@vikha/domain';
 import { test } from 'vitest';
 import { changedProject, remembered, type ProjectChanging } from '../../src/domain/changingProjects.ts';
 import { madeProject, type ProjectAsked } from '../../src/domain/makingProjects.ts';
@@ -14,6 +15,7 @@ import { projectKey, startsBeside, startsHeld } from '../../src/domain/projectKe
 import type { KnownProject } from '../../src/domain/projects.ts';
 import { makeAdding, makeAsked, makeHarbor } from '../ownProjects.ts';
 import { makeChanging, makeKnown, makeLumen, makeProjectStep, refusal, saveRefusal } from '../projects.ts';
+import { rightsOn } from '../rights.ts';
 
 /** What a key that is none is refused with. */
 const SHAPE = ['code', 'the key takes 2 to 10 Latin letters and digits, a letter first'];
@@ -88,8 +90,8 @@ test('AC2: the refusal says which project has the key, and whether only its task
 
 test('AC2: a key another project’s tasks have or had is refused, that project told only to one who sees it', () => {
   const held = makeKeyed();
-  const refused = (code: string, projects: ProjectChanging['projects'] = 'all'): unknown =>
-    refusal({ code }, { held, others: OTHERS, starts: STARTS, projects });
+  const refused = (code: string, projects: ProjectsSeen = 'all'): unknown =>
+    refusal({ code }, { held, others: OTHERS, starts: STARTS, rights: rightsOn(projects) });
   assert.deepEqual(
     [refused('OLD'), refused('OLD', ['harbor']), refused('JIRA'), refused('HX')],
     [

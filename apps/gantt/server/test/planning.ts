@@ -9,6 +9,7 @@
  */
 import {
   loadRulesOf,
+  ROLE_TEMPLATES,
   type Access,
   type DateChange,
   type GanttCost,
@@ -17,8 +18,9 @@ import {
   type GanttPlan,
   type TimeOffEntry,
 } from '@vikha/domain';
+import { rightsTo } from './rights.ts';
 import type { PlanReading } from '../src/domain/planEvents.ts';
-import type { Viewer } from '../src/domain/seen.ts';
+import { planSeen, type Viewer } from '../src/domain/seen.ts';
 
 /** A plan of 3 Dec 2026 with project `site` and nothing else in it. */
 export function makeEmptyPlan(over: Partial<GanttPlan> = {}): GanttPlan {
@@ -136,7 +138,25 @@ export function makeReading(over: Partial<PlanReading> = {}): PlanReading {
   return { today: '2026-12-03', load: loadRulesOf(null), ...over };
 }
 
+/** The owner's rights with these areas changed, over these projects. */
+export function makeAreasAccess(areas: Partial<Access['areas']> = {}, projects: Access['projects'] = 'all'): Access {
+  return { projects, areas: { ...ROLE_TEMPLATES.owner.areas, ...areas } };
+}
+
 /** One with this access, this person of the plan (none unless given), in a workspace whose own people are these. */
 export function makeViewer(access: Access, person: string | null = null, team: readonly string[] = []): Viewer {
-  return { access, person, team: new Set(team) };
+  return { rights: rightsTo(access, person), team: new Set(team) };
+}
+
+/** The viewer with their rights read over this plan, the people of a project whoever holds a task of it. */
+export function viewerOver({ projects, items, people }: GanttPlan, viewer: Viewer): Viewer {
+  const teamOf = (id: string): string[] =>
+    items.flatMap(({ project, assignee }) => (project === id && assignee !== null ? [assignee] : []));
+  const ground = { people, projects: projects.map(({ id, team }) => ({ id, team: [...team, ...teamOf(id)] })) };
+  return { ...viewer, rights: viewer.rights.over(ground) };
+}
+
+/** The plan as one with these rights, read over the plan itself, is sent it. */
+export function planSentTo(plan: GanttPlan, viewer: Viewer): GanttPlan {
+  return planSeen(plan, viewerOver(plan, viewer));
 }

@@ -5,6 +5,7 @@
  * other project is or was called so, nor has the id it reads as.
  */
 import assert from 'node:assert/strict';
+import type { ProjectsSeen } from '@vikha/domain';
 import { test } from 'vitest';
 import { changedProject } from '../../src/domain/changingProjects.ts';
 import { recognized, type KnownProject } from '../../src/domain/projects.ts';
@@ -20,6 +21,8 @@ import {
   renamingCopy,
   type Renaming,
 } from '../projects.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { rightsOn } from '../rights.ts';
 
 /** The day the projects are renamed. */
 const TODAY = '2026-12-03';
@@ -80,9 +83,13 @@ function left(held: KnownProject, others: readonly KnownProject[]): string[][] {
 }
 
 test('a project renamed in Vikha leaves a name another had to that one, whoever renames it, and its history says it', async () => {
-  const after = async (projects: 'all' | string[]): Promise<unknown[]> => {
+  const after = async (projects: ProjectsSeen): Promise<unknown[]> => {
     const copy = await shopsCopy();
-    await copy.naming.change({ id: 'acmewebsite2', seen: 0, projects }, { name: 'Garden' }, makeProjectChange());
+    await copy.naming.change(
+      { id: 'acmewebsite2', seen: 0, rights: rightsOn(projects) },
+      { name: 'Garden' },
+      makeProjectChange(),
+    );
     return [secondOf(copy), await paidFor(copy)];
   };
   const left = [[['Garden', [], ['Acme — Website']]], SHOPS];
@@ -99,7 +106,7 @@ test('a project its tracker renames leaves a name another had to that one', asyn
 test('a project put back before a line of its history leaves its name to the project that had it', async () => {
   const before = { name: 'Garden', code: null, formerNames: [] };
   const copy = await shopsCopy(makeSecond({ log: [makeProjectStep({ before })] }));
-  const opened = { id: 'acmewebsite2', seen: 1, projects: 'all' } as const;
+  const opened = { id: 'acmewebsite2', seen: 1, rights: OWNERS_RIGHTS } as const;
   await copy.naming.change(opened, { step: 0 }, makeProjectChange('project.restore'));
   assert.deepEqual([secondOf(copy), await paidFor(copy)], [[['Garden', [], ['Garden', 'Acme — Website']]], SHOPS]);
 });
@@ -164,7 +171,7 @@ test('a name left is kept beside others when it reads as an id the project alrea
 
 /** The names the project had once one who sees it alone calls it «Garden» beside these, records kept under these ids. */
 function leftToOne(held: KnownProject, others: readonly KnownProject[], kept: readonly string[] = []): string[] {
-  const changing = makeChanging({ projects: [held.id], keptUnder: new Set(kept) });
+  const changing = makeChanging({ rights: rightsOn([held.id]), keptUnder: new Set(kept) });
   return changedProject([held, others], { name: 'Garden' }, changing).project.formerNames.map(({ name }) => name);
 }
 

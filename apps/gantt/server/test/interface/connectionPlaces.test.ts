@@ -9,7 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { ACME, type AnswerAt } from '../hostBrowser.ts';
+import type { AnswerAt } from '../hostBrowser.ts';
 import {
   givenIn,
   IN_ACME,
@@ -91,7 +91,14 @@ test('AC5: a workspace is added to a connected client, which works there with th
 test('AC5: a client is moved to another set of workspaces and rights at once, and answered as listed after', async () => {
   const made = await letIntoBoth();
   const answer = await moved(made, { workspaces: [{ id: 'quill-1', rights: 'propose' }], was: WAS });
-  assert.deepEqual([answer.status, reachIn(answer), standing(made.store)], [200, [], ['quill-1 propose Ola']]);
+  assert.deepEqual(
+    [answer.status, reachIn(answer), standing(made.store)],
+    [
+      200,
+      [{ places: [makePlaceRow(), makeQuillbrookRow({ rights: 'propose' })], elsewhere: undefined }],
+      ['quill-1 propose Ola'],
+    ],
+  );
 });
 
 test('AC2: a client that stands elsewhere than the page showed is left as it is, with the rows as they are', async () => {
@@ -109,6 +116,19 @@ test('AC2: a workspace the person is not in is added to no client', async () => 
   const made = await letIntoBoth();
   const answer = await moved(made, { workspaces: [...WAS, { id: 'lumen-1', rights: 'read' }], was: WAS });
   assert.deepEqual([answer.status, rowsIn(answer, 'places')], [409, BOTH]);
+});
+
+test('AC6: taken out of the last workspace known here, a client goes on elsewhere and is listed no more', async () => {
+  const made = await letIntoBoth();
+  givenIn(made.store, 'quill-1', makeOmar());
+  const answer = await moved(made, { workspaces: [], was: [IN_ACME] });
+  assert.deepEqual([answer.status, reachIn(answer), standing(made.store)], [200, [], ['quill-1 read Omar']]);
+});
+
+test('AC6: taken out of the last workspace it works in, a client is ended', async () => {
+  const made = await letIntoBoth();
+  const answer = await moved(made, { workspaces: [], was: WAS });
+  assert.deepEqual([reachIn(answer), standing(made.store), await made.foundWith()], [[], [], 401]);
 });
 
 test('what is elsewhere stays when the rest is moved', async () => {
@@ -190,14 +210,6 @@ test('a client somebody else let in is moved and ended everywhere by nobody but 
       2,
     ],
   );
-});
-
-test('AC3: a client let in at a workspace’s own address works there alone, whatever workspaces are added to it', async () => {
-  const made = await lettingIn();
-  await made.allow([IN_ACME], ACME);
-  await made.exchange('secret-1', ACME);
-  const answer = await moved(made, { workspaces: [IN_ACME, IN_QUILLBROOK], was: [IN_ACME] });
-  assert.deepEqual([answer.status, await made.foundWith('secret-2', ACME)], [200, ['acme']]);
 });
 
 test('AC6: a call of a client in several workspaces that names none is counted nowhere', async () => {

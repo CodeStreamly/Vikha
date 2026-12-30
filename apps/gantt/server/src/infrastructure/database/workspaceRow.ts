@@ -17,6 +17,11 @@ export async function holdWorkspace({ db, scope }: In): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** Take the turn of a change of who is in the workspace, until this transaction ends; other writes go on beside it. */
+export async function takeMembersTurn({ db, scope }: In): Promise<void> {
+  await sql`SELECT id FROM workspaces WHERE id = ${scope} FOR NO KEY UPDATE`.execute(db);
+}
+
 /** Hold the workspace for its delete: once whoever holds it is done, nobody else does until this transaction ends. */
 export async function holdToDelete({ db, scope }: In): Promise<void> {
   await sql`SELECT id FROM workspaces WHERE id = ${scope} FOR UPDATE`.execute(db);

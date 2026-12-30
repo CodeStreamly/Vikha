@@ -21,6 +21,7 @@ import {
   renamingCopy,
   tasksBesideLumen,
 } from '../projects.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 test('a known project and a seen one are the website by its source, fresh on every call', () => {
   const website = 'Acme — Website';
@@ -59,10 +60,9 @@ test('a line of a history is that change, with the draft’s name before it', ()
 
 test('a change is one of who sees every project, no record kept, and is refused for its field or taken', () => {
   assert.deepEqual(makeChanging(), {
-    ...{ change: makeProjectChange(), people: new Set(['pm-1']), projects: 'all', keptUnder: new Set() },
+    ...{ change: makeProjectChange(), people: new Set(['pm-1']), rights: OWNERS_RIGHTS, keptUnder: new Set() },
     ...{ starts: [], today: '2026-12-03', at: '2026-12-03T14:05' },
   });
-  assert.deepEqual(makeChanging({ projects: [] }).projects, []);
   assert.deepEqual(
     [refusal({ code: '-' })[0], refusal({}), refusal({ code: 'AW' })],
     ['code', [null, 'Nothing to change: the project is already called so.'], [null, 'kept']],
@@ -102,7 +102,7 @@ test('«Harbor» is a project made in Vikha, asked for with no code or reason by
   assert.deepEqual(makeAsked(), { name: 'Harbor', code: null, formerNames: [], ...own });
   assert.deepEqual([makeAdding().action, makeAdding().comment], ['project.add', '']);
   assert.deepEqual([makeMade().comment, makeMade('asked').comment, makeMade().at], ['', 'asked', '2026-12-03T14:05']);
-  assert.deepEqual([makeMaker().access.projects, makeMaker([]).access.projects], ['all', []]);
+  assert.deepEqual([makeMaker().rights.seen, makeMaker([]).rights.seen], ['all', []]);
 });
 
 test('the tracker’s own project beside the website comes with its id only when given one', () => {

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The browser led from the copy's own address to a workspace's (`application/ownAddress.ts`), on the page asked for. */
 import { ledTo, pageThere, type PageAt } from '../application/ownAddress.ts';
+import { refusedAt, type SignInRefusal } from '../application/signInPage.ts';
 import type { WorkspaceRow } from '../application/workspaces.ts';
-import { refusedAt } from './signIn.ts';
 
 /** The part of the window that is led: where it is, and the ways on. */
 export interface LeadHost {
@@ -19,7 +19,7 @@ export interface LeadHost {
 export function isLed(
   { location }: LeadHost,
   workspace: WorkspaceRow | undefined,
-  refusal: string | null = null,
+  refusal: SignInRefusal | null = null,
 ): boolean {
   const url = ledTo(workspace, location);
   if (url !== null) location.replace(refusal === null ? url : refusedAt(url, refusal));

@@ -28,6 +28,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { Entered } from '../application/workspacePorts.ts';
+import { OF_SETTINGS } from '../domain/needs.ts';
 import { copyOwnersOnly } from '../domain/copyOwner.ts';
 import { NotOwnerError } from '../domain/workspace.ts';
 import { answered, refusal, refusedFor, settled, told, type Answer, type Caller } from './agentAnswers.ts';
@@ -178,7 +179,7 @@ function startUpdate(server: McpServer, places: AgentPlaces): void {
   };
   server.registerTool('start_update', config, async (sent, ctx) =>
     inPlace(places, sent, async ({ services, caller }) => {
-      const refused = refusedFor({ hints, isCopyWide: true, need: { area: 'settings', level: 'edit' } }, caller);
+      const refused = refusedFor({ hints, isCopyWide: true, need: OF_SETTINGS.changed }, caller);
       if (refused !== null) return refusal(refused);
       return settled(services, () => update(services, caller, { version: sent.version, ctx }));
     }),

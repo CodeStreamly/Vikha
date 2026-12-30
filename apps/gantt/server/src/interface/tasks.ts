@@ -28,7 +28,7 @@ const TASK = { name: 'task', what: 'task', missing: 'task or project' } as const
 /** Who asks, as they see the plan and as it names them. */
 async function taskAsker(c: Ctx, services: Services): Promise<TaskAsker> {
   const viewer = await viewerOf(services.workspace, askerIn(c, services));
-  return { viewer, by: viewer.person };
+  return { viewer, by: viewer.rights.person };
 }
 
 /** Save what the body says through the tasks of the workspace the request is served from. */

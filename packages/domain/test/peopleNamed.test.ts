@@ -81,16 +81,17 @@ test('whoever a history names joins the people a plan has, as an author is shown
   ]);
 });
 
-test('a task kept in Vikha names its owner among whose it is, and who spoke on it or held it back among the authors', () => {
+test('a task kept in Vikha names its owner among whose it is, and who made it, spoke on it or held it back among the authors', () => {
   const at = '2026-12-03T14:05';
   const comments = [{ id: 'c-1', at, by: 'speaker', text: 'Ready?' }];
-  const item = makeWork({ assignee: null, owner: 'accountable', comments, agentsBy: { by: 'holder', at } });
+  const made = { by: 'maker', at, comment: null };
+  const item = makeWork({ assignee: null, owner: 'accountable', comments, made, agentsBy: { by: 'holder', at } });
   const plan = makePlan({ items: [item] });
   assert.deepEqual(
     [[...peopleHolding(plan)], [...authorsIn(plan)]],
     [
       [null, 'accountable'],
-      ['speaker', 'holder'],
+      ['speaker', 'maker', 'holder'],
     ],
   );
 });

@@ -7,12 +7,14 @@
 import { workspaceMember } from '@vikha/domain';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
+import { seatOf } from '../memoryMembers.ts';
 import { posted } from '../authorizing.ts';
 import { makeEmail } from '../factories.ts';
 import { cookieHeader, cookiesSet } from '../signingIn.ts';
 import { seedAcme, wiredCopy, type WiredCopy } from './acmeCopy.ts';
 import { withMigrated } from './databases.ts';
 import { plantQuillbrook, type Planted } from './quillbrook.ts';
+import assert from 'node:assert/strict';
 
 /** Acme's copy with Quillbrook beside it, and its person entered by name: their cookie and the address they are kept under. */
 export interface Entered {
@@ -68,5 +70,12 @@ export function withEntered<T>(body: (on: Entered) => Promise<T>): Promise<T> {
 /** The person kept in Quillbrook as a manager in this state, as Quillbrook's owner keeps them. */
 export async function joinQuillbrook(on: Entered, state: 'active' | 'invited' | 'left'): Promise<void> {
   const member = workspaceMember({ email: on.email, person: null, role: 'manager', state });
-  await new DbMembers(on.copy.db).keep(on.ids.quillbrook, { member, by: makeEmail('zora'), note: 'Quillbrook hire' });
+  await new DbMembers(on.copy.db, assert.fail).change(
+    on.ids.quillbrook,
+    seatOf({
+      member,
+      by: makeEmail('zora'),
+      note: 'Quillbrook hire',
+    }),
+  );
 }

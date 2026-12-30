@@ -6,14 +6,17 @@
  *
  * @remarks
  * Only where sign-in is set up: without it nobody signs in, so nobody has access of their own. The rights guard lets
- * a person see the list with the people area and change it with its edit (`rights.ts`); the use case holds the rules
- * again (`domain/members.ts`). One with no card on the team is listed by their email, `person` null; an owner off the
+ * a person see the list with the right to see people, roles or the settings, as much of it as they are told
+ * (`domain/seatsSeen.ts`), and change it with the right to change roles (`rights.ts`); the use case holds the rules
+ * again (`domain/seatChanges.ts`). One with no card on the team is listed by their email, `person` null; an owner off the
  * team who entered by name has neither, and is left out. Answers: 200, 400 a malformed body, 403 not allowed, 422 no workspace.
  */
 import type { WorkspaceMember } from '@vikha/domain';
 import type { Hono } from 'hono';
 import { mailboxOf } from '../domain/enteredNames.ts';
 import { NotAllowedError } from '../domain/members.ts';
+import { membersSeen } from '../domain/seatsSeen.ts';
+import { rightsIn } from './rights.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { memberSave } from './bodies.ts';
 import { bodyAnswered } from './refusals.ts';
@@ -30,9 +33,9 @@ function isShown({ person, email }: WorkspaceMember): boolean {
   return person !== null || mailboxOf(email) !== null;
 }
 
-/** Everyone in the workspace, as the page draws them. */
+/** Everyone in the workspace the person is told of, as the page draws them. */
 async function listed(c: Ctx, services: Services): Promise<Response> {
-  return json(c, 200, { members: (await services.team.members()).filter(isShown) });
+  return json(c, 200, { members: membersSeen(await services.team.members(), rightsIn(c)).filter(isShown) });
 }
 
 /** What this answers where the copy has sign-in; not found where it has none. */

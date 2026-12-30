@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What an agent reads of a task kept in Vikha that a tracker's does not have, and a refresh that brought it as it was. */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type GanttItem } from '@vikha/domain';
+import type { GanttItem } from '@vikha/domain';
 import { test } from 'vitest';
 import { readPlan, refreshSummary } from '../../src/application/planReading.ts';
 import { teamFrom } from '../../src/domain/team.ts';
 import { makeSeedTeam } from '../copying.ts';
 import { makeEmptyPlan, makeMilestone } from '../planning.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 /** The owner of the copy. */
-const OWNER = { access: ROLE_TEMPLATES.owner, email: null };
+const OWNER = { rights: OWNERS_RIGHTS, email: null };
 
 /** The sources of a plan of these tasks, the same however often it is read. */
 function sourcesOf(items: GanttItem[]): Parameters<typeof refreshSummary>[0] {

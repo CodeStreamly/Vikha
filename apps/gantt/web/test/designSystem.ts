@@ -20,6 +20,8 @@ interface DesignSystem
     Pick<
       Window['Vikha'],
       | 'AgentKeyRows'
+      | 'ClientConsent'
+      | 'ClientRows'
       | 'GanttClient'
       | 'GanttInvite'
       | 'GanttItems'
@@ -28,6 +30,7 @@ interface DesignSystem
       | 'GanttWork'
       | 'InvitePage'
       | 'ItemForm'
+      | 'SIGNIN_ERRORS'
       | 'ToneText'
       | 'useI18n'
     > {
@@ -53,9 +56,9 @@ const element = {
 };
 
 const [addEventListener, removeEventListener] = [() => undefined, () => undefined];
-/** The settings the browser keeps for the person: the language they read in. */
-const own = { lang: 'en' };
-/** A browser with nothing in it but the person's language; its address's hash names the screen. */
+/** The settings the browser keeps for the person: the language they read in, and the areas of «Site» open in the menu. */
+const own = { lang: 'en', navOpen: ['site:governance', 'site:finance', 'site:risk'] };
+/** A browser with nothing in it but the person's settings; its address's hash names the screen. */
 const browser = {
   ...{ React, addEventListener, removeEventListener },
   location: { hash: '', href: 'https://vikha.acme.example/', origin: 'https://vikha.acme.example' },

@@ -21,6 +21,7 @@ import { makeEmail } from '../factories.ts';
 import { HOME, hostBrowser, QUILLBROOK } from '../hostBrowser.ts';
 import { demoMadeFor, enteredOwning, openNamedCopy } from '../naming.ts';
 import { makeSignedIn, MemoryIdentities, NOBODY } from '../signingIn.ts';
+import { refusedStart } from '../visiting.ts';
 
 /**
  * Where Omar's sign-in at an address of Ola's copy sent the browser, whose the copy's workspaces are, the sessions
@@ -61,7 +62,7 @@ async function omarComes({ account = {}, origin = HOME, hosts, isKnown = false }
 }
 
 /** The page told that Omar may not come in. */
-const REFUSED = `/?signIn=${encodeURIComponent(`${OMAR} may not sign in to this copy; ask its owner to add you`)}`;
+const REFUSED = refusedStart(OMAR);
 
 test('an account new to a copy on its own machine comes in, and no workspace is made for it', async () => {
   assert.deepEqual(await omarComes(), { to: '/', owners: [nameEmail('Ola')], ended: [] });

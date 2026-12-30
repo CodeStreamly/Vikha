@@ -14,21 +14,21 @@
  * @security every row of a connection - found by the digest of a secret its client holds, or by a grant the caller proved
  */
 import { sql, type RawBuilder, type Transaction } from 'kysely';
-import type { AgentConnections, PlacesMove } from '../../application/accessPorts.ts';
-import {
-  RENEWED_AGAIN_SECONDS,
-  type AgentClient,
-  type AgentRights,
-  type Grant,
-  type IssuedCode,
-  type IssuedToken,
-  type KeptCode,
-  type KeptToken,
+import type { AgentConnections, PersonIn, PlacesMove } from '../../application/accessPorts.ts';
+import type {
+  AgentClient,
+  AgentRights,
+  Grant,
+  IssuedCode,
+  IssuedToken,
+  KeptCode,
+  KeptToken,
+  UsedGrant,
 } from '../../domain/access.ts';
 import { codesOfPeopleDropped, endedOf } from './agentEnds.ts';
 import { keepTokens, keptCode, redeemed } from './agentExchange.ts';
 import { moved } from './agentMoves.ts';
-import { GRANT_COLUMNS, grantOf, isUuid } from './agentTables.ts';
+import { GRANT_COLUMNS, grantOf, isUuid, windowAt, worksAt } from './agentTables.ts';
 import { clientTurns, workspacesHeld, workspacesOf } from './agentTurns.ts';
 import { tellEach } from './changes.ts';
 import { DbStore } from './queries.ts';
@@ -38,12 +38,38 @@ import type { Database } from './schema.ts';
 interface TokenRow extends Grant {
   readonly kind: KeptToken['kind'];
   readonly expires_at: number;
+  readonly is_used: boolean;
   readonly is_live: boolean;
 }
 
-/** Whether the token `t` works at this moment: never turned over, or only just. */
-function worksAt(at: number): RawBuilder<boolean> {
-  return sql`(t.revoked_at IS NULL OR t.revoked_at > to_timestamp(${at - RENEWED_AGAIN_SECONDS}))`;
+/** Take the turn of the client this token is of: its id; none when nobody issued it. */
+async function turnOf(trx: Transaction<Database>, digest: string): Promise<string | undefined> {
+  const [client] = await clientTurns(
+    trx,
+    sql`SELECT g.agent_client_id::text AS client FROM agent_grants g
+      JOIN agent_tokens t ON t.agent_grant_id = g.id AND t.workspace_id = g.workspace_id
+      WHERE t.digest = ${digest} LIMIT 1`,
+  );
+  return client;
+}
+
+/**
+ * Turn the refresh token over at this moment: whether it worked.
+ *
+ * @remarks
+ * After the window what it was turned into before is over first, in every workspace, one added since included; then the
+ * window opens again, so the other windows of the client that wake beside this one renew too.
+ */
+async function turned(trx: Transaction<Database>, refresh: string, at: number): Promise<boolean> {
+  await sql`UPDATE agent_tokens lost SET revoked_at = to_timestamp(${at}), updated_at = now()
+    WHERE lost.renewed_from = ${refresh} AND lost.used_at IS NULL AND lost.revoked_at IS NULL AND EXISTS (
+      SELECT FROM agent_tokens t WHERE t.digest = ${refresh} AND t.used_at <= ${windowAt(at)} AND ${worksAt(at)})`.execute(
+    trx,
+  );
+  const taken = await sql`UPDATE agent_tokens t SET revoked_at = coalesce(t.revoked_at, to_timestamp(${at})),
+      used_at = CASE WHEN t.used_at > ${windowAt(at)} THEN t.used_at ELSE to_timestamp(${at}) END, updated_at = now()
+    WHERE t.digest = ${refresh} AND t.kind = 'refresh' AND ${worksAt(at)}`.execute(trx);
+  return taken.numAffectedRows !== 0n;
 }
 
 /** The connections, codes and tokens of outside AI clients in the database. */
@@ -92,35 +118,37 @@ export class DbAgentConnections extends DbStore implements AgentConnections {
   /** The token with this digest and each grant it works for still; null when none was issued. */
   async token(digest: string, at: number): Promise<KeptToken | null> {
     const { rows } = await sql<TokenRow>`SELECT t.kind, extract(epoch FROM t.expires_at)::float8 AS expires_at,
-        ${worksAt(at)} AND g.revoked_at IS NULL AS is_live, ${GRANT_COLUMNS}
+        t.used_at IS NOT NULL AS is_used, ${worksAt(at)} AND g.revoked_at IS NULL AS is_live, ${GRANT_COLUMNS}
       FROM agent_tokens t JOIN agent_grants g ON g.id = t.agent_grant_id AND g.workspace_id = t.workspace_id
       WHERE t.digest = ${digest} ORDER BY g.created_at, g.workspace_id`.execute(this.db);
     const [first] = rows;
     if (first === undefined) return null;
     const grants = rows.filter((row) => row.is_live).map(grantOf);
-    const { kind, expires_at: expiresAt, connection, client, resource } = first;
-    return { kind, expiresAt, connection, client, resource, grants };
+    const { kind, expires_at: expiresAt, is_used: isUsed, connection, client, resource } = first;
+    return { kind, expiresAt, isUsed, connection, client, resource, grants };
   }
 
   /** Turn the refresh token over and keep the new ones wherever its connection works, if it still works: none if not. */
   async rotate(refresh: string, tokens: readonly IssuedToken[], at: number): Promise<AgentRights[]> {
     return this.db.transaction().execute(async (trx) => {
-      const [client] = await clientTurns(
-        trx,
-        sql`SELECT g.agent_client_id::text AS client FROM agent_grants g
-          JOIN agent_tokens t ON t.agent_grant_id = g.id AND t.workspace_id = g.workspace_id
-          WHERE t.digest = ${refresh} LIMIT 1`,
-      );
+      const client = await turnOf(trx, refresh);
       if (client === undefined) return [];
       await workspacesHeld(trx, workspacesOf(client));
       const { rows } = await sql<{ readonly connection: string }>`SELECT g.connection_id::text AS connection
         FROM agent_grants g JOIN agent_tokens t ON t.agent_grant_id = g.id AND t.workspace_id = g.workspace_id
         WHERE t.digest = ${refresh} ORDER BY g.workspace_id, g.id FOR UPDATE OF g`.execute(trx);
-      const taken = await sql`UPDATE agent_tokens t
-        SET revoked_at = coalesce(t.revoked_at, to_timestamp(${at})), updated_at = now()
-        WHERE t.digest = ${refresh} AND t.kind = 'refresh' AND ${worksAt(at)}`.execute(trx);
       const [first] = rows;
-      return first === undefined || taken.numAffectedRows === 0n ? [] : keepTokens(trx, first.connection, tokens);
+      if (first === undefined || !(await turned(trx, refresh, at))) return [];
+      return keepTokens(trx, { connection: first.connection, tokens, from: refresh });
+    });
+  }
+
+  /** The access token called for the first time, in whichever workspace; one that is over by now stays so. */
+  async arrived(access: string, at: number): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      await turnOf(trx, access);
+      await sql`UPDATE agent_tokens SET used_at = to_timestamp(${at}), updated_at = now()
+        WHERE digest = ${access} AND used_at IS NULL AND revoked_at IS NULL`.execute(trx);
     });
   }
 
@@ -145,10 +173,25 @@ export class DbAgentConnections extends DbStore implements AgentConnections {
     return this.#live(sql`g.agent_client_id = ${client}::uuid`);
   }
 
-  /** Every live grant of the connections these grants are of, the first started first. */
+  /** Every live grant of the connections these grants are of, the first started first; an id that is no UUID is of none. */
   async beside(grants: readonly string[]): Promise<Grant[]> {
     return this.#live(sql`g.connection_id IN (
-      SELECT connection_id FROM agent_grants WHERE id = ANY(${[...grants]}::uuid[]))`);
+      SELECT connection_id FROM agent_grants WHERE id = ANY(${grants.filter(isUuid)}::uuid[]))`);
+  }
+
+  /** Every live grant of the connections one of these people has a live grant of in their workspace, with its client. */
+  async letInBy(people: readonly PersonIn[]): Promise<UsedGrant[]> {
+    const [workspaces, emails] = [people.map(({ workspace }) => workspace), people.map(({ email }) => email)];
+    const { rows } = await sql<UsedGrant>`SELECT ${GRANT_COLUMNS}, c.name,
+        extract(epoch FROM g.last_used_at)::float8 AS "lastUsedAt"
+      FROM agent_grants g JOIN agent_clients c ON c.id = g.agent_client_id AND c.workspace_id = g.workspace_id
+      WHERE g.revoked_at IS NULL AND g.connection_id IN (
+        SELECT given.connection_id FROM agent_grants given
+          JOIN unnest(${workspaces}::uuid[], ${emails}::text[]) AS known(workspace_id, email)
+            ON known.workspace_id = given.workspace_id AND known.email = given.person_email
+          WHERE given.revoked_at IS NULL)
+      ORDER BY g.created_at, g.workspace_id, g.id`.execute(this.db);
+    return rows;
   }
 
   /** Move the live connection to this set of workspaces; false, changing nothing, when it stood elsewhere. */

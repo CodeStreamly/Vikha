@@ -8,34 +8,24 @@
  * connection's own id (`client-2` with the counting secrets), another workspace's that id and the workspace's
  * (`client-2-quill-1`), so a test writes out every id it expects.
  */
-import type { PlaceRights, PlacesMove } from '../src/application/accessPorts.ts';
+import type { PersonIn, PlaceRights, PlacesMove } from '../src/application/accessPorts.ts';
 import type { AgentAccessStore, AgentConnections } from '../src/application/ports.ts';
-import {
-  RENEWED_AGAIN_SECONDS,
-  type AgentClient,
-  type AgentRights,
-  type Connection,
-  type Grant,
-  type IssuedCode,
-  type IssuedToken,
-  type KeptCode,
-  type KeptToken,
+import type {
+  AgentClient,
+  AgentRights,
+  Connection,
+  Grant,
+  IssuedCode,
+  IssuedToken,
+  KeptCode,
+  KeptToken,
+  UsedGrant,
 } from '../src/domain/access.ts';
 import { replacedBy } from '../src/domain/replacing.ts';
-
-/** A token in memory: as issued, the grants it is kept for, and when it was turned over, or null. */
-interface MemoryToken extends IssuedToken {
-  grants: readonly string[];
-  turnedAt: number | null;
-}
+import { MemoryTokens } from './memoryTokens.ts';
 
 /** A grant in memory: as started, whether it was revoked and when it was last used. */
 type MemoryGrant = Grant & { isRevoked: boolean; lastUsedAt: number | null };
-
-/** Whether the token was never turned over, or only just. */
-function isWorking({ turnedAt }: MemoryToken, at: number): boolean {
-  return turnedAt === null || turnedAt > at - RENEWED_AGAIN_SECONDS;
-}
 
 /** The grant as the ports give it. */
 function plain({ id, workspace, connection, client, rights, resource, connectedAt, person }: MemoryGrant): Grant {
@@ -52,7 +42,7 @@ export class MemoryAccess implements AgentAccessStore, AgentConnections {
   readonly clients = new Map<string, AgentClient>();
   readonly codes = new Map<string, KeptCode>();
   readonly grants = new Map<string, MemoryGrant>();
-  readonly tokens = new Map<string, MemoryToken>();
+  readonly tokens = new MemoryTokens();
 
   /** The clients let into this workspace, over the same memory. */
   in(workspace: string): AgentAccessStore {
@@ -112,16 +102,23 @@ export class MemoryAccess implements AgentAccessStore, AgentConnections {
     const of = this.grants.get(kept?.grants[0] ?? '');
     if (kept === undefined || of === undefined) return Promise.resolve(null);
     const { connection, client, resource } = of;
-    const grants = this.#live((grant) => isWorking(kept, at) && kept.grants.includes(grant.id));
-    return Promise.resolve({ kind: kept.kind, expiresAt: kept.expiresAt, connection, client, resource, grants });
+    const grants = this.#live((grant) => this.tokens.isWorking(kept, at) && kept.grants.includes(grant.id));
+    const { kind, expiresAt, usedAt } = kept;
+    return Promise.resolve({ kind, expiresAt, isUsed: usedAt !== null, connection, client, resource, grants });
   }
 
   /** Turn the refresh token over and keep the new ones if it still works. */
   rotate(refresh: string, tokens: readonly IssuedToken[], at: number): Promise<AgentRights[]> {
     const kept = this.tokens.get(refresh);
-    if (kept === undefined || !isWorking(kept, at)) return Promise.resolve([]);
-    kept.turnedAt ??= at;
-    return Promise.resolve(this.#keep(this.grants.get(kept.grants[0] ?? '')?.connection ?? '', tokens));
+    if (kept === undefined || !this.tokens.isWorking(kept, at)) return Promise.resolve([]);
+    this.tokens.turn(kept, at);
+    return Promise.resolve(this.#keep(this.grants.get(kept.grants[0] ?? '')?.connection ?? '', tokens, refresh));
+  }
+
+  /** The access token called for the first time. */
+  arrived(access: string, at: number): Promise<void> {
+    this.tokens.arrive(access, at);
+    return Promise.resolve();
   }
 
   /** Revoke every grant of the connection. */
@@ -155,6 +152,18 @@ export class MemoryAccess implements AgentAccessStore, AgentConnections {
   beside(grants: readonly string[]): Promise<Grant[]> {
     const connections = grants.map((id) => this.grants.get(id)?.connection);
     return Promise.resolve(this.#live((grant) => connections.includes(grant.connection)));
+  }
+
+  /** Every live grant of the connections these people let in, with its client's name and last use. */
+  letInBy(people: readonly PersonIn[]): Promise<UsedGrant[]> {
+    const theirs = this.#live(({ workspace, person }) =>
+      people.some((one) => one.workspace === workspace && one.email === person?.email),
+    ).map(({ connection }) => connection);
+    const used = this.#live(({ connection }) => theirs.includes(connection)).map((grant) => ({
+      ...grant,
+      ...this.#usedBy(grant),
+    }));
+    return Promise.resolve(used);
   }
 
   /** Move the connection unless it stood elsewhere. */
@@ -218,11 +227,15 @@ export class MemoryAccess implements AgentAccessStore, AgentConnections {
   #listed(workspace: string): Promise<Connection[]> {
     const live = this.#live((grant) => grant.workspace === workspace);
     return Promise.resolve(
-      live.map(({ id, client, connectedAt, rights, person }) => {
-        const lastUsedAt = this.grants.get(id)?.lastUsedAt ?? null;
-        return { grant: id, name: this.clients.get(client)?.name ?? '', connectedAt, lastUsedAt, rights, person };
+      live.map(({ id, client, connectedAt, rights, resource, person }) => {
+        return { grant: id, ...this.#usedBy({ id, client }), connectedAt, rights, resource, person };
       }),
     );
+  }
+
+  /** The name of the grant's client, and when it was last used. */
+  #usedBy({ id, client }: Pick<Grant, 'id' | 'client'>): Pick<UsedGrant, 'name' | 'lastUsedAt'> {
+    return { name: this.clients.get(client)?.name ?? '', lastUsedAt: this.grants.get(id)?.lastUsedAt ?? null };
   }
 
   /** Start a grant in its workspace, its last use kept when it was there before; its id. */
@@ -236,11 +249,14 @@ export class MemoryAccess implements AgentAccessStore, AgentConnections {
     return id;
   }
 
-  /** Keep the tokens for each live grant of the connection: their rights. */
-  #keep(connection: string, tokens: readonly IssuedToken[]): AgentRights[] {
+  /** Keep the tokens, turned over from that one, for each live grant of the connection: their rights. */
+  #keep(connection: string, tokens: readonly IssuedToken[], from: string | null = null): AgentRights[] {
     const live = this.#live((grant) => grant.connection === connection);
-    const grants = live.map((grant) => grant.id);
-    for (const token of tokens) this.tokens.set(token.digest, { ...token, grants, turnedAt: null });
+    this.tokens.keep(
+      tokens,
+      live.map((grant) => grant.id),
+      from,
+    );
     return live.map((grant) => grant.rights);
   }
 

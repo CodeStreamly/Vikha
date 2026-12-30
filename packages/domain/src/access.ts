@@ -5,9 +5,9 @@
  *
  * @remarks
  * A role is only a template of areas; the owner then changes each person's areas and projects by hand, and those
- * changes win area by area. The templates are the design system's `GanttAccess.ROLES`, so the page draws what the
- * server allows (`apps/gantt/server/test/architecture/accessRoles.test.ts` compares them). The server decides with
- * these rules; the page only hides what the server already refuses.
+ * changes win area by area. The server decides with these rules; the page only hides what the server already refuses,
+ * so the design system draws no role with more than its template (`apps/gantt/server/test/architecture/accessRoles.test.ts`
+ * compares them).
  */
 
 /** A role: a template of areas. */
@@ -79,7 +79,7 @@ function every(level: AccessLevel): Record<AccessArea, AccessLevel> {
   };
 }
 
-/** Each role's template, as the design system's `GanttAccess.ROLES`. */
+/** What each role opens before anything is changed by hand. */
 export const ROLE_TEMPLATES: Readonly<Record<AccessRole, Access>> = {
   owner: { areas: { ...every('edit'), log: 'view' }, projects: 'all' },
   manager: { areas: { ...every('edit'), settings: 'view', log: 'view' }, projects: 'all' },

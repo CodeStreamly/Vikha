@@ -6,15 +6,21 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { isWithin, openedBy, OWNERS, tokenPrincipal, type OpenedWorkspace } from '../../src/interface/agentReach.ts';
+import { isWithin, openedBy, tokenPrincipal, type OpenedWorkspace } from '../../src/interface/agentReach.ts';
 import { oneWorkspace } from '../../src/interface/requestWorkspace.ts';
 import { makeAccess, makeCodePlace } from '../access.ts';
 import { makeAuthorizationAsk, makeRegistration, makeTokenAsk, RESOURCE } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 test('a token called at a workspace’s own address is within that one alone, at the copy’s own within any', async () => {
   const served = await services(folder(), new KeptReports());
-  const opened: OpenedWorkspace = { services: served, reach: OWNERS, rights: 'read', grant: null };
+  const opened: OpenedWorkspace = {
+    services: served,
+    reach: { rights: OWNERS_RIGHTS, person: null },
+    rights: 'read',
+    grant: null,
+  };
   const id = served.workspace.held()?.id ?? '';
   assert.deepEqual(
     [tokenPrincipal('sha:1', id), tokenPrincipal('sha:1', 'quill-1'), tokenPrincipal('sha:1'), null].map((principal) =>

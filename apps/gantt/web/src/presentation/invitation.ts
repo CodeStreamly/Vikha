@@ -16,6 +16,7 @@ import type { SignInProps } from '../../../design-system/index.d.ts';
 import type { InvitationPorts, OpenInvitation } from '../application/invitation.ts';
 import { joinWith, openInvitation, type Account, type Arrival, type InvitationShown } from '../application/invited.ts';
 import type { PageSession } from '../application/session.ts';
+import { refusalIn } from '../application/signInPage.ts';
 import { ownIn, readWorkspaces, type WorkspaceRow, type WorkspaceSource } from '../application/workspaces.ts';
 import { FIRST_VISIT } from './firstVisit.ts';
 import { drawSignIn, START, startOf, waysOf, type Address, type SignInHost } from './signIn.ts';
@@ -47,13 +48,19 @@ interface Drawn {
   readonly own: WorkspaceRow | null;
 }
 
-/** The link's token and the refused sign-in's words, both taken out of the address. */
+/**
+ * The link's token or why the sign-in was refused, taken out of the address.
+ *
+ * @remarks
+ * A sign-in ends on the page with no token, the browser keeping the invitation; what the sign-in server says of its own
+ * refusals there, after the `#`, is none.
+ */
 function takeArrival({ location, history }: InvitationHost): Arrival {
   const [token, query] = [location.hash.slice(1), new URLSearchParams(location.search)];
+  const told = refusalIn(location.search);
   history.replaceState(null, '', INVITE_PAGE);
-  const told = query.get('signIn');
-  const refused = told === null ? null : { told, why: query.get('reason'), account: query.get('account') };
-  return { token: token === '' ? null : token, refused };
+  if (told !== null) return { token: null, refused: { told, why: query.get('reason'), account: query.get('account') } };
+  return { token: token === '' ? null : token, refused: null };
 }
 
 /** The account the person is signed in with, in the workspace at the address or not in it; null for none, or a name. */

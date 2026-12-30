@@ -43,7 +43,7 @@ import { bare } from './cookies.ts';
 import { answeredOrRefused, bodyAnswered } from './refusals.ts';
 import { workspaceSave } from './workspaceBodies.ts';
 import { ownPage } from './pages.ts';
-import { accessIn, askerIn } from './rights.ts';
+import { askerIn, rightsIn } from './rights.ts';
 import type { Services, Site } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson, signedOut } from './signIn.ts';
@@ -98,7 +98,7 @@ function saved(c: Ctx, services: Services): Promise<Response> {
     const person = askingPerson(c, services);
     if (person === null) return json(c, 401, { error: 'Enter first' });
     const [change, why] = workspaceSave(text);
-    const saver = { projects: accessIn(c, services).projects, given: services.calendar.given(person.email) };
+    const saver = { rights: rightsIn(c), given: services.calendar.given(person.email) };
     await services.workspace.change(change, { by: person.email.toLowerCase(), ...why }, saver);
     if (change.teamCalendar !== null) services.calendar.saved(person.email);
     return viewed(c, services);

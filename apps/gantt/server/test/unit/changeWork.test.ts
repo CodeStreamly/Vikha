@@ -17,6 +17,7 @@ import { makeOwnTask, makeTold } from '../ownTasks.ts';
 import { MemoryProjects } from '../projects.ts';
 import { MemoryPayments } from '../support.ts';
 import { makeMoving, makeStatusAdded, makeStatusEdited, statusCalled } from '../work.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 /** What this store's lists are changed with: the plan has one task of «Harbor», kept in Vikha. */
 function changingWork(work: MemoryWork): { readonly work: MemoryWork; readonly plan: PlanService } {
@@ -27,7 +28,7 @@ function changingWork(work: MemoryWork): { readonly work: MemoryWork; readonly p
 }
 
 /** Who makes a change of these tests. */
-const DANA = { projects: 'all', by: makeEmail(), comment: '', moving: makeMoving() } as const;
+const DANA = { rights: OWNERS_RIGHTS, by: makeEmail(), comment: '', moving: makeMoving() } as const;
 
 test('a change is kept under its maker’s address in small letters, with their reason', async () => {
   const store = new MemoryWork();

@@ -8,19 +8,18 @@
  * `access-1` is Dana's live token. Dana is on the workspace's team; Nadia owns it unless a test makes Dana the owner.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, workspaceMember } from '@vikha/domain';
+import { workspaceMember } from '@vikha/domain';
 import { Hono } from 'hono';
 import { test } from 'vitest';
-import { SignInService } from '../../src/application/signIn.ts';
 import type { Bound, Ctx } from '../../src/interface/answering.ts';
 import { makeApp } from '../../src/interface/http.ts';
-import { accessIn, roleOfAsker } from '../../src/interface/rights.ts';
-import { CountingSecrets } from '../access.ts';
-import { MemoryMembers, openKeptCopy } from '../copying.ts';
+import { rightsIn } from '../../src/interface/rights.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { asDana } from '../signedIn.ts';
-import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
+import { makeSignedIn } from '../signingIn.ts';
+import { makeRights } from '../rights.ts';
 
 /** Which of the plan's money parts an answer carries. */
 function moneyIn([, body]: readonly [number, unknown]): string[] {
@@ -131,37 +130,22 @@ test('a copy where nobody signs in has no «Team and access» and serves the pla
   );
 });
 
-test('a route that reads the access without the rights guard before it refuses to answer, rather than answer all', async () => {
+test('a route that reads the rights without the rights guard before it refuses to answer, rather than answer all', async () => {
   const app = new Hono<Bound>();
-  const signed = {
-    ...(await services(folder(), new KeptReports())),
-    signIn: new SignInService(new MemoryIdentities(), new CountingSecrets(), (await openKeptCopy()).door),
-  };
-  app.get('/open', (c) => c.json(accessIn(c, signed)));
+  app.get('/open', (c) => c.json(rightsIn(c).seen));
   app.onError((error: Error, c: Ctx) => c.text(error.message, 500));
   const answer = await app.fetch(new Request('http://127.0.0.1/open'));
   assert.deepEqual([answer.status, await answer.text()], [500, '/open is not behind the rights guard']);
 });
 
-test('a route that reads the role without the rights guard before it refuses to answer too, naming the guard', async () => {
+test('#379: a person entered by name on a copy where nobody signs in has their own rights, never the owner’s', async () => {
   const app = new Hono<Bound>();
-  const signIn = new SignInService(new MemoryIdentities(), new CountingSecrets(), (await openKeptCopy()).door);
-  const signed = { ...(await services(folder(), new KeptReports())), signIn };
-  app.get('/role', (c) => c.json(roleOfAsker(c, signed)));
-  app.onError((error: Error, c: Ctx) => c.text(error.message, 500));
-  const answer = await app.fetch(new Request('http://127.0.0.1/role'));
-  assert.deepEqual([answer.status, await answer.text()], [500, '/role is not behind the rights guard']);
-});
-
-test('#379: a person entered by name on a copy where nobody signs in has their own access, never the owner’s', async () => {
-  const app = new Hono<Bound>();
-  const unsigned = await services(folder(), new KeptReports());
   app.use(async (c, next) => {
     c.set('signedIn', makeSignedIn());
-    c.set('access', ROLE_TEMPLATES.member);
+    c.set('rights', makeRights({ role: 'member', projects: ['site'] }));
     await next();
   });
-  app.get('/open', (c) => c.json(accessIn(c, unsigned)));
+  app.get('/open', (c) => c.json(rightsIn(c).seen));
   const answer = await app.fetch(new Request('http://127.0.0.1/open'));
-  assert.deepEqual(await answer.json(), ROLE_TEMPLATES.member);
+  assert.deepEqual(await answer.json(), ['site']);
 });

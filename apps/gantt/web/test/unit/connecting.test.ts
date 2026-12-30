@@ -3,7 +3,7 @@
 /** The page's factories of connected AI clients: each one's defaults written out, a fresh object on every call. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { makeConnection, makeConsentAsk, makeWorkspaces } from '../connecting.ts';
+import { makeAway, makeConnection, makeConsentAsk, makeWorkspaces } from '../connecting.ts';
 
 void test('a connection is the Acme Agent connected at 09:00 on 3 Dec 2026, read only, never used, allowed by nobody', () => {
   assert.deepEqual(makeConnection(), {
@@ -38,4 +38,17 @@ void test('a consent ask is the Acme Agent asking a person of Acme and Lumen Wor
   });
   assert.deepEqual(makeConsentAsk({ client: 'Lumen Bot' }).workspaces, both);
   assert.notEqual(makeConsentAsk().workspaces, makeConsentAsk().workspaces);
+});
+
+void test('a choice left behind is Acme, to read, left in Settings to sign in to Lumen Works, fresh on every call', () => {
+  assert.deepEqual(makeAway(), {
+    page: '/#/gantt?settings=connections',
+    workspace: 'acme-1',
+    asked: 'lumen-1',
+    client: 'grant-1',
+    live: ['acme-1'],
+    chosen: [{ id: 'acme-1', rights: 'read' }],
+    came: null,
+  });
+  assert.notEqual(makeAway({ client: null }).chosen, makeAway().chosen);
 });

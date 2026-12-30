@@ -30,6 +30,7 @@ import type { KeysBeside } from '../src/domain/taskNumbers.ts';
 import type { SourcedTask } from '../src/domain/tasks.ts';
 import { makePlanSources } from './moneyServices.ts';
 import { CLOCK, loadedPayments, MemoryCosts, sourcedTasks, type MemoryPayments } from './support.ts';
+import { OWNERS_RIGHTS } from '../src/domain/rights.ts';
 
 /** «Acme — Website», known by the source's id `t-1`, which had no other name. */
 export function makeKnown(over: Partial<KnownProject> = {}): KnownProject {
@@ -55,7 +56,7 @@ export function makeProjectChange(
 /** The change by pm-1 on 3 Dec 2026 of one who sees every project, no record kept; any of it may be given. */
 export function makeChanging(over: Partial<ProjectChanging> = {}): ProjectChanging {
   const now = { today: '2026-12-03', at: '2026-12-03T14:05' };
-  const person = { people: new Set(['pm-1']), projects: 'all' } as const;
+  const person = { people: new Set(['pm-1']), rights: OWNERS_RIGHTS } as const;
   return { change: makeProjectChange(), ...person, keptUnder: new Set(), starts: [], ...now, ...over };
 }
 
@@ -222,7 +223,10 @@ export async function renamingCopy(known: readonly KnownProject[] = []): Promise
   const tasks = { ...sources.tasks, tasks: () => Promise.resolve(tracker.tasks) };
   const plans = new PlanService({ ...sources, tasks, projects, clock });
   const books = { payments, plans, clock };
-  const services = { money: new PaymentsService(books), costs: new CostsService(procurements, books) };
+  const services = {
+    money: new PaymentsService(books),
+    costs: new CostsService(procurements, { ...books, team: sources.team }),
+  };
   const naming = namingOver(projects, { plans, clock });
   return { tracker, plans, ...services, naming, payments, procurements, projects };
 }

@@ -21,19 +21,20 @@ function drawn(task: OwnTaskTold): GanttItem {
   return sourced.item;
 }
 
-test('AC2: everything given to a task is on the plan, with the comments and the history kept on it', () => {
+test('AC2: everything given to a task is on the plan, with who made it, the comments and the history kept on it', () => {
   const full = makeWholeDraft({ kind: 'subtask', parent: 'ACME-2', state: 'progress', blockedNote: null });
   const said = { id: 'c-1', at: NOW, by: 'pm-1', text: 'Hi' };
   const line = { field: 'title', from: 'Cart', to: 'Checkout', ...makeChangeMade() } as const;
   const agentsBy = { by: 'pm-1', at: NOW };
-  const task = makeOwnTask('ACME-3', full, { estimateAt: '2026-12-02', formerKeys: ['OLD-1'], agentsBy });
+  const made = { by: 'dev-1', at: '2026-12-01T09:00', comment: 'agreed', agent: 'Claude' };
+  const task = makeOwnTask('ACME-3', full, { estimateAt: '2026-12-02', formerKeys: ['OLD-1'], agentsBy, made });
   const { kind, state, title, project, parent, start, due, assignee, estimate, blocks, blockedNote, ...rest } = full;
   assert.equal(blockedNote, null);
   assert.deepEqual(drawn(makeTold(task, { history: [line], comments: [said] })), {
     ...{ key: 'ACME-3', type: 'subtask', kind, kindName: null, state, statusName: null, column: null },
     ...{ title, project, parent, epic: null, start, due, assignee, estimate, blocks, spent: null },
     ...{ status: 'In Progress', cat: 'progress', created: '2026-12-01', closed: null },
-    ...{ history: [line], comments: [said], estimateAt: '2026-12-02', formerKeys: ['OLD-1'], agentsBy },
+    ...{ history: [line], comments: [said], estimateAt: '2026-12-02', formerKeys: ['OLD-1'], agentsBy, made },
     ...rest,
   });
 });

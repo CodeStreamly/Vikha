@@ -1,18 +1,21 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** Changing the statuses and types of the workspace's tasks, one change at a time. */
-import type { Access, WorkAsked, WorkLists } from '@vikha/domain';
+import type { WorkAsked, WorkLists } from '@vikha/domain';
 import { workChanged } from '../domain/changingWork.ts';
-import { isProjectReached, OutOfReachError, planSeen } from '../domain/seen.ts';
+import type { Rights } from '../domain/rights.ts';
+import { planSeen } from '../domain/seen.ts';
+import { withItemsSeen } from '../domain/seenItems.ts';
+import { refuseUnlessAllSeen } from '../domain/wholeWorkspace.ts';
 import { workCounted, type CountedWork } from '../domain/workCounts.ts';
 import { workSaid, type WorkSaid } from '../domain/workSaid.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
 import type { WorkChanging, WorkReason, WorkStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
-/** Who makes the change, by their email, and why, with the projects they see. */
+/** Who makes the change, by their email, and why, with their rights. */
 interface WorkChanger extends WorkReason {
-  readonly projects: Access['projects'];
+  readonly rights: Rights;
 }
 
 /** An agent's change: the words before its line in the history say whose agent made it. */
@@ -37,9 +40,9 @@ interface WorkSources {
 async function kept(
   { work, plan }: WorkSources,
   change: WorkChanging,
-  { projects, ...why }: WorkChanger,
+  { rights, ...why }: WorkChanger,
 ): Promise<WorkLists> {
-  if (!isProjectReached(projects, null)) throw new OutOfReachError("changes the workspace's settings");
+  refuseUnlessAllSeen(rights, "changes the workspace's settings");
   return plan.rebuiltAfter(() => work.change(change, why));
 }
 
@@ -80,11 +83,13 @@ export async function changeSaidWork(
   said: WorkSaid,
   { lead, ...changer }: AgentChanger,
 ): Promise<CountedWork> {
-  const { items } = (await sources.plan.last()).plan;
+  const { plan } = await sources.plan.last();
+  const { items } = plan;
+  const seen = withItemsSeen(plan, changer.rights).items;
   const change: WorkChanging = (held, id) => {
-    const changed = workSaid(held, said, { items, id });
+    const changed = workSaid(held, said, { items, seen, id });
     return { ...changed, summary: changed.summary === null ? null : `${lead}${changed.summary}` };
   };
   const lists = await kept(sources, change, changer);
-  return workCounted(lists, (await sources.plan.last()).plan.items);
+  return workCounted(lists, withItemsSeen((await sources.plan.last()).plan, changer.rights).items);
 }

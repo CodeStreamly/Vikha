@@ -15,6 +15,7 @@ import { sql, type Transaction } from 'kysely';
 import type { PlaceRights, PlacesMove } from '../../application/accessPorts.ts';
 import type { Grant } from '../../domain/access.ts';
 import { codesDropped, grantsEnded } from './agentEnds.ts';
+import { worksAt } from './agentTables.ts';
 import { clientTurns, grantsHeld, workspacesHeld, workspacesOf } from './agentTurns.ts';
 import { tellEach } from './changes.ts';
 import type { Database } from './schema.ts';
@@ -65,13 +66,16 @@ async function started(trx: Transaction<Database>, { places, asked, from }: Addi
  * Keep the tokens that work already in each workspace added, under the grant started there.
  *
  * @remarks
- * One the workspace keeps from when the client was there before moves to the new grant.
+ * A refresh token turned over goes along while it still renews: its client may have lost the answer. One the workspace
+ * keeps from when the client was there before moves to the new grant.
  */
 async function tokensCopied(trx: Transaction<Database>, { places, asked, from }: Adding): Promise<void> {
-  await sql`INSERT INTO agent_tokens (digest, kind, expires_at, agent_grant_id, workspace_id)
-    SELECT DISTINCT ON (t.digest, g.id) t.digest, t.kind, t.expires_at, g.id, g.workspace_id
+  await sql`INSERT INTO agent_tokens (digest, kind, expires_at, renewed_from, used_at, revoked_at, agent_grant_id,
+      workspace_id)
+    SELECT DISTINCT ON (t.digest, g.id) t.digest, t.kind, t.expires_at, t.renewed_from, t.used_at, t.revoked_at, g.id,
+      g.workspace_id
     FROM agent_tokens t CROSS JOIN agent_grants g
-    WHERE t.agent_grant_id = ANY(${from}::uuid[]) AND t.revoked_at IS NULL AND t.expires_at > to_timestamp(${asked.at})
+    WHERE t.agent_grant_id = ANY(${from}::uuid[]) AND ${worksAt(asked.at)} AND t.expires_at > to_timestamp(${asked.at})
       AND g.connection_id = ${asked.connection}::uuid AND g.revoked_at IS NULL
       AND g.workspace_id = ANY(${places.map((place) => place.workspace)}::uuid[])
     ORDER BY t.digest, g.id

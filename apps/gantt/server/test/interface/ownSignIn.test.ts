@@ -23,7 +23,7 @@ const HERE = 'https://vikha.local';
 const REGISTERED = 'http://127.0.0.1:63300/auth/back';
 
 /** The page, told that the sign-in is nobody's now. */
-const EXPIRED = '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again';
+const EXPIRED = '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again&signInWhy=expired';
 
 /** A sign-in begun in a browser at this address of the copy: its state, and the cookie the browser keeps. */
 async function begun(origin = HERE) {
@@ -58,7 +58,7 @@ test('a sign-in the person cancelled at Google is told where it began', async ()
   const query = new URLSearchParams({ error: 'access_denied', error_description: 'Cancelled', state });
   const sentOn = await send({ url: `${REGISTERED}?${query.toString()}` });
   const back = await send({ url: sentOn.headers.get('location') ?? '', cookie });
-  assert.equal(back.headers.get('location'), '/?signIn=Cancelled');
+  assert.equal(back.headers.get('location'), '/?signIn=Cancelled&signInWhy=cancelled');
 });
 
 test('an answer with no state, a changed one, or one for an address not the copy’s goes to the page’s refusal only', async () => {
@@ -82,9 +82,5 @@ test('an answer to a sign-in another browser began signs nobody in: its state is
     send({ url: `${HERE}/auth/back?${new URLSearchParams({ code: 'c', state: another }).toString()}`, cookie }),
     send({ url: `${HERE}/auth/back?${new URLSearchParams({ code: 'c', state }).toString()}` }),
   ]);
-  const unproven = "Google's answer did not pass the checks (OAUTH_INVALID_RESPONSE); start the sign-in again";
-  assert.deepEqual(
-    [theirs.headers.get('location'), none.headers.get('location')],
-    [`/?signIn=${encodeURIComponent(unproven)}`, EXPIRED],
-  );
+  assert.deepEqual([theirs.headers.get('location'), none.headers.get('location')], [EXPIRED, EXPIRED]);
 });

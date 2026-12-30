@@ -17,6 +17,7 @@ import {
   type UpdateQueryBuilder,
   type UpdateResult,
 } from 'kysely';
+import type { WorkspaceMember } from '@vikha/domain';
 import { z } from 'zod';
 import { InvitationService } from '../../application/invitations.ts';
 import type { InvitationsStore, SentInvitation } from '../../application/ports.ts';
@@ -24,7 +25,7 @@ import type { TeamAccess } from '../../application/teamAccess.ts';
 import type { KeptInvitation, WaitingInvitation } from '../../domain/invitation.ts';
 import { NodeSecrets, SystemMoment } from '../secrets.ts';
 import { tellChanged } from './changes.ts';
-import { keptRow, MEMBER_ROW, memberRow } from './members.ts';
+import { MEMBER_ROW, seatKept } from './members.ts';
 import { DbStore, isWorkspaceId, scopeFor } from './queries.ts';
 import type { Database } from './schema.ts';
 
@@ -82,24 +83,23 @@ function ending(
 
 /** The invitations of the workspaces in the database. */
 export class DbInvitations extends DbStore implements InvitationsStore {
-  /** Keep the invited member and the invitation, the one open before withdrawn: false when they are in by now. */
-  send(workspace: string, sent: SentInvitation): Promise<boolean> {
-    const { member, by } = sent.change;
+  /** Keep the invited member and the invitation, the one open before withdrawn: the member. */
+  send(workspace: string, sent: SentInvitation): Promise<WorkspaceMember> {
+    const { change } = sent;
     return this.db.transaction().execute(async (trx) => {
-      const invited = { ...memberRow(workspace, sent.change), invited_at: sql<string>`now()` };
-      if (!(await keptRow(trx, invited, sql<boolean>`workspace_members.state <> 'active'`))) return false;
+      const member = await seatKept(trx, workspace, { change, isSent: true });
       await ending(trx, 'withdrawn_at')
         .where('workspace_id', '=', workspace)
         .where('email', '=', member.email)
         .execute();
       const row = { workspace_id: workspace, token_hash: sent.digest, email: member.email, name: sent.name };
-      const from = { invited_by: by, invited_by_name: sent.byName, expires_at: momentAt(sent.expiresAt) };
+      const from = { invited_by: change.by, invited_by_name: sent.byName, expires_at: momentAt(sent.expiresAt) };
       await trx
         .insertInto('workspace_invitations')
         .values({ ...row, ...from })
         .execute();
       await tellChanged({ db: trx, scope: scopeFor(workspace) });
-      return true;
+      return member;
     });
   }
 

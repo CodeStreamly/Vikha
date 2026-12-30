@@ -5,9 +5,20 @@
  * changes it, and the order the same things are read back in does not.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, workspaceMember, type Access, type Settings, type SettingValue } from '@vikha/domain';
+import {
+  factsOfProblem,
+  problemSettingsOf,
+  problemsOf,
+  ROLE_TEMPLATES,
+  workspaceMember,
+  type Access,
+  type Dismissal,
+  type Settings,
+  type SettingValue,
+} from '@vikha/domain';
 import { test } from 'vitest';
 import { seenMark, type Shown } from '../../src/domain/seenMark.ts';
+import { makeDismissed } from '../decisions.ts';
 import { makeConnection, makeEmail, makeLogEntry } from '../factories.ts';
 import { DECIDING, makeApproved, makeDecidedPlan, makeMemberAccess, makePeoplePlan } from '../namedPeople.ts';
 import { makeIcon, makeWorkspaceHolidays } from '../workspaces.ts';
@@ -18,6 +29,7 @@ import {
   makeMilestone,
   makePlanPayment,
   makeViewer,
+  viewerOver,
 } from '../planning.ts';
 
 /** What the workspace holds: an empty plan and nothing else, unless given. */
@@ -26,6 +38,7 @@ function makeShown(over: Partial<Shown> = {}): Shown {
     name: 'Acme',
     logo: null,
     built: { plan: makeEmptyPlan(), notes: [] },
+    today: '2026-12-03',
     settings: null,
     workspace: null,
     problems: { to: 'github' },
@@ -55,7 +68,8 @@ function makeView(name = 'Acme'): NonNullable<Shown['workspace']> {
 
 /** The mark with its digest left out: the texts themselves. */
 function markOf(over: Partial<Shown>, access: Access = ROLE_TEMPLATES.owner, person: string | null = null): string {
-  return seenMark(makeShown(over), makeViewer(access, person), (text) => text);
+  const shown = makeShown(over);
+  return seenMark(shown, viewerOver(shown.built.plan, makeViewer(access, person)), (text) => text);
 }
 
 /** Which roles' marks differ from the ones over the bare workspace. */
@@ -131,6 +145,53 @@ test('a change of an invoice task moves the mark of those with the money area al
   assert.deepEqual(
     roles.filter((role) => markOf(titled('One'), ROLE_TEMPLATES[role]) !== markOf(titled('Two'), ROLE_TEMPLATES[role])),
     ['owner', 'manager', 'finance'],
+  );
+});
+
+test('a word that a problem is not one moves the mark of whoever has it in their own plan, on the facts they have', () => {
+  const items = [makeMilestone({ due: '2026-12-01', status: 'In Progress', cat: 'progress' })];
+  const said = (...dismissed: Dismissal[]): Partial<Shown> => {
+    return { built: { plan: makePeoplePlan({ items, dismissed }), notes: [] } };
+  };
+  const { owner, member, manager } = ROLE_TEMPLATES;
+  const readers = [owner, member, { ...manager, projects: ['site'] }, { ...manager, projects: ['app'] }];
+  const movedBy = (one: Dismissal): boolean[] =>
+    readers.map((access) => markOf(said(one), access) !== markOf(said(), access));
+  assert.deepEqual(
+    [movedBy(makeDismissed()), movedBy(makeDismissed({ facts: 'due=2026-11-01;status=In Progress' }))],
+    [
+      [true, true, true, false],
+      [true, false, false, false],
+    ],
+  );
+});
+
+test('such a word moves the mark by the problems of the team’s day, found by the workspace’s own limits', () => {
+  const late = makeMilestone({ due: '2026-12-01', status: 'In Progress', cat: 'progress' });
+  const blocked = makeMilestone({ key: 'AC-2', status: 'Blocked', cat: 'progress', blockedSince: '2026-12-01' });
+  const plan = makePeoplePlan({ items: [late, blocked] });
+  const [limits, today] = [{ blockedLimit: 1 }, '2026-12-03'];
+  const settings = { settings: limits, version: 1 };
+  const found = problemsOf({ ...plan, today }, problemSettingsOf(limits));
+  const isMoved = (rule: string, over: Partial<Shown>): boolean => {
+    const dismissed = found
+      .filter((one) => one.rule === rule)
+      .map((one) => makeDismissed({ id: one.id, rule, facts: factsOfProblem(one) }));
+    const marks = [
+      { ...plan, dismissed: [] },
+      { ...plan, dismissed },
+    ].map((one) => markOf({ ...over, built: { plan: one, notes: [] } }, ROLE_TEMPLATES.member));
+    return marks[0] !== marks[1];
+  };
+  assert.deepEqual(
+    [
+      [isMoved('blockedLong', { settings }), isMoved('blockedLong', {})],
+      [isMoved('overdue', { today }), isMoved('overdue', { today: '2026-11-30' })],
+    ],
+    [
+      [true, false],
+      [true, false],
+    ],
   );
 });
 

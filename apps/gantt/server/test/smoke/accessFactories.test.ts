@@ -1,14 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The factories of letting AI clients in (`test/factories.ts`, a caller's in `test/agent.ts`): each one's defaults written out, a fresh object on
+ * The factories of letting AI clients in (`test/factories.ts`, `test/access.ts`, a caller's in `test/agent.ts`): each one's defaults written out, a fresh object on
  * every call, an override that changes only its field, and the PKCE shapes the domain accepts.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { isChallenge, isVerifier, redirectProblem } from '../../src/domain/access.ts';
-import { makeCodePlace, makeConnectionParts } from '../access.ts';
+import { makeCodePlace, makeConnectionParts, makeVerified } from '../access.ts';
 import { makeCaller } from '../agent.ts';
 import {
   makeAgentClient,
@@ -18,8 +17,8 @@ import {
   makeIssuedCode,
   makeRegistration,
   makeTokenAsk,
-  makeVerified,
 } from '../factories.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 test('a registration is the Acme Agent with one callback on its own machine, which the domain lets it register', () => {
   const registration = makeRegistration();
@@ -121,8 +120,8 @@ test('a caller holds the key of the copy’s first workspace as its owner, unles
       true,
       'http://127.0.0.1/mcp',
       {
-        ...{ mayPropose: true, isOwner: true, canReachCopy: true, access: ROLE_TEMPLATES.owner, person: null },
-        member: { role: 'owner', access: {}, state: 'active' },
+        ...{ mayPropose: true, isOwner: true, canReachCopy: true, person: null },
+        rights: OWNERS_RIGHTS,
       },
     ],
   );
@@ -140,14 +139,14 @@ test('a place of a code is the first workspace to read, by nobody, fresh each ca
   );
 });
 
-test('a verified token is the first client’s, to read in the first workspace for an hour, a field overridden alone', () => {
+test('a verified token is the first client’s, not used yet, to read in the first workspace for an hour, a field overridden alone', () => {
   const plain = makeVerified();
   assert.deepEqual(
     [plain, plain === makeVerified(), makeVerified({ rights: 'propose' })],
     [
       {
         ...{ client: 'client-1', resource: 'https://vikha.acme.example/mcp', rights: 'read' },
-        ...{ grants: [makeGrant()], expiresAt: 1_800_003_600, digest: 'sha:secret-2' },
+        ...{ grants: [makeGrant()], expiresAt: 1_800_003_600, isUsed: false, digest: 'sha:secret-2' },
       },
       false,
       { ...plain, rights: 'propose' },

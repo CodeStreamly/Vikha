@@ -9,8 +9,9 @@
  * is the one they join with.
  */
 import type { AccessRole, MemberState, WorkspaceMember } from '@vikha/domain';
-import { changeMember, memberFor, type Roster } from './members.ts';
+import { memberFor } from './members.ts';
 import { RefusedError } from './recording.ts';
+import { inviteMember, seatTold, type Judging } from './seatChanges.ts';
 import { memberByEmail } from './team.ts';
 
 /** The page of the copy an invitation opens on. */
@@ -117,25 +118,21 @@ export function openInvitation(kept: KeptInvitation | null, now: number): Invita
   return kept;
 }
 
-/** The refusal to invite somebody who is in the workspace. */
-export function alreadyIn(): RefusedError {
-  return new RefusedError('This person is in the workspace already');
-}
-
 /**
  * The member an invitation by the asker, by their email, keeps: invited, with the access given, else the one they have.
  *
- * @throws NotAllowedError when the asker may not give that access (`changeMember`); RefusedError when the person is in
+ * @throws NotAllowedError when the asker may not invite or give that access (`inviteMember`); RefusedError when the person is in
  * the workspace already, or is given no access and has none.
  * @security the access of whoever is invited - kept from the first moment as it was given, never as the role's template
  * in its place
  */
-export function invitedMember(roster: Roster, by: string, { email, given }: Invitee): WorkspaceMember {
-  const [before, person] = [memberFor(roster, email), memberByEmail(roster.team, email)];
-  const held = given ?? before;
+export function invitedMember(judging: Judging, by: string, { email, given }: Invitee): WorkspaceMember {
+  const { roster } = judging;
+  const held = given ?? seatTold(judging, by, email);
   if (held === null) throw new RefusedError('Nobody at this address was invited yet; invite them with a role');
   const { role, access } = held;
-  const member = changeMember(roster, by, { email, person, role, access, state: 'invited' });
-  if (before?.state === 'active') throw alreadyIn();
+  const person = memberByEmail(roster.team, email);
+  const member = inviteMember(judging, by, { email, person, role, access, state: 'invited' });
+  if (memberFor(roster, email)?.state === 'active') throw new RefusedError('This person is in the workspace already');
   return member;
 }

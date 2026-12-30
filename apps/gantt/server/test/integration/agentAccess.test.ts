@@ -161,18 +161,19 @@ test('a code redeemed a second time keeps nothing: neither its grant nor its tok
   });
 });
 
-test('a refresh token turns once and an access token never; a refused turn keeps no new token', async () => {
+test('a refresh token turns once its next one was used no more, and an access token never; a refused turn keeps no new token', async () => {
   await withWorkspace(async (db) => {
     const { tokens, whole, code, client } = await issued(db);
     const secrets = new NodeSecrets();
     const given = await tokens.exchange(makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier }));
     const next = [1, 2, 3].map((n) => makeIssuedToken(n, { kind: 'refresh' }));
     const at = 1_800_000_000;
-    const turns = [
+    const turned = [
       await whole.rotate(secrets.digest(given.access), next.slice(0, 1), at),
       await whole.rotate(secrets.digest(given.refresh), next.slice(1, 2), at),
-      await whole.rotate(secrets.digest(given.refresh), next.slice(2), at + 30),
     ];
+    await whole.arrived(makeIssuedToken(2).digest, at);
+    const turns = [...turned, await whole.rotate(secrets.digest(given.refresh), next.slice(2), at + 30)];
     const kept = await Promise.all(next.map(async ({ digest }) => (await whole.token(digest, at))?.grants.length));
     assert.deepEqual(
       [turns, kept],

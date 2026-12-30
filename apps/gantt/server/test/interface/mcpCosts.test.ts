@@ -119,7 +119,7 @@ test('AC4: a procurement of a project its person does not see is to their agent 
   });
   await call('remove_cost', { ...FIRST, ...AGREED_BY_DEV });
   await call('remove_cost', { cost: 'CO-002', ...AGREED_BY_DEV });
-  await client.setDana({ role: 'finance', access: { areas: { money: 'edit' }, projects: ['Elsewhere'] } });
+  await client.setDana({ role: 'finance', access: { areas: { money: 'edit' }, projects: ['elsewhere'] } });
   const [, away] = await call('restore_cost', { ...FIRST, ...AGREED_BY_DEV });
   await client.setDana({ role: 'finance', access: { areas: { money: 'edit' }, projects: [WEBSITE] } });
   const [, unseenPayment] = await call('restore_cost', { cost: 'CO-002', ...AGREED_BY_DEV });

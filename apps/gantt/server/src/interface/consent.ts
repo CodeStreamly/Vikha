@@ -13,8 +13,8 @@
  * A request whose client or redirect URI is in doubt is answered here, to the person, never redirected (OAuth 2.1
  * §4.1.2.1); any other refusal goes back to the client with its state. The window is never framed (RFC 9700 §4.16).
  * The answer is a JSON post from the copy's own page: a page on another site cannot send it (the Origin check and
- * the preflight its content type needs, which the server never grants). Anyone in the workspace but one whose role there
- * is `client` may allow a client: the code, and the grant it starts, carry the person signed in, whose access its agent then reads with
+ * the preflight its content type needs, which the server never grants). Anyone in the workspace but a client
+ * may allow a client: the code, and the grant it starts, carry the person signed in, whose access its agent then reads with
  * (`agentReach.ts`); a copy without sign-in records nobody, and its agent works with the owner's access.
  *
  * The window is told every workspace the browser knows (`places`, the rows of `clientPlaces.ts`), and the client is let
@@ -32,10 +32,11 @@ import { z } from 'zod';
 import { cancelled, type Asked, type AuthorizationAsk } from '../application/access.ts';
 import type { Membership } from '../application/workspacePorts.ts';
 import { AccessRefused, type GrantPerson } from '../domain/access.ts';
+import { isClientRole } from '../domain/rights.ts';
 import { mailboxOf } from '../domain/enteredNames.ts';
 import { json, sent, withBody, type Bound, type Ctx } from './answering.ts';
 import { firstLine, isMalformed } from './bodies.ts';
-import { CHOICE, placesIn, shownPlace } from './clientPlaces.ts';
+import { CHOICE, placesIn, shownPlaces } from './clientPlaces.ts';
 import { NOT_BY_ROLE } from './clientsHere.ts';
 import { letInto, offeredTo } from './consentPlaces.ts';
 import { fieldsOf, refused, resourceOf } from './oauth.ts';
@@ -95,7 +96,7 @@ function askOf(query: string): AuthorizationAsk {
 
 /** Whether the person's role in the workspace lets a client into it. */
 function mayLetIn({ role }: Choice): boolean {
-  return role !== 'client';
+  return !isClientRole(role);
 }
 
 /** The request's query string. */
@@ -144,7 +145,7 @@ function personIn(c: Ctx): { readonly name: string; readonly email: string | nul
 async function shown(c: Ctx, served: ServedWorkspaces, asked: Asked): Promise<Response> {
   const workspaces = (await choicesOf(c, served)).filter(mayLetIn).map(({ id, name }) => ({ id, name }));
   const workspace = servicesIn(c).workspace.held()?.id ?? null;
-  const places = (await offeredTo(c, served, asked.client)).map(shownPlace);
+  const places = shownPlaces(c, await offeredTo(c, served, asked.client));
   return json(c, 200, { client: { name: asked.client.name }, person: personIn(c), workspaces, workspace, places });
 }
 

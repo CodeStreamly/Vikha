@@ -9,7 +9,7 @@
  * since the epoch, a person as one JSON object.
  */
 import { sql, type ColumnType, type Generated, type RawBuilder } from 'kysely';
-import type { Grant, GrantPerson } from '../../domain/access.ts';
+import { RENEWED_AGAIN_SECONDS, type Grant, type GrantPerson } from '../../domain/access.ts';
 
 /** A column the database fills unless given. */
 type Defaulted<T> = ColumnType<T, T | undefined, T>;
@@ -87,6 +87,10 @@ interface AgentTokensTable {
   agent_grant_id: string;
   kind: 'access' | 'refresh';
   expires_at: string;
+  /** The refresh token turned over into it, as its SHA-256; null for one a code brought. */
+  renewed_from: Defaulted<string | null>;
+  /** When an access token first called, or when the `RENEWED_AGAIN_SECONDS` of a refresh token turned over began. */
+  used_at: Defaulted<string | null>;
   created_at: Defaulted<string>;
   updated_at: Defaulted<string | null>;
   revoked_at: Defaulted<string | null>;
@@ -117,6 +121,15 @@ export function personOf(alias: 'c' | 'g'): RawBuilder<GrantPerson | null> {
 export const GRANT_COLUMNS = sql`g.id::text AS id, g.workspace_id::text AS workspace,
   g.connection_id::text AS connection, g.agent_client_id::text AS client, g.rights, g.resource,
   extract(epoch FROM g.created_at)::float8 AS "connectedAt", ${personOf('g')}`;
+
+/** The moment before which a refresh token turned over renews only what never reached its client. */
+export const windowAt = (at: number): RawBuilder<unknown> => sql`to_timestamp(${at - RENEWED_AGAIN_SECONDS})`;
+
+/** Whether the token `t` works at this moment: not over, or turned over only just, or into tokens none of which was used. */
+export function worksAt(at: number): RawBuilder<boolean> {
+  return sql`(t.revoked_at IS NULL OR t.used_at > ${windowAt(at)} OR (t.used_at IS NOT NULL AND NOT EXISTS (
+    SELECT FROM agent_tokens next WHERE next.renewed_from = t.digest AND next.used_at IS NOT NULL)))`;
+}
 
 /** The grant alone, of a row that reads more beside it. */
 export function grantOf({ id, workspace, connection, client, rights, resource, connectedAt, person }: Grant): Grant {

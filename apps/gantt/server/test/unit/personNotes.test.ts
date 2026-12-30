@@ -8,7 +8,6 @@
  * Dana (`dev-1`) is a member of a team with Pat (`pm-1`), who owns the workspace; now is 14:05 on 9 Dec 2026.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import type { Asker } from '../../src/application/author.ts';
 import { heldPeople } from '../../src/application/heldPeople.ts';
@@ -21,6 +20,7 @@ import { makeKeptWorkspace, makeNewcomer, makeSeedTeam, openCopy } from '../copy
 import { makeEmail } from '../factories.ts';
 import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
+import { makeRights } from '../rights.ts';
 
 /** The workspace's notes, on a plan with Dana and Pat; its owner is Pat unless said that it has none. */
 function makeSources(owned: { owner?: string } = { owner: makeEmail('pat') }): NoteSources {
@@ -33,7 +33,7 @@ function makeSources(owned: { owner?: string } = { owner: makeEmail('pat') }): N
 
 /** Whoever signs in with this address (null: the copy's owner), a member. */
 function makeAsker(email: string | null): Asker {
-  return { access: ROLE_TEMPLATES.member, email };
+  return { rights: makeRights({ role: 'member' }), email };
 }
 
 /** Pat, who owns the workspace, asking for a copy that asks nobody to sign in. */

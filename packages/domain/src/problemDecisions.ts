@@ -86,6 +86,17 @@ function checkKey(rule: string, project: string | null): string {
   return JSON.stringify([rule, project]);
 }
 
+/** The rule, the project and the facts somebody's word is about, as one key. */
+function wordKey({ rule, project, facts }: Pick<Dismissal, 'rule' | 'project' | 'facts'>): string {
+  return JSON.stringify([rule, project, facts]);
+}
+
+/** What a word on this problem as it is now is about, as one key. */
+function problemKey(problem: Problem): string {
+  const { rule, project = null } = problem;
+  return wordKey({ rule, project, facts: factsOfProblem(problem) });
+}
+
 /** What the team decided: the checks and the problems, each in the order of the decisions. */
 interface Decisions {
   readonly checks?: readonly CheckDecision[];
@@ -97,13 +108,27 @@ export function openProblems(problems: readonly Problem[], { checks = [], dismis
   const switches = lastOf(checks, ({ rule, project }) => checkKey(rule, project));
   const isOff = (rule: string, project: string | null): boolean => switches.get(checkKey(rule, project))?.on === false;
   const said = lastOf(dismissed, saidOf);
-  const isDismissed = (problem: Problem, project: string | null): boolean => {
+  const isDismissed = (problem: Problem): boolean => {
     const last = said.get(problem.id);
-    if (last === undefined || last.returned) return false;
-    return last.rule === problem.rule && last.project === project && last.facts === factsOfProblem(problem);
+    return last !== undefined && !last.returned && wordKey(last) === problemKey(problem);
   };
   return problems.filter((problem) => {
     const { rule, project = null } = problem;
-    return !isOff(rule, null) && !isOff(rule, project) && !isDismissed(problem, project);
+    return !isOff(rule, null) && !isOff(rule, project) && !isDismissed(problem);
   });
+}
+
+/**
+ * What was said of these problems as each is now: every word on its facts, of a problem whose last word is on them too.
+ *
+ * @remarks
+ * With the last word on other facts nothing is told of the problem: an earlier one alone would be taken for the last.
+ *
+ * @invariant told with the problems themselves, it says no fact beyond them.
+ */
+export function dismissalsOf(problems: readonly Problem[], dismissed: readonly Dismissal[]): Dismissal[] {
+  const now = new Map(problems.map((problem) => [problem.id, problemKey(problem)]));
+  const isOfNow = (one: Dismissal): boolean => now.get(saidOf(one)) === wordKey(one);
+  const standing = new Set([...lastOf(dismissed, saidOf).values()].filter(isOfNow).map(saidOf));
+  return dismissed.filter((one) => isOfNow(one) && standing.has(saidOf(one)));
 }

@@ -8,8 +8,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { Exchanged, SignedIn } from '../../src/application/signInPorts.ts';
+import { notAdmitted } from '../../src/application/signInRefusals.ts';
 import { CountingSecrets } from '../access.ts';
 import { openKeptCopy } from '../copying.ts';
+import { makeEmail } from '../factories.ts';
 import { makeAnswer, makeProof, makeSignedIn, makeStrangerEmail, MemoryIdentities, unheard } from '../signingIn.ts';
 
 /** A sign-in server that exchanges the code and then names nobody for the token it gave. */
@@ -50,7 +52,7 @@ test('an email the provider does not vouch for finds nobody in the team', async 
 
 test("an account whose email is not on the copy's team is refused at the door and its session is ended", async () => {
   assert.deepEqual(await finishedAt(new MemoryIdentities(makeSignedIn({ email: makeStrangerEmail() }))), [
-    { ok: false, reason: 'omar@elsewhere.example may not sign in to this copy; ask its owner to add you' },
+    notAdmitted(makeStrangerEmail()),
     ['access-1'],
   ]);
 });
@@ -79,7 +81,7 @@ test('an account the provider cannot name after the exchange is refused without 
 
 test("an account made with a password and a team member's email is not that member", async () => {
   assert.deepEqual(await finishedAt(new MemoryIdentities(makeSignedIn({ ways: ['email'] }))), [
-    { ok: false, reason: 'dana@acme.example may not sign in to this copy; ask its owner to add you' },
+    notAdmitted(makeEmail()),
     ['access-1'],
   ]);
 });

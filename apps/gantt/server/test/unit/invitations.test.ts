@@ -10,7 +10,8 @@ import { test } from 'vitest';
 import { InvitationService } from '../../src/application/invitations.ts';
 import { TeamAccess } from '../../src/application/teamAccess.ts';
 import { CountingSecrets, StoppedMoment } from '../access.ts';
-import { MemoryMembers, openCopy } from '../copying.ts';
+import { openCopy } from '../copying.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { makeInvitee, makeInviting, MemoryInvitations } from '../inviting.ts';
 import { makeSignedIn } from '../signingIn.ts';
@@ -28,11 +29,17 @@ test('AC1: the invitation is kept by its digest alone, with who invited whom, fo
   const sent = await invitations.invite(asker, makeInvitee());
   const member = workspaceMember({ email: makeEmail('omar'), person: null, role: 'member', state: 'invited' });
   assert.deepEqual(sent, { member, address: 'acme', token: 'secret-1', expiresAt: 1_800_604_800 });
-  const change = { member, by: makeEmail(), note: 'Invited by a link' };
+  const told = { email: makeEmail('omar'), by: makeEmail(), note: 'Invited by a link' };
   const [name, byName, expiresAt] = ['Omar Reed', 'Dana', 1_800_604_800];
   assert.deepEqual(
-    store.held.map((one) => [one.workspace, one.sent]),
-    [['workspace-1', { ...{ digest: 'sha:secret-1', name, byName }, expiresAt, change }]],
+    store.held.map(({ sent: { change, ...one }, ...held }) => [
+      held.workspace,
+      one,
+      change.email,
+      change.by,
+      change.note,
+    ]),
+    [['workspace-1', { ...{ digest: 'sha:secret-1', name, byName }, expiresAt }, told.email, told.by, told.note]],
   );
 });
 

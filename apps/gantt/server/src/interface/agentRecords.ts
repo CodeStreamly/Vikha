@@ -13,7 +13,6 @@ import { authorOf } from '../application/author.ts';
 import type { Change } from '@vikha/domain';
 import { z } from 'zod';
 import { projectNamed } from '../domain/projects.ts';
-import { isProjectReached } from '../domain/seen.ts';
 import type { Caller } from './agentAnswers.ts';
 import type { Reach } from './agentReach.ts';
 import type { Services } from './services.ts';
@@ -61,7 +60,7 @@ export async function projectSaid(services: Services, said: string | null, reach
   const { projects } = (await services.plan.last()).plan;
   return (
     projectNamed(
-      projects.filter(({ id }) => isProjectReached(reach.access.projects, id)),
+      projects.filter(({ id }) => reach.rights.sees(id)),
       said,
     ) ?? said
   );

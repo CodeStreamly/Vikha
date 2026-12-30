@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { ROLE_TEMPLATES, type Access, type GanttCost, type GanttPayment, type GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { buildPlan } from '../../src/domain/plan.ts';
-import { builtSeen, isProjectReached, planSeen } from '../../src/domain/seen.ts';
+import { builtSeen, planSeen, type Viewer } from '../../src/domain/seen.ts';
 import { makeViewer } from '../planning.ts';
 import { sources } from '../support.ts';
 
@@ -47,7 +47,7 @@ function makeSeenPlan(): GanttPlan {
     ...(third === undefined ? [] : [{ ...third, key: 'AC-3', project: null }]),
   ];
   const projects = [
-    { id: 'site', name: 'Site', priority: 1, team: [] },
+    { id: 'site', name: 'Site', priority: 1, team: ['dev-1'] },
     { id: 'app', name: 'App', priority: 2, team: [] },
   ];
   const worklogs = ['AC-1', 'AC-2', 'AC-3'].map((key) => ({ person: 'dev-1', date: '2026-12-01', hours: 2, key }));
@@ -69,6 +69,12 @@ function makeSeenPlan(): GanttPlan {
 function makeAccess(over: Partial<Access> = {}, areas: Partial<Access['areas']> = {}): Access {
   const template = ROLE_TEMPLATES.manager;
   return { ...template, ...over, areas: { ...template.areas, ...areas } };
+}
+
+/** One limited to the site, on this plan. */
+function limited(): Viewer {
+  const { rights, team } = makeViewer(makeAccess({ projects: ['site'] }));
+  return { rights: rights.over(makeSeenPlan()), team };
 }
 
 /** What of the plan is seen: the ids of each part, and whether its money parts are there. */
@@ -96,28 +102,23 @@ test('one who sees all projects and every area sees the whole plan', () => {
   ]);
 });
 
-test('one limited to the site sees its items, hours and payments, the costs of no project, and nothing unplaced', () => {
-  assert.deepEqual(partsOf(planSeen(makeSeenPlan(), makeViewer(makeAccess({ projects: ['site'] })))), [
+test('one limited to the site sees its items, hours, payments and costs, and nothing of no project', () => {
+  assert.deepEqual(partsOf(planSeen(makeSeenPlan(), limited())), [
     ['site'],
     ['AC-1'],
     ['AC-1'],
     ['p-1'],
-    ['c-1', 'c-3'],
+    ['c-1'],
     [],
     ['USD', undefined, 1],
   ]);
 });
 
-test('without the money area no payment, cost, rate or unplaced receivable leaves; without time off, no day away', () => {
-  assert.deepEqual(partsOf(planSeen(makeSeenPlan(), makeViewer(makeAccess({}, { money: 'none', timeOff: 'none' })))), [
-    ['site', 'app'],
-    ['AC-1', 'AC-2', 'AC-3'],
-    ['AC-1', 'AC-2', 'AC-3'],
-    undefined,
-    undefined,
-    undefined,
-    [undefined, undefined, 0],
-  ]);
+test('without the money area no payment, cost, rate or unplaced receivable leaves; without time off and load, no day away', () => {
+  assert.deepEqual(
+    partsOf(planSeen(makeSeenPlan(), makeViewer(makeAccess({}, { money: 'none', timeOff: 'none', load: 'none' })))),
+    [['site', 'app'], ['AC-1', 'AC-2'], ['AC-1', 'AC-2'], undefined, undefined, undefined, [undefined, undefined, 0]],
+  );
 });
 
 test('a client given no project sees none of them, and no money', () => {
@@ -134,7 +135,7 @@ test('a client given no project sees none of them, and no money', () => {
 
 test('a plan with no money yet, narrowed to the site, still has none', () => {
   const plan = planSeen(makeSeenPlan(), makeViewer(makeAccess({}, { money: 'none' })));
-  assert.deepEqual(partsOf(planSeen(plan, makeViewer(makeAccess({ projects: ['site'] })))), [
+  assert.deepEqual(partsOf(planSeen(plan, limited())), [
     ['site'],
     ['AC-1'],
     ['AC-1'],
@@ -146,7 +147,10 @@ test('a plan with no money yet, narrowed to the site, still has none', () => {
 });
 
 test('the notes about payments go only with the money of every project; one about priorities always', () => {
-  const built = { plan: makeSeenPlan(), notes: ['Payments: p-9: no date', 'Priorities not read: down'] };
+  const built = {
+    plan: makeSeenPlan(),
+    notes: ['Payments: p-9: no date', 'Priorities not read: their page could not be read'],
+  };
   const notesOf = (access: Access): readonly string[] => builtSeen(built, makeViewer(access)).notes;
   assert.deepEqual(
     [
@@ -155,39 +159,35 @@ test('the notes about payments go only with the money of every project; one abou
       notesOf(makeAccess({}, { money: 'none' })),
       builtSeen(built, makeViewer(makeAccess({ projects: ['site'] }))).plan.items.map((item) => item.key),
     ],
-    [built.notes, ['Priorities not read: down'], ['Priorities not read: down'], ['AC-1']],
+    [
+      built.notes,
+      ['Priorities not read: their page could not be read'],
+      ['Priorities not read: their page could not be read'],
+      ['AC-1'],
+    ],
   );
 });
 
 test('a note about time off goes only to one who may see time off', () => {
-  const built = { plan: makeSeenPlan(), notes: ['Time off calendar not read: down', 'Priorities not read: down'] };
+  const built = {
+    plan: makeSeenPlan(),
+    notes: ['Time off calendar not read: down', 'Priorities not read: their page could not be read'],
+  };
   assert.deepEqual(
     [makeAccess(), makeAccess({}, { timeOff: 'none' })].map((access) => builtSeen(built, makeViewer(access)).notes),
-    [built.notes, ['Priorities not read: down']],
+    [built.notes, ['Priorities not read: their page could not be read']],
   );
 });
 
 test('a note that a tracker’s project is not shown goes only to one who sees every project', () => {
-  const built = { plan: makeSeenPlan(), notes: ['Tracker project not shown: ACME', 'Priorities not read: down'] };
+  const built = {
+    plan: makeSeenPlan(),
+    notes: ['Tracker project not shown: ACME', 'Priorities not read: their page could not be read'],
+  };
   assert.deepEqual(
     [makeAccess({}, { money: 'none' }), makeAccess({ projects: ['site'] })].map(
       (access) => builtSeen(built, makeViewer(access)).notes,
     ),
-    [built.notes, ['Priorities not read: down']],
-  );
-});
-
-test('a record is reached by one who sees its project, or every project; one of no project only by the latter', () => {
-  const cases = [
-    ['all', 'site'],
-    ['all', null],
-    [['site'], 'site'],
-    [['site'], 'other'],
-    [['site'], null],
-    [[], 'site'],
-  ] as const;
-  assert.deepEqual(
-    cases.map(([projects, project]) => isProjectReached(projects, project)),
-    [true, true, true, false, false, false],
+    [built.notes, ['Priorities not read: their page could not be read']],
   );
 });

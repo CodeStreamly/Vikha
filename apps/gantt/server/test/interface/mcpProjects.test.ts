@@ -28,6 +28,12 @@ async function naming(
   return { copy, call: callerOf(client, token) };
 }
 
+/** Dana's client over this copy, Dana a manager of this one project. */
+function limitedTo({ plans, naming: projects }: Renaming, project: string): ReturnType<typeof danasClient> {
+  const dana = { role: 'manager', access: { projects: [project] } } as const;
+  return danasClient('propose', { dana, swapped: { plan: plans, projects } });
+}
+
 /** What the lines of the project's history say, by whom, by which agent and why. */
 async function lines({ plans }: Renaming, id = 'harbor'): Promise<unknown[]> {
   const { projects } = (await plans.last()).plan;
@@ -104,7 +110,7 @@ test('the workspace’s key makes a project for the person it names, its history
 });
 
 /** What the page tells one who makes no projects. */
-const NOT_MAKING = 'Only the owner and the managers of this workspace make projects';
+const NOT_MAKING = 'Only someone who may make projects in this workspace makes one';
 
 /** What a client is told of a right its person does not have. */
 const NOT_NAMING = 'The person who allowed this client may not edit the chart of this workspace';
@@ -146,7 +152,9 @@ test.each<[string, Partial<WorkspaceMember>, 'read' | 'propose', readonly [unkno
 );
 
 test('AC4: a project its person does not see is told as one there is none of', async () => {
-  const { copy, call } = await naming({ role: 'manager', access: { projects: ['harbor'] } });
+  const { copy, call: byManager } = await naming();
+  await byManager('create_project', makeHarborSaid());
+  const call = callerOf(await limitedTo(copy, 'harbor'));
   const change = async (project: string): Promise<unknown> =>
     (await call('change_project', { project, code: 'WEB', ...AGREED }))[1];
   assert.deepEqual(

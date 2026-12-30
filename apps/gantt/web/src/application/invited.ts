@@ -15,6 +15,7 @@
 import { InvitationRefusedError, type InvitationPorts, type OpenInvitation } from './invitation.ts';
 import type { ErrorReporter } from './ports.ts';
 import { reportedUnless } from './reporting.ts';
+import type { SignInRefusal } from './signInPage.ts';
 
 /** The account a person is signed in with: its name, null when the page is not told it, and its address. */
 export interface Account {
@@ -23,11 +24,11 @@ export interface Account {
 }
 
 /**
- * A sign-in begun on the page and refused, as the address it came back to says it: the sentence, why the invitation did
- * not let the person in (null: it was not the invitation), and the account refused (null: not told).
+ * A sign-in begun on the page and refused, as the address it came back to says it: why it came to nothing, why the
+ * invitation did not let the person in (null: it was not the invitation), and the account refused (null: not told).
  */
 interface RefusedSignIn {
-  readonly told: string;
+  readonly told: SignInRefusal;
   readonly why: string | null;
   readonly account: string | null;
 }
@@ -41,13 +42,13 @@ export interface Arrival {
 /** What the link shows; `told` is why the sign-in the person came back from came to nothing, null for none. */
 export type InvitationShown =
   /** The invitation, for somebody to sign in with its address. */
-  | { readonly kind: 'signIn'; readonly invitation: OpenInvitation; readonly told: string | null }
+  | { readonly kind: 'signIn'; readonly invitation: OpenInvitation; readonly told: SignInRefusal | null }
   /** The invitation, for the person signed in with its address to join. */
   | {
       readonly kind: 'join';
       readonly invitation: OpenInvitation;
       readonly account: Account;
-      readonly told: string | null;
+      readonly told: SignInRefusal | null;
     }
   /** Why the link does not let them in: its kind, and the sentence of one with no word (null: the word says it all). */
   | {
@@ -55,14 +56,14 @@ export type InvitationShown =
       readonly why: string;
       readonly said: string | null;
       readonly account: Account | null;
-      readonly told: string | null;
+      readonly told: SignInRefusal | null;
     };
 
 /** The kind of a refusal the server gave no word for: the design system then says the sentence. */
 const UNSAID = 'other';
 
 /** What an open invitation shows this account, or nobody signed in with one. */
-function shownTo(account: Account | null, invitation: OpenInvitation, told: string | null): InvitationShown {
+function shownTo(account: Account | null, invitation: OpenInvitation, told: SignInRefusal | null): InvitationShown {
   if (account === null) return { kind: 'signIn', invitation, told };
   const isInvited = account.email.toLowerCase() === invitation.email.toLowerCase();
   if (isInvited) return { kind: 'join', invitation, account, told };

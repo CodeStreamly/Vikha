@@ -13,12 +13,14 @@ import type { Fixed } from '../../src/domain/settingsRunning.ts';
 import { JiraAccounts } from '../../src/infrastructure/atlassian/accounts.ts';
 import { trackerAccounts } from '../../src/infrastructure/atlassian/sources.ts';
 import { PrivateAddressError, publicOnly, type Resolve } from '../../src/infrastructure/publicAddress.ts';
-import { MemoryMembers, openKeptCopy } from '../copying.ts';
+import { openKeptCopy } from '../copying.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { answer } from '../http.ts';
 import { FakeJira } from '../jiraSite.ts';
 import { logged } from '../logging.ts';
 import { makeSignedInApp, sendingAsDana, type Send } from '../signedIn.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 /** The route of the check. */
 const ROUTE = '/api/workspace/tracker';
@@ -222,7 +224,8 @@ test('a copy that holds no workspace checks nothing', async () => {
   const jira = new FakeJira();
   const check = new TrackerCheck(copy, new JiraAccounts(jira.send));
   const asked = { site: 'https://acme.example', email: makeEmail('pm'), token: 'typed-1' };
-  await assert.rejects(check.check('all', asked), { name: 'RefusedError', message: 'This copy holds no workspace' });
+  const message = 'This copy holds no workspace';
+  await assert.rejects(check.check(OWNERS_RIGHTS, asked), { name: 'RefusedError', message });
   assert.deepEqual(jira.asked, []);
 });
 
@@ -288,11 +291,7 @@ test('a check may take a minute in all', async () => {
 test('a check reads at most fifty pages of projects', async () => {
   const jira = new FakeJira();
   jira.pageSize = 1;
-  jira.projects = Array.from({ length: 51 }, (_one, index) => ({
-    id: String(index),
-    key: `P${String(index)}`,
-    name: 'P',
-  }));
+  jira.projects = Array.from({ length: 51 }, (_one, at) => ({ id: String(at), key: `P${String(at)}`, name: 'P' }));
   await assert.rejects(new JiraAccounts(jira.send).seenBy(makeSignIn()), {
     message: 'The tracker did not answer. Try again',
   });

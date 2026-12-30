@@ -6,15 +6,15 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
 import type { AnswerAt } from '../hostBrowser.ts';
 import {
-  givenIn,
   IN_ACME,
   IN_QUILLBROOK,
   letIntoBoth,
-  makeOmar,
   makePlaceRow,
   makeQuillbrookRow,
+  quillbrookRanOut,
   reachIn,
   rowsIn,
   standing,
@@ -77,9 +77,13 @@ test('a client disconnected while it was being moved is not connected any more',
   assert.deepEqual([status, body], [404, { error: 'This client is not connected any more' }]);
 });
 
-test('where no client is the person’s own, nobody’s other workspaces are read', async () => {
-  const { browser, store } = await letIntoBoth();
-  givenIn(store, 'workspace-1', makeOmar());
-  store.beside = () => Promise.reject(new Error('read'));
+test('whose the clients are is asked by the live sign-ins alone, never by one that ran out', async () => {
+  const { browser, store } = await quillbrookRanOut('read');
+  const asked: unknown[] = [];
+  store.letInBy = (people) => {
+    asked.push(people);
+    return Promise.resolve([]);
+  };
   assert.deepEqual(reachIn(await toConnections(browser)), [{ places: undefined, elsewhere: undefined }]);
+  assert.deepEqual(asked, [[{ workspace: 'workspace-1', email: nameEmail('Ola') }]]);
 });

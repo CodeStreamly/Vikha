@@ -2,14 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The hours one without the load area sees: each task's as one sum of nobody on its first day, their own as logged;
- * whoever only logged hours is not named to one limited to some projects, and no problem says who logged them.
+ * whoever logged hours and is not of a project's people is not named to one limited to it, and no problem says who logged them.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type GanttPlan, type Worklog } from '@vikha/domain';
+import { ROLE_TEMPLATES, type Access, type GanttPlan, type RoleRows, type Worklog } from '@vikha/domain';
 import { test } from 'vitest';
+import { isLoadDecisionSeen } from '../../src/domain/seenHours.ts';
+import { makeDismissed } from '../decisions.ts';
 import { planSeen } from '../../src/domain/seen.ts';
 import { problemsSeen } from '../../src/domain/seenProblems.ts';
-import { makeEmptyPlan, makeMilestone, makeViewer } from '../planning.ts';
+import { makeEmptyPlan, makeMilestone, makeViewer, planSentTo } from '../planning.ts';
+import { rightsByEach } from '../rights.ts';
 
 /** Hours of this person on the sub-task. */
 function makeLog(person: string, date: string, hours: number): Worklog {
@@ -38,15 +41,15 @@ function makeAccess(load: Access['areas']['load'], projects: Access['projects'] 
 function told(load: Access['areas']['load']): string[] {
   const viewer = makeViewer(makeAccess(load));
   const on = { today: '2026-12-03', settings: null };
-  return problemsSeen(planSeen(makeLogged(), viewer), viewer, on).map(({ rule }) => rule);
+  return problemsSeen(planSentTo(makeLogged(), viewer), viewer, on).map(({ rule }) => rule);
 }
 
 test('without the load area a task’s hours are one sum on its first day, of nobody', () => {
-  assert.deepEqual(planSeen(makeLogged(), makeViewer(makeAccess('none'))).worklogs, [makeLog('', '2026-12-01', 9)]);
+  assert.deepEqual(planSentTo(makeLogged(), makeViewer(makeAccess('none'))).worklogs, [makeLog('', '2026-12-01', 9)]);
 });
 
 test('without the load area a person’s own hours stay as logged, apart from everybody else’s', () => {
-  assert.deepEqual(planSeen(makeLogged(), makeViewer(makeAccess('none'), 'omar')).worklogs, [
+  assert.deepEqual(planSentTo(makeLogged(), makeViewer(makeAccess('none'), 'omar')).worklogs, [
     makeLog('omar', '2026-12-02', 5),
     makeLog('omar', '2026-12-03', 1),
     makeLog('', '2026-12-01', 3),
@@ -54,15 +57,70 @@ test('without the load area a person’s own hours stay as logged, apart from ev
 });
 
 test('with the load area every hour says whose it is and when', () => {
-  assert.deepEqual(planSeen(makeLogged(), makeViewer(makeAccess('view'))).worklogs, makeLogged().worklogs);
+  assert.deepEqual(planSentTo(makeLogged(), makeViewer(makeAccess('view'))).worklogs, makeLogged().worklogs);
 });
 
-test('without the load area one limited to the site is not told who only logged hours on it', () => {
-  const people = (load: Access['areas']['load']): string[] =>
-    planSeen(makeLogged(), makeViewer(makeAccess(load, ['site']))).people.map(({ id }) => id);
-  assert.deepEqual([people('none'), people('view')], [['dana'], ['dana', 'omar', 'lina']]);
+test('one limited to the site is told who logged hours on it of its own people, and only with the load area', () => {
+  const project = { id: 'site', name: 'Site', priority: 1, team: ['omar'] };
+  const loggers = (load: Access['areas']['load']): string[] =>
+    planSentTo({ ...makeLogged(), projects: [project] }, makeViewer(makeAccess(load, ['site']))).worklogs.map(
+      ({ person }) => person,
+    );
+  assert.deepEqual([loggers('none'), loggers('view')], [[''], ['omar', 'dana', 'omar', '']]);
 });
 
 test('hours logged by another than the assignee are a problem told only with the load area', () => {
   assert.deepEqual([told('none'), told('view')], [[], ['hoursElsewhere']]);
+});
+
+test('a problem of another’s hours said not to be one is told to who sees the load of whom its facts name, and of nobody named to none', () => {
+  const rights = makeViewer(makeAccess('none'), 'omar').rights;
+  const facts = ['n=2;person=omar', 'n=2;person=lina', 'n=2'];
+  assert.deepEqual(
+    facts.map((said) => isLoadDecisionSeen(rights, makeDismissed({ rule: 'hoursElsewhere', facts: said }))),
+    [true, false, false],
+  );
+});
+
+test('hours on a milestone of no project are sent to who sees the plan of every project, also without the money', () => {
+  const { areas } = makeAccess('view');
+  const plan = { ...makeLogged(), items: [makeMilestone({ project: null })] };
+  const sent = planSentTo(plan, makeViewer({ projects: 'all', areas: { ...areas, money: 'none' } }));
+  assert.deepEqual(sent.worklogs, plan.worklogs);
+});
+
+/** The hours sent of a task and of an invoice of the site, two of each by Dana and by Omar, to Dana with these ticks. */
+function hoursSentTo(can: RoleRows): string[] {
+  const people = ['dana', 'omar'].map((id) => ({ id, name: id, short: id, norm: 40 }));
+  const items = [
+    makeMilestone({ type: 'task', assignee: 'omar' }),
+    makeMilestone({ key: 'AC-2', type: 'task', invoice: true }),
+  ];
+  const worklogs = ['AC-1', 'AC-2'].flatMap((key) =>
+    people.map(({ id }) => ({ ...makeLog(id, '2026-12-02', 2), key })),
+  );
+  const projects = [{ id: 'site', name: 'Site', priority: 1, team: ['dana', 'omar'] }];
+  const plan = makeEmptyPlan({ people, projects, items, worklogs });
+  const ground = { people, projects: [{ id: 'site', team: ['dana', 'omar'] }] };
+  const viewer = { rights: rightsByEach([[can, ['site']]], ground, 'dana'), team: new Set(['dana', 'omar']) };
+  return planSeen(plan, viewer).worklogs.map(({ key, person, hours }) => `${key} ${person} ${String(hours)}`);
+}
+
+test('where the costs are open every hour of the project is sent, on tasks that are not sent too', () => {
+  const all = { do: ['see'], whose: 'projects' } as const;
+  assert.deepEqual(
+    [hoursSentTo({ costs: all, load: all }), hoursSentTo({ costs: all })],
+    [
+      ['AC-1 dana 2', 'AC-1 omar 2', 'AC-2 dana 2', 'AC-2 omar 2'],
+      ['AC-1 dana 2', 'AC-2 dana 2', 'AC-1  2', 'AC-2  2'],
+    ],
+  );
+});
+
+test('where the costs are closed no hour tells of an invoice, and of a task not sent only one’s own do', () => {
+  const all = { do: ['see'], whose: 'projects' } as const;
+  assert.deepEqual(
+    [hoursSentTo({ plan: all, load: all }), hoursSentTo({ payments: all })],
+    [['AC-1 dana 2', 'AC-1 omar 2'], ['AC-1 dana 2']],
+  );
 });

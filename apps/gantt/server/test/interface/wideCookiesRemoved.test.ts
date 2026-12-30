@@ -154,7 +154,7 @@ test('a sign-in the answer keeps, and another cookie it drops, are not counted a
     'vikha.local',
     makeAccounts(1, 8).map((one) => wideLine(one)),
   );
-  await browser.ask(`${HOME}/auth/back?code=code-1&state=secret-1`);
+  await browser.ask(`${HOME}/auth/back?code=code-1&state=secret-2`);
   const names = browser.names('vikha.local').map((name) => name.slice(0, 10));
   const verifiers = browser.set.filter((line) => line.startsWith('vikha_verifier=;')).length;
   assert.deepEqual([names, verifiers], [['vikha_in_a', 'vikha_work'], 1]);

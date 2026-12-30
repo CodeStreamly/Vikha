@@ -42,5 +42,6 @@ export async function exportWorkspace(
   if (view === null) throw new RefusedError('This copy holds no workspace');
   const { plan } = await plans.last();
   const from = { plan, view, madeBy: version, madeAt: clock.minute() };
-  return exported(from, await viewerOf(copy, asker), project);
+  const viewer = await viewerOf(copy, asker);
+  return exported(from, { ...viewer, rights: viewer.rights.over(plan) }, project);
 }

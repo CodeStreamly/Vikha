@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import { z } from 'zod';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { EventReader, followedOver } from '../changing.ts';
-import { MemoryMembers } from '../copying.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { danasClient, toldBy } from '../grantPeople.ts';
 import { folder, KeptReports, services } from '../serving.ts';

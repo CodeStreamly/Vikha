@@ -167,8 +167,8 @@ test('what a manager of the site alone does not see is not there: the app, its p
   assert.deepEqual(dana.decisions.told, []);
 });
 
-test('a member, who may only see the chart, decides nothing', async () => {
-  const dana = await deciding({ role: 'member' });
+test('a member who may only see the chart and the tasks decides nothing', async () => {
+  const dana = await deciding({ role: 'member', access: { areas: { tasks: 'view' } } });
   const check = { check: { rule: 'overdue', project: 'site' }, change: makeDecisionChange('check.off') };
   const problem = { problem: { id: 'overdue:AC-1' }, change: makeDecisionChange('problem.dismiss') };
   const mark = { mark: { key: 'AC-1', mark: 'shared', on: true }, change: makeDecisionChange('item.mark') };

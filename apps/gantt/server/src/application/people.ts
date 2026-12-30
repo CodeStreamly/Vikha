@@ -16,5 +16,5 @@ export async function readPeople({ plans, copy, settings }: PeopleSources, asker
   const { hoursMonth } = loadRulesOf((await settings.read())?.settings ?? null);
   const { plan } = await plans.last();
   const reached = new Set(peopleReached(plan, viewer).map(({ id }) => id));
-  return peopleSeen(planSeen(plan, viewer), { team: await copy.team(), hoursMonth, reached }, viewer);
+  return peopleSeen(planSeen(plan, viewer), { team: await copy.team(), hoursMonth, reached }, viewer.rights);
 }

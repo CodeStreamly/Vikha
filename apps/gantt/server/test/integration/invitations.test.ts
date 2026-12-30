@@ -12,6 +12,7 @@ import { test } from 'vitest';
 import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
+import { seatOf } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { digestOf, makeKeptInvitation, makeSentInvitation } from '../inviting.ts';
 import { twoWorkspaces, withMigrated } from './databases.ts';
@@ -34,7 +35,7 @@ function withInvited(
   return withMigrated(async (db) => {
     const ids = await twoWorkspaces(db);
     const store = new DbInvitations(db);
-    assert.equal(await store.send(ids[0], makeSentInvitation('one')), true);
+    await store.send(ids[0], makeSentInvitation('one'));
     await body({ db, store, ids });
   });
 }
@@ -106,18 +107,18 @@ test('AC5: a newer invitation takes the place of the one before, and only it let
 
 test('AC5: a newer invitation sent while the older is joined with leaves one of the two standing', async () => {
   await withInvited(async ({ store, ids }) => {
-    const [isIn, isSent] = await Promise.all([
+    const [joined, sent] = await Promise.allSettled([
       store.redeem(digestOf('one'), ENDS - 1),
       store.send(ids[0], makeSentInvitation('two')),
     ]);
-    assert.notEqual(isIn, isSent);
+    assert.notEqual(joined.status === 'fulfilled' && joined.value, sent.status === 'fulfilled');
   });
 });
 
 test('AC5: a person marked as left does not come in with the link they had', async () => {
   await withInvited(async ({ db, store, ids }) => {
     const left = workspaceMember({ email: makeEmail('omar'), person: null, role: 'finance', state: 'left' });
-    await new DbMembers(db).keep(ids[0], { member: left, by: makeEmail(), note: '' });
+    await new DbMembers(db, assert.fail).change(ids[0], seatOf({ member: left, by: makeEmail(), note: '' }));
     assert.equal(await store.redeem(digestOf('one'), ENDS - 1), false);
   });
 });
@@ -125,10 +126,8 @@ test('AC5: a person marked as left does not come in with the link they had', asy
 test('AC7: somebody in the workspace is not invited: nothing is kept, and they stay in', async () => {
   await withInvited(async ({ db, store, ids }) => {
     await store.redeem(digestOf('one'), ENDS - 1);
-    assert.deepEqual(
-      [await store.send(ids[0], makeSentInvitation('two')), await store.withDigest(digestOf('two'))],
-      [false, null],
-    );
+    await assert.rejects(store.send(ids[0], makeSentInvitation('two')), /in already/);
+    assert.equal(await store.withDigest(digestOf('two')), null);
     assert.partialDeepStrictEqual(await omarIn(db, ids[0]), [{ state: 'active' }]);
   });
 });
@@ -160,7 +159,7 @@ test('AC3: an invitation at its last second, and one whose person is marked as l
   await withInvited(async ({ db, store, ids }) => {
     const atItsEnd = await store.openTo(makeEmail('omar'), ENDS);
     const left = workspaceMember({ email: makeEmail('omar'), person: null, role: 'finance', state: 'left' });
-    await new DbMembers(db).keep(ids[0], { member: left, by: makeEmail(), note: '' });
+    await new DbMembers(db, assert.fail).change(ids[0], seatOf({ member: left, by: makeEmail(), note: '' }));
     assert.deepEqual([atItsEnd, await store.openTo(makeEmail('omar'), ENDS - 1)], [[], []]);
   });
 });

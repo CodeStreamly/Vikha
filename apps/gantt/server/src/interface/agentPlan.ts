@@ -13,12 +13,13 @@ import type { LeftOut, TaskStatus } from '@vikha/domain';
 import { z } from 'zod';
 import { leftToAct, planSources, readPlan, refreshPlan, refreshSummary } from '../application/planReading.ts';
 import { NotConnectedError } from '../application/ports.ts';
+import { OF_COSTS, OF_PAYMENTS } from '../domain/needs.ts';
 import type { Narrowed, PlanAsk } from '../domain/planAsk.ts';
 import { RefusedError } from '../domain/recording.ts';
 import type { Caller } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { askerOf } from './agentReach.ts';
-import { ADDS, CHART, MONEY, READS, tool } from './agentToolSpec.ts';
+import { ADDS, READS, tool } from './agentToolSpec.ts';
 import { firstLine } from './bodies.ts';
 import type { Services } from './services.ts';
 
@@ -97,7 +98,7 @@ async function refreshed(
 /** The tools that read the plan and its money. */
 export const READINGS: readonly Registering[] = [
   tool({
-    ...{ name: 'read_plan', title: 'Read the plan and its problems', hints: READS, need: CHART, input: PLAN_ASK },
+    ...{ name: 'read_plan', title: 'Read the plan and its problems', hints: READS, input: PLAN_ASK },
     description:
       'The plan as the chart draws it; its problems left to act on, the very list the page shows for this person, each ' +
       'with its rule, what it is about and its figures (problems), those the team decided about left out (the plan’s ' +
@@ -116,7 +117,7 @@ export const READINGS: readonly Registering[] = [
     run: planFor,
   }),
   tool({
-    ...{ name: 'read_payments', title: 'Read the payments and their receipts', hints: READS, need: MONEY },
+    ...{ name: 'read_payments', title: 'Read the payments and their receipts', hints: READS, need: OF_PAYMENTS.seen },
     description:
       'Every payment with the money received on it, and those the chart could not place. One project’s: projects. ' +
       'Those expected or paid in a period: from and to.',
@@ -127,20 +128,20 @@ export const READINGS: readonly Registering[] = [
     },
   }),
   tool({
-    ...{ name: 'read_costs', title: 'Read the procurements', hints: READS, need: MONEY, input: COSTS_ASK },
+    ...{ name: 'read_costs', title: 'Read the procurements', hints: READS, need: OF_COSTS.seen, input: COSTS_ASK },
     description:
       'Every procurement: tools, contractors and fees, with their log. One project’s: projects. Those somebody owns: ' +
       'people. Those paid for in a period: from and to.',
     run: async (services, ask, caller) => {
       const { plan, filter } = await planFor(services, ask, caller);
-      return partsRead({ costs: plan.costs }, filter);
+      return partsRead({ costs: plan.costs ?? [] }, filter);
     },
   }),
 ];
 
 /** The refresh. */
 export const REFRESH: Registering = tool({
-  ...{ name: 'refresh_plan', title: 'Pull the tasks again and rebuild the plan', input: REFRESH_ASK, need: CHART },
+  ...{ name: 'refresh_plan', title: 'Pull the tasks again and rebuild the plan', input: REFRESH_ASK },
   description:
     'Reads the task tracker again, as the page’s Refresh does. answer: summary says in short when the tasks were ' +
     'read, how many there are, how many were added, changed or removed since the last read, how many problems are ' +

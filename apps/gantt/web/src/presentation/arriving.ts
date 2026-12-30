@@ -24,6 +24,7 @@ import {
   type SignedInPerson,
   type WaitingSession,
 } from '../application/session.ts';
+import type { SignInRefusal } from '../application/signInPage.ts';
 import { mustSayWho } from '../application/who.ts';
 import { isFirstVisit } from './firstVisit.ts';
 import { INVITE_PAGE } from './invitation.ts';
@@ -51,7 +52,7 @@ interface Screens<W> {
   /** Somebody in no workspace: the steps of making theirs, or the list of the invitations that wait for them. */
   readonly wait: (session: WaitingSession) => void;
   /** The copy itself, saying why the sign-in that ended here was refused; null when none was. */
-  readonly open: (session: PageSession, refusal: string | null) => void;
+  readonly open: (session: PageSession, refusal: SignInRefusal | null) => void;
 }
 
 /** The copy opened at its start in place of the page asked for, saying why a sign-in that ended there was refused. */

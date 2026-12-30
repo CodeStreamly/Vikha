@@ -8,7 +8,7 @@
  */
 import type { Settings } from '@vikha/domain';
 import { settingsUnchanged, type KeptSettings } from '../domain/conflict.ts';
-import { isProjectReached, OutOfReachError, peopleReached } from '../domain/seen.ts';
+import { OutOfReachError, peopleReached } from '../domain/seen.ts';
 import { everyonesAsked, isEveryonesLeft, settingsAsked, settingsSeen, sightOf } from '../domain/settingsSeen.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
 import type { SettingsStore } from './ports.ts';
@@ -24,7 +24,7 @@ export interface SettingsSources {
 /** What the asker sees of the settings, by the plan as last built. */
 async function sightFor({ plans, copy }: SettingsSources, asker: Asker): Promise<ReturnType<typeof sightOf>> {
   const viewer = await viewerOf(copy, asker);
-  return sightOf(viewer, peopleReached((await plans.last()).plan, viewer));
+  return sightOf(viewer.rights, peopleReached((await plans.last()).plan, viewer));
 }
 
 /** The settings kept as the asker sees them; null before anyone saved any. */
@@ -60,7 +60,7 @@ export async function keepSettings(
   sent: { readonly settings: Settings; readonly seen: number | null },
 ): Promise<KeptSettings> {
   const [kept, sight] = [await sources.settings.read(), await sightFor(sources, asker)];
-  const [isLimited, held] = [!isProjectReached(asker.access.projects, null), kept?.settings ?? {}];
+  const [isLimited, held] = [!asker.rights.sees(null), kept?.settings ?? {}];
   const own = settingsAsked(sent.settings, held, sight);
   const asked = isLimited ? everyonesAsked(own, held) : own;
   if (isLimited) everyonesLeft(kept, asked, sent.seen);

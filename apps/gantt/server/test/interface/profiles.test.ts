@@ -188,12 +188,14 @@ test('a body that changes nothing, or says it wrong, is refused', async () => {
   assert.deepEqual(statuses, [400, 400, 400, 400, 400]);
 });
 
-test('a photo is given to one who sees the person, and to nobody else', async () => {
+test('a photo is given to one who sees the person, the chart open to them or not, and to nobody else', async () => {
   const store = new MemoryProfiles();
   await store.keep(makeEmail('pat'), { picture: makePicture() });
   const seeing = await known(store);
   const narrowed = await known(store, { role: 'client', person: null, access: { projects: [] } });
-  const off = await known(store, { access: { areas: { chart: 'none' } } });
-  const statuses = await Promise.all([seeing, narrowed, off].map(async (one) => (await photo(one, 'pm-1/picture'))[0]));
-  assert.deepEqual(statuses, [200, 404, 403]);
+  const chartless = await known(store, { access: { areas: { chart: 'none' } } });
+  const statuses = await Promise.all(
+    [seeing, narrowed, chartless].map(async (one) => (await photo(one, 'pm-1/picture'))[0]),
+  );
+  assert.deepEqual(statuses, [200, 404, 200]);
 });

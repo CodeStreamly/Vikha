@@ -19,6 +19,7 @@ import { makeTaskAdding, makeTaskChanging } from '../ownTasks.ts';
 import { makeViewer } from '../planning.ts';
 import { makeProjectChange, MemoryProjects, namingOver } from '../projects.ts';
 import { importedDoc, MemoryPayments, storedPayment } from '../support.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 /** Dana, who sees everything, asking of the tasks. */
 const DANA: TaskAsker = { viewer: makeViewer(ROLE_TEMPLATES.manager), by: 'dev-1' };
@@ -44,7 +45,7 @@ function harbor(code: string | null = 'VH', decisions = new MemoryDecisions()) {
     /** Give «Harbor» this key. */
     key: async (next: string) => {
       const seen = projects.known.find(({ id }) => id === 'harbor')?.log?.length ?? 0;
-      return naming.change({ id: 'harbor', seen, projects: 'all' }, { code: next }, makeProjectChange());
+      return naming.change({ id: 'harbor', seen, rights: OWNERS_RIGHTS }, { code: next }, makeProjectChange());
     },
     /** Every own task by its title, with the keys it has and had. */
     called: async () =>
@@ -124,7 +125,7 @@ test('AC3: a payment, a mark and a problem said not to be one are still of the t
     [await paidFor(), plan.marks, plan.dismissed?.map(({ id }) => id)],
     [['HB-1', 'HB-2'], { 'HB-1': { shared: true } }, ['overdue:HB-1']],
   );
-  const opened = { id: 'PL-1', seen: storedPayment('PL-1').log.length, projects: 'all' } as const;
+  const opened = { id: 'PL-1', seen: storedPayment('PL-1').log.length, rights: OWNERS_RIGHTS } as const;
   const change = { action: 'payment.edit', by: 'pm-1', comment: 'agreed', summary: '' } as const;
   const answered = await money.change(opened, { terms: { title: 'Second half' } }, change);
   assert.deepEqual([answered.epic, answered.task], ['HB-1', 'HB-2']);

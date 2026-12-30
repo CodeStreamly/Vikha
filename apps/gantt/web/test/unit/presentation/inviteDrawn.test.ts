@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { InvitationRefusedError, inviting } from '../../../src/application/invitation.ts';
+import { readingOf } from '../../../src/application/rolesKept.ts';
 import type { PageSession } from '../../../src/application/session.ts';
 import { mountInvitation } from '../../../src/presentation/invitation.ts';
 import { makeDrawnPage, openDesignSystem } from '../../designSystem.ts';
@@ -51,6 +52,15 @@ for (const why of OVER) {
   });
 }
 
+void test('#689: each word the server has for a sign-in that let nobody in is one the design system says in its own', async () => {
+  const { SIGNIN_ERRORS } = await openDesignSystem();
+  const words = ['cancelled', 'expired', 'AccessDenied', 'not-a-member', 'no-workspace'] as const;
+  assert.deepEqual(
+    words.filter((word) => !SIGNIN_ERRORS.includes(word)),
+    [],
+  );
+});
+
 void test('AC3: each word the server says for a refusal has a title of its own, and none of them is that of a word unknown here', async () => {
   const kinds = [...OVER, 'otherAddress', 'unproven', 'a word of a later version'];
   const read = await Promise.all(kinds.map((why) => readBy(makeSession('Omar'), 'en', why)));
@@ -71,7 +81,7 @@ void test('AC5: only an address that reads as one is sent an invitation', () => 
 });
 
 void test('AC6: the same address invited twice is one person in «Team and access», with the last link', async () => {
-  const ports = { server: fakeInvitations().server, reporter: reporter(), roles: vikha.GanttRoles };
+  const ports = { server: fakeInvitations().server, reporter: reporter(), roles: readingOf(vikha.GanttRoles) };
   const { onInvite } = inviting(ports, '2026-12-03');
   const emails = [makeEmail('omar')];
   const [first, again] = [

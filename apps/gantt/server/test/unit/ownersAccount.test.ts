@@ -8,15 +8,16 @@
  * Ola entered Acme by her name and owns it; `ola@acme.example` is her account.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, workspaceMember } from '@vikha/domain';
+import { workspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
-import { authorOf, viewerOf } from '../../src/application/author.ts';
+import { authorOf, chartPersonOf } from '../../src/application/author.ts';
 import { ownsCopy } from '../../src/application/copyOwner.ts';
 import { TeamAccess } from '../../src/application/teamAccess.ts';
 import { TrackerMatchService } from '../../src/application/trackerMatch.ts';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { exampleCleared } from '../../src/domain/example.ts';
-import { changeMember, memberFor, rosterMembers, type Roster } from '../../src/domain/members.ts';
+import { memberFor, rosterMembers, type Roster } from '../../src/domain/members.ts';
+import { changeMember } from '../../src/domain/seatChanges.ts';
 import { nameAsStored, nameGivenBack, ownersAccount, passKept } from '../../src/domain/ownersAccount.ts';
 import { knownAs, placeOf } from '../../src/domain/ownerAddresses.ts';
 import { deletable, roleIn, type Workspace } from '../../src/domain/workspace.ts';
@@ -25,6 +26,7 @@ import { makeKeptWorkspace, makeSeedTeam, openKeptCopy } from '../copying.ts';
 import { makeEmail, makeMember } from '../factories.ts';
 import { makeOwnersPass } from '../signInClients.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
+import { judged } from '../rights.ts';
 
 /** The address Ola is known by, as she entered by her name, and the one of her account. */
 const [OLA, ACCOUNT] = [nameEmail('Ola'), makeEmail('ola')];
@@ -135,10 +137,10 @@ test('a row kept for the account changes nothing of the owner’s, and the owner
 
 test('by the account the owner changes another’s access; nobody changes the owner’s by either address', () => {
   const dana = workspaceMember({ email: makeEmail('dana'), person: 'dana', role: 'finance' });
-  assert.equal(changeMember(makeOlasRoster(), ACCOUNT, dana).role, 'finance');
+  assert.equal(changeMember(judged(makeOlasRoster()), ACCOUNT, dana).role, 'finance');
   const [byName, byAccount] = [OLA, ACCOUNT].map((email) => {
     const owner = workspaceMember({ email, person: 'pm', role: 'member' });
-    return () => changeMember(makeOlasRoster(), OLA, owner);
+    return () => changeMember(judged(makeOlasRoster()), OLA, owner);
   });
   assert.throws(() => byName?.(), /The owner’s access is all of it/);
   assert.throws(() => byAccount?.(), /The owner’s access is all of it/);
@@ -156,7 +158,6 @@ test('who the owner said they are in the tracker by one address holds for the ot
   const { copy } = await openKeptCopy(makeOlas({ team: makeSeedTeam() }));
   const matching = new TrackerMatchService(copy);
   await matching.match(ACCOUNT, { person: 'pm-1', comment: '', lead: '' });
-  const asker = { access: ROLE_TEMPLATES.owner, email: ACCOUNT };
   const offers = await Promise.all([OLA, ACCOUNT].map((email) => matching.offer(email)));
   assert.deepEqual(
     [copy.held()?.settings.matches, offers.map((offer) => [offer?.current, offer?.asks])],
@@ -168,7 +169,10 @@ test('who the owner said they are in the tracker by one address holds for the ot
       ],
     ],
   );
-  assert.deepEqual([(await viewerOf(copy, asker)).person, await authorOf(copy, ACCOUNT, 'dev-1')], ['pm-1', 'pm-1']);
+  assert.deepEqual(
+    [chartPersonOf(copy, await copy.team(), ACCOUNT), await authorOf(copy, ACCOUNT, 'dev-1')],
+    ['pm-1', 'pm-1'],
+  );
 });
 
 test('an owner the team names by their account is on the chart as that person by the name too, and is not asked', async () => {

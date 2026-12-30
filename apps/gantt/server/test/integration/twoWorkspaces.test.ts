@@ -208,6 +208,7 @@ const TABLES = [
   'workspace_invitations',
   'workspace_log',
   'workspace_members',
+  'workspace_roles',
   'workspace_visits',
 ];
 

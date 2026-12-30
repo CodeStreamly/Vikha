@@ -49,7 +49,7 @@ function itemOf(task: OwnTaskTold, standing: Standing): GanttItem {
     ...keptFields(task, standing),
     ...{ key: task.key, type: drawnType(type.id, type.level), title, project, parent, epic: null, start, due },
     ...{ status: drawn.status, cat: drawn.cat, assignee, estimate, spent: null, blocks: [...blocks] },
-    ...{ created: dayOf(task.made.at), closed: task.closed, history: task.history.filter(isSaid) },
+    ...{ created: dayOf(task.made.at), closed: task.closed, history: task.history.filter(isSaid), made: task.made },
     ...blocked(task, standing),
     ...(task.formerKeys.length === 0 ? {} : { formerKeys: [...task.formerKeys] }),
   };

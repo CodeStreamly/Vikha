@@ -2656,10 +2656,31 @@
         "Dialog"
       ]
     },
+    "VK-787": {
+      "issue": 787,
+      "parts": [
+        "AccessPreview",
+        "AppSidebar",
+        "FilterBar",
+        "GanttLook",
+        "GanttMenu",
+        "PhoneView",
+        "ProblemsDialog",
+        "WorkspaceMark",
+        "pageMenu"
+      ]
+    },
     "VK-798": {
       "issue": 798,
       "parts": [
         "GanttView.stone"
+      ]
+    },
+    "VK-806": {
+      "issue": 806,
+      "parts": [
+        "GanttSources",
+        "SourceDialog"
       ]
     }
   }

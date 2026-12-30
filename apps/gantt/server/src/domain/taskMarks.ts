@@ -7,12 +7,12 @@
  * The labels are one set for the whole workspace: a word that differs from a label in use only in its capitals or its
  * spaces is that label, and is written as it is.
  *
- * @security every label saved - one that stands only on tasks the person does not see is written as they typed it, so
+ * @security every label saved - one that stands only on tasks the person is not sent whole is written as they typed it, so
  *   the answer never tells that it is in use there
  */
 import { labelsInUse, labelsKept, type TaskDraft, type WorkLevel } from '@vikha/domain';
 import type { OwnTask } from './ownTasks.ts';
-import type { TaskSight } from './taskPlaces.ts';
+import { isTaskWhole, type TaskSight } from './taskPlaces.ts';
 import { TaskRefusedError } from './taskRefusals.ts';
 
 /** What the labels asked of a task are read beside. */
@@ -24,10 +24,10 @@ interface Labelling {
   readonly task?: OwnTask;
 }
 
-/** What is asked of a task, its labels in the spelling in use on the other tasks the person sees. */
+/** What is asked of a task, its labels in the spelling in use on the other tasks the person is sent whole. */
 export function labelled<Asked extends Partial<TaskDraft>>(asked: Asked, { tasks, sight, task }: Labelling): Asked {
   if (asked.labels === undefined) return asked;
-  const others = tasks.filter(({ key }) => key !== task?.key && sight.isSeen(key));
+  const others = tasks.filter(({ key, draft }) => key !== task?.key && isTaskWhole(draft, sight));
   const inUse = labelsInUse(others.map(({ draft }) => draft.labels));
   return { ...asked, labels: labelsKept(asked.labels, { had: task?.draft.labels ?? null, inUse }) };
 }

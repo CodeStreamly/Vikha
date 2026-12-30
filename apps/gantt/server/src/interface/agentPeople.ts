@@ -13,6 +13,7 @@
 import type { CardContacts, GanttPerson } from '@vikha/domain';
 import { z } from 'zod';
 import { keepCard, type CardAsked } from '../application/personCards.ts';
+import { OF_PEOPLE } from '../domain/needs.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { peopleReached } from '../domain/seen.ts';
 import type { Caller } from './agentAnswers.ts';
@@ -74,9 +75,9 @@ function contactsOf({ card }: GanttPerson): CardContacts {
 }
 
 /** Refuse a change that names nothing, or days of leave from one who may not set them. */
-function checked(said: Said, { access }: Caller): void {
+function checked(said: Said, person: string, { rights }: Caller): void {
   if (Object.keys(said).length === 0) throw new RefusedError('Name at least one field to change');
-  if (said.leave !== undefined && access.areas.timeOff !== 'edit') {
+  if (said.leave !== undefined && !rights.mayByRole('timeOff', 'decide', person)) {
     throw new RefusedError('Only one who may edit time off sets the days of leave');
   }
 }
@@ -88,7 +89,7 @@ async function changed(
   caller: Caller,
 ): Promise<{ readonly person: GanttPerson }> {
   const { person: id, by, comment, ...said } = sent;
-  checked(said, caller);
+  checked(said, id, caller);
   const person = await personOf(services, id, caller);
   const fields = Object.entries(CALLED).flatMap(([field, called]) => (field in said ? [called] : []));
   const asked: CardAsked = { person: id, seen: person.card?.log.length ?? 0, card: { ...contactsOf(person), ...said } };
@@ -101,7 +102,7 @@ async function changed(
 export const PEOPLE_CHANGED: readonly Registering[] = [
   tool({
     ...{ name: 'change_person', title: 'Change a person’s card', hints: CHANGES, input: CHANGE },
-    need: { area: 'people', level: 'edit' },
+    need: OF_PEOPLE.changed,
     description:
       'Changes the fields named of a person’s card and leaves the others as they are: what they do, how they are ' +
       'reached, their working weeks, whose public holidays are theirs, and their days of leave a year. Only for one ' +

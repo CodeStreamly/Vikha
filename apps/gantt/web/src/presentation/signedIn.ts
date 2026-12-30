@@ -31,8 +31,8 @@ export interface SignedInHere {
   /** The way out: done once the session is ended and the page leads on; a rejection is said by GanttApp. */
   readonly onSignOut: (how: PressHow) => Promise<void>;
   readonly switcher: SwitcherHere;
-  /** Why the sign-in they came back from was refused, said once over the plan; null when none was. */
-  readonly refusal: string | null;
+  /** Why the sign-in they came back from was refused, in the viewer's language as it stands; null when none was. */
+  readonly refusal: () => string | null;
 }
 
 /** The workspace shown when the list could not be read: the one open, named by the copy's host. */
@@ -105,6 +105,7 @@ export function whoProps(
 > {
   if (signedIn === null) return {};
   const { opening, onSwitch, onAdd, onSignIn } = signedIn.switcher;
+  const why = signedIn.refusal();
   return {
     ...(signedIn.member === null ? {} : { author: signedIn.member }),
     member: ownRow(signedIn),
@@ -116,6 +117,6 @@ export function whoProps(
     onWorkspace: onSwitch,
     ...(onAdd === null ? {} : { onAddWorkspace: onAdd }),
     ...(onSignIn === null ? {} : { onSignIn }),
-    ...(signedIn.refusal === null ? {} : { notice: { id: 'signIn', text: signedIn.refusal, kind: 'failed' } }),
+    ...(why === null ? {} : { notice: { id: 'signIn', text: why, kind: 'failed' } }),
   };
 }

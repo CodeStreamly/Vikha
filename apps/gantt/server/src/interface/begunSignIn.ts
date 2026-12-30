@@ -68,3 +68,15 @@ export function begunSignIn(c: Ctx): BegunSignIn | null {
   const { page, trial, ...proof } = parsed.data;
   return { proof, page: returnPage(page, siteOrigin(c)), trial };
 }
+
+/**
+ * The sign-in this browser began that the answer at this address is to; null when it keeps none, or a later one.
+ *
+ * @remarks
+ * It keeps one, the last: a sign-in begun in another tab since takes the place of the one before. An answer that names
+ * no state is taken for one to it, and proves it by its verifier.
+ */
+export function begunOf(c: Ctx): BegunSignIn | null {
+  const [begun, state] = [begunSignIn(c), c.req.query('state')];
+  return state === undefined || state === begun?.proof.state ? begun : null;
+}

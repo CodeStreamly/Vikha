@@ -143,13 +143,13 @@ test('the answer reaches the sign-in server with its state, the address it came 
   const identities = new MemoryIdentities();
   const url = await signingIn(identities, async (at) => {
     const headers = { Cookie: BEGUN };
-    await ask(`${at}/auth/back?code=code-9&state=state-9`, { headers });
+    await ask(`${at}/auth/back?code=code-9&state=secret-2`, { headers });
     await ask(`${at}/auth/back?code=code-9`, { headers });
     return at;
   });
   const back = `${url}/auth/back`;
   assert.deepEqual(identities.answered, [
-    [{ code: 'code-9', state: 'state-9', back }, makeProof()],
+    [{ code: 'code-9', state: 'secret-2', back }, makeProof()],
     [{ code: 'code-9', state: '', back }, makeProof()],
   ]);
 });
@@ -162,7 +162,7 @@ test('a sign-in the person cancelled goes back to the page with its reason and n
     [back.status, back.headers['location'], cookiesSet(back.headers['set-cookie'])],
     [
       302,
-      '/?signIn=The%20person%20cancelled',
+      '/?signIn=The%20person%20cancelled&signInWhy=cancelled',
       ['vikha_verifier=; Path=/auth; Max-Age=0; HttpOnly; Secure; SameSite=Lax'],
     ],
   );
@@ -177,7 +177,7 @@ test('a code the server refuses, or one without its verifier, keeps nobody signe
     [refused, unproven],
     [
       { cookies: '', location: '/?signIn=The%20code%20is%20not%20valid' },
-      '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again',
+      '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again&signInWhy=expired',
     ],
   );
 });

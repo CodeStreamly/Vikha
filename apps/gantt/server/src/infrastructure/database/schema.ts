@@ -8,10 +8,10 @@
  * `YYYY-MM-DD` and a timestamp as `YYYY-MM-DD HH:MM:SS` text (`connect` sets those parsers), so no value passes
  * through a JavaScript Date and its time zone. jsonb comes parsed and is validated where it is read.
  */
-import type { AccessRole } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
 import type { AgentTables } from './agentTables.ts';
 import type { PlanTables } from './decisionTables.ts';
+import type { MemberTables } from './memberTables.ts';
 import type { InvitationTables, LogColumns, SignInTables, UpdateTables } from './updateTables.ts';
 
 /** A numeric column: text read, a decimal text or a number written. */
@@ -40,25 +40,6 @@ interface WorkspacesTable {
   address: string;
   settings: Json;
   secrets: string | null;
-  created_at: Defaulted<string>;
-  updated_at: string | null;
-}
-
-/** One person in one workspace whose role or rights were set, who was invited or who left. */
-interface WorkspaceMembersTable {
-  id: Generated<string>;
-  workspace_id: string;
-  email: string;
-  person: string | null;
-  /** Never `owner`: the database refuses it, since the workspace's settings name the owner. */
-  role: AccessRole;
-  access: Json;
-  state: Defaulted<'invited' | 'active' | 'left'>;
-  invited_at: string | null;
-  joined_at: string | null;
-  left_at: string | null;
-  changed_by: string | null;
-  change_note: Defaulted<string>;
   created_at: Defaulted<string>;
   updated_at: string | null;
 }
@@ -226,10 +207,17 @@ interface CostTables {
 
 /** Every table: the workspace and the copy's mark, the shared settings, rates, updates, sign-in, money and agents. */
 export interface Database
-  extends PaymentTables, CostTables, PlanTables, AgentTables, UpdateTables, SignInTables, InvitationTables {
+  extends
+    PaymentTables,
+    CostTables,
+    PlanTables,
+    AgentTables,
+    MemberTables,
+    UpdateTables,
+    SignInTables,
+    InvitationTables {
   settings: SettingsTable;
   workspaces: WorkspacesTable;
-  workspace_members: WorkspaceMembersTable;
   workspace_log: WorkspaceLogTable;
   copy_marks: CopyMarksTable;
   entered_names: EnteredNamesTable;

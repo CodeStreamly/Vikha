@@ -9,6 +9,8 @@ import { NotFoundError, type PaymentsService } from '../application/money.ts';
 import { projectAdd, projectSave } from './projectBodies.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
+import { NamingRefusedError, NOT_REMEMBERED } from '../domain/naming.ts';
+import { LackingRightError } from '../domain/needs.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { OutOfReachError } from '../domain/seen.ts';
 import { NotTheirsError } from '../domain/taskRights.ts';
@@ -21,7 +23,7 @@ import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson } from './signIn.ts';
 import { authorOf, type Asker } from '../application/author.ts';
 import { keepSettings, readSettings, type SettingsSources } from '../application/sharedSettings.ts';
-import { accessIn, askerIn, makerIn, namingAccessIn, NamingRefusedError } from './rights.ts';
+import { askerIn, makerIn, namingRightsIn, rightsIn } from './rights.ts';
 
 /** A currency code. */
 const CURRENCY = /^[A-Z]{3,5}$/u;
@@ -45,6 +47,7 @@ const REFUSALS = [
   [ConflictError, 409],
   [OutOfReachError, 403],
   [NamingRefusedError, 403],
+  [LackingRightError, 403],
   [DecisionRefusedError, 403],
   [NotTheirsError, 403],
 ] as const;
@@ -157,21 +160,15 @@ export async function authored<C extends { readonly by: string }>(c: Ctx, servic
   return { ...change, by: await authorOf(services.workspace, person?.email ?? null, change.by) };
 }
 
-/** Why an assignment that remembers the name is refused to one who may not name the project. */
-export const NOT_REMEMBERED =
-  'Only one who may change what the project is called may remember this name: ' +
-  'assign the payment without remembering it';
-
 /** A payment's receipts, its new terms or what is said of its money kept, recorded by the person the request comes from. */
 function savedPayment(c: Ctx, services: Services, id: string): Promise<Response> {
   const saving = { name: 'payment', what: 'receipt or payment change', missing: 'payment' } as const;
   return saved(c, saving, async (text) => {
     const sent = paymentSave(text);
-    const opened = { id, seen: sent.seen, projects: accessIn(c, services).projects };
+    const opened = { id, seen: sent.seen, rights: rightsIn(c) };
     const money: PaymentsService = services.money;
     if ('said' in sent) return money.say(opened, await authored(c, services, sent.said));
-    if ('asked' in sent && 'terms' in sent.asked && sent.asked.remember === true)
-      namingAccessIn(c, services, NOT_REMEMBERED);
+    if ('asked' in sent && 'terms' in sent.asked && sent.asked.remember === true) namingRightsIn(c, NOT_REMEMBERED);
     return 'asked' in sent
       ? money.change(opened, sent.asked, await authored(c, services, sent.change))
       : money.save(opened, sent.received, await authored(c, services, sent.change));
@@ -184,7 +181,7 @@ async function savedCost(c: Ctx, services: Services): Promise<Response> {
   return saved(c, saving, async (text) => {
     const [cost, change] = costSave(text);
     const recorded = await authored(c, services, change);
-    return services.costs.save(cost, recorded, accessIn(c, services).projects);
+    return services.costs.save(cost, recorded, rightsIn(c));
   });
 }
 
@@ -192,10 +189,9 @@ async function savedCost(c: Ctx, services: Services): Promise<Response> {
 function savedProject(c: Ctx, services: Services, id: string): Promise<Response> {
   const saving = { name: 'project', what: 'project change', missing: 'project' } as const;
   return saved(c, saving, async (text) => {
-    const { projects } = namingAccessIn(c, services);
+    const opened = { id, rights: namingRightsIn(c) };
     const { seen, asked, change } = projectSave(text);
-    const opened = { id, seen, projects };
-    return services.projects.change(opened, asked, await authored(c, services, change));
+    return services.projects.change({ ...opened, seen }, asked, await authored(c, services, change));
   });
 }
 

@@ -22,7 +22,7 @@
  * name's: there every name gets 403 with `reason: "account-only"`, and so does, at the copy's own address, a name that
  * is in such workspaces alone.
  */
-import { mayAddProjects, type MemberRights } from '@vikha/domain';
+import type { MemberRights } from '@vikha/domain';
 import type { Hono, MiddlewareHandler } from 'hono';
 import type { KeptName } from '../application/signInPorts.ts';
 import type { Entered } from '../application/workspacePorts.ts';
@@ -70,11 +70,12 @@ export async function toldOf<P extends { readonly email: string }>(
 ): Promise<Told<P>> {
   const member = await team.memberOf(person.email);
   const rights = member === null ? null : { role: member.role, access: member.access, state: member.state };
+  const isMaker = member !== null && (await team.rightsOf(member, person.email)).may('plan', 'create');
   return {
     ...person,
     email: mailboxOf(person.email),
     rights,
-    ...(mayAddProjects(member) ? { newProjects: true } : {}),
+    ...(isMaker ? { newProjects: true } : {}),
   };
 }
 

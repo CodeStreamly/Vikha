@@ -9,11 +9,12 @@
  * anything else is reported and answered with a line that holds no detail.
  */
 import { OutOfReachError } from '../domain/seen.ts';
-import type { AccessArea, AccessLevel } from '@vikha/domain';
 import { NotFoundError } from '../application/money.ts';
 import { StoreAwayError } from '../application/ports.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
+import { NamingRefusedError } from '../domain/naming.ts';
+import { isMet, LackingRightError, type Need } from '../domain/needs.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { NotTheirsError } from '../domain/taskRights.ts';
 import { NotOwnerError } from '../domain/workspace.ts';
@@ -45,9 +46,20 @@ export function refusal(message: string): Answer {
 
 /** The refusals the page would show, answered to an agent with their message. */
 const READABLE = [
-  ...[NotFoundError, RefusedError, ConflictError, NotOwnerError],
-  ...[OutOfReachError, DecisionRefusedError, NotTheirsError],
+  ...[RefusedError, ConflictError, NotOwnerError],
+  ...[OutOfReachError, DecisionRefusedError, NotTheirsError, NamingRefusedError],
 ];
+
+/**
+ * What an agent is told of this error; null for one the page would not show either.
+ *
+ * @security a record that is not there and one that may not be seen are told in the same words
+ */
+function readable(error: unknown): string | null {
+  if (error instanceof NotFoundError) return `Nothing called «${error.message}» is there, or it may not be seen`;
+  if (error instanceof LackingRightError) return beyondPerson(error.does);
+  return error instanceof Error && READABLE.some((kind) => error instanceof kind) ? error.message : null;
+}
 
 /** Run the use case and show what it gives; an error of it is answered as {@link settled} answers one. */
 export function answered(services: Services, work: () => Promise<unknown>): Promise<Answer> {
@@ -59,9 +71,8 @@ export async function settled<T>(services: Services, work: () => Promise<T>): Pr
   try {
     return await work();
   } catch (error: unknown) {
-    if (error instanceof Error && READABLE.some((kind) => error instanceof kind)) {
-      return refusal(error.message);
-    }
+    const said = readable(error);
+    if (said !== null) return refusal(said);
     services.reporter.report(error, { source: 'mcp' });
     return refusal(error instanceof StoreAwayError ? AWAY : 'Something went wrong on the server');
   }
@@ -78,7 +89,7 @@ export interface Hints {
 /**
  * Who calls: whether they may record changes, whether they hold the workspace's own key (its owner's), whether what the
  * whole copy shares is reached from the workspace they work in, the copy's MCP entry as they reached it, which the
- * copy's own links are built from, and the access and person they act with.
+ * copy's own links are built from, and the rights and person they act with.
  */
 export interface Caller extends Reach {
   readonly mayPropose: boolean;
@@ -101,17 +112,9 @@ const FIRSTS_ONLY =
 const READ_ONLY =
   'This client may only read: the person who connected it can let it record changes in Settings → Connections';
 
-/** The area of the workspace a tool reaches and the level it takes, as the page's route for the same needs. */
-export interface Need {
-  readonly area: AccessArea;
-  readonly level: 'view' | 'edit';
-  /** Another area that lets the tool run at the same level; its answer then holds only what that area shows. */
-  readonly orArea?: AccessArea;
-}
-
 /**
  * Who may run a tool: any caller for one that reads, one that may propose for one that records, the owner for some;
- * and only one whose person reaches its area at its level.
+ * and only one whose person has the right it needs.
  */
 interface Allowed {
   readonly hints: Pick<Hints, 'readOnlyHint'>;
@@ -119,20 +122,18 @@ interface Allowed {
   readonly isOwnersOnly?: boolean;
   /** Only from where the whole copy is reached: it acts on all of it, as the page's updates do. */
   readonly isCopyWide?: boolean;
-  /** The area and level it takes; none for a tool anyone in the workspace may run. */
+  /** The right it takes; none for a tool anyone in the workspace may run. */
   readonly need?: Need;
 }
 
-/** The rank of a level, so that edit includes view. */
-const RANK: Readonly<Record<AccessLevel, number>> = { none: 0, view: 1, edit: 2 };
+/** What a caller is told whose person may not do this: `edit the money`. */
+function beyondPerson(does: string): string {
+  return `The person who allowed this client may not ${does} of this workspace`;
+}
 
-/** Why this caller's person may not reach what the tool needs; null when they may, or it needs nothing. */
-function beyondReach(need: Need | undefined, caller: Caller): string | null {
-  if (need === undefined) return null;
-  const { areas } = caller.access;
-  const held = Math.max(RANK[areas[need.area]], need.orArea === undefined ? 0 : RANK[areas[need.orArea]]);
-  if (held >= RANK[need.level]) return null;
-  return `The person who allowed this client may not ${need.level} the ${need.area} of this workspace`;
+/** Why this caller's person may not do what the tool needs; null when they may, or it needs nothing. */
+function beyondReach(need: Need | undefined, { rights }: Caller): string | null {
+  return need === undefined || isMet(rights, need) ? null : beyondPerson(need.told);
 }
 
 /** Why this caller may not run the tool; null when it may. */

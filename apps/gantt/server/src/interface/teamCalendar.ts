@@ -27,7 +27,7 @@ import { cookie, cookieOf } from './cookies.ts';
 import { ownPage } from './pages.ts';
 import { answeredOrRefused } from './refusals.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import { accessIn } from './rights.ts';
+import { rightsIn } from './rights.ts';
 import type { ServedWorkspaces, Services, Site } from './services.ts';
 import { askingPerson } from './signIn.ts';
 
@@ -62,7 +62,7 @@ function withCookie(answer: Response, line: string): Response {
 function begun(c: Ctx, services: Services): Response {
   const person = askingPerson(c, services);
   if (person === null) return json(c, 401, { error: 'Enter first' });
-  const beginner = { email: person.email, projects: accessIn(c, services).projects };
+  const beginner = { email: person.email, rights: rightsIn(c) };
   const began = services.calendar.begin(beginner, `${siteOrigin(c)}${CALENDAR_BACK}`);
   if (began === null)
     return json(c, 409, { error: 'This copy connects no calendar: it has no sign-in client of its own' });

@@ -9,21 +9,32 @@
  * the members' store; the rules are `domain/members.ts`. While the workspace is entered by its owner's account alone
  * (`domain/accountAlone.ts`), nobody known by a name is in it: their rows stay, and hold again once the names do.
  */
-import type { WorkspaceMember } from '@vikha/domain';
+import { workspaceMember, type RoleSpace, type WorkspaceMember } from '@vikha/domain';
 import { isByAccountAlone, type SignInNow } from '../domain/accountAlone.ts';
 import { mailboxOf } from '../domain/enteredNames.ts';
-import { changeMember, memberFor, rosterMembers, type Roster } from '../domain/members.ts';
+import { memberFor, rosterMembers, type Roster } from '../domain/members.ts';
 import { RefusedError } from '../domain/recording.ts';
+import { Rights, spaceOf, type PlanGround } from '../domain/rights.ts';
+import { changeMember } from '../domain/seatChanges.ts';
 import type { Team } from '../domain/team.ts';
 import type { Workspace } from '../domain/workspace.ts';
-import type { MembersStore } from './ports.ts';
+import { chartPersonOf } from './author.ts';
+import type { ErrorReporter, MembersStore, SeatsKept } from './ports.ts';
+import type { PlanService } from './refresh.ts';
 
-/** What the team's access reads of the copy: the workspace held now, a name given back to it since, and its team. */
+/**
+ * What the team's access reads of the copy: the workspace held now, a name given back to it since, its team, and the
+ * plan whose projects and people rights are of.
+ */
 interface HeldWorkspace {
   held(): Workspace | null;
   nameRead(): Promise<Workspace | null>;
   team(): Promise<Team>;
+  parts(): { readonly plans: Pick<PlanService, 'ground'> };
 }
+
+/** The projects and people of a plan that could not be read: a role on every project is all that reaches any. */
+const NO_GROUND: PlanGround = { projects: [], people: [] };
 
 /** A workspace's id and address with everyone its access is read from. */
 interface Held {
@@ -32,25 +43,31 @@ interface Held {
   readonly roster: Roster;
 }
 
+/** What the team's access has beside the workspace: the copy's sign-in as it stands at each call, and where failures are told. */
+interface AccessWays {
+  readonly signInNow?: (() => SignInNow) | undefined;
+  readonly reporter?: ErrorReporter;
+}
+
 /** The team's access in the copy's workspace. */
 export class TeamAccess {
   readonly #copy: HeldWorkspace;
   readonly #store: MembersStore;
-  readonly #signInNow: (() => SignInNow) | undefined;
+  readonly #ways: AccessWays;
 
   /**
-   * Over the copy's workspace, the members kept for it and the copy's sign-in as it stands at each call; with none told,
-   * the names stay a way in.
+   * Over the copy's workspace, the members kept for it and the copy's ways; with no sign-in told, the names stay a way
+   * in.
    */
-  constructor(copy: HeldWorkspace, store: MembersStore, signInNow?: () => SignInNow) {
+  constructor(copy: HeldWorkspace, store: MembersStore, ways: AccessWays = {}) {
     this.#copy = copy;
     this.#store = store;
-    this.#signInNow = signInNow;
+    this.#ways = ways;
   }
 
   /** Whether the workspace is entered by its owner's account alone now, so that no name opens it. */
   async isByAccountAlone(): Promise<boolean> {
-    const [held, now] = [await this.#copy.nameRead(), this.#signInNow?.()];
+    const [held, now] = [await this.#copy.nameRead(), this.#ways.signInNow?.()];
     return held !== null && now !== undefined && isByAccountAlone(held.settings, now);
   }
 
@@ -79,16 +96,55 @@ export class TeamAccess {
   }
 
   /**
-   * Keep the member's role, rights and state as the asker, by their email, set them, saying why.
+   * Keep the member's role, rights and state as the asker, by their email, set them, saying why; judged on the seats
+   * as they stand when it is kept.
    *
    * @throws NotAllowedError when the asker may not make the change; RefusedError when the copy holds no workspace.
    */
   async change(by: string, member: WorkspaceMember, note: string): Promise<WorkspaceMember> {
     const held = await this.held();
     if (held === null) throw new RefusedError('The copy holds no workspace');
-    const kept = changeMember(held.roster, by, member);
-    await this.#store.keep(held.id, { member: kept, by: by.toLowerCase(), note });
-    return kept;
+    const [space, author, email] = [await this.space(), by.toLowerCase(), member.email.toLowerCase()];
+    const judge = ({ members, hasComeIn }: SeatsKept): WorkspaceMember =>
+      changeMember({ roster: { ...held.roster, kept: members }, space, hasComeIn }, by, member);
+    return this.#store.change(held.id, { email, by: author, note, judge });
+  }
+
+  /**
+   * What this member may do, their own records those of whom the chart names for the email (null: the copy's owner).
+   *
+   * @remarks
+   * The owner has every right whatever the plan holds, so nothing is read for them.
+   */
+  async rightsOf(member: WorkspaceMember, email: string | null): Promise<Rights> {
+    const person = chartPersonOf(this.#copy, await this.#copy.team(), email);
+    const space = member.role === 'owner' ? spaceOf(NO_GROUND, []) : await this.space();
+    return new Rights(space, { ...member, person });
+  }
+
+  /** The rights of a request that names nobody on a copy without sign-in: its owner's. */
+  ownersRights(): Promise<Rights> {
+    return this.rightsOf(workspaceMember({ email: '', person: null, role: 'owner' }), null);
+  }
+
+  /**
+   * What the workspace's rights are read from: the roles it keeps, the plan's projects and people.
+   *
+   * @remarks
+   * A plan that cannot be read leaves no project to have a role on, and the settings that mend it open to whoever has
+   * them; why it could not be is reported.
+   */
+  async space(): Promise<RoleSpace> {
+    const workspace = this.#copy.held();
+    const roles = workspace === null ? [] : await this.#store.roles(workspace.id);
+    const ground = await this.#copy
+      .parts()
+      .plans.ground()
+      .catch((error: unknown) => {
+        this.#ways.reporter?.report(error, { action: 'read the plan the rights are of' });
+        return NO_GROUND;
+      });
+    return spaceOf(ground, roles);
   }
 
   /** The workspace held now with its owner, team and kept members; null in an empty copy. */

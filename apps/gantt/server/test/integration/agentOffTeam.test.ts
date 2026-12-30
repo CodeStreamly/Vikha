@@ -13,6 +13,7 @@ import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
+import { seatOf } from '../memoryMembers.ts';
 import { makeCodePlace } from '../access.ts';
 import { makeEmail, makeIssuedToken } from '../factories.ts';
 import { makeKey, makeTeamToml } from '../workspaces.ts';
@@ -59,9 +60,9 @@ test('AC6, AC7: one taken off the team and put back finds no client there; those
 });
 
 /** Dana kept as a member of the workspace. */
-function keepDana(db: Kysely<Database>, workspace: string): Promise<void> {
+async function keepDana(db: Kysely<Database>, workspace: string): Promise<void> {
   const member = workspaceMember({ email: makeEmail(), person: null, role: 'member' });
-  return new DbMembers(db).keep(workspace, { member, by: makeEmail('nadia'), note: '' });
+  await new DbMembers(db, assert.fail).change(workspace, seatOf({ member, by: makeEmail('nadia'), note: '' }));
 }
 
 test.each<[string, (db: Kysely<Database>, workspace: string) => Promise<void>, TeamToml]>([

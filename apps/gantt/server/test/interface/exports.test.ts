@@ -65,27 +65,29 @@ test('AC2: a query that names no project’s id, or asks for anything else, is r
   assert.deepEqual(await answers[0]?.json(), { error: "a project's id" });
 });
 
-test('AC3: a member gets no money, and one off the people area no email of anybody', async () => {
+test('AC3: a member gets no money, and one off the people area no email but their own', async () => {
   const [member, off] = [
     await (await askedByDana({ role: 'member' })).text(),
     await (await askedByDana({ role: 'manager', access: { areas: { people: 'none' } } })).text(),
   ];
   assert.deepEqual([exportRead(member).money, member.includes(makeEmail())], [null, true]);
-  assert.deepEqual([off.includes('@'), exportRead(off).plan.people.length], [false, 3]);
+  const told = exportRead(off).plan.people.map(({ email }) => email);
+  assert.deepEqual([told.filter((email) => email !== null), told.length], [[makeEmail()], 3]);
+  assert.deepEqual(new Set(off.match(/[\w.]+@[\w.]+/gu)), new Set([makeEmail()]));
 });
 
-test('AC3: one who may not see the chart, or who left, exports nothing', async () => {
+test('AC3: one who sees neither the chart nor the tasks is given their own with what it is under, and one who left no file', async () => {
   const [off, left] = [
-    await askedByDana({ access: { areas: { chart: 'none' } } }),
+    await askedByDana({ access: { areas: { chart: 'none', tasks: 'none' } } }),
     await askedByDana({ role: 'manager', state: 'left' }),
   ];
   assert.deepEqual(
     [
-      [off.status, await off.json()],
+      [off.status, exportRead(await off.text()).plan.items.map(({ key }) => key)],
       [left.status, await left.json()],
     ],
     [
-      [403, { error: 'You may not view the chart of this workspace' }],
+      [200, ['AC-1', 'AC-9']],
       [403, { error: 'You are not in this workspace' }],
     ],
   );

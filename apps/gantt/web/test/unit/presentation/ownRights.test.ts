@@ -15,13 +15,18 @@ import { makeRights, makeSignedInHere } from '../../signingIn.ts';
 
 const design = await openDesignSystem();
 
+/** The invented plan with one project, «Site», which nobody is on. */
+const makeSite = (): ReturnType<typeof plan> => ({
+  ...plan(),
+  projects: [{ id: 'site', name: 'Site', priority: 1, team: [] }],
+});
+
 /** Which of these buttons a person off the team, in this role, is offered on this screen. */
 function offered(role: AccessRole, screen: string, buttons: readonly string[]): string[] {
   const { window, buttons: drawn } = makeDrawnWindow(design, screen);
   const signedIn = makeSignedInHere({ member: null, rights: makeRights({ role }) });
   const draw = mountPage({ ...makePageDeps(window), signedIn });
-  const projects = [{ id: 'site', name: 'Site', priority: 1, team: [] }];
-  draw({ plan: { ...plan(), projects }, strip: '', state: 'ready' }, {});
+  draw({ plan: makeSite(), strip: '', state: 'ready' }, {});
   return drawn().filter((button) => buttons.includes(button));
 }
 
@@ -42,8 +47,9 @@ void test('#459 AC1, AC2: a project’s window offers changing it to who may edi
 });
 
 void test('#777: the menu has no activity log while the page is given none, and its address opens the portfolio', () => {
-  const { window, menu } = makeDrawnWindow(design, 'log');
-  mountPage({ ...makePageDeps(window), signedIn: makeSignedInHere() })({ plan: plan(), strip: '', state: 'ready' }, {});
+  const { window, menu } = makeDrawnWindow(design, 'log?fp=site');
+  const draw = mountPage({ ...makePageDeps(window), signedIn: makeSignedInHere() });
+  draw({ plan: makeSite(), strip: '', state: 'ready' }, {});
   const rows = menu();
   assert.deepEqual(
     [rows.filter((row) => /log$/iu.test(row)), rows.filter((row) => row.endsWith('*'))],

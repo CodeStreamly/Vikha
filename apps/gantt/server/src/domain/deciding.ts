@@ -5,8 +5,8 @@
  * that a check leaves it alone.
  *
  * @remarks
- * Each decision is one more line; nothing already decided is changed. Whoever edits a rule's area (`areaOfRule`)
- * decides about its problems, in the projects they see; a check of the whole workspace is its settings', and that check
+ * Each decision is one more line; nothing already decided is changed. Whoever may change what a rule is about (`ruleKinds.ts`)
+ * decides about its problems, in the projects where they may; a check of the whole workspace is its settings', and that check
  * and a problem of no single project are decided about by a person who sees every project.
  *
  * @security one who decides - a decision goes to everybody, so it is taken only from one who may change what it is
@@ -14,7 +14,6 @@
  */
 import {
   areaOfRule,
-  type Access,
   type Change,
   type CheckAction,
   type CheckDecision,
@@ -25,6 +24,9 @@ import {
   type LogEntry,
 } from '@vikha/domain';
 import { changeProblem, logged, RefusedError } from './recording.ts';
+import type { Rights } from './rights.ts';
+import { kindOfRule } from './ruleKinds.ts';
+import { mayWithTask } from './taskRights.ts';
 import { refuseUnlessAllSeen } from './wholeWorkspace.ts';
 
 /** A decision about a check, with its line of the history. */
@@ -54,7 +56,7 @@ export class DecisionRefusedError extends Error {
 /** A decision about to be made: who asks and why, their rights, the plan's people, and now to the minute. */
 export interface Deciding<A extends string> {
   readonly change: Change<A>;
-  readonly access: Access;
+  readonly rights: Rights;
   readonly people: ReadonlySet<string>;
   readonly at: string;
 }
@@ -82,10 +84,12 @@ function entryFor<A extends string>({ change, people, at }: Deciding<A>): LogEnt
   return logged(change, at);
 }
 
-/** Refuse one who does not edit the area this rule is of. */
-function refuseUnlessEditor({ areas }: Access, rule: string): void {
-  const area = areaOfRule(rule);
-  if (areas[area] !== 'edit') throw new DecisionRefusedError(`You may not edit the ${area}, so not decide about this`);
+/** Refuse one who may not change what this rule is about on the project: none named, on any; null, on every one. */
+function refuseUnlessEditor(rights: Rights, rule: string, project?: string | null): void {
+  const kind = kindOfRule(rule);
+  if (kind === null || !rights.may(kind, 'change', project)) {
+    throw new DecisionRefusedError(`You may not edit the ${areaOfRule(rule)}, so not decide about this`);
+  }
 }
 
 /**
@@ -100,12 +104,14 @@ export function checkDecided(
   { rule, project }: Pick<CheckDecision, 'rule' | 'project'>,
   deciding: Deciding<CheckAction>,
 ): CheckDecided {
-  refuseUnlessEditor(deciding.access, rule);
-  if (project === null && deciding.access.areas.settings !== 'edit') {
+  const { rights } = deciding;
+  refuseUnlessEditor(rights, rule, project ?? undefined);
+  if (project === null && !rights.may('settings', 'change')) {
     throw new DecisionRefusedError('Only one who edits the settings decides about a check of the whole workspace');
   }
   if (project === null) {
-    refuseUnlessAllSeen(deciding.access.projects, 'decides about a check of the whole workspace');
+    refuseUnlessAllSeen(rights, 'decides about a check of the whole workspace');
+    refuseUnlessEditor(rights, rule, null);
   }
   return { rule, project, entry: entryFor(deciding) };
 }
@@ -120,8 +126,12 @@ export function problemDecided(
   { id, rule, project, facts }: Pick<Dismissal, 'id' | 'rule' | 'project' | 'facts'>,
   deciding: Deciding<DismissalAction>,
 ): ProblemDecided {
-  refuseUnlessEditor(deciding.access, rule);
-  if (project === null) refuseUnlessAllSeen(deciding.access.projects, 'decides about a problem of no single project');
+  const { rights } = deciding;
+  refuseUnlessEditor(rights, rule, project ?? undefined);
+  if (project === null) {
+    refuseUnlessAllSeen(rights, 'decides about a problem of no single project');
+    refuseUnlessEditor(rights, rule, null);
+  }
   return { id, rule, project, facts, entry: entryFor(deciding) };
 }
 
@@ -134,18 +144,19 @@ function markProblem({ type }: GanttItem, mark: ItemMark): string | null {
 /**
  * The mark set on the task or taken off it.
  *
- * @throws DecisionRefusedError when the person may not edit the chart; RefusedError when the task takes no such mark,
- * or as {@link entryFor}.
- *
- * @knownIssue design - the page offers the mark to whoever may edit the tasks, here it takes the right to the chart
- * (#794)
+ * @throws DecisionRefusedError when the person may not change that task; RefusedError when it takes no such mark, or as
+ * {@link entryFor}.
  */
 export function markDecided(
   item: GanttItem,
   { mark, on: isOn }: { readonly mark: ItemMark; readonly on: boolean },
   deciding: Deciding<'item.mark'>,
 ): MarkDecided {
-  if (deciding.access.areas.chart !== 'edit') throw new DecisionRefusedError('You may not edit the chart');
+  if (!mayWithTask(deciding.rights, 'change', { ...item, isOver: item.type === 'epic' })) {
+    throw new DecisionRefusedError(
+      `You may not change the ${item.type === 'epic' ? 'milestones' : 'tasks'} of this workspace`,
+    );
+  }
   const problem = markProblem(item, mark);
   if (problem !== null) throw new RefusedError(problem);
   return { item: item.key, mark, isOn, entry: entryFor(deciding) };

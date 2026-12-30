@@ -7,8 +7,9 @@
  * It runs in the workspace the call means (`agentPlaces.ts`), and a caller that may not run it there is told why
  * instead ({@link refusedFor}); the tools a person confirms first ask on their own (`agentAsks.ts`).
  */
+import type { Need } from '../domain/needs.ts';
 import { z } from 'zod';
-import { answered, refusal, refusedFor, type Caller, type Hints, type Need } from './agentAnswers.ts';
+import { answered, refusal, refusedFor, type Caller, type Hints } from './agentAnswers.ts';
 import { inPlace, MEANT, type Registering } from './agentPlaces.ts';
 import { without } from '../domain/recording.ts';
 import type { Services } from './services.ts';
@@ -62,9 +63,3 @@ export function reading(
 ): Registering {
   return tool({ ...named, hints: READS, input: NOTHING, run: (services, _sent, caller) => run(services, caller) });
 }
-
-/** What reading the chart needs. */
-export const CHART: Need = { area: 'chart', level: 'view' };
-
-/** What reading money needs. */
-export const MONEY: Need = { area: 'money', level: 'view' };

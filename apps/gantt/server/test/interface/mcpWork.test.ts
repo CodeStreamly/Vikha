@@ -10,12 +10,14 @@
 import assert from 'node:assert/strict';
 import { USUAL_WORK, type WorkLists } from '@vikha/domain';
 import { test } from 'vitest';
+import { z } from 'zod';
 import { app, tool } from '../agent.ts';
 import { answerIn, makePlaces } from '../agentPlaces.ts';
 import { danasClient, toldBy } from '../grantPeople.ts';
 import { makeEmail } from '../factories.ts';
 import { MemoryWork } from '../memoryWork.ts';
 import { makeLumenWork, makeWorkStatus, makeWorkType, statusCalled, typeCalled } from '../work.ts';
+import { roleWith } from '../oneRight.ts';
 import { makeLumenTasks, makeWorkingAgent, WHY } from '../workingAgent.ts';
 
 /** What the line in the history of each change says. */
@@ -124,6 +126,13 @@ test('AC4: a status or a type that tasks have is asked where they go, with how m
   );
 });
 
+test('a status is kept by tasks the person does not see too, told of with no number', async () => {
+  const { client, call } = await makeWorkingAgent({ dana: { role: 'member' }, lists: makeRoomyWork() });
+  client.members.held.push(roleWith(['settings.change']));
+  const [, said] = await call('remove_status', { status: 'Pitches', ...WHY });
+  assert.match(String(said), /^The status «Pitches» has tasks \(none you see\): /u);
+});
+
 test('AC4: a status or a type that tasks have goes once it is said where they go', async () => {
   const { work, call } = await makeWorkingAgent({ lists: makeRoomyWork() });
   await call('remove_status', { status: 'Pitches', to: 'ideas', ...WHY });
@@ -227,12 +236,21 @@ test('AC7: every tool that changes the lists needs the settings’ right, and a 
   );
 });
 
-test('AC7: a client whose person may see neither the chart nor the tasks reads no lists', async () => {
+test('AC7: a client whose person may see neither the chart nor the tasks reads the lists, counted by the tasks sent', async () => {
   const { call } = await makeWorkingAgent({ dana: { access: { areas: { chart: 'none', tasks: 'none' } } } });
-  assert.deepEqual(await call('read_statuses_and_types'), [
-    true,
-    'The person who allowed this client may not view the chart of this workspace',
-  ]);
+  const [isError, lists] = await call('read_statuses_and_types');
+  const { statuses } = z.object({ statuses: z.array(z.object({ id: z.string(), tasks: z.number() })) }).parse(lists);
+  assert.deepEqual(
+    [isError, statuses.map(({ id, tasks }) => [id, tasks])],
+    [
+      false,
+      [
+        ['ideas', 0],
+        ['cut', 0],
+        ['aired', 1],
+      ],
+    ],
+  );
 });
 
 test('with the workspace’s key a change is kept by the person of the plan it names, and by nobody else', async () => {

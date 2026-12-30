@@ -17,7 +17,7 @@ import { ConnectionsKeeper } from '../../../src/application/connections.ts';
 import { NoAccessError } from '../../../src/application/noAccess.ts';
 import { openAgentKey } from '../../../src/presentation/agentKey.ts';
 import { openConnectionsPart } from '../../../src/presentation/connections.ts';
-import { fakeConnections, makeConnection } from '../../connecting.ts';
+import { fakeConnections, makeConnection, makeSigning } from '../../connecting.ts';
 import { reporter } from '../../fixtures.ts';
 import { fakeKeys, makeKeptState, makeKeyState } from '../../keys.ts';
 
@@ -179,7 +179,7 @@ void test('the clients and the key are one part of the page, and both are read a
   const store = fakeConnections([makeConnection()]);
   const { deps, source, here } = makePart();
   await here.opened;
-  const part = openConnectionsPart(new ConnectionsKeeper(store, 'https://acme.vikha.example/mcp'), deps);
+  const part = openConnectionsPart(new ConnectionsKeeper(store, 'https://acme.vikha.example/mcp'), deps, makeSigning());
   await part.again();
   await part.again();
   const { mcp, agentKey } = part.props();

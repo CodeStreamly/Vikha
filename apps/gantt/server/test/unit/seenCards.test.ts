@@ -20,9 +20,10 @@ import {
 import { test } from 'vitest';
 import { withCard } from '../../src/domain/keepingCards.ts';
 import { planSeen } from '../../src/domain/seen.ts';
-import { isAgreementSeen, withCardSeen } from '../../src/domain/seenCards.ts';
+import { withCardSeen } from '../../src/domain/seenCards.ts';
 import { makeCardChange, makeCardSent, makeCardStep, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
 import { makeEmptyPlan, makePeopleAway, makeViewer } from '../planning.ts';
+import { rightsTo } from '../rights.ts';
 
 /** The change of the terms, by Lee, with a reason. */
 const RAISED = makeCardStep({ by: 'dev-9', comment: 'A raise', before: { terms: '' } });
@@ -46,7 +47,7 @@ function makeLooking(people: AccessLevel, money: AccessLevel, projects: Access['
 
 /** Dana as one with this access sees them, being this person. */
 function danaSeenBy(access: Access, person: string | null): GanttPerson | undefined {
-  const { people } = planSeen(makeCardedPlan(), { ...makeViewer(access), person });
+  const { people } = planSeen(makeCardedPlan(), makeViewer(access, person));
   return people.find(({ id }) => id === 'dev-1');
 }
 
@@ -81,7 +82,7 @@ test('AC2: without the people area no card is sent, whatever is seen of the mone
 });
 
 test('AC2: the agreement is for one who sees both people and money, and for the person themself', () => {
-  const seenBy = (access: Access, person: string | null): boolean => isAgreementSeen({ access, person }, 'dev-1');
+  const seenBy = (access: Access, person: string | null): boolean => cardSeenBy(access, person)?.contract !== undefined;
   assert.deepEqual(
     [
       seenBy(makeLooking('view', 'view'), 'pm-1'),
@@ -95,7 +96,7 @@ test('AC2: the agreement is for one who sees both people and money, and for the 
 
 test('AC1: one limited to a project is told the names of who changed the card they see, and nobody else', () => {
   const named = (access: Access, person: string): string[] =>
-    planSeen(makeCardedPlan(), { ...makeViewer(access), person }).people.map(({ id }) => id);
+    planSeen(makeCardedPlan(), makeViewer(access, person)).people.map(({ id }) => id);
   assert.deepEqual(
     [named(makeLooking('none', 'none', ['site']), 'dev-1'), named(makeLooking('view', 'none', ['site']), 'pm-1')],
     [['dev-1', 'pm-1', 'dev-9'], ['pm-1']],
@@ -105,7 +106,7 @@ test('AC1: one limited to a project is told the names of who changed the card th
 test('who changed a card is named only where that card is seen; a person with no card names nobody', () => {
   const plan = makeCardedPlan();
   const authors = (access: Access, person: string | null): (string | null)[] => [
-    ...authorsIn({ ...plan, people: plan.people.map((one) => withCardSeen(one, { access, person })) }),
+    ...authorsIn({ ...plan, people: plan.people.map((one) => withCardSeen(one, rightsTo(access, person))) }),
   ];
   assert.deepEqual(
     [
@@ -138,7 +139,7 @@ test('#424 AC2, #425: the weeks and the countries of somebody go to whoever sees
 test('#265 AC6: that a name is the person’s own choice goes to them alone, whatever the others may see', () => {
   const people = makePeopleAway(['dev-1', 'pm-1']).people.map((one) => ({ ...one, named: 'person' as const }));
   const seen = ['dev-1', 'pm-1', null].map((person) =>
-    planSeen(makeEmptyPlan({ people }), { ...makeViewer(ROLE_TEMPLATES.owner), person }).people.map((one) => [
+    planSeen(makeEmptyPlan({ people }), makeViewer(ROLE_TEMPLATES.owner, person)).people.map((one) => [
       one.id,
       'named' in one,
     ]),

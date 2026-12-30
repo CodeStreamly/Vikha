@@ -8,9 +8,9 @@
  * A client's rights are read from its grant on every call, so a change holds for the tokens it already has, and a
  * disconnected client's tokens are refused from the next call on, or go on in the workspaces it still works in.
  */
-import type { AgentRights, Connection, Grant } from '../domain/access.ts';
+import type { AgentRights, Connection, Grant, UsedGrant } from '../domain/access.ts';
 import { AgentAccess, type AccessParts } from './access.ts';
-import type { PlacesMove } from './accessPorts.ts';
+import type { PersonIn, PlacesMove } from './accessPorts.ts';
 import type { AgentAccessStore, AgentConnections, Moment } from './ports.ts';
 import { TokenService } from './tokens.ts';
 import { NotFoundError } from './money.ts';
@@ -52,6 +52,11 @@ export class Connections {
   /** Every live grant of the connections these grants are of, in whichever workspaces. */
   beside(grants: readonly string[]): Promise<Grant[]> {
     return this.#whole.beside(grants);
+  }
+
+  /** Every live grant of the connections one of these people let into their workspace; nothing is read for nobody. */
+  letInBy(people: readonly PersonIn[]): Promise<UsedGrant[]> {
+    return people.length === 0 ? Promise.resolve([]) : this.#whole.letInBy(people);
   }
 
   /** Move a connection to another set of workspaces, at once; false, changing nothing, when it stood elsewhere. */

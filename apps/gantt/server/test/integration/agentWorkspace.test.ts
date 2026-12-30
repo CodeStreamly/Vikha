@@ -15,7 +15,7 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 import { authorizeQuery, callWith, exchangeFields, posted, toCopy, tokenRequest } from '../authorizing.ts';
-import { makePlaceRow } from '../lettingIn.ts';
+import { makeUnaddressedRow } from '../lettingIn.ts';
 import { CALLBACK } from '../factories.ts';
 import { eventsClient } from '../asking.ts';
 import { firstOf } from '../following.ts';
@@ -79,8 +79,8 @@ test(
       const quillbrook = { id: on.ids.quillbrook, name: 'Quillbrook Studio' };
       const shown = { client: { name: 'Acme Agent' }, person: { name: 'Dana', email: null } };
       const places = [
-        makePlaceRow({ ...acme, person: 'Dana' }),
-        makePlaceRow({ ...quillbrook, person: 'Dana', role: 'manager' }),
+        makeUnaddressedRow({ ...acme, person: 'Dana' }),
+        makeUnaddressedRow({ ...quillbrook, person: 'Dana', role: 'manager' }),
       ];
       return {
         given: [before, after].map((answer): unknown => JSON.parse(answer.body)),
@@ -115,7 +115,7 @@ test(
 );
 
 test(
-  'AC6: a refreshed connection stays in its workspace, and Settings lists it there only',
+  'AC6: a refreshed connection stays in its workspace, and Settings tells its person so in their other one too',
   async () => {
     const run = await withEntered(async (on) => {
       await joinQuillbrook(on, 'active');
@@ -124,9 +124,14 @@ test(
       const fields = { grant_type: 'refresh_token', client_id: client, refresh_token: first.refresh_token };
       const next = ANSWERS.tokens.parse(JSON.parse((await asking(on, on.ids.acme, tokenRequest(fields))).body));
       const listed = await asking(on, on.ids.acme, toCopy('/api/connections'));
-      return [await planOf(on, next.access_token, on.ids.acme), JSON.parse(listed.body) as unknown];
+      const { clients } = ANSWERS.listed.parse(JSON.parse(listed.body));
+      return [await planOf(on, next.access_token, on.ids.acme), clients.map(({ places }) => places)];
     });
-    assert.deepEqual(run, ['Quillbrook', { clients: [] }]);
+    const places = [
+      { name: 'Workspace', rights: null },
+      { name: 'Quillbrook Studio', rights: 'propose' },
+    ];
+    assert.deepEqual(run, ['Quillbrook', [places]]);
   },
   RUN,
 );

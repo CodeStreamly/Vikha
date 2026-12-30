@@ -83,12 +83,12 @@ type Known = Asker & { readonly email: string };
  * @throws NotThemselvesError when they are not that person.
  */
 export async function changeProfile(
-  { copy, profiles }: ProfileKeeping,
+  { profiles }: Pick<ProfileKeeping, 'profiles'>,
   asker: Known,
   asked: { readonly person: string | null; readonly change: ProfileChange },
 ): Promise<void> {
-  const { person } = await viewerOf(copy, asker);
-  if (person !== asked.person) throw new NotThemselvesError('Only the person themselves changes their name and photo');
+  if (asker.rights.person !== asked.person)
+    throw new NotThemselvesError('Only the person themselves changes their name and photo');
   await profiles.keep(asker.email, asked.change);
 }
 

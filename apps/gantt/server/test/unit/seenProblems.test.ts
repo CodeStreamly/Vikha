@@ -5,11 +5,12 @@
  * week over the norm only with the load area.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type GanttPlan, type Settings } from '@vikha/domain';
+import { ROLE_TEMPLATES, type Access, type GanttPlan, type RoleRows, type Settings } from '@vikha/domain';
 import { test } from 'vitest';
 import { planSeen } from '../../src/domain/seen.ts';
 import { problemsSeen } from '../../src/domain/seenProblems.ts';
-import { makeEmptyPlan, makeMilestone, makePlanPayment, makeViewer } from '../planning.ts';
+import { makeEmptyPlan, makeMilestone, makePlanPayment, makeViewer, viewerOver } from '../planning.ts';
+import { rightsByEach } from '../rights.ts';
 
 /** Dana, 40 hours a week, and two projects, the site and the app, with this in them. */
 function makeTwoProjects(over: Partial<GanttPlan>): GanttPlan {
@@ -35,7 +36,7 @@ function makeTroubled(): GanttPlan {
 
 /** The ids of the problems one with this access is told on this day. */
 function told(access: Access, today = '2026-12-03', settings: Settings | null = null): string[] {
-  const viewer = makeViewer(access);
+  const viewer = viewerOver(makeTroubled(), makeViewer(access));
   return problemsSeen(planSeen(makeTroubled(), viewer), viewer, { today, settings }).map(({ id }) => id);
 }
 
@@ -54,7 +55,7 @@ function makeAcross(): GanttPlan {
 
 /** What one with this access is told on 3 Dec 2026 of work nobody is assigned to and of work overdue: which and why. */
 function toldAcross(access: Access): string[] {
-  const viewer = makeViewer(access);
+  const viewer = viewerOver(makeAcross(), makeViewer(access));
   return problemsSeen(planSeen(makeAcross(), viewer), viewer, { today: '2026-12-03', settings: null })
     .filter(({ rule }) => rule === 'noAssignee' || rule === 'overdue')
     .map(({ key, msg }) => `${key ?? ''} ${msg}`);
@@ -107,6 +108,42 @@ test('work somebody is assigned to is never told as nobody’s, whatever of the 
   assert.deepEqual(
     told.filter((one) => one.startsWith('AC-3')),
     ['AC-3 overdueByMs'],
+  );
+});
+
+/** Whether one with these ticks on the site is asked for the task that bills its milestone, which the plan holds or not. */
+function isBillAsked(can: RoleRows, isThere: boolean): boolean {
+  const milestone = makeMilestone({ key: 'AC-1', cat: 'progress', status: 'In Progress' });
+  const bill = makeMilestone({ key: 'AC-2', type: 'task', invoice: true });
+  const plan = makeTwoProjects({
+    taskUrlBase: 'https://tasks.example/',
+    items: [milestone, ...(isThere ? [bill] : [])],
+    finance: { reporting: 'EUR', rates: {}, paidShare: 0.95 },
+    payments: [makePlanPayment({ epic: 'AC-1', task: isThere ? 'AC-2' : null })],
+  });
+  const ground = { people: [{ id: 'dev-1' }], projects: [{ id: 'site', team: [] }] };
+  const viewer = { rights: rightsByEach([[can, ['site']]], ground), team: new Set<string>() };
+  const problems = problemsSeen(planSeen(plan, viewer), viewer, { today: '2026-12-03', settings: null });
+  return problems.some(({ rule }) => rule === 'noInvoiceTask');
+}
+
+test('no task to bill a milestone by is said only where every task of the project is sent', () => {
+  const all = { do: ['see'], whose: 'projects' } as const;
+  const own = { do: ['see'], whose: 'own' } as const;
+  const roles: RoleRows[] = [
+    { payments: all },
+    { payments: all, tasks: own },
+    { payments: all, tasks: all },
+    { payments: all, plan: all },
+  ];
+  assert.deepEqual(
+    roles.map((can) => [isBillAsked(can, false), isBillAsked(can, true)]),
+    [
+      [false, false],
+      [false, false],
+      [true, false],
+      [true, false],
+    ],
   );
 });
 

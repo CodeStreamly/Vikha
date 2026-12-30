@@ -37,8 +37,8 @@ export function mustSayWho(session: PageSession): boolean {
 }
 
 /** The ways of signing in the copy offers besides the name, in the server's order. */
-export function signInWays(session: PageSession): string[] {
-  return session.ways.filter((way) => way !== NAME_WAY);
+export function signInWays({ ways }: Pick<PageSession, 'ways'>): string[] {
+  return ways.filter((way) => way !== NAME_WAY);
 }
 
 /** Whether the copy signs in: it offers a way besides the name, so its people and their access are the server's. */

@@ -8,7 +8,7 @@
  * database it is given (`queriesOf`), unchanged.
  */
 import assert from 'node:assert/strict';
-import { workspaceMember, type CostAction, type LogEntry } from '@vikha/domain';
+import { workspaceMember, type CostAction, type LogEntry, type WorkspaceMember } from '@vikha/domain';
 import { sql } from 'kysely';
 import { test } from 'vitest';
 import type { IssuedToken } from '../../src/domain/access.ts';
@@ -23,6 +23,7 @@ import { DbTeam } from '../../src/infrastructure/database/team.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { NodeSecrets } from '../../src/infrastructure/secrets.ts';
+import { seatOf } from '../memoryMembers.ts';
 import { makeEmail, makeIssuedToken, makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
 import { makeSentInvitation } from '../inviting.ts';
 import { makeKnown, makeProjectStep, makeSites } from '../projects.ts';
@@ -30,6 +31,8 @@ import { importedDoc, storedPayment } from '../support.ts';
 import { makeKey, makeTeamToml, makeWorkspaceDraft } from '../workspaces.ts';
 import { issued } from './agentGrants.ts';
 import { COPY_WORKSPACE, queriesOf, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
+import { keepRole } from './keptRoles.ts';
+import { GIVING } from '../rights.ts';
 
 /** Copies of the first imported payment, numbered from `from` to `to`, with its invoices, receipts and log. */
 function makePayments(from: number, to: number): ReturnType<typeof importedDoc> {
@@ -104,17 +107,31 @@ test('AC2: the members of a workspace are read in the same number of queries for
   await withMigrated(async (db) => {
     const workspace = await new DbWorkspaces(db, new Sealer(makeKey())).keepFirst(makeWorkspaceDraft());
     const id = workspace?.id ?? '';
-    const store = new DbMembers(db);
-    const keep = (n: number): Promise<void> =>
-      store.keep(id, {
-        member: workspaceMember({ email: makeEmail(`dev${String(n)}`), person: `dev-${String(n)}`, role: 'member' }),
-        by: makeEmail('nadia'),
-        note: '',
-      });
+    const store = new DbMembers(db, assert.fail);
+    const keep = (n: number): Promise<WorkspaceMember> =>
+      store.change(
+        id,
+        seatOf({
+          member: workspaceMember({ email: makeEmail(`dev${String(n)}`), person: `dev-${String(n)}`, role: 'member' }),
+          by: makeEmail('nadia'),
+          note: '',
+        }),
+      );
     await keep(1);
-    const one = await queriesOf(db, (counting) => new DbMembers(counting).kept(id));
+    const one = await queriesOf(db, (counting) => new DbMembers(counting, assert.fail).kept(id));
     for (let n = 2; n <= 20; n += 1) await keep(n);
-    assert.deepEqual([one, await queriesOf(db, (counting) => new DbMembers(counting).kept(id))], [1, 1]);
+    assert.deepEqual([one, await queriesOf(db, (counting) => new DbMembers(counting, assert.fail).kept(id))], [1, 1]);
+  });
+});
+
+test('AC2: the roles of a workspace are read in the same number of queries for one and for twenty', async () => {
+  await withMigrated(async (db) => {
+    const id = (await new DbWorkspaces(db, new Sealer(makeKey())).keepFirst(makeWorkspaceDraft()))?.id ?? '';
+    const read = (): Promise<number> => queriesOf(db, (counting) => new DbMembers(counting, assert.fail).roles(id));
+    await keepRole(db, id, GIVING);
+    const one = await read();
+    for (let n = 2; n <= 20; n += 1) await keepRole(db, id, { ...GIVING, id: `R-${String(n)}` });
+    assert.deepEqual([one, await read()], [1, 1]);
   });
 });
 
@@ -204,7 +221,7 @@ test('AC3: starting a grant and turning its refresh token take as many queries f
     const turned = (refresh: number, from: number, to: number): Promise<number> =>
       counted((whole) => whole.rotate(makeIssuedToken(refresh).digest, makeTokens(from, to), 1_800_000_000));
     const counts = [await started(1, 1), await started(2, 21), await turned(1, 22, 22), await turned(2, 23, 42)];
-    assert.deepEqual(counts, [9, 9, 5, 5]);
+    assert.deepEqual(counts, [9, 9, 6, 6]);
   });
 });
 

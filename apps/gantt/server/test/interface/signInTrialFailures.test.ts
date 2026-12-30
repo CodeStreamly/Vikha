@@ -111,7 +111,7 @@ test('an answer brought by a browser that did not begin the trial, one entered b
   const other = new HostBrowser(olas.app);
   await enterAt(other, HOME);
   const ended = await other.ask(backWith(query));
-  assert.equal(ended.to, '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again');
+  assert.equal(ended.to, '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again&signInWhy=expired');
   await assertUntouched(olas);
 });
 
@@ -158,7 +158,10 @@ test('a trial begun while its workspace is being deleted is none: its answer fin
   const began = new HostBrowser(app);
   began.keep('vikha.local', browser.set.slice(-1));
   const ended = await began.ask(backWith(query));
-  assert.deepEqual([answer.status, ended.to], [302, '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again']);
+  assert.deepEqual(
+    [answer.status, ended.to],
+    [302, '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again&signInWhy=expired'],
+  );
 });
 
 test('an answer that comes once its client was dropped, or saved again, changes nothing', async () => {
@@ -181,7 +184,7 @@ test('no client kept, or one whose secret does not open, begins no trial: the br
   await trials.drop();
   const { answer: none } = await begun(browser);
   const told =
-    '/?signIn=There%20is%20no%20client%20to%20try%3A%20save%20its%20id%20and%20its%20secret%20first#/settings?tab=sign-in';
+    '/?signIn=There%20is%20no%20client%20to%20try%3A%20save%20its%20id%20and%20its%20secret%20first&signInWhy=trial#/settings?tab=sign-in';
   assert.deepEqual([closed.status, closed.to, none.status, none.to], [302, told, 302, told]);
   assert.equal(browser.set.length, cookies);
 });
@@ -192,7 +195,7 @@ test('a trial of another client than the one the page shows, or of one it does n
   const told = 'What%20is%20saved%20here%20changed%20meanwhile%3A%20look%20at%20it%2C%20then%20test%20again';
   assert.deepEqual(
     [another.answer.to, unnamed.answer.to],
-    [`/?signIn=${told}#/settings?tab=sign-in`, `/?signIn=${told}`],
+    [`/?signIn=${told}&signInWhy=trial#/settings?tab=sign-in`, `/?signIn=${told}&signInWhy=trial`],
   );
   await assertUntouched(olas);
 });
@@ -203,7 +206,7 @@ test('an answer that comes to a browser that keeps no begun sign-in ends on the 
   await browser.ask(backWith(query, { error: 'access_denied' }));
   const second = await browser.ask(backWith(query));
   const madeUp = await browser.ask(`${HOME}/auth/back?code=code-1&state=made-up`);
-  const told = '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again';
+  const told = '/?signIn=The%20sign-in%20expired%3B%20start%20it%20again&signInWhy=expired';
   assert.deepEqual([second.status, second.to, madeUp.status, madeUp.to], [302, told, 302, told]);
   assert.deepEqual(await standing(browser, 'state'), ['failed']);
 });

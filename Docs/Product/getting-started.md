@@ -21,5 +21,4 @@ More: [How do I find my way in the menu?](getting-started/menu.md)
 ## Not built yet
 
 - A first screen that leads through setting up Google (#764)
-- The reasons on the sign-in screen in the page's language: they are in English (#689)
 - A live demo with nothing to install (#539)

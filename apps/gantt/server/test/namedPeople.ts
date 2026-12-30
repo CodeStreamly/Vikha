@@ -57,6 +57,7 @@ export function makeDecidedPlan(): GanttPlan {
   const log = [{ ...makeTimeOffChange('timeOff.decline', { by: 'dev-8' }), at: '2026-12-03T14:05' }];
   return {
     ...plan,
+    projects: plan.projects.map((one) => (one.id === 'app' ? { ...one, team: ['pm-1'] } : one)),
     people: plan.people.map((one) =>
       one.id === 'dev-9' ? { ...withCard(one, card), norm: 25, picture: '/lee.png' } : one,
     ),

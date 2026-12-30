@@ -38,15 +38,24 @@ const key = fc.constantFrom(...KEYS, 'gone:money');
 /** Some of the keys. */
 const keys = fc.subarray([...KEYS, 'gone:money'], { maxLength: 3 });
 
-/** The task of this key, linked to any others. */
+/** What a task is: a milestone, ongoing work, or a task under either. */
+const KIND = { type: fc.constantFrom('epic', 'task'), isOngoing: fc.boolean() } as const;
+
+/** The task of this key, of any kind, linked to any others. */
 function drawnItem(own: string): fc.Arbitrary<GanttItem> {
   const isInvoice = own.endsWith(':money');
   const [of = null] = own.split(':');
   return fc
-    .record({ parent: key, epic: key, blocks: keys, blockedBy: keys, assignee: fc.option(person), by: person })
-    .map(({ by, ...links }) => {
+    .record({ parent: key, epic: key, blocks: keys, blockedBy: keys, assignee: fc.option(person), by: person, ...KIND })
+    .map(({ by, isOngoing, ...links }) => {
       const history = [{ field: 'due' as const, from: null, to: '2026-12-10', by, at: '2026-12-02' }];
-      const said = { key: own, title: own, project: of, ...(isInvoice ? { invoice: true } : {}) };
+      const said = {
+        key: own,
+        title: own,
+        project: of,
+        ...(isInvoice ? { invoice: true } : {}),
+        ...(isOngoing ? { loe: true } : {}),
+      };
       return makeMilestone({ ...links, ...said, history });
     });
 }

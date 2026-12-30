@@ -6,13 +6,13 @@
  * copy is empty or the environment sets a part.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { workspaceView } from '../../src/application/workspaceView.ts';
 import { makeEmail } from '../factories.ts';
 import { openCopy, openKeptCopy } from '../copying.ts';
 import type { WorkspaceDraft } from '../../src/domain/workspace.ts';
 import { makeAutomation, makeWorkspaceChange, makeWorkspaceSettings, makeSaver } from '../workspaces.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 /** Why the save was made. */
 function makeEntry(): { by: string; comment: string; summary: string } {
@@ -20,7 +20,7 @@ function makeEntry(): { by: string; comment: string; summary: string } {
 }
 
 /** The copy's owner, asking on a copy without sign-in. */
-const OWNER = { access: ROLE_TEMPLATES.owner, email: null };
+const OWNER = { rights: OWNERS_RIGHTS, email: null };
 
 test('a save is kept with who and why, and the parts are made again in the new time zone', async () => {
   const { copy, store } = await openKeptCopy(makeOwnedDraft());

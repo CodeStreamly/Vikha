@@ -41,7 +41,8 @@ import { accessOver, CountingSecrets, StoppedMoment } from './access.ts';
 import { invitationsIn } from './inviting.ts';
 import { followedOver } from './changing.ts';
 import { calendarOver } from './connecting.ts';
-import { MemoryMembers, openKeptCopy, type MemoryCopy } from './copying.ts';
+import { openKeptCopy, type MemoryCopy } from './copying.ts';
+import { copyOver, MemoryMembers } from './memoryMembers.ts';
 import { SignInService } from '../src/application/signIn.ts';
 import type { CopyWorkspace } from '../src/application/workspace.ts';
 import { makeSignedIn, MemoryIdentities } from './signingIn.ts';
@@ -88,7 +89,10 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   const books: Books = { payments, plans, clock: CLOCK };
   const { copy: workspace } = await openKeptCopy();
   const [store, agents, settings] = [new MemoryMembers(), accessOver(), new MemorySettings()] as const;
-  const [members, keys] = [new TeamAccess(workspace, store), keyServed(workspace, new MemoryAgentKeys())];
+  const [members, keys] = [
+    new TeamAccess(copyOver(workspace, plans), store),
+    keyServed(workspace, new MemoryAgentKeys()),
+  ];
   const followed = { workspace, plan: plans, settings, team: members, ...agents, ...keys };
   return {
     plan: plans,
@@ -96,18 +100,13 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     settings,
     money: new PaymentsService(books),
     rates: new RateService(new FakeNbu(), new MemoryRates(), CLOCK),
-    costs: new CostsService(costs, books),
+    costs: new CostsService(costs, { ...books, team }),
     projects: namingOver(projects, { plans, clock: CLOCK }),
     tasks: tasksOver(ownTasks, { plans, clock: CLOCK }),
     ...{ decisions, timeOff, cards, notes, work, profiles },
     updates: new UpdateService(RUNNING, new FakeReleases(), null),
-    version: '1.4.0',
-    build: 'abc1234',
-    reporter,
-    ...{ ...keys, ...agents },
-    ...{ signIn: null, signInSetup: null },
-    workspace,
-    team: members,
+    ...{ version: '1.4.0', build: 'abc1234', reporter },
+    ...{ ...keys, ...agents, signIn: null, signInSetup: null, workspace, team: members },
     invitations: invitationsIn(members, store),
     changes: followedOver(followed).changes,
     entry: makeEntry(workspace),

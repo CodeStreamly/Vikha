@@ -14,6 +14,7 @@ import { heldPeople } from '../../src/application/heldPeople.ts';
 import { NotFoundError } from '../../src/application/money.ts';
 import { keepCard } from '../../src/application/personCards.ts';
 import { withRecords } from '../../src/application/planRecords.ts';
+import { LackingRightError } from '../../src/domain/needs.ts';
 import { ConflictError } from '../../src/domain/conflict.ts';
 import { teamFrom } from '../../src/domain/team.ts';
 import {
@@ -30,6 +31,7 @@ import { makeEmail } from '../factories.ts';
 import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
 import { MemoryPayments } from '../support.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
+import { rightsTo } from '../rights.ts';
 
 /** Dana, who edits people and sees no money unless said, making this person a lead over this version. */
 function byDana(
@@ -45,7 +47,10 @@ function byDana(
   const { areas } = ROLE_TEMPLATES.member;
   const { seen = 0, access = { projects: 'all', areas: { ...areas, people: 'edit' } } } = over;
   const sources = { plans: { last }, copy, clock: { minute: () => '2026-12-09T14:05' }, cards };
-  const who = { asker: { access, email: makeEmail() }, change: makeCardChange({ by: 'dev-1' }) };
+  const who = {
+    asker: { rights: rightsTo(access, 'dev-1'), email: makeEmail() },
+    change: makeCardChange({ by: 'dev-1' }),
+  };
   return keepCard(sources, { person, seen, card: makeCardSent({ role: 'Lead' }) }, who);
 }
 
@@ -77,6 +82,14 @@ test('a person the plan does not name to the one asking is not found', async () 
   await assert.rejects(byDana(cards, 'dev-9'), new NotFoundError('dev-9'));
   const access: Access = { ...ROLE_TEMPLATES.manager, projects: ['site'] };
   await assert.rejects(byDana(cards, 'pm-1', { access }), new NotFoundError('pm-1'));
+  assert.deepEqual(await cards.all(), []);
+});
+
+test('a person whose card is only open to the one asking is not changed by them', async () => {
+  const cards = new MemoryCards();
+  const { areas } = ROLE_TEMPLATES.member;
+  const access: Access = { projects: 'all', areas: { ...areas, people: 'view' } };
+  await assert.rejects(byDana(cards, 'pm-1', { access }), LackingRightError);
   assert.deepEqual(await cards.all(), []);
 });
 

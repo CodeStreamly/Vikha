@@ -8,8 +8,9 @@ Each person connects their own AI client, and it works in Vikha for them. Yours 
 - **Connect.** The address and the steps are in «My settings» → «Connections», for everybody in the company but one
   whose role is client. More: [Install Vikha](../../deploy/INSTALL.md#connect-an-ai-agent).
 - **Choose where it works.** Vikha's own window lists the companies you are signed in to in this browser. You tick one,
-  several or all, and give each «Read only» or «Read and record». Connecting the client again changes the choice: where
-  you take the tick off, it is disconnected. A company made later is not added by itself.
+  several or all, give each «Read only» or «Read and record», and may sign in to one more from there. Connecting the
+  client again changes the choice: where you take the tick off, it is disconnected. A company made later is not added by
+  itself. A client connected at a company's own address works in that company alone.
 - **What it can read.** The plan with its problems, the team with load and time off, the payments, the purchases, the
   currency rates, the company's statuses and types, and one task whole, with its comments and history.
 - **What it can record.** Money received, a purchase and time off: entered, changed, taken away and brought back. A
@@ -17,8 +18,10 @@ Each person connects their own AI client, and it works in Vikha for them. Yours 
   a project made or changed, and a [task kept in Vikha](tasks/in-vikha.md): made, changed and commented on.
 - **It is recorded at once.** A client allowed to record writes straight into Vikha, without your yes there, and the
   history says that an agent did it for you.
-- **See and stop.** On the same page you see the clients you connected, change what each may do and disconnect it. One
-  who may edit the company's settings does so with everybody's.
+- **See and stop.** The same page, in whichever company you open it, lists each client you connected with its companies.
+  In each you change what it may do or disconnect it, and you add a company or disconnect it from all. Less access needs
+  no sign-in; more does, in that company. One who may edit the company's settings changes everybody's clients, in that
+  company alone.
 - **A key for an agent on a server.** For one with nobody beside it. The owner issues it in the settings, and it works
   with the owner's rights.
 - **Told of events.** A client that can listen is told when a milestone moves or is late, when money comes or is due,
@@ -26,7 +29,6 @@ Each person connects their own AI client, and it works in Vikha for them. Yours 
 
 ## Not built yet
 
-- One more company given to a client in «Connections» (#770): today you connect the client again
 - The rest of what you do on the page, done by the agent too: people's rights, pay and the settings (#815)
 - Your yes in Vikha to each change a client proposed (#487)
 - Your own tasks listed, made and moved by an agent (#8), and tasks taken from a queue (#278)

@@ -9,14 +9,11 @@
  * «view»: nobody holds more of it, the owner included, so nobody can be given it.
  */
 import { fc } from '@fast-check/vitest';
-import { ACCESS_AREAS, workspaceMember, type Access, type AccessLevel, type WorkspaceMember } from '@vikha/domain';
+import { workspaceMember, type Access, type AccessLevel, type WorkspaceMember } from '@vikha/domain';
 import { makeEmail } from './factories.ts';
 
 /** The projects of every drawn workspace. */
 export const PROJECTS = ['site', 'app', 'crm'] as const;
-
-/** The levels, each holding those before it. */
-export const LEVELS: readonly AccessLevel[] = ['none', 'view', 'edit'];
 
 /** Any level. */
 const level = fc.constantFrom<AccessLevel>('none', 'view', 'edit');
@@ -35,9 +32,6 @@ const opened = fc.oneof(fc.constant('all' as const), someProjects);
 
 /** A level of every area. */
 export const areaLevels: fc.Arbitrary<Access['areas']> = fc.record(levels);
-
-/** Rights in full: a level of every area, and the projects opened. */
-export const accesses: fc.Arbitrary<Access> = fc.record({ areas: areaLevels, projects: opened });
 
 /** A role anyone but the owner has. */
 const roles = fc.constantFrom('manager', 'member', 'finance', 'client');
@@ -62,31 +56,4 @@ export function drawnMember(name: string): fc.Arbitrary<WorkspaceMember> {
   return fc
     .record({ role: roles, access: byHand, state: states })
     .map((drawn) => workspaceMember({ email: makeEmail(name), person: name, ...drawn }));
-}
-
-/** Whether one level reaches no further than another. */
-function isLevelWithin(inner: AccessLevel, outer: AccessLevel): boolean {
-  return LEVELS.indexOf(inner) <= LEVELS.indexOf(outer);
-}
-
-/** The areas and the projects the first access holds beyond the second: none when it reaches no further. */
-export function beyond(inner: Access, outer: Access): string[] {
-  const areas = ACCESS_AREAS.filter((area) => !isLevelWithin(inner.areas[area], outer.areas[area]));
-  if (outer.projects === 'all') return areas;
-  const { projects } = outer;
-  const asked = inner.projects === 'all' ? ['all'] : inner.projects;
-  return [...areas, ...asked.filter((project) => !projects.includes(project))];
-}
-
-/** The access with every area at most at these levels. */
-export function lowered({ areas, projects }: Access, most: Access['areas']): Access {
-  const left = { ...areas };
-  for (const area of ACCESS_AREAS) if (!isLevelWithin(left[area], most[area])) left[area] = most[area];
-  return { areas: left, projects };
-}
-
-/** The access with these projects taken away: of every project, those left are the others. */
-export function withoutProjects(access: Access, taken: readonly string[]): Access {
-  const held = access.projects === 'all' ? PROJECTS : access.projects;
-  return { ...access, projects: held.filter((project) => !taken.includes(project)) };
 }

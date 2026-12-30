@@ -116,16 +116,16 @@ test('a sign-in the person cancelled goes back with its reason to the page it st
       await endedOn(send, undefined, cancelled),
     ],
     [
-      `${PAGE}&signIn=The%20person%20cancelled`,
-      '/workspace/delete?signIn=The%20person%20cancelled',
-      '/?signIn=The%20person%20cancelled',
+      `${PAGE}&signIn=The%20person%20cancelled&signInWhy=cancelled`,
+      '/workspace/delete?signIn=The%20person%20cancelled&signInWhy=cancelled',
+      '/?signIn=The%20person%20cancelled&signInWhy=cancelled',
     ],
   );
 });
 
 test('a sign-in the provider gives no words for says that it was cancelled, or the provider’s own code', async () => {
   const send = await serverCopy();
-  const cancelled = '/?signIn=The%20sign-in%20was%20cancelled';
+  const cancelled = '/?signIn=The%20sign-in%20was%20cancelled&signInWhy=cancelled';
   assert.deepEqual(
     [
       await endedOn(send, undefined, 'error=access_denied'),
@@ -134,6 +134,17 @@ test('a sign-in the provider gives no words for says that it was cancelled, or t
     ],
     [cancelled, cancelled, '/?signIn=server_error'],
   );
+});
+
+test('#689: a refusal the sign-in server names by a code of its own is no person who cancelled', async () => {
+  const send = await serverCopy();
+  const refusals = ['&error_description=Signups+not+allowed', ''].map(
+    (words) => `error=access_denied&error_code=signup_disabled${words}`,
+  );
+  assert.deepEqual(await Promise.all(refusals.map((refusal) => endedOn(send, undefined, refusal))), [
+    '/?signIn=Signups%20not%20allowed',
+    '/?signIn=access_denied',
+  ]);
 });
 
 test('a code the server refuses goes back with its reason to the page the sign-in started from', async () => {
@@ -146,7 +157,7 @@ test('#433 AC5: a sign-in from a link to a page of the plan ends on it, a refusa
   const cancelled = 'error=access_denied&error_description=Cancelled';
   assert.deepEqual(
     [await endedOn(send, link, 'code=code-1'), await endedOn(send, link, cancelled)],
-    [link, '/?signIn=Cancelled#/project?item=prj:p1'],
+    [link, '/?signIn=Cancelled&signInWhy=cancelled#/project?item=prj:p1'],
   );
 });
 
@@ -158,7 +169,7 @@ test("a sign-in from the consent window, cancelled too, is back on the client's 
   const cancelled = 'error=access_denied&error_description=The+person+cancelled';
   assert.deepEqual(
     [await endedOn(send, REQUEST, 'code=code-1'), await endedOn(send, REQUEST, cancelled)],
-    [REQUEST, `${REQUEST}&signIn=The%20person%20cancelled`],
+    [REQUEST, `${REQUEST}&signIn=The%20person%20cancelled&signInWhy=cancelled`],
   );
 });
 

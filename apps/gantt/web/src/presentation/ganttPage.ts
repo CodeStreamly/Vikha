@@ -26,6 +26,7 @@ import { emptyPlan, prepare } from '../domain/plan.ts';
 import { watchingFreshness } from './freshness.ts';
 import { watchingTracker } from './tracker.ts';
 import type { VersionProps } from './versionProps.ts';
+import type { openConnectionsPart } from './connections.ts';
 import type { openSetup } from './workspaceSetup.ts';
 import type { Host } from './host.ts';
 import { helpProps, type HelpDeps } from './helpProps.ts';
@@ -38,7 +39,7 @@ interface PageDeps extends HelpDeps, SavingProps, HearingPlans {
   /** The version, the update button and the reload offer, as they stand at each draw. */
   readonly versionProps: () => VersionProps;
   /** The AI clients and the workspace's agent key, as they stand at each draw (presentation/connections.ts). */
-  readonly connections: () => Pick<GanttAppProps, 'mcp' | 'onMcpSave' | 'agentKey'>;
+  readonly connections: ReturnType<typeof openConnectionsPart>['props'];
   /** The workspace's settings and its owner's acts, as they stand at each draw (presentation/workspaceSetup.ts). */
   readonly workspace: () => ReturnType<ReturnType<typeof openSetup>['props']>;
   /** The copy's own sign-in, as it stands at each draw, for whoever may set it up (presentation/googleSignIn.ts). */

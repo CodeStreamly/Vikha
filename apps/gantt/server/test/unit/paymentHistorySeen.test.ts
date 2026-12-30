@@ -12,6 +12,8 @@ import { makeLogEntry } from '../factories.ts';
 import { makeNewTerms, termsChange, twoProjects } from '../moneyServices.ts';
 import { makeEmptyPlan, makePlanPayment, makeViewer } from '../planning.ts';
 import { loadedPayments } from '../support.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { rightsOn } from '../rights.ts';
 
 /** A line that changed the terms of a payment of this project, the line of this place in the history. */
 function makeTermsLine(project: string, step: number): PaymentLogEntry {
@@ -78,7 +80,7 @@ test('a line not told keeps only who and when, without the reason given for it',
   const plan = makeEmptyPlan({ payments: [makePlanPayment({ log: [line] })] });
   const { at, by, action } = line;
   assert.deepEqual(planSeen(plan, makeViewer(access)).payments?.[0]?.log, [
-    { at, by, action, summary: 'Payment changed', comment: '' },
+    { at, by, action, summary: 'Payment changed', comment: '', closed: true },
   ]);
 });
 
@@ -86,6 +88,21 @@ test('a payment with no history yet is given none', () => {
   const access: Access = { ...ROLE_TEMPLATES.owner, projects: ['site'] };
   const plan = makeEmptyPlan({ payments: [makePlanPayment()] });
   assert.deepEqual(planSeen(plan, makeViewer(access)).payments, [makePlanPayment()]);
+});
+
+test('of the payments the chart could not place one limited to the site is sent the site’s, one with no history as it is', () => {
+  const access: Access = { ...ROLE_TEMPLATES.owner, projects: ['site'] };
+  const [fresh, moved, elsewhere] = ['site', 'site', 'app'].map((project) => ({
+    ...{ ...makePlanPayment({ project }), label: 'Launch' },
+    reason: 'noProject' as const,
+  }));
+  assert.ok(fresh !== undefined && moved !== undefined && elsewhere !== undefined);
+  const plan = makeEmptyPlan({ unplaced: [fresh, { ...moved, log: [makeTermsLine('app', 0)] }, elsewhere] });
+  const { unplaced = [] } = planSeen(plan, makeViewer(access));
+  assert.deepEqual(
+    [unplaced[0], unplaced.map(({ log }) => log?.map(({ summary }) => summary))],
+    [fresh, [undefined, ['Payment changed']]],
+  );
 });
 
 test('a line from when the payment was of no project of the plan is told once its next project is seen', () => {
@@ -108,9 +125,9 @@ test('a line from when the payment was of no project of the plan is told once it
 /** A payment moved to another project, as one who sees only that project opens it. */
 async function movedPayment() {
   const money = twoProjects(await loadedPayments());
-  const opened = { id: 'PL-1', projects: 'all' } as const;
+  const opened = { id: 'PL-1', rights: OWNERS_RIGHTS } as const;
   const moved = await money.change({ ...opened, seen: 0 }, { terms: makeNewTerms() }, termsChange());
-  return { money, narrow: { ...opened, seen: 1, projects: [moved.project] } };
+  return { money, narrow: { ...opened, seen: 1, rights: rightsOn([moved.project]) } };
 }
 
 test('a save by one who does not see where the payment came from answers the same narrowed history', async () => {
@@ -139,7 +156,7 @@ test('#815 AC1: a line whose words are not told still names the agent that made 
   const access: Access = { ...ROLE_TEMPLATES.owner, projects: ['site'] };
   const [seen] = planSeen(makeEmptyPlan({ payments: [payment] }), makeViewer(access)).payments ?? [];
   assert.deepEqual(seen?.log?.slice(0, 2), [
-    { ...makeLogEntry('payment.edit', { summary: 'Payment changed' }), agent: 'Agent' },
-    makeLogEntry('payment.edit', { summary: 'Payment changed' }),
+    makeLogEntry('payment.edit', { summary: 'Payment changed', closed: true, agent: 'Agent' }),
+    makeLogEntry('payment.edit', { summary: 'Payment changed', closed: true }),
   ]);
 });

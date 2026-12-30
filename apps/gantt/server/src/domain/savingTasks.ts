@@ -19,7 +19,6 @@ import {
   TASK_FIELDS,
   taskKept,
   taskProblems,
-  type Access,
   type TaskAdding,
   type TaskChanging,
   type TaskDraft,
@@ -31,15 +30,16 @@ import { linesOf } from './taskLines.ts';
 import { labelled, refuseMarks } from './taskMarks.ts';
 import { allUnder, ownCalled, refusePlace, sightNow, type TaskSight } from './taskPlaces.ts';
 import { TaskMovedOnError, TaskRefusedError, TaskUnseenError } from './taskRefusals.ts';
-import { refuseNotTheirs } from './taskRights.ts';
+import { refuseNotTheirs, type TaskPlaced } from './taskRights.ts';
 import { filled } from './values.ts';
+import type { Rights } from './rights.ts';
 
 /** Who saves a task, when, what they see of the plan and what they may change. */
 export interface TaskSaver {
   readonly by: string;
   readonly at: string;
   readonly sight: TaskSight;
-  readonly access: Access;
+  readonly rights: Rights;
 }
 
 /** A task to check: its form as asked, what it was, the lists' entries it is of, and the fields that change. */
@@ -94,6 +94,13 @@ function blocksAsked(asked: readonly string[], had: readonly string[], sight: Ta
   return [...asked, ...had.filter((key) => !sight.isSeen(key))];
 }
 
+/** What the task's form is saved by the right to; of a project the person does not see, by the right to any. */
+function placedFor({ work }: TasksHeld, draft: TaskDraft, sight: TaskSight): TaskPlaced {
+  const { project, assignee } = draft;
+  const isOver = standingOf(work, draft).type.level === 'over';
+  return { isOver, project: sight.isReached(project) ? project : undefined, assignee };
+}
+
 /**
  * The task made under this key.
  *
@@ -103,13 +110,13 @@ function blocksAsked(asked: readonly string[], had: readonly string[], sight: Ta
 export function madeTask(
   held: TasksHeld,
   { task: asked, comment, key }: TaskAdding & { readonly key: string },
-  { by, at, sight: seen, access }: TaskSaver,
+  { by, at, sight: seen, rights }: TaskSaver,
 ): TasksWritten {
   const sight = sightNow(held, seen);
   const said = labelled(asked, { tasks: held.tasks, sight });
   const draft: TaskDraft = { ...EMPTY_TASK, ...said };
   const standing = standingOf(held.work, draft);
-  refuseNotTheirs(access, standing.type.level);
+  refuseNotTheirs(rights, 'create', placedFor(held, draft, sight));
   refuseMarks(said, standing.type.level);
   refuseWrong(held, { draft, standing, asked: new Set(TASK_FIELDS), key }, sight);
   refuseUnseen(draft.blocks, sight);
@@ -188,10 +195,10 @@ function refuseFixed(held: TasksHeld, task: OwnTask, { draft, standing }: Checki
 export function taskToSave(
   held: TasksHeld,
   key: string,
-  { sight, access }: Pick<TaskSaver, 'sight' | 'access'>,
+  { sight, rights }: Pick<TaskSaver, 'sight' | 'rights'>,
 ): OwnTask {
   const task = ownCalled(held, key, sight);
-  refuseNotTheirs(access, standingOf(held.work, task.draft).type.level);
+  refuseNotTheirs(rights, 'change', placedFor(held, task.draft, sight));
   return task;
 }
 
@@ -213,9 +220,9 @@ export function changedTask(
   { was, task: typed, comment, key }: TaskChanging & { readonly key: string },
   saver: TaskSaver,
 ): TasksWritten {
-  const { by, at, access } = saver;
+  const { by, at, rights } = saver;
   const sight = sightNow(held, saver.sight);
-  const task = taskToSave(held, key, { sight, access });
+  const task = taskToSave(held, key, { sight, rights });
   const said = labelled(typed, { tasks: held.tasks, sight, task });
   const { type, status } = standingOf(held.work, task.draft);
   const shown = draftShown(task, status);
@@ -225,15 +232,15 @@ export function changedTask(
   const draft = draftAsked(task, { shown, asked: said }, sight);
   const asked = new Set(TASK_FIELDS.filter((field) => canonical(draft[field]) !== canonical(task.draft[field])));
   const standing = standingOf(held.work, draft);
-  refuseNotTheirs(access, standing.type.level);
+  refuseNotTheirs(rights, 'change', placedFor(held, draft, sight));
   refuseMarks(said, standing.type.level);
   const checking = { draft, standing, asked, key: task.key };
   refuseFixed(held, task, checking);
   refuseWrong(held, checking, sight);
   const after = settled({ ...task, draft }, standing, { by, at });
   const changed = [[task, after] as const, ...goneAlong(held, task, after)];
-  changed.forEach(([{ draft: had }]) => {
-    refuseNotTheirs(access, standingOf(held.work, had).type.level);
+  changed.flat().forEach(({ draft: each }) => {
+    refuseNotTheirs(rights, 'change', placedFor(held, each, sight));
   });
   const { work } = held;
   const made = { by, at, comment: reasonOf(comment) };

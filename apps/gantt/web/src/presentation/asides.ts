@@ -25,7 +25,7 @@ import {
   type WaitingInvitation,
   type WaitingInvitationSource,
 } from '../application/waitingInvitations.ts';
-import { PICK_PAGE } from '../application/signInPage.ts';
+import { PICK_PAGE, type SignInRefusal } from '../application/signInPage.ts';
 import { signsIn, type Enter } from '../application/who.ts';
 import {
   isNoneOpen,
@@ -74,7 +74,7 @@ interface Asides {
   readonly choose: (
     session: OwnSession,
     rows: readonly WorkspaceRow[] | null,
-    refusal: string | null,
+    refusal: SignInRefusal | null,
   ) => Promise<boolean>;
 }
 

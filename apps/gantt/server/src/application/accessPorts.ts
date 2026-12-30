@@ -11,6 +11,7 @@ import type {
   IssuedToken,
   KeptCode,
   KeptToken,
+  UsedGrant,
 } from '../domain/access.ts';
 
 /** The outside AI clients let into one workspace: the clients it keeps, and their grants there. */
@@ -50,6 +51,12 @@ export interface PlacesMove {
   readonly at: number;
 }
 
+/** Somebody in a workspace, by the address their grants there name them by. */
+export interface PersonIn {
+  readonly workspace: string;
+  readonly email: string;
+}
+
 /** The connections of outside AI clients over all of the copy's workspaces, each with its codes and tokens (as digests). */
 export interface AgentConnections {
   /** The client with this id, whichever workspace keeps it; null when none registered with the copy by it. */
@@ -71,14 +78,21 @@ export interface AgentConnections {
    * The token with this digest, with each grant it works for at this moment; null when none was issued.
    *
    * @remarks
-   * A refresh token turned over works on for `RENEWED_AGAIN_SECONDS`, counted from the first time.
+   * A refresh token turned over works on for `RENEWED_AGAIN_SECONDS`, counted from the renewal that began them, and
+   * after them while no token it was turned into was used.
    */
   token(digest: string, at: number): Promise<KeptToken | null>;
   /**
    * Turn the refresh token over at this moment and keep the new ones in each workspace its connection works in, at
    * once: its rights there; none, keeping nothing, if it works no more.
+   *
+   * @remarks
+   * Turned over again after `RENEWED_AGAIN_SECONDS`, it revokes what it was turned into before, which reached nobody,
+   * and they begin anew.
    */
   rotate(refresh: string, tokens: readonly IssuedToken[], at: number): Promise<AgentRights[]>;
+  /** An access token called for the first time, at this moment: its client has it. */
+  arrived(access: string, at: number): Promise<void>;
   /** End the connection: every grant of it, in every workspace. */
   end(connection: string): Promise<void>;
   /** End it as its person asks: no code of theirs for the client that waits to be redeemed lets it in anywhere either. */
@@ -89,6 +103,8 @@ export interface AgentConnections {
   ofClient(client: string): Promise<Grant[]>;
   /** Every live grant of the connections these grants are of. */
   beside(grants: readonly string[]): Promise<Grant[]>;
+  /** Every live grant of the connections one of these people let into their workspace, the first started first. */
+  letInBy(people: readonly PersonIn[]): Promise<UsedGrant[]>;
   /**
    * Move the live connection to this set of workspaces, at once; false, changing nothing, when it stood elsewhere or one
    * of them is gone.

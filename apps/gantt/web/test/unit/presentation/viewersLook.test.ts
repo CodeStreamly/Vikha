@@ -28,7 +28,7 @@ void test('a second screen draws into the root the first was given, and makes no
 
 void test('#777: a language chosen before entering keeps the theme and the folded parts of the menu', async () => {
   const { GanttSettings } = await openDesignSystem();
-  let kept = JSON.stringify({ lang: 'en', theme: 'dark', navFolded: ['governance'], navMore: true });
+  let kept = JSON.stringify({ lang: 'en', theme: 'dark', navFolded: ['spaces'], navMore: true });
   const localStorage = {
     getItem: () => kept,
     setItem: (_key: string, value: string) => {
@@ -46,5 +46,5 @@ void test('#777: a language chosen before entering keeps the theme and the folde
   });
   chosen[0]?.();
   const { lang, theme, navFolded, navMore } = { navFolded: null, navMore: null, ...GanttSettings.load() };
-  assert.deepEqual([lang, theme, navFolded, navMore], ['uk', 'dark', ['governance'], true]);
+  assert.deepEqual([lang, theme, navFolded, navMore], ['uk', 'dark', ['spaces'], true]);
 });

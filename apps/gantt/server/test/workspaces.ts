@@ -11,6 +11,7 @@ import type { TeamToml } from '../src/domain/team.ts';
 import type { Fixed } from '../src/domain/settingsRunning.ts';
 import type { SettingsSaver } from '../src/domain/workspaceChange.ts';
 import type { WorkspaceDraft, WorkspaceSecrets, WorkspaceSettings } from '../src/domain/workspace.ts';
+import { OWNERS_RIGHTS } from '../src/domain/rights.ts';
 
 /** What Acme's workspace connects to: its tracker at acme.example, its time off calendar. */
 export function makeWorkspaceSettings(over: Partial<WorkspaceSettings> = {}): WorkspaceSettings {
@@ -108,7 +109,7 @@ export function makeWindowLeft(over: Partial<WorkspaceChange> = {}): WorkspaceCh
 
 /** One who saves the settings: they see every project, and let no account in to its calendars. */
 export function makeSaver(over: Partial<SettingsSaver> = {}): SettingsSaver {
-  return { projects: 'all', given: null, ...over };
+  return { rights: OWNERS_RIGHTS, given: null, ...over };
 }
 
 /** A weekly status report drafted for every project, shown in the app. */

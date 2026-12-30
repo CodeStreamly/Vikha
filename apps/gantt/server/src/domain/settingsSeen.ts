@@ -6,21 +6,15 @@
  * @remarks
  * The shared settings name projects (their order, the ones switched off, their deadlines' mode) and people (their
  * order, the ones switched off, their hours a month). One gets the entries of the projects they see and of the people
- * whose records they are sent, whatever projects they see; a person's hours are the load area's, and their own. Every
+ * whose records they are sent, whatever projects they see; a person's hours go to who sees their load, and to them. Every
  * other setting is everyone's. An automation for a project is seen with that project, one for every project by all. What is
  * everyone's or for every project is read by all and changed only by a person who sees every project.
  *
  * @security everyone in the workspace - what is left out is never lost or set by a save: it stays as it was kept
  */
-import {
-  canonical,
-  type Access,
-  type GanttPerson,
-  type Settings,
-  type SettingValue,
-  type WorkspaceAutomation,
-} from '@vikha/domain';
-import { isProjectReached, type Viewer } from './seen.ts';
+import { canonical, type GanttPerson, type Settings, type SettingValue, type WorkspaceAutomation } from '@vikha/domain';
+import type { Rights } from './rights.ts';
+import { isLoadSeen } from './seenHours.ts';
 import { refuseUnlessAllSeen } from './wholeWorkspace.ts';
 
 /** Whose an entry of a setting is: a project's, a person's, or a person's with how long they work. */
@@ -40,12 +34,12 @@ const OWNED: ReadonlyMap<string, Owned> = new Map([
 type Sight = (owned: Owned, id: string) => boolean;
 
 /** What this person sees of the settings, these being the people whose records they are sent. */
-export function sightOf({ access, person }: Viewer, reached: readonly Pick<GanttPerson, 'id'>[]): Sight {
+export function sightOf(rights: Rights, reached: readonly Pick<GanttPerson, 'id'>[]): Sight {
   const people = new Set(reached.map(({ id }) => id));
-  const isPersonSeen = (id: string): boolean => people.has(id) || id === person;
+  const isPersonSeen = (id: string): boolean => people.has(id) || id === rights.person;
   return (owned, id) => {
-    if (owned === 'project') return isProjectReached(access.projects, id);
-    return isPersonSeen(id) && (owned === 'person' || access.areas.load !== 'none' || id === person);
+    if (owned === 'project') return rights.sees(id);
+    return isPersonSeen(id) && (owned === 'person' || isLoadSeen(rights, id));
   };
 }
 
@@ -128,17 +122,14 @@ export function isEveryonesLeft(kept: Settings, asked: Settings): boolean {
   return canonical(everyones(kept)) === canonical(everyones(asked));
 }
 
-/** Whether one seeing these projects sees the automation: one for every project, or for one of theirs. */
-function isAutomationSeen(projects: Access['projects'], { project }: WorkspaceAutomation): boolean {
-  return project === null || isProjectReached(projects, project);
+/** Whether somebody sees the automation: one for every project, or for one they see. */
+function isAutomationSeen(rights: Rights, { project }: WorkspaceAutomation): boolean {
+  return project === null || rights.sees(project);
 }
 
-/** The automations one seeing these projects sees. */
-export function automationsSeen(
-  automations: readonly WorkspaceAutomation[],
-  projects: Access['projects'],
-): WorkspaceAutomation[] {
-  return automations.filter((one) => isAutomationSeen(projects, one));
+/** The automations somebody sees. */
+export function automationsSeen(automations: readonly WorkspaceAutomation[], rights: Rights): WorkspaceAutomation[] {
+  return automations.filter((one) => isAutomationSeen(rights, one));
 }
 
 /** The automations for every project, as text to compare: the same ones in the same order read alike. */
@@ -147,17 +138,17 @@ function everyProjects(automations: readonly WorkspaceAutomation[]): string {
 }
 
 /**
- * The automations a save asks for, by one seeing these projects: the ones they do not see stay as kept, after them.
+ * The automations a save asks for, by one with these rights: the ones they do not see stay as kept, after them.
  *
  * @throws OutOfReachError when one who does not see every project sends those for every project otherwise than kept.
  */
 export function automationsAsked(
   asked: readonly WorkspaceAutomation[],
   kept: readonly WorkspaceAutomation[],
-  projects: Access['projects'],
+  rights: Rights,
 ): WorkspaceAutomation[] {
   if (everyProjects(asked) !== everyProjects(kept)) {
-    refuseUnlessAllSeen(projects, 'changes an automation for every project');
+    refuseUnlessAllSeen(rights, 'changes an automation for every project');
   }
-  return [...automationsSeen(asked, projects), ...kept.filter((one) => !isAutomationSeen(projects, one))];
+  return [...automationsSeen(asked, rights), ...kept.filter((one) => !isAutomationSeen(rights, one))];
 }

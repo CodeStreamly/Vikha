@@ -9,8 +9,9 @@ import { test } from 'vitest';
 import { TokenService } from '../../src/application/tokens.ts';
 import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { openedBy, tokenPrincipal } from '../../src/interface/agentReach.ts';
+import { makeVerified } from '../access.ts';
 import { openEntered } from '../entering.ts';
-import { makeGrant, makeGrantPerson, makeVerified } from '../factories.ts';
+import { makeGrant, makeGrantPerson } from '../factories.ts';
 
 test('an agent granted by a name works on in a workspace no name opens, with that person’s access', async () => {
   const { served } = await openEntered();

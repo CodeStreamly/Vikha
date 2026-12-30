@@ -272,7 +272,7 @@ ol, ul { padding: 0; list-style: none; }
   position: absolute; width: var(--bw); height: var(--bw); overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 /* One line, cut with «…» where its place is narrow (the whole text is in the record it opens, or in its own tip) */
-.vk-btn__label, .vk-chip > span, .vk-more .vk-meta, .vk-menu__item.is-oneline .vk-menu__label, .vk-chats__said, .vk-assist__foot > .vk-meta, .vk-ws__name {
+.vk-btn__label, .vk-chip > span, .vk-more .vk-meta, .vk-menu__item.is-oneline .vk-menu__label, .vk-chats__said, .vk-assist__foot > .vk-meta, .vk-ws__name, .vk-side__name {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 /* The same, taking the room its row has left */
@@ -949,6 +949,8 @@ a.vk-labeltags__one:hover { text-decoration-color: currentColor; background: var
 /* some of the group it stands over: a line in place of the tick */
 .vk-check:indeterminate::after { width: var(--sp-8); height: 0; margin-top: 0; border-width: 0 0 var(--bw-strong); transform: none; }
 .vk-check:is(:disabled, [aria-disabled="true"]) { background: var(--surface-sunk); cursor: default; }
+/* what the person cannot change is told from what they can by its outline too: on a dark page the fill alone is not seen */
+.vk-check:disabled { border-color: var(--line-strong); }
 .vk-check:is(:disabled, [aria-disabled="true"]):is(:checked, :indeterminate) { background: var(--ink-muted); border-color: var(--ink-muted); }
 
 /* Slider: a range of whole steps (the compare bar's day) */
@@ -1098,18 +1100,31 @@ a.vk-labeltags__one:hover { text-decoration-color: currentColor; background: var
 /* the open menu's right edge: a Splitter centred on its border (the border is its line at rest) */
 .vk-side__edge { position: relative; flex: none; width: 0; z-index: var(--z-corner); }
 .vk-side__edge .vk-splitter { position: absolute; top: 0; bottom: 0; left: calc((var(--splitter-w) + var(--bw)) / -2); }
-/* the entries scroll between the head and the foot, which stay */
-.vk-side__nav { position: relative; flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--sp-12); padding: var(--sp-12) var(--sp-8); }
+/* the entries scroll between the line under the head and the foot, which stay; the bar's room is kept, so nothing moves aside when it comes, and what is read is held by the menu itself (navHold), one way in every browser */
+.vk-side__nav { position: relative; flex: 1; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; overflow-anchor: none; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--sp-12); padding: var(--sp-12) var(--sp-8); }
 .vk-side__group { display: flex; flex-direction: column; gap: var(--sp-2); }
 .vk-side__title { padding: var(--sp-4) var(--sp-8); }
 .vk-side__fold { display: flex; align-items: center; gap: var(--sp-4); width: 100%; min-height: calc(var(--sp-24) + var(--sp-4)); border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; border-radius: var(--r-control); }
 .vk-side__fold:hover { background: var(--state-hover); }
 .vk-side__fold:focus-visible { outline-offset: var(--focus-inset); }
+/* a project's name in its own letters, after a tile with the first of them; its areas and pages stand a step in, so three levels are told by place and not by size alone */
+.vk-side__project { display: flex; align-items: center; gap: var(--sp-8); min-height: calc(var(--control-h) + var(--sp-4)); color: var(--ink); font: var(--fw-semibold) var(--fs-13)/var(--lh-18) var(--font-sans); }
+/* an area's name is one of seven and is never cut: a long one takes a second line, its chevron after the last word */
+.vk-side__area .vk-side__name { white-space: normal; }
+.vk-side__last { white-space: nowrap; }
+/* an icon is a block of its own line (kit.css); here it stands in the words, its middle at the middle of the capitals */
+.vk-side__last > .vk-icon { display: inline-block; margin-left: var(--sp-4); vertical-align: calc((1cap - var(--icon-s)) / 2); }
+.vk-side__fold > .vk-icon, .vk-side__last > .vk-icon { flex: none; color: var(--ink-muted); }
+.vk-side__kids { display: flex; flex-direction: column; gap: var(--sp-2); }
+.vk-side__kids.is-in { padding-left: var(--sp-12); }
+.vk-side__projects { display: flex; flex-direction: column; gap: var(--sp-2); }
+.vk-side__find > .vk-input { width: 100%; }
+.vk-side__none { padding: 0 var(--sp-8); font-size: var(--fs-13); line-height: var(--lh-18); color: var(--ink-muted); overflow-wrap: anywhere; }
 /* folded with the open page inside: the look of a current entry, and what waits there at the row's end, as the entries' own */
 .vk-side__fold.is-here { background: var(--accent-soft); color: var(--ink); }
 .vk-side__fold > .vk-side__count { margin: 0 calc(-1 * var(--sp-4)) 0 auto; }
-/* the line above the areas: when the data was read, reading it again, all the parts at once */
-.vk-side__line { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-8) 0 0 var(--sp-8); border-top: var(--bw) solid var(--line); }
+/* the line under the head: when the data was read, reading it again, all the parts at once; the tools stand in one column with the head's */
+.vk-side__line { flex: none; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-8) var(--sp-4) var(--sp-16); border-bottom: var(--bw) solid var(--line); }
 /* two times that do not fit side by side stand one under the other, neither is cut */
 .vk-side__sub.vk-side__times { flex: 1; min-width: 0; white-space: normal; }
 .vk-side__times > span { white-space: nowrap; }
@@ -1150,11 +1165,14 @@ a.vk-labeltags__one:hover { text-decoration-color: currentColor; background: var
 .vk-side.is-rail .vk-ws--btn, .vk-side.is-rail .vk-ws { flex: none; margin: 0; }
 .vk-side.is-rail :is(.vk-ws__name, .vk-side__label, .vk-side__count, .vk-side__end) { display: none; }
 .vk-side.is-rail .vk-side__text .vk-side__label { display: inline; }
-.vk-side.is-rail .vk-side__title { height: var(--bw); margin: var(--sp-4) var(--sp-8); padding: 0; font-size: 0; background: var(--line); }
-.vk-side.is-rail .vk-side__group:first-child .vk-side__title { display: none; }
+/* a part that opens its icons under it: the open one's are told from the next tile by a line at the left */
+.vk-side.is-rail .vk-side__tile.is-here { background: var(--accent-soft); }
+.vk-side.is-rail .vk-side__tile[aria-expanded="true"] { background: var(--surface-sunk); }
 .vk-side.is-rail .vk-side__item { justify-content: center; padding: 0; }
 .vk-side.is-rail .vk-side__icon { margin: 0; }
-.vk-side.is-rail .vk-side__line { padding: var(--sp-8) 0 0; }
+/* the rail is too narrow to keep a bar's room beside its icons */
+.vk-side.is-rail .vk-side__nav { scrollbar-gutter: auto; }
+.vk-side.is-rail .vk-side__line { padding: var(--sp-8) 0 0; border: 0; border-top: var(--bw) solid var(--line); }
 /* narrow layout (960-1179px): the filter bar's padding tightens */
 @media (max-width: 1179px) {
   .vk-filters { padding: var(--sp-8) var(--sp-12); }
@@ -1163,9 +1181,9 @@ a.vk-labeltags__one:hover { text-decoration-color: currentColor; background: var
 
 /* ── FilterBar ── */
 /* three parts on one line: the filters at the start, the view's name in the very centre (HIG toolbars: the title
-   centred), the view's tools at the end; the start gives way first (its chips go on to the next line, one longer than the line ends with «…»), the end is never cut */
+   centred), the view's tools at the end; the start gives way first (its chips go on to the next line, one longer than the line ends with «…»; its button keeps its place), then the name, which takes a second line; the end is never cut */
 .vk-filters {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: var(--sp-8);
+  display: grid; grid-template-columns: minmax(var(--control-h), 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: var(--sp-8);
   min-height: var(--header-h); padding: var(--sp-8) var(--sp-16);
   background: var(--surface); border-bottom: var(--bw) solid var(--line); flex: none;
 }
@@ -1175,7 +1193,8 @@ a.vk-labeltags__one:hover { text-decoration-color: currentColor; background: var
 .vk-filters__chips { display: flex; flex-wrap: wrap; gap: var(--sp-8); flex: 0 1 auto; min-width: 0; }
 .vk-filters__chips > .vk-chip { max-width: 100%; }
 /* where you are: the view's name, the page's one heading, centred */
-.vk-filters__title { margin: 0; font-size: var(--fs-15); line-height: var(--lh-22); font-weight: var(--fw-semibold); color: var(--ink); white-space: nowrap; text-align: center; }
+.vk-filters__title { margin: 0; font-size: var(--fs-15); line-height: var(--lh-22); font-weight: var(--fw-semibold); color: var(--ink); overflow-wrap: anywhere; text-align: center; }
+.vk-filters__of { color: var(--ink-muted); font-weight: var(--fw-medium); }
 .vk-filters__btn { display: inline-flex; }
 /* FilterPanel: the filters' popover under «Filters» */
 .vk-filterpanel {
@@ -1315,7 +1334,7 @@ a.vk-labeltags__one:hover { text-decoration-color: currentColor; background: var
 @media (max-width: 1099px) { .vk-filters__end > .vk-seg ~ .vk-select .vk-select__label { display: none; } }
 
 /* a tablet: the view's tools go on to a second line instead of past the edge */
-@media (max-width: 959px) { .vk-filters { grid-template-columns: auto auto minmax(0, 1fr); } }
+@media (max-width: 959px) { .vk-filters { grid-template-columns: auto minmax(0, auto) minmax(min-content, 1fr); } }
 
 /* the filter bar on a phone: the view's name with its main act, then the filters and the view's tools on lines of their own */
 @media (max-width: 599px) {
@@ -1807,11 +1826,12 @@ button.vk-row__name:hover { text-decoration: underline; text-underline-offset: v
 .vk-sheet :is(.vk-sheet__sec > .vk-stitle, .vk-sheet__foot) { position: sticky; left: 0; width: max-content; max-width: 100cqw; box-sizing: border-box; }
 /* the money by month keeps the page's width and its own sideways scroll, whatever the table above does */
 .vk-sheet .vk-mtable { position: sticky; left: 0; width: 100cqw; box-sizing: border-box; }
-/* a narrow page: denser cells, a narrower name column - most of the table fits, the rest scrolls */
+/* a narrow page: denser cells, the name column at its least - a table of its own scrolls the rest; one framed among rows of settings has less room, so its names take less too */
 @container (max-width: 1100px) {
   .vk-dtable th, .vk-dtable td { padding: var(--sp-8) var(--sp-4) var(--sp-8) var(--sp-8); }
   .vk-dtable :is(tbody, tfoot) th:is([scope="row"], [scope="rowgroup"]), .vk-dtable thead tr > th:first-child { padding-left: var(--sp-16); }
-  .vk-dtable__row th { min-width: var(--col-w-name-narrow); }
+  .vk-dtable__row th { min-width: var(--col-w-name); }
+  .vk-tableframe .vk-dtable__row th { min-width: var(--col-w-name-narrow); }
 }
 .vk-dtable__name { display: block; padding: 0; border: 0; background: transparent; font: inherit; font-weight: var(--fw-medium); color: var(--ink); text-align: left; }
 button.vk-dtable__name { cursor: pointer; }
@@ -3336,7 +3356,6 @@ label.vk-cspace__who { cursor: pointer; }
 /* a role: its name beside the way back, its ticks in the middle of a two-line row, what a change touches always in sight */
 .vk-roles__head > :is(.vk-btn, .vk-lead) { flex: 0 0 100%; justify-content: flex-start; }
 .vk-roles__line { display: block; margin-top: var(--sp-2); }
-.vk-roles__line.is-warning { color: var(--warning); }
 .vk-roles__line.is-was { color: var(--ink); font-weight: var(--fw-medium); }
 .vk-roles__none { color: var(--ink-muted); }
 .vk-tableframe .vk-check { margin-top: 0; vertical-align: middle; }
@@ -3347,6 +3366,11 @@ label.vk-cspace__who { cursor: pointer; }
 .vk-prefs > .vk-roles__kind:last-child > .vk-more:last-child { border-end-start-radius: var(--r-panel); border-end-end-radius: var(--r-panel); }
 .vk-roles__open > .vk-lead { padding: var(--sp-8) var(--sp-16) 0; }
 .vk-roles__open > .vk-tableframe { margin-top: var(--sp-8); border-width: var(--bw) 0; border-radius: 0; }
+/* a phone's groups of ticks inside an exception: its card is theirs too, so they go from edge to edge of it */
+.vk-roles__open > .vk-prefgroup { margin-top: var(--sp-16); }
+.vk-roles__open > .vk-prefgroup > .vk-prefgroup__title { padding: 0 var(--sp-16); }
+.vk-roles__open > .vk-prefgroup > .vk-prefs { border-width: var(--bw) 0 0; border-radius: 0; }
+.vk-roles__open > .vk-prefgroup > .vk-prefs > .vk-roles__kind > .vk-more { border-radius: 0; }
 /* Vikha by another person's access, over the settings: the strip with the way back stands on top, the page takes the rest */
 .vk-preview { display: flex; flex-direction: column; height: 100%; background: var(--bg); }
 .vk-preview__top { flex: none; outline: 0; }

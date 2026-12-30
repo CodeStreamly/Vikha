@@ -14,18 +14,16 @@ import { z } from 'zod';
 import { authorOf, personOf } from '../application/author.ts';
 import { heldClock } from '../application/copyParts.ts';
 import { changeSaidWork, readWork } from '../application/work.ts';
+import { OF_SETTINGS } from '../domain/needs.ts';
 import { reasonProblem, RefusedError } from '../domain/recording.ts';
 import type { WorkSaid } from '../domain/workSaid.ts';
-import type { Caller, Hints, Need } from './agentAnswers.ts';
+import type { Caller, Hints } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { askerOf } from './agentReach.ts';
 import { AGENT, AUTHOR, byAgent } from './agentRecords.ts';
-import { ADDS, CHART, reading, tool } from './agentToolSpec.ts';
+import { ADDS, reading, tool } from './agentToolSpec.ts';
 import type { Services } from './services.ts';
 import { CALLED, MAX_ID, MAX_STATUSES } from './workBodies.ts';
-
-/** What changing the lists needs, as the page's settings do. */
-const SETTINGS: Need = { area: 'settings', level: 'edit' };
 
 /** The hints of a tool that changes what was there: a repeat changes nothing more. */
 export const CHANGES = { ...ADDS, destructiveHint: true, idempotentHint: true };
@@ -108,7 +106,7 @@ async function changed(services: Services, caller: Caller, asked: Asked): Promis
   const { workspace } = services;
   const mover = caller.person === null ? by : await personOf(workspace, caller.person.email);
   const moving = { by: mover, at: heldClock(workspace).minute(), agent: AGENT };
-  const why = { by, comment: asked.comment, lead: byAgent(caller), projects: caller.access.projects, moving };
+  const why = { by, comment: asked.comment, lead: byAgent(caller), rights: caller.rights, moving };
   return changeSaidWork(services, asked.said, why);
 }
 
@@ -123,7 +121,7 @@ function changing<Input extends z.ZodObject>(
 ): Registering {
   const signed: z.ZodObject = input.extend(AUTHOR);
   return tool({
-    ...{ ...words, need: SETTINGS, input: signed },
+    ...{ ...words, need: OF_SETTINGS.changed, input: signed },
     run: (services, sent, caller) => changed(services, caller, { ...WHY.parse(sent), said: said(input.parse(sent)) }),
   });
 }
@@ -217,7 +215,6 @@ export const WORK: readonly Registering[] = [
       title: 'Read the statuses and types of tasks',
       description:
         'The statuses the workspace’s tasks stand in, with what each means, and their types, with the level of each and the statuses it goes through (null: every one). One with name null is one every workspace starts with, never renamed: each reader sees it in their own language, and its id is its word. tasks says how many of the tasks the person you act for sees have it; a task read from a tracker keeps the tracker’s own status and counts in the one here that means the same, else in the nearest.',
-      need: { ...CHART, orArea: 'tasks' },
     },
     (services, caller) => readWork(services, askerOf(caller)),
   ),

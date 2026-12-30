@@ -9,7 +9,7 @@
  * Dana's leave.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type KeptTimeOff, type TimeOffAction } from '@vikha/domain';
+import type { TimeOffAction, TimeOffEntry } from '@vikha/domain';
 import { test } from 'vitest';
 import { heldPeople } from '../../src/application/heldPeople.ts';
 import { keepTimeOff, type TimeOffSources } from '../../src/application/keptTimeOff.ts';
@@ -18,8 +18,10 @@ import { teamFrom } from '../../src/domain/team.ts';
 import { makeKeptWorkspace, makeNewcomer, makeSeedTeam, openCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
+import { rightsOf } from '../drawnRights.ts';
 import { makeKeptTimeOff, makeSentTimeOff, makeTimeOffChange, MemoryTimeOff } from '../timeOff.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
+import { makeRights } from '../rights.ts';
 
 /** The workspace's time off, its plan showing what is kept; `told` is called when the plan is told that it changed. */
 function makeSources(timeOff: MemoryTimeOff, told: () => void = () => undefined): TimeOffSources {
@@ -35,9 +37,9 @@ function makeSources(timeOff: MemoryTimeOff, told: () => void = () => undefined)
 }
 
 /** Dana, a member, doing this to the time off with this id (null: it begins). */
-function byDana(timeOff: MemoryTimeOff, action: TimeOffAction, id: string | null): Promise<KeptTimeOff> {
-  const asker = { access: ROLE_TEMPLATES.member, email: makeEmail() };
-  const who = { asker, role: 'member' as const, change: makeTimeOffChange(action) };
+function byDana(timeOff: MemoryTimeOff, action: TimeOffAction, id: string | null): Promise<TimeOffEntry> {
+  const asker = { rights: makeRights({ role: 'member', person: 'dev-1' }), email: makeEmail() };
+  const who = { asker, change: makeTimeOffChange(action) };
   return keepTimeOff(makeSources(timeOff), { id, seen: 0, off: makeSentTimeOff() }, who);
 }
 
@@ -45,14 +47,36 @@ test('AC1 AC6: a member asks today for their own, and takes back days whose last
   const timeOff = new MemoryTimeOff(makeKeptTimeOff({ id: 'own', state: 'approved', by: 'pm-1' }));
   const [asked, back] = [await byDana(timeOff, 'timeOff.ask', null), await byDana(timeOff, 'timeOff.withdraw', 'own')];
   assert.deepEqual([asked.state, asked.asked], ['asked', '2026-12-09']);
-  assert.deepEqual([back.state, back.log.map(({ at }) => at)], ['withdrawn', ['2026-12-09T14:05']]);
+  assert.deepEqual([back.state, back.log?.map(({ at }) => at)], ['withdrawn', ['2026-12-09T14:05']]);
+});
+
+test('one who may only take back a colleague’s days, told no history of them, does so and learns no more', async () => {
+  const [others, history] = [makeKeptTimeOff({ id: 'other' }), [{ ...makeTimeOffChange('timeOff.add'), at: 'then' }]];
+  const timeOff = new MemoryTimeOff(
+    others,
+    makeKeptTimeOff({ id: 'pats', person: 'pm-1', state: 'approved', log: history }),
+  );
+  const ground = makeEmptyPlan(makePeopleAway(['dev-1', 'pm-1']));
+  const can = { timeOff: { do: ['see', 'delete'], whose: 'all' } } as const;
+  const rights = rightsOf(ground, { can, projects: 'all', person: 'dev-1' });
+  const who = { asker: { rights, email: makeEmail() }, change: makeTimeOffChange('timeOff.withdraw') };
+  const back = await keepTimeOff(makeSources(timeOff), { id: 'pats', seen: 0, off: makeSentTimeOff() }, who);
+  const { id, person, from, to, hours } = makeKeptTimeOff({ id: 'pats', person: 'pm-1' });
+  assert.deepEqual(back, { id, person, from, to, hours, note: '', state: 'withdrawn' });
+  assert.deepEqual(
+    (await timeOff.all()).map(({ state, kind, log }) => [state, kind, log.length]),
+    [
+      ['asked', 'leave', 0],
+      ['withdrawn', 'leave', 2],
+    ],
+  );
 });
 
 test('#427 AC1: the team’s calendar follows each change once it is kept, and none that was refused', async () => {
   const [timeOff, told] = [new MemoryTimeOff(), [] as number[]];
   const sources = makeSources(timeOff, () => told.push(timeOff.kept.size));
-  const asker = { access: ROLE_TEMPLATES.member, email: makeEmail() };
-  const asking = { asker, role: 'member' as const, change: makeTimeOffChange('timeOff.ask') };
+  const asker = { rights: makeRights({ role: 'member', person: 'dev-1' }), email: makeEmail() };
+  const asking = { asker, change: makeTimeOffChange('timeOff.ask') };
   await keepTimeOff(sources, { id: null, seen: 0, off: makeSentTimeOff() }, asking);
   const unknown = { id: 'none', seen: 0, off: makeSentTimeOff() };
   await assert.rejects(keepTimeOff(sources, unknown, asking), NotFoundError);

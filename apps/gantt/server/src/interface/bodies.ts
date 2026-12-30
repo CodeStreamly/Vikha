@@ -61,7 +61,9 @@ export const COST: z.ZodType<GanttCost> = z.object({
   seats: z.number().int().nullable(),
   owner: z.string().nullable(),
   note: z.string(),
-  log: z.array(COST_CHANGE.extend({ at: z.string(), agent: z.string().exactOptional() })),
+  log: z.array(
+    COST_CHANGE.extend({ at: z.string(), agent: z.string().exactOptional(), closed: z.literal(true).exactOptional() }),
+  ),
 });
 
 /** A procurement's save: the procurement and the change. */

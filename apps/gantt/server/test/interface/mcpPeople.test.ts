@@ -41,7 +41,7 @@ test('the ids an agent reads are the ones a receipt and a procurement are record
   );
 });
 
-test("a member's client reads Dana's own email and days away; without those areas, her days and what the plan carries", async () => {
+test("a member's client reads Dana's own email and days away, whatever areas she has", async () => {
   const [member, chartOnly] = [
     await danasClient('read'),
     await danasClient('read', { dana: { access: { areas: { people: 'none', timeOff: 'none' } } } }),
@@ -50,18 +50,21 @@ test("a member's client reads Dana's own email and days away; without those area
     (text) => PEOPLE.parse(JSON.parse(text)).people[0],
   );
   const timeOff = [{ from: '2026-12-24', to: '2026-12-26', hours: null, note: 'Day off' }];
-  const carried = { id: 'dev-1', name: 'Dana Developer', weekHours: 30, timeOff };
-  assert.deepEqual([whole, narrowed], [{ ...carried, email: makeEmail() }, carried]);
+  const own = { ...{ id: 'dev-1', name: 'Dana Developer', weekHours: 30 }, timeOff, email: makeEmail() };
+  assert.deepEqual([whole, narrowed], [own, own]);
 });
 
-test('the team is read with the people area alone, and refused without it and the chart', async () => {
+test('the team is read with the people area alone; without it and the chart, a colleague by name and hours a week', async () => {
   const [peopleOnly, neither] = [
     await danasClient('read', { dana: { access: { areas: { chart: 'none' } } } }),
     await danasClient('read', { dana: { access: { areas: { chart: 'none', people: 'none' } } } }),
   ];
+  const [team, named] = [await readByClient(peopleOnly), await readByClient(neither)].map(
+    (text) => PEOPLE.parse(JSON.parse(text)).people,
+  );
   assert.deepEqual(
-    [PEOPLE.parse(JSON.parse(await readByClient(peopleOnly))).people.map(({ id }) => id), await readByClient(neither)],
-    [['dev-1', 'pm-1'], 'The person who allowed this client may not view the people of this workspace'],
+    [team?.map(({ id }) => id), named?.[1]],
+    [['dev-1', 'pm-1'], { id: 'pm-1', name: 'Pat Manager', weekHours: 40, timeOff: [] }],
   );
 });
 

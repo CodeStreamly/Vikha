@@ -13,6 +13,7 @@ import { makeConnected, makeCalendarGrant } from '../connecting.ts';
 import { makeKeptWorkspace, makeSeedTeam } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeAutomation, makeFixed, makeIcon, makeWorkspaceChange, makeWorkspaceSecrets } from '../workspaces.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 test('a save sets the name, the tracker, the calendar and the time zone, and keeps the token and the team', () => {
   const held = makeKeptWorkspace({ secrets: makeWorkspaceSecrets({ trackerToken: '' }) });
@@ -165,7 +166,7 @@ test('#427 AC1: a save keeps the calendar let in with the rest of the settings, 
   const held = makeKeptWorkspace();
   const teamCalendar = { account: makeEmail(), id: 'team-calendar', again: true };
   const change = makeWorkspaceChange({ calendar: held.settings.timeOff.calendarId, token: 'token-2', teamCalendar });
-  const saver = { projects: 'all', given: makeCalendarGrant() } as const;
+  const saver = { rights: OWNERS_RIGHTS, given: makeCalendarGrant() } as const;
   const next = settingsSaved(change, makeEmail(), saver)(held, {});
   assert.deepEqual([keptCalendar(next), next.name], [{ connected: makeConnected(), key: 'key-1' }, 'Lumen Works']);
   const later = settingsSaved({ ...change, token: null, teamCalendar: null }, makeEmail('omar'), {

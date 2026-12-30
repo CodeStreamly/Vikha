@@ -8,9 +8,10 @@
  * It is judged on the plan as the one asking sees it: time off of a person whose records they are not sent, or
  * not shown to them, is not found.
  */
-import type { AccessRole, KeptTimeOff, TimeOffChange } from '@vikha/domain';
+import type { GanttPlan, KeptTimeOff, TimeOffChange, TimeOffEntry } from '@vikha/domain';
 import { movedTimeOff, type MovedTimeOff, type TimeOffSent } from '../domain/keepingTimeOff.ts';
 import { peopleReached, planSeen } from '../domain/seen.ts';
+import { timeOffAnswered } from '../domain/seenTimeOff.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
 import { workspaceSources, type WorkspaceGiven } from './copyParts.ts';
 import { NotFoundError } from './money.ts';
@@ -32,10 +33,9 @@ export interface TimeOffAsked {
   readonly off: TimeOffSent;
 }
 
-/** Who asks, their role in the workspace, and what they do. */
+/** Who asks, and what they do. */
 interface TimeOffBy {
   readonly asker: Asker;
-  readonly role: AccessRole;
   readonly change: TimeOffChange;
 }
 
@@ -45,32 +45,39 @@ export function timeOffSources(of: WorkspaceGiven & { readonly timeOff: TimeOffS
 }
 
 /**
- * Keep what this change makes of the time off; returns it with its whole history, and the team's calendar follows.
+ * Keep what this change makes of the time off; returns it as far as the one asking may see it, and the team's calendar
+ * follows.
  *
  * @throws NotFoundError for time off or a person the one asking does not see; ConflictError when it changed since it
  * was opened; DecisionRefusedError or RefusedError as `movedTimeOff`.
  */
-export async function keepTimeOff(sources: TimeOffSources, asked: TimeOffAsked, by: TimeOffBy): Promise<KeptTimeOff> {
+export async function keepTimeOff(sources: TimeOffSources, asked: TimeOffAsked, by: TimeOffBy): Promise<TimeOffEntry> {
   const kept = await changed(sources, asked, by);
   void sources.plans.timeOffKept();
-  return kept;
+  return timeOffAnswered(kept, by.asker.rights);
+}
+
+/** The version the time off is at now: for one who is told none, so opened it on none. */
+function versionOf({ timeOff }: GanttPlan, id: string): number {
+  return timeOff.find((away) => away.id === id)?.log?.length ?? 0;
 }
 
 /** Keep the change in the store. */
 async function changed(
   sources: TimeOffSources,
   { id, seen, off }: TimeOffAsked,
-  { asker, role, change }: TimeOffBy,
+  { asker, change }: TimeOffBy,
 ): Promise<KeptTimeOff> {
   const { plan } = await sources.plans.last();
   const viewer = await viewerOf(sources.copy, asker);
   const people = new Set(plan.people.map((person) => person.id));
-  const making = { change, access: asker.access, role, people, at: sources.clock.minute() };
+  const making = { change, rights: asker.rights, people, at: sources.clock.minute() };
   const moved = (held: KeptTimeOff | null): MovedTimeOff => movedTimeOff(held, off, making);
   if (id === null) {
     if (!peopleReached(plan, viewer).some((person) => person.id === off.person)) throw new NotFoundError(off.person);
     return sources.timeOff.add(moved(null));
   }
-  if (!planSeen(plan, viewer).timeOff.some((away) => away.id === id)) throw new NotFoundError(id);
-  return sources.timeOff.move({ id, seen }, moved);
+  const told = planSeen(plan, viewer).timeOff.find((away) => away.id === id);
+  if (told === undefined) throw new NotFoundError(id);
+  return sources.timeOff.move({ id, seen: told.log === undefined ? versionOf(plan, id) : seen }, moved);
 }

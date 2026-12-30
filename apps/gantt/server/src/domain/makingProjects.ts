@@ -78,7 +78,7 @@ export function madeProject(
   asked: ProjectAsked,
   making: ProjectMaking,
 ): ChangedProject {
-  const { change, people, projects, keptUnder, starts, address, at } = making;
+  const { change, people, rights, keptUnder, starts, address, at } = making;
   const problem = reasonProblem(change, people);
   if (problem !== null) throw new RefusedError(problem);
   const name = asked.name.trim();
@@ -86,7 +86,7 @@ export function madeProject(
   const formerNames = formerBeside(name, said);
   const own = daysChecked(asked);
   const held = { id: UNMADE, name, sources: [], formerNames: [], own };
-  const beside = { held, others: known, projects, keptUnder, starts };
+  const beside = { held, others: known, rights, keptUnder, starts };
   const isTaken = (said: string): boolean => claimRefusal({ field: 'code', said }, beside) !== null;
   const code = codeSaid(asked.code) ?? keyFor({ name, address }, { has: isTaken });
   const claims = [

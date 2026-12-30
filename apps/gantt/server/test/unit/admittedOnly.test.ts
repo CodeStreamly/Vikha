@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
 import type { Finished } from '../../src/application/signInPorts.ts';
+import { notAdmitted } from '../../src/application/signInRefusals.ts';
 import { CountingSecrets } from '../access.ts';
 import { makeNewcomer, openCopy, openKeptCopy, type MemoryCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
@@ -33,10 +34,7 @@ function finishedAs(
 test('nothing is kept of a stranger refused at the door: no session, and their address is still free', async () => {
   const sessions = new MemorySessions();
   const refused = await finishedAs({ sub: 'sub-omar', email: makeStrangerEmail() }, await openKeptCopy(), sessions);
-  assert.deepEqual(
-    [refused, sessions.kept.size, [...sessions.accounts]],
-    [{ ok: false, reason: 'omar@elsewhere.example may not sign in to this copy; ask its owner to add you' }, 0, []],
-  );
+  assert.deepEqual([refused, sessions.kept.size, [...sessions.accounts]], [notAdmitted(makeStrangerEmail()), 0, []]);
 });
 
 test('an address a stranger came with before its owner was added is still the member’s to sign in with', async () => {

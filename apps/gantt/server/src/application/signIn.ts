@@ -24,7 +24,7 @@ import type {
   Standing,
 } from './signInPorts.ts';
 import { proving } from './signInProof.ts';
-import { notAdmitted, unproven } from './signInRefusals.ts';
+import { NOT_NAMED, notAdmitted, unproven } from './signInRefusals.ts';
 
 /** A sign-in begun: where the browser goes, and the proof it keeps until its answer comes back. */
 interface Begun {
@@ -117,7 +117,7 @@ export class SignInService {
     const refusal = person === null ? null : await enters(person);
     if (person !== null && refusal === null) return { ...exchanged, person };
     await this.#identities.end(exchanged.session.access);
-    return refusal ?? notAdmitted('This account');
+    return refusal ?? NOT_NAMED;
   }
 
   /** The entrance a person comes in by, on an address vouched for only; without one, the copy's own word, twice. */

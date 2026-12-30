@@ -18,7 +18,7 @@ import { z } from 'zod';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { bodyAnswered } from './refusals.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import { accessIn } from './rights.ts';
+import { rightsIn } from './rights.ts';
 import type { Services } from './services.ts';
 import { askingPerson } from './signIn.ts';
 import { SITE, TEXT, TOKEN } from './workspaceBodies.ts';
@@ -33,7 +33,7 @@ const ASKED: z.ZodType<TrackerAsked> = z.object({ site: SITE, email: TEXT, token
 async function checked(c: Ctx, services: Services, text: string): Promise<Response> {
   if (askingPerson(c, services) === null) return json(c, 401, { error: 'Enter first' });
   const asked = ASKED.parse(JSON.parse(text));
-  return json(c, 200, await services.tracker.check(accessIn(c, services).projects, asked));
+  return json(c, 200, await services.tracker.check(rightsIn(c), asked));
 }
 
 /** The check of a tracker's connection. */

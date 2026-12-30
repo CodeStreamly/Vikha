@@ -9,7 +9,8 @@ import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
 import { TeamAccess } from '../../src/application/teamAccess.ts';
 import type { TeamToml } from '../../src/domain/team.ts';
-import { makeSeedTeam, MemoryMembers, openKeptCopy } from '../copying.ts';
+import { makeSeedTeam, openKeptCopy } from '../copying.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 
@@ -48,7 +49,7 @@ test('AC1: a member with no card on the team is listed by their email, on no pla
   assert.deepEqual(await omarsRows(access), [makeOmar({ state: 'invited' })]);
 });
 
-test('AC2: a change of one off the team is kept with who and why, and they have the new rights at once', async () => {
+test('AC2: a change of one off the team is kept with who and why, and the new rights are theirs once they come in', async () => {
   const { access, store } = await makeCopy();
   await access.change(makeEmail('nadia'), makeOmar(), 'books the invoices');
   await access.change(makeEmail('Nadia'), makeOmar({ role: 'client', access: { projects: [] } }), 'only looks');
@@ -59,7 +60,7 @@ test('AC2: a change of one off the team is kept with who and why, and they have 
         [makeEmail('nadia'), 'books the invoices'],
         [makeEmail('nadia'), 'only looks'],
       ],
-      makeOmar({ role: 'client', access: { projects: [] } }),
+      makeOmar({ role: 'client', access: { projects: [] }, state: 'invited' }),
     ],
   );
 });
@@ -68,7 +69,7 @@ test('AC3: once a card has their address, in capitals too, the one row is that p
   const { access, put } = await makeCopy();
   await access.change(makeEmail('nadia'), makeOmar(), 'books the invoices');
   await put(makeTeamWithOmar());
-  const onTeam = makeOmar({ person: 'dev-7' });
+  const onTeam = makeOmar({ person: 'dev-7', state: 'invited' });
   assert.deepEqual([await omarsRows(access), await access.memberOf(makeEmail('omar'))], [[onTeam], onTeam]);
 });
 

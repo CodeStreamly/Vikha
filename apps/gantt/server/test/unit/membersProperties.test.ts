@@ -2,14 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Changing someone's access, for every workspace, asker and change: only one who is in and may edit the team changes
- * anybody, never themselves or the owner, never someone who holds more than they do, and never past what they hold.
+ * anybody, never themselves or the owner, and they neither give nor take away what they do not hold.
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
-import { accessGiven, accessOf, workspaceMember, type WorkspaceMember } from '@vikha/domain';
-import { changeMember, memberFor, NotAllowedError, type Roster } from '../../src/domain/members.ts';
-import { beyond, drawnMember } from '../drawnAccess.ts';
+import { PROJECT_TO_COME, ROLE_KINDS, workspaceMember, type RoleAct, type WorkspaceMember } from '@vikha/domain';
+import { memberFor, NotAllowedError, type Roster } from '../../src/domain/members.ts';
+import { changeMember } from '../../src/domain/seatChanges.ts';
+import { Rights } from '../../src/domain/rights.ts';
+import { drawnMember, PROJECTS } from '../drawnAccess.ts';
 import { makeEmail, makeMember } from '../factories.ts';
+import { judged } from '../rights.ts';
 
 /** Everyone of the workspace, and Zoe, who is a stranger to it. */
 const NAMES = ['nadia', 'dana', 'omar', 'lee', 'zoe'];
@@ -45,7 +48,7 @@ const MANY = { numRuns: 1000 };
 /** The member as the change leaves them; null when it is refused. */
 function changed(roster: Roster, by: string, member: WorkspaceMember): WorkspaceMember | null {
   try {
-    return changeMember(roster, by, member);
+    return changeMember(judged(roster, PROJECTS), by, member);
   } catch (error: unknown) {
     if (error instanceof NotAllowedError) return null;
     throw error;
@@ -62,34 +65,58 @@ function takenOf(
   return after === null ? null : { asker: memberFor(roster, by), before: memberFor(roster, member.email), after };
 }
 
-/** What the second person was given beyond what the first holds: nothing with no second, everything with no first. */
-function pastOf(asker: WorkspaceMember | null, other: WorkspaceMember | null): string[] {
-  if (other === null) return [];
-  return asker === null ? ['everything'] : beyond(accessGiven(other), accessOf(asker));
+/** What this member may do once they are in, over the drawn workspace. */
+function rightsOf(member: WorkspaceMember): Rights {
+  return new Rights(judged({ owner: null, team: { timezone: 'UTC', members: [] }, kept: [] }, PROJECTS).space, {
+    ...member,
+    state: 'active',
+  });
+}
+
+/** Every act of every kind, and whom or where it may be done for. */
+const ASKED = ROLE_KINDS.flatMap(({ id, of, acts }) =>
+  acts.flatMap((act: RoleAct) =>
+    (of === 'project' ? [...PROJECTS, PROJECT_TO_COME] : [null]).map((at) => ({ id, act, at })),
+  ),
+);
+
+/** What this member holds, each act with whom or where it is held for; nothing for nobody and for one who left. */
+function heldBy(member: WorkspaceMember | null): string[] {
+  if (member === null || member.state === 'left') return [];
+  const rights = rightsOf({ ...member, person: null });
+  return ASKED.filter(({ id, act, at }) => (at === null ? rights.mayOthers(id, act) : rights.may(id, act, at))).map(
+    ({ id, act, at }) => `${id} ${act} ${at ?? ''}`,
+  );
+}
+
+/** What the first of these hold that none of the others do. */
+function beyond(held: WorkspaceMember | null, ...others: readonly (WorkspaceMember | null)[]): string[] {
+  const known = new Set(others.flatMap(heldBy));
+  return heldBy(held).filter((right) => !known.has(right));
 }
 
 test.prop([rosters, askers, asked], MANY)(
-  'only one who is in and may edit the team changes anybody',
+  'only one who is in and may change roles changes anybody',
   (roster, by, member) => {
     const taken = takenOf(roster, by, member);
     const asker = taken?.asker ?? null;
     assert.deepEqual(
-      taken === null ? ['active', 'edit'] : [asker?.state, asker === null ? null : accessOf(asker).areas.people],
-      ['active', 'edit'],
+      taken === null ? ['active', true] : [asker?.state, asker !== null && rightsOf(asker).may('roles', 'change')],
+      ['active', true],
     );
   },
 );
 
-test.prop([rosters, askers, asked], MANY)('nobody grants more than they hold themselves', (roster, by, member) => {
-  const taken = takenOf(roster, by, member);
-  assert.deepEqual(taken === null ? [] : pastOf(taken.asker, taken.after), []);
+test.prop([rosters, askers, asked], MANY)('nobody gives what they do not hold themselves', (roster, by, member) => {
+  const { asker = null, before = null, after = null } = takenOf(roster, by, member) ?? {};
+  assert.deepEqual(beyond(after, before, asker), []);
 });
 
 test.prop([rosters, askers, asked], MANY)(
-  'nobody changes someone who holds more than they do',
+  'nobody takes away what they do not hold themselves',
   (roster, by, member) => {
-    const taken = takenOf(roster, by, member);
-    assert.deepEqual(taken === null ? [] : pastOf(taken.asker, taken.before), []);
+    const { asker = null, before = null, after = null } = takenOf(roster, by, member) ?? {};
+    assert.deepEqual(beyond(before, after, asker), []);
   },
 );
 
@@ -103,9 +130,11 @@ test.prop([rosters, askers, asked], MANY)(
 );
 
 test.prop([rosters, fc.constantFrom('dana', 'omar', 'lee', 'zoe').chain(drawnMember)])(
-  'the owner gives anybody else any role, rights and state, kept as given',
+  'the owner gives anybody else any role and rights, kept as given, and takes any seat away',
   (roster, member) => {
     const kept = changed(roster, makeEmail('nadia'), member);
-    assert.deepEqual([kept?.role, kept?.access, kept?.state], [member.role, member.access, member.state]);
+    const isKnown = memberFor(roster, member.email) !== null;
+    assert.deepEqual([kept?.role, kept?.access], [member.role, member.access]);
+    assert.equal(kept?.state === 'left', isKnown && member.state === 'left');
   },
 );

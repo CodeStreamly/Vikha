@@ -13,13 +13,13 @@
  * or procurements are kept under, is refused; a refusal names the project that holds the name or the id only to one who
  * sees it
  */
-import type { Access, ProjectNaming } from '@vikha/domain';
+import type { ProjectNaming } from '@vikha/domain';
 import { NameTakenError } from './namingRefusals.ts';
 import { idRead, idsOf, isCalled } from './projectNames.ts';
 import type { StartHeld } from './projectKeys.ts';
 import type { KnownProject } from './projects.ts';
 import { FieldRefusedError } from './recording.ts';
-import { isProjectReached } from './seen.ts';
+import type { Rights } from './rights.ts';
 
 /** A name or a code the project would newly have, and the field it was sent in. */
 export interface Claim {
@@ -31,8 +31,8 @@ export interface Claim {
 export interface ClaimedBeside {
   readonly held: KnownProject;
   readonly others: readonly KnownProject[];
-  /** The projects the person sees. */
-  readonly projects: Access['projects'];
+  /** What the person may see. */
+  readonly rights: Rights;
   /** The project ids payments and procurements, deleted ones included, are kept under, as they are kept. */
   readonly keptUnder: ReadonlySet<string>;
   /** What the keys of tasks start with, those they had too, and the project each start is of. */
@@ -40,15 +40,15 @@ export interface ClaimedBeside {
 }
 
 /** The first of these projects the person sees; undefined when they see none of them. */
-function seenOf(holders: readonly KnownProject[], projects: Access['projects']): KnownProject | undefined {
-  return holders.find(({ id }) => isProjectReached(projects, id));
+function seenOf(holders: readonly KnownProject[], rights: Rights): KnownProject | undefined {
+  return holders.find(({ id }) => rights.sees(id));
 }
 
 /** The refusal of a name or a code one of the others has or had; null when it is free. */
-function takenRefusal({ field, said }: Claim, { others, projects }: ClaimedBeside): FieldRefusedError | null {
+function takenRefusal({ field, said }: Claim, { others, rights }: ClaimedBeside): FieldRefusedError | null {
   const holders = others.filter((other) => isCalled(other, said));
   if (holders.length === 0) return null;
-  const seen = seenOf(holders, projects);
+  const seen = seenOf(holders, rights);
   const holder = seen && { name: seen.name, isFormer: !isCalled({ ...seen, formerNames: [] }, said) };
   return new NameTakenError(field, said, holder ?? null);
 }
@@ -62,14 +62,14 @@ function sharedRefusal({ field, said }: Claim, seen: KnownProject | undefined): 
 /** The refusal of a name one who does not see every project may not give, by the id it reads as; null when they may. */
 function addressRefusal(
   { field, said }: Claim,
-  { held, others, projects, keptUnder }: ClaimedBeside,
+  { held, others, rights, keptUnder }: ClaimedBeside,
 ): FieldRefusedError | null {
   const id = field === 'code' ? null : idRead(said);
-  if (id === null || isProjectReached(projects, null)) return null;
+  if (id === null || rights.sees(null)) return null;
   const isOwn = idsOf(held).includes(id);
   const holders = others.filter((other) => idsOf(other).includes(id) || (!isOwn && idRead(other.name) === id));
   if (holders.length === 0 && (isOwn || !keptUnder.has(id))) return null;
-  return sharedRefusal({ field, said }, seenOf(holders, projects));
+  return sharedRefusal({ field, said }, seenOf(holders, rights));
 }
 
 /**
@@ -80,21 +80,21 @@ function addressRefusal(
  * A project of the task source is told by the id its name makes: one of ours that had the same id would push it onto a
  * new one, and what is kept under its own would stay behind.
  */
-function pushingRefusal({ field, said }: Claim, { held, others, projects }: ClaimedBeside): FieldRefusedError | null {
+function pushingRefusal({ field, said }: Claim, { held, others, rights }: ClaimedBeside): FieldRefusedError | null {
   const id = field === 'formerNames' && held.own !== undefined ? idRead(said) : null;
   const holders = others.filter((other) => id !== null && idsOf(other).includes(id));
-  return holders.length === 0 ? null : sharedRefusal({ field, said }, seenOf(holders, projects));
+  return holders.length === 0 ? null : sharedRefusal({ field, said }, seenOf(holders, rights));
 }
 
 /** The refusal of a key other projects' tasks have or had; null when it is free, and for a project of a tracker. */
-function keyRefusal({ field, said }: Claim, { held, others, projects, starts }: ClaimedBeside): NameTakenError | null {
+function keyRefusal({ field, said }: Claim, { held, others, rights, starts }: ClaimedBeside): NameTakenError | null {
   if (field !== 'code' || held.own === undefined) return null;
   const holders = starts.filter(({ start, project }) => start === said && project !== held.id);
   if (holders.length === 0) return null;
   const ids = new Set(holders.map(({ project }) => project));
   const seen = seenOf(
     others.filter(({ id }) => ids.has(id)),
-    projects,
+    rights,
   );
   return new NameTakenError(
     field,
