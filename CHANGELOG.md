@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.1](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.24.0...vikha-v0.24.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **#853:** the browser keeps the page's files and is sent again only those that changed ([e459eba](https://github.com/CodeStreamly/Vikha/commit/e459ebaa13038d7f405892b46b46c36b38fd4e88)), closes [#853](https://github.com/CodeStreamly/Vikha/issues/853)
+* **#854:** an agent's request and the deletion of a workspace stand in the window's middle ([bc4c16c](https://github.com/CodeStreamly/Vikha/commit/bc4c16cfa2da11571c918d77259645142e72286b)), closes [#854](https://github.com/CodeStreamly/Vikha/issues/854)
+
 ## [0.24.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.23.0...vikha-v0.24.0) (2026-12-30)
 
 
