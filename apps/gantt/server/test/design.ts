@@ -47,6 +47,8 @@ runInContext(
     section('const GanttRoles = (function', 'Object.assign(NS, { GanttRoles });'),
     section('const GanttClient = (function', 'Object.assign(NS, { GanttClient });'),
     section('const GanttReach = (function', 'Object.assign(NS, { GanttReach });'),
+    section('const GanttTeam = (function', 'Object.assign(NS, { GanttTeam });'),
+    section('const GanttAccess = (function', 'Object.assign(NS, { GanttAccess });'),
     section('const GanttTimeOff = (function', 'Object.assign(NS, { GanttTimeOff });'),
     section('const GanttWeek = (function', 'Object.assign(NS, { GanttWeek });'),
     section('const GanttHolidays = (function', 'Object.assign(NS, { GanttHolidays });'),
