@@ -24,11 +24,11 @@ interface TrackerWatch {
   readonly props: (opened: Opened | 'loading', setup: SetupProps, redraw: () => void) => SetupProps & TrackerProps;
 }
 
-/** Whether the settings hold a whole tracker account: every part a pull needs. */
+/** Whether the settings hold a tracker account, with a project of it chosen or none yet. */
 function hasAccount({ workspaceSetup }: SetupProps): boolean {
   if (!workspaceSetup) return false;
   const { jira } = workspaceSetup;
-  return [jira.site, jira.email, jira.projects?.length, jira.tokenSet].every(Boolean);
+  return [jira.site, jira.email, jira.tokenSet].every(Boolean);
 }
 
 /**

@@ -5,7 +5,7 @@
  * our own, told to whoever follows only when the reason changes.
  */
 import assert from 'node:assert/strict';
-import { PULL_FAILURES, ROLE_TEMPLATES, type PullFailure } from '@vikha/domain';
+import { taskPlacesOf, PULL_FAILURES, type PullFailure } from '@vikha/domain';
 import { test } from 'vitest';
 import type { PullState } from '../../src/application/ports.ts';
 import { PlanService } from '../../src/application/refresh.ts';
@@ -17,6 +17,7 @@ import { settingsText } from '../../src/infrastructure/settings.ts';
 import { makePlanSources } from '../moneyServices.ts';
 import { makeEmptyPlan, makeViewer } from '../planning.ts';
 import { MemoryPayments, team } from '../support.ts';
+import { ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** A plan whose source fails its next pulls for `source.failing` (null: they work), and how often it told a change. */
 function makeService() {
@@ -141,6 +142,6 @@ test('whoever sees the plan sees how its pulls go: a client of one project, and 
     { plan: makeEmptyPlan({ sync }), notes: [] },
     makeViewer({ ...ROLE_TEMPLATES.client, projects: ['site'] }),
   );
-  const asked = builtAsked(seen, { projects: ['site'] }, { me: null, today: '2026-12-03' });
+  const asked = builtAsked(seen, { projects: ['site'] }, { me: null, today: '2026-12-03', places: taskPlacesOf([]) });
   assert.deepEqual([seen.plan.sync, asked.plan.sync], [sync, sync]);
 });

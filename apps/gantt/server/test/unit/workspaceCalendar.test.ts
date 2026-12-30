@@ -11,6 +11,7 @@ import { calendarOver, makeCalendarGrant, MemoryAccounts } from '../connecting.t
 import { openKeptCopy, type MemoryCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { KeptReports } from '../serving.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 /** A kept copy and its calendar, connected by the person of this address with what their account gave. */
 async function connectedBy(email: string): Promise<{ copy: MemoryCopy['copy']; calendar: WorkspaceCalendar }> {
@@ -18,7 +19,7 @@ async function connectedBy(email: string): Promise<{ copy: MemoryCopy['copy']; c
   const accounts = new MemoryAccounts();
   connecting.accounts = () => accounts;
   const calendar = calendarOver(copy, new KeptReports());
-  const began = calendar.begin({ email, projects: 'all' }, 'https://vikha.local/auth/calendar');
+  const began = calendar.begin({ email, rights: OWNERS_RIGHTS }, 'https://vikha.local/auth/calendar');
   await calendar.finish(began?.state ?? '', { code: 'code-1' });
   return { copy, calendar };
 }

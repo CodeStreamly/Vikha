@@ -48,6 +48,7 @@ import { updateRoutes } from './updates.ts';
 import { calendarRoutes } from './teamCalendar.ts';
 import { trackerRoutes } from './trackerCheck.ts';
 import { taskRoutes } from './tasks.ts';
+import { roleRoutes } from './roles.ts';
 import { workRoutes } from './work.ts';
 import { workspaceRoutes } from './workspace.ts';
 import { localCopy } from './hosts.ts';
@@ -128,6 +129,7 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   calendarRoutes(app, served, site);
   trackerRoutes(app);
   workRoutes(app);
+  roleRoutes(app);
   taskRoutes(app);
   mcpRoutes(app, served);
   staticRoutes(app, site);

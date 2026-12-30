@@ -7,6 +7,7 @@
  */
 import type { LoadRules } from './load.ts';
 import { bounded, loadRulesOf, textsIn, type Bounded } from './loadRules.ts';
+import type { TaskPlaces } from './taskPlaces.ts';
 import type { Settings, SettingValue } from './settings.ts';
 
 /** The settings the problems are found by. */
@@ -22,6 +23,8 @@ export interface ProblemSettings {
   readonly isEmptyHidden: boolean;
   /** The projects run without end: asked for no milestone's day, no schedule and no charter. */
   readonly ongoing: ReadonlySet<string | null>;
+  /** Where the tasks stand that hours were logged on and the plan does not hold; none are known when left out. */
+  readonly places?: TaskPlaces;
 }
 
 /** The working days a task may stay blocked: 1 to 20, three by default. */
@@ -36,18 +39,13 @@ function ongoingIn(deadlines: SettingValue | undefined): ReadonlySet<string> {
   return new Set(run.filter(([, kind]) => kind === 'ongoing').map(([project]) => project));
 }
 
-/**
- * The problems' settings from the shared ones; the defaults where none are kept.
- *
- * @knownIssue design - a person's week is a problem by their weekly norm, though Settings may give them hours a month,
- *   which People counts by (#403)
- */
+/** The problems' settings from the shared ones; the defaults where none are kept. */
 export function problemSettingsOf(settings: Settings | null): ProblemSettings {
   const kept = new Map(Object.entries(settings ?? {}));
   return {
     blockedLimit: bounded(kept.get('blockedLimit'), BLOCKED_LIMIT),
     soonDays: bounded(kept.get('soonDays'), SOON_DAYS),
-    load: { ...loadRulesOf(settings), hoursMonth: new Map() },
+    load: loadRulesOf(settings),
     hiddenProjects: textsIn(kept.get('hiddenProjects')),
     isEmptyHidden: kept.get('emptyProjects') === 'hide',
     ongoing: ongoingIn(kept.get('deadlines')),

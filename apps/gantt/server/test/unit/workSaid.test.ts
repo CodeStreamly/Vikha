@@ -9,11 +9,12 @@ import { USUAL_WORK, workWith, type WorkLists } from '@vikha/domain';
 import { test } from 'vitest';
 import { WorkRefusedError } from '../../src/domain/changingWork.ts';
 import { workSaid, type WorkSaid } from '../../src/domain/workSaid.ts';
+import { makeMilestone } from '../planning.ts';
 import { makeLumenWork, makeWorkStatus, makeWorkType, statusCalled, typeCalled } from '../work.ts';
 
 /** What the change makes of the lists of a workspace with no tasks, an entry it adds under `new-1`. */
 function made(held: WorkLists, said: WorkSaid): ReturnType<typeof workSaid> {
-  return workSaid(held, said, { items: [], id: 'new-1' });
+  return workSaid(held, said, { items: [], seen: [], id: 'new-1' });
 }
 
 /** The field and the kind of a refusal by the rules of the lists, then its name and its words; nothing when it is kept. */
@@ -158,4 +159,22 @@ test('what an edit leaves out stays, and one that says nothing leaves no line', 
       makeWorkType({ id: 'shoot', name: 'Filming', statuses: ['ideas', 'aired'] }),
     ],
   );
+});
+
+/** Why «Testing» is not removed for one who sees this many of its three tasks. */
+function whyKept(sees: number): unknown {
+  const own = makeWorkStatus();
+  const held = { ...USUAL_WORK, statuses: [...USUAL_WORK.statuses, own] };
+  const items = ['LW-1', 'LW-2', 'LW-3'].map((key) => makeMilestone({ key, state: own.id }));
+  const said = { action: 'work.remove', list: 'statuses', entry: own.id } as const;
+  try {
+    workSaid(held, said, { items, seen: items.slice(0, sees), id: 'new-1' });
+  } catch (error: unknown) {
+    return error instanceof Error ? /has tasks \((?<many>[^)]*)\)/u.exec(error.message)?.groups?.['many'] : error;
+  }
+  return null;
+}
+
+test('tasks one does not see keep a status too, and are told of with no number', () => {
+  assert.deepEqual([3, 2, 0].map(whyKept), ['3', '2 you see, and more', 'none you see']);
 });

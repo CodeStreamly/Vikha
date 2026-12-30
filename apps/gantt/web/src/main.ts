@@ -48,6 +48,8 @@ import { mountInvitation } from './presentation/invitation.ts';
 import { asidesOf } from './presentation/asides.ts';
 import { inviting } from './application/invitation.ts';
 import { readingOf } from './application/rolesKept.ts';
+import { httpRoles } from './infrastructure/httpRoles.ts';
+import { roleSaving } from './presentation/roles.ts';
 import { httpInvitations } from './infrastructure/httpInvitations.ts';
 import { mountSignIn, startOf } from './presentation/signIn.ts';
 import { mountSignInHere } from './presentation/signInHere.ts';
@@ -149,6 +151,7 @@ const deleting = { workspace: httpWorkspace(fetchHere), session: sessions, repor
 
 /** What the person's own menu and the switcher go through. */
 const roles = readingOf(window.Vikha.GanttRoles);
+const making = { store: httpRoles(fetchHere), words: window.Vikha, reporter };
 const here = { place: window.location.host, words: window.Vikha, leaving, switcher: switcherWiring };
 
 /** What only the page opened for a person has, and shows even over an open window; the rest is the page's own. */
@@ -187,7 +190,7 @@ function openPlan(session: PageSession, entered: Entered, signing: SigningAway):
     copySignIn: copySignIn.props,
     problems: () => problems.shown(),
     notes: () => notes.props(),
-    team: () => ({ ...people.state(), ...inviting({ ...invitations, roles }, today) }),
+    team: () => ({ ...people.state(), ...roleSaving(people, making), ...inviting({ ...invitations, roles }, today) }),
     today,
     clock: () => new Date(),
     onRefresh: () => refresh(source),

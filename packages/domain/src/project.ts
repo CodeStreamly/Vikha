@@ -44,6 +44,12 @@ export interface ProjectLogEntry extends LogEntry<ProjectAction> {
   before?: ProjectBefore & { step: number };
 }
 
+/** The project of the workspace's tracker one of the plan takes its tasks from: its key there and its name there. */
+export interface TrackerProject {
+  key: string;
+  name: string;
+}
+
 /** A project of the plan; `start` and `deadline` are there for one kept in Vikha alone. */
 export interface GanttProject extends Partial<ProjectDays> {
   /** Stays when the project is renamed, in the tracker that names it or in Vikha. */
@@ -53,6 +59,8 @@ export interface GanttProject extends Partial<ProjectDays> {
   team: string[];
   /** Kept in Vikha alone, with no project of a tracker behind it; absent for any other. */
   own?: true;
+  /** The tracker's project behind it; absent for one kept in Vikha, and until a pull names the tracker's. */
+  trackerProject?: TrackerProject;
   /** Its short code; absent when it has none. */
   code?: string;
   /** The names it had, the last to stop at the end; absent when it had none. */

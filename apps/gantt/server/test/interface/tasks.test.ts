@@ -9,7 +9,7 @@
  * the fixtures' tracker's.
  */
 import assert from 'node:assert/strict';
-import type { Access } from '@vikha/domain';
+import type { MemberAccess } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { makeAskedOnce, makeTaskAdding, makeTaskChanging, PLAN_ALONE, TASKS_ALONE } from '../ownTasks.ts';
@@ -100,16 +100,19 @@ test('AC6: a change over one somebody else made is answered 409 with the task as
   assert.deepEqual([status, kind, task], [409, 'changed', now]);
 });
 
-test.each(['', '/HARB-1', '/HARB-1/comments'])(
-  'AC6: one who may edit neither the tasks nor the chart is answered 403 at %j',
-  async (path) => {
-    const dana = await tasking({ role: 'manager', access: { areas: { tasks: 'view', chart: 'view' } } });
-    const [status] = await sent(dana, path, makeTaskAdding());
-    assert.equal(status, 403);
-  },
-);
+test('AC6: one who may change neither the tasks nor the plan is answered 403 to a new task and to one of somebody else', async () => {
+  const dana = await tasking();
+  const { key } = await saved(dana, '', makeTaskAdding());
+  await dana.setDana({ role: 'manager', access: { areas: { tasks: 'view', chart: 'view' } } });
+  const [added, changed, said] = [
+    await sent(dana, '', makeTaskAdding()),
+    await sent(dana, `/${key}`, makeTaskChanging({ title: 'Checkout' }, { title: 'Pay' })),
+    await sent(dana, `/${key}/comments`, { text: 'Hi' }),
+  ];
+  assert.deepEqual([added[0], changed[0], said[0]], [403, 403, 403]);
+});
 
-test.each<[string, Access, string, string]>([
+test.each<[string, MemberAccess, string, string]>([
   ['the chart and not the tasks', PLAN_ALONE, 'epic', 'task'],
   ['the tasks and not the chart', TASKS_ALONE, 'task', 'epic'],
 ])('one who may edit %s makes, changes and comments on what is theirs alone', async (_name, access, theirs, not) => {

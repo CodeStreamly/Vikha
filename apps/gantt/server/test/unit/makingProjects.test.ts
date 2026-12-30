@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { ProjectChanging } from '../../src/domain/changingProjects.ts';
 import { madeProject, type ProjectAsked } from '../../src/domain/makingProjects.ts';
-import { makeAdding, makeAsked, makeHarbor } from '../ownProjects.ts';
-import { makeChanging, makeKnown, makeLumen, saveRefusal } from '../projects.ts';
+import { makeAdding, makeAsked, makeHarbor, makeMaker, makePlannerOfSite } from '../ownProjects.ts';
+import { makeChanging, makeKnown, makeLumen, renamingCopy, saveRefusal } from '../projects.ts';
+import { rightsOn } from '../rights.ts';
 
 /** The project made so beside the website and Lumen Works. */
 function made(over: Partial<ProjectAsked> = {}, making: Partial<ProjectChanging> = {}): ReturnType<typeof madeProject> {
@@ -103,7 +104,7 @@ test('a project is made with up to 100 former names, by a person of the plan', (
 });
 
 test('one who sees only some projects gives the new one no name that reads as an id of another, or that records are kept under', () => {
-  const some = { projects: ['acmewebsite'], keptUnder: new Set(['harbor']) };
+  const some = { rights: rightsOn(['acmewebsite']), keptUnder: new Set(['harbor']) };
   assert.deepEqual(
     [
       refusal({}, some),
@@ -142,4 +143,11 @@ test('a name with no Latin letter gives an id of the Latin ones it is read with,
 test('a key that starts the tasks of any project there is refused to one being made, whatever id that project has', () => {
   const starts = [{ start: 'PIER', project: 'none' }];
   assert.deepEqual(refusal({ code: 'PIER' }, { starts }), ['code', '«PIER» is taken by another project']);
+});
+
+test('whose right to the plan reaches chosen projects alone is opened to the one they make, whatever else they see', async () => {
+  const copy = await renamingCopy();
+  await copy.naming.add(makePlannerOfSite(), makeAsked(), makeAdding());
+  await copy.naming.add(makeMaker(), makeAsked({ name: 'Pier' }), makeAdding());
+  assert.deepEqual(copy.projects.openedTo, ['dana@acme.example', null]);
 });

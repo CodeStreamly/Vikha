@@ -7,12 +7,13 @@
  * @remarks
  * The defaults are pinned by `test/smoke/timeOffFactories.test.ts`.
  */
-import { ROLE_TEMPLATES, type KeptTimeOff, type TimeOffAction, type TimeOffChange } from '@vikha/domain';
+import type { KeptTimeOff, TimeOffAction, TimeOffChange } from '@vikha/domain';
 import type { Opened, TimeOffStore } from '../src/application/ports.ts';
 import { unchangedSince } from '../src/domain/conflict.ts';
 import type { MovedTimeOff, TimeOffMaking, TimeOffSent } from '../src/domain/keepingTimeOff.ts';
 import { without } from '../src/domain/recording.ts';
 import { MemoryKept } from './memoryKept.ts';
+import { makeRights } from './rights.ts';
 
 /** The id of the first time off a store in memory keeps. */
 export const FIRST_ID = '00000000-0000-4000-8000-000000000001';
@@ -40,14 +41,14 @@ export function makeTimeOffChange(action: TimeOffAction, over: Partial<TimeOffCh
 /** Dana as a member doing this, on a plan with her and Pat, at 14:05 on 3 Dec 2026. */
 export function makeMaking(action: TimeOffAction, over: Partial<TimeOffMaking> = {}): TimeOffMaking {
   const people = new Set(['dev-1', 'pm-1']);
-  const who = { access: ROLE_TEMPLATES.member, role: 'member' as const, people };
+  const who = { rights: makeRights({ role: 'member' }), people };
   return { change: makeTimeOffChange(action), ...who, at: '2026-12-03T14:05', ...over };
 }
 
-/** Pat, who may edit time off, doing this. */
+/** Pat, a manager who may edit time off, doing this. */
 export function makeDeciding(action: TimeOffAction, over: Partial<TimeOffMaking> = {}): TimeOffMaking {
   const change = makeTimeOffChange(action, { by: 'pm-1' });
-  return makeMaking(action, { change, access: ROLE_TEMPLATES.manager, role: 'manager', ...over });
+  return makeMaking(action, { change, rights: makeRights({ areas: { timeOff: 'edit' } }), ...over });
 }
 
 /** The time off kept in memory, each under an id numbered from {@link FIRST_ID}. */

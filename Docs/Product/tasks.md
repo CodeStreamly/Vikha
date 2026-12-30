@@ -9,7 +9,7 @@ nothing in Jira.
 - **Tasks in Vikha.** They are made, changed, discussed and cancelled on the page or by your AI agent, each
   change with its history.
 - **Connecting Jira.** The workspace's settings ask for the site, the account and its token, test them, and let you
-  choose the projects.
+  choose the projects. A project of Jira can also be picked later, as you [make one](projects.md).
 - **Reading again.** Vikha reads the tasks every fifteen minutes, and at once when you press «Refresh». When that fails,
   the last plan stays on the page with a notice; when only some of the projects were read, it says so.
 - **The board.** «Project tasks» shows the team's tasks by status, in lanes by project, person, priority or due day.

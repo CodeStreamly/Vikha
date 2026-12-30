@@ -15,7 +15,8 @@ import {
   type Invited,
   type OpenInvitation,
 } from '../application/invitation.ts';
-import { memberOf, ROLES } from './httpMembers.ts';
+import { ROLE_WORDS } from '../application/members.ts';
+import { memberOf } from './httpMembers.ts';
 import { fieldOf, jsonRequest, oneOf, type Fetch, type Reply } from './serverAnswer.ts';
 
 /** The statuses the server refuses with, saying why. */
@@ -35,7 +36,7 @@ function failureOf(status: number, body: unknown): Error {
 function invitationOf(body: unknown): OpenInvitation | null {
   const workspace = fieldOf(fieldOf(body, 'workspace'), 'name');
   const [email, by] = [fieldOf(body, 'email'), fieldOf(body, 'by')];
-  const role = oneOf(ROLES, fieldOf(body, 'role'));
+  const role = oneOf(ROLE_WORDS, fieldOf(body, 'role'));
   if (typeof workspace !== 'string' || typeof email !== 'string' || typeof by !== 'string') return null;
   return role === null ? null : { workspace, email, role, by };
 }

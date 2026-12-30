@@ -6,15 +6,16 @@
  * @remarks
  * The defaults are pinned by `test/smoke/projectFactories.test.ts`.
  */
-import { ROLE_TEMPLATES } from '@vikha/domain';
-import type { ProjectChange } from '@vikha/domain';
+import type { ProjectChange, ProjectsSeen } from '@vikha/domain';
 import type { Asker } from '../src/application/author.ts';
 import type { ProjectAsked } from '../src/domain/makingProjects.ts';
+import type { PickAsked, TrackerProjectFound } from '../src/domain/pickedProjects.ts';
 import type { KnownProject, ProjectStep } from '../src/domain/projects.ts';
 import { without } from '../src/domain/recording.ts';
 import type { ProjectShown } from '../src/domain/projectShown.ts';
 import type { SourcedTask } from '../src/domain/tasks.ts';
 import { makeKnown, makeProjectChange, originTasks, type Renaming } from './projects.ts';
+import { makeRights, rightsByEach } from './rights.ts';
 
 /** «Harbor», made in Vikha, from 7 Dec 2026 to 26 Feb 2027. */
 export function makeHarbor(over: Partial<KnownProject> = {}): KnownProject {
@@ -26,6 +27,22 @@ export function makeHarbor(over: Partial<KnownProject> = {}): KnownProject {
 export function makeAsked(over: Partial<ProjectAsked> = {}): ProjectAsked {
   const days = { start: '2026-12-07', deadline: '2027-02-26' };
   return { name: 'Harbor', code: null, formerNames: [], ...days, ...over };
+}
+
+/** «Harbor» as the tracker has it: its key, its name and the id Vikha keeps for it. */
+export function makeFound(over: Partial<TrackerProjectFound> = {}): TrackerProjectFound {
+  return { key: 'HRB', name: 'Harbor', source: 't-9', ...over };
+}
+
+/** The tracker's «Harbor» as the page asks for it with nothing typed. */
+export function makePickAsked(over: Partial<PickAsked> = {}): PickAsked {
+  return { name: '', code: null, formerNames: [], ...over };
+}
+
+/** «Harbor» kept together with the tracker's. */
+export function makeKeptPick(over: Partial<KnownProject> = {}): KnownProject {
+  const sources = [{ id: 't-9', name: 'Harbor', key: 'HRB' }];
+  return makeKnown({ id: 'harbor', name: 'Harbor', sources, code: 'HRB', ...over });
 }
 
 /** «Harbor» as an agent says it, coded `HRB`, for pm-1, as agreed. */
@@ -45,8 +62,18 @@ export function makeMade(comment = ''): ProjectStep {
 }
 
 /** Dana, who sees every project unless given these. */
-export function makeMaker(projects: Asker['access']['projects'] = 'all'): Asker {
-  return { access: { ...ROLE_TEMPLATES.manager, projects }, email: 'Dana@acme.example' };
+export function makeMaker(projects: ProjectsSeen = 'all'): Asker {
+  return { rights: makeRights({ projects }), email: 'Dana@acme.example' };
+}
+
+/** Dana, who sees the money of every project and makes the plan of the website alone. */
+export function makePlannerOfSite(): Asker {
+  const ground = { projects: [{ id: 'acmewebsite', team: [] }], people: [] };
+  const rows = [
+    [{ plan: { do: ['see', 'create'], whose: 'projects' } }, ['acmewebsite']],
+    [{ payments: { do: ['see'], whose: 'projects' } }, 'all'],
+  ] as const;
+  return { ...makeMaker(), rights: rightsByEach(rows, ground) };
 }
 
 /** «Harbor» made in this copy, any of it asked otherwise. */

@@ -17,19 +17,23 @@ import {
   type UpdateQueryBuilder,
   type UpdateResult,
 } from 'kysely';
+import type { WorkspaceMember } from '@vikha/domain';
 import { z } from 'zod';
 import { InvitationService } from '../../application/invitations.ts';
 import type { InvitationsStore, SentInvitation } from '../../application/ports.ts';
 import type { TeamAccess } from '../../application/teamAccess.ts';
 import type { KeptInvitation, WaitingInvitation } from '../../domain/invitation.ts';
+import { wordOfRole } from '../../domain/rolesTold.ts';
 import { NodeSecrets, SystemMoment } from '../secrets.ts';
 import { tellChanged } from './changes.ts';
-import { keptRow, MEMBER_ROW, memberRow } from './members.ts';
+import { MEMBER_ROW } from './memberRows.ts';
+import { seatKept } from './members.ts';
 import { DbStore, isWorkspaceId, scopeFor } from './queries.ts';
 import type { Database } from './schema.ts';
 
-/** An invitation's row as read, with its workspace and its member's email, role and state. */
+/** An invitation's row as read, with its workspace and its member's email, role, whether that is a client's, and state. */
 const ROW = MEMBER_ROW.pick({ email: true, role: true, state: true }).extend({
+  isClient: z.boolean(),
   isUsed: z.boolean(),
   isWithdrawn: z.boolean(),
   expiresAt: z.number(),
@@ -82,24 +86,23 @@ function ending(
 
 /** The invitations of the workspaces in the database. */
 export class DbInvitations extends DbStore implements InvitationsStore {
-  /** Keep the invited member and the invitation, the one open before withdrawn: false when they are in by now. */
-  send(workspace: string, sent: SentInvitation): Promise<boolean> {
-    const { member, by } = sent.change;
+  /** Keep the invited member and the invitation, the one open before withdrawn: the member. */
+  send(workspace: string, sent: SentInvitation): Promise<WorkspaceMember> {
+    const { change } = sent;
     return this.db.transaction().execute(async (trx) => {
-      const invited = { ...memberRow(workspace, sent.change), invited_at: sql<string>`now()` };
-      if (!(await keptRow(trx, invited, sql<boolean>`workspace_members.state <> 'active'`))) return false;
+      const member = await seatKept(trx, workspace, { change, isSent: true });
       await ending(trx, 'withdrawn_at')
         .where('workspace_id', '=', workspace)
         .where('email', '=', member.email)
         .execute();
       const row = { workspace_id: workspace, token_hash: sent.digest, email: member.email, name: sent.name };
-      const from = { invited_by: by, invited_by_name: sent.byName, expires_at: momentAt(sent.expiresAt) };
+      const from = { invited_by: change.by, invited_by_name: sent.byName, expires_at: momentAt(sent.expiresAt) };
       await trx
         .insertInto('workspace_invitations')
         .values({ ...row, ...from })
         .execute();
       await tellChanged({ db: trx, scope: scopeFor(workspace) });
-      return true;
+      return member;
     });
   }
 
@@ -134,7 +137,9 @@ export class DbInvitations extends DbStore implements InvitationsStore {
   /** The last invitation sent of those this is true of; null when there is none. */
   async #lastOf(isAsked: RawBuilder<boolean>): Promise<KeptInvitation | null> {
     const [last] = await this.#rows(isAsked);
-    return last === undefined ? null : ROW.parse(last);
+    if (last === undefined) return null;
+    const { isClient, ...kept } = ROW.parse(last);
+    return { ...kept, role: wordOfRole(kept.role, isClient) };
   }
 
   /** The invitations this is true of, each with its workspace and its member, the last sent first. */
@@ -145,7 +150,11 @@ export class DbInvitations extends DbStore implements InvitationsStore {
       .innerJoin('workspace_members as m', (on) =>
         on.onRef('m.workspace_id', '=', 'i.workspace_id').onRef('m.email', '=', 'i.email'),
       )
+      .leftJoin('workspace_roles as r', (on) =>
+        on.onRef('r.workspace_id', '=', 'm.workspace_id').onRef('r.key', '=', 'm.role'),
+      )
       .select(['i.email', 'i.name', 'i.invited_by_name as by', 'm.role', 'm.state'])
+      .select(sql<boolean>`m.role = 'client' OR coalesce(r.is_client, FALSE)`.as('isClient'))
       .select([
         sql`json_build_object('id', w.id, 'name', w.name)`.as('workspace'),
         sql<string | null>`w.settings->>'logo'`.as('logo'),

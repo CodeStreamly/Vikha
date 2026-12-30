@@ -5,7 +5,6 @@
  * spelling in use where the person sees it, and each refusal.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { CALLED } from '../agent.ts';
@@ -13,6 +12,7 @@ import { callWith, readCall } from '../authorizing.ts';
 import type { DanasClient } from '../grantPeople.ts';
 import { makeTaskAdding, makeTaskChanging, PLAN_ALONE, TASKS_ALONE } from '../ownTasks.ts';
 import { HARBOR, opened, saved, sent, tasking } from '../tasking.ts';
+import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** Whom the server knows Dana as, and the minute it is there. */
 const SAID = { by: 'dev-1', at: '2026-12-03T20:15' };

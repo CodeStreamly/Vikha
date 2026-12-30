@@ -9,26 +9,27 @@
  * test makes Dana the owner.
  */
 import assert from 'node:assert/strict';
-import { workspaceMember, type AccessRole } from '@vikha/domain';
+import { workspaceMember, type MemberAccess } from '@vikha/domain';
 import { test } from 'vitest';
 import { makeApp } from '../../src/interface/http.ts';
-import { MemoryMembers, openCopy } from '../copying.ts';
+import { openCopy } from '../copying.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { asDana, type Send } from '../signedIn.ts';
 
-/** The app over a copy owned by this email, Dana in it in this role (a member of the team by default). */
-async function asDanaIn(owner: string, role: AccessRole = 'member'): Promise<Send> {
+/** The app over a copy owned by this email, Dana in it with this access (a member of the team by default). */
+async function asDanaIn(owner: string, access?: MemberAccess): Promise<Send> {
   const members = new MemoryMembers();
-  if (role !== 'member' && role !== 'owner') {
-    const member = workspaceMember({ email: makeEmail(), person: 'dev-1', role });
+  if (access !== undefined) {
+    const member = workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'manager', access });
     await members.keep('workspace-1', { member, by: owner, note: '' });
   }
   return asDana(owner, members);
 }
 
 test('the owner reads the workspace as the copy runs on it: its name, tracker, calendar, time zone and team', async () => {
-  const send = await asDanaIn(makeEmail(), 'owner');
+  const send = await asDanaIn(makeEmail());
   const [status, body] = await send('/api/workspace');
   const workspace = typeof body === 'object' && body !== null && 'workspace' in body ? body.workspace : null;
   const part = (key: string): unknown =>
@@ -58,7 +59,7 @@ test('the owner reads the workspace as the copy runs on it: its name, tracker, c
 });
 
 test('the answer never carries the tracker’s token or the calendar’s secret address', async () => {
-  const send = await asDanaIn(makeEmail(), 'owner');
+  const send = await asDanaIn(makeEmail());
   const text = JSON.stringify((await send('/api/workspace'))[1]);
   assert.deepEqual(
     [text.includes('token-1'), text.includes('trackerToken'), text.includes('timeOffAddress')],
@@ -66,12 +67,15 @@ test('the answer never carries the tracker’s token or the calendar’s secret 
   );
 });
 
-test('a manager sees the settings and may not save them; a member may not even read them', async () => {
-  const [asManager, asMember] = [await asDanaIn(makeEmail('nadia'), 'manager'), await asDanaIn(makeEmail('nadia'))];
+test('one who may see the settings reads them and may not save them; a member may not even read them', async () => {
+  const [asReader, asMember] = [
+    await asDanaIn(makeEmail('nadia'), { areas: { settings: 'view' } }),
+    await asDanaIn(makeEmail('nadia')),
+  ];
   assert.deepEqual(
     [
-      (await asManager('/api/workspace'))[0],
-      await asManager('/api/settings', 'PUT', '{}'),
+      (await asReader('/api/workspace'))[0],
+      await asReader('/api/settings', 'PUT', '{}'),
       await asMember('/api/workspace'),
     ],
     [
@@ -82,23 +86,20 @@ test('a manager sees the settings and may not save them; a member may not even r
   );
 });
 
-test('one who may see the settings but not the people gets the window without the team', async () => {
-  const members = new MemoryMembers();
-  const member = workspaceMember({
-    email: makeEmail(),
-    person: 'dev-1',
-    role: 'manager',
-    access: { areas: { people: 'none' } },
-  });
-  await members.keep('workspace-1', { member, by: makeEmail('nadia'), note: '' });
-  const [status, body] = await (await asDana(makeEmail('nadia'), members))('/api/workspace');
+test('one who may see the settings gets the window with the team, the people open to them or not', async () => {
+  const send = await asDanaIn(makeEmail('nadia'), { areas: { settings: 'view', people: 'none' } });
+  const [status, body] = await send('/api/workspace');
   const workspace = typeof body === 'object' && body !== null && 'workspace' in body ? body.workspace : null;
   const team = typeof workspace === 'object' && workspace !== null && 'team' in workspace ? workspace.team : null;
-  assert.deepEqual([status, team], [200, []]);
+  const people = [
+    { id: 'dev-1', name: 'Dana', email: makeEmail() },
+    { id: 'pm-1', name: 'Pat', email: '' },
+  ];
+  assert.deepEqual([status, team], [200, people]);
 });
 
 test('a handover of the workspace is still refused: nobody is made the owner from «Team and access»', async () => {
-  const send = await asDanaIn(makeEmail(), 'owner');
+  const send = await asDanaIn(makeEmail());
   const member = workspaceMember({ email: makeEmail('nadia'), person: null, role: 'owner' });
   const answer = await send('/api/members', 'PUT', JSON.stringify({ member, note: 'hands the workspace over' }));
   assert.deepEqual(answer, [403, { error: 'The workspace has one owner; nobody is made the owner here' }]);

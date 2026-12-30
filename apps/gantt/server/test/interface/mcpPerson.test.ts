@@ -160,14 +160,16 @@ test('a member may answer the consent window: what it asks is shown to her, not 
   ]);
 });
 
-test('a client allowed by one who may not see the chart reads no plan and pulls none', async () => {
-  const client = await danasClient('propose', { dana: { access: { areas: { chart: 'none' } } } });
+test('a client allowed by one who may see neither the plan nor the tasks reads no task whole but their own', async () => {
+  const client = await danasClient('read', { dana: { access: { areas: { chart: 'none', tasks: 'none' } } } });
+  const [isError, text] = await called(client, 'read_plan');
+  const items = z.object({
+    plan: z.object({ items: z.array(z.object({ assignee: z.string().optional(), estimate: z.unknown() })) }),
+  });
+  const told = items.parse(JSON.parse(text)).plan.items;
   assert.deepEqual(
-    [await called(client, 'read_plan'), await called(client, 'refresh_plan')],
-    [
-      [true, 'The person who allowed this client may not view the chart of this workspace'],
-      [true, 'The person who allowed this client may not view the chart of this workspace'],
-    ],
+    [isError, [...new Set(told.filter((one) => 'estimate' in one).map(({ assignee }) => assignee))]],
+    [false, ['dev-1']],
   );
 });
 
@@ -184,28 +186,23 @@ test('the person is named by the email of their sign-in in lower case, as the wo
   assert.deepEqual([allowedBy, Array.isArray(places)], [makeGrantPerson(), true]);
 });
 
-test('who allowed a client is told only to one who may see the people of the workspace', async () => {
+test('who allowed a client is told to one who may see the settings, the people open to them or not', async () => {
   const client = await danasClient('read', { dana: { access: { areas: { settings: 'edit', people: 'none' } } } });
   const list = z.object({ clients: z.array(z.record(z.string(), z.unknown())) });
   const listed = async (): Promise<unknown> => {
     const [, answer] = await read(await client.fetch(fromDana(toCopy('/api/connections'))));
     return list.parse(answer).clients.map(({ name, allowedBy }) => [name, allowedBy]);
   };
-  const hidden = await listed();
+  const closed = await listed();
   await client.setDana({ access: { areas: { settings: 'edit' } } });
-  assert.deepEqual([hidden, await listed()], [[['Acme Agent', undefined]], [['Acme Agent', makeGrantPerson()]]]);
+  const told = [['Acme Agent', makeGrantPerson()]];
+  assert.deepEqual([closed, await listed()], [told, told]);
 });
 
-test("who the copy's owner is in the tracker is read by the owner's client only, and only with the chart", async () => {
-  const [hidden, member] = [
-    await danasClient('read', { dana: { access: { areas: { chart: 'none' } } } }),
-    await danasClient('read'),
-  ];
-  assert.deepEqual(
-    [await called(hidden, 'read_tracker_match'), await called(member, 'read_tracker_match')],
-    [
-      [true, 'The person who allowed this client may not view the chart of this workspace'],
-      [true, "Only the copy's owner, who entered it by name, says who they are in the tracker"],
-    ],
-  );
+test("who the copy's owner is in the tracker is read by the owner's client only", async () => {
+  const member = await danasClient('read');
+  assert.deepEqual(await called(member, 'read_tracker_match'), [
+    true,
+    "Only the copy's owner, who entered it by name, says who they are in the tracker",
+  ]);
 });

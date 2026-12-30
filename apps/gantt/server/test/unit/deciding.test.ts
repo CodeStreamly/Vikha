@@ -5,7 +5,7 @@
  * the settings and the sight of every project, the whole workspace; a reason only where a problem is said not to be one.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access } from '@vikha/domain';
+import type { ProjectsSeen } from '@vikha/domain';
 import { test } from 'vitest';
 import {
   checkDecided,
@@ -19,19 +19,23 @@ import { RefusedError } from '../../src/domain/recording.ts';
 import { OutOfReachError } from '../../src/domain/seen.ts';
 import { makeCheckDecision, makeDecisionChange, makeDismissed } from '../decisions.ts';
 import { makeMilestone } from '../planning.ts';
+import { makeRights } from '../rights.ts';
+import type { Rights } from '../../src/domain/rights.ts';
+import type { Access } from '../setAreas.ts';
 
 /** The site's check for a missing charter. */
 const CHARTER = { rule: 'charterMissing', project: 'site' };
 
-/** The owner's rights with these areas changed. */
-function makeAreas(areas: Partial<Access['areas']> = {}): Access {
-  return { projects: 'all', areas: { ...ROLE_TEMPLATES.owner.areas, ...areas } };
+/** Every right on every project, with these areas changed. */
+function makeAreas(areas: Partial<Access['areas']> = {}, projects: ProjectsSeen = 'all'): Rights {
+  const whole = { chart: 'edit', tasks: 'edit', money: 'edit', people: 'edit', settings: 'edit' } as const;
+  return makeRights({ projects, areas: { ...whole, ...areas } });
 }
 
 /** A decision by pm-1 on 3 Dec 2026, with the owner's rights unless given. */
 function makeDeciding<A extends string>(action: A, over: Partial<Deciding<A>> = {}): Deciding<A> {
   const change = makeDecisionChange(action);
-  return { change, access: makeAreas(), people: new Set(['pm-1']), at: '2026-12-03T14:05', ...over };
+  return { change, rights: makeAreas(), people: new Set(['pm-1']), at: '2026-12-03T14:05', ...over };
 }
 
 /** The refusal of one who may not decide. */
@@ -53,7 +57,7 @@ test('AC5: a check switched on or kept is shown as on', () => {
 
 test('AC5: a check of the whole workspace is decided only by one who edits its settings', () => {
   const whole = { ...CHARTER, project: null };
-  const viewer = makeDeciding('check.off', { access: makeAreas({ settings: 'view' }) });
+  const viewer = makeDeciding('check.off', { rights: makeAreas({ settings: 'view' }) });
   assert.throws(
     () => checkDecided(whole, viewer),
     refused('Only one who edits the settings decides about a check of the whole workspace'),
@@ -63,26 +67,26 @@ test('AC5: a check of the whole workspace is decided only by one who edits its s
 });
 
 test('a check of the whole workspace is decided only by one who sees every project; of one project, by one who sees it', () => {
-  const limited = makeDeciding('check.off', { access: { ...makeAreas(), projects: ['site', 'app'] } });
+  const limited = makeDeciding('check.off', { rights: makeAreas({}, ['site', 'app']) });
   const refusal = new OutOfReachError('decides about a check of the whole workspace');
   assert.throws(() => checkDecided({ ...CHARTER, project: null }, limited), refusal);
   assert.equal(checkDecided(CHARTER, limited).project, 'site');
 });
 
 test('a problem of no project is decided, and taken back, only by one who sees every project', () => {
-  const access = { ...makeAreas(), projects: ['site', 'app'] };
+  const rights = makeAreas({}, ['site', 'app']);
   const week = makeDismissed({ id: 'overNorm:dev-1:20794', rule: 'overNorm', project: null });
   const refusal = new OutOfReachError('decides about a problem of no single project');
-  assert.throws(() => problemDecided(week, makeDeciding('problem.dismiss', { access })), refusal);
-  assert.throws(() => problemDecided(week, makeDeciding('problem.return', { access })), refusal);
+  assert.throws(() => problemDecided(week, makeDeciding('problem.dismiss', { rights })), refusal);
+  assert.throws(() => problemDecided(week, makeDeciding('problem.return', { rights })), refusal);
   assert.equal(problemDecided(week, makeDeciding('problem.dismiss')).project, null);
-  assert.equal(problemDecided(makeDismissed(), makeDeciding('problem.dismiss', { access })).project, 'site');
+  assert.equal(problemDecided(makeDismissed(), makeDeciding('problem.dismiss', { rights })).project, 'site');
 });
 
 test('a problem of the chart is decided by an editor of the chart, one of money by an editor of money', () => {
   const [ofChart, ofMoney] = [makeDismissed(), makeDismissed({ rule: 'payOverdue' })];
   const deciding = (areas: Partial<Access['areas']>): Deciding<'problem.dismiss'> =>
-    makeDeciding('problem.dismiss', { access: makeAreas(areas) });
+    makeDeciding('problem.dismiss', { rights: makeAreas(areas) });
   const [noChart, noMoney] = [deciding({ chart: 'view' }), deciding({ money: 'view' })];
   assert.throws(
     () => problemDecided(ofChart, noChart),
@@ -144,10 +148,25 @@ test('AC2, AC3: a milestone may live without a date and a task be shared, never 
   });
 });
 
-test('AC3: a task is marked only by an editor of the chart', () => {
-  const viewer = makeDeciding('item.mark', { access: makeAreas({ chart: 'view' }) });
+test('AC3: a milestone is marked by one who changes the plan, a task by one who changes the tasks', () => {
+  const task = makeMilestone({ key: 'AC-2', type: 'task' });
+  const [ofTasks, ofPlan] = [makeAreas({ chart: 'view' }), makeAreas({ tasks: 'view' })].map((rights) =>
+    makeDeciding('item.mark', { rights }),
+  );
+  assert.ok(ofTasks !== undefined && ofPlan !== undefined);
   assert.throws(
-    () => markDecided(makeMilestone(), { mark: 'noDate', on: true }, viewer),
-    refused('You may not edit the chart'),
+    () => markDecided(makeMilestone(), { mark: 'noDate', on: true }, ofTasks),
+    refused('You may not change the milestones of this workspace'),
+  );
+  assert.throws(
+    () => markDecided(task, { mark: 'shared', on: true }, ofPlan),
+    refused('You may not change the tasks of this workspace'),
+  );
+  assert.deepEqual(
+    [
+      markDecided(makeMilestone(), { mark: 'noDate', on: true }, ofPlan).item,
+      markDecided(task, { mark: 'shared', on: true }, ofTasks).item,
+    ],
+    ['AC-1', 'AC-2'],
   );
 });

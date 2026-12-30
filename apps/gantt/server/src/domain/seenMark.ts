@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A person's mark: a digest of their access, then one of everything their page shows, so it changes only when
+ * A person's mark: a digest of their rights, then one of everything their page shows, so it changes only when
  * something they may see did.
  *
  * @remarks
- * What is digested is narrowed as each route narrows its answer: the plan to what the person may see (`seen.ts`), the
- * workspace's settings to the settings area, the members to the people area; the connected AI clients are given as the
+ * What is digested is narrowed as each route narrows its answer: the plan to what the person may see (`seen.ts`),
+ * with the words they are told of its problems (`seenDecisions.ts`), the
+ * workspace's settings to who sees them, the members to those they are told of (`seatsSeen.ts`); the connected AI clients are given as the
  * person is shown them and the agent key for the workspace's owner alone (`application/changes.ts`); the shared
  * settings are everyone's but for the entries of what they do not see (`settingsSeen.ts`), and where problems go is
  * everyone's. The keys are put in one order, so the same things read back from the database in another order make the
@@ -14,11 +15,15 @@
  *
  * @security every follower - what a person may not see never changes their mark, so it cannot tell them of it
  */
-import type { WorkspaceMember, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
+import type { IsoDate, Problem, Role, WorkspaceMember, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
 import type { Connection } from './access.ts';
 import type { KeptSettings } from './conflict.ts';
 import { byText } from './days.ts';
 import { builtSeen, peopleReached, type Built, type Viewer } from './seen.ts';
+import { withDismissalsTold } from './seenDecisions.ts';
+import { problemsSeen } from './seenProblems.ts';
+import { rolesSeen } from './rolesTold.ts';
+import { membersSeen } from './seatsSeen.ts';
 import { settingsSeen, sightOf } from './settingsSeen.ts';
 
 /** What the workspace holds that a page shows. */
@@ -28,11 +33,15 @@ export interface Shown {
   /** The workspace's icon, which every member sees beside its name. */
   readonly logo: string | null;
   readonly built: Built;
+  /** The team's day, on which the problems of the plan are found. */
+  readonly today: IsoDate;
   readonly settings: KeptSettings | null;
   readonly workspace: WorkspaceView | null;
   /** Where problems go: the one part of the workspace's settings every member sees. */
   readonly problems: WorkspaceProblems;
   readonly members: readonly WorkspaceMember[];
+  /** The roles the workspace keeps. */
+  readonly roles: readonly Role[];
   /** The AI clients the person is shown (`clientsSeen.ts`), as the store lists them. */
   readonly connections: readonly Connection[];
   /** The mark of the agent key kept (`AgentKeyState` of `@vikha/domain`); null while none is, and for all but the owner. */
@@ -52,24 +61,34 @@ function settingsMarked(workspace: WorkspaceView | null): WorkspaceView | null {
     : { ...workspace, teamCalendar: { ...calendar, syncedAt: null } };
 }
 
+/** The built plan as the viewer's page is answered it: narrowed to them, with what they are told was said of its problems. */
+function builtTold({ built, today, settings }: Shown, viewer: Viewer): Built {
+  const seen = builtSeen(built, viewer);
+  const by = { today, settings: settings?.settings ?? null, whole: built.plan };
+  const problems = (): Problem[] => problemsSeen(seen.plan, viewer, by);
+  return { ...seen, plan: withDismissalsTold(seen.plan, { whole: built.plan, problems }, viewer.rights) };
+}
+
 /** The value with an object's keys in order; anything else as it is. */
 function inOrder(_key: string, value: unknown): unknown {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
   return Object.fromEntries(Object.entries(value).sort(([a], [b]) => byText(a, b)));
 }
 
-/** The mark of what the viewer sees of the workspace: `<their access>.<what they see>`, each digested. */
+/** The mark of what the viewer sees of the workspace: `<their rights>.<what they see>`, each digested. */
 export function seenMark(shown: Shown, viewer: Viewer, digest: (text: string) => string): string {
-  const { name, logo, built, settings, workspace, problems, members, connections, agentKey } = shown;
-  const { access } = viewer;
-  const plan = builtSeen(built, viewer);
-  const sight = sightOf(viewer, peopleReached(built.plan, viewer));
+  const { name, logo, built, settings, workspace, problems, members, roles, connections, agentKey } = shown;
+  const { rights } = viewer;
+  const plan = builtTold(shown, viewer);
+  const sight = sightOf(rights, peopleReached(built.plan, viewer));
   const shared = settings && { ...settings, settings: settingsSeen(settings.settings, sight) };
+  const seats = membersSeen(members, { roles, rights });
   const seen = {
     ...{ name, logo, settings: shared, problems, built: plan, agentKey },
-    workspace: access.areas.settings === 'none' ? null : settingsMarked(workspace),
-    members: access.areas.people === 'none' ? null : members,
+    workspace: rights.may('settings', 'see') ? settingsMarked(workspace) : null,
+    members: seats,
+    roles: rolesSeen(roles, seats, rights),
     connections: connections.map(clientSeen),
   };
-  return [access, seen].map((part) => digest(JSON.stringify(part, inOrder))).join('.');
+  return [rights.told, seen].map((part) => digest(JSON.stringify(part, inOrder))).join('.');
 }

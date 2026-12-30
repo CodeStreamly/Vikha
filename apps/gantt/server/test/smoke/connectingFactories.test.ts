@@ -9,6 +9,7 @@ import { makeEmail } from '../factories.ts';
 import { KeptReports } from '../serving.ts';
 import { makeAnswer, makeProof } from '../signingIn.ts';
 import { makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 test('Dana’s account may write the team’s calendar and only read the holidays, and she connected the first', () => {
   const holidays = makeAccountCalendar({ id: 'holidays', name: 'Holidays', right: 'read' });
@@ -37,7 +38,7 @@ test('the service in memory keeps what it was asked, and gives Dana’s account 
 
 test('a copy in memory asks no service until a test gives one, and reads only the calendar kept with its key', async () => {
   const { copy, connecting } = await openKeptCopy();
-  const beginner = { email: makeEmail(), projects: 'all' } as const;
+  const beginner = { email: makeEmail(), rights: OWNERS_RIGHTS } as const;
   assert.equal(calendarOver(copy, new KeptReports()).begin(beginner, 'https://vikha.local/auth/calendar'), null);
   const timeOff = { calendarId: '', connected: makeConnected() };
   const settings = makeWorkspaceSettings({ timeOff });

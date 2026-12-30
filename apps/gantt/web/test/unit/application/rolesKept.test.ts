@@ -3,7 +3,7 @@
 /** What is kept of a person's access as the design system's own forms say it: exactly that, or a refusal. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { accessKept, readingOf } from '../../../src/application/rolesKept.ts';
+import { accessKept, readingOf, type StoodBefore } from '../../../src/application/rolesKept.ts';
 import type { MemberRole, WorkspaceMember } from '../../../../design-system/index.d.ts';
 import { openDesignSystem } from '../../designSystem.ts';
 import { asTold } from '../../inviting.ts';
@@ -22,10 +22,15 @@ function makeDana(over: Partial<WorkspaceMember> = {}): WorkspaceMember {
   };
 }
 
+/** The member as the server keeps them, and as they are shown. */
+function stoodAs(shown: WorkspaceMember): StoodBefore {
+  return { kept: { role: shown.role, access: shown.access ?? {} }, shown };
+}
+
 /** What is kept once the form gives these roles to a member, their exceptions left as they are. */
 function keptWith(before: WorkspaceMember, roles: MemberRole[]) {
   const stood = reading.kept(before)?.except ?? [];
-  return accessKept(GanttRoles.edit.give({}, before, roles, stood), before, reading);
+  return accessKept(GanttRoles.edit.give({}, before, roles, stood), stoodAs(before), reading);
 }
 
 void test('a person given a second project sees those two and no other', () => {
@@ -74,7 +79,7 @@ void test('a client made a member keeps what was closed by hand, and nothing the
 void test('a role chosen with its exceptions taken away is that role whole', () => {
   const kept = accessKept(
     GanttRoles.edit.give({}, makeDana(), [{ role: 'manager', projects: 'all' }], []),
-    makeDana(),
+    stoodAs(makeDana()),
     reading,
   );
   assert.deepEqual(kept, { role: 'manager', access: { projects: 'all' } });
@@ -86,7 +91,7 @@ void test('an area closed by hand stays closed when the projects change, and ope
     access: { areas: { money: 'none' }, projects: ['pier'] },
   });
   const roles: MemberRole[] = [{ role: 'manager', projects: 'all' }];
-  const opened = accessKept(GanttRoles.edit.give({}, before, roles, []), before, reading);
+  const opened = accessKept(GanttRoles.edit.give({}, before, roles, []), stoodAs(before), reading);
   assert.deepEqual(
     [keptWith(before, roles), opened],
     [
@@ -99,23 +104,22 @@ void test('an area closed by hand stays closed when the projects change, and ope
   );
 });
 
-void test('no role, two roles, a role the server does not keep and a client’s openings are refused', () => {
-  const [member, sponsor] = [
+void test('no role, two roles and a client’s openings are refused', () => {
+  const [member, second] = [
     { role: 'member', projects: ['pier'] },
-    { role: 'sponsor', projects: ['pier'] },
+    { role: 'manager', projects: ['pier'] },
   ];
-  const given = [[], [member, sponsor], [sponsor]].map((roles) => GanttRoles.edit.give({}, makeDana(), roles, []));
+  const given = [[], [member, second]].map((roles) => GanttRoles.edit.give({}, makeDana(), roles, []));
   const client = GanttClient.open({}, makeDana(), GanttClient.chosen({}, ['pier']));
   const told = [...given, client].map((one) => {
     try {
-      return accessKept(one, makeDana(), reading);
+      return accessKept(one, stoodAs(makeDana()), reading);
     } catch (error: unknown) {
       return String(error);
     }
   });
-  const refused =
-    'NotKeptError: Vikha keeps one role for a person yet: manager, member or finance; nothing was changed';
-  assert.deepEqual(told, [refused, refused, refused, refused]);
+  const refused = 'NotKeptError: Vikha keeps one role of the team for a person yet; nothing was changed';
+  assert.deepEqual(told, [refused, refused, refused]);
 });
 
 void test('an exception added is refused, for a person kept and for one not there yet', () => {
@@ -130,15 +134,19 @@ void test('an exception added is refused, for a person kept and for one not ther
     name: 'NotKeptError',
     message: 'Vikha does not keep an exception to a role yet; nothing was changed',
   };
-  assert.throws(() => accessKept(given, makeDana(), reading), refused);
-  assert.throws(() => accessKept(given, makeDana(), asTold), refused);
-  assert.throws(() => accessKept(given, makeDana(), { ...asTold, kept: () => null }), refused);
+  assert.throws(() => accessKept(given, stoodAs(makeDana()), reading), refused);
+  assert.throws(() => accessKept(given, stoodAs(makeDana()), asTold), refused);
+  assert.throws(() => accessKept(given, stoodAs(makeDana()), { ...asTold, kept: () => null }), refused);
   assert.throws(() => accessKept(given, null, reading), refused);
   assert.throws(() => accessKept(given, null, { ...asTold, kept: () => ({ ...makeDana(), except }) }), refused);
 });
 
 void test('a role told with no exceptions is kept with its projects alone', () => {
-  const kept = accessKept({ role: 'member', roles: [{ role: 'manager', projects: ['pier'] }] }, makeDana(), reading);
+  const kept = accessKept(
+    { role: 'member', roles: [{ role: 'manager', projects: ['pier'] }] },
+    stoodAs(makeDana()),
+    reading,
+  );
   assert.deepEqual(kept, { role: 'manager', access: { projects: ['pier'] } });
 });
 

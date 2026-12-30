@@ -5,18 +5,20 @@
  * for the page and for an agent alike.
  *
  * @remarks
- * It reads only the plan it is given, so over a plan already narrowed to a person's rights neither a problem nor their
- * number tells of anything beyond them. The rules read every task, a person's load counting all their projects; only
+ * It reads only the plan it is given, and where the tasks stand that hours in it were logged on, so over a plan already
+ * narrowed to a person's rights neither a problem nor their number tells of anything beyond them. The rules read every task, a person's load counting all their projects; only
  * then do the problems of the projects switched off in Settings go, as on the page.
  */
 import { dayNumber } from './days.ts';
 import { dateProblems } from './dateProblems.ts';
 import { earnedValueOf, type EarnedValue } from './earnedValue.ts';
-import { overCapacity, type LoadRules } from './load.ts';
+import { loadOf, overCapacity, type OverCapacity } from './load.ts';
 import { paymentProblems } from './paymentProblems.ts';
+import { taskPlacesOf, type TaskPlaces } from './taskPlaces.ts';
 import type { GanttItem, GanttPlan } from './plan.ts';
 import { factsOf } from './planFacts.ts';
 import { itemProblem, type Problem } from './problem.ts';
+import { projectsOff } from './problemDecisions.ts';
 import type { ProblemSettings } from './problemSettings.ts';
 import { duplicates, stateProblems } from './stateProblems.ts';
 
@@ -52,9 +54,31 @@ function lowValue(plan: GanttPlan, items: readonly GanttItem[], { ongoing }: Pro
   });
 }
 
-/** `overNorm`: a person's week holds more than Settings allows of their norm, once for each person and week. */
-function overNorm(plan: GanttPlan, load: LoadRules): Problem[] {
-  return overCapacity(plan, load).map(({ person, week, hours: planned, norm }) => {
+/** The plan with the work of the projects the check of the norm is switched off for nobody's, and no hours logged on it. */
+function judgedOnNorm(plan: GanttPlan, places: TaskPlaces): GanttPlan {
+  const off = projectsOff('overNorm', plan.checks);
+  const standing = [...places, ...taskPlacesOf(plan.items)];
+  const left = new Set(standing.filter(([, project]) => project !== null && off.has(project)).map(([key]) => key));
+  return {
+    ...plan,
+    items: plan.items.map((item) => (left.has(item.key) ? { ...item, assignee: null } : item)),
+    worklogs: plan.worklogs.filter(({ key }) => !left.has(key)),
+  };
+}
+
+/**
+ * `overNorm`: a person's week holds more than Settings allows of their norm, once for each person and week.
+ *
+ * @remarks
+ * A week is judged without the hours of the projects this check is switched off for, and told with them, as the
+ * person's load shows it.
+ */
+function overNorm(plan: GanttPlan, { load, places = new Map() }: ProblemSettings): Problem[] {
+  const judged = loadOf(judgedOnNorm(plan, places), load);
+  const isOver = ({ person, week }: OverCapacity): boolean =>
+    plan.people.some((one) => one.id === person && judged(one)(week).tone === 'over');
+  const weeks = overCapacity(plan, load).filter(isOver);
+  return weeks.map(({ person, week, hours: planned, norm }) => {
     const monday = dayNumber(week);
     const id = `overNorm:${person}:${String(monday)}`;
     return { id, rule: 'overNorm', msg: 'overNorm', person, monday, args: { planned, week, norm } };
@@ -106,7 +130,7 @@ export function problemsOf(plan: GanttPlan, settings: ProblemSettings): Problem[
     ...live.flatMap((item) => [...dateProblems(item, [facts, settings]), ...stateProblems(item, facts)]),
     ...duplicates(live),
     ...lowValue(plan, live, settings),
-    ...overNorm(plan, settings.load),
+    ...overNorm(plan, settings),
     ...paymentProblems(facts),
     ...charterMissing(plan, settings),
   ];

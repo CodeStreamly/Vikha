@@ -7,7 +7,6 @@
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
-import type { Access } from '@vikha/domain';
 import { NotFoundError } from '../../src/application/money.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
 import { OutOfReachError } from '../../src/domain/seen.ts';
@@ -24,6 +23,8 @@ import {
   type Renaming,
 } from '../projects.ts';
 import { makeFee } from '../support.ts';
+import { rightsOn } from '../rights.ts';
+import type { Access } from '../setAreas.ts';
 
 /** The projects of the copy. */
 const IDS = ['acmewebsite', 'lumenworks'];
@@ -72,7 +73,9 @@ test.prop([opened, project, project])(
   async (projects, from, to) => {
     const copy = await makeCopy(from);
     const terms = { project: to, title: 'Renamed' };
-    const isKept = await isTaken(copy.money.change({ id: 'PL-1', seen: 0, projects }, { terms }, termsChange()));
+    const isKept = await isTaken(
+      copy.money.change({ id: 'PL-1', seen: 0, rights: rightsOn(projects) }, { terms }, termsChange()),
+    );
     const kept = await copy.payments.get('PL-1');
     const isAllowed = areOpened(projects, [from, to]);
     assert.deepEqual([isKept, kept?.title === 'Renamed', kept?.project], [isAllowed, isAllowed, isAllowed ? to : from]);
@@ -88,7 +91,7 @@ test.prop([opened, projectOrNone, projectOrNone, fc.subarray(['PL-1', 'PL-2']), 
     const known = payments.filter((id) => areOpened(projects, [projectPaid(id)]));
     const sent = makeFee({ id: 'CO-001', project: to, payments: known, title: 'Renamed', log: [...log] });
     const change = makeLogEntry(isDelete ? 'cost.delete' : 'cost.edit', { comment: 'agreed' });
-    const isKept = await isTaken(copy.costs.save(sent, change, projects));
+    const isKept = await isTaken(copy.costs.save(sent, change, rightsOn(projects)));
     const kept = await copy.procurements.get('CO-001');
     const isAllowed = areOpened(projects, [from, to, ...payments.map(projectPaid)]);
     assert.deepEqual([isKept, kept?.title === 'Referral fee'], [isAllowed, !isAllowed]);
@@ -97,7 +100,9 @@ test.prop([opened, projectOrNone, projectOrNone, fc.subarray(['PL-1', 'PL-2']), 
 
 test.prop([opened, project])('a project is renamed only by one to whom it is opened', async (projects, id) => {
   const copy = await makeCopy();
-  const isKept = await isTaken(copy.naming.change({ id, seen: 0, projects }, { name: 'Garden' }, makeProjectChange()));
+  const isKept = await isTaken(
+    copy.naming.change({ id, seen: 0, rights: rightsOn(projects) }, { name: 'Garden' }, makeProjectChange()),
+  );
   const isAllowed = areOpened(projects, [id]);
   assert.deepEqual([isKept, copy.projects.known.some(({ name }) => name === 'Garden')], [isAllowed, isAllowed]);
 });
@@ -115,7 +120,7 @@ test.prop([names, fc.constantFrom('name', 'formerNames')])(
   (said, field) => {
     const asked = field === 'name' ? { name: said } : { formerNames: [said] };
     const beside = { held: makeKnown(), others: [makeLumen()], keptUnder: new Set(['oldgarden']) };
-    const [refused] = refusal(asked, { ...beside, projects: ['acmewebsite'] });
+    const [refused] = refusal(asked, { ...beside, rights: rightsOn(['acmewebsite']) });
     assert.equal(refused, said.startsWith('Orchard') ? null : field);
   },
 );

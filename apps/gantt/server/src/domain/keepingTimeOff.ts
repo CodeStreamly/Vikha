@@ -5,19 +5,19 @@
  * history.
  *
  * @remarks
- * A person asks for their own; one who may edit time off enters it for anybody, approved at once, and decides on what
- * waits. Only what an action is about is taken from what the page sends: who asks, the day, who decided and where the
- * time off stands are the server's to say.
+ * A person asks for their own, and one who may enter somebody's asks for them; one who decides on somebody's time off
+ * enters it for them, approved at once, and decides on what waits. Only what an action is about is taken from what the
+ * page sends: who asks, the day, who decided and where the time off stands are the server's to say.
  *
- * @security time off - only one who may edit it approves, declines, changes or enters it for another, the person who
- *   asks included in the refusal, and nobody asks in another's name
+ * @security time off - only one whose role gives the right to that person's approves, declines, changes or enters it, the
+ *   person who asks included in the refusal; one asks for another only by the right to enter theirs, and the history
+ *   names who asked
  */
 import {
   dayNumber,
   roundHalfEven,
-  type Access,
-  type AccessRole,
   type KeptTimeOff,
+  type RoleAct,
   type TimeOffAction,
   type TimeOffChange,
   type TimeOffKind,
@@ -27,6 +27,7 @@ import {
 } from '@vikha/domain';
 import { DecisionRefusedError } from './deciding.ts';
 import { changeProblem, logged, RefusedError } from './recording.ts';
+import type { Rights } from './rights.ts';
 
 /** The longest time off taken, in days: about five years, so its days are never counted without end. */
 const MAX_DAYS = 1830;
@@ -58,11 +59,10 @@ export interface MovedTimeOff {
   readonly step: TimeOffStep;
 }
 
-/** Who changes time off and why: their rights and role, the plan's people, and now to the minute. */
+/** Who changes time off and why: their rights, the plan's people, and now to the minute. */
 export interface TimeOffMaking {
   readonly change: TimeOffChange;
-  readonly access: Access;
-  readonly role: AccessRole;
+  readonly rights: Rights;
   readonly people: ReadonlySet<string>;
   readonly at: string;
 }
@@ -88,6 +88,20 @@ function dayOf(at: string): string {
   return at.slice(0, 10);
 }
 
+/** What gives the right to each action on anybody's time off, by a role: either is enough. */
+const BY: Readonly<Record<Exclude<TimeOffAction, 'timeOff.ask'>, readonly RoleAct[]>> = {
+  'timeOff.add': ['decide'],
+  'timeOff.approve': ['decide'],
+  'timeOff.decline': ['decide'],
+  'timeOff.edit': ['change', 'decide'],
+  'timeOff.withdraw': ['delete', 'decide'],
+};
+
+/** Whether a role gives somebody this action on this person's time off, not its being their own. */
+export function isArranging(rights: Rights, action: keyof typeof BY, person: string): boolean {
+  return BY[action].some((act) => rights.mayByRole('timeOff', act, person));
+}
+
 /** Why one who may not edit time off may not do this; null when they may: ask for their own, or take it back in time. */
 function strangerProblem(off: Pick<KeptTimeOff, 'person' | 'to'>, { change, at }: TimeOffMaking): string | null {
   const isOwn = off.person === change.by;
@@ -97,12 +111,13 @@ function strangerProblem(off: Pick<KeptTimeOff, 'person' | 'to'>, { change, at }
 
 /** Why this person may not do this to this time off; null when they may. */
 function rightsProblem(off: Pick<KeptTimeOff, 'person' | 'to'>, making: TimeOffMaking): string | null {
-  const { change, access, role } = making;
-  if (role === 'client') return 'A client asks for no time off here';
+  const { change, rights } = making;
+  if (rights.isClient) return 'A client asks for no time off here';
   if (change.action === 'timeOff.ask') {
-    return off.person === change.by ? null : 'A person asks for their own time off only';
+    const isTheirs = off.person === change.by || rights.mayByRole('timeOff', 'create', off.person);
+    return isTheirs ? null : 'A person asks for their own time off only';
   }
-  return access.areas.timeOff === 'edit' ? null : strangerProblem(off, making);
+  return isArranging(rights, change.action, off.person) ? null : strangerProblem(off, making);
 }
 
 /** Why the action does not fit where the time off stands; null when it does. */

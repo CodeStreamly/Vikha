@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WorkspaceMember as ServerMember } from '@vikha/domain';
 import { MembersKeeper, openMembers } from '../../../src/application/members.ts';
-import type { MembersStore } from '../../../src/application/ports.ts';
+import type { MembersStore } from '../../../src/application/teamPorts.ts';
 import { readingOf } from '../../../src/application/rolesKept.ts';
 import { outcomesOf } from '../../calls.ts';
 import { openDesignSystem } from '../../designSystem.ts';
@@ -27,10 +27,10 @@ function fakeMembers(kept: ServerMember[], fails = false): MembersStore & { save
   const saved: [ServerMember, string][] = [];
   return {
     saved,
-    list: () => (fails ? Promise.reject(new Error('offline')) : Promise.resolve(kept)),
+    list: () => (fails ? Promise.reject(new Error('offline')) : Promise.resolve({ members: kept })),
     save: (member, note) => {
       saved.push([member, note]);
-      return Promise.resolve(kept.map((one) => (one.email === member.email ? member : one)));
+      return Promise.resolve({ members: kept.map((one) => (one.email === member.email ? member : one)) });
     },
   };
 }
@@ -69,17 +69,14 @@ void test('a save sends the role and the projects chosen in the form, and nothin
   const store = fakeMembers([makeServerMember()]);
   const keeper = new MembersKeeper(store, readingOf(GanttRoles));
   const listed = await keeper.read();
-  const given = ['finance', 'sponsor'].flatMap((role) =>
+  const given = ['finance', 'client'].flatMap((role) =>
     listed.map((dana) => GanttRoles.edit.give({}, dana, [{ role, projects: ['pier'] }], [])),
   );
   const change = { action: 'member.edit', comment: '', summary: 'Dana changed' } as const;
   const told = await outcomesOf(given, (member) => keeper.save(member, change));
   const kept = { role: 'finance', access: { projects: ['pier'] } } as const;
   assert.deepEqual(store.saved, [[makeServerMember(kept), 'Dana changed']]);
-  assert.deepEqual(told, [
-    'read',
-    'Vikha keeps one role for a person yet: manager, member or finance; nothing was changed',
-  ]);
+  assert.deepEqual(told, ['read', 'Vikha keeps one role of the team for a person yet; nothing was changed']);
 });
 
 void test('a comment, when given, is the why; a person the server did not list is refused', async () => {
@@ -123,8 +120,8 @@ void test('a list the server cannot give is reported, and no «Team and access»
 
 void test('a person the server no longer lists after the save is refused, not shown as kept', async () => {
   const store: MembersStore = {
-    list: () => Promise.resolve([makeServerMember()]),
-    save: () => Promise.resolve([]),
+    list: () => Promise.resolve({ members: [makeServerMember()] }),
+    save: () => Promise.resolve({ members: [] }),
   };
   const keeper = new MembersKeeper(store, asTold);
   await keeper.read();
@@ -140,8 +137,9 @@ void test('a person the server no longer lists after the save is refused, not sh
 void test('the save answers the person as the server kept them, found among the others by their email', async () => {
   const nadia = makeServerMember({ email: 'nadia@acme.example', person: 'pm-1', role: 'owner' });
   const store: MembersStore = {
-    list: () => Promise.resolve([nadia, makeServerMember()]),
-    save: () => Promise.resolve([nadia, makeServerMember({ role: 'client', access: { projects: ['site'] } })]),
+    list: () => Promise.resolve({ members: [nadia, makeServerMember()] }),
+    save: () =>
+      Promise.resolve({ members: [nadia, makeServerMember({ role: 'client', access: { projects: ['site'] } })] }),
   };
   const keeper = new MembersKeeper(store, asTold);
   const shownAtFirst = await keeper.read();
@@ -190,7 +188,7 @@ void test('members read again are taken up only when asked: until then a change 
   const store = fakeMembers([makeServerMember()]);
   const keeper = new MembersKeeper(store, asTold);
   await keeper.read();
-  store.list = () => Promise.resolve([makeServerMember({ email: 'omar@acme.example', role: 'client' })]);
+  store.list = () => Promise.resolve({ members: [makeServerMember({ email: 'omar@acme.example', role: 'client' })] });
   const take = await keeper.again();
   const change = { action: 'member.edit', comment: '', summary: 'Dana' } as const;
   await keeper.save({ person: 'dev-1', role: 'member', state: 'active' }, change);

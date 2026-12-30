@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The invented studio a demo is filled with, as the use cases ask for it; `ports.ts` hands it on. */
-import type { AccessRole, GanttCost, GanttReceipt, NewTask, ProblemRule, WorkAdding } from '@vikha/domain';
+import type { GanttCost, GanttReceipt, NewTask, ProblemRule, WorkAdding } from '@vikha/domain';
 import type { CardSent } from '../domain/keepingCards.ts';
 import type { TimeOffSent } from '../domain/keepingTimeOff.ts';
 import type { ProjectAsked } from '../domain/makingProjects.ts';
@@ -19,7 +19,7 @@ export type DemoReceipt = GanttReceipt & { readonly payment: string };
 export interface DemoMember {
   readonly email: string;
   readonly person: string;
-  readonly role: AccessRole;
+  readonly role: string;
   /** The projects they see by name; null: every one. */
   readonly projects: readonly string[] | null;
 }

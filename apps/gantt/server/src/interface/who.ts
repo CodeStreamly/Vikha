@@ -22,14 +22,16 @@
  * name's: there every name gets 403 with `reason: "account-only"`, and so does, at the copy's own address, a name that
  * is in such workspaces alone.
  */
-import { mayAddProjects, type MemberRights } from '@vikha/domain';
+import type { MemberRights, WorkspaceMember } from '@vikha/domain';
 import type { Hono, MiddlewareHandler } from 'hono';
 import type { KeptName } from '../application/signInPorts.ts';
+import type { TeamAccess } from '../application/teamAccess.ts';
 import type { Entered } from '../application/workspacePorts.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { arriving } from './arriving.ts';
 import { mailboxOf } from '../domain/enteredNames.ts';
 import { NotAllowedError } from '../domain/members.ts';
+import { givenTold, rolesSeen, type GivenTold, type RoleTold } from '../domain/rolesTold.ts';
 import { whoEnters } from './bodies.ts';
 import { bare, cookie } from './cookies.ts';
 import { isLocalCopy } from './hosts.ts';
@@ -50,17 +52,52 @@ export const FORGOTTEN = cookie(WHO, '', { path: '/', seconds: 0 });
 /** The answer to a request a copy without sign-in gets on a public host name. */
 const NOT_HERE = 'This copy has no sign-in set up, so it opens only on its own machine';
 
-/** That the person makes projects in Vikha itself; absent for one who does not. */
+/** That the person makes projects; for one who does not, whom to ask: absent where nobody here is to be asked. */
 interface NewProjects {
   readonly newProjects?: true;
+  /** The ids on the plan of the people of the team who make projects. */
+  readonly projectMakers?: readonly string[];
 }
 
-/** A person as the page is told them: their address, null when they entered by name (#377), and their own rights. */
-type Told<P> = Omit<P, 'email'> & { readonly email: string | null; readonly rights: MemberRights | null } & NewProjects;
+/** What the person told may do: their role, what was set by hand, whether they are in, and what they were given. */
+type RightsTold = MemberRights & GivenTold;
+
+/** The person's rights, null for one who is not in the workspace, and the roles kept there that they are told of. */
+interface PlaceTold {
+  readonly rights: RightsTold | null;
+  readonly roles: readonly RoleTold[];
+}
+
+/** A person as the page is told them: their address, null when they entered by name (#377), and their own place. */
+type Told<P> = Omit<P, 'email'> & { readonly email: string | null } & PlaceTold & NewProjects;
+
+/**
+ * The person's place in the workspace, as their own row of its access has it.
+ *
+ * @security the roles of the workspace - all of them to who sees its roles or settings, else the person's own alone
+ */
+async function placeOf(team: TeamAccess, member: WorkspaceMember | null, email: string): Promise<PlaceTold> {
+  if (member === null) return { rights: null, roles: [] };
+  const [roles, held] = [await team.roles(), await team.rightsOf(member, email)];
+  const { role, access, state } = member;
+  return { rights: { role, access, state, ...givenTold(roles, member) }, roles: rolesSeen(roles, [member], held) };
+}
+
+/**
+ * Whether the person makes projects, or who does.
+ *
+ * @security the people of the team who make projects - told to one who is in the workspace, never to a client of it
+ */
+async function makingOf(team: TeamAccess, member: WorkspaceMember | null, email: string): Promise<NewProjects> {
+  if (member?.state !== 'active') return {};
+  const held = await team.rightsOf(member, email);
+  if (held.may('plan', 'create')) return { newProjects: true };
+  return !held.isClient ? { projectMakers: await team.projectMakers() } : {};
+}
 
 /**
  * The person as the page is told them, with what they may do in this workspace, as their own row of its access has it:
- * null for one who is not in it; and whether they make projects.
+ * null for one who is not in it; and whether they make projects, or who does.
  *
  * @security the rights are of the person told alone - one who may not see the people is told nobody else's
  */
@@ -69,13 +106,8 @@ export async function toldOf<P extends { readonly email: string }>(
   person: P,
 ): Promise<Told<P>> {
   const member = await team.memberOf(person.email);
-  const rights = member === null ? null : { role: member.role, access: member.access, state: member.state };
-  return {
-    ...person,
-    email: mailboxOf(person.email),
-    rights,
-    ...(mayAddProjects(member) ? { newProjects: true } : {}),
-  };
+  const place = await placeOf(team, member, person.email);
+  return { ...person, email: mailboxOf(person.email), ...place, ...(await makingOf(team, member, person.email)) };
 }
 
 /** The person entering by this name: at a workspace's address only one already in it, elsewhere anyone. */

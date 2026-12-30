@@ -9,6 +9,7 @@ import { test } from 'vitest';
 import { loadOf } from '../src/load.ts';
 import { expectedDue } from '../src/paymentDue.ts';
 import { filterPlan } from '../src/planFilter.ts';
+import { taskPlacesOf } from '../src/taskPlaces.ts';
 import { problemsOf } from '../src/problems.ts';
 import {
   makeCost,
@@ -154,5 +155,6 @@ test('the receivable is due by contract on 15 Dec 2026, of no project of the pla
     [['P-9', 1000, '2026-12-15', [], 'noProject'], null],
   );
   const plan = makePlan({ costs: [makeCost()], unplaced: [unplaced] });
-  assert.deepEqual(filterPlan(plan, { projects: ['site'] }, plan.today).leftOut, { items: 0, unplaced: 1, costs: 0 });
+  const { leftOut } = filterPlan(plan, { projects: ['site'] }, { today: plan.today, places: taskPlacesOf([]) });
+  assert.deepEqual(leftOut, { items: 0, unplaced: 1, costs: 0 });
 });

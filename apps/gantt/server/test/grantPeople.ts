@@ -27,7 +27,7 @@ import {
   toCopy,
   tokenRequest,
 } from './authorizing.ts';
-import { MemoryMembers } from './copying.ts';
+import { MemoryMembers } from './memoryMembers.ts';
 import { CALLBACK, makeEmail } from './factories.ts';
 import type { MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { makeEmptyPlan, makePeopleAway } from './planning.ts';
@@ -102,7 +102,8 @@ export async function danasClientOver(
   swapped: Partial<Services> = {},
 ): Promise<DanasClient> {
   const { plan: plans } = await services(folder(), new KeptReports());
-  const plan = Object.assign(plans, { last, refresh: last });
+  const ground = async () => (await last()).plan;
+  const plan = Object.assign(plans, { last, refresh: last, ground });
   return danasClient('propose', { dana, swapped: { ...swapped, plan } });
 }
 

@@ -4,6 +4,7 @@
  * The copy's workspaces in memory, its mark and the history of their settings, for the copy over memory (`copying.ts`),
  * and the day each person last came into each (#388).
  */
+import type { WorkspaceMember } from '@vikha/domain';
 import type { CopyWorkspaces } from '../src/application/copyWorkspaces.ts';
 import type { Workspaces } from '../src/application/ports.ts';
 import type {
@@ -13,6 +14,7 @@ import type {
   WorkspaceEntry,
   WorkspaceFiles,
 } from '../src/application/workspacePorts.ts';
+import { wordOfMember, type RoleWord } from '../src/domain/rolesTold.ts';
 import type { TeamToml } from '../src/domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../src/domain/workspace.ts';
 import { addressChoice, AddressTakenError, freeAddress } from '../src/domain/workspaceAddress.ts';
@@ -37,9 +39,17 @@ type Opening = ConstructorParameters<typeof CopyWorkspaces>[1];
 /** A workspace its names open, whatever its owner's account. */
 const NAMES = { isByAccountAlone: (): Promise<boolean> => Promise.resolve(false) };
 
+/** The word of a member whose role is one of the ready ones. */
+const wordKept = (member: WorkspaceMember): Promise<RoleWord> => Promise.resolve(wordOfMember([], member));
+
 /** What a test opens the copy's workspaces with: its own parts, and unless it says, nobody in any team and no day kept. */
 export function makeOpening(parts: Pick<Opening, 'store' | 'belonging' | 'open'> & Partial<Opening>): Opening {
-  const nobody = { memberOf: () => Promise.resolve(null), members: () => Promise.resolve([]), ...NAMES };
+  const nobody = {
+    memberOf: () => Promise.resolve(null),
+    wordOf: wordKept,
+    members: () => Promise.resolve([]),
+    ...NAMES,
+  };
   return { visits: new MemoryVisits(), teamOf: () => nobody, ...parts };
 }
 
@@ -137,6 +147,16 @@ export class MemoryWorkspaces implements Workspaces {
     if (entry.gone !== undefined) this.leave(workspace.id, entry.gone);
     this.log.push(entry);
     return Promise.resolve();
+  }
+
+  /** The tracker's project with this key read by the first workspace too, and the entry in its history. */
+  async readToo(key: string, entry: WorkspaceEntry): Promise<void> {
+    const { id = '', settings } = this.kept ?? {};
+    const { tracker } = settings ?? {};
+    if (tracker === undefined) throw new RangeError(`no workspace ${id}`);
+    const { projects } = tracker;
+    await this.#change(id, { tracker: { ...tracker, projects: projects === 'all' ? projects : [...projects, key] } });
+    this.log.push(entry);
   }
 
   /** The workspace with this id held no more, the first or one beside it; the others and the mark stay. */

@@ -13,8 +13,8 @@
  * A request whose client or redirect URI is in doubt is answered here, to the person, never redirected (OAuth 2.1
  * §4.1.2.1); any other refusal goes back to the client with its state. The window is never framed (RFC 9700 §4.16).
  * The answer is a JSON post from the copy's own page: a page on another site cannot send it (the Origin check and
- * the preflight its content type needs, which the server never grants). Anyone in the workspace but one whose role there
- * is `client` may allow a client: the code, and the grant it starts, carry the person signed in, whose access its agent then reads with
+ * the preflight its content type needs, which the server never grants). Anyone in the workspace but a client
+ * may allow a client: the code, and the grant it starts, carry the person signed in, whose access its agent then reads with
  * (`agentReach.ts`); a copy without sign-in records nobody, and its agent works with the owner's access.
  *
  * The window is told every workspace the browser knows (`places`, the rows of `clientPlaces.ts`), and the client is let

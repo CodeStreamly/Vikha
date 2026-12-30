@@ -5,6 +5,7 @@
  * how a file and a record find the project.
  */
 import assert from 'node:assert/strict';
+import type { ProjectsSeen } from '@vikha/domain';
 import { test } from 'vitest';
 import { ConflictError } from '../../src/domain/conflict.ts';
 import { NotFoundError } from '../../src/application/money.ts';
@@ -26,10 +27,12 @@ import { makePlanSources } from '../moneyServices.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import { MemoryPayments, sourcedTasks } from '../support.ts';
 import { MemoryTimeOff } from '../timeOff.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { rightsOn } from '../rights.ts';
 
 /** The website opened at this version by one who sees every project. */
 function makeOpened(seen = 0): Parameters<Renaming['naming']['change']>[0] {
-  return { id: 'acmewebsite', seen, projects: 'all' };
+  return { id: 'acmewebsite', seen, rights: OWNERS_RIGHTS };
 }
 
 /** The website changed so in this copy. */
@@ -111,9 +114,9 @@ test('AC2: a project of a tracker with no ids is renamed too, its tasks still na
 
 test('AC7: a project its person does not see, and one the plan does not show, are not found alike', async () => {
   const copy = await renamingCopy([makeLumen()]);
-  const refused = (id: string, projects: 'all' | string[]): Promise<void> =>
+  const refused = (id: string, projects: ProjectsSeen): Promise<void> =>
     assert.rejects(
-      copy.naming.change({ id, seen: 0, projects }, { name: 'Acme Shop' }, makeProjectChange()),
+      copy.naming.change({ id, seen: 0, rights: rightsOn(projects) }, { name: 'Acme Shop' }, makeProjectChange()),
       new NotFoundError(id),
     );
   await refused('acmewebsite', ['lumenworks']);

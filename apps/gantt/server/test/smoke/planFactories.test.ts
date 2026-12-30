@@ -5,7 +5,6 @@
  * that changes only its field; the plan they make is one the plan's events read.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { planEvents } from '../../src/domain/planEvents.ts';
 import {
@@ -18,6 +17,7 @@ import {
   makeReading,
   makeViewer,
 } from '../planning.ts';
+import { ROLE_TEMPLATES } from '../setAreas.ts';
 
 test('the empty plan is of 3 Dec 2026 with the site alone, fresh on every call, and holds no event', () => {
   const plan = makeEmptyPlan();
@@ -124,12 +124,12 @@ test('the invoiced plan is of a task under two invoice tasks and a milestone, Le
 });
 
 test('the viewer is nobody on the plan, of a workspace with no people of its own, unless given', () => {
-  const access = ROLE_TEMPLATES.member;
+  const viewers = [makeViewer(ROLE_TEMPLATES.member), makeViewer(ROLE_TEMPLATES.member, 'dev-1', ['pm-1'])];
   assert.deepEqual(
-    [makeViewer(access), makeViewer(access, 'dev-1', ['pm-1'])],
+    viewers.map(({ rights, team }) => [rights.person, rights.may('tasks', 'change', null), [...team]]),
     [
-      { access, person: null, team: new Set() },
-      { access, person: 'dev-1', team: new Set(['pm-1']) },
+      [null, true, []],
+      ['dev-1', true, ['pm-1']],
     ],
   );
 });

@@ -79,7 +79,7 @@ async function judged<A extends string>(
 ): Promise<readonly [PlanFound, Deciding<A>]> {
   const { plan } = await sources.plans.last();
   const people = new Set(plan.people.map(({ id }) => id));
-  const deciding = { change, access: asker.access, people, at: sources.clock.minute() };
+  const deciding = { change, rights: asker.rights, people, at: sources.clock.minute() };
   return [await wholePlan(sources, asker), deciding];
 }
 

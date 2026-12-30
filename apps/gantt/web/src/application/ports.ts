@@ -11,7 +11,6 @@ import type {
   IsoDate,
   PlanSync,
   WorkspaceChange,
-  WorkspaceMember,
   WorkspaceView,
   WorkspaceWhy,
 } from '@vikha/domain';
@@ -218,14 +217,6 @@ export interface WorkspaceServer {
    * owner, signed out), with an Error otherwise.
    */
   remove(name: string): Promise<boolean | null>;
-}
-
-/** The workspace's members as the server keeps them: by email, with their place on the team when they have one. */
-export interface MembersStore {
-  /** Everyone in the workspace; rejects when the server cannot be reached or refuses. */
-  list(): Promise<readonly WorkspaceMember[]>;
-  /** Keep this person's role, rights and state, saying why; resolves with everyone after it, rejects as `list`. */
-  save(member: WorkspaceMember, note: string): Promise<readonly WorkspaceMember[]>;
 }
 
 /** The workspace's settings as the copy runs on them, read from the server. */

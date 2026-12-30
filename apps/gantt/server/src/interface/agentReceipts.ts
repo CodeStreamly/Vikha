@@ -12,9 +12,10 @@
  */
 import type { GanttPayment, GanttReceipt, ReceiptAction } from '@vikha/domain';
 import { z } from 'zod';
+import { OF_PAYMENTS } from '../domain/needs.ts';
 import { REPORTING, RefusedError } from '../domain/recording.ts';
 import type { Caller } from './agentAnswers.ts';
-import { found, MONEY_EDIT, WHICH, type Found } from './agentPayments.ts';
+import { found, WHICH, type Found } from './agentPayments.ts';
 import type { Registering } from './agentPlaces.ts';
 import { AUTHOR, signed, type Signing } from './agentRecords.ts';
 import { ADDS, tool } from './agentToolSpec.ts';
@@ -168,12 +169,18 @@ async function broughtBack(
 export const RECEIPTS: readonly Registering[] = [
   tool({
     ...{ name: 'record_receipt', title: 'Record money received on a payment', hints: ADDS, input: RECEIPT },
-    need: MONEY_EDIT,
+    need: OF_PAYMENTS.added,
     description: 'Adds one receipt to a payment, as the receipt form does.',
     run: recorded,
   }),
   tool({
-    ...{ name: 'change_receipt', title: 'Change money received', hints: CHANGES, need: MONEY_EDIT, input: MEND },
+    ...{
+      name: 'change_receipt',
+      title: 'Change money received',
+      hints: CHANGES,
+      need: OF_PAYMENTS.changed,
+      input: MEND,
+    },
     description: 'Changes the fields named of one receipt of a payment and leaves the others as they are.',
     run: (services, { payment, receipt, by, comment, ...said }, caller) => {
       const after: Step['after'] = async (held, others, currency) => [
@@ -185,7 +192,13 @@ export const RECEIPTS: readonly Registering[] = [
     },
   }),
   tool({
-    ...{ name: 'remove_receipt', title: 'Remove money received', hints: CHANGES, need: MONEY_EDIT, input: REMOVE },
+    ...{
+      name: 'remove_receipt',
+      title: 'Remove money received',
+      hints: CHANGES,
+      need: OF_PAYMENTS.deleted,
+      input: REMOVE,
+    },
     description:
       'Removes one receipt entered by mistake. restore_receipt brings it back while nothing else of the payment changed.',
     run: (services, sent, caller) => {
@@ -194,7 +207,7 @@ export const RECEIPTS: readonly Registering[] = [
     },
   }),
   tool({
-    ...{ name: 'restore_receipt', title: 'Bring removed money back', hints: CHANGES, need: MONEY_EDIT },
+    ...{ name: 'restore_receipt', title: 'Bring removed money back', hints: CHANGES, need: OF_PAYMENTS.added },
     input: RESTORE,
     description: 'Brings back the receipt the last change of the payment removed.',
     run: broughtBack,

@@ -5,12 +5,14 @@
  * rest are known to the server alone, which leaves out what they are about.
  */
 import assert from 'node:assert/strict';
-import type { Access, CheckDecision, GanttPlan } from '@vikha/domain';
+import type { CheckDecision, Dismissal, GanttPlan, Problem } from '@vikha/domain';
 import { test } from 'vitest';
 import { planSeen } from '../../src/domain/seen.ts';
-import { decisionsUntold, withDecisionsSeen } from '../../src/domain/seenDecisions.ts';
+import { decisionsUntold, withDecisionsSeen, withDismissalsTold } from '../../src/domain/seenDecisions.ts';
 import { makeCheckDecision, makeDismissed } from '../decisions.ts';
 import { makeAreasAccess, makeEmptyPlan, makeMilestone, makeViewer } from '../planning.ts';
+import { rightsTo } from '../rights.ts';
+import type { Access } from '../setAreas.ts';
 
 /** The checks decided about: the site's and the app's charter, the workspace's hours over the norm, the site's late money. */
 function makeChecks(): CheckDecision[] {
@@ -33,16 +35,21 @@ function makeDecided(): GanttPlan {
   });
 }
 
+/** This plan with the decisions one with this access is told of. */
+function seenBy(plan: GanttPlan, access: Access): GanttPlan {
+  return withDecisionsSeen(plan, rightsTo(access));
+}
+
 /** Which of the checks one with this access is told of, each by its rule and project, and how many problems. */
 function told(access: Access): [string[], number] {
-  const { checks = [], dismissed = [] } = withDecisionsSeen(makeDecided(), access);
+  const { checks = [], dismissed = [] } = seenBy(makeDecided(), access);
   return [checks.map(({ rule, project }) => `${rule} ${project ?? '*'}`), dismissed.length];
 }
 
 test('one who sees everything is told of every decision, and none is kept from them', () => {
   const plan = makeDecided();
-  assert.deepEqual(withDecisionsSeen(plan, makeAreasAccess()), plan);
-  assert.deepEqual(decisionsUntold(plan, withDecisionsSeen(plan, makeAreasAccess())), { checks: [], dismissed: [] });
+  assert.deepEqual(seenBy(plan, makeAreasAccess()), plan);
+  assert.deepEqual(decisionsUntold(plan, seenBy(plan, makeAreasAccess())), { checks: [], dismissed: [] });
 });
 
 test('one limited to the site is told of its decisions and of the whole workspace’s, never of the app’s', () => {
@@ -61,7 +68,7 @@ test('a decision about money or about a person’s load goes only with that area
 
 test('one who sees neither the people nor edits anything is told of no decision, and the server knows of each', () => {
   const [plan, outside] = [makeDecided(), makeAreasAccess({ people: 'none', chart: 'view', money: 'view' })];
-  const { checks, dismissed } = decisionsUntold(plan, withDecisionsSeen(plan, outside));
+  const { checks, dismissed } = decisionsUntold(plan, seenBy(plan, outside));
   assert.deepEqual([told(outside), checks, dismissed.length], [[[], 0], makeChecks(), 1]);
 });
 
@@ -88,6 +95,22 @@ test('the marks go with their tasks, whoever reads the plan', () => {
 
 test('a plan nobody decided about has no decisions, and nothing is kept from anyone', () => {
   const plan = makeEmptyPlan();
-  assert.deepEqual(withDecisionsSeen(plan, makeAreasAccess()), plan);
+  assert.deepEqual(seenBy(plan, makeAreasAccess()), plan);
   assert.deepEqual(decisionsUntold(plan, plan), { checks: [], dismissed: [] });
+});
+
+test('the problems are looked for only where something was said of them and the reader does not see everything', () => {
+  const asked: string[] = [];
+  const read = (dismissed: Dismissal[], areas: Partial<Access['areas']>): void => {
+    const problems = (): Problem[] => (asked.push(`${String(dismissed.length)} ${areas.money ?? 'edit'}`), []);
+    withDismissalsTold(
+      makeEmptyPlan(),
+      { whole: makeEmptyPlan({ dismissed }), problems },
+      rightsTo(makeAreasAccess(areas)),
+    );
+  };
+  read([], { money: 'none' });
+  read([makeDismissed()], {});
+  read([makeDismissed()], { money: 'none' });
+  assert.deepEqual(asked, ['1 none']);
 });

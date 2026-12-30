@@ -52,6 +52,7 @@ const READS: readonly (readonly [string, string])[] = [
   ['GET /api/people/:person/picture', '/api/people/dev-1/picture'],
   ['GET /api/notes', '/api/notes'],
   ['GET /api/match', '/api/match'],
+  ['GET /api/tracker/projects', '/api/tracker/projects'],
   ['GET /api/connections', '/api/connections'],
   ['GET /api/copy/sign-in', '/api/copy/sign-in'],
   ...WINDOWS.map((path): readonly [string, string] => [`GET ${path}`, path]),

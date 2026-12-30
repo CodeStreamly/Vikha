@@ -13,14 +13,17 @@ import assert from 'node:assert/strict';
 import type { CostAction, CostChange, GanttCost } from '@vikha/domain';
 import { test } from 'vitest';
 import { CostsService } from '../../src/application/costs.ts';
-import { PaymentsService, type Books } from '../../src/application/money.ts';
+import { PaymentsService, type Books, NotFoundError } from '../../src/application/money.ts';
 import { PlanService } from '../../src/application/refresh.ts';
-import { OutOfReachError } from '../../src/domain/seen.ts';
+import { makeLogEntry } from '../factories.ts';
 import { makePlanSources, receiptChange } from '../moneyServices.ts';
-import { CLOCK, loadedPayments, makeFee, MemoryCosts, sourcedTasks } from '../support.ts';
+import { CLOCK, loadedPayments, makeFee, MemoryCosts, sourcedTasks, teamFile } from '../support.ts';
+import { OWNERS_RIGHTS, type Rights } from '../../src/domain/rights.ts';
+import { RefusedError } from '../../src/domain/recording.ts';
+import { rightsByEach, rightsOn } from '../rights.ts';
 
 /** The one project the person sees. */
-const WEBSITE = ['acmewebsite'];
+const WEBSITE = rightsOn(['acmewebsite']);
 
 /** A change to a procurement by dev-1. */
 function costChange(action: CostAction): CostChange {
@@ -42,34 +45,34 @@ async function sharedBooks(): Promise<readonly [Books, MemoryCosts]> {
   return [{ payments, plans, clock: CLOCK }, store];
 }
 
-/** The refusal of one who does not see every project the procurement stands on. */
-const NOT_SEEN = new OutOfReachError('this procurement stands on may save it');
+/** The answer to one who does not see the procurements of every project the fee stands on: there is none. */
+const NOT_THERE = new NotFoundError('CO-001');
 
 /** The procurements with a fee of the website for these payments, and the fee. */
 async function sharedFee(payments: string[]): Promise<readonly [CostsService, MemoryCosts, GanttCost]> {
   const [books, store] = await sharedBooks();
-  const costs = new CostsService(store, books);
+  const costs = new CostsService(store, { ...books, team: teamFile() });
   const fee = makeFee({ project: 'acmewebsite', payments });
-  return [costs, store, await costs.save(fee, costChange('cost.add'), 'all')];
+  return [costs, store, await costs.save(fee, costChange('cost.add'), OWNERS_RIGHTS)];
 }
 
 /** The milestone of the first payment as a save by one seeing these projects answers it. */
-async function milestoneAnswered(projects: 'all' | string[]): Promise<string | null> {
+async function milestoneAnswered(rights: Rights): Promise<string | null> {
   const money = new PaymentsService((await sharedBooks())[0]);
-  return (await money.save({ id: 'PL-1', seen: 0, projects }, [], receiptChange('receipt.delete'))).epic;
+  return (await money.save({ id: 'PL-1', seen: 0, rights }, [], receiptChange('receipt.delete'))).epic;
 }
 
 test('a receipt saved answers the payment with a milestone of another project left out', async () => {
-  assert.deepEqual([await milestoneAnswered(WEBSITE), await milestoneAnswered('all')], [null, 'AC-2']);
+  assert.deepEqual([await milestoneAnswered(WEBSITE), await milestoneAnswered(OWNERS_RIGHTS)], [null, 'AC-2']);
 });
 
-test.each(['PL-2', 'PL-3', 'PL-5'])(
-  'a fee paid for a payment of the website and for %s, which one limited to it does not see, is not theirs to change',
+test.each(['PL-2', 'PL-3'])(
+  'a fee paid for a payment of the website and for %s, whose procurements one limited to it does not see, is not there for them',
   async (unseen) => {
     const [costs, store, fee] = await sharedFee(['PL-1', unseen]);
     const before = await store.get('CO-001');
     const sent = { ...fee, amount: 900, payments: ['PL-1'] };
-    await assert.rejects(costs.save(sent, costChange('cost.edit'), WEBSITE), NOT_SEEN);
+    await assert.rejects(costs.save(sent, costChange('cost.edit'), WEBSITE), NOT_THERE);
     assert.deepEqual([await store.get('CO-001'), before?.payments], [before, ['PL-1', unseen]]);
   },
 );
@@ -77,15 +80,15 @@ test.each(['PL-2', 'PL-3', 'PL-5'])(
 test('a fee that stands on another project too is not deleted by one who does not see it: it is kept as it was', async () => {
   const [costs, store, fee] = await sharedFee(['PL-1', 'PL-2']);
   const before = await store.get('CO-001');
-  await assert.rejects(costs.save(fee, costChange('cost.delete'), WEBSITE), NOT_SEEN);
+  await assert.rejects(costs.save({ ...fee, payments: ['PL-1'] }, costChange('cost.delete'), WEBSITE), NOT_THERE);
   assert.deepEqual([await store.get('CO-001'), await store.deleted('CO-001')], [before, null]);
 });
 
 test('a deleted fee that stood on another project too is not restored by one who does not see it: it stays deleted', async () => {
   const [costs, store, fee] = await sharedFee(['PL-1', 'PL-2']);
-  await costs.save(fee, costChange('cost.delete'), 'all');
+  await costs.save(fee, costChange('cost.delete'), OWNERS_RIGHTS);
   const gone = await store.deleted('CO-001');
-  await assert.rejects(costs.save(fee, costChange('cost.restore'), WEBSITE), NOT_SEEN);
+  await assert.rejects(costs.save(fee, costChange('cost.restore'), WEBSITE), NOT_THERE);
   assert.deepEqual([await store.get('CO-001'), await store.deleted('CO-001')], [null, gone]);
 });
 
@@ -102,7 +105,7 @@ test('a fee that stands only on the project a person sees is theirs to change, d
 
 test('a fee of several projects is changed by one who sees every project, and stays paid for all its payments', async () => {
   const [costs, store, fee] = await sharedFee(['PL-1', 'PL-2']);
-  const edited = await costs.save({ ...fee, amount: 900 }, costChange('cost.edit'), 'all');
+  const edited = await costs.save({ ...fee, amount: 900 }, costChange('cost.edit'), OWNERS_RIGHTS);
   assert.deepEqual(
     [edited.amount, edited.payments, (await store.get('CO-001'))?.payments],
     [900, ['PL-1', 'PL-2'], ['PL-1', 'PL-2']],
@@ -111,7 +114,7 @@ test('a fee of several projects is changed by one who sees every project, and st
 
 test('a fee edited by one who sees every payment names those sent alone; one made a tool names none', async () => {
   const [costs, store, fee] = await sharedFee(['PL-1', 'PL-2', 'PL-3', 'PL-5']);
-  const edited = await costs.save({ ...fee, payments: ['PL-1'] }, costChange('cost.edit'), 'all');
+  const edited = await costs.save({ ...fee, payments: ['PL-1'] }, costChange('cost.edit'), OWNERS_RIGHTS);
   const { payments: named, ...rest } = edited;
   const kept = (await store.get('CO-001'))?.payments;
   await costs.save({ ...rest, kind: 'tool' }, costChange('cost.edit'), WEBSITE);
@@ -121,15 +124,12 @@ test('a fee edited by one who sees every payment names those sent alone; one mad
 test('a procurement’s history tells its words to one who sees every project, to anyone else only who and when', async () => {
   const [costs, , fee] = await sharedFee(['PL-1']);
   const edited = await costs.save(fee, MOVED, WEBSITE);
-  const whole = await costs.save(edited, costChange('cost.edit'), 'all');
-  const line = { at: CLOCK.minute(), by: 'dev-1', summary: 'Procurement changed', comment: '' };
+  const whole = await costs.save(edited, costChange('cost.edit'), OWNERS_RIGHTS);
+  const line = { at: CLOCK.minute(), summary: 'Procurement changed', closed: true } as const;
   assert.deepEqual(
     [edited.log, whole.log.map(({ summary, comment }) => [summary, comment])],
     [
-      [
-        { ...line, action: 'cost.add' },
-        { ...line, action: 'cost.edit' },
-      ],
+      [makeLogEntry('cost.add', line), makeLogEntry('cost.edit', line)],
       [
         ['cost.add', 'paid together'],
         ['project: Acme → Website', 'paid together'],
@@ -141,9 +141,77 @@ test('a procurement’s history tells its words to one who sees every project, t
 
 test('a procurement of a project a person does not see is not moved by them to one they see', async () => {
   const [books, store] = await sharedBooks();
-  const costs = new CostsService(store, books);
-  const kept = await costs.save(makeFee({ project: 'acmeapp', payments: [] }), costChange('cost.add'), 'all');
+  const costs = new CostsService(store, { ...books, team: teamFile() });
+  const kept = await costs.save(makeFee({ project: 'acmeapp', payments: [] }), costChange('cost.add'), OWNERS_RIGHTS);
   const before = await store.get('CO-001');
-  await assert.rejects(costs.save({ ...kept, project: 'acmewebsite' }, costChange('cost.edit'), WEBSITE), NOT_SEEN);
+  await assert.rejects(costs.save({ ...kept, project: 'acmewebsite' }, costChange('cost.edit'), WEBSITE), NOT_THERE);
   assert.deepEqual([await store.get('CO-001'), before?.project], [before, 'acmeapp']);
+});
+
+/** The rights over every procurement and every project, and over the payments of the website alone. */
+function buyerOf(payments: readonly string[]): Rights {
+  const ground = { projects: ['acmewebsite', 'acmeapp'].map((id) => ({ id, team: [] })), people: [] };
+  const all = { do: ['see', 'create', 'change'], whose: 'projects' } as const;
+  return rightsByEach(
+    [
+      [{ costs: all }, 'all'],
+      [{ payments: all }, [...payments]],
+    ],
+    ground,
+  );
+}
+
+test('a change of a fee is told in its words to who sees every payment, to anyone else as one with no words', async () => {
+  const [costs, , fee] = await sharedFee(['PL-1']);
+  const summary = 'client payments: Acme · Milestone 1 → Acme · Milestone 2';
+  const edited = await costs.save(fee, { ...costChange('cost.edit'), summary }, buyerOf(['acmewebsite']));
+  const whole = await costs.save(edited, costChange('cost.edit'), OWNERS_RIGHTS);
+  assert.deepEqual(
+    [edited.log, whole.log].map((log) => log.map(({ summary: words, comment, closed }) => [words, comment, closed])),
+    [
+      [
+        ['cost.add', 'paid together', undefined],
+        ['Procurement changed', '', true],
+      ],
+      [
+        ['cost.add', 'paid together', undefined],
+        [summary, 'paid together', undefined],
+        ['cost.edit', 'paid together', undefined],
+      ],
+    ],
+  );
+});
+
+test('a change of a tool has no words either where some payments are closed: it may have been a fee then', async () => {
+  const [books, store] = await sharedBooks();
+  const costs = new CostsService(store, { ...books, team: teamFile() });
+  const { payments: none, ...tool } = makeFee({ project: 'acmewebsite', kind: 'tool', payments: [] });
+  const made = await costs.save(tool, costChange('cost.add'), OWNERS_RIGHTS);
+  const { log } = await costs.save(made, costChange('cost.edit'), buyerOf(['acmewebsite']));
+  assert.deepEqual([none, log.map(({ summary }) => summary)], [[], ['cost.add', 'Procurement changed']]);
+});
+
+/** The save of a procurement of the app as given to this owner, by one with these rights, once it was kept as this one's. */
+async function givenTo(owner: string, rights: Rights, was: string | null = null): Promise<string | null> {
+  const [books, store] = await sharedBooks();
+  const costs = new CostsService(store, { ...books, team: teamFile() });
+  const ofApp = makeFee({ project: 'acmeapp', payments: [] });
+  const made = await costs.save(ofApp, costChange('cost.add'), OWNERS_RIGHTS);
+  const held = await store.get('CO-001');
+  assert.ok(held !== null);
+  store.stored.set('CO-001', { ...held, owner: was });
+  return (await costs.save({ ...made, owner }, costChange('cost.edit'), rights)).owner;
+}
+
+test('a procurement is given only to somebody its person sees, another refused as one who is not there', async () => {
+  const app = rightsOn(['acmeapp']);
+  const notThere = (owner: string): RefusedError => new RefusedError(`owner ${owner} is not on the plan`);
+  await assert.rejects(givenTo('pm-1', app), notThere('pm-1'));
+  await assert.rejects(givenTo('nobody', app), notThere('nobody'));
+  assert.deepEqual([await givenTo('dev-1', app), await givenTo('pm-1', OWNERS_RIGHTS)], ['dev-1', 'pm-1']);
+});
+
+test('a procurement stays with whom it was, though the plan has them no more', async () => {
+  assert.equal(await givenTo('qa-1', rightsOn(['acmeapp']), 'qa-1'), 'qa-1');
+  await assert.rejects(givenTo('qa-1', OWNERS_RIGHTS), RefusedError);
 });

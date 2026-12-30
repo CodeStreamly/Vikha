@@ -8,7 +8,9 @@ import { makeApp } from '../src/interface/http.ts';
 import type { Services } from '../src/interface/services.ts';
 import { CountingSecrets } from './access.ts';
 import { calendarOver } from './connecting.ts';
-import { MemoryMembers, openKeptCopy, type MemoryCopy } from './copying.ts';
+import { openKeptCopy, type MemoryCopy } from './copying.ts';
+import { invitationsIn } from './inviting.ts';
+import { copyOver, MemoryMembers } from './memoryMembers.ts';
 import { folder, KeptReports, services } from './serving.ts';
 import { makeSignedIn, MemoryIdentities } from './signingIn.ts';
 
@@ -42,10 +44,12 @@ export async function makeSignedInApp(
   identities.live.set('access-1', makeSignedIn());
   await memory.copy.enter(owner);
   const signIn = new SignInService(identities, new CountingSecrets(), memory.door);
-  const team = new TeamAccess(memory.copy, members);
   const reports = new KeptReports();
-  const over = { workspace: memory.copy, calendar: calendarOver(memory.copy, reports), signIn, team, ...swapped };
-  const app = makeApp({ ...(await services(root, reports)), ...over }, { static: root, hosts: new Set(hosts) });
+  const served = { ...(await services(root, reports)), ...swapped };
+  const team = new TeamAccess(copyOver(memory.copy, served.plan), members);
+  const parts = { workspace: memory.copy, calendar: calendarOver(memory.copy, reports), signIn, team };
+  const over = { ...parts, invitations: invitationsIn(team, members), ...swapped };
+  const app = makeApp({ ...served, ...over }, { static: root, hosts: new Set(hosts) });
   return { memory, identities, app };
 }
 

@@ -24,8 +24,10 @@ export interface SignedInHere {
   readonly role: 'owner' | 'member';
   /** What they may see and change there. */
   readonly rights: SignedInPerson['rights'];
-  /** That they make projects in Vikha itself; absent for one who may not. */
+  /** That they make projects; absent for one who may not. */
   readonly newProjects?: SignedInPerson['newProjects'];
+  /** Who on the team makes them, for one who may not. */
+  readonly projectMakers?: SignedInPerson['projectMakers'];
   /** Where they are signed in: this copy's host. */
   readonly place: string;
   /** The way out: done once the session is ended and the page leads on; a rejection is said by GanttApp. */
@@ -102,14 +104,16 @@ export function whoProps(
   | 'onSignIn'
   | 'notice'
   | 'newProjects'
+  | 'projectMakers'
 > {
   if (signedIn === null) return {};
   const { opening, onSwitch, onAdd, onSignIn } = signedIn.switcher;
-  const why = signedIn.refusal();
+  const [why, makers] = [signedIn.refusal(), signedIn.projectMakers];
   return {
     ...(signedIn.member === null ? {} : { author: signedIn.member }),
     member: ownRow(signedIn),
     newProjects: signedIn.newProjects === true,
+    ...(makers === undefined ? {} : { projectMakers: [...makers] }),
     account: { name: signedIn.name, email: signedIn.email, picture: signedIn.picture },
     onSignOut: signedIn.onSignOut,
     ...listed(signedIn),

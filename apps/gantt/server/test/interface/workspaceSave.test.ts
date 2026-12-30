@@ -12,7 +12,8 @@
 import assert from 'node:assert/strict';
 import { workspaceMember, type WorkspaceChange, type WorkspaceHolidays, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
-import { MemoryMembers, openKeptCopy, type MemoryCopy } from '../copying.ts';
+import { openKeptCopy, type MemoryCopy } from '../copying.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { namedCopyApp } from '../serving.ts';
 import { makeNameCookie } from '../switching.ts';

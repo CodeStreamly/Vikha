@@ -94,7 +94,7 @@ class OneWorkspace implements SwitcherWorkspaces {
   async memberIn(id: string, email: string): Promise<Membership | null> {
     const workspace = this.#services.workspace.held();
     if (workspace?.id !== id) return null;
-    return membershipOf(workspace, await this.#services.team.memberOf(email));
+    return membershipOf(workspace, this.#services.team, email);
   }
 
   /** The workspace held as the person's list shows it; when they came in is not kept here. */

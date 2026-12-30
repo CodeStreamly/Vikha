@@ -9,12 +9,20 @@
  * of the site; so does Kim (`dev-8`).
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type GanttPlan } from '@vikha/domain';
+import type { GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { withCard } from '../../src/domain/keepingCards.ts';
-import { peopleReached, planSeen } from '../../src/domain/seen.ts';
+import { peopleReached } from '../../src/domain/seen.ts';
 import { makeCardStep, makeKeptCard } from '../cards.ts';
-import { makeEmptyPlan, makeMilestone, makeMove, makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
+import {
+  makeEmptyPlan,
+  makeMilestone,
+  makeMove,
+  makePlanCost,
+  makePlanPayment,
+  makeViewer,
+  planSentTo,
+} from '../planning.ts';
 import { makeCheckDecision, makeDismissed } from '../decisions.ts';
 import { makeLogEntry } from '../factories.ts';
 import {
@@ -26,6 +34,7 @@ import {
   makePeoplePlan,
   TEAM,
 } from '../namedPeople.ts';
+import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** The sets of projects open to a person. */
 const OPENED: readonly Access['projects'][] = [['site', 'app'], ['site'], ['app'], [], 'all'];
@@ -40,7 +49,7 @@ function makeCarded(authors: Readonly<Record<string, string>>): GanttPlan['peopl
 
 /** The ids of the people sent to Dana. */
 function sentTo(plan: GanttPlan, access: Access): string[] {
-  return planSeen(plan, makeViewer(access, 'dev-1', TEAM)).people.map(({ id }) => id);
+  return planSentTo(plan, makeViewer(access, 'dev-1', TEAM)).people.map(({ id }) => id);
 }
 
 for (const projects of OPENED) {
@@ -48,7 +57,7 @@ for (const projects of OPENED) {
 
   test(`${open}, whoever decided on a person’s own time off is sent with it`, () => {
     const plan = makePeoplePlan({ timeOff: [makeApproved('dev-1', 'dev-9')] });
-    const { people, timeOff } = planSeen(plan, makeViewer(makeMemberAccess(projects), 'dev-1', TEAM));
+    const { people, timeOff } = planSentTo(plan, makeViewer(makeMemberAccess(projects), 'dev-1', TEAM));
     assert.deepEqual([people.map(({ id }) => id), timeOff], [['dev-1', ...others, 'dev-9'], plan.timeOff]);
   });
 
@@ -99,7 +108,7 @@ test('a plan with nobody on it is sent with nobody', () => {
 });
 
 test('one there by name alone brings who they are and nothing else, and nobody they name is sent', () => {
-  const { people, timeOff } = planSeen(makeDecidedPlan(), makeViewer(DECIDING, 'dev-1', TEAM));
+  const { people, timeOff } = planSentTo(makeDecidedPlan(), makeViewer(DECIDING, 'dev-1', TEAM));
   assert.deepEqual(
     [people.map(({ id }) => id), people[2], timeOff.map(({ person }) => person)],
     [[...TEAM, 'dev-9'], makeLeeByName(), ['pm-1']],
@@ -109,7 +118,7 @@ test('one there by name alone brings who they are and nothing else, and nobody t
 test('one there by name alone is said to be, and whoever’s records are sent is not, the same person too', () => {
   const [plan, whole] = [makeDecidedPlan(), makeMemberAccess('all', { money: 'view', timeOff: 'edit' })];
   const said = [DECIDING, whole].map((access) =>
-    planSeen(plan, makeViewer(access, 'dev-1', TEAM)).people.map((one) => [one.id, 'nameOnly' in one]),
+    planSentTo(plan, makeViewer(access, 'dev-1', TEAM)).people.map((one) => [one.id, 'nameOnly' in one]),
   );
   const team = TEAM.map((id) => [id, false]);
   assert.deepEqual(said, [
@@ -127,7 +136,7 @@ test('whoever decided on a person’s own time off or changed their card comes b
     makePeoplePlan({ people: [...others, ...lee] }),
   ];
   const sent = plans.flatMap((plan) =>
-    OPENED.map((projects) => planSeen(plan, makeViewer(makeMemberAccess(projects), 'dev-1', TEAM)).people.at(-1)),
+    OPENED.map((projects) => planSentTo(plan, makeViewer(makeMemberAccess(projects), 'dev-1', TEAM)).people.at(-1)),
   );
   assert.deepEqual(sent, Array(10).fill(makeLeeByName()));
 });
@@ -135,7 +144,7 @@ test('whoever decided on a person’s own time off or changed their card comes b
 test('whoever decided on the time off of one who changed a card is not sent to one who edits time off', () => {
   const plan = makePeoplePlan({ people: makeCarded({ 'dev-1': 'dev-9' }), timeOff: [makeApproved('dev-9', 'dev-8')] });
   const seen = OPENED.map((projects) =>
-    planSeen(plan, makeViewer(makeMemberAccess(projects, { timeOff: 'edit' }), 'dev-1', TEAM)),
+    planSentTo(plan, makeViewer(makeMemberAccess(projects, { timeOff: 'edit' }), 'dev-1', TEAM)),
   );
   assert.deepEqual(
     seen.map(({ people, timeOff }) => [people.map(({ id }) => id), timeOff]),
@@ -147,7 +156,7 @@ test('one with the money area and the site is sent whole whoever its invoice tas
   const site = makeMemberAccess(['site'], { money: 'view', timeOff: 'edit' });
   const { items } = makePeoplePlan();
   const plan = { ...makeDecidedPlan(), items: items.filter(({ assignee }) => assignee === 'dev-9') };
-  const { people, timeOff } = planSeen(plan, makeViewer(site, 'dev-1', TEAM));
+  const { people, timeOff } = planSentTo(plan, makeViewer(site, 'dev-1', TEAM));
   assert.deepEqual(
     [people.map(({ id, norm, leave }) => [id, norm, leave]), timeOff],
     [
@@ -188,7 +197,7 @@ test.each(Object.entries(makeChangedByLee()))(
   'whoever only the history of a %s names comes by name alone, and nobody they name is sent',
   (_part, plan) => {
     const access = { ...ROLE_TEMPLATES.owner, projects: ['app'] };
-    const { people, timeOff } = planSeen(plan, makeViewer(access, 'dev-1', TEAM));
+    const { people, timeOff } = planSentTo(plan, makeViewer(access, 'dev-1', TEAM));
     assert.deepEqual(
       [people.map(({ id }) => id), people[2], timeOff.filter(({ person }) => person === 'dev-9')],
       [[...TEAM, 'dev-9'], makeLeeByName(), []],
@@ -199,7 +208,7 @@ test.each(Object.entries(makeChangedByLee()))(
 test('whoever moved a due day comes by name alone to one who edits time off, of the app and of every project', () => {
   const plan = makeChangedByLee()['due day'] ?? makeEmptyPlan();
   const seen = ([['app'], 'all'] as const).map((projects) =>
-    planSeen(plan, makeViewer(makeMemberAccess(projects, { timeOff: 'edit' }), 'dev-1', TEAM)),
+    planSentTo(plan, makeViewer(makeMemberAccess(projects, { timeOff: 'edit' }), 'dev-1', TEAM)),
   );
   assert.deepEqual(
     seen.map(({ people, timeOff }) => [people.map(({ id }) => id), people[2], timeOff]),
@@ -226,7 +235,7 @@ test('one no invoice task names is sent to one who sees every project, whatever 
   const items = [makeMilestone()];
   const plans = [
     makePeoplePlan({ items, worklogs: [{ person: 'dev-9', date: '2026-12-01', hours: 1, key: 'AC-1' }] }),
-    makePeoplePlan({ items, dismissed: [makeDismissed({ by: 'dev-9' })] }),
+    makePeoplePlan({ items: [makeMilestone(), ...items], dismissed: [makeDismissed({ by: 'dev-9' })] }),
     makePeoplePlan({ items, checks: [makeCheckDecision({ by: 'dev-9' })] }),
     makePeoplePlan({ items, costs: [makePlanCost({ owner: 'dev-9' })] }),
     makePeoplePlan({ items, payments: [makePlanPayment({ log: [makeLogEntry('receipt.add', { by: 'dev-9' })] })] }),

@@ -13,7 +13,6 @@
  */
 import type { WorkspaceMember } from '@vikha/domain';
 import {
-  alreadyIn,
   INVITED_FOR,
   invitedMember,
   InvitationRefused,
@@ -23,13 +22,13 @@ import {
   type WaitingInvitation,
 } from '../domain/invitation.ts';
 import { RefusedError } from '../domain/recording.ts';
-import type { InvitationsStore, Moment, Secrets } from './ports.ts';
+import type { InvitationsStore, Moment, SeatsKept, Secrets } from './ports.ts';
 import type { Entrance, NotSignedIn, SignedIn } from './signInPorts.ts';
 import type { TeamAccess } from './teamAccess.ts';
 
 /** What inviting works over. */
 interface InvitationParts {
-  readonly team: Pick<TeamAccess, 'held'>;
+  readonly team: Pick<TeamAccess, 'held' | 'space'>;
   readonly store: InvitationsStore;
   readonly secrets: Pick<Secrets, 'secret' | 'digest'>;
   readonly moment: Moment;
@@ -87,12 +86,17 @@ export class InvitationService {
     const { team, store, secrets, moment } = this.#parts;
     const held = await team.held();
     if (held === null) throw new RefusedError('The copy holds no workspace');
-    const member = invitedMember(held.roster, asker.email, invitee);
+    const space = await team.space();
+    const judge = ({ members, roles, hasComeIn }: SeatsKept): WorkspaceMember => {
+      const judging = { roster: { ...held.roster, kept: members }, space: { ...space, roles }, hasComeIn };
+      return invitedMember(judging, asker.email, invitee);
+    };
     const [token, expiresAt] = [secrets.secret(), moment.seconds() + INVITED_FOR];
-    const change = { member, by: asker.email.toLowerCase(), note: 'Invited by a link' };
+    const seat = { email: invitee.email.toLowerCase(), by: asker.email.toLowerCase() };
+    const change = { ...seat, note: 'Invited by a link', judge };
     const digest = secrets.digest(token);
     const sent = { digest, name: invitee.name, byName: asker.name, expiresAt, change };
-    if (!(await store.send(held.id, sent))) throw alreadyIn();
+    const member = await store.send(held.id, sent);
     return { member, address: held.address, token, expiresAt };
   }
 

@@ -9,9 +9,11 @@ import { test } from 'vitest';
 import type { ProjectChanging } from '../../src/domain/changingProjects.ts';
 import type { KnownProject } from '../../src/domain/projects.ts';
 import { makeKnown, makeLumen, makeProjectStep, refusal } from '../projects.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { rightsOn } from '../rights.ts';
 
 /** One who sees the website alone. */
-const WEBSITE = { projects: ['acmewebsite'] } as const;
+const WEBSITE = { rights: rightsOn(['acmewebsite']) } as const;
 
 /** Another name than «Lumen Works», read as its id. */
 const LIKE_LUMEN = 'Lumen Works \u00e9';
@@ -25,7 +27,7 @@ function makeGarden(name = 'Garden'): KnownProject {
 }
 
 /** The website alone seen, with records kept under its own id and under `oldgarden`, which no project has. */
-function makeRecordsKept(): Pick<ProjectChanging, 'projects' | 'keptUnder'> {
+function makeRecordsKept(): Pick<ProjectChanging, 'rights' | 'keptUnder'> {
   return { ...WEBSITE, keptUnder: new Set(['acmewebsite', 'oldgarden']) };
 }
 
@@ -57,7 +59,7 @@ test('nor one that reads as an id a former name of another gives, though it is a
 
 test('nor one that reads as the id the name of another now reads as, whatever id that one has', () => {
   const beside = { ...WEBSITE, others: [makeGarden()] };
-  const both = { ...beside, projects: ['acmewebsite', 'acmewebsite2'] };
+  const both = { ...beside, rights: rightsOn(['acmewebsite', 'acmewebsite2']) };
   const refused = `«${LIKE_GARDEN}» would share its address with`;
   assert.deepEqual(
     [
@@ -95,7 +97,10 @@ test('a name that reads as an id the project already has may be given, though th
 test('the refusal names the project that holds the id to one who sees it', () => {
   const projects = ['acmewebsite', 'lumenworks'];
   assert.deepEqual(
-    [refusal({ name: LIKE_LUMEN }, { projects }), refusal({ formerNames: ['Lumen \u00e9'] }, { projects })],
+    [
+      refusal({ name: LIKE_LUMEN }, { rights: rightsOn(projects) }),
+      refusal({ formerNames: ['Lumen \u00e9'] }, { rights: rightsOn(projects) }),
+    ],
     [
       ['name', `«${LIKE_LUMEN}» would share its address with «Lumen Works»`],
       ['formerNames', '«Lumen \u00e9» would share its address with «Lumen Works»'],
@@ -157,7 +162,7 @@ test('one who sees some projects may give a name no record is kept under, one of
 });
 
 test('one who sees every project gives theirs each of those names', () => {
-  const every = { ...makeRecordsKept(), projects: 'all' } as const;
+  const every = { ...makeRecordsKept(), rights: OWNERS_RIGHTS } as const;
   const asked = [{ name: LIKE_LUMEN }, { formerNames: [LIKE_LUMEN] }, { name: 'Lumen \u00e9' }, { name: 'Old Garden' }];
   assert.deepEqual(
     asked.map((one) => refusal(one, every)),

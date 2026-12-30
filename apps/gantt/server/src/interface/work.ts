@@ -19,7 +19,7 @@ import { changeWork } from '../application/work.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { saved } from './money.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import { accessIn } from './rights.ts';
+import { rightsIn } from './rights.ts';
 import { askingPerson } from './signIn.ts';
 import { workSave } from './workBodies.ts';
 
@@ -31,12 +31,11 @@ function savedWork(c: Ctx): Promise<Response> | Response {
   const saving = { name: 'work', what: 'change of the statuses and types', missing: 'status or type' } as const;
   return saved(c, saving, async (text) => {
     const { change, comment } = workSave(text);
-    const { projects } = accessIn(c, services);
     const moving = {
       by: await personOf(services.workspace, person.email),
       at: heldClock(services.workspace).minute(),
     };
-    return changeWork(services, change, { projects, by: person.email, comment, moving });
+    return changeWork(services, change, { rights: rightsIn(c), by: person.email, comment, moving });
   });
 }
 

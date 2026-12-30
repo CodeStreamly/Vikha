@@ -17,15 +17,15 @@ import { AGREED } from '../taskingAgent.ts';
 import { told } from '../toolWords.ts';
 import { callerOf } from '../workingAgent.ts';
 
-/** One who may edit people and time off, and sees money. */
-const MANAGER = { role: 'manager', access: { projects: 'all' } } as const;
+/** One who may edit people and time off. */
+const EDITOR = { role: 'member', access: { areas: { people: 'edit', timeOff: 'edit' } } } as const;
 
 /** One who may edit people, and may only see time off. */
 const NO_LEAVE = { role: 'member', access: { areas: { people: 'edit', timeOff: 'view' } } } as const;
 
-/** Dana's client over these cards, Dana a manager unless given, and what `change_person` answers it. */
+/** Dana's client over these cards, Dana one who may edit them unless given, and what `change_person` answers it. */
 async function carding(
-  dana: Partial<WorkspaceMember> = MANAGER,
+  dana: Partial<WorkspaceMember> = EDITOR,
   ...kept: readonly KeptCard[]
 ): Promise<{
   readonly cards: MemoryCards;
@@ -52,7 +52,7 @@ test('AC2: an agent fills the card of somebody nobody said anything of, signed a
 });
 
 test('AC2: an agent changes only what it names of a card, the agreement staying as it was', async () => {
-  const { cards, change } = await carding(MANAGER, makeKeptCard({ person: 'pm-1' }));
+  const { cards, change } = await carding(EDITOR, makeKeptCard({ person: 'pm-1' }));
   const days = { weeks: [makeWeek()], countries: [makeCountry()], leave: { days: 24 } };
   await change({ person: 'pm-1', ...days });
   const { log, ...card } = cards.kept.get('pm-1') ?? makeKeptCard();
@@ -68,7 +68,7 @@ test('AC2: one who may not edit time off changes the rest of a card through thei
 });
 
 test('AC3: an agent takes a change of a card back by saying what was there', async () => {
-  const { cards, change } = await carding(MANAGER, makeKeptCard({ person: 'pm-1' }));
+  const { cards, change } = await carding(EDITOR, makeKeptCard({ person: 'pm-1' }));
   await change({ person: 'pm-1', chat: '@pat', email: '' });
   await change({ person: 'pm-1', ...makeCardSent() });
   const { log, ...card } = cards.kept.get('pm-1') ?? makeKeptCard();
@@ -76,7 +76,7 @@ test('AC3: an agent takes a change of a card back by saying what was there', asy
 });
 
 test('AC4: what the page refuses of a card is refused to an agent, and nothing is changed', async () => {
-  const pats = await carding(MANAGER, makeKeptCard({ person: 'pm-1' }));
+  const pats = await carding(EDITOR, makeKeptCard({ person: 'pm-1' }));
   const other = await carding(NO_LEAVE);
   const member = await carding({ role: 'member' });
   assert.deepEqual(

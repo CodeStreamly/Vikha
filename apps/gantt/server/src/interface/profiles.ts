@@ -34,7 +34,7 @@ function kept(c: Ctx): Response | Promise<Response> {
   const asker = askerIn(c, services);
   if (!isKnown(asker)) return json(c, 401, { error: 'Enter first' });
   return bodyAnswered(c, { limit: PROFILE_LIMIT, forbidding: NotThemselvesError }, async (text) => {
-    await changeProfile({ copy: services.workspace, profiles: services.profiles }, asker, profileSave(text));
+    await changeProfile(services, asker, profileSave(text));
     return json(c, 200, { kept: true });
   });
 }

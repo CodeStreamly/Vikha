@@ -8,12 +8,15 @@
  * no card on it by that email. The keeper remembers the last list the server gave, so a change GanttApp reports is sent
  * for the right email.
  */
-import type { MemberRights, WorkspaceMember as ServerMember } from '@vikha/domain';
-import type { MemberAccess, MemberChange, WorkspaceMember } from '../../../design-system/index.d.ts';
+import type { AccessRole, MemberAccess, MemberChange, WorkspaceMember } from '../../../design-system/index.d.ts';
 import { orReported } from './fallback.ts';
-import type { ErrorReporter, MembersStore } from './ports.ts';
+import type { ErrorReporter } from './ports.ts';
 import { accessKept, type RolesReading } from './rolesKept.ts';
 import type { SignedInPerson } from './session.ts';
+import type { MembersStore, TeamListed, TeamMember as ServerMember, TeamRights } from './teamPorts.ts';
+
+/** The words a person's place in a workspace goes by. */
+export const ROLE_WORDS: readonly AccessRole[] = ['owner', 'manager', 'member', 'finance', 'client'];
 
 /** The areas and projects changed by hand, as GanttApp holds them. */
 function accessShown({ areas, projects }: ServerMember['access']): MemberAccess {
@@ -26,10 +29,20 @@ function accessShown({ areas, projects }: ServerMember['access']): MemberAccess 
 /** Who is looking: their address (null: entered by name) and who the page knows them as on the plan (null: nobody). */
 type Looking = Pick<SignedInPerson, 'email' | 'member'>;
 
-/** Rights as GanttApp shows them: under a place on the team, or under an email while there is none. */
-export function shownAs({ email, member }: Looking, { role, access, state }: MemberRights): WorkspaceMember {
-  const named = member === null && email !== null ? { email } : {};
-  return { person: member, ...named, role, access: accessShown(access), state };
+/**
+ * Rights as GanttApp shows them: under a place on the team, or under an email while there is none.
+ *
+ * @remarks
+ * By the roles they were given; from a server that tells none, by the word of their role and what was set by hand.
+ */
+export function shownAs({ email, member }: Looking, { role, access, state, given }: TeamRights): WorkspaceMember {
+  const named = { person: member, ...(member === null && email !== null ? { email } : {}) };
+  if (given === undefined) {
+    const word = ROLE_WORDS.find((known) => known === role) ?? 'member';
+    return { ...named, role: word, access: accessShown(access), state };
+  }
+  const { word, ...roles } = given;
+  return { ...named, role: word, ...roles, state };
 }
 
 /** A member as GanttApp shows them. */
@@ -64,7 +77,10 @@ function recordIn(listed: readonly ServerMember[], { person, email }: WorkspaceM
   return listed.find((one) => (person === null ? one.email === email?.toLowerCase() : one.person === person));
 }
 
-/** The workspace's members, read and changed, the last list the server gave remembered. */
+/** Whoever looks, with the roles their session told them of. */
+type Reader = Looking & Pick<SignedInPerson, 'roles'>;
+
+/** The workspace's members, read and changed: the last list the server gave is remembered, with the roles told in it. */
 export class MembersKeeper {
   readonly #store: MembersStore;
   readonly #roles: RolesReading;
@@ -74,11 +90,20 @@ export class MembersKeeper {
   /**
    * A keeper over the store, reading a form's roles by `roles`, for this person looking; null when nobody is known,
    * who is shown the list as it is.
+   *
+   * @remarks
+   * The roles their session told stand until a list tells them.
    */
-  constructor(store: MembersStore, roles: RolesReading, looking: Looking | null = null) {
+  constructor(store: MembersStore, roles: RolesReading, looking: Reader | null = null) {
     this.#store = store;
     this.#roles = roles;
     this.#looking = looking;
+    if (looking?.roles !== undefined) roles.held.keep(looking.roles);
+  }
+
+  /** The workspace's roles as last told; null from a server that keeps none. */
+  roles(): ReturnType<RolesReading['held']['now']> {
+    return this.#roles.held.now();
   }
 
   /** The members as GanttApp shows them; rejects when the server cannot give them. */
@@ -88,10 +113,10 @@ export class MembersKeeper {
 
   /** Read the members again; what is returned takes them up and answers them as GanttApp shows them. */
   async again(): Promise<() => WorkspaceMember[]> {
-    const kept = await this.#store.list();
+    const listed = await this.#store.list();
     return () => {
-      this.#kept = kept;
-      return seenBy(this.#looking, kept).map(shown);
+      this.#take(listed);
+      return seenBy(this.#looking, listed.members).map(shown);
     };
   }
 
@@ -105,17 +130,24 @@ export class MembersKeeper {
    */
   async save(member: WorkspaceMember, change: MemberChange): Promise<WorkspaceMember> {
     const before = recordIn(this.#kept, member) ?? (await this.#recordNow(member));
-    const given = accessKept(member, shown(before), this.#roles);
-    const sent: ServerMember = { ...before, ...given, state: member.state };
-    this.#kept = await this.#store.save(sent, change.comment === '' ? change.summary : change.comment);
+    const { email, person, role, access } = before;
+    const given = accessKept(member, { kept: { role, access }, shown: shown(before) }, this.#roles);
+    const sent = { email, person, ...given, state: member.state };
+    this.#take(await this.#store.save(sent, change.comment === '' ? change.summary : change.comment));
     const after = this.#kept.find((one) => one.email === sent.email);
     if (after === undefined) throw new Error(`The server no longer lists ${member.person ?? sent.email}`);
     return shown({ ...after, person: member.person });
   }
 
+  /** Remember the list, and the roles told with it. */
+  #take({ members, roles }: TeamListed): void {
+    this.#kept = members;
+    if (roles !== undefined) this.#roles.held.keep(roles);
+  }
+
   /** The server's record now of one the last list has not: GanttApp lists a person it just invited, the keeper does not. */
   async #recordNow(member: WorkspaceMember): Promise<ServerMember> {
-    const now = recordIn(await this.#store.list(), member);
+    const now = recordIn((await this.#store.list()).members, member);
     if (now === undefined) {
       throw new Error(`${member.person ?? member.email ?? 'A member'} is not in the workspace’s list`);
     }

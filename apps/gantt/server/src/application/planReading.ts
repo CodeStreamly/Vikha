@@ -10,7 +10,7 @@
  * after, so nothing the answer tells, its counts and reasons included, goes beyond those rights. What is late is told
  * on the clock's day, not on the day the plan was built.
  */
-import { isFiltering, keptProblems, openProblems, type GanttItem, type Problem } from '@vikha/domain';
+import { isFiltering, keptProblems, openProblems, taskPlacesOf, type GanttItem, type Problem } from '@vikha/domain';
 import { itemChanges, type ItemChanges } from '../domain/itemChanges.ts';
 import { partNotes } from '../domain/pullFailure.ts';
 import { builtAsked, type Narrowed, type PlanAsk } from '../domain/planAsk.ts';
@@ -65,12 +65,16 @@ export function planSources(of: WorkspaceGiven & { readonly settings: SettingsSt
 /**
  * The built plan as the viewer may see it, with the problems found in that, those decided about too: the plan holds the
  * decisions the viewer is told of, and what any other is about is left out.
+ *
+ * @remarks
+ * Their rights are taken over this very plan, whose projects may have come since they asked.
  */
-async function foundFor({ clock, settings }: ReadingSources, built: Built, viewer: Viewer): Promise<PlanFound> {
+async function foundFor({ clock, settings }: ReadingSources, built: Built, asking: Viewer): Promise<PlanFound> {
+  const viewer = { ...asking, rights: asking.rights.over(built.plan) };
   const seen = builtSeen(built, viewer);
   const kept = (await settings.read())?.settings ?? null;
-  const problems = problemsSeen(seen.plan, viewer, { today: clock.today(), settings: kept });
-  const plan = withDismissalsTold(seen.plan, { whole: built.plan, problems }, viewer.access);
+  const problems = problemsSeen(seen.plan, viewer, { today: clock.today(), settings: kept, whole: built.plan });
+  const plan = withDismissalsTold(seen.plan, { whole: built.plan, problems: () => problems }, viewer.rights);
   return { ...seen, plan, problems: openProblems(problems, decisionsUntold(built.plan, plan)) };
 }
 
@@ -110,10 +114,12 @@ export async function wholePlan(
  */
 export async function readPlan(sources: ReadingSources, ask: PlanAsk, asker: Asker): Promise<PlanRead> {
   const viewer = await viewerOf(sources.copy, asker);
-  const { problems, ...built } = leftToAct(await foundFor(sources, await sources.plans.last(), viewer));
+  const last = await sources.plans.last();
+  const { problems, ...built } = leftToAct(await foundFor(sources, last, viewer));
   if (!isFiltering(ask)) return { ...built, problems };
   const today = sources.clock.today();
-  const { filter, ...asked } = builtAsked(built, ask, { me: viewer.person, today });
+  const at = { me: viewer.rights.person, today, places: taskPlacesOf(last.plan.items) };
+  const { filter, ...asked } = builtAsked(built, ask, at);
   const kept = keptProblems(problems, asked.plan, [filter.applied, today]);
   const leftOut = { ...filter.leftOut, problems: problems.length - kept.length };
   return { ...asked, problems: kept, filter: { ...filter, leftOut } };

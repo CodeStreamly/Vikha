@@ -7,12 +7,14 @@
  * @remarks
  * The defaults are pinned by `test/smoke/projectFactories.test.ts`.
  */
-import type { ProjectAction, ProjectChange } from '@vikha/domain';
+import type { ProjectAction, ProjectChange, TrackerProjects } from '@vikha/domain';
 import { CostsService } from '../src/application/costs.ts';
 import { PaymentsService } from '../src/application/money.ts';
 import type { Books } from '../src/application/money.ts';
 import { ProjectsService } from '../src/application/projectChanges.ts';
 import type { Opened, ProjectsStore, ProjectWriting } from '../src/application/ports.ts';
+import type { PickedBeside, ProjectPicking } from '../src/application/projectPorts.ts';
+import type { WorkspaceEntry } from '../src/application/workspacePorts.ts';
 import { PlanService } from '../src/application/refresh.ts';
 import {
   changedProject,
@@ -30,6 +32,7 @@ import type { KeysBeside } from '../src/domain/taskNumbers.ts';
 import type { SourcedTask } from '../src/domain/tasks.ts';
 import { makePlanSources } from './moneyServices.ts';
 import { CLOCK, loadedPayments, MemoryCosts, sourcedTasks, type MemoryPayments } from './support.ts';
+import { OWNERS_RIGHTS } from '../src/domain/rights.ts';
 
 /** «Acme — Website», known by the source's id `t-1`, which had no other name. */
 export function makeKnown(over: Partial<KnownProject> = {}): KnownProject {
@@ -55,7 +58,7 @@ export function makeProjectChange(
 /** The change by pm-1 on 3 Dec 2026 of one who sees every project, no record kept; any of it may be given. */
 export function makeChanging(over: Partial<ProjectChanging> = {}): ProjectChanging {
   const now = { today: '2026-12-03', at: '2026-12-03T14:05' };
-  const person = { people: new Set(['pm-1']), projects: 'all' } as const;
+  const person = { people: new Set(['pm-1']), rights: OWNERS_RIGHTS } as const;
   return { change: makeProjectChange(), ...person, keptUnder: new Set(), starts: [], ...now, ...over };
 }
 
@@ -121,6 +124,12 @@ export interface NumberedTasks {
   readonly number: (project: KnownProject) => void;
 }
 
+/** Which of the tracker's projects a workspace in memory reads, and how one more is read, with its line. */
+interface TrackerRead {
+  readonly chosen: () => TrackerProjects;
+  readonly add: (key: string, entry: WorkspaceEntry) => Promise<void>;
+}
+
 /** The projects known in memory, and how many times they were written. */
 export class MemoryProjects implements ProjectsStore {
   known: readonly KnownProject[];
@@ -129,6 +138,8 @@ export class MemoryProjects implements ProjectsStore {
   tasks: NumberedTasks | null = null;
   /** Whom each project made was opened to, by email; null for nobody. */
   readonly openedTo: (string | null)[] = [];
+  /** The tracker's projects read, and how one is read too: none, and nothing kept, unless a test says so. */
+  reads: TrackerRead = { chosen: () => [], add: () => Promise.resolve() };
 
   /** The store holding these. */
   constructor(known: readonly KnownProject[] = []) {
@@ -166,6 +177,13 @@ export class MemoryProjects implements ProjectsStore {
     await this.keep((known) => [...known, made]);
     this.tasks?.number(made);
     this.openedTo.push(maker);
+    return made;
+  }
+
+  /** Keep the project made of the tracker's as `add` does, and the key among those read. */
+  async pick(make: ProjectPicking, { maker, key, entry }: PickedBeside): Promise<KnownProject> {
+    const made = await this.add((known, starts) => make(known, starts, this.reads.chosen()), maker);
+    await this.reads.add(key, entry);
     return made;
   }
 }
@@ -222,7 +240,10 @@ export async function renamingCopy(known: readonly KnownProject[] = []): Promise
   const tasks = { ...sources.tasks, tasks: () => Promise.resolve(tracker.tasks) };
   const plans = new PlanService({ ...sources, tasks, projects, clock });
   const books = { payments, plans, clock };
-  const services = { money: new PaymentsService(books), costs: new CostsService(procurements, books) };
+  const services = {
+    money: new PaymentsService(books),
+    costs: new CostsService(procurements, { ...books, team: sources.team }),
+  };
   const naming = namingOver(projects, { plans, clock });
   return { tracker, plans, ...services, naming, payments, procurements, projects };
 }

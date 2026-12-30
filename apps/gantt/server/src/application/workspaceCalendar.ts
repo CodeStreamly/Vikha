@@ -7,17 +7,17 @@
  * @security one who begins connecting - the team's calendar is the whole workspace's, so one limited to some projects
  *   begins nothing
  */
-import type { Access } from '@vikha/domain';
 import type { CalendarGrant } from '../domain/connectedCalendar.ts';
+import type { Rights } from '../domain/rights.ts';
 import { refuseUnlessAllSeen } from '../domain/wholeWorkspace.ts';
 import type { CalendarConnecting, CameBack, Connector, Offered } from './calendarConnecting.ts';
 import { begunBy } from './calendarReading.ts';
 import type { CopyWorkspace } from './workspace.ts';
 
-/** One who begins connecting a calendar: their email and the projects they see. */
+/** One who begins connecting a calendar: their email and their rights. */
 interface Beginner {
   readonly email: string;
-  readonly projects: Access['projects'];
+  readonly rights: Rights;
 }
 
 /** The calendars people connect to one of the copy's workspaces. */
@@ -41,8 +41,8 @@ export class WorkspaceCalendar {
    *
    * @throws OutOfReachError when they do not see every project.
    */
-  begin({ email, projects }: Beginner, back: string): { readonly url: string; readonly state: string } | null {
-    refuseUnlessAllSeen(projects, "connects the team's calendar");
+  begin({ email, rights }: Beginner, back: string): { readonly url: string; readonly state: string } | null {
+    refuseUnlessAllSeen(rights, "connects the team's calendar");
     const accounts = this.#copy.parts().calendars.accounts();
     return accounts === null ? null : this.#connecting.begin(this.#who(email), accounts, back);
   }

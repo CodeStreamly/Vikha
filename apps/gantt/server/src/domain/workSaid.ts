@@ -146,13 +146,25 @@ function leaving(
   return { was: { list, entry: status }, asked: { action, list, was: status, to: null } };
 }
 
+/** The workspace's tasks, and those of them the one asking sees. */
+interface Tasks {
+  readonly items: readonly GanttItem[];
+  readonly seen: readonly GanttItem[];
+}
+
+/** How many tasks an entry has, as one who sees this many is told: that there are others, never how many. */
+function countSaid(known: number, isMore: boolean): string {
+  if (!isMore) return String(known);
+  return known === 0 ? 'none you see' : `${String(known)} you see, and more`;
+}
+
 /**
  * The entry removed.
  *
  * @throws WorkRefusedError when it cannot go; RefusedError when it has tasks and nothing says where they go, or nothing
  * they could go to is called so.
  */
-function removed(held: WorkLists, said: Removing, items: readonly GanttItem[]): WorkChanged {
+function removed(held: WorkLists, said: Removing, { items, seen }: Tasks): WorkChanged {
   const { was, asked } = leaving(held, said);
   const alone = workChanged(held, asked, was.entry.id);
   const [noun, targets] = [NOUNS[said.list], removalTargets(held, was)];
@@ -161,15 +173,15 @@ function removed(held: WorkLists, said: Removing, items: readonly GanttItem[]): 
     const to = meant(places, said.to, `${noun} its tasks may go to`).id;
     return workChanged(held, { ...asked, to }, was.entry.id);
   }
-  const tasks = tasksWith(held, items, was);
+  const [tasks, known] = [tasksWith(held, items, was), tasksWith(held, seen, was)];
   if (tasks === 0) return alone;
-  const has = `The ${noun} «${called(was.entry)}» has tasks (${String(tasks)})`;
+  const has = `The ${noun} «${called(was.entry)}» has tasks (${countSaid(known, tasks > known)})`;
   throw new RefusedError(`${has}: ask the person where they go and say it in "to". ${listed(places)}`);
 }
 
 /**
- * The lists held with the change said made, and its line in the history; `items` are the workspace's tasks, `id` the id
- * of an entry it adds.
+ * The lists held with the change said made, and its line in the history; `id` the id of an entry it
+ * adds.
  *
  * @throws RefusedError when what it names is not there, or a removal leaves tasks with nowhere to go; WorkRefusedError
  * when the lists could not be worked by after it.
@@ -177,8 +189,8 @@ function removed(held: WorkLists, said: Removing, items: readonly GanttItem[]): 
 export function workSaid(
   held: WorkLists,
   said: WorkSaid,
-  { items, id }: { readonly items: readonly GanttItem[]; readonly id: string },
+  { id, ...tasks }: Tasks & { readonly id: string },
 ): WorkChanged {
-  if (said.action === 'work.remove') return removed(held, said, items);
+  if (said.action === 'work.remove') return removed(held, said, tasks);
   return workChanged(held, said.action === 'work.add' ? added(held, said) : edited(held, said), id);
 }

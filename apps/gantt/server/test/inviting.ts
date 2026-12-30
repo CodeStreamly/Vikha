@@ -10,12 +10,14 @@
 import { createHash } from 'node:crypto';
 import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
 import { InvitationService } from '../src/application/invitations.ts';
-import type { InvitationsStore, SentInvitation } from '../src/application/ports.ts';
+import type { InvitationsStore, SeatsKept, SentInvitation } from '../src/application/ports.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
 import type { Invitee, KeptInvitation, WaitingInvitation } from '../src/domain/invitation.ts';
+import { wordOfRole } from '../src/domain/rolesTold.ts';
 import { CountingSecrets, StoppedMoment } from './access.ts';
 import { MemoryBelonging } from './memoryWorkspaces.ts';
-import { MemoryMembers, openKeptCopy, type MemoryCopy } from './copying.ts';
+import { openKeptCopy, type MemoryCopy } from './copying.ts';
+import { MemoryMembers } from './memoryMembers.ts';
 import { makeEmail } from './factories.ts';
 
 /** Omar as Dana types him: given a member's access. */
@@ -38,10 +40,17 @@ export function digestOf(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+/** Omar as finance, invited unless he is in. */
+function omarInvited({ members }: SeatsKept): WorkspaceMember {
+  const [email, state] = [makeEmail('omar'), 'invited'] as const;
+  const isIn = members.some((one) => one.email === email && one.state === 'active');
+  if (isIn) throw new Error('Omar is in already');
+  return workspaceMember({ email, person: null, role: 'finance', state });
+}
+
 /** Omar invited by Dana as finance with this token, till the second 2,000,000,000. */
 export function makeSentInvitation(token: string): SentInvitation {
-  const member = workspaceMember({ email: makeEmail('omar'), person: null, role: 'finance', state: 'invited' });
-  const change = { member, by: makeEmail(), note: 'Invited by a link' };
+  const change = { email: makeEmail('omar'), by: makeEmail(), note: 'Invited by a link', judge: omarInvited };
   return { digest: digestOf(token), name: 'Omar Reed', byName: 'Dana', expiresAt: 2_000_000_000, change };
 }
 
@@ -49,6 +58,8 @@ export function makeSentInvitation(token: string): SentInvitation {
 interface Held {
   readonly workspace: string;
   readonly sent: SentInvitation;
+  /** The member as they were invited. */
+  readonly member: WorkspaceMember;
   end: 'used' | 'withdrawn' | null;
 }
 
@@ -69,16 +80,14 @@ export class MemoryInvitations implements InvitationsStore {
     this.#belonging = belonging;
   }
 
-  /** The member and the invitation kept, unless the member is in; the one open before withdrawn. */
-  async send(workspace: string, sent: SentInvitation): Promise<boolean> {
+  /** The member and the invitation kept, unless its judgement refuses; the one open before withdrawn. */
+  async send(workspace: string, sent: SentInvitation): Promise<WorkspaceMember> {
     await this.#interrupted();
-    const { email } = sent.change.member;
-    if ((await this.#member(workspace, email))?.state === 'active') return false;
-    await this.#members.keep(workspace, sent.change);
-    const open = this.#lastIn(workspace, email);
+    const member = await this.#members.change(workspace, sent.change);
+    const open = this.#lastIn(workspace, member.email);
     if (open?.end === null) open.end = 'withdrawn';
-    this.held.push({ workspace, sent, end: null });
-    return true;
+    this.held.push({ workspace, sent, member, end: null });
+    return member;
   }
 
   /** The invitation with this digest, its member as kept now. */
@@ -93,7 +102,7 @@ export class MemoryInvitations implements InvitationsStore {
 
   /** The invitations to this address open at this second, the last sent first. */
   async openTo(email: string, now: number): Promise<WaitingInvitation[]> {
-    const theirs = this.held.filter(({ sent, end }) => sent.change.member.email === email && end === null);
+    const theirs = this.held.filter(({ member, end }) => member.email === email && end === null);
     const kept = await Promise.all(theirs.reverse().map((one) => this.#kept(one)));
     return kept.flatMap((one) =>
       one?.state === 'invited' && one.expiresAt > now
@@ -119,18 +128,22 @@ export class MemoryInvitations implements InvitationsStore {
 
   /** The last invitation sent of this workspace to this address. */
   #lastIn(workspace: string, email: string): Held | undefined {
-    return this.held.findLast((one) => one.workspace === workspace && one.sent.change.member.email === email);
+    return this.held.findLast((one) => one.workspace === workspace && one.member.email === email);
   }
 
   /** The invitation as kept, its member as kept now; null for none. */
   async #kept(found: Held | undefined): Promise<KeptInvitation | null> {
     if (found === undefined) return null;
     const { workspace, sent, end } = found;
-    const { email, role } = sent.change.member;
+    const { email, role } = found.member;
     const member = await this.#member(workspace, email);
     return {
       ...{ workspace: { id: workspace, name: this.#shownAs(workspace).name }, email, name: sent.name, by: sent.byName },
-      ...{ role: member?.role ?? role, state: member?.state ?? 'left', expiresAt: sent.expiresAt },
+      ...{
+        role: wordOfRole(member?.role ?? role, (member?.role ?? role) === 'client'),
+        state: member?.state ?? 'left',
+        expiresAt: sent.expiresAt,
+      },
       ...{ isUsed: end === 'used', isWithdrawn: end === 'withdrawn' },
     };
   }
@@ -141,7 +154,7 @@ export class MemoryInvitations implements InvitationsStore {
     const found = find();
     if (found === undefined) return false;
     const { workspace, sent } = found;
-    const member = await this.#member(workspace, sent.change.member.email);
+    const member = await this.#member(workspace, found.member.email);
     if (found.end !== null || sent.expiresAt <= now || member?.state !== 'invited') return false;
     found.end = 'used';
     const { email } = member;

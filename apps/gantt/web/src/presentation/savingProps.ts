@@ -5,14 +5,14 @@
  * decided about the problems, the time off, people's cards, the viewer's own name and photo, the statuses and types of
  * the tasks, and the tasks kept in Vikha.
  */
-import type { GanttAppProps } from '../../../design-system/index.d.ts';
+import type { GanttAppProps, JiraProjectList } from '../../../design-system/index.d.ts';
 import { saveCost } from '../application/costs.ts';
 import { saveDecision } from '../application/decisions.ts';
 import type { OwnTasksKeeper } from '../application/ownTasks.ts';
 import { officialRate, savePayment } from '../application/payments.ts';
 import type { ErrorReporter } from '../application/ports.ts';
 import { ProfileKeeper } from '../application/profile.ts';
-import { saveProject } from '../application/projects.ts';
+import { saveProject, type ProjectsStore } from '../application/projects.ts';
 import type { SavingStores } from '../application/savingStores.ts';
 import type { WorkKeeper } from '../application/work.ts';
 
@@ -42,13 +42,10 @@ export type SavingProps = Required<
   >
 >;
 
-/** Why the window of a new project lists none of Jira, and where they are chosen instead. */
-const CHOSEN_IN_SETTINGS =
-  'the projects Vikha reads from Jira are ticked in Settings → Jira, and each comes here with its tasks';
-
-/** The projects of Jira for a new project to read one of: always refused, with where to choose them. */
-export function noJiraProjects(): Promise<never> {
-  return Promise.reject(new Error(CHOSEN_IN_SETTINGS));
+/** The tracker's projects as the window of a new project lists them. */
+async function offeredBy(projects: ProjectsStore, signal: AbortSignal): Promise<JiraProjectList> {
+  const { account, projects: listed } = await projects.offered(signal);
+  return { account, projects: [...listed] };
 }
 
 /** GanttApp's callbacks over these stores. */
@@ -60,7 +57,7 @@ export function savingProps(deps: SavingDeps): SavingProps {
     getRate: officialRate(money, reporter),
     onCostSave: (cost, change) => saveCost(money, cost, change),
     onProjectSave: (project, change) => saveProject(projects, project, change),
-    onJiraProjects: noJiraProjects,
+    onJiraProjects: ({ signal }) => offeredBy(projects, signal),
     onProblemSave: (about, change) => saveDecision(decisions, about, change),
     onMarkSave: (said, change) => decisions.mark(said, change),
     onTimeOffSave: (off, change) => timeOff.save(off, change),

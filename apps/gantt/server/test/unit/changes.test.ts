@@ -6,12 +6,13 @@
  * deleted is the end for whoever follows it.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access } from '@vikha/domain';
+import type { Dismissal } from '@vikha/domain';
 import { test, vi } from 'vitest';
 import type { Built } from '../../src/domain/seen.ts';
 import { followedOver, MemoryFeed } from '../changing.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeAccess, makeCodePlace } from '../access.ts';
+import { makeDismissed } from '../decisions.ts';
 import { makeKeySet, MemoryAgentKeys } from '../agentKeys.ts';
 import {
   makeAuthorizationAsk,
@@ -22,12 +23,15 @@ import {
   makeTokenAsk,
   RESOURCE,
 } from '../factories.ts';
-import { makeEmptyPlan } from '../planning.ts';
+import { makeEmptyPlan, makeMilestone } from '../planning.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { makeRights } from '../rights.ts';
+import { ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** One who holds no mark and sees everything. */
-const OWNER = { access: (): Promise<Access> => Promise.resolve(ROLE_TEMPLATES.owner), email: null, held: null };
+const OWNER = { rights: () => Promise.resolve(OWNERS_RIGHTS), email: null, held: null };
 
 test('changes heard while a mark is being read are read once more after it, together', async () => {
   const [feed, over] = [new MemoryFeed(), await services(folder(), new KeptReports())];
@@ -103,7 +107,7 @@ test('AC6: a person’s open page is told of the client they let in, and not of 
   const [feed, { access, tokens, connections }] = [new MemoryFeed(), makeAccess()];
   const { changes } = followedOver({ ...(await services(folder(), new KeptReports())), connections }, feed);
   const stop = new AbortController();
-  const member = { access: (): Promise<Access> => Promise.resolve(ROLE_TEMPLATES.member), held: null };
+  const member = { rights: () => Promise.resolve(makeRights({ role: 'member' })), held: null };
   const nowOf = async (name: string): Promise<unknown> =>
     (await changes.marks({ ...member, email: makeEmail(name) }, stop.signal).next()).value;
   const before = [await nowOf('dana'), await nowOf('omar')];
@@ -162,9 +166,20 @@ test('one who stopped before the first mark is told nothing and hears no more', 
   assert.deepEqual([await marks.next(), feed.followers], [{ done: true, value: undefined }, 0]);
 });
 
+test('a mark is made of the problems of the team’s day, as the plan’s answer is', async () => {
+  const [feed, over] = [new MemoryFeed(), await services(folder(), new KeptReports())];
+  const late = makeMilestone({ due: '2026-12-01', status: 'In Progress', cat: 'progress' });
+  const asker = { ...OWNER, rights: () => Promise.resolve(makeRights(ROLE_TEMPLATES.member)) };
+  const markOf = async (dismissed: Dismissal[]): Promise<unknown> => {
+    vi.spyOn(over.plan, 'last').mockResolvedValue({ plan: makeEmptyPlan({ items: [late], dismissed }), notes: [] });
+    return (await followedOver(over, feed).changes.marks(asker, new AbortController().signal).next()).value;
+  };
+  assert.notEqual(await markOf([]), await markOf([makeDismissed()]));
+});
+
 test('one who may not follow is told so once, and that is the end', async () => {
   const [feed, over] = [new MemoryFeed(), await services(folder(), new KeptReports())];
-  const refused = { access: (): Promise<null> => Promise.resolve(null), email: null, held: 'a.b' };
+  const refused = { rights: (): Promise<null> => Promise.resolve(null), email: null, held: 'a.b' };
   const marks = followedOver(over, feed).changes.marks(refused, new AbortController().signal);
   assert.deepEqual(
     [await marks.next(), await marks.next(), feed.followers],

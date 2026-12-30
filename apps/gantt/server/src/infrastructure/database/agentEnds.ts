@@ -85,10 +85,19 @@ async function endedFor(trx: Transaction<Database>, theirs: RawBuilder<unknown>)
   await sql`DELETE FROM agent_codes WHERE ${theirs} AND agent_grant_id IS NULL`.execute(trx);
 }
 
+/** The rows of what the person let into the workspace. */
+function letInBy(workspace: string, email: string): RawBuilder<unknown> {
+  return sql`workspace_id = ${workspace}::uuid AND person_email = ${email.toLowerCase()}`;
+}
+
+/** Take the turn of each client the person let into the workspace, before a change that may end them. */
+export function personTurns(trx: Transaction<Database>, workspace: string, email: string): Promise<void> {
+  return turnsOf(trx, letInBy(workspace, email));
+}
+
 /** End every grant the person gave in the workspace, and take the workspace out of their codes not exchanged yet. */
 export async function endedWithPerson(trx: Transaction<Database>, workspace: string, email: string): Promise<void> {
-  const theirs = sql`workspace_id = ${workspace}::uuid AND person_email = ${email.toLowerCase()}`;
-  await turnsOf(trx, theirs);
+  const theirs = letInBy(workspace, email);
   await workspacesHeld(trx, sql`SELECT ${workspace}::uuid`);
   await endedFor(trx, theirs);
 }

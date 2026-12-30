@@ -9,10 +9,10 @@
  * set up or not; there the person may sign in with Google instead, when it is. A copy on the internet signs in only
  * (`mustSignIn`). No password: the machine the copy runs on is its lock.
  */
-import { canDo } from '@vikha/domain';
+import { gives, workspaceMember, type Role } from '@vikha/domain';
 import type { ErrorReporter } from './ports.ts';
 import { reportedWhen } from './reporting.ts';
-import type { PageSession, SessionSource } from './session.ts';
+import type { PageSession, SessionSource, SignedInPerson } from './session.ts';
 
 /** The way of entering by name, as the server lists it. */
 const NAME_WAY = 'name';
@@ -46,12 +46,31 @@ export function signsIn(session: PageSession): boolean {
   return signInWays(session).length > 0;
 }
 
+/** The kinds of data any of which opens the list of who is in the workspace, past one's own record. */
+const LISTING = ['people', 'roles', 'settings'] as const;
+
+/** Whether a role of this person's opens the list of who is in the workspace. */
+function seesTeam({ rights, roles = [] }: Pick<SignedInPerson, 'rights' | 'roles'>): boolean {
+  if (rights?.state !== 'active') return false;
+  const { role, access, given } = rights;
+  const on = given?.roles.flatMap(({ projects }) => (projects === 'all' ? [] : projects)) ?? access.projects ?? [];
+  const kept = roles.map(({ id, name, can, client }): Role => ({
+    id,
+    name: name ?? null,
+    can,
+    ...(client === true ? { client } : {}),
+  }));
+  const space = { roles: kept, projects: on === 'all' ? [] : on.map((id) => ({ id, people: [] })), people: [] };
+  const member = workspaceMember({ email: '', person: null, role, access });
+  return LISTING.some((kind) => gives(space, member, { kind, act: 'see' }).some(({ whose }) => whose !== 'own'));
+}
+
 /**
- * Whether the page asks for the workspace's members: when whoever signed in may see the people, on a copy that has a
- * sign-in (one without has no members to list).
+ * Whether the page asks for the workspace's members: when whoever signed in may see the people, the roles or the
+ * settings, on a copy that has a sign-in (one without has no members to list).
  */
 export function readsMembers(session: PageSession): boolean {
-  return signsIn(session) && canDo(session.person?.rights ?? null, 'people');
+  return signsIn(session) && session.person !== null && seesTeam(session.person);
 }
 
 /** What entering needs: the server's entering, its session, where failures go. */

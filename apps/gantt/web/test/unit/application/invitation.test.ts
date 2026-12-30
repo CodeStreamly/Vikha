@@ -57,8 +57,8 @@ void test('the role and the projects chosen in the form go with the invitation; 
     [],
   );
   await onInvite(makeAsked([makeEmail('omar')], { roles, except }), BY);
-  const sponsor = makeAsked([makeEmail('nadia')], { roles: [{ role: 'sponsor', projects: 'all' }] });
-  await assert.rejects(onInvite(sponsor, BY), { name: 'NotKeptError' });
+  const client = makeAsked([makeEmail('nadia')], { roles: [{ role: 'client', projects: 'all' }] });
+  await assert.rejects(onInvite(client, BY), { name: 'NotKeptError' });
   const sent = `invite ${makeEmail('omar')} ${makeEmail('omar')} {"role":"finance","access":{"projects":["pier"]}}`;
   assert.deepEqual([fake.steps, reports], [[sent], []]);
 });

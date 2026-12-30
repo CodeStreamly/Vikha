@@ -13,6 +13,8 @@ export interface LogEntry<A extends string> {
   action: A;
   summary: string;
   comment: string;
+  /** On a line whose words are closed to its reader: `summary` says only that there was a change. */
+  closed?: true;
 }
 
 /** What a form sends with a change to a payment, a procurement or a project. */

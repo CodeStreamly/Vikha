@@ -9,8 +9,14 @@ import assert from 'node:assert/strict';
 import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
 import { TeamAccess } from '../../src/application/teamAccess.ts';
+import type { RoleAsked } from '../../src/domain/changingRoles.ts';
 import { NotAllowedError } from '../../src/domain/members.ts';
-import { makeSeedTeam, MemoryMembers, openCopy, openKeptCopy } from '../copying.ts';
+import { RefusedError } from '../../src/domain/recording.ts';
+import { makeAdded, makeOwnRole, makeRemoved, makeSeat } from '../changingRoles.ts';
+import { makeSeedTeam, openCopy, openKeptCopy } from '../copying.ts';
+import { copyOver, MemoryMembers } from '../memoryMembers.ts';
+import { GIVING } from '../rights.ts';
+import { KeptReports } from '../serving.ts';
 import { makeEmail } from '../factories.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 
@@ -54,11 +60,108 @@ test('a member may not change anyone, and nothing is kept', async () => {
   assert.deepEqual(store.changes, []);
 });
 
+/** The access of a team whose Omar is a manager who gives roles, and his seat. */
+async function withOmarGiving(): Promise<{ readonly access: TeamAccess; readonly omar: WorkspaceMember }> {
+  const { access, store } = await makeTeamAccess();
+  const omar = workspaceMember({ email: makeEmail('omar'), person: null, role: 'manager' });
+  store.held.push(GIVING);
+  await store.keep('workspace-1', { member: omar, by: makeEmail('nadia'), note: '' });
+  return { access, omar };
+}
+
+test('of two changes at once the second is judged on what the first left, whoever makes it', async () => {
+  const { access } = await withOmarGiving();
+  const told = await Promise.allSettled([
+    access.change(
+      makeEmail('nadia'),
+      { ...makeDanaAsFinance(), access: { areas: { settings: 'edit' } } },
+      'keeps the books',
+    ),
+    access.change(makeEmail('omar'), { ...makeDanaAsFinance(), role: 'member' }, 'on the team'),
+  ]);
+  assert.deepEqual(
+    [told.map(({ status }) => status), (await access.memberOf(makeEmail('dana')))?.role],
+    [['fulfilled', 'rejected'], 'finance'],
+  );
+});
+
+test('one whose right to change people is taken away meanwhile changes nobody', async () => {
+  const { access, omar } = await withOmarGiving();
+  const told = await Promise.allSettled([
+    access.change(makeEmail('nadia'), { ...omar, role: 'member' }, 'only works now'),
+    access.change(makeEmail('omar'), { ...makeDanaAsFinance(), role: 'member' }, ''),
+  ]);
+  assert.deepEqual(
+    told.map(({ status }) => status),
+    ['fulfilled', 'rejected'],
+  );
+});
+
 test('a copy with no workspace has nobody in it and refuses a change', async () => {
   const access = new TeamAccess((await openCopy()).copy, new MemoryMembers());
-  assert.deepEqual([await access.memberOf(makeEmail('nadia')), await access.members()], [null, []]);
+  const everybody = [await access.memberOf(makeEmail('nadia')), await access.members(), await access.projectMakers()];
+  assert.deepEqual(everybody, [null, [], []]);
   await assert.rejects(access.change(makeEmail('nadia'), makeDanaAsFinance(), ''), {
     name: 'RefusedError',
     message: 'The copy holds no workspace',
   });
+});
+
+test('a plan that cannot be read leaves no project to somebody on one, and why is reported', async () => {
+  const { copy } = await openKeptCopy();
+  const [reports, away] = [new KeptReports(), new Error('The tracker is away')];
+  const held = copyOver(copy, { ground: () => Promise.reject(away) });
+  const access = new TeamAccess(held, new MemoryMembers(), { reporter: reports });
+  const pat = workspaceMember({
+    email: makeEmail(),
+    person: null,
+    role: 'manager',
+    access: { projects: ['site'] },
+  });
+  const rights = await access.rightsOf(pat, pat.email);
+  const { projects, people } = await access.space();
+  assert.deepEqual(
+    [rights.seen, projects, people, reports.reports.slice(0, 1)],
+    [[], [], [], [[away, { action: 'read the plan the rights are of' }]]],
+  );
+});
+
+test('a role made is kept with who made it, and a member with it is told by its mark', async () => {
+  const { access, store } = await makeTeamAccess();
+  const making = { by: makeEmail('Nadia'), asked: makeAdded({ from: 'client', can: {} }), fresh: (): string => 'R-1' };
+  const role = await access.changeRole(making, { agent: null, summary: 'Made a role', comment: '' });
+  const word = async (id: string): Promise<string> => access.wordOf(makeSeat('omar', { role: id }));
+  assert.deepEqual(
+    [role.client, await access.roles(), store.roleChanges.map(({ by, action }) => [by, action])],
+    [true, [role], [[makeEmail('nadia'), 'role.add']]],
+  );
+  assert.deepEqual([await word('R-1'), await word('finance'), await word('office')], ['client', 'finance', 'member']);
+});
+
+test('a copy with no workspace keeps no role and refuses to make one', async () => {
+  const { copy } = await openCopy();
+  const access = new TeamAccess(copy, new MemoryMembers());
+  const making = { by: makeEmail('nadia'), asked: makeAdded(), fresh: (): string => 'R-1' };
+  await assert.rejects(access.changeRole(making, { agent: null, summary: 'Made', comment: '' }), RefusedError);
+  assert.deepEqual(await access.roles(), []);
+});
+
+test('a member and a role are judged on the roles kept at that moment, not on those read before it', async () => {
+  const { access, store } = await makeTeamAccess();
+  store.held.push(makeOwnRole());
+  const by = makeEmail('nadia');
+  const changeRole = (asked: RoleAsked, id = ''): Promise<unknown> =>
+    access.changeRole({ by, asked, fresh: () => id }, { agent: null, summary: 'Changed a role', comment: '' });
+  const change = store.change.bind(store);
+  store.change = async (...asked) => {
+    await changeRole(makeRemoved(makeOwnRole()));
+    return change(...asked);
+  };
+  await assert.rejects(access.change(by, { ...makeDanaAsFinance(), role: 'R-1' }, ''), NotAllowedError);
+  const crew = makeAdded({ name: 'Crew' });
+  const told = await Promise.allSettled([changeRole(crew, 'R-2'), changeRole(crew, 'R-3')]);
+  assert.deepEqual(
+    [told.map(({ status }) => status), store.held.map(({ id }) => id), store.changes],
+    [['fulfilled', 'rejected'], ['R-2'], []],
+  );
 });

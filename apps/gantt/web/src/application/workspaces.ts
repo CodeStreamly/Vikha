@@ -10,7 +10,7 @@
  * the copy gives its workspaces addresses (#385) the page goes to the one opened instead, since an address shows its
  * own workspace whatever is opened from it.
  */
-import type { AccessRole } from '@vikha/domain';
+import type { AccessRole } from '../../../design-system/index.d.ts';
 import { orReported } from './fallback.ts';
 import { RequestRefusedError, type ErrorReporter } from './ports.ts';
 import type { SentFace } from './profile.ts';

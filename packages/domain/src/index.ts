@@ -3,8 +3,8 @@
 /**
  * The types and rules the server and the page share: the plan's shapes, money, a person's load, a payment's expected
  * day, earned value, the critical path, what is overdue, the plan's problems, who a plan names, a filtered plan, a
- * workspace's statuses and types, a task kept in Vikha, product versions, the page a sign-in comes back to, steps run one after another and
- * a value as text to compare.
+ * workspace's statuses and types, what a role opens and who may give it, a task kept in Vikha, product versions, the
+ * page a sign-in comes back to, steps run one after another and a value as text to compare.
  */
 export {
   decimal,
@@ -49,7 +49,18 @@ export { areaOfRule, dismissalsOf, factsOfProblem, openProblems } from './proble
 export { problemSettingsOf } from './problemSettings.ts';
 export * from './planSync.ts';
 export type * from './project.ts';
+export { taskPlacesOf, type TaskPlaces } from './taskPlaces.ts';
 export { filterPlan, isFiltering, type LeftOut, type PlanFilter } from './planFilter.ts';
+export { FOR_CLIENTS, MINE, ROLE_KINDS, ROLES_READY } from './roleKinds.ts';
+export type * from './roleKinds.ts';
+export { isReadyRole, readyRole, roleBy, roleDiff, roleMark, roleRow, roleSettled, rolesOf } from './roles.ts';
+export type * from './roles.ts';
+export { AREAS_BY_HAND, isClientMember, PROJECT_TO_COME, rolesKept, workspaceMember } from './memberRoles.ts';
+export type * from './memberRoles.ts';
+export { gives, may, peopleFor, projectsFor, seesProjectByRoles, type RightSource } from './rights.ts';
+export { adds, assigns, beyond, changesRole, type RoleLack } from './rolesGiven.ts';
+export { memberBack, memberGiven, memberMoved } from './membersKept.ts';
+export { alters, passes, removes, type AccessFinding } from './rolesPassed.ts';
 export type * from './settings.ts';
 export type * from './teamCalendar.ts';
 export { Serial } from './serial.ts';
@@ -60,27 +71,7 @@ export { LAST_RELEASE } from './release.ts';
 export { compareVersions, developmentOf, isNewer, isRelease, isVersion, newestRelease } from './semver.ts';
 export { keyFrom, latinIn } from './projectKey.ts';
 export type * from './updates.ts';
-export {
-  ACCESS_AREAS,
-  accessGiven,
-  accessOf,
-  canDo,
-  mayAddProjects,
-  mayNameProjects,
-  reachesNoFurther,
-  ROLE_TEMPLATES,
-  seesProject,
-  workspaceMember,
-  type Access,
-  type AccessArea,
-  type AccessLevel,
-  type AccessRole,
-  type MemberAccess,
-  type MemberRights,
-  type MemberState,
-  type ProjectsSeen,
-  type WorkspaceMember,
-} from './access.ts';
+export type * from './access.ts';
 export { askedOf, FIXED_PARTS, USUAL_AI, USUAL_PROBLEMS } from './workspace.ts';
 export type * from './task.ts';
 export { labelsInUse, labelsKept } from './taskLabels.ts';
@@ -124,5 +115,7 @@ export {
   projectsText,
   type TrackerAsked,
   type TrackerProjects,
+  type TrackerListed,
+  type TrackerProjectListed,
   type TrackerSeen,
 } from './trackerProjects.ts';

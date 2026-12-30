@@ -9,13 +9,13 @@
  * role comes after, as one whose role is client lets none in.
  */
 import assert from 'node:assert/strict';
-import type { AccessRole } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { exportRead } from '../../src/interface/exportFile.ts';
 import { read, toCopy } from '../authorizing.ts';
 import { makeTwoProjectPlan } from '../exporting.ts';
 import { danasPlanClient, fromDana, toldBy } from '../grantPeople.ts';
+import type { AccessRole } from '../setAreas.ts';
 
 /** The tasks and the projects of an answer, by their keys and ids. */
 const ANSWERED = z

@@ -35,7 +35,8 @@ export type {
   DemoSpan,
   DemoTaskAsked,
 } from './demoPorts.ts';
-export type { MemberChange, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
+export type { RoleChange, RolesHeld, RolesStore } from './rolePorts.ts';
+export type { MembersStore, SeatChange, SeatsKept, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
 /** A pull refused because the workspace has no task source connected yet: a state to show, not a failure. */
 export class NotConnectedError extends Error {}
 /** A read or a write that was not made because the database is away for a moment: restarting, or not up yet. */
@@ -61,7 +62,11 @@ export interface TaskSource {
 
 /** The page that ranks the projects. */
 export interface Priorities {
-  /** Project name to priority, 10 first. */
+  /**
+   * Project name to priority, 10 first.
+   *
+   * @throws PrioritiesUnreadError saying why the page was not read.
+   */
   read(): Promise<Record<string, number>>;
 }
 

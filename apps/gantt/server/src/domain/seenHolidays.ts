@@ -4,8 +4,8 @@
  * How much of the public holidays a person is sent.
  *
  * @remarks
- * Whoever sees people, the load counted from them or the settings that change them, or edits the time off counted without
- * them, gets each country's list, the workspace's country and what it changed; so does a person of the plan, whose own
+ * Whoever sees others' cards, the load counted from them or the settings that change them, or arranges the time off
+ * counted without them, gets each country's list, the workspace's country and what it changed; so does a person of the plan, whose own
  * days off they are. Anyone else, a
  * client, gets only the days the workspace itself is off, as days of its own: the days it has to answer are counted
  * without them, and nothing says whose country they come from.
@@ -14,7 +14,7 @@
  */
 import { NO_HOLIDAYS, type GanttPlan, type PublicHoliday, type PublicHolidays } from '@vikha/domain';
 import { byKeys } from './days.ts';
-import type { Looking } from './looking.ts';
+import type { Rights } from './rights.ts';
 
 /** The days everyone of the workspace's country is off, by day: its list without the days it works on, and its own. */
 function workspaceDays({ country, lists, off, own }: PublicHolidays): PublicHoliday[] {
@@ -24,15 +24,16 @@ function workspaceDays({ country, lists, off, own }: PublicHolidays): PublicHoli
 }
 
 /** Whether the viewer is sent the public holidays whole. */
-function isWhole({ access, person }: Looking): boolean {
-  const { people, load, settings, timeOff } = access.areas;
-  return person !== null || timeOff === 'edit' || [people, load, settings].some((level) => level !== 'none');
+function isWhole(rights: Rights): boolean {
+  const isSeeing = (['people', 'load', 'settings'] as const).some((kind) => rights.mayOthers(kind, 'see'));
+  const isArranging = (['decide', 'change'] as const).some((act) => rights.mayOthers('timeOff', act));
+  return rights.person !== null || isSeeing || isArranging;
 }
 
 /** The plan with its public holidays as far as the viewer may see them. */
-export function withHolidaysSeen(plan: GanttPlan, viewer: Looking): GanttPlan {
+export function withHolidaysSeen(plan: GanttPlan, rights: Rights): GanttPlan {
   const { holidays } = plan;
-  if (holidays === undefined || isWhole(viewer)) return plan;
+  if (holidays === undefined || isWhole(rights)) return plan;
   return { ...plan, holidays: { country: NO_HOLIDAYS, lists: {}, off: [], own: workspaceDays(holidays) } };
 }
 

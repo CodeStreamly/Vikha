@@ -5,7 +5,6 @@
  * since, its parts and its agents' access, and sign people in with the client the copy uses since.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access } from '@vikha/domain';
 import { test } from 'vitest';
 import type { Parts } from '../../src/application/copyParts.ts';
 import type { Services } from '../../src/interface/services.ts';
@@ -13,6 +12,7 @@ import { makeNewcomer } from '../copying.ts';
 import { makeAuthorizationAsk, makeRegistration, RESOURCE } from '../factories.ts';
 import { serveEmpty } from '../servingEmpty.ts';
 import { takeIntoUse } from '../signInClients.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 /** Whether the plan, money, procurements, projects, decisions and profiles served are these parts themselves. */
 function areThose(served: Services, parts: Parts): boolean[] {
@@ -62,12 +62,12 @@ test('an AI client is registered in, and the clients listed of, the workspace he
 
 /** The first mark told to one who sees everything and holds none, over these services. */
 async function firstMark({ changes }: Services): Promise<string | null | undefined> {
-  const access = (): Promise<Access> => Promise.resolve(ROLE_TEMPLATES.owner);
-  const marks = changes.marks({ access, email: null, held: null }, new AbortController().signal);
+  const rights = () => Promise.resolve(OWNERS_RIGHTS);
+  const marks = changes.marks({ rights, email: null, held: null }, new AbortController().signal);
   return (await marks.next()).value;
 }
 
-test('a page that follows the workspace is told the mark of the plan, settings, members and clients held now', async () => {
+test('a page that follows the workspace is told the mark of the plan, settings, members, roles and clients held now, each read once', async () => {
   const { memory, served, again, read } = await serveEmpty();
   await memory.copy.welcome(makeNewcomer());
   read.length = 0;
@@ -75,7 +75,7 @@ test('a page that follows the workspace is told the mark of the plan, settings, 
   const readFor = [...read];
   assert.deepEqual(
     [told === (await firstMark(again())), readFor],
-    [true, ['workspace-2', 'workspace-2', 'workspace-2']],
+    [true, ['workspace-2', 'workspace-2', 'workspace-2', 'workspace-2']],
   );
 });
 

@@ -8,12 +8,15 @@
  * Dana (`dev-1`) is on a team with Pat (`pm-1`), who owns the workspace; now is 14:05 on 9 Dec 2026.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type GanttPerson } from '@vikha/domain';
+import type { GanttPerson, RoleRows } from '@vikha/domain';
 import { test } from 'vitest';
+import type { CardSent } from '../../src/domain/keepingCards.ts';
 import { heldPeople } from '../../src/application/heldPeople.ts';
 import { NotFoundError } from '../../src/application/money.ts';
 import { keepCard } from '../../src/application/personCards.ts';
 import { withRecords } from '../../src/application/planRecords.ts';
+import { LackingRightError, OF_PEOPLE } from '../../src/domain/needs.ts';
+import type { Rights } from '../../src/domain/rights.ts';
 import { ConflictError } from '../../src/domain/conflict.ts';
 import { teamFrom } from '../../src/domain/team.ts';
 import {
@@ -30,12 +33,17 @@ import { makeEmail } from '../factories.ts';
 import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
 import { MemoryPayments } from '../support.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
+import { rightsByEach, rightsTo } from '../rights.ts';
+import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
+
+/** The two on the plan, with no project. */
+const GROUND = { projects: [], people: [{ id: 'dev-1' }, { id: 'pm-1' }] };
 
 /** Dana, who edits people and sees no money unless said, making this person a lead over this version. */
 function byDana(
   cards: MemoryCards,
   person: string,
-  over: { seen?: number; access?: Access } = {},
+  over: { seen?: number; access?: Access; rights?: Rights; card?: CardSent } = {},
 ): Promise<GanttPerson> {
   const settings = makeWorkspaceSettings({ team: makeSeedTeam(), owner: makeEmail('pat') });
   const team = () => Promise.resolve(teamFrom(makeSeedTeam()));
@@ -45,8 +53,11 @@ function byDana(
   const { areas } = ROLE_TEMPLATES.member;
   const { seen = 0, access = { projects: 'all', areas: { ...areas, people: 'edit' } } } = over;
   const sources = { plans: { last }, copy, clock: { minute: () => '2026-12-09T14:05' }, cards };
-  const who = { asker: { access, email: makeEmail() }, change: makeCardChange({ by: 'dev-1' }) };
-  return keepCard(sources, { person, seen, card: makeCardSent({ role: 'Lead' }) }, who);
+  const who = {
+    asker: { rights: over.rights ?? rightsTo(access, 'dev-1'), email: makeEmail() },
+    change: makeCardChange({ by: 'dev-1' }),
+  };
+  return keepCard(sources, { person, seen, card: over.card ?? makeCardSent({ role: 'Lead' }) }, who);
 }
 
 test('AC1 AC3: the person comes back with the card as the one who saved it sees it, the agreement kept as it was', async () => {
@@ -80,6 +91,14 @@ test('a person the plan does not name to the one asking is not found', async () 
   assert.deepEqual(await cards.all(), []);
 });
 
+test('a person whose card is only open to the one asking is not changed by them', async () => {
+  const cards = new MemoryCards();
+  const { areas } = ROLE_TEMPLATES.member;
+  const access: Access = { projects: 'all', areas: { ...areas, people: 'view' } };
+  await assert.rejects(byDana(cards, 'pm-1', { access }), LackingRightError);
+  assert.deepEqual(await cards.all(), []);
+});
+
 test('the cards served are of whichever workspace the copy holds at each call', async () => {
   const { copy, cards } = await openCopy();
   const held = heldPeople(copy).cards;
@@ -87,4 +106,24 @@ test('the cards served are of whichever workspace the copy holds at each call', 
   const change = { card: makeCardFields(), step: makeCardStep() };
   const kept = await held.change({ id: 'dev-1', seen: 0 }, () => change);
   assert.deepEqual([await held.all(), await cards.all()], [[kept], [kept]]);
+});
+
+test('one who is not sent a card changes nothing in it, first or later, though they may change what was agreed to', async () => {
+  const cards = new MemoryCards();
+  const [see, change] = [
+    { do: ['see'], whose: 'all' },
+    { do: ['see', 'change'], whose: 'all' },
+  ] as const;
+  const by = (can: RoleRows): Rights => rightsByEach([[{ load: see, ...can }, 'all']], GROUND, 'dev-1');
+  const refusal = new LackingRightError(OF_PEOPLE.seen);
+  await assert.rejects(byDana(cards, 'pm-1', { rights: by({ contracts: change }) }), refusal);
+  assert.deepEqual(await cards.all(), []);
+  const card = { ...makeCardSent(), ...makeAgreement({ terms: 'By the day' }) };
+  await byDana(cards, 'pm-1', { rights: by({ people: change }), card: makeCardSent({ role: 'Lead' }) });
+  const agreed = { rights: by({ people: see, contracts: change }), seen: 1, card: { ...card, role: 'Lead' } };
+  await byDana(cards, 'pm-1', agreed);
+  assert.deepEqual(
+    (await cards.all()).map(({ role, terms }) => [role, terms]),
+    [['Lead', 'By the day']],
+  );
 });

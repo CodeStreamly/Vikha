@@ -72,8 +72,8 @@ function patsCard(more: Partial<CardSent>): object {
   return { ...makeCardSent(), ...more, log: [line] };
 }
 
-test('AC1 AC2: one who edits people and sees money keeps the whole card, recorded by them whoever the page names', async () => {
-  const dana = await carded(makeLooking('edit', 'view'));
+test('AC1 AC2: one who edits people and the agreements keeps the whole card, recorded by them whoever the page names', async () => {
+  const dana = await carded(makeLooking('edit', 'edit'));
   const sent = { ...makeCardSent(), ...makeAgreement() };
   const [status, answer] = await savedBy(dana, 'pm-1', sent);
   const { people } = makePeopleAway(['pm-1']);

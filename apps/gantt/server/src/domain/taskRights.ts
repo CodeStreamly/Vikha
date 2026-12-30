@@ -2,20 +2,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * By which right a task kept in Vikha is made, changed and commented on: a milestone by the right to change the plan,
- * whose dates are its own, any other task by the right to change the tasks.
+ * whose dates are its own, any other task by the right to that act on the tasks, which may reach one's own alone.
  *
- * @security every save of a task - judged by the level the task has and by the one it would have, so a task that becomes
- *   a milestone, and a milestone that becomes a task, take both rights, and so does a milestone that goes to another
- *   project with tasks under it
+ * @security every save of a task - judged by the level, the project and the person the task has and by those it would
+ *   have, so a task that becomes a milestone, and a milestone that becomes a task, take both rights, and so does a
+ *   milestone that goes to another project with tasks under it
  */
-import type { Access, AccessArea, WorkLevel } from '@vikha/domain';
+import type { GanttItem, RoleAct } from '@vikha/domain';
+import type { Rights } from './rights.ts';
 
-/** What a task of each level is changed by the right to, and how a refusal calls it. */
-const BY: Readonly<Record<WorkLevel, { readonly area: AccessArea; readonly called: string }>> = {
-  over: { area: 'chart', called: 'milestones' },
-  task: { area: 'tasks', called: 'tasks' },
-  sub: { area: 'tasks', called: 'tasks' },
-};
+/** What tells by which right a task is saved: whether it is over the others, its project and whose it is. */
+export interface TaskPlaced extends Pick<GanttItem, 'assignee'> {
+  readonly isOver: boolean;
+  /** Undefined: whichever project, where the one asked for is not there for them. */
+  readonly project: string | null | undefined;
+}
 
 /** A task saved by one whose rights do not reach it: refused, saying which are missing. */
 export class NotTheirsError extends Error {
@@ -23,12 +24,19 @@ export class NotTheirsError extends Error {
   override readonly name = 'NotTheirsError';
 }
 
+/** Whether somebody may do this with the task. */
+export function mayWithTask(rights: Rights, act: RoleAct, { isOver, project, assignee }: TaskPlaced): boolean {
+  if (isOver) return rights.may('plan', 'change', project);
+  const isOwn = assignee !== null && assignee === rights.person;
+  return rights.mayOthers('tasks', act, project) || (isOwn && rights.may('tasks', act, project));
+}
+
 /**
- * Refuses a save of a task of this level by one who may not make it.
+ * Refuses a save of this task by one who may not make it.
  *
  * @throws NotTheirsError.
  */
-export function refuseNotTheirs({ areas }: Access, level: WorkLevel): void {
-  const { area, called } = BY[level];
-  if (areas[area] !== 'edit') throw new NotTheirsError(`You may not change the ${called} of this workspace`);
+export function refuseNotTheirs(rights: Rights, act: RoleAct, task: TaskPlaced): void {
+  if (mayWithTask(rights, act, task)) return;
+  throw new NotTheirsError(`You may not change the ${task.isOver ? 'milestones' : 'tasks'} of this workspace`);
 }

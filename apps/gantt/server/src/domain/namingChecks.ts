@@ -19,8 +19,17 @@ const MAX_NAME = 200;
 /** The most former names a project takes. */
 const MAX_FORMER = 100;
 
+/** The longest code a project takes. */
+const MAX_CODE = 10;
+
 /** The code of a project a tracker names: letters and digits, with a dash or an underscore inside or at its end. */
 const CODE = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,9}$/u;
+
+/** The code a tracker's project gets of its key there: as much of it as a code takes; null when that is no code. */
+export function codeOfKey(key: string): string | null {
+  const code = key.slice(0, MAX_CODE);
+  return CODE.test(code) ? code : null;
+}
 
 /** The code as kept: in capitals; null when none is said. */
 export function codeSaid(code: string | null): string | null {

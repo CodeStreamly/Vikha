@@ -47,6 +47,7 @@ import {
   makeStoredFee,
   makeTokenAsk,
 } from '../factories.ts';
+import { seatOf } from '../memoryMembers.ts';
 import { makeCardFields, makeCardStep } from '../cards.ts';
 import { makeDecisionChange, makeDismissed } from '../decisions.ts';
 import { makeKnown } from '../projects.ts';
@@ -56,6 +57,9 @@ import { makeMoving, makeStatusAdded, makeTypeAdded } from '../work.ts';
 import { makeKey, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
 import { quillbrookTasks } from './crossedTasks.ts';
 import { PAIR } from './agentGrants.ts';
+import { makeRoleChange } from '../changingRoles.ts';
+import { DbRoles } from '../../src/infrastructure/database/keptRoles.ts';
+import assert from 'node:assert/strict';
 
 /** The copy's MCP entry as the tests reach it. */
 const COPY_ENTRY = 'http://127.0.0.1/mcp';
@@ -195,7 +199,7 @@ async function quillbrookAgents(db: Kysely<Database>, id: string): Promise<Omit<
 /** Lee invited into Quillbrook as finance, by the address Acme invites him by. */
 async function quillbrookInvitation(db: Kysely<Database>, id: string): Promise<void> {
   const member = workspaceMember({ email: makeEmail('lee'), person: null, role: 'finance', state: 'invited' });
-  const change = { member, by: makeEmail('zora'), note: 'Quillbrook hire' };
+  const change = seatOf({ member, by: makeEmail('zora'), note: 'Quillbrook hire' });
   const names = { name: 'Lee Quillbrook', byName: 'Zora Quillbrook' };
   const sent = { ...names, digest: keyDigest('quillbrook-invitation'), expiresAt: 4_000_000_000, change };
   await new DbInvitations(db).send(id, sent);
@@ -214,7 +218,13 @@ export async function plantQuillbrook(db: Kysely<Database>): Promise<Planted> {
   for (const plant of PLANTING) await plant(db, scope);
   const agents = await quillbrookAgents(db, id);
   const member = workspaceMember({ email: makeEmail('omar'), person: 'quillbrook-1', role: 'manager' });
-  await new DbMembers(db).keep(id, { member, by: makeEmail('zora'), note: 'Quillbrook hire' });
+  await new DbMembers(db, assert.fail).change(id, seatOf({ member, by: makeEmail('zora'), note: 'Quillbrook hire' }));
+  const role = { id: 'member', name: 'Quillbrook crew', can: {} };
+  const made = { role, isKept: true, was: null, moved: [] };
+  await new DbRoles(db, assert.fail).change(
+    id,
+    makeRoleChange('role.add', () => made),
+  );
   await new DbProfiles(db, scope).keep(makeEmail(), { name: 'Dana Quillbrook' });
   await quillbrookInvitation(db, id);
   await new DbVisits(db).keep(id, makeEmail(), '2026-12-03');

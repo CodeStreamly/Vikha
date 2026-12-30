@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Making a project in Vikha itself and changing one: the save of the project's window (GanttApp's onProjectSave).
+ * Making a project, in Vikha itself or of one of the tracker's, and changing one: the save of the project's window (GanttApp's onProjectSave).
  *
  * @remarks
  * A project is known by its id, so its payments and tasks stay on it; what changed and the day the old name stopped are
  * the server's to say.
  */
-import type { GanttProject } from '@vikha/domain';
+import type { GanttProject, TrackerListed } from '@vikha/domain';
 import type { GanttAppProps } from '../../../design-system/index.d.ts';
 
 /** GanttApp's save of the project's window. */
@@ -41,6 +41,20 @@ export class NameTakenError extends Error {
   }
 }
 
+/** A project of the tracker's refused as another project reads it already, which GanttApp tells by its `kind`. */
+export class TrackerTakenError extends Error {
+  readonly kind: 'jira-taken';
+  override readonly name = 'TrackerTakenError';
+  /** The name of the project that reads it; null when the viewer does not see that project. */
+  readonly holder: string | null;
+
+  constructor(message: string, holder: string | null) {
+    super(message);
+    this.kind = 'jira-taken';
+    this.holder = holder;
+  }
+}
+
 /** A step to put back that the project's history does not have, which GanttApp tells by its `kind`: it reads again. */
 export class StepGoneError extends Error {
   readonly kind: 'step-gone';
@@ -54,28 +68,21 @@ export class StepGoneError extends Error {
 
 /** Where the projects made in Vikha, and what every project is called, are kept. */
 export interface ProjectsStore {
+  /** The tracker's projects to make one of, until `signal` ends the reading; rejects with the reason to show. */
+  offered(signal: AbortSignal): Promise<TrackerListed>;
   /** Make the project; resolves to it as kept, with its id, rejects with the reason to show. */
   add(project: WindowProject, change: WindowProjectChange): Promise<Partial<GanttProject> & Pick<GanttProject, 'id'>>;
   /** Keep the project's name, code, former names and own days, or put back what a step changed; resolves to it as kept, rejects with the reason to show. */
   rename(id: string, project: WindowProject, change: WindowProjectChange): Promise<Partial<GanttProject>>;
 }
 
-/** Why a new project that would read one of the task tracker is not made. */
-const ONLY_OWN = 'Vikha makes no project from one of the task tracker yet: choose “In Vikha”';
-
-/**
- * Keep what the window made or changed; resolves to the whole project, which GanttApp puts in place of the one it held.
- *
- * @knownIssue scope - who makes a project is offered to make it from one of the tracker, which Vikha does not do yet
- * (#729): the window says where the tracker's projects are chosen, and nothing is sent
- */
+/** Keep what the window made or changed; resolves to the whole project, which GanttApp puts in place of the one it held. */
 export async function saveProject(
   store: ProjectsStore,
   project: WindowProject,
   change: WindowProjectChange,
 ): Promise<WindowProject & { readonly id: string }> {
   const { id } = project;
-  if (id === null && project.own !== true) throw new Error(ONLY_OWN);
   if (id === null) return { ...project, ...(await store.add(project, change)) };
   return { ...project, ...(await store.rename(id, project, change)), id };
 }

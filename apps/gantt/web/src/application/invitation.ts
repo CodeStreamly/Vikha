@@ -7,12 +7,13 @@
  * @security the token of an invitation - it is handed to the server once and kept nowhere on the page, in no report
  * either
  */
-import type { AccessRole, IsoDate, MemberRights, WorkspaceMember } from '@vikha/domain';
-import type { GanttAppProps, WorkspaceMember as ListedMember } from '../../../design-system/index.d.ts';
+import type { IsoDate, MemberRights } from '@vikha/domain';
+import type { AccessRole, GanttAppProps, WorkspaceMember as ListedMember } from '../../../design-system/index.d.ts';
 import { shownAs } from './members.ts';
 import type { ErrorReporter } from './ports.ts';
 import { reportedUnless } from './reporting.ts';
 import { accessKept, type RolesReading } from './rolesKept.ts';
+import type { TeamMember } from './teamPorts.ts';
 
 /**
  * Whom an invitation is for: their name, the address they are to sign in with, and the access they are given; null for
@@ -26,7 +27,7 @@ interface Invitee {
 
 /** A person invited: the member the server keeps, and the link, shown this once, with the last day it works. */
 export interface Invited {
-  readonly member: WorkspaceMember;
+  readonly member: TeamMember;
   readonly link: string;
   readonly until: IsoDate;
 }

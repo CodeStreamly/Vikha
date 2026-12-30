@@ -11,6 +11,7 @@ import { receiptChanged } from '../../src/domain/restoring.ts';
 import { stepShown } from '../../src/domain/stored.ts';
 import { makeInvoicedReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { deletedReceipt, receiptChange } from '../moneyServices.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 /** The receipt as a line of the history shows it, in euros. */
 function inEuros(receipt: GanttReceipt | undefined): LoggedReceipt {
@@ -26,7 +27,7 @@ function toldBy(log: readonly PaymentLogEntry[] | undefined): [string, PaymentLo
 test('#458: a delete, its «Undo», an edit and one more each keep the receipt before and after', async () => {
   const [money, , before] = await deletedReceipt();
   const save = (seen: number, received: GanttReceipt[], action: ReceiptAction): ReturnType<typeof money.save> =>
-    money.save({ id: 'PL-1', seen, projects: 'all' }, received, receiptChange(action));
+    money.save({ id: 'PL-1', seen, rights: OWNERS_RIGHTS }, received, receiptChange(action));
   await save(0, before, 'receipt.restore');
   const edited = before.map((receipt) => ({ ...receipt, amount: receipt.amount + 1 }));
   await save(2, edited, 'receipt.edit');

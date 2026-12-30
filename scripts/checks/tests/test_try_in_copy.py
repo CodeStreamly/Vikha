@@ -86,6 +86,31 @@ def test_a_clean_tree_is_still_marked_as_built_here_and_a_missing_version_is_add
 
 
 @pytest.mark.parametrize(
+    ("env", "kept"),
+    [
+        pytest.param("VIKHA_VERSION: 0.12.2\nA=1\n", "VIKHA_VERSION=local\nA=1\n", id="a colon"),
+        pytest.param("  export VIKHA_VERSION = 0.12.2 # pinned\nA=1\n", "VIKHA_VERSION=local\nA=1\n", id="an export"),
+        pytest.param(
+            "# VIKHA_VERSION=0.12.0\nVIKHA_VERSION=0.12.2\n",
+            "# VIKHA_VERSION=0.12.0\nVIKHA_VERSION=local\n",
+            id="a line put aside above it",
+        ),
+        pytest.param(
+            "VIKHA_VERSION=0.12.0\nVIKHA_VERSION=0.12.2\n",
+            "VIKHA_VERSION=0.12.0\nVIKHA_VERSION=local\n",
+            id="the last of two, the one the copy runs",
+        ),
+        pytest.param("A=1\n\n# VIKHA_VERSION=0.12.2\n", "A=1\n\nVIKHA_VERSION=local\n", id="only one put aside"),
+        pytest.param("OLD_VIKHA_VERSION=1\n", "OLD_VIKHA_VERSION=1\nVIKHA_VERSION=local\n", id="another key"),
+    ],
+)
+def test_the_version_s_line_is_changed_in_whatever_form_compose_reads_it(tmp_path: Path, env: str, kept: str) -> None:
+    copy = a_copy(tmp_path / "copy", env=env)
+    assert try_in_copy.try_in(copy, FakeShell(), tmp_path) == 0
+    assert (copy / ".env").read_text("utf-8") == kept
+
+
+@pytest.mark.parametrize(
     "files",
     [
         pytest.param({"compose.yaml": "name: other\n", ".env": ENV}, id="another project"),

@@ -17,10 +17,10 @@ import { danasClient, fromDana, type DanasClient } from '../grantPeople.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 
 /** What the workspace keeps: the order of two projects, and the hours of Pat (`pm-1`), of the workspace's own people. */
-const KEPT = { blockedLimit: 3, priorities: { website: 100, app: 90 }, people: { 'pm-1': { hours: 80 } } };
+const KEPT = { blockedLimit: 3, priorities: { acmewebsite: 100, app: 90 }, people: { 'pm-1': { hours: 80 } } };
 
 /** What is kept after a save that sets the website's place in the order and nothing else. */
-const MOVED = { settings: { ...KEPT, priorities: { website: 80, app: 90 } }, version: 2 };
+const MOVED = { settings: { ...KEPT, priorities: { acmewebsite: 80, app: 90 } }, version: 2 };
 
 /** Dana's client as a manager with this access, over the settings kept, and those settings. */
 async function managing(access: MemberAccess): Promise<[DanasClient, () => Promise<unknown>]> {
@@ -30,8 +30,8 @@ async function managing(access: MemberAccess): Promise<[DanasClient, () => Promi
   return [client, () => settings.read()];
 }
 
-/** The access of one limited to the website who edits the settings. */
-const OF_THE_WEBSITE = { projects: ['website'], areas: { settings: 'edit' } } as const;
+/** The access of one limited to the website who edits the settings, the load closed to them. */
+const OF_THE_WEBSITE = { projects: ['acmewebsite'], areas: { settings: 'edit', load: 'none' } } as const;
 
 /** What they are told of a setting that is the whole workspace's. */
 const NOT_THEIRS = { error: "Only a person who sees every project changes the workspace's settings" };
@@ -43,10 +43,10 @@ function saveOf(settings: Record<string, unknown>, version: number | null = 1): 
 }
 
 test('one limited to the website reads its place in the order alone, and nobody’s hours', async () => {
-  const [client] = await managing({ projects: ['website'] });
+  const [client] = await managing(OF_THE_WEBSITE);
   assert.deepEqual(await read(await client.fetch(fromDana(toCopy('/api/settings')))), [
     200,
-    { settings: { blockedLimit: 3, priorities: { website: 100 }, people: {} }, version: 1 },
+    { settings: { blockedLimit: 3, priorities: { acmewebsite: 100 }, people: {} }, version: 1 },
   ]);
 });
 
@@ -60,17 +60,17 @@ test('without the load area a person reads everything but the hours of others', 
 
 test('a save by one limited to the website keeps the rest, and answers them only what they see', async () => {
   const [client, kept] = await managing(OF_THE_WEBSITE);
-  const asked = { priorities: { website: 80, app: 1 }, people: {}, blockedLimit: 3 };
+  const asked = { priorities: { acmewebsite: 80, app: 1 }, people: {}, blockedLimit: 3 };
   assert.deepEqual(await read(await client.fetch(saveOf(asked))), [
     200,
-    { settings: { ...asked, priorities: { website: 80 } }, version: 2 },
+    { settings: { ...asked, priorities: { acmewebsite: 80 } }, version: 2 },
   ]);
   assert.deepEqual(await kept(), MOVED);
 });
 
 test('settings sent as the page shows them, with more than is kept, change the entries of the website alone', async () => {
   const [client, kept] = await managing(OF_THE_WEBSITE);
-  const shown = { ...KEPT, priorities: { website: 80 }, people: {} };
+  const shown = { ...KEPT, priorities: { acmewebsite: 80 }, people: {} };
   const usual = { horizonWeeks: 6, autoUpdate: false, workspace: { currency: 'EUR' } };
   assert.deepEqual(await read(await client.fetch(saveOf({ ...usual, ...shown }))), [
     200,
@@ -86,7 +86,7 @@ test('the order of a project one limited to the website does not see is read by 
   const owner = await danasClient('read', { signedIn: { email: makeEmail('nadia') }, swapped: { settings } });
   const statuses = [
     (await dana.fetch(saveOf({ blockedLimit: 3, priorities: null, people: 'none' }))).status,
-    (await dana.fetch(saveOf({ blockedLimit: 3, priorities: ['website'], people: [] }, 2))).status,
+    (await dana.fetch(saveOf({ blockedLimit: 3, priorities: ['acmewebsite'], people: [] }, 2))).status,
   ];
   const shown = await read(await owner.fetch(fromDana(toCopy('/api/settings'))));
   const left = { ...KEPT, priorities: { app: 90 } };
@@ -101,13 +101,13 @@ test('the order of a project one limited to the website does not see is read by 
 
 test('a setting of the whole workspace left out by one limited to the website stays as kept', async () => {
   const [client, kept] = await managing(OF_THE_WEBSITE);
-  const [status] = await read(await client.fetch(saveOf({ priorities: { website: 80 } })));
+  const [status] = await read(await client.fetch(saveOf({ priorities: { acmewebsite: 80 } })));
   assert.deepEqual([status, await kept()], [200, MOVED]);
 });
 
 test('one limited to the website who sends a kept setting of the whole workspace otherwise saves nothing', async () => {
   const [client, kept] = await managing(OF_THE_WEBSITE);
-  const asked = { priorities: { website: 80 }, people: {} };
+  const asked = { priorities: { acmewebsite: 80 }, people: {} };
   const answers = [
     await read(await client.fetch(saveOf({ ...asked, blockedLimit: 5 }))),
     await read(await client.fetch(saveOf({ ...asked, blockedLimit: null }))),
@@ -139,9 +139,9 @@ test('before anybody saved any there are none, and a first save by one limited t
   const dana = { role: 'manager', access: OF_THE_WEBSITE } as const;
   const client = await danasClient('read', { dana, swapped: { settings } });
   const none = await read(await client.fetch(fromDana(toCopy('/api/settings'))));
-  const asked = { priorities: { website: 80, app: 1 }, blockedLimit: 5 };
+  const asked = { priorities: { acmewebsite: 80, app: 1 }, blockedLimit: 5 };
   const saved = await read(await client.fetch(saveOf(asked, null)));
-  const first = { settings: { priorities: { website: 80 } }, version: 1 };
+  const first = { settings: { priorities: { acmewebsite: 80 } }, version: 1 };
   assert.deepEqual(
     [none, saved],
     [

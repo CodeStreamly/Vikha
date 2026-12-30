@@ -132,9 +132,10 @@ function taskSources(env: Env, held: Held, zone: string): readonly [TaskSource, 
   return [tracker, tracker];
 }
 
-/** The name of the tracker the tasks are pulled from: Jira's when its account is set or the demo stands in for it; null for none. */
+/** The name of the tracker the tasks are pulled from: Jira's when a project of it is read or the demo stands in for it; null for none. */
 export function trackerOf(env: Env, tasks: TaskSource): string | null {
-  return accountOf(env) !== null || tasks instanceof DemoTracker ? TRACKER_NAME : null;
+  const isRead = (accountOf(env)?.projects.length ?? 0) > 0;
+  return isRead || tasks instanceof DemoTracker ? TRACKER_NAME : null;
 }
 
 /**
@@ -207,7 +208,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const zone = (await team.read()).timezone;
   const clock = new SystemClock(zone);
   const folder = ground.folders.tasksOf(workspace?.id ?? null);
-  const [tasks, priorities] = taskSources(env, { workspace, folder }, zone);
+  const [tasks, ranking] = taskSources(env, { workspace, folder }, zone);
   const scope = scopeFor(workspace?.id ?? null);
   const payments = new DbPayments(ground.db, scope);
   const [known, ownTasks] = [new DbProjects(ground.db, scope), new DbTasks(ground.db, scope)];
@@ -221,7 +222,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     team,
     payments,
     clock,
-    priorities,
+    priorities: ranking && { page: ranking, reporter: ground.reporter },
     calendar: calendarOf(ground, run, { taken, timeOff, zone }),
     costs: new DbCosts(ground.db, scope),
     ...{ decisions, timeOff, cards, profiles },
@@ -230,7 +231,10 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     tell: () => tellChanged({ db: ground.db, scope }),
   });
   const books = { payments, plans, clock };
-  const [money, costs] = [new PaymentsService(books), new CostsService(new DbCosts(ground.db, scope), books)];
+  const [money, costs] = [
+    new PaymentsService(books),
+    new CostsService(new DbCosts(ground.db, scope), { ...books, team }),
+  ];
   const projects = new ProjectsService({ store: known, plans, clock, keys: keysOver({ workspace, tasks }) });
   const calendars = { accounts: () => (fixed.calendar === undefined ? ground.accounts() : null), taken };
   const notes = new DbNotes(ground.db, scope);

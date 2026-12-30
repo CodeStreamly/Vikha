@@ -8,8 +8,10 @@
 import assert from 'node:assert/strict';
 import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
-import { changeMember, memberFor, NotAllowedError, rosterMembers, type Roster } from '../../src/domain/members.ts';
+import { memberFor, NotAllowedError, rosterMembers, type Roster } from '../../src/domain/members.ts';
+import { changeMember } from '../../src/domain/seatChanges.ts';
 import { makeEmail, makeMember } from '../factories.ts';
+import { judged } from '../rights.ts';
 
 /** Nadia owns the workspace; Dana and Omar are on its team; Omar's role was set to finance; Lee left, off the team. */
 function makeRoster(over: Partial<Roster> = {}): Roster {
@@ -86,14 +88,14 @@ test('an owner who is not on the team is listed first all the same', () => {
   );
 });
 
-test('the owner and a person with the right to edit people change another person; nobody else may', () => {
+test('the owner and a person whose role gives roles change another person; nobody else may', () => {
   const roster = makeRoster({
     kept: [workspaceMember({ email: makeEmail('omar'), person: 'omar', role: 'manager' })],
   });
-  const dana = workspaceMember({ email: makeEmail('dana'), person: 'dana', role: 'finance' });
+  const dana = workspaceMember({ email: makeEmail('dana'), person: 'dana', role: 'manager' });
   const refusal = (by: string): string | null => {
     try {
-      changeMember(roster, by, dana);
+      changeMember(judged(roster), by, dana);
       return null;
     } catch (error: unknown) {
       return error instanceof NotAllowedError ? error.message : String(error);
@@ -112,7 +114,7 @@ test('nobody makes someone the owner or changes the owner’s access', () => {
   assert.throws(
     () =>
       changeMember(
-        roster,
+        judged(roster),
         makeEmail('nadia'),
         workspaceMember({ email: makeEmail('dana'), person: 'dana', role: 'owner' }),
       ),
@@ -121,7 +123,7 @@ test('nobody makes someone the owner or changes the owner’s access', () => {
   assert.throws(
     () =>
       changeMember(
-        roster,
+        judged(roster),
         makeEmail('nadia'),
         workspaceMember({ email: makeEmail('Nadia'), person: 'nadia', role: 'member' }),
       ),
@@ -131,7 +133,7 @@ test('nobody makes someone the owner or changes the owner’s access', () => {
 
 test('a changed member is kept by their lower-case email', () => {
   const kept = changeMember(
-    makeRoster(),
+    judged(makeRoster()),
     makeEmail('nadia'),
     workspaceMember({ email: makeEmail('Dana'), person: 'dana', role: 'client' }),
   );
@@ -141,7 +143,7 @@ test('a changed member is kept by their lower-case email', () => {
 /** The refusal message changeMember gives this asker for this member, or null when the change is kept. */
 function refusalOf(roster: Roster, by: string, member: WorkspaceMember): string | null {
   try {
-    changeMember(roster, by, member);
+    changeMember(judged(roster, ['site', 'app']), by, member);
     return null;
   } catch (error: unknown) {
     return error instanceof NotAllowedError ? error.message : String(error);
@@ -176,20 +178,24 @@ test('one who edits the team grants up to what they hold, not past it', () => {
       refusalOf(roster, makeEmail('omar'), makeDana('member', { areas: { settings: 'edit' } })),
       refusalOf(roster, makeEmail('nadia'), makeDana('manager', { areas: { settings: 'edit' } })),
     ],
-    [null, 'Nobody grants more than they hold themselves', null],
+    [null, 'Nobody grants more than they hold themselves: settings, see', null],
   );
 });
 
-test('one limited to a project gives a client no other one, nor changes a client who was given another', () => {
+test('one limited to a project gives nobody another one, nor changes somebody who was given another', () => {
   const omar = { email: makeEmail('omar'), person: 'omar', role: 'manager', access: { projects: ['site'] } } as const;
-  const clientOf = (name: string, project: string): WorkspaceMember =>
-    workspaceMember({ email: makeEmail(name), person: null, role: 'client', access: { projects: [project] } });
-  const roster = makeRoster({ kept: [workspaceMember(omar), clientOf('lee', 'app')] });
+  const memberOf = (name: string, project: string): WorkspaceMember =>
+    workspaceMember({ email: makeEmail(name), person: null, role: 'member', access: { projects: [project] } });
+  const roster = makeRoster({ kept: [workspaceMember(omar), memberOf('lee', 'app')] });
   assert.deepEqual(
-    [clientOf('lina', 'site'), clientOf('lina', 'app'), clientOf('lee', 'site')].map((client) =>
-      refusalOf(roster, omar.email, client),
+    [memberOf('lina', 'site'), memberOf('lina', 'app'), memberOf('lee', 'site')].map((member) =>
+      refusalOf(roster, omar.email, member),
     ),
-    [null, 'Nobody grants more than they hold themselves', 'Nobody changes someone who holds more than they do'],
+    [
+      null,
+      'Nobody grants more than they hold themselves: the project app',
+      'Nobody changes someone who holds more than they do: charters, see',
+    ],
   );
 });
 
@@ -200,7 +206,27 @@ test('one who edits the team changes nobody who holds more than they do', () => 
       makeEmail('omar'),
       workspaceMember({ email: makeEmail('lee'), person: null, role: 'client' }),
     ),
-    'Nobody changes someone who holds more than they do',
+    'Nobody changes someone who holds more than they do: settings, see',
+  );
+});
+
+test('a role the workspace does not have is given by nobody, nor an exception where the member has no role', () => {
+  const held = { ...makeDana('member'), except: [] };
+  const [onSite, unknown] = [
+    { role: 'manager', projects: ['site'] },
+    { role: 'R-9', projects: ['site'] },
+  ];
+  const byHand = { projects: ['app'], can: { tasks: { do: ['see'], whose: 'all' } } } as const;
+  const changes = [
+    { ...held, roles: [unknown] },
+    { ...held, roles: [onSite], except: [byHand] },
+  ];
+  assert.deepEqual(
+    changes.map((member) => refusalOf(makeManagedRoster(), makeEmail('nadia'), member)),
+    [
+      'This workspace has no role to give called R-9',
+      'Nobody grants more than they hold themselves: tasks, set by hand',
+    ],
   );
 });
 

@@ -8,22 +8,34 @@
  * Dana asks; Nadia owns Acme. `of-dana` is the client Dana let in and `of-omar` the one Omar did, both to propose.
  */
 import assert from 'node:assert/strict';
-import { workspaceMember, type AccessRole } from '@vikha/domain';
+import { workspaceMember, type Role } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { makeAccess } from '../access.ts';
-import { MemoryMembers } from '../copying.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeAgentClient, makeEmail, makeGrant, makeGrantPerson } from '../factories.ts';
 import type { MemoryAccess } from '../memoryAccess.ts';
 import { makeSignedInApp, sendingAsDana, type Send } from '../signedIn.ts';
+import type { AccessRole } from '../setAreas.ts';
 
 /** Who let each client in. */
 const PEOPLE = { 'of-dana': makeGrantPerson(), 'of-omar': makeGrantPerson({ email: makeEmail('omar'), name: 'Omar' }) };
+
+/** A role that changes the settings without being shown them, and sees the people of its projects with their team. */
+const SETTING: Role = {
+  id: 'member',
+  name: 'Setting',
+  can: {
+    settings: { do: ['change'], whose: 'all' },
+    ...{ people: { do: ['see'], whose: 'projects' }, team: { do: ['see'], whose: 'projects' } },
+  },
+};
 
 /** Dana in Acme in this role, with these clients let in. */
 async function acmeWith(
   role: AccessRole,
   ids: readonly (keyof typeof PEOPLE)[] = ['of-dana', 'of-omar'],
+  { roles = [], projects }: { readonly roles?: readonly Role[]; readonly projects?: readonly string[] } = {},
 ): Promise<{ readonly send: Send; readonly store: MemoryAccess }> {
   const [{ connections, store }, members] = [makeAccess(), new MemoryMembers()];
   await store.addClient(makeAgentClient());
@@ -31,7 +43,8 @@ async function acmeWith(
     const grant = makeGrant({ id, connection: id, rights: 'propose', person: PEOPLE[id] });
     store.grants.set(id, { ...grant, isRevoked: false, lastUsedAt: null });
   }
-  const member = workspaceMember({ email: makeEmail(), person: 'dev-1', role });
+  const member = workspaceMember({ email: makeEmail(), person: 'dev-1', role, access: { projects } });
+  members.held.push(...roles);
   await members.keep('workspace-1', { member, by: makeEmail('nadia'), note: '' });
   const app = await makeSignedInApp(makeEmail('nadia'), members, { swapped: { connections } });
   return { send: sendingAsDana(app), store };
@@ -59,6 +72,11 @@ test.each(['manager', 'member', 'finance'] as const)(
     assert.deepEqual(listedIn(await send('/api/connections')), [200, ['of-dana propose Dana']]);
   },
 );
+
+test('one who manages the clients is told who let one in where they are told of that person at all', async () => {
+  const { send } = await acmeWith('member', ['of-dana', 'of-omar'], { roles: [SETTING], projects: ['acmewebsite'] });
+  assert.deepEqual(listedIn(await send('/api/connections')), [200, ['of-dana propose Dana', 'of-omar propose']]);
+});
 
 test('AC6: a member with no client yet is answered an empty list, so the page tells them where to connect one', async () => {
   const { send } = await acmeWith('member', ['of-omar']);
@@ -130,7 +148,7 @@ test('AC6: fewer rights given to a client by its workspace’s owner meanwhile s
     return clients;
   };
   const answer = await send('/api/connections/of-dana', 'PUT', '{"rights":"propose"}');
-  assert.deepEqual([listedIn(answer), kept(store)[0]], [[200, ['of-dana read']], 'of-dana read']);
+  assert.deepEqual([listedIn(answer), kept(store)[0]], [[200, ['of-dana read Dana']], 'of-dana read']);
 });
 
 test('AC6: one whose role became client sees the client they let in before, gives it less and no more, and ends it', async () => {
@@ -149,9 +167,9 @@ test('AC6: one whose role became client sees the client they let in before, give
     [[listed, less, same, ended].map(listedIn), more, before[0], kept(store)[0]],
     [
       [
-        [200, ['of-dana propose']],
-        [200, ['of-dana read']],
-        [200, ['of-dana read']],
+        [200, ['of-dana propose Dana']],
+        [200, ['of-dana read Dana']],
+        [200, ['of-dana read Dana']],
         [200, []],
       ],
       [403, { error: 'Your role in this workspace is client, and a client lets no app into it: ask its owner' }],

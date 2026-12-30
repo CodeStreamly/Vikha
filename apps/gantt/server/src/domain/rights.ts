@@ -1,0 +1,213 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * What one person may do in the workspace, made once for a request and asked everywhere.
+ *
+ * @remarks
+ * The answers are the shared rules of roles (`@vikha/domain`), asked of the plan's projects and people and the roles
+ * the workspace keeps. Here it is only settled whom they are asked for: one who is in, and a client on no project.
+ *
+ * @security every right on the server - somebody invited, gone or unknown has none, and no place keeps a rule of its own
+ */
+import {
+  gives,
+  isClientMember,
+  may,
+  MINE,
+  peopleFor,
+  PROJECT_TO_COME,
+  projectsFor,
+  seesProjectByRoles,
+  ROLE_KINDS,
+} from '@vikha/domain';
+import type { GanttPlan, ProjectsSeen, RoleAct, RoleKind, RoleMember, RoleSpace } from '@vikha/domain';
+
+/** What the space of a plan is read from: its projects with the people on them, and everybody on it. */
+export interface PlanGround {
+  readonly projects: readonly Pick<GanttPlan['projects'][number], 'id' | 'team'>[];
+  readonly people: readonly Pick<GanttPlan['people'][number], 'id'>[];
+}
+
+/** The space rights are read from: this plan's projects and people, and the roles the workspace keeps. */
+export function spaceOf({ projects, people }: PlanGround, roles: RoleSpace['roles']): RoleSpace {
+  return {
+    roles,
+    projects: projects.map(({ id, team }) => ({ id, people: team })),
+    people: people.map(({ id }) => id),
+  };
+}
+
+/** A client on no project: what is opened to a client on one is not told yet. */
+function onNoProject({ email, person, state }: RoleMember): RoleMember {
+  return { email, person, state, role: 'client', roles: [], except: [] };
+}
+
+/** The member rights are asked for: nobody unless active, a client on no project. */
+function memberAsked(member: RoleMember | null, isClient: boolean): RoleMember | null {
+  if (member?.state !== 'active') return null;
+  return isClient ? onNoProject(member) : member;
+}
+
+/** The acts a role is asked for. */
+const ACTS: readonly RoleAct[] = ['see', 'create', 'change', 'delete', 'decide'];
+
+/** What a member may do, and who they are: what a digest of their rights is made of. */
+interface RightsTold {
+  readonly member: RoleMember | null;
+  readonly seen: ProjectsSeen;
+  readonly open: readonly (readonly [ProjectsSeen, ProjectsSeen])[];
+}
+
+/** One person's rights; `null` stands for a record of no project, which only a right on every project reaches. */
+export class Rights {
+  /** Who they are on the plan; null for nobody of it. */
+  readonly person: string | null;
+  /** The address they sign in with, lower case; empty for nobody. */
+  readonly email: string;
+  /** Whether their roles are a client's. */
+  readonly isClient: boolean;
+  /** Whether they are the workspace's owner. */
+  readonly isOwner: boolean;
+  readonly #space: RoleSpace;
+  readonly #kept: RoleMember | null;
+  readonly #member: RoleMember | null;
+  readonly #within: readonly string[] | null;
+  readonly #answers = new Map<string, boolean>();
+  #seen: ProjectsSeen | undefined;
+
+  /**
+   * The rights of this member of the space, their `person` who they are on the plan; of null, none; those on these
+   * projects alone when any are named.
+   */
+  constructor(space: RoleSpace, member: RoleMember | null, within: readonly string[] | null = null) {
+    this.#within = within;
+    this.#space = space;
+    this.#kept = member;
+    this.person = member?.person ?? null;
+    this.email = member?.email.toLowerCase() ?? '';
+    this.isClient = member !== null && isClientMember(space.roles, member);
+    this.#member = memberAsked(member, this.isClient);
+    this.isOwner = this.#member?.role === 'owner';
+  }
+
+  /** Whether these are kept to some projects, whatever else the person may do ({@link within}). */
+  get isKeptWithin(): boolean {
+    return this.#within !== null;
+  }
+
+  /** The projects they see: `all` when it is every one there is and every one to come, else their ids. */
+  get seen(): ProjectsSeen {
+    this.#seen ??= this.#seenNow();
+    return this.#seen;
+  }
+
+  /** Whether they see that this project exists; of no project, whether they see every one. */
+  sees(project: string | null): boolean {
+    return this.seen === 'all' || (project !== null && this.seen.includes(project));
+  }
+
+  /** Whether they may do this on the project; with none named, on any there is or will be. */
+  may(kind: RoleKind, act: RoleAct, project?: string | null): boolean {
+    const at = project === null ? PROJECT_TO_COME : project;
+    return this.#asked(
+      `may ${kind} ${act} ${at ?? ''}`,
+      () => this.#isWithin(at) && may(this.#space, this.#member, { kind, act, project: at }),
+    );
+  }
+
+  /** Whether they may do this there with somebody else's records too, not with their own alone. */
+  mayOthers(kind: RoleKind, act: RoleAct, project?: string | null): boolean {
+    const at = project === null ? PROJECT_TO_COME : project;
+    return this.#asked(
+      `others ${kind} ${act} ${at ?? ''}`,
+      () =>
+        this.#isWithin(at) &&
+        gives(this.#space, this.#member, { kind, act, project: at }).some(({ whose }) => whose !== 'own'),
+    );
+  }
+
+  /** Whether they may do this with this person's records; of nobody in particular, with everybody's. */
+  mayFor(kind: RoleKind, act: RoleAct, person: string | null): boolean {
+    return this.#asked(`for ${kind} ${act} ${person ?? ''}`, () => {
+      const people = peopleFor(this.#space, this.#member, { kind, act });
+      return people === 'all' || (person !== null && people.includes(person));
+    });
+  }
+
+  /** Whether they see records of this kind that are this person's; their own always. */
+  seesOf(kind: RoleKind, person: string): boolean {
+    return this.person === person || this.mayFor(kind, 'see', person);
+  }
+
+  /**
+   * Whether a role gives them this for the person, so not by its being their own record.
+   *
+   * @remarks
+   * Of what everybody does with their own, a role counts only when it reaches further than that; anything else a role
+   * alone gives, one that reaches one's own records too.
+   */
+  mayByRole(kind: RoleKind, act: RoleAct, person: string | null): boolean {
+    if (person === null || person !== this.person || MINE[kind]?.includes(act) !== true)
+      return this.mayFor(kind, act, person);
+    return this.#asked(`by role ${kind} ${act}`, () => {
+      const nobody = this.#member && { ...this.#member, person: null };
+      const people = peopleFor(this.#space, nobody, { kind, act });
+      return people === 'all' || people.includes(person);
+    });
+  }
+
+  /** The projects where they may do this: `all`, or their ids. */
+  projects(kind: RoleKind, act: RoleAct): ProjectsSeen {
+    return this.#ofThese(projectsFor(this.#space, this.#member, { kind, act }));
+  }
+
+  /** What may change what they are sent: who they are, what they see and all they may do. */
+  get told(): RightsTold {
+    const open = ROLE_KINDS.flatMap(({ id: kind }) =>
+      ACTS.map((act) => [this.projects(kind, act), peopleFor(this.#space, this.#member, { kind, act })] as const),
+    );
+    return { member: this.#kept, seen: this.seen, open };
+  }
+
+  /** The same rights on this project alone. */
+  within(project: string): Rights {
+    return new Rights(this.#space, this.#kept, [project]);
+  }
+
+  /** The same person's rights over another plan of the workspace. */
+  over(plan: PlanGround): Rights {
+    return new Rights(spaceOf(plan, this.#space.roles), this.#kept, this.#within);
+  }
+
+  /** The projects seen, asked one by one. */
+  #seenNow(): ProjectsSeen {
+    const isSeen = (project: string): boolean => seesProjectByRoles(this.#space, this.#member, project);
+    if (isSeen(PROJECT_TO_COME)) return this.#ofThese('all');
+    return this.#ofThese(this.#space.projects.map(({ id }) => id).filter(isSeen));
+  }
+
+  /** Whether the question is of a project these rights are kept to; one that names none is. */
+  #isWithin(project: string | undefined): boolean {
+    return this.#within === null || project === undefined || this.#within.includes(project);
+  }
+
+  /** Those of these projects the rights are kept to. */
+  #ofThese(projects: ProjectsSeen): ProjectsSeen {
+    const within = this.#within;
+    if (within === null) return projects;
+    return projects === 'all' ? within : projects.filter((project) => within.includes(project));
+  }
+
+  /** The answer to this question, worked out once. */
+  #asked(question: string, answer: () => boolean): boolean {
+    const isGiven = this.#answers.get(question) ?? answer();
+    this.#answers.set(question, isGiven);
+    return isGiven;
+  }
+}
+
+/** The owner's rights with nobody named: what the copy does by itself, and whoever holds the workspace's own key. */
+export const OWNERS_RIGHTS = new Rights(
+  { roles: [], projects: [], people: [] },
+  { email: '', person: null, role: 'owner', access: {}, state: 'active' },
+);

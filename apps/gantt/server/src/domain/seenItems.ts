@@ -1,0 +1,123 @@
+// SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Which tasks a plan is sent with: whole, by their dates and name alone, or not at all.
+ *
+ * @remarks
+ * A task is whole where the plan or everybody's tasks are open on its project, and so is one's own where they are not.
+ * Of any other the milestones, what a whole task stands under and what a payment sent stands on, ongoing work and an
+ * invoice too, go by nine fields and where they stand: a payment's day is counted from them. Any other invoice task is
+ * whole or not there: it leaves only with the payments.
+ *
+ * @security every plan sent - what is left out of a task says nothing of itself: its person, its hours and its history
+ *   read as those of a task that has none
+ */
+import { taskPlacesOf, type GanttItem, type GanttPlan, type TaskPlaces } from '@vikha/domain';
+import type { Rights } from './rights.ts';
+import { toldInProjects } from './seenHistory.ts';
+import { withTasks } from './seenTasks.ts';
+
+/** What tells how much of a task is sent. */
+export type Placed = Pick<GanttItem, 'project' | 'assignee' | 'invoice'>;
+
+/** Whether the work of the project is open to them, whoever does it; of none, of every project. */
+export function isWorkOpen(rights: Rights, project: string | null): boolean {
+  return rights.may('plan', 'see', project) || rights.mayOthers('tasks', 'see', project);
+}
+
+/** Whether the task is theirs, on a project where they see their own. */
+function isOwnOpen(rights: Rights, { project, assignee }: Pick<Placed, 'project' | 'assignee'>): boolean {
+  return assignee !== null && assignee === rights.person && rights.may('tasks', 'see', project);
+}
+
+/** Whether somebody is sent the task whole. */
+export function isItemWhole(rights: Rights, { project, assignee, invoice }: Placed): boolean {
+  if (project === null) return false;
+  if (invoice === true && !rights.may('payments', 'see', project)) return false;
+  return isWorkOpen(rights, project) || isOwnOpen(rights, { project, assignee });
+}
+
+/** Whether somebody is sent every task of every project whole, those still to come too. */
+export function isEveryTaskWhole(rights: Rights): boolean {
+  return isWorkOpen(rights, null) && rights.sees(null) && rights.may('payments', 'see', null);
+}
+
+/** The task by its name, its dates and where it stands; ongoing work is marked so, being no milestone. */
+function stoneOf(item: GanttItem): GanttItem {
+  const { key, type, title, project, parent, epic, start, due, cat, status, closed } = item;
+  const nothing = { assignee: null, estimate: null, spent: null, blocks: [], created: null, history: [], labels: null };
+  const told = { key, type, title, project, parent, epic, start, due, cat, status, closed, ...nothing };
+  return item.loe === true ? { ...told, loe: true } : told;
+}
+
+/** The keys of what these tasks stand under, up to the top. */
+function keysAbove(items: readonly GanttItem[], whole: readonly GanttItem[]): Set<string> {
+  const byKey = new Map(items.map((item) => [item.key, item]));
+  const above = new Set<string>();
+  const climb = ({ parent, epic }: GanttItem): void => {
+    for (const key of [parent, epic]) {
+      const over = key === null || above.has(key) ? undefined : byKey.get(key);
+      if (over === undefined) continue;
+      above.add(over.key);
+      climb(over);
+    }
+  };
+  whole.forEach(climb);
+  return above;
+}
+
+/** The keys of what the payments somebody sees stand on. */
+function keysPaid({ payments = [] }: GanttPlan, rights: Rights): Set<string> {
+  return new Set(payments.flatMap(({ project, epic }) => (rights.may('payments', 'see', project) ? (epic ?? []) : [])));
+}
+
+/**
+ * The hours somebody is sent: every one of a project whose costs are open, and their own, on a task they are not sent too.
+ *
+ * @remarks
+ * Of a task they are sent, everybody's where the plan or the tasks are open. Of an invoice they are not sent no hours
+ * tell but by the costs.
+ * @knownIssue scope - somebody's week counts none of their hours on projects closed to the reader, and does not say so (#439)
+ */
+function hoursOpen(
+  { worklogs, items, places }: Pick<GanttPlan, 'worklogs' | 'items'> & { readonly places: TaskPlaces },
+  sent: ReadonlySet<string>,
+  rights: Rights,
+): GanttPlan['worklogs'] {
+  const invoices = new Set(items.filter(({ invoice }) => invoice === true).map(({ key }) => key));
+  return worklogs.filter(({ key, person }) => {
+    const [project, isInvoice] = [places.get(key) ?? null, invoices.has(key)];
+    if (rights.may('costs', 'see', project)) return true;
+    const isOwn = person === rights.person;
+    if (sent.has(key)) return isOwn || isWorkOpen(rights, project);
+    return isOwn && !isInvoice && rights.sees(project);
+  });
+}
+
+/**
+ * The plan with the tasks somebody is sent, each as far as it is, naming no other task and no project not seen.
+ *
+ * @remarks
+ * Where the tasks stand that hours were logged on is told beside a plan already cut of some of them.
+ */
+export function withItemsSeen(
+  plan: GanttPlan,
+  rights: Rights,
+  places: TaskPlaces = taskPlacesOf(plan.items),
+): GanttPlan {
+  if (isEveryTaskWhole(rights)) return plan;
+  const whole = plan.items.filter((item) => isItemWhole(rights, item));
+  const [wholeKeys, above] = [new Set(whole.map(({ key }) => key)), keysAbove(plan.items, whole)];
+  const paid = keysPaid(plan, rights);
+  const items = plan.items.flatMap((item) => {
+    if (wholeKeys.has(item.key)) return item;
+    const isStone = above.has(item.key) || (item.type === 'epic' && item.loe !== true);
+    const isNamed = paid.has(item.key) || (isStone && item.invoice !== true);
+    return isNamed && rights.sees(item.project) ? stoneOf(item) : [];
+  });
+  const seen = withTasks(
+    plan,
+    toldInProjects(items, (project) => rights.sees(project)),
+  );
+  return { ...seen, worklogs: hoursOpen({ ...plan, places }, new Set(items.map(({ key }) => key)), rights) };
+}

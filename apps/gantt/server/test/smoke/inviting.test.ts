@@ -16,14 +16,15 @@ test('the invitee is Omar Reed as a member, and his invitation into Acme is Dana
 
 test('an invitation sent is Omar’s as finance from Dana, kept by its token’s digest', () => {
   const { change, ...sent } = makeSentInvitation('one');
+  const member = change.judge({ members: [], roles: [], hasComeIn: false });
   assert.deepEqual(
-    [sent, change.by, change.note, change.member.email, change.member.role, change.member.state],
+    [sent, change.by, change.note, change.email, member.email, member.role, member.state],
     [
       {
         digest: '7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed',
         ...{ name: 'Omar Reed', byName: 'Dana', expiresAt: 2_000_000_000 },
       },
-      ...['dana@acme.example', 'Invited by a link', 'omar@acme.example', 'finance', 'invited'],
+      ...['dana@acme.example', 'Invited by a link', 'omar@acme.example', 'omar@acme.example', 'finance', 'invited'],
     ],
   );
 });

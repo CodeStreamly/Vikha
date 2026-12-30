@@ -10,14 +10,16 @@ import assert from 'node:assert/strict';
 import {
   factsOfProblem,
   openProblems,
-  type Access,
+  ROLE_KINDS,
   type Dismissal,
   type GanttItem,
   type GanttPlan,
   type Problem,
+  type Role,
 } from '@vikha/domain';
 import { test } from 'vitest';
 import { wholePlan, type PlanFound } from '../../src/application/planReading.ts';
+import type { Rights } from '../../src/domain/rights.ts';
 import { teamFrom } from '../../src/domain/team.ts';
 import { makeKeptWorkspace, makeSeedTeam } from '../copying.ts';
 import { makeDismissed } from '../decisions.ts';
@@ -29,18 +31,26 @@ import {
   makePeopleAway,
   makePlanPayment,
 } from '../planning.ts';
+import { rightsBy, rightsTo } from '../rights.ts';
 
 /** The rights over the site alone, over everything but one area, and over everything. */
 const [SITE, NO_MONEY, NO_DAYS_OFF, NO_LOAD, WHOLE] = [
-  makeAreasAccess({}, ['site']),
-  makeAreasAccess({ money: 'none' }),
-  makeAreasAccess({ timeOff: 'none' }),
-  makeAreasAccess({ load: 'none' }),
-  makeAreasAccess(),
+  rightsTo(makeAreasAccess({}, ['site'])),
+  rightsTo(makeAreasAccess({ money: 'none' })),
+  rightsTo(makeAreasAccess({ timeOff: 'none' })),
+  rightsTo(makeAreasAccess({ load: 'none' })),
+  rightsTo(makeAreasAccess()),
 ];
 
-/** The plan as one with this access opens it. */
-function openedBy(plan: GanttPlan, access: Access): Promise<PlanFound> {
+/** The rights to see everything on every project but the procurements, by a role of the workspace's own. */
+function withoutCosts(): Rights {
+  const open = ROLE_KINDS.filter(({ id }) => id !== 'costs');
+  const can: Role['can'] = Object.fromEntries(open.map(({ id }) => [id, { do: ['see'], whose: 'projects' }]));
+  return rightsBy({ id: 'reader', name: 'Reader', can }, makePlan([makeTask()]));
+}
+
+/** The plan as one with these rights opens it. */
+function openedBy(plan: GanttPlan, rights: Rights): Promise<PlanFound> {
   const copy = { held: () => makeKeptWorkspace(), team: async () => teamFrom(makeSeedTeam()) };
   const plans = { last: () => Promise.resolve({ plan, notes: [] }) };
   const sources = {
@@ -49,7 +59,7 @@ function openedBy(plan: GanttPlan, access: Access): Promise<PlanFound> {
     clock: { today: () => '2026-12-03' },
     settings: { read: () => Promise.resolve(null) },
   };
-  return wholePlan(sources, { access, email: null });
+  return wholePlan(sources, { rights, email: null });
 }
 
 /** The word that this problem is not one, by Lee (`dev-9`), who is on no task. */
@@ -64,9 +74,9 @@ async function settled(plan: GanttPlan): Promise<GanttPlan> {
   return { ...plan, dismissed: problems.map((one) => makeSaid(one)) };
 }
 
-/** The problems one with this access is told were said not to be ones, and those left on their list. */
-async function readBy(plan: GanttPlan, access: Access): Promise<{ told: string[]; left: string[] }> {
-  const { plan: seen, problems } = await openedBy(plan, access);
+/** The problems one with these rights is told were said not to be ones, and those left on their list. */
+async function readBy(plan: GanttPlan, rights: Rights): Promise<{ told: string[]; left: string[] }> {
+  const { plan: seen, problems } = await openedBy(plan, rights);
   const left = openProblems(problems, seen);
   return { told: (seen.dismissed ?? []).map(({ id }) => id), left: left.map(({ id }) => id) };
 }
@@ -105,7 +115,11 @@ function makeLateUnderApp(): GanttPlan {
 /** Dana's fifty hours on the site in the week of 14 Dec 2026, of which she is away for two days. */
 function makeWeekAway(): GanttPlan {
   const week = { start: '2026-12-14', due: '2026-12-18', assignee: 'dev-1', estimate: 50 };
-  return makePlan([makeTask(week)], { timeOff: [makeDayAway({ from: '2026-12-15', to: '2026-12-16' })] });
+  const { projects } = makePlan([]);
+  return makePlan([makeTask(week)], {
+    projects: projects.map((one) => ({ ...one, team: ['dev-1'] })),
+    timeOff: [makeDayAway({ from: '2026-12-15', to: '2026-12-16' })],
+  });
 }
 
 /** The problems of Dana's week: her days away in it, and her hours over what is left of it. */
@@ -113,7 +127,7 @@ const [AWAY, OVER] = ['dayOff:AC-2:dayOffMany', 'overNorm:dev-1:20801'];
 
 test('one whose own plan has the same problem on the same facts is told, also where it counts more than it names', async () => {
   const plan = await settled(makeFinished([{}, {}, {}, {}, {}]));
-  const read = await Promise.all([SITE, NO_MONEY, NO_DAYS_OFF, NO_LOAD, WHOLE].map((access) => readBy(plan, access)));
+  const read = await Promise.all([SITE, NO_MONEY, NO_DAYS_OFF, NO_LOAD, WHOLE].map((rights) => readBy(plan, rights)));
   assert.deepEqual(read, Array(5).fill({ told: ['epicDoneOpen:AC-1'], left: [] }));
 });
 
@@ -132,20 +146,22 @@ test('a record that rests on another project’s milestone is not told to one wh
   assert.deepEqual([await readBy(plan, SITE), await readBy(plan, WHOLE)], [{ told: [], left: [] }, both]);
 });
 
-test('neither the days away nor the shorter week they leave are told without the time off area', async () => {
+test('the days away and the shorter week they leave are told to one who sees the time off or the load they rest on', async () => {
   const plan = await settled(makeWeekAway());
-  const read = await Promise.all([NO_DAYS_OFF, NO_LOAD, SITE].map((access) => readBy(plan, access)));
+  const neither = rightsTo(makeAreasAccess({ timeOff: 'none', load: 'none' }));
+  const read = await Promise.all([NO_DAYS_OFF, NO_LOAD, SITE, neither].map((rights) => readBy(plan, rights)));
   assert.deepEqual(read, [
-    { told: [], left: [OVER] },
+    { told: [AWAY, OVER], left: [] },
     { told: [AWAY], left: [] },
     { told: [AWAY, OVER], left: [] },
+    { told: [], left: [] },
   ]);
 });
 
 test('a payment’s record goes only with the payment', async () => {
   const payments = [makePlanPayment({ project: 'app', epic: null, task: null })];
   const plan = await settled(makePlan([], { payments, finance: { reporting: 'EUR', rates: {}, paidShare: 0.95 } }));
-  const read = await Promise.all([SITE, NO_MONEY, NO_LOAD].map((access) => readBy(plan, access)));
+  const read = await Promise.all([SITE, NO_MONEY, NO_LOAD].map((rights) => readBy(plan, rights)));
   const none = { told: [], left: [] };
   assert.deepEqual(read, [none, none, { told: ['payUnconfirmed:P-1'], left: [] }]);
 });
@@ -153,8 +169,10 @@ test('a payment’s record goes only with the payment', async () => {
 test('what is no longer found is told only to one who sees everything', async () => {
   const gone = makeDismissed({ id: 'dayOff:AC-2', rule: 'dayOff', facts: 'date=2026-12-08;n=2;person=dev-1' });
   const plan = makePlan([makeTask()], { dismissed: [gone] });
-  const told = await Promise.all([WHOLE, SITE, NO_LOAD].map(async (access) => (await readBy(plan, access)).told));
-  assert.deepEqual(told, [['dayOff:AC-2'], [], []]);
+  const told = await Promise.all(
+    [WHOLE, SITE, NO_LOAD, withoutCosts()].map(async (rights) => (await readBy(plan, rights)).told),
+  );
+  assert.deepEqual(told, [['dayOff:AC-2'], [], [], []]);
 });
 
 test('a problem brought back by a word its reader is not told is on their list, whatever was said of it before', async () => {
@@ -173,7 +191,7 @@ test('whoever said it comes with the record by name alone, and does not come wit
 });
 
 test('one told of no decision finds a problem off their list, with no word that somebody took it off', async () => {
-  const outside = makeAreasAccess({ people: 'none', chart: 'view', money: 'none' });
+  const outside = rightsTo(makeAreasAccess({ people: 'none', chart: 'view', money: 'none' }));
   assert.deepEqual(await readBy(await settled(makeFinished([{}])), outside), { told: [], left: [] });
 });
 

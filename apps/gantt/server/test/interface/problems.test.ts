@@ -9,7 +9,7 @@
  * clock reads the 4th, the day the page draws it on.
  */
 import assert from 'node:assert/strict';
-import type { GanttPlan } from '@vikha/domain';
+import { problemSettingsOf, problemsOf, type GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { designedProblems, listedProblems } from '../design.ts';
@@ -65,6 +65,20 @@ for (const [who, rights, problems] of PEOPLE) {
     assert.deepEqual(listedProblems(opened.problems), designedProblems({ ...opened.plan, today: '2026-12-04' }, {}));
   });
 }
+
+test('#403: a week is over the norm by the hours a month Settings gives, as the page’s own rules find it', () => {
+  const plan = { ...makeTroubled(), today: '2026-12-04' };
+  const kept = [300, 100].map((hours) => ({ people: { 'dev-1': { hours } } }));
+  const found = kept.map((settings) => problemsOf(plan, problemSettingsOf(settings)));
+  assert.deepEqual(
+    found.map((problems) => problems.filter(({ rule }) => rule === 'overNorm').map(({ args }) => args['norm'])),
+    [[], [22]],
+  );
+  assert.deepEqual(
+    found.map(listedProblems),
+    kept.map((settings) => designedProblems(plan, settings)),
+  );
+});
 
 test('a refresh in short says how many problems the plan has, the same as the plan lists', async () => {
   const client = await danasPlanClient(makeTroubled(), { access: { projects: ['site'] } });

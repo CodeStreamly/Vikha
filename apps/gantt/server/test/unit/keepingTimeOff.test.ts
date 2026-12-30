@@ -8,12 +8,13 @@
  * Dana (`dev-1`) is a member and Pat (`pm-1`) may edit time off; now is 14:05 on 3 Dec 2026 (`test/timeOff.ts`).
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type KeptTimeOff, type TimeOffAction } from '@vikha/domain';
+import type { KeptTimeOff, TimeOffAction } from '@vikha/domain';
 import { test } from 'vitest';
 import { DecisionRefusedError } from '../../src/domain/deciding.ts';
 import { movedTimeOff, type TimeOffMaking, type TimeOffSent } from '../../src/domain/keepingTimeOff.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
 import { makeDeciding, makeKeptTimeOff, makeMaking, makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
+import { makeRights } from '../rights.ts';
 
 /** The time off as kept once approved by Pat. */
 function makeApproved(over: Partial<KeptTimeOff> = {}): KeptTimeOff {
@@ -170,14 +171,19 @@ test('AC7: a member decides on nothing, enters nothing and asks in nobody elseâ€
   );
   const inName = [true, 'A person asks for their own time off only'];
   const pats = makeSentTimeOff({ person: 'pm-1' });
+  assert.deepEqual(refusal(null, makeMaking('timeOff.ask'), pats), inName);
+});
+
+test('one who may enter somebodyâ€™s time off asks for it, and it waits with who asked in its history', () => {
+  const { off, step } = movedTimeOff(null, makeSentTimeOff({ person: 'dev-1' }), makeDeciding('timeOff.ask'));
   assert.deepEqual(
-    [refusal(null, makeMaking('timeOff.ask'), pats), refusal(null, makeDeciding('timeOff.ask'))],
-    [inName, inName],
+    [off.person, off.state, off.by, step.action, step.by],
+    ['dev-1', 'asked', null, 'timeOff.ask', 'pm-1'],
   );
 });
 
 test('AC7: a client does nothing here, whatever rights they were given', () => {
-  const client = { role: 'client' as const, access: ROLE_TEMPLATES.manager };
+  const client = { rights: makeRights({ role: 'client' }) };
   const said = [true, 'A client asks for no time off here'];
   assert.deepEqual(
     [

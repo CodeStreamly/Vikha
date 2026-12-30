@@ -48,7 +48,9 @@ export function followedOver(
   feed = new MemoryFeed(),
 ): { readonly changes: ChangesService; readonly feed: MemoryFeed } {
   const { workspace, plan: plans, settings, team, connections, agentKeys } = over;
-  const sources = { workspace, plans, settings, team, connections, agentKeys, feed, secrets: new NodeSecrets() };
+  const clock = { today: () => '2026-12-03' };
+  const told = { clock, feed, secrets: new NodeSecrets() };
+  const sources = { workspace, plans, settings, team, connections, agentKeys, ...told };
   return { changes: new ChangesService(sources), feed };
 }
 

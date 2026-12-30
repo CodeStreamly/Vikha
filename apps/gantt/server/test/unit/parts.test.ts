@@ -104,6 +104,22 @@ test("a task opens at its site's browse address once the tracker's account is se
   );
 });
 
+test('AC4: an account with no project chosen yet is a tracker connected: it is pulled, brings nothing and names no tracker', async () => {
+  const pulled = async (over: Env): Promise<string> => {
+    const env = makeWorkspaceEnv({ JIRA_PROJECT: '', ...over });
+    const [tasks, priorities] = atlassian(env, 'UTC', { folder: folder(), shape: USUAL_SHAPE });
+    const answer = await tasks.pull().then(() => 'pulled', String);
+    return [answer, await tasks.tasks(), await tasks.pullState(), priorities, trackerOf(env, tasks)].map(String).join();
+  };
+  const none = 'Error: No tracker account: set its site, email and token in the workspace settings';
+  assert.deepEqual(
+    await Promise.all(
+      [{}, { ATLASSIAN_SITE: '' }, { ATLASSIAN_EMAIL: '' }, { ATLASSIAN_API_TOKEN: '' }].map((over) => pulled(over)),
+    ),
+    ['pulled,,null,null,null', `${none},,null,null,null`, `${none},,null,null,null`, `${none},,null,null,null`],
+  );
+});
+
 test('a tracker is named when its account is set or the demo stands in for it, and none is named without either', () => {
   const clock = { today: () => '2026-12-18', minute: () => '2026-12-18T09:30' };
   const [cacheOnly] = atlassian({}, 'UTC', { folder: folder(), shape: USUAL_SHAPE });

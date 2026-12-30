@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** Invoice tasks on the plan a person sees: there with the money area, absent with all that comes with them without it. */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES, type Access, type GanttPlan, type GanttProject } from '@vikha/domain';
+import type { GanttPlan, GanttProject } from '@vikha/domain';
 import { test } from 'vitest';
 import { planSeen } from '../../src/domain/seen.ts';
 import { makeInvoicedPlan, makeMilestone, makeViewer } from '../planning.ts';
+import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
 
 /** Every project, the time off, and no money. */
 const NO_MONEY: Access = ROLE_TEMPLATES.member;

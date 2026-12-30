@@ -33,6 +33,7 @@ import { SERVER } from '../sharedCopy.ts';
 import { cookieHeader, cookiesSet } from '../signingIn.ts';
 import { FIXTURES, importedDoc, rawItems } from '../support.ts';
 import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
+import assert from 'node:assert/strict';
 
 /** Acme's own agent key. */
 export const ACME_KEY = 'acme-key';
@@ -110,7 +111,7 @@ export async function acmeHeld(db: Kysely<Database>, id: string): Promise<Record
     costs: await new DbCosts(db, scopeFor(id)).ids(),
     settings: settings?.settings ?? null,
     projects: (await new DbProjects(db, scopeFor(id)).all()).map((project) => project.name),
-    members: (await new DbMembers(db).kept(id)).map((member) => member.email),
+    members: (await new DbMembers(db, assert.fail).kept(id)).map((member) => member.email),
   };
 }
 

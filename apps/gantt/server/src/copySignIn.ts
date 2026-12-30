@@ -2,22 +2,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * How a copy signs people in and asks accounts for their calendars, by its environment and the client it keeps of its
- * own: over the sign-in server the environment names, else over that client.
+ * own: over the sign-in server the environment names, else over that client; and the members it lets in.
  */
 import type { Kysely } from 'kysely';
 import type { OwnSignIn } from './application/ownSignIn.ts';
-import type { CalendarAccounts, ErrorReporter, Identities } from './application/ports.ts';
+import type { CalendarAccounts, ErrorReporter, Identities, MembersStore } from './application/ports.ts';
 import { SignInService } from './application/signIn.ts';
 import type { Door } from './application/signInPorts.ts';
 import type { SignInSetup } from './application/signInSetup.ts';
+import { TeamAccess } from './application/teamAccess.ts';
+import type { CopyWorkspace } from './application/workspace.ts';
 import type { SignInNow } from './domain/accountAlone.ts';
 import { isLocalHost, returnAddresses } from './domain/copyAddress.ts';
 import { hostsWithin, type PatternScope } from './domain/hostPatterns.ts';
 import { portOf, sealerOf, value, type Env } from './environment.ts';
+import { DbMembers } from './infrastructure/database/members.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { ownSignInOver, signInSetupOver } from './infrastructure/ownSignIn.ts';
 import { NodeSecrets } from './infrastructure/secrets.ts';
 import { SupabaseIdentities, type SupabaseAuth } from './infrastructure/supabase/identities.ts';
+import { logLine } from './interface/log.ts';
 
 /** Where the sign-in server is, by the environment; null when it names none. */
 export function signInAuth(env: Env): SupabaseAuth | null {
@@ -67,6 +71,23 @@ function audienceNow(env: Env, own: Pick<OwnSignIn, 'inUse'>): SignInNow['audien
 export function signInNowOf(env: Env, own: Pick<OwnSignIn, 'inUse'>): () => SignInNow {
   const isLocal = isOnOwnMachine(env);
   return () => ({ isOnOwnMachine: isLocal, audience: audienceNow(env, own) });
+}
+
+/** The members and the roles in the database, what a role opens that is not known told in the log. */
+export function membersOf(db: Kysely<Database>): DbMembers {
+  return new DbMembers(db, (line) => {
+    logLine('warn', line);
+  });
+}
+
+/** The team's access of each workspace held, entered by the copy's sign-in as it stands at each call. */
+export function teamOver(
+  env: Env,
+  { own, reporter }: { readonly own: Pick<OwnSignIn, 'inUse'>; readonly reporter: ErrorReporter },
+  members: MembersStore,
+): (held: CopyWorkspace) => TeamAccess {
+  const ways = { signInNow: signInNowOf(env, own), reporter };
+  return (held) => new TeamAccess(held, members, ways);
 }
 
 /** What the copy brings to a client of its own: on its machine it is answered at `VIKHA_PORT` (its port by default). */

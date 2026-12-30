@@ -13,14 +13,15 @@ import assert from 'node:assert/strict';
 import { workspaceMember, type WorkspaceChange, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
 import { MemoryAccounts } from '../connecting.ts';
-import { MemoryMembers, type MemoryCopy } from '../copying.ts';
+import type { MemoryCopy } from '../copying.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { makeSignedInApp, sendingAsDana, type Send } from '../signedIn.ts';
 import { makeAutomation, makeSaver, makeWindowLeft } from '../workspaces.ts';
 
 /** The automations the workspace keeps: of the site, of the app and for every project. */
 const [SITE, APP, EVERY] = [
-  makeAutomation({ id: 'site', project: 'site' }),
+  makeAutomation({ id: 'site', project: 'acmewebsite' }),
   makeAutomation({ id: 'app', project: 'app' }),
   makeAutomation({ id: 'every' }),
 ];
@@ -67,7 +68,7 @@ function keptIn({ store }: MemoryCopy): unknown {
 }
 
 test('a person limited to the site who changes, leaves out or adds an automation for every project saves nothing', async () => {
-  const { save, memory } = await opened(['site']);
+  const { save, memory } = await opened(['acmewebsite']);
   const answers = [
     await save(makeWindowLeft({ automations: [SITE, { ...EVERY, on: false }] })),
     await save(makeWindowLeft({ automations: [{ ...SITE, on: false }] })),
@@ -78,8 +79,8 @@ test('a person limited to the site who changes, leaves out or adds an automation
 });
 
 test('a person limited to the site changes and adds its automations, and the others stay as kept', async () => {
-  const { save, memory } = await opened(['site']);
-  const more = makeAutomation({ id: 'more', project: 'site' });
+  const { save, memory } = await opened(['acmewebsite']);
+  const more = makeAutomation({ id: 'more', project: 'acmewebsite' });
   const [status] = await save(makeWindowLeft({ automations: [{ ...SITE, on: false }, EVERY, more] }));
   assert.deepEqual([status, keptIn(memory)], [200, [[{ ...SITE, on: false }, EVERY, more, APP], 2]]);
 });
@@ -91,7 +92,7 @@ test('a person who sees every project and edits the settings changes an automati
 });
 
 test('a person limited to the site who changes the settings beside an automation of theirs saves neither', async () => {
-  const { save, memory } = await opened(['site']);
+  const { save, memory } = await opened(['acmewebsite']);
   const before = memory.store.kept;
   const automations = [{ ...SITE, on: false }, EVERY];
   const answers = [
@@ -115,7 +116,7 @@ test('a person who sees every project and edits the settings changes those of th
 });
 
 test('a person limited to the site connects no calendar of the team, and reads what waits for them as anybody', async () => {
-  const { send, accounts } = await opened(['site']);
+  const { send, accounts } = await opened(['acmewebsite']);
   const [begun, read] = [await send(CALENDAR, 'POST'), await send(CALENDAR)];
   assert.deepEqual([begun, accounts.begun], [notTheirs("connects the team's calendar"), []]);
   assert.deepEqual(read, [404, { error: 'No calendar is being connected; start again' }]);

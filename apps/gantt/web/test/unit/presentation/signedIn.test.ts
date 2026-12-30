@@ -144,6 +144,11 @@ void test('#136 AC6: a project of their own is offered only to one the server sa
   assert.deepEqual([whoProps(may).newProjects, whoProps(mayNot).newProjects], [true, false]);
 });
 
+void test('#729 AC6: whom to ask for a project is told as the server names them, and left out when it names nobody', () => {
+  const [told, untold] = [makeSignedInHere({ projectMakers: ['pm-1'] }), makeSignedInHere()];
+  assert.deepEqual([whoProps(told).projectMakers, 'projectMakers' in whoProps(untold)], [['pm-1'], false]);
+});
+
 void test('#453: a sign-in they came back from refused is one failed message over the plan; none, no message', () => {
   const [refused, fine] = [whoProps(makeSignedInHere({ refusal: () => 'Cancelled' })), whoProps(makeSignedInHere())];
   assert.deepEqual([refused.notice, 'notice' in fine], [{ id: 'signIn', text: 'Cancelled', kind: 'failed' }, false]);

@@ -4,11 +4,12 @@
  * Factories of a plan whose histories name people no other record names: Lee (`dev-9`) and Kim (`dev-8`), off the
  * workspace's team of Dana (`dev-1`) and Pat (`pm-1`), who each hold only an invoice task of the site.
  */
-import { ROLE_TEMPLATES, type Access, type GanttPerson, type GanttPlan } from '@vikha/domain';
+import type { GanttPerson, GanttPlan } from '@vikha/domain';
 import { withCard } from '../src/domain/keepingCards.ts';
 import { makeCountry, makeKeptCard, makeWeek } from './cards.ts';
 import { makeEmptyPlan, makeMilestone, makePeopleAway } from './planning.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from './timeOff.ts';
+import { type Access, ROLE_TEMPLATES } from './setAreas.ts';
 
 /** The workspace's own people. */
 export const TEAM = ['dev-1', 'pm-1'];
@@ -57,6 +58,7 @@ export function makeDecidedPlan(): GanttPlan {
   const log = [{ ...makeTimeOffChange('timeOff.decline', { by: 'dev-8' }), at: '2026-12-03T14:05' }];
   return {
     ...plan,
+    projects: plan.projects.map((one) => (one.id === 'app' ? { ...one, team: ['pm-1'] } : one)),
     people: plan.people.map((one) =>
       one.id === 'dev-9' ? { ...withCard(one, card), norm: 25, picture: '/lee.png' } : one,
     ),

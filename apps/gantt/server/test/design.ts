@@ -56,6 +56,12 @@ runInContext(
     section('const GanttStages = (function', 'Object.assign(NS, { GanttStages });'),
     section('const GanttMoney = (function', 'NS.GanttMoney = GanttMoney;'),
     section('const GanttPay = (function', 'NS.GanttPay = GanttPay;'),
+    section('const GanttCosts = (function', 'NS.GanttCosts = GanttCosts;'),
+    section('const GanttFinance = (function', 'NS.GanttFinance = GanttFinance;'),
+    section('const GanttClaims = (function', 'Object.assign(NS, { GanttClaims });'),
+    section('const GanttCodeReview = (function', 'NS.GanttCodeReview = GanttCodeReview;'),
+    section('const GanttLimits = (function', 'NS.GanttLimits = GanttLimits;'),
+    section('const GanttTasks = (function', 'NS.GanttTasks = GanttTasks;'),
     section('const GanttSettings = (function', 'NS.GanttSettings = GanttSettings;'),
     section('const GanttChecks = (function', 'NS.GanttChecks = GanttChecks;'),
     section('const GanttDomain = (function', 'NS.GanttDomain = GanttDomain;'),
@@ -126,12 +132,12 @@ function sortedFields(value: unknown): unknown {
  * The problems the design system's rules find in this plan, under these settings.
  *
  * @remarks
- * The page hands the address of a task over as `jiraBase`. Its rules ask no project without end for a milestone's day, a schedule or a charter, by `deadlines` on the project.
- * GanttApp gives them the plan before Settings put it there, so they are given it here as they are written to read it.
+ * The page hands the address of a task over as `jiraBase`. GanttApp gives the rules the plan with what Settings puts on
+ * it: how each project is run and a person's hours a month.
  */
 export function designedProblems(plan: GanttPlan, settings: Settings): string[] {
   const script = `const s = NS.GanttSettings.clamp(input.settings), V = NS.GanttView;
     const data = Object.assign({}, input.plan, { jiraBase: input.plan.taskUrlBase, byKey: Object.fromEntries(input.plan.items.map((i) => [i.key, i])) });
-    return V.onlyVisible(V.visiblePlan(V.withSettings(data, s), s), NS.GanttDomain.warnings(V.withSettings(data, { deadlines: s.deadlines }), s));`;
+    return V.onlyVisible(V.visiblePlan(V.withSettings(data, s), s), NS.GanttDomain.warnings(V.withSettings(data, s), s));`;
   return listedProblems(designed(script, { plan, settings }));
 }

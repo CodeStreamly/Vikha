@@ -68,10 +68,10 @@ function projectsNamed(env: Env, otherwise = ''): string {
   return given === '' ? otherwise : given;
 }
 
-/** The tracker's account and projects, or null when any of the four settings is missing. */
+/** The tracker's account and the projects chosen, none too, or null when its site, email or token is missing. */
 export function accountOf(env: Env): TrackerAccount | null {
-  const [email, token, site, projects] = [emailIn(env), tokenIn(env), siteOf(env), projectsNamed(env)];
-  return [email, token, site, projects].includes('') ? null : { site, email, token, projects: projectsIn(projects) };
+  const [email, token, site] = [emailIn(env), tokenIn(env), siteOf(env)];
+  return [email, token, site].includes('') ? null : { site, email, token, projects: projectsIn(projectsNamed(env)) };
 }
 
 /** The first workspace as the environment sets it today. */

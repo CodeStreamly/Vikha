@@ -2,16 +2,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Writes in a workspace for the tests of what each tells: of what is decided about its problems, of its AI clients, of
- * its projects and invitations, of its people and their time off, of its lists of statuses and types, and those that
+ * its projects and invitations, of its people, their time off and its roles, of its lists of statuses and types, and those that
  * tell nothing.
  *
  * @remarks
  * Each is made through the store its use case makes it through, in an order in which each one can be made.
  */
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { KeptTimeOff, WorkAdding, WorkLists } from '@vikha/domain';
 import type { Kysely } from 'kysely';
 import { workChanged } from '../../src/domain/changingWork.ts';
+import type { RoleChanged } from '../../src/domain/changingRoles.ts';
+import { DbRoles } from '../../src/infrastructure/database/keptRoles.ts';
+import { makeRoleChange } from '../changingRoles.ts';
 import { movedTimeOff, type MovedTimeOff } from '../../src/domain/keepingTimeOff.ts';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { DbAgentConnections } from '../../src/infrastructure/database/agentConnections.ts';
@@ -31,6 +35,7 @@ import { DbTasks } from '../../src/infrastructure/database/tasks.ts';
 import { DbWork } from '../../src/infrastructure/database/work.ts';
 import { makeSaid, makeTaskAdding, makeTaskChanging } from '../ownTasks.ts';
 import { changed, made } from './savedTasks.ts';
+import { GIVING } from '../rights.ts';
 import { makeCodePlace } from '../access.ts';
 import { makeKeySet } from '../agentKeys.ts';
 import { makeCardFields, makeCardStep } from '../cards.ts';
@@ -158,6 +163,9 @@ function timeOffKept(db: Kysely<Database>, id: string): Write[] {
   ];
 }
 
+/** What a role that is made leaves. */
+const roleMade = (): RoleChanged => ({ role: GIVING, isKept: true, was: null, moved: [] });
+
 /** What is kept of the workspace's people: a card, what one is known by, and their time off. */
 export function peopleKept(db: Kysely<Database>, id: string): Write[] {
   const scope = scopeFor(id);
@@ -166,6 +174,7 @@ export function peopleKept(db: Kysely<Database>, id: string): Write[] {
     ['card', () => new DbCards(db, scope).change({ id: 'dev-1', seen: 0 }, () => changed)],
     ['profile', () => new DbProfiles(db, scope).keep(makeEmail(), { name: 'Dana K' })],
     ...timeOffKept(db, id),
+    ['role', () => new DbRoles(db, assert.fail).change(id, makeRoleChange('role.add', roleMade))],
   ];
 }
 

@@ -10,16 +10,29 @@
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
-import { ROLE_TEMPLATES, type Access, type GanttPlan } from '@vikha/domain';
+import {
+  gives,
+  may,
+  peopleFor,
+  PROJECT_TO_COME,
+  seesProjectByRoles,
+  type GanttPlan,
+  type RoleAct,
+  type RoleKind,
+} from '@vikha/domain';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { planSeen, type Viewer } from '../../src/domain/seen.ts';
-import { accesses, areaLevels, lowered, PROJECTS, someProjects, withoutProjects } from '../drawnAccess.ts';
+import { PROJECTS, someProjects } from '../drawnAccess.ts';
 import { PEOPLE, plans } from '../drawnPlans.ts';
-import { makeViewer } from '../planning.ts';
+import { heldBy, rightsOf, someTicks, ticked, withoutProjects, withoutTicks, type Ticked } from '../drawnRights.ts';
 
-/** Anyone who looks: with any rights, one of the plan's people or nobody of it, some of whom are the workspace's own. */
-const viewers: fc.Arbitrary<Viewer> = fc
-  .tuple(accesses, fc.option(fc.constantFrom(...PEOPLE)), fc.subarray([...PEOPLE]))
-  .map(([access, person, team]) => makeViewer(access, person, team));
+/** Which of the plan's people are the workspace's own. */
+const teams = fc.subarray([...PEOPLE]);
+
+/** The person as one who looks at the plan. */
+function viewerOf(plan: GanttPlan, one: Ticked, team: readonly string[] = []): Viewer {
+  return { rights: rightsOf(plan, one), team: new Set(team) };
+}
 
 /** Every text of the value, the names of its fields too. */
 function textsOf(value: unknown): string[] {
@@ -38,46 +51,64 @@ function saidIn(plan: GanttPlan): [string, string][] {
   });
 }
 
-/** Whether the project is opened to the one who looks; what is of no project is, and a task not held only with all. */
-function isOpened({ access: { projects } }: Viewer, whose: string): boolean {
-  return projects === 'all' || whose === 'none' || projects.includes(whose);
+/** Whether the shared rules let the person see this kind there: of no project, or of a task that is not held, everywhere. */
+function isOpen(plan: GanttPlan, one: Ticked, kind: RoleKind, whose: string): boolean {
+  const project = PROJECTS.find((id) => id === whose) ?? PROJECT_TO_COME;
+  return may(...heldBy(plan, one), { kind, act: 'see', project });
 }
 
-/** Whether the rights of the one who looks give this kind of thing said of a project opened to them. */
-function isGivenOfProject({ access }: Viewer, kind: string): boolean {
-  const { people, money, chart, settings } = access.areas;
+/** Whether the shared rules let them do this, there when a project is named. */
+function isAllowed(plan: GanttPlan, one: Ticked, [kind, act]: readonly [RoleKind, RoleAct], project?: string): boolean {
+  return may(...heldBy(plan, one), { kind, act, project });
+}
+
+/** Whether what is said of this kind of this project may be sent to the person. */
+function isGivenOfProject(plan: GanttPlan, one: Ticked, [whose, kind]: readonly [string, string]): boolean {
+  const [space, member] = heldBy(plan, one);
+  const isSeen = PROJECTS.every((id) => id !== whose) || seesProjectByRoles(space, member, whose);
+  const isDeciding = (['plan', 'payments', 'costs'] as const).some((of) => isAllowed(plan, one, [of, 'change']));
+  const isColleague = gives(space, member, { kind: 'people', act: 'see' }).some((row) => row.whose !== 'own');
+  const isNamingTold =
+    (['see', 'change'] as const).some((act) => isAllowed(plan, one, ['settings', act])) ||
+    isAllowed(plan, one, ['plan', 'change'], whose);
   const given: Readonly<Record<string, boolean>> = {
-    work: true,
-    money: money !== 'none',
-    naming: settings !== 'none' || chart === 'edit',
-    decided: chart !== 'none' && (people !== 'none' || chart === 'edit' || money === 'edit'),
+    work: isSeen,
+    money: isOpen(plan, one, 'payments', whose) || isOpen(plan, one, 'costs', whose),
+    naming: isSeen && isNamingTold,
+    decided: isSeen && (isDeciding || isColleague),
   };
   return given[kind] ?? false;
 }
 
-/** Whether the rights of the one who looks give this kind of thing said of a colleague. */
-function isGivenOfPerson({ access }: Viewer, kind: string): boolean {
-  const { people, money, timeOff } = access.areas;
-  if (kind === 'away') return timeOff === 'edit';
-  return people !== 'none' && (kind === 'card' || money !== 'none');
+/** Whether what is said of this kind of this person may be sent to somebody else. */
+function isGivenOfPerson(plan: GanttPlan, one: Ticked, [whose, kind]: readonly [string, string]): boolean {
+  const reaches = (of: RoleKind, act: 'see' | 'change' | 'decide'): boolean => {
+    const people = peopleFor(...heldBy(plan, one), { kind: of, act });
+    return people === 'all' || people.includes(whose);
+  };
+  if (kind === 'away') return reaches('timeOff', 'decide') || reaches('timeOff', 'change');
+  return reaches('people', 'see') && (kind === 'card' || reaches('contracts', 'see'));
 }
 
-/** Whether the one who looks may be sent what is said of this kind of this project or person. */
-function isGiven(viewer: Viewer, whose: string, kind: string): boolean {
-  if (PEOPLE.some((id) => id === whose)) return viewer.person === whose || isGivenOfPerson(viewer, kind);
-  return isOpened(viewer, whose) && isGivenOfProject(viewer, kind);
+/** Whether the person may be sent what is said of this kind of this project or person. */
+function isGiven(plan: GanttPlan, one: Ticked, said: readonly [string, string]): boolean {
+  if (PEOPLE.some((id) => id === said[0])) return one.person === said[0] || isGivenOfPerson(plan, one, said);
+  return isGivenOfProject(plan, one, said);
 }
 
-test.prop([plans, viewers])('a person is sent nothing their rights do not give', (plan, viewer) => {
-  const beyond = saidIn(planSeen(plan, viewer)).filter(([whose, kind]) => !isGiven(viewer, whose, kind));
-  assert.deepEqual(beyond, []);
+test.prop([plans, ticked, teams])('a person is sent nothing their rights do not give', (plan, one, team) => {
+  const sentNow = saidIn(planSeen(plan, viewerOf(plan, one, team)));
+  assert.deepEqual(
+    sentNow.filter((said) => !isGiven(plan, one, said)),
+    [],
+  );
 });
 
-test.prop([plans, viewers, someProjects])(
-  'a project not opened to a person is not named to them anywhere in the plan',
-  (plan, viewer, projects) => {
-    const texts = textsOf(planSeen(plan, { ...viewer, access: { ...viewer.access, projects } }));
-    const closed = PROJECTS.filter((id) => !projects.includes(id));
+test.prop([plans, ticked, teams])(
+  'a project a person has no role on is not named to them anywhere in the plan',
+  (plan, one, team) => {
+    const texts = textsOf(planSeen(plan, viewerOf(plan, one, team)));
+    const closed = PROJECTS.filter((id) => !seesProjectByRoles(...heldBy(plan, one), id));
     assert.deepEqual(
       closed.filter((id) => texts.some((text) => text === id || text.includes(`${id}:`))),
       [],
@@ -85,46 +116,42 @@ test.prop([plans, viewers, someProjects])(
   },
 );
 
-test.prop([plans, viewers, someProjects])(
-  'one limited to some projects is sent no person but themselves and those the rest of what they are sent names',
-  (plan, viewer, projects) => {
-    const seen = planSeen(plan, { ...viewer, access: { ...viewer.access, projects } });
+test.prop([plans, ticked, teams, someProjects])(
+  'one limited to some projects is sent no person but themselves, those named in the rest of it and those open to them',
+  (plan, drawn, team, projects) => {
+    const one = { ...drawn, projects };
+    const viewer = viewerOf(plan, one, team);
+    const seen = planSeen(plan, viewer);
     const [cards, away] = [seen.people.map(({ card }) => card), seen.timeOff.map(({ log }) => log)];
-    const named = new Set([viewer.person, ...textsOf({ ...seen, people: cards, timeOff: away })]);
+    const named = new Set([one.person, ...textsOf({ ...seen, people: cards, timeOff: away })]);
     assert.deepEqual(
-      seen.people.filter(({ id }) => !named.has(id)),
+      seen.people.filter(({ id }) => viewer.rights.seen !== 'all' && !named.has(id) && !isOpenPerson(plan, one, id)),
       [],
     );
   },
 );
 
-test.prop([plans, viewers])(
-  'without the load a person is told whose hours only their own are, and of leave a year only with the time off to edit',
-  (plan, viewer) => {
-    const { people, worklogs } = planSeen(plan, viewer);
-    const { load, timeOff } = viewer.access.areas;
-    const told = load === 'none' ? worklogs.map(({ person }) => person) : [];
-    const leave = timeOff === 'edit' ? [] : people.filter((one) => one.leave !== undefined).map(({ id }) => id);
+test.prop([plans, ticked, teams])(
+  'a person is told whose hours only those are whose load is open to them',
+  (plan, one, team) => {
+    const people = peopleFor(...heldBy(plan, one), { kind: 'load', act: 'see' });
+    const told = planSeen(plan, viewerOf(plan, one, team)).worklogs.map(({ person }) => person);
     assert.deepEqual(
-      [...told, ...leave].filter((id) => id !== '' && id !== viewer.person),
+      told.filter((id) => !['', one.person].includes(id) && people !== 'all' && !people.includes(id)),
       [],
     );
   },
 );
 
-test.prop([plans, viewers])(
-  'a colleague’s time off is told only with a look at time off, and only once approved',
-  (plan, viewer) => {
-    const { timeOff } = viewer.access.areas;
-    const others = planSeen(plan, viewer).timeOff.filter(({ person }) => person !== viewer.person);
-    const approved = plan.timeOff.filter(({ state }) => state === 'approved').map(({ person }) => person);
-    const given: readonly string[] = { none: [], view: approved, edit: PEOPLE }[timeOff];
-    assert.deepEqual(
-      others.filter(({ person }) => !given.includes(person)),
-      [],
-    );
-  },
-);
+/** Whether the card, the load or the time off of this person is open to the one asking. */
+function isOpenPerson(plan: GanttPlan, one: Ticked, id: string): boolean {
+  const asks = (['people', 'load', 'timeOff'] as const).map((kind) => ({ kind, act: 'see' as const }));
+  const deciding = (['change', 'decide'] as const).map((act) => ({ kind: 'timeOff' as const, act }));
+  return [...asks, ...deciding].some((ask) => {
+    const people = peopleFor(...heldBy(plan, one), ask);
+    return people === 'all' || people.includes(id);
+  });
+}
 
 /** What stands in place of what is not told: a history line's words, and the marks that say less is told. */
 const UNTOLD = ['', 'Payment changed', 'Procurement changed', 'Card changed', 'money', 'paid', 'nameOnly'];
@@ -142,26 +169,31 @@ function sentOfProjects(plan: GanttPlan, viewer: Viewer): Partial<GanttPlan> {
   return { ...sent(plan, viewer), people: [], timeOff: [] };
 }
 
-/** What the viewer would be told with these rights and is not told with their own. */
-function gained(plan: GanttPlan, viewer: Viewer, access: Access, told = sent): string[] {
-  const known = new Set([...textsOf(told(plan, viewer)), ...UNTOLD]);
-  return textsOf(told(plan, { ...viewer, access })).filter((text) => !known.has(text));
+/** What the person would be told as `less` and is not told as they are. */
+function gained(
+  plan: GanttPlan,
+  [one, less]: readonly [Ticked, Ticked],
+  team: readonly string[],
+  told = sent,
+): string[] {
+  const known = new Set([...textsOf(told(plan, viewerOf(plan, one, team))), ...UNTOLD]);
+  return textsOf(told(plan, viewerOf(plan, less, team))).filter((text) => !known.has(text));
 }
 
-test.prop([plans, viewers, someProjects])(
+test.prop([plans, ticked, teams, someProjects])(
   'taking projects away from a person never gives them more of any project’s records',
-  (plan, viewer, taken) => {
-    assert.deepEqual(gained(plan, viewer, withoutProjects(viewer.access, taken), sentOfProjects), []);
+  (plan, one, team, taken) => {
+    assert.deepEqual(gained(plan, [one, withoutProjects(one, taken)], team, sentOfProjects), []);
   },
 );
 
-test.prop([plans, viewers, areaLevels])(
-  'taking rights away from a person never widens what they are sent',
-  (plan, viewer, most) => {
-    assert.deepEqual(gained(plan, viewer, lowered(viewer.access, most)), []);
+test.prop([plans, ticked, teams, someTicks])(
+  'taking ticks out of a person’s role never widens what they are sent',
+  (plan, one, team, taken) => {
+    assert.deepEqual(gained(plan, [one, withoutTicks(one, taken)], team), []);
   },
 );
 
-test.prop([plans, fc.option(fc.constantFrom(...PEOPLE))])('the owner is sent the whole plan', (plan, person) => {
-  assert.deepEqual(planSeen(plan, makeViewer(ROLE_TEMPLATES.owner, person)), plan);
+test.prop([plans, teams])('the owner is sent the whole plan', (plan, team) => {
+  assert.deepEqual(planSeen(plan, { rights: OWNERS_RIGHTS, team: new Set(team) }), plan);
 });

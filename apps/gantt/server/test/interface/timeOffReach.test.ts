@@ -53,7 +53,7 @@ function keptBy(over: Partial<KeptTimeOff>, ...actions: readonly TimeOffAction[]
 }
 
 /** Dana with the right to edit time off. */
-const DECIDER = { role: 'manager', access: { projects: 'all' } } as const;
+const DECIDER = { role: 'manager', access: { projects: 'all', areas: { timeOff: 'edit' } } } as const;
 
 test('AC1: what a member asks for is kept as waiting, asked by them whoever the page names, and shown to them', async () => {
   const dana = await asking();

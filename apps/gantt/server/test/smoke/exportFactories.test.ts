@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The factories of `test/exporting.ts`: their defaults written out, and a fresh object on every call. */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { planSeen } from '../../src/domain/seen.ts';
 import { makeMovedFrom, makeTwoProjectPlan, makeUnplaced, makeWorkspaceView } from '../exporting.ts';
 import { makeViewer } from '../planning.ts';
+import { ROLE_TEMPLATES } from '../setAreas.ts';
 
 test('the settings are Acme’s with a token set, and an override changes only its field', () => {
   const { name, timezone, team, fixed } = makeWorkspaceView();

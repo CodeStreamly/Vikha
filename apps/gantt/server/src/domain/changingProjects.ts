@@ -43,10 +43,10 @@ interface PartsAsked extends Readonly<Partial<ProjectDays>> {
 export type NamingAsked = PartsAsked | { readonly step: number };
 
 /**
- * A change of a project and what it is checked against: the plan's people, the projects its person sees, the ids
+ * A change of a project and what it is checked against: the plan's people, the rights of its person, the ids
  * records are kept under, the starts of the tasks' keys, and now.
  */
-export interface ProjectChanging extends Pick<ClaimedBeside, 'projects' | 'keptUnder' | 'starts'> {
+export interface ProjectChanging extends Pick<ClaimedBeside, 'rights' | 'keptUnder' | 'starts'> {
   readonly change: Omit<ProjectChange, 'summary'>;
   readonly people: ReadonlySet<string>;
   readonly today: IsoDate;
@@ -183,10 +183,10 @@ export function remembered(
  */
 export function changedProject(among: PickedOut, asked: NamingAsked, changing: ProjectChanging): ChangedProject {
   const [held, others] = among;
-  const { change, people, projects, keptUnder, starts, today, at } = changing;
+  const { change, people, rights, keptUnder, starts, today, at } = changing;
   const problem = reasonProblem(change, people);
   if (problem !== null) throw new RefusedError(problem);
-  const beside = { held, others, projects, keptUnder, starts };
+  const beside = { held, others, rights, keptUnder, starts };
   const [next, heading] = askedOf(beside, asked, today);
   refuseNaming(claimsOf(held, next), next.formerNames.length, beside);
   const before = stateOf(held);

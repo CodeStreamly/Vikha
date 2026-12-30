@@ -4,26 +4,56 @@
  * The problems of a plan as one person may see it: the one list the page draws and an agent reads.
  *
  * @security a person limited in what they see - the problems are found in the plan already narrowed to them, so neither
- *   their text nor their number tells of a project, person, task or payment beyond it; a person's week over the norm
- *   and who logged hours on another's task are told only to one with the load area, as the plan's events tell it
+ *   their text nor their number tells of a project, person, task or payment beyond it, and none is told of what is
+ *   shown to them in part, nor asked for one that is only closed to them; a person's week over the norm and who logged
+ *   hours on another's task are told only to one with that person's load, as the plan's events tell it
  */
 import {
   problemSettingsOf,
+  taskPlacesOf,
   problemsOf,
   type GanttPlan,
   type IsoDate,
   type Problem,
+  type ProblemRule,
   type Settings,
 } from '@vikha/domain';
+import type { Rights } from './rights.ts';
+import { isRuleSeen } from './ruleKinds.ts';
 import type { Viewer } from './seen.ts';
-import { isLoadRuleSeen } from './seenHours.ts';
+import { isLoadProblemSeen } from './seenHours.ts';
+import { isItemWhole, isWorkOpen } from './seenItems.ts';
 
-/** The problems on this day of the plan the viewer sees, by the workspace's shared settings (null: none kept). */
-export function problemsSeen(
-  seen: GanttPlan,
-  { access }: Viewer,
-  { today, settings }: { readonly today: IsoDate; readonly settings: Settings | null },
-): Problem[] {
-  const found = problemsOf({ ...seen, today }, problemSettingsOf(settings));
-  return found.filter(({ rule }) => isLoadRuleSeen(access, rule));
+/** The rules that take what is not on the plan for what is not there: an invoice task, a sub-task still open. */
+const OF_ABSENT: ReadonlySet<string> = new Set<ProblemRule>(['noInvoiceTask', 'parentMismatch']);
+
+/** Whether a problem that a record is not there is one for them too: a task they are not sent is no missing one. */
+function isMissingSure(rights: Rights, { rule, project = null }: Problem): boolean {
+  return !OF_ABSENT.has(rule) || isWorkOpen(rights, project);
+}
+
+/** Tells whether somebody is told of a problem of this plan. */
+function tellerOf({ items }: GanttPlan, rights: Rights): (one: Problem) => boolean {
+  const byKey = new Map(items.map((item) => [item.key, item]));
+  return (one) => {
+    if (!isLoadProblemSeen(rights, one) || !isMissingSure(rights, one)) return false;
+    const item = one.key === undefined ? undefined : byKey.get(one.key);
+    const isOfTask = item !== undefined && one.payment === undefined;
+    if (isOfTask) return isItemWhole(rights, item);
+    return isRuleSeen(rights, one.rule, one.project ?? undefined);
+  };
+}
+
+/** What the problems are found by: the day, the workspace's shared settings (null: none kept), the plan nobody's rights cut. */
+interface FoundBy {
+  readonly today: IsoDate;
+  readonly settings: Settings | null;
+  /** Its checks switched off, told to the viewer or not, and where its tasks stand: a week over the norm is judged by them. */
+  readonly whole: Pick<GanttPlan, 'checks' | 'items'>;
+}
+
+/** The problems of the plan the viewer sees. */
+export function problemsSeen(seen: GanttPlan, { rights }: Viewer, { today, settings, whole }: FoundBy): Problem[] {
+  const by = { ...problemSettingsOf(settings), places: taskPlacesOf(whole.items) };
+  return problemsOf({ ...seen, today, checks: whole.checks ?? [] }, by).filter(tellerOf(seen, rights));
 }

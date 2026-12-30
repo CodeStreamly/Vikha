@@ -12,10 +12,11 @@ Each person connects their own AI client, and it works in Vikha for them. Yours 
   client again changes the choice: where you take the tick off, it is disconnected. A company made later is not added by
   itself. A client connected at a company's own address works in that company alone.
 - **What it can read.** The plan with its problems, the team with load and time off, the payments, the purchases, the
-  currency rates, the company's statuses and types, and one task whole, with its comments and history.
+  currency rates, the company's statuses and types, the projects Jira shows, and one task whole, with its comments and
+  history.
 - **What it can record.** Money received, a purchase and time off: entered, changed, taken away and brought back. A
   payment's terms, a person's card without what was agreed with them, a decision about a problem, the statuses and types,
-  a project made or changed, and a [task kept in Vikha](tasks/in-vikha.md): made, changed and commented on.
+  a project made (in Vikha or from Jira) or changed, and a [task kept in Vikha](tasks/in-vikha.md): made, changed and commented on.
 - **It is recorded at once.** A client allowed to record writes straight into Vikha, without your yes there, and the
   history says that an agent did it for you.
 - **See and stop.** The same page, in whichever company you open it, lists each client you connected with its companies.

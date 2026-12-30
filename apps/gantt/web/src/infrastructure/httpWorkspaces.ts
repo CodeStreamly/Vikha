@@ -19,7 +19,7 @@ import {
   type WorkspaceRow,
   type WorkspaceSource,
 } from '../application/workspaces.ts';
-import { ROLES } from './httpMembers.ts';
+import { ROLE_WORDS } from '../application/members.ts';
 import { answered, fieldOf, isTextOrNull, jsonRequest, listedIn, namedOf, oneOf, readRequest } from './serverAnswer.ts';
 import type { Fetch, Reply } from './serverAnswer.ts';
 
@@ -68,7 +68,7 @@ function shownOf(value: unknown): Omit<WorkspaceRow, 'role' | 'url' | 'current' 
 function rowOf(value: unknown): WorkspaceRow | null {
   const [shown, current, expired] = [shownOf(value), fieldOf(value, 'current'), fieldOf(value, 'expired')];
   const said = fieldOf(value, 'role');
-  const role = oneOf(ROLES, said);
+  const role = oneOf(ROLE_WORDS, said);
   if (shown === null || (role === null && said !== null)) return null;
   if (typeof current !== 'boolean' || typeof expired !== 'boolean') return null;
   if (!isAddressOrNone(fieldOf(value, 'url'))) return null;

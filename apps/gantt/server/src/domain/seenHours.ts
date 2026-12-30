@@ -1,16 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The hours of a plan as one without the load area may see them: what each task took, never who logged it or when.
+ * The hours of a plan as one to whom somebody's load is closed may see them: what each task took, never who logged it or when.
  *
  * @remarks
  * A task's hours stand on the first day logged on it, in one record of nobody, as a task's own line already tells; so
  * what was earned and spent by today counts as for everyone, while the curve of the weeks behind counts a task's
- * hours from its first day. The person's own hours stay as logged.
+ * hours from its first day. The hours of those whose load is open, and one's own, stay as logged.
  *
- * @security one without the load area - who logged how much and on which day is told only of themselves
+ * @security one to whom a person's load is closed - how much that person logged and on which day is not told
  */
-import type { Access, ProblemRule, Worklog } from '@vikha/domain';
+import type { CheckDecision, Dismissal, Problem, ProblemRule, Worklog } from '@vikha/domain';
+import type { Rights } from './rights.ts';
 
 /** Nobody of the plan: whose hours those are is not told. */
 const UNTOLD = '';
@@ -21,21 +22,44 @@ function together(one: Worklog, other: Worklog): Worklog {
   return { person: UNTOLD, date, hours: one.hours + other.hours, key: one.key };
 }
 
-/** These hours with this person's own as logged, everybody else's as one record a task. */
-export function hoursUntold(worklogs: readonly Worklog[], person: string | null): Worklog[] {
-  const own = worklogs.filter((log) => log.person === person);
+/** Whether somebody is told how much this person works; one's own load always. */
+export function isLoadSeen(rights: Rights, person: string): boolean {
+  return rights.seesOf('load', person);
+}
+
+/** These hours, of those whose load is open to somebody as logged, everybody else's as one record a task. */
+export function hoursUntold(worklogs: readonly Worklog[], rights: Rights): Worklog[] {
+  const told = worklogs.filter(({ person }) => isLoadSeen(rights, person));
   const byTask = new Map<string, Worklog>();
   for (const log of worklogs) {
-    if (log.person === person) continue;
+    if (isLoadSeen(rights, log.person)) continue;
     byTask.set(log.key, together(byTask.get(log.key) ?? { ...log, hours: 0 }, log));
   }
-  return [...own, ...byTask.values()];
+  return byTask.size === 0 ? [...worklogs] : [...told, ...byTask.values()];
 }
 
 /** The rules of the problems that say how much a person works: a week over the norm, and whose hours are on another's task. */
 const OF_LOAD: ReadonlySet<string> = new Set<ProblemRule>(['overNorm', 'hoursElsewhere']);
 
-/** Whether one with this access is told of the problems of this rule: those about a person's load only with its area. */
-export function isLoadRuleSeen({ areas }: Access, rule: string): boolean {
-  return areas.load !== 'none' || !OF_LOAD.has(rule);
+/** Whose load a problem said not to be one is about: an over-full week's id names them, another's facts do. */
+function saidOf({ rule, id, facts }: Dismissal): string | undefined {
+  return rule === 'overNorm' ? id.split(':')[1] : /(?:^|;)person=(?<person>[^;]+)/u.exec(facts)?.groups?.['person'];
+}
+
+/** Whether a decision about the problems is of nobody's load, or of a load open to somebody; of a check, anybody's. */
+export function isLoadDecisionSeen(rights: Rights, one: CheckDecision | Dismissal): boolean {
+  if (!OF_LOAD.has(one.rule)) return true;
+  if (!('facts' in one)) return rights.mayOthers('load', 'see');
+  const whose = saidOf(one);
+  return whose !== undefined && isLoadSeen(rights, whose);
+}
+
+/**
+ * Whether the problem tells nobody's load, or that of people whose load is open to somebody: of hours on another's task
+ * the assignee's too, or theirs would be taken for somebody else's.
+ */
+export function isLoadProblemSeen(rights: Rights, { rule, person, args }: Problem): boolean {
+  if (!OF_LOAD.has(rule)) return true;
+  const told = rule === 'overNorm' ? [person] : [args['person'], args['assignee']];
+  return told.every((whose) => typeof whose === 'string' && isLoadSeen(rights, whose));
 }

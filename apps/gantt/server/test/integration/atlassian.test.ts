@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
 import { ConfluencePriorities, parsePriorities } from '../../src/infrastructure/atlassian/confluence.ts';
+import { PrioritiesUnreadError } from '../../src/domain/pullFailure.ts';
 import { JiraApi } from '../../src/infrastructure/atlassian/jira.ts';
 import { JiraMirror } from '../../src/infrastructure/atlassian/mirror.ts';
 import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
@@ -257,6 +258,20 @@ test('the priorities are read from the page', async () => {
   );
   const empty = new FakeSite(() => answer({}));
   assert.deepEqual(await new ConfluencePriorities(empty.fakeAccount(), '42').read(), {});
+});
+
+test('the priorities not read are told by the kind of the failure, with what was answered as its cause', async () => {
+  const kindOf = async (given: HttpAnswer): Promise<string | null> => {
+    const page = new ConfluencePriorities(new FakeSite(() => given).fakeAccount(), '42');
+    const error: unknown = await page.read().catch((thrown: unknown) => thrown);
+    return error instanceof PrioritiesUnreadError ? `${error.failure}: ${error.message}; ${String(error.cause)}` : null;
+  };
+  const told = [await kindOf(answer('', 403)), await kindOf(answer('Kim is locked'))];
+  assert.deepEqual(
+    told.map((one) => one?.split(';')[0]),
+    ['access: The priorities were not read', 'unreadable: The priorities were not read'],
+  );
+  assert.match(told.join(' '), /HTTP 403 .*Kim is locked/su);
 });
 
 test('the session signs in and asks for JSON', () => {

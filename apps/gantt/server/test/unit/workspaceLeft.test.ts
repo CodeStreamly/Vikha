@@ -22,6 +22,7 @@ import {
   makeWorkspaceHolidays,
   makeWorkspaceSettings,
 } from '../workspaces.ts';
+import { rightsOn } from '../rights.ts';
 
 /** An automation of the site, the one project the person sees. */
 const SITE = makeAutomation({ id: 'site', project: 'site' });
@@ -45,7 +46,7 @@ function makeChangedParts(): Readonly<Record<keyof Omit<WorkspaceChange, 'automa
 
 /** The workspace after this save by one limited to the site, over the one held in a copy whose environment sets these. */
 function savedBySite(change: WorkspaceChange, held = makeKeptWorkspace(), fixed: Fixed = {}): Workspace {
-  return settingsSaved(change, makeEmail(), makeSaver({ projects: ['site'] }))(held, fixed);
+  return settingsSaved(change, makeEmail(), makeSaver({ rights: rightsOn(['site']) }))(held, fixed);
 }
 
 /** What the save by one limited to the site is refused with; null when it is kept. */

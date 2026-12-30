@@ -30,7 +30,7 @@ who has too much and who has room, among those with open work: a person with non
 
 ## Not yet
 
-- Late work moved ahead (#790); a person's hours a month counted in the problems (#403)
+- Late work moved ahead (#790)
 - The whole load for one who sees only some projects: today they see the hours of those alone (#439)
 - Projects marked paused or closed, whose planned work then loads nobody (#546)
 - Reviews asked of a person: «Rules» has a setting for their hours, and no week counts them (#280)

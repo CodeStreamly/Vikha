@@ -9,7 +9,7 @@
  * restore already made, or any other change since, are refused with what happened. What comes back is what the
  * database kept of the deleted one, never only what the page says it was.
  */
-import { decimal, type LogEntry } from '@vikha/domain';
+import { decimal, type LogEntry, type ReceiptAction, type RoleAct } from '@vikha/domain';
 import { unchangedSince } from './conflict.ts';
 import { byText } from './days.ts';
 import { RefusedError } from './recording.ts';
@@ -90,6 +90,27 @@ export function receiptChanged(
   const [gone, added] = [missingIn(after, before), missingIn(before, after)];
   if (gone.length > 1 || added.length > 1 || gone.length + added.length === 0) return undefined;
   return { before: gone[0] ?? null, after: added[0] ?? null };
+}
+
+/** What each action does to a payment's receipts, and how many of those it had are no more as they were after it. */
+const DONE: Readonly<Record<ReceiptAction, readonly [act: RoleAct, gone: number]>> = {
+  'receipt.add': ['create', 0],
+  'receipt.edit': ['change', 1],
+  'receipt.delete': ['delete', 1],
+  'receipt.restore': ['create', 0],
+};
+
+/**
+ * What a save of receipts takes the right to: what its action says, and to change them when more of those the payment
+ * had are no more as they were than that action touches.
+ */
+export function actsOnReceipts(
+  action: ReceiptAction,
+  before: readonly StoredReceipt[] = [],
+  after: readonly StoredReceipt[] = [],
+): RoleAct[] {
+  const [act, gone] = DONE[action];
+  return missingIn(after, before).length > gone ? [act, 'change'] : [act];
 }
 
 /**

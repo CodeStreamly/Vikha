@@ -9,16 +9,18 @@
  * Another connection's first mark, read after the feed was told, shows that the first follower had its turn to be told.
  */
 import assert from 'node:assert/strict';
-import { workspaceMember, type Access } from '@vikha/domain';
+import { workspaceMember } from '@vikha/domain';
 import { afterEach, test, vi } from 'vitest';
 import { makeApp } from '../../src/interface/http.ts';
 import type { Services } from '../../src/interface/services.ts';
 import { EventReader, followedOver, halves, type MemoryFeed } from '../changing.ts';
-import { MemoryMembers } from '../copying.ts';
+import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { makeSignedInApp } from '../signedIn.ts';
 import { makeFee } from '../support.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import type { Access } from '../setAreas.ts';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -60,7 +62,7 @@ async function makeFollowed(row: Row): Promise<Followed> {
 /** Book a referral fee, of no project unless given, and tell the workspace. */
 async function bookFee({ over, feed }: Followed, project: string | null = null): Promise<void> {
   const change = { action: 'cost.add', by: 'dev-1', comment: 'bank', summary: 'Added' } as const;
-  await over.costs.save({ ...makeFee(), project }, change, 'all');
+  await over.costs.save({ ...makeFee(), project }, change, OWNERS_RIGHTS);
   feed.tell('workspace-1');
 }
 
@@ -175,11 +177,11 @@ test('AC4: rights changed are told as another access; one who leaves is told gon
   assert.deepEqual([gone, await events.next(), followed.feed.followers], [{ event: 'gone', data: 'gone' }, null, 0]);
 });
 
-test('AC4: one who may no longer see the chart is told gone', async () => {
+test('AC4: one invited anew, who is not in yet, is told gone', async () => {
   const followed = await makeFollowed(makeFinance());
   const events = new EventReader(await followed.connect());
   await events.next();
-  await followed.setDana({ role: 'finance', access: { areas: { chart: 'none' } } });
+  await followed.setDana({ role: 'finance', state: 'invited' });
   followed.feed.tell('workspace-1');
   assert.deepEqual([await events.next(), (await followed.connect()).status], [{ event: 'gone', data: 'gone' }, 403]);
 });

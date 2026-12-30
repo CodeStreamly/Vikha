@@ -37,7 +37,7 @@ test('a refresh with no tracker connected is a 409 that says why and names the r
     [
       409,
       {
-        error: 'No tracker account: set its site, project, email and token in the workspace settings',
+        error: 'No tracker account: set its site, email and token in the workspace settings',
         reason: 'not-connected',
       },
     ],

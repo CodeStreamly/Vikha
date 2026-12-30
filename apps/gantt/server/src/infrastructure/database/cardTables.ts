@@ -1,9 +1,63 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The tables of what is kept on people: their cards, every change of one, and the notes on them. */
+/**
+ * The tables of what is kept on people: who is in a workspace and the roles it has, their cards, every change of one, and
+ * the notes on them.
+ */
 import type { CardAgreement } from '@vikha/domain';
-import type { ColumnType } from 'kysely';
-import type { ChangingColumns, HistoryColumns } from './updateTables.ts';
+import type { ColumnType, Generated } from 'kysely';
+import type { ChangingColumns, HistoryColumns, LogColumns, OwnedColumns } from './updateTables.ts';
+
+/** A jsonb column: any value read (validated by its reader), JSON text written. */
+type Json = ColumnType<unknown, string, string>;
+
+/** A column the database fills unless given. */
+type Defaulted<T> = ColumnType<T, T | undefined, T>;
+
+/** One person in one workspace whose role or rights were set, who was invited or who left. */
+interface WorkspaceMembersTable {
+  id: Generated<string>;
+  workspace_id: string;
+  email: string;
+  person: string | null;
+  /** Never `owner`: the database refuses it, since the workspace's settings name the owner. */
+  role: string;
+  access: Json;
+  state: Defaulted<'invited' | 'active' | 'left'>;
+  invited_at: string | null;
+  joined_at: string | null;
+  left_at: string | null;
+  changed_by: string | null;
+  change_note: Defaulted<string>;
+  created_at: Defaulted<string>;
+  updated_at: string | null;
+}
+
+/** One role a workspace changed or made. */
+interface WorkspaceRolesTable {
+  id: Generated<string>;
+  workspace_id: string;
+  /** The id its members name; never `owner`, which is no role. */
+  key: string;
+  name: string | null;
+  can: Json;
+  is_client: Defaulted<boolean>;
+  made_from: string | null;
+  created_at: Defaulted<string>;
+  updated_at: string | null;
+}
+
+/** One change of a role of a workspace. */
+interface WorkspaceRoleLogTable extends Omit<LogColumns, 'at'>, OwnedColumns {
+  /** The role's id, as `workspace_roles.key`. */
+  role: string;
+  /** The role before the change, as JSON; null on the line that made it. */
+  role_before: ColumnType<unknown, string | null, never>;
+  /** The role that those who had a removed one got. */
+  moved_to: string | null;
+  /** The addresses of those who had a removed role, as JSON; null on any other line. */
+  holders: ColumnType<unknown, string | null, never>;
+}
 
 /** The card of one person as it stands now. */
 interface PersonCardsTable extends ChangingColumns {
@@ -39,8 +93,11 @@ interface PersonNotesTable extends ChangingColumns {
   written_at: string;
 }
 
-/** The tables of the cards and the notes by name. */
+/** The tables of the members, the roles, the cards and the notes by name. */
 export interface CardTables {
+  workspace_members: WorkspaceMembersTable;
+  workspace_roles: WorkspaceRolesTable;
+  workspace_role_log: WorkspaceRoleLogTable;
   person_cards: PersonCardsTable;
   person_card_log: PersonCardLogTable;
   person_notes: PersonNotesTable;

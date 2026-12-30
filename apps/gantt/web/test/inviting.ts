@@ -3,16 +3,19 @@
 /**
  * The page's test data for invitations, invented: Omar invited to Acme by Dana, and fakes of the server's invitations.
  */
-import type { WorkspaceMember } from '@vikha/domain';
+import type { TeamMember } from '../src/application/teamPorts.ts';
 import type { Invited as Asked } from '../../design-system/index.d.ts';
 import type { InvitationServer, Invited, OpenInvitation } from '../src/application/invitation.ts';
-import type { RolesReading } from '../src/application/rolesKept.ts';
+import { RolesHeld, type RolesReading } from '../src/application/rolesKept.ts';
 import type { WaitingInvitation, WaitingInvitationSource } from '../src/application/waitingInvitations.ts';
 import { fakeNamedCall } from './calls.ts';
 import { makeEmail } from './fixtures.ts';
 
 /** A member as they are told, for a test whose changes say no roles. */
-export const asTold: RolesReading = { kept: (member) => member, KINDS: [] };
+export const asTold: RolesReading = {
+  ...{ kept: (member) => member, KINDS: [] },
+  ...{ isClients: () => false, held: new RolesHeld() },
+};
 
 /** Omar's invitation to Acme as a member, sent by Dana; `over` changes some of it. */
 export function makeOpenInvitation(over: Partial<OpenInvitation> = {}): OpenInvitation {
@@ -20,7 +23,7 @@ export function makeOpenInvitation(over: Partial<OpenInvitation> = {}): OpenInvi
 }
 
 /** Omar as the server keeps him once invited: off the team, a member; `over` changes some of it. */
-export function makeInvitedMember(over: Partial<WorkspaceMember> = {}): WorkspaceMember {
+export function makeInvitedMember(over: Partial<TeamMember> = {}): TeamMember {
   return { email: makeEmail('omar'), person: null, role: 'member', access: {}, state: 'invited', ...over };
 }
 
@@ -56,7 +59,7 @@ export function fakeInvitations(answers: Answers = {}): {
     await done;
     return answer;
   };
-  const invited = (email: string, given: Partial<WorkspaceMember>): Invited => ({
+  const invited = (email: string, given: Partial<TeamMember>): Invited => ({
     member: makeInvitedMember({ email, ...given }),
     link: LINK,
     until: '2026-12-10',

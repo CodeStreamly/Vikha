@@ -60,6 +60,17 @@ export class ScriptUpgrade implements Upgrade {
   }
 }
 
+/** What stands after the key and its sign in a line of `.env` that names the version, in each form Compose takes. */
+const VERSION_LINE = /^\s*(?:export\s+)?VIKHA_VERSION\s*[=:](.*)/u;
+
+/** A value in quotes, whatever comes after them. */
+const QUOTED = /^\s*(["'])(.*?)\1/u;
+
+/** A value of `.env` as Compose reads it: what the quotes hold, else the text with no comment and no spaces around it. */
+function valueOf(text: string): string {
+  return QUOTED.exec(text)?.[2] ?? text.replace(/\s#.*/u, '').trim();
+}
+
 /** The version in the copy's `.env` (`VIKHA_VERSION=0.5.0`), the one its compose file runs. */
 export class EnvFileVersion implements RunningVersion {
   readonly #folder: string;
@@ -69,18 +80,11 @@ export class EnvFileVersion implements RunningVersion {
     this.#folder = folder;
   }
 
-  /**
-   * The last `VIKHA_VERSION` line's value, quotes taken off; rejects when there is none.
-   *
-   * @knownIssue defect - only the form `VIKHA_VERSION=<version>` is read, not the others Compose takes (#690)
-   */
+  /** The last `VIKHA_VERSION` line's value as Compose reads it; rejects when there is none. */
   async read(): Promise<string> {
     const text = await readFile(join(this.#folder, '.env'), 'utf8');
-    const lines = text.split('\n').filter((line) => /^\s*VIKHA_VERSION=/u.test(line));
-    const value = (lines.at(-1) ?? '')
-      .replace(/^\s*VIKHA_VERSION=/u, '')
-      .trim()
-      .replace(/^(["'])(.*)\1$/u, '$2');
+    const values = text.split('\n').flatMap((line) => VERSION_LINE.exec(line)?.[1] ?? []);
+    const value = valueOf(values.at(-1) ?? '');
     if (value === '') throw new Error(`${join(this.#folder, '.env')} names no VIKHA_VERSION`);
     return value;
   }

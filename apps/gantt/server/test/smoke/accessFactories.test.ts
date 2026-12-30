@@ -5,7 +5,6 @@
  * every call, an override that changes only its field, and the PKCE shapes the domain accepts.
  */
 import assert from 'node:assert/strict';
-import { ROLE_TEMPLATES } from '@vikha/domain';
 import { test } from 'vitest';
 import { isChallenge, isVerifier, redirectProblem } from '../../src/domain/access.ts';
 import { makeCodePlace, makeConnectionParts, makeVerified } from '../access.ts';
@@ -19,6 +18,7 @@ import {
   makeRegistration,
   makeTokenAsk,
 } from '../factories.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 test('a registration is the Acme Agent with one callback on its own machine, which the domain lets it register', () => {
   const registration = makeRegistration();
@@ -120,8 +120,8 @@ test('a caller holds the key of the copy’s first workspace as its owner, unles
       true,
       'http://127.0.0.1/mcp',
       {
-        ...{ mayPropose: true, isOwner: true, canReachCopy: true, access: ROLE_TEMPLATES.owner, person: null },
-        member: { role: 'owner', access: {}, state: 'active' },
+        ...{ mayPropose: true, isOwner: true, canReachCopy: true, person: null },
+        rights: OWNERS_RIGHTS,
       },
     ],
   );

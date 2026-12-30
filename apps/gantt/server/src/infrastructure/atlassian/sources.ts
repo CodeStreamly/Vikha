@@ -10,7 +10,7 @@ import type { TrackerAccounts } from '../../application/trackerPorts.ts';
 import { publicOnly, trackerSend } from '../publicAddress.ts';
 import { minuteIn } from '../zone.ts';
 import { JiraAccounts } from './accounts.ts';
-import { NoCredentials, type JiraCache } from './cache.ts';
+import { NoCredentials, NothingChosen, type JiraCache } from './cache.ts';
 import { ConfluencePriorities } from './confluence.ts';
 import { JiraApi } from './jira.ts';
 import { JiraMirror } from './mirror.ts';
@@ -36,7 +36,7 @@ export function trackerAccounts(): TrackerAccounts {
   return new JiraAccounts(publicOnly(trackerSend));
 }
 
-/** Jira mirrored into the cache, and the priorities page, when the account is set; else the cache alone. */
+/** Jira mirrored into the cache, and the priorities page, when the account is set and a project of it chosen; else the cache alone. */
 export function trackerSources(
   given: TrackerAccount | null,
   { cache, page, shape }: TrackerPlaces,
@@ -44,6 +44,7 @@ export function trackerSources(
 ): readonly [TaskSource, Priorities | null] {
   if (given === null) return [new NoCredentials(cache, shape), null];
   const { projects, ...signedIn } = given;
+  if (projects.length === 0) return [new NothingChosen(cache, shape), null];
   const account = { ...signedIn, send: publicOnly(trackerSend) };
   const minute = (): string => minuteIn(new Date(), zone);
   return [

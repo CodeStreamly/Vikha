@@ -41,7 +41,7 @@ interface Opening {
   /** The workspace held (none: one a demo is made in), its parts made as a workspace beside the copy's first. */
   readonly open: (workspace: Workspace | null) => Promise<CopyWorkspace>;
   /** Who is in the workspace held, as its rights guard finds them. */
-  readonly teamOf: (held: CopyWorkspace) => Pick<TeamAccess, 'memberOf' | 'members' | 'isByAccountAlone'>;
+  readonly teamOf: (held: CopyWorkspace) => Pick<TeamAccess, 'memberOf' | 'wordOf' | 'members' | 'isByAccountAlone'>;
 }
 
 /** The name and the address as they are kept (null: made from the name); refused when either is not one. */
@@ -103,7 +103,7 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     const held = await this.of(id);
     const workspace = held?.held() ?? null;
     if (held === null || workspace === null) return null;
-    return membershipOf(workspace, await this.#opening.teamOf(held).memberOf(email));
+    return membershipOf(workspace, this.#opening.teamOf(held), email);
   }
 
   /** The workspace as the person's list shows it: with how many are in it by now, and the day they last came in. */

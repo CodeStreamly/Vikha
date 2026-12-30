@@ -17,6 +17,7 @@ import type {
   SignInAsked,
   SignInProof,
 } from '../src/application/signInPorts.ts';
+import type { GivenTold } from '../src/domain/rolesTold.ts';
 import type { HttpAnswer } from '../src/infrastructure/http.ts';
 import { SupabaseIdentities } from '../src/infrastructure/supabase/identities.ts';
 import { answersInTurn } from './http.ts';
@@ -162,7 +163,10 @@ export function makeStrangerEmail(): string {
 }
 
 /** What a session says an owner may do: all of it. */
-const OWNERS: MemberRights = { role: 'owner', access: {}, state: 'active' };
+const OWNERS: MemberRights & GivenTold = {
+  ...{ role: 'owner', access: {}, state: 'active' },
+  ...{ word: 'owner', roles: [], except: [] },
+};
 
 /** Dana as a workspace knows her: dev-1 on the team, its owner, no photo; `over` changes some of it. */
 export function makeViewerNamed(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
@@ -172,7 +176,7 @@ export function makeViewerNamed(over: Readonly<Record<string, unknown>> = {}): R
 
 /** The person a session names: Dana, the workspace's owner, with what she may do, making projects too; `over` changes some of it. */
 export function makePersonNamed(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
-  return { ...makeViewerNamed(), rights: OWNERS, newProjects: true, ...over };
+  return { ...makeViewerNamed(), rights: OWNERS, roles: [], newProjects: true, ...over };
 }
 
 /**
