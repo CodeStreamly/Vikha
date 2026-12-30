@@ -31,6 +31,10 @@
  * - `VIKHA_LOCK_LOGIN`, `VIKHA_LOCK_PASSWORD`: one login and password the browser asks for before anything of the copy
  *   (`interface/lock.ts`); none by default, both or neither, the password of 20 characters or more. `/health` then names
  *   no version to who has not given them, so a copy with an updater of its own is not given a lock.
+ * - `VIKHA_SIGN_UP`: `open` lets in anybody a way of signing in vouches for, to make workspaces of their own, as the
+ *   hosted Vikha does (#394); `invited`, the default, only those a workspace invited.
+ * - `VIKHA_COPY_OWNER`: the email of the account whose the copy is, whichever workspaces it holds; an open sign-up needs
+ *   it. By default the copy is its first workspace's owner's.
  * - `WORKSPACE_ADDRESSES`: `local` leaves out such a pattern under a public name (`domain/hostPatterns.ts`); `all`, the
  *   default, takes every one listed.
  * - `VIKHA_PORT`: the port a person opens the copy at on its own machine, `PORT` by default. From it and
@@ -69,7 +73,7 @@ import { connect, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbWorkspaceAddresses } from './infrastructure/database/workspaceAddresses.ts';
 import { DbChannel, DbNightLog, DbNightSwitch, DbRates } from './infrastructure/database/stores.ts';
-import { hostsOf, lockOf, ownSignIn, signInSetupFor } from './copySignIn.ts';
+import { hostsOf, lockOf, ownSignIn, signInSetupFor, signUpOf } from './copySignIn.ts';
 import { copyOver, namedOver, servicesOf, type CopyWide } from './served.ts';
 import { ServedCopy } from './servedCopy.ts';
 import { foundUp, JsonPaymentsFile } from './infrastructure/files.ts';
@@ -172,7 +176,8 @@ function copyWide(
   const rates = new RateService(new NbuApi(), new DbRates(db), clock);
   const updates = updatesFor(env, copy, { ...stores, clock, zoned: following(workspace), reporter });
   const { version, build } = copy;
-  return { version, build, reporter, rates, updates, names: sealerOf(env), moment: new SystemMoment(), signInSetup };
+  const own = { names: sealerOf(env), moment: new SystemMoment(), ...signUpOf(env) };
+  return { version, build, reporter, rates, updates, signInSetup, ...own };
 }
 
 /**

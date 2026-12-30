@@ -249,36 +249,6 @@ void test('#385 AC4: one is told not in the workspace by a 403 alone; a 401 that
   assert.deepEqual(session, { person: null, ways: ['google'], names: [] });
 });
 
-/** The session read from an answer with this status and body, where an account signs in. */
-function answered(status: number, body: object): Promise<PageSession> {
-  return httpSession(fakeServer(status, { ways: ['google'], ...body }).fetchFn).read();
-}
-
-void test('whoever is not the copy’s owner is read as told so, in a workspace or in none', async () => {
-  const person = makeSignedInPerson();
-  const inNone = { reason: 'no-workspace', account: { name: 'Omar', email: makeEmail('omar') }, add: false };
-  assert.deepEqual(
-    [
-      (await answered(200, { person, copyOwner: false })).isCopyOwner,
-      (await answered(403, { ...inNone, copyOwner: false })).isCopyOwner,
-    ],
-    [false, false],
-  );
-});
-
-void test('an answer that says nothing of the copy’s owner, or not plainly, is read as saying nothing', async () => {
-  const person = makeSignedInPerson();
-  const said = await Promise.all(
-    [{}, { copyOwner: true }, { copyOwner: null }, { copyOwner: 'false' }, { copyOwner: 0 }].map((owner) =>
-      answered(200, { person, ...owner }),
-    ),
-  );
-  assert.deepEqual(
-    said.map((session) => 'isCopyOwner' in session),
-    [false, false, false, false, false],
-  );
-});
-
 void test('#385 AC4: a refusal for another reason is no session, and is told by its status', async () => {
   const other = { error: 'This request came from another address', ways: ['google'] };
   assert.equal(await readOutcome(403, other), 'The session could not be read: HTTP 403');

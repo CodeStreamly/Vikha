@@ -14,7 +14,7 @@ import { onlyHere, openHere } from '../application/ownAddress.ts';
 import type { ErrorReporter } from '../application/ports.ts';
 import type { ProfileStore } from '../application/profile.ts';
 import {
-  canManageCopy,
+  makesWorkspaces,
   type OwnSession,
   type PageSession,
   type SignedInPerson,
@@ -101,7 +101,7 @@ function isMakingFirst(
 
 /** Whose list it is, for a person who is in. */
 function ownOf({ person: { name, email }, ...session }: OwnSession): Listed['whose'] {
-  return { name, email, canAdd: canManageCopy(session) };
+  return { name, email, canAdd: makesWorkspaces(session) };
 }
 
 /**

@@ -80,7 +80,8 @@ function isClosed(c: Ctx): boolean {
  */
 async function closedFor(c: Ctx, doors: Doors, served: ServedWorkspaces): Promise<Met> {
   const { found, outside } = await personOrAccount(c, doors, served);
-  return { found: found ?? ((await isOfNone(c, served)) ? outside : null), outside };
+  if (outside === null) return { found, outside };
+  return { found: (await isOfNone(c, served, outside)) ? outside : null, outside };
 }
 
 /** Whether a request that names nobody is the owner's: on a copy without sign-in, but never at a workspace's address. */

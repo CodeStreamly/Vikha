@@ -44,20 +44,27 @@ interface ServedEmpty {
   readonly signing: SettingUp;
 }
 
-/** The services of a copy that holds no workspace, as the server makes them. */
-export async function serveEmpty(): Promise<ServedEmpty> {
+/** Nobody: the environment names no owner of the copy. */
+const NO_ONE: string | null = null;
+
+/** The services over a copy whose workspace here is none, as the server makes them; `over` says of the copy as a whole. */
+export async function serveEmpty({
+  isSignUpOpen = false,
+  namedOwner = NO_ONE,
+  holdsNone = true,
+} = {}): Promise<ServedEmpty> {
   const [memory, signing, reporter] = [await openCopy(), await openSettingUp(), new KeptReports()];
   const read: unknown[] = [];
   const { version, build, rates, updates, names, moment, signInSetup } = await services(folder(), reporter);
   const around = {
     env: {},
     db: openDatabase((event) => read.push(event.query.parameters.at(-1))),
-    wide: { version, build, rates, updates, reporter, names, moment, signInSetup },
+    wide: { version, build, isSignUpOpen, namedOwner, rates, updates, reporter, names, moment, signInSetup },
     named: {
       names: new MemoryEnteredNames(),
       belongs: () => Promise.resolve(false),
       isShut: () => Promise.resolve(false),
-      holdsNone: () => Promise.resolve(true),
+      holdsNone: () => Promise.resolve(holdsNone),
       claim: () => Promise.resolve(),
     },
     feed: new MemoryFeed(),

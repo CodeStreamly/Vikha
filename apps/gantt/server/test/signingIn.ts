@@ -199,7 +199,7 @@ export function makeProof(overrides: Partial<SignInProof> = {}): SignInProof {
 const no = (): Promise<boolean> => Promise.resolve(false);
 
 /** A copy that holds a workspace, where nobody belongs beside its own people, and nobody is invited. */
-export const NOBODY = { holdsNone: no, belongs: no, isInvited: no };
+export const NOBODY = { isSignUpOpen: false, namedOwner: null, holdsNone: no, belongs: no, isInvited: no };
 
 /** The door of a copy that lets in the people of its team, as one whose people were never invited one by one. */
 export function teamDoor(copy: Parameters<typeof doorOf>[0]): Door {

@@ -26,4 +26,5 @@ paths:
   (`product/own-copy.md`). On CodeStreamly's hosted Vikha anyone makes a workspace, and what the copy shares is
   CodeStreamly's.
 - The server refuses everybody else, whatever the page shows (#472). Until #472 is built the copy's one administrator
-  is the owner of the workspace it was installed with.
+  is the account its environment names (a hosted Vikha always names one), else the owner of the workspace it was
+  installed with.

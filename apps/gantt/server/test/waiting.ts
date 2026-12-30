@@ -21,7 +21,7 @@ import { slotFor } from '../src/interface/signIns.ts';
 import { CountingSecrets, StoppedMoment } from './access.ts';
 import { makeKeptWorkspace } from './copying.ts';
 import { makeEmail } from './factories.ts';
-import { HostBrowser } from './hostBrowser.ts';
+import { HostBrowser, type AnswerAt } from './hostBrowser.ts';
 import { makeSentInvitation, MemoryInvitations } from './inviting.ts';
 import { MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { openNamedCopy, servedOver, type NamedMemoryCopy } from './naming.ts';
@@ -65,11 +65,16 @@ function makeTwo(): MemoryWorkspaces {
   return kept;
 }
 
-/** Where the copy is, whose account signs in, and whether it never held a workspace. */
+/**
+ * Where the copy is, whose account signs in, whether it never held a workspace, whether its sign-up is open, and whom
+ * its environment names as its owner (null: nobody).
+ */
 interface Waiting {
   readonly on?: keyof typeof HOSTS;
   readonly account?: SignedIn;
   readonly isEmpty?: boolean;
+  readonly isSignUpOpen?: boolean;
+  readonly namedOwner?: string | null;
 }
 
 /**
@@ -80,6 +85,8 @@ export async function waitingCopy({
   on = 'net',
   account = makeOmar(),
   isEmpty = false,
+  isSignUpOpen = false,
+  namedOwner = null,
 }: Waiting = {}): Promise<WaitingCopy> {
   const named = await openNamedCopy(isEmpty ? new MemoryWorkspaces() : makeTwo());
   await named.first.copy.enter(makeEmail());
@@ -92,12 +99,24 @@ export async function waitingCopy({
   const belongs = (email: string): Promise<boolean> => named.workspaces.belongs(email);
   const isInvited = (email: string): Promise<boolean> => invitations.hasOpen(email);
   const holdsNone = (): Promise<boolean> => named.workspaces.holdsNone();
-  const door = doorOf(named.first.copy, { holdsNone, belongs, isInvited });
+  const door = doorOf(named.first.copy, { isSignUpOpen, namedOwner, holdsNone, belongs, isInvited });
   const signIn = new SignInService(identities, new CountingSecrets(), door);
   const [root, reporter] = [folder(), new KeptReports()];
-  const served = servedOver({ ...(await services(root, reporter)), invitations, signIn }, named);
+  const wide = { isSignUpOpen, namedOwner, invitations, signIn };
+  const served = servedOver({ ...(await services(root, reporter)), ...wide }, named);
   const app = makeApp(served.first(), { static: root, hosts: new Set(HOSTS[on]) }, served);
   return { app, browser: new HostBrowser(app), named, identities, store, reports: reporter.reports };
+}
+
+/** The name and owner of every workspace the copy holds, its first one first. */
+export function ownersIn({ named }: Pick<WaitingCopy, 'named'>): unknown[] {
+  const { kept, beside } = named.first.store;
+  return [kept, ...beside].filter((one) => one !== null).map(({ name, settings }) => [name, settings.owner]);
+}
+
+/** Lumen Works asked for at `lumen`, empty, by whoever is in this browser. */
+export function lumenFrom(browser: HostBrowser, origin = NET): Promise<AnswerAt> {
+  return browser.ask(`${origin}/api/workspaces`, { method: 'POST', body: { name: 'Lumen Works', address: 'lumen' } });
 }
 
 /** Omar invited into this workspace (Acme unless a test says) by Dana, as finance. */

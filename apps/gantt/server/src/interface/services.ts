@@ -39,14 +39,18 @@ export interface Services extends ServedParts {
   readonly planEvents: PlanEventsService;
   /** The marks of what a person may see, each time it changes: an open page's stream. */
   readonly changes: ChangesService;
-  readonly settings: SettingsStore;
-  readonly rates: RateService;
-  /** Versions and updates: the newest release, and the update Settings starts. */
-  readonly updates: UpdateService;
   /** The product's version, from version.txt. */
   readonly version: string;
   /** The short commit the server was built from; empty when not built from one. */
   readonly build: string;
+  readonly settings: SettingsStore;
+  readonly rates: RateService;
+  /** Versions and updates: the newest release, and the update Settings starts. */
+  readonly updates: UpdateService;
+  /** Whether anybody a way of signing in vouches for comes into the copy and makes workspaces of their own (#394). */
+  readonly isSignUpOpen: boolean;
+  /** The account the environment names as the copy's owner, in lower case; null: whoever owns its first workspace is. */
+  readonly namedOwner: string | null;
   readonly reporter: ErrorReporter;
   /** The workspace's agent key, which `/mcp` asks for. */
   readonly agentKeys: AgentKeys;

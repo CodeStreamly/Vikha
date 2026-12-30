@@ -5,6 +5,7 @@
  * own: over the sign-in server the environment names, else over that client; and the members it lets in.
  */
 import type { Kysely } from 'kysely';
+import { z } from 'zod';
 import type { OwnSignIn } from './application/ownSignIn.ts';
 import type { CalendarAccounts, ErrorReporter, Identities, MembersStore } from './application/ports.ts';
 import { SignInService } from './application/signIn.ts';
@@ -35,11 +36,17 @@ export function signInAuth(env: Env): SupabaseAuth | null {
   return { browser, server, key: value(env, 'VIKHA_SIGN_IN_KEY'), ways: ways.filter((way) => way !== '') };
 }
 
-/** The patterns that count (`WORKSPACE_ADDRESSES`), all when unset; a RangeError for a word that is neither. */
+/** Which of the two words the environment says by this name, the second when unset; a RangeError for any other. */
+function wordOf<Word extends string>(env: Env, name: string, words: readonly [Word, Word]): Word {
+  const given = value(env, name, words[1]);
+  const word = words.find((one) => one === given);
+  if (word === undefined) throw new RangeError(`${name} is ${words.join(' or ')}, not ${given}`);
+  return word;
+}
+
+/** The patterns that count (`WORKSPACE_ADDRESSES`), all when unset. */
 function patternScopeOf(env: Env): PatternScope {
-  const given = value(env, 'WORKSPACE_ADDRESSES', 'all');
-  if (given !== 'local' && given !== 'all') throw new RangeError(`WORKSPACE_ADDRESSES is local or all, not ${given}`);
-  return given;
+  return wordOf(env, 'WORKSPACE_ADDRESSES', ['local', 'all']);
 }
 
 /**
@@ -68,6 +75,39 @@ export function lockOf(env: Env): Lock | null {
   }
   if (lock.password.length >= SHORTEST) return lock;
   throw new Error(`VIKHA_LOCK_PASSWORD is ${String(SHORTEST)} characters or more, better made than thought up`);
+}
+
+/**
+ * Whether anybody a way of signing in vouches for comes into the copy and makes workspaces of their own (`VIKHA_SIGN_UP`).
+ *
+ * @throws a RangeError for a word that is neither, rather than leave the copy open or shut by a slip.
+ */
+export function isSignUpOpen(env: Env): boolean {
+  return wordOf(env, 'VIKHA_SIGN_UP', ['open', 'invited']) === 'open';
+}
+
+/** An address of a mailbox. */
+const ADDRESS = z.email();
+
+/**
+ * The account the environment names as the copy's owner (`VIKHA_COPY_OWNER`), in lower case; null when it names nobody,
+ * and the copy is then its first workspace's owner's.
+ *
+ * @throws an Error for what is no address, which is not repeated, and when a copy with an open sign-up names nobody:
+ * whoever made its first workspace would own it.
+ */
+export function namedOwnerOf(env: Env): string | null {
+  const given = value(env, 'VIKHA_COPY_OWNER').trim().toLowerCase();
+  if (given === '' && isSignUpOpen(env))
+    throw new Error('VIKHA_SIGN_UP=open needs VIKHA_COPY_OWNER, the owner’s email');
+  if (given === '') return null;
+  if (!ADDRESS.safeParse(given).success) throw new RangeError('VIKHA_COPY_OWNER is an email address');
+  return given;
+}
+
+/** Who comes into the copy, and whose it is, as its environment says. */
+export function signUpOf(env: Env): { readonly isSignUpOpen: boolean; readonly namedOwner: string | null } {
+  return { isSignUpOpen: isSignUpOpen(env), namedOwner: namedOwnerOf(env) };
 }
 
 /** Whether the copy is on its own machine: every host name it answers is local (`interface/hosts.ts`). */

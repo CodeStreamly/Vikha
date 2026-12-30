@@ -131,6 +131,15 @@ void test('whoever is not the copy’s owner is offered no workspace to make in 
   );
 });
 
+void test('#394 AC7: whoever makes workspaces in a copy not their own is offered one in the list', async () => {
+  const { asides, picked } = makeAsides(makeUnopened());
+  await asides.pick({ ...makeDanas(), isCopyOwner: false, canMakeWorkspaces: true });
+  assert.deepEqual(
+    picked.map((props) => 'onNew' in props),
+    [true],
+  );
+});
+
 void test('AC3: an account in no workspace is shown its invitations, its workspaces never asked for', async () => {
   const { asides, picked, reports } = makeAsides(new Error('HTTP 401'), [makeWaitingInvitation()]);
   const waiting = { name: 'Omar', email: makeEmail('omar'), canAdd: false };

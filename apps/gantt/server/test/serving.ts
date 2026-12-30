@@ -104,7 +104,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     tasks: tasksOver(ownTasks, { plans, clock: CLOCK }),
     ...{ decisions, timeOff, cards, notes, work, profiles },
     updates: new UpdateService(RUNNING, new FakeReleases(), null),
-    ...{ version: '1.4.0', build: 'abc1234', reporter },
+    ...{ version: '1.4.0', build: 'abc1234', isSignUpOpen: false, namedOwner: null, reporter },
     ...{ ...keys, ...agents, signIn: null, signInSetup: null, workspace, team: members },
     invitations: invitationsIn(members, store),
     changes: followedOver(followed).changes,

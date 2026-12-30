@@ -62,7 +62,8 @@ export interface WaitingAccount {
  * `isEmpty` only to somebody signed out of a copy with no workspace yet, whose maker will own it; `outsider` only
  * when whoever asks is signed in but not in the workspace at the address; `waiting` only when they are in no workspace
  * at all; `copyAddress`, the copy's own too, only at a workspace's address, to a person in it and to somebody in none; `lead` only at the copy's own address on its own machine, the
- * address of the workspace its pages go on to; `isCopyOwner` only on a copy on a server, to whoever is not its owner.
+ * address of the workspace its pages go on to; `isCopyOwner` only on a copy on a server, to whoever is not its owner,
+ * and `canMakeWorkspaces` beside it only where they make workspaces of their own all the same (#394).
  */
 export interface PageSession {
   readonly person: SignedInPerson | null;
@@ -75,6 +76,7 @@ export interface PageSession {
   readonly outsider?: Outsider;
   readonly waiting?: WaitingAccount;
   readonly isCopyOwner?: false;
+  readonly canMakeWorkspaces?: true;
 }
 
 /** The session of somebody who is signed in, or entered by name. */
@@ -109,13 +111,18 @@ export async function readSession(source: SessionSource, reporter: ErrorReporter
 }
 
 /**
- * Whether the page offers what only the copy's owner does: updating the copy and making a workspace.
+ * Whether the page offers what only the copy's owner does: updating the copy.
  *
  * @remarks
  * The server refuses everybody else, whatever the page offers.
  */
 export function canManageCopy({ isCopyOwner }: Pick<PageSession, 'isCopyOwner'>): boolean {
   return isCopyOwner !== false;
+}
+
+/** Whether the page offers making a workspace: to the copy's owner, and to whoever is told they make their own there. */
+export function makesWorkspaces(session: Pick<PageSession, 'isCopyOwner' | 'canMakeWorkspaces'>): boolean {
+  return canManageCopy(session) || session.canMakeWorkspaces === true;
 }
 
 /** Whether the page shows the sign-in instead of the plan: nobody is signed in and the copy signs in somehow. */

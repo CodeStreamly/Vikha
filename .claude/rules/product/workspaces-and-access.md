@@ -22,9 +22,9 @@ paths:
   them, and the first teammates, and ends with a choice: the example (invented data, deleted in one action) or empty
   (#386). Who is new to a copy and may make one meets these steps at once; the last makes it, its maker on its team.
 - **A person's own settings are apart from the workspace's**: each has its own menu and its own window (#397).
-- **Who owns a copy:** whoever makes the first workspace of a copy that holds none. A workspace with no owner yet (from
-  before owners) goes, on a server, to the first of its team who signs in; on its own machine, to the first who enters,
-  by name or account. The owner deletes the whole workspace for good, by its name; nothing brings it back.
+- **Who owns a copy:** the account its environment names, else whoever makes the first workspace of an empty copy. A
+  workspace with no owner yet (from before owners) goes, on a server, to the first of its team who signs in; on its own
+  machine, to the first who enters. The owner deletes the whole workspace for good, by its name; nothing brings it back.
 - One account can belong to several workspaces: its own (owner) and others' (invited), and moves between them in the
   switcher, never by looking for an address. The owner sees everything.
 - **The switcher lists every workspace this browser has entered**, each under its own sign-in (a name on a local

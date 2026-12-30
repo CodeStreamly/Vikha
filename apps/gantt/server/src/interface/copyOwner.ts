@@ -6,7 +6,7 @@
  *
  * @security what the whole copy shares - on a server only the copy's owner changes it, from whichever workspace
  */
-import { ownsCopy } from '../application/copyOwner.ts';
+import { ownsCopy, type CopyOwned } from '../application/copyOwner.ts';
 import type { Ctx } from './answering.ts';
 import { isLocalCopy } from './hosts.ts';
 import type { Services } from './services.ts';
@@ -18,21 +18,23 @@ interface Asking {
 }
 
 /** Whether the asker is the owner of the copy that answers the request, `first` its first workspace's services. */
-export function isOwnerOfCopy(c: Ctx, first: Pick<Services, 'workspace'>, asking: Asking): Promise<boolean> {
-  return ownsCopy(first.workspace, { ...asking, isOnOwnMachine: isLocalCopy(c) });
+export function isOwnerOfCopy(c: Ctx, first: CopyOwned, asking: Asking): Promise<boolean> {
+  return ownsCopy(first, { ...asking, isOnOwnMachine: isLocalCopy(c) });
 }
 
 /**
- * What the session tells a person of the copy's owner: `copyOwner: false` on a server when they are not, nothing
- * otherwise, `first` being the copy's first workspace's services.
+ * What the session tells a person of the copy's owner: `copyOwner: false` on a server when they are not, with
+ * `add: true` where they make workspaces all the same (#394); nothing otherwise, `first` being the copy's first
+ * workspace's services.
  *
  * @remarks
  * On the copy's own machine nobody is told anything: what they may do is their rights in the workspace they are in.
  */
 export async function toldOfOwner(
   c: Ctx,
-  first: Pick<Services, 'workspace'>,
+  first: CopyOwned & Pick<Services, 'isSignUpOpen'>,
   email: string,
-): Promise<{ readonly copyOwner?: false }> {
-  return (await isOwnerOfCopy(c, first, { email, isAllowedHere: true })) ? {} : { copyOwner: false };
+): Promise<{ readonly copyOwner?: false; readonly add?: true }> {
+  if (await isOwnerOfCopy(c, first, { email, isAllowedHere: true })) return {};
+  return { copyOwner: false, ...(first.isSignUpOpen && { add: true }) };
 }

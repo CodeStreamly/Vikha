@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Who makes a workspace (`product/copy-administrators.md`): on a server the copy's owner alone, asked for at each request before
- * the routes that make one (`switcher.ts`), or, while the copy holds no workspace at all, whoever signed in, who then
- * makes its first and owns the copy (#386); on the copy's own machine whoever they let.
+ * the routes that make one (`switcher.ts`), or, while the copy holds no workspace at all and its environment names no
+ * owner, whoever signed in, who then makes its first and owns the copy (#386), or, where its sign-up is open, whoever signed in (#394); on the copy's own
+ * machine whoever they let.
  *
- * @security making a workspace - on a server only the copy's owner, whichever workspace they are in, and for a copy with
- * none its first alone, so of two who ask at once the later gets 403, as all others do
+ * @security making a workspace - on a server only the copy's owner, whichever workspace they are in, unless its sign-up
+ * is open; for a copy with none its first alone, so of two who ask at once the later gets 403, as all others do
  */
-import type { Hono, MiddlewareHandler } from 'hono';
+import type { Hono } from 'hono';
 import { copyOwnersOnly } from '../domain/copyOwner.ts';
-import { holdsNone } from './accountInNone.ts';
+import { isUnowned } from './accountInNone.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
 import { isOwnerOfCopy } from './copyOwner.ts';
 import type { ServedWorkspaces } from './services.ts';
@@ -31,19 +32,17 @@ export function notMade(c: Ctx): Response {
   return json(c, 403, { error: copyOwnersOnly('makes a workspace') });
 }
 
-/** The refusal of whoever may make none on a server: before the body is read, so nothing is made. */
-function makersOnly(served: ServedWorkspaces): MiddlewareHandler<Bound> {
-  return async (c, next) => {
+/**
+ * The guard of the two routes that make a workspace, added before them: whoever may make none on a server is refused
+ * before the body is read, so nothing is made.
+ */
+export function makingGuard(app: Hono<Bound>, served: ServedWorkspaces): void {
+  app.use(async (c, next) => {
     if (!isMaking(c)) return next();
     const email = c.get('signedIn')?.email ?? null;
     if (await isOwnerOfCopy(c, served.first(), { email, isAllowedHere: true })) return next();
-    if (!(await holdsNone(served))) return notMade(c);
-    c.set('makesFirst', true);
+    if (await isUnowned(served)) c.set('makesFirst', true);
+    else if (!served.first().isSignUpOpen) return notMade(c);
     return next();
-  };
-}
-
-/** The guard of the two routes that make a workspace, added before them. */
-export function makingGuard(app: Hono<Bound>, served: ServedWorkspaces): void {
-  app.use(makersOnly(served));
+  });
 }

@@ -101,7 +101,7 @@ export class SignInService {
 
   /**
    * The session for the code the provider sent back, and whose it is, only for someone who belongs to a workspace of
-   * the copy or has an open invitation into one, or for anyone while the copy holds none, whose first they may make.
+   * the copy or has an open invitation into one, or for anyone where the copy is open to them, to make their own.
    *
    * @remarks
    * Anyone with an account at the provider can come back with a code; a person whose verified email belongs nowhere
@@ -130,9 +130,9 @@ export class SignInService {
     return { admits: vouched(entrance.admits), enters: vouched(entrance.enters) };
   }
 
-  /** Why this person may not come in; null when they are the first into an empty copy, belong to it, or are invited. */
+  /** Why this person may not come in; null when they belong to the copy, are invited, or it is open to anybody. */
   async #refusal(person: SignedIn): Promise<NotSignedIn | null> {
-    const isIn = (await this.#admits(person)) || (await this.#invited(person)) || (await this.#isFirst(person));
+    const isIn = (await this.#admits(person)) || (await this.#invited(person)) || (await this.#isNewcomer(person));
     return isIn ? null : notAdmitted(person.email);
   }
 
@@ -146,7 +146,7 @@ export class SignInService {
    * null for a session that names nobody now, or an address nobody vouches for.
    *
    * @security an account in no workspace - known only to be told so, to be shown the invitations sent to its address
-   * and accept one, and, on a copy on its own machine or one that holds none, to make a workspace; everything else asks
+   * and accept one, and, on a copy on its own machine or one open to them, to make a workspace; everything else asks
    * `standing`
    */
   async account(carried: Carried, renewing: Renewing): Promise<Known | null> {
@@ -223,9 +223,9 @@ export class SignInService {
     return true;
   }
 
-  /** Whether this vouched-for person comes into a copy that holds no workspace: nothing is made for them (#386). */
-  async #isFirst(person: SignedIn): Promise<boolean> {
-    return this.#vouched(person) && this.#door.holdsNone();
+  /** Whether this vouched-for person comes into a copy open to anybody: nothing is made for them (#386, #394). */
+  async #isNewcomer(person: SignedIn): Promise<boolean> {
+    return this.#vouched(person) && this.#door.isOpen();
   }
 
   /**

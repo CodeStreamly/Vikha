@@ -17,7 +17,7 @@
  */
 import { ledTo, type PageAt } from '../application/ownAddress.ts';
 import {
-  canManageCopy,
+  makesWorkspaces,
   mustSignIn,
   type OwnSession,
   type PageSession,
@@ -73,7 +73,7 @@ function asideOf<W extends Address>(window: W, session: PageSession, screens: Sc
   if (person === null) return null;
   if (isMakingWorkspace(search)) {
     return () => {
-      if (canManageCopy(session)) screens.make({ ...session, person });
+      if (makesWorkspaces(session)) screens.make({ ...session, person });
       else openStart(window, session, screens);
     };
   }

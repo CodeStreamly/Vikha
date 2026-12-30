@@ -27,17 +27,20 @@ import { isOfAnother, notMember } from './places.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
 
 /** What acts on the whole copy, never on one workspace: its updates. */
-const COPY_WIDE = /^\/api\/updates(\/|$)/;
+const COPY_WIDE = '/api/updates';
 
 /**
  * Whether the request is judged in the copy's first workspace, whoever it comes from.
  *
  * @remarks
- * On a server a person reaches what the whole copy shares as a member of its first workspace. On the copy's own machine
- * every workspace manages the copy, so there they reach it with their rights in the one they are in.
+ * On a server a person reaches what the whole copy shares as a member of its first workspace, unless the environment
+ * names the copy's owner, who may be in none but another. On the copy's own machine every workspace manages the copy,
+ * so there they reach it with their rights in the one they are in.
  */
-function isOfFirst(c: Ctx): boolean {
-  return COPY_WIDE.test(c.req.path) && !isLocalCopy(c);
+function isOfFirst(c: Ctx, { namedOwner }: Pick<Services, 'namedOwner'>): boolean {
+  const { path } = c.req;
+  const isCopyWide = path === COPY_WIDE || path.startsWith(`${COPY_WIDE}/`);
+  return isCopyWide && namedOwner === null && !isLocalCopy(c);
 }
 
 /**
@@ -58,7 +61,7 @@ function isRefusedAt(c: Ctx, services: Services | null): boolean {
 function servedFrom(served: ServedWorkspaces): MiddlewareHandler<Bound> {
   return async (c, next) => {
     const person = c.get('signedIn');
-    const isOwn = person !== undefined && !isOfFirst(c);
+    const isOwn = person !== undefined && !isOfFirst(c, served.first());
     const services = isOwn ? await served.forPerson(person.email, c.get('asked') ?? null) : served.first();
     if (person !== undefined && isRefusedAt(c, isOwn ? services : null)) return notMember(c);
     c.set('services', services);

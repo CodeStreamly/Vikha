@@ -18,7 +18,7 @@ import { makeEmail } from '../factories.ts';
 import { enterAt, HOME, openAt, said, type AnswerAt } from '../hostBrowser.ts';
 import { makeAdding, makeAsked } from '../ownProjects.ts';
 import { signInAt } from '../visiting.ts';
-import { heldAs, holding, makeOmar, NET, waitingCopy } from '../waiting.ts';
+import { heldAs, holding, lumenFrom, makeOmar, NET, ownersIn, waitingCopy } from '../waiting.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 
 /** The session, as far as these tests read its person. */
@@ -44,17 +44,6 @@ function emptyCopy(on: 'net' | 'machine'): Promise<Copy> {
   return waitingCopy({ on, isEmpty: true });
 }
 
-/** The last step of making Lumen Works at `lumen`, empty. */
-function finishedAt({ browser }: Copy, origin: string): Promise<AnswerAt> {
-  return browser.ask(`${origin}/api/workspaces`, { method: 'POST', body: { name: 'Lumen Works', address: 'lumen' } });
-}
-
-/** The name and owner of every workspace the copy holds, its first one first. */
-function heldIn({ named }: Copy): unknown[] {
-  const { kept, beside } = named.first.store;
-  return [kept, ...beside].filter((one) => one !== null).map(({ name, settings }) => [name, settings.owner]);
-}
-
 /** What the session answers at this address. */
 function sessionAt({ browser }: Copy, origin: string): Promise<AnswerAt> {
   return browser.ask(`${origin}/api/session`);
@@ -66,7 +55,7 @@ test('AC1: a name new to the copy is told it is in no workspace and may make one
   const { status, body } = await sessionAt(copy, HOME);
   const told = { error: 'This name is in no workspace', reason: 'no-workspace', account: { name: 'Ola', email: null } };
   assert.deepEqual(
-    [entered.status, entered.body, status, body, heldIn(copy).length],
+    [entered.status, entered.body, status, body, ownersIn(copy).length],
     [
       200,
       { person: { name: 'Ola', email: null } },
@@ -90,9 +79,9 @@ test('AC1: the last step makes the name’s workspace, answers its address and o
   const copy = await emptyCopy('machine');
   await enterAt(copy.browser, HOME);
   const free = await copy.browser.ask(`${HOME}/api/workspaces/address?address=lumen`);
-  const made = await finishedAt(copy, HOME);
+  const made = await lumenFrom(copy.browser, HOME);
   assert.deepEqual(
-    [free.body, made.status, said(made).url, heldIn(copy), await openAt(copy.browser, HOME)],
+    [free.body, made.status, said(made).url, ownersIn(copy), await openAt(copy.browser, HOME)],
     [{ ok: true }, 201, 'https://lumen.vikha.local', [['Lumen Works', nameEmail('Ola')]], 'Lumen Works'],
   );
   assert.partialDeepStrictEqual((await sessionAt(copy, HOME)).body, { person: { name: 'Ola', role: 'owner' } });
@@ -110,9 +99,9 @@ async function harborAt(copy: Copy, origin: string): Promise<unknown[]> {
 test('#497: whoever has just made an empty workspace is on its team, and makes a project in it signed by them', async () => {
   const [named, account] = [await emptyCopy('machine'), await emptyCopy('net')];
   await enterAt(named.browser, HOME);
-  await finishedAt(named, HOME);
+  await lumenFrom(named.browser, HOME);
   await signInAt(account.browser, NET);
-  await finishedAt(account, NET);
+  await lumenFrom(account.browser, NET);
   assert.deepEqual(
     [await harborAt(named, LUMEN), await harborAt(account, 'https://lumen.vikha.acme.example')],
     [
@@ -126,7 +115,7 @@ test('#497: whoever has just made an empty workspace is on its team, and makes a
 async function teamlessCopy(): Promise<Copy> {
   const copy = await emptyCopy('machine');
   await enterAt(copy.browser, HOME);
-  await finishedAt(copy, HOME);
+  await lumenFrom(copy.browser, HOME);
   const entry = { by: nameEmail('Ola'), comment: '', summary: 'Nobody is on the team' };
   await copy.named.first.copy.edit(teamless, entry);
   return copy;
@@ -170,7 +159,7 @@ test('AC1: a name entered beside a workspace already open is the one told it is 
 test('AC1: an account new to a copy on its own machine comes in with no workspace, and may make one', async () => {
   const copy = await waitingCopy({ on: 'machine' });
   const { to } = await signInAt(copy.browser, HOME);
-  assert.deepEqual([to, heldIn(copy).length], ['/', 2]);
+  assert.deepEqual([to, ownersIn(copy).length], ['/', 2]);
   const account = { name: 'Omar', email: makeEmail('omar') };
   assert.partialDeepStrictEqual((await sessionAt(copy, HOME)).body, { reason: 'no-workspace', account, add: true });
 });
@@ -186,9 +175,9 @@ test('AC1: the first person into an empty copy on a server makes its first works
   const copy = await emptyCopy('net');
   const { to } = await signInAt(copy.browser, NET);
   const before = await sessionAt(copy, NET);
-  const made = await finishedAt(copy, NET);
+  const made = await lumenFrom(copy.browser, NET);
   assert.deepEqual(
-    [to, before.status, made.status, said(made).url, heldIn(copy)],
+    [to, before.status, made.status, said(made).url, ownersIn(copy)],
     ['/', 403, 201, 'https://lumen.vikha.acme.example', [['Lumen Works', makeEmail('omar')]]],
   );
   const account = { name: 'Omar', email: makeEmail('omar') };
@@ -202,9 +191,9 @@ test('AC1: on a server a second newcomer makes nothing once the copy holds a wor
   await copy.named.workspaces.make({ id: 'person-1', email: makeEmail(), name: 'Dana' }, makeAcme());
   const [free, made] = [
     await copy.browser.ask(`${NET}/api/workspaces/address?address=lumen`),
-    await finishedAt(copy, NET),
+    await lumenFrom(copy.browser, NET),
   ];
-  assert.deepEqual([free.status, made.status, heldIn(copy)], [401, 401, [['Acme', makeEmail()]]]);
+  assert.deepEqual([free.status, made.status, ownersIn(copy)], [401, 401, [['Acme', makeEmail()]]]);
   assert.partialDeepStrictEqual((await sessionAt(copy, NET)).body, { reason: 'no-workspace', add: false });
 });
 
@@ -221,9 +210,9 @@ test('AC1: on a server of two newcomers who finish the steps at once one makes t
     store.kept = makeKeptWorkspace({ settings: makeWorkspaceSettings({ owner: makeEmail() }) });
     return Promise.resolve(null);
   };
-  const made = await finishedAt(copy, NET);
+  const made = await lumenFrom(copy.browser, NET);
   assert.deepEqual(
-    [made.status, made.body, heldIn(copy)],
+    [made.status, made.body, ownersIn(copy)],
     [403, { error: 'Only the owner of this copy makes a workspace' }, [['Acme', makeEmail()]]],
   );
 });

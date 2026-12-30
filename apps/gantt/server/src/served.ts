@@ -50,7 +50,8 @@ import { partsFor, tasksRoot } from './parts.ts';
 /** What every workspace's services share: the version and build, the rates, updates, reporter and sign-in's setup. */
 export type CopyWide = Pick<
   Services,
-  'version' | 'build' | 'rates' | 'updates' | 'reporter' | 'names' | 'moment' | 'signInSetup'
+  | ('version' | 'build' | 'isSignUpOpen' | 'namedOwner' | 'rates' | 'updates')
+  | ('reporter' | 'names' | 'moment' | 'signInSetup')
 >;
 
 /** A workspace's own stores: its settings, its agent key and its agents' access. */
@@ -194,17 +195,15 @@ export function servicesOf(around: Around, workspace: CopyWorkspace): Services {
   const [parts, access] = [() => partsServed(workspace), () => accessServed(own())];
   const following = followingOf(around, workspace);
   const isInvited = (email: string): Promise<boolean> => following.invitations.hasOpen(email);
+  const { isSignUpOpen, namedOwner } = wide;
+  const asked = { isSignUpOpen, namedOwner, holdsNone: named.holdsNone, belongs: named.belongs, isInvited };
   const services: Services = {
     ...wide,
     ...following,
     ...parts(),
     ...access(),
     get signIn() {
-      return signInFor(
-        env,
-        doorOf(workspace, { holdsNone: named.holdsNone, belongs: named.belongs, isInvited }),
-        ownIn.identities(),
-      );
+      return signInFor(env, doorOf(workspace, asked), ownIn.identities());
     },
   };
   return Object.defineProperties(services, { ...gettersOf(parts), ...gettersOf(access) });

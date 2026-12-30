@@ -4,7 +4,7 @@
  * The workspace switcher's actions: a pick done at the server, the workspace shown opening meanwhile, «Add», and the way
  * back into a workspace whose sign-in ran out.
  */
-import { canManageCopy, type PageSession } from '../application/session.ts';
+import { makesWorkspaces, type PageSession } from '../application/session.ts';
 import { switchWorkspace, type Switching, type WorkspaceRow } from '../application/workspaces.ts';
 
 /** The switcher as the page offers it: the workspaces read, and what a pick, «Add» and a sign-in that ran out do. */
@@ -23,8 +23,8 @@ export interface SwitcherHere {
 /** What the switcher is wired to: switching at the server, whose page it is, starting a way to sign in, «Add». */
 interface SwitcherDeps {
   readonly switching: Switching;
-  /** The ways the copy signs in by, and whether the person is told the copy is not their own. */
-  readonly session: Pick<PageSession, 'ways' | 'isCopyOwner'>;
+  /** The ways the copy signs in by, and whether the person is told the copy is not their own, or makes theirs in it. */
+  readonly session: Pick<PageSession, 'ways' | 'isCopyOwner' | 'canMakeWorkspaces'>;
   readonly start: (way: string) => void;
   readonly add: () => void;
   /** Draw the page again, so the switcher shows a workspace opening or stopping. */
@@ -63,7 +63,7 @@ export function switcherOf(rows: () => readonly WorkspaceRow[] | null, at: Switc
         if (!didReload) show(null);
       });
     },
-    onAdd: canManageCopy(at.session) ? at.add : null,
+    onAdd: makesWorkspaces(at.session) ? at.add : null,
     onSignIn: againOf(at),
   };
 }

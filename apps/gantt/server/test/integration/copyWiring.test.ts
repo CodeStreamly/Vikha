@@ -16,6 +16,7 @@ import { LOG } from '../../src/interface/log.ts';
 import { tasksRoot } from '../../src/parts.ts';
 import { wire } from '../../src/wiring.ts';
 import { makeNewcomer } from '../copying.ts';
+import { makeEmail } from '../factories.ts';
 import { makeKnown } from '../projects.ts';
 import { folder, KeptReports } from '../serving.ts';
 import { makeSignedIn } from '../signingIn.ts';
@@ -23,11 +24,11 @@ import { join } from 'node:path';
 import { FIXTURES, rawItems } from '../support.ts';
 import { withDatabase } from './databases.ts';
 
-/** The server wired over this database, its first workspace from the fixtures' team file. */
-function wiredOver(url: string): ReturnType<typeof wire> {
+/** The server wired over this database, its first workspace from the fixtures' team file; `more` its other settings. */
+function wiredOver(url: string, more: Record<string, string> = {}): ReturnType<typeof wire> {
   const root = folder();
   return wire(
-    { TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: root, STATIC_DIR: root, DATABASE_URL: url },
+    { TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: root, STATIC_DIR: root, DATABASE_URL: url, ...more },
     new KeptReports(),
   );
 }
@@ -67,6 +68,22 @@ test("the copy's first workspace runs on what the environment sets: its project,
     const { fixed } = services.workspace.parts();
     await db.destroy();
     assert.deepEqual(fixed, { project: 'AC', prioritiesPage: '42', timezone: 'Europe/Kyiv' });
+  });
+}, 120_000);
+
+test('AC7: a copy serves its sign-up as its environment says it, and one that says it wrong does not start', async () => {
+  await withDatabase(async (url) => {
+    const env = { VIKHA_SIGN_UP: 'open', VIKHA_COPY_OWNER: makeEmail('dana') };
+    const { services, served, db } = await wiredOver(url, env);
+    await db.destroy();
+    const told = [services, served.first()].map(({ isSignUpOpen, namedOwner }) => [isSignUpOpen, namedOwner]);
+    assert.deepEqual(told, [
+      [true, makeEmail('dana')],
+      [true, makeEmail('dana')],
+    ]);
+    await assert.rejects(wiredOver(url, { VIKHA_SIGN_UP: 'anyone' }), {
+      message: 'VIKHA_SIGN_UP is open or invited, not anyone',
+    });
   });
 }, 120_000);
 

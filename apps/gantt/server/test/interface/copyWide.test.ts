@@ -55,6 +55,17 @@ async function workspaceOf(owner: string, members: MemoryMembers, identities: Me
   return { services: own, root };
 }
 
+/** Nadia's workspace, Dana a manager there, and Dana's own, Dana signed in to both. */
+async function nadiasAndDanas() {
+  const identities = new MemoryIdentities();
+  identities.live.set('access-1', makeSignedIn());
+  const managers = new MemoryMembers();
+  const hired = workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'manager' });
+  await managers.keep('workspace-1', { member: hired, by: makeEmail('nadia'), note: '' });
+  const nadias = await workspaceOf(makeEmail('nadia'), managers, identities);
+  return { nadias, danas: await workspaceOf(makeEmail(), new MemoryMembers(), identities) };
+}
+
 /**
  * The app over the copy's first (Nadia's, Dana a manager there) and Dana's own, every request of hers in her own; the
  * switcher finds what it finds there unless a test gives another.
@@ -66,15 +77,10 @@ async function twoWorkspacesApp(
   over: Partial<ServedWorkspaces> = {},
   hosts: readonly string[] = [],
 ): Promise<(request: Request) => Promise<Response>> {
-  const identities = new MemoryIdentities();
-  identities.live.set('access-1', makeSignedIn());
-  const managers = new MemoryMembers();
-  const hired = workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'manager' });
-  await managers.keep('workspace-1', { member: hired, by: makeEmail('nadia'), note: '' });
-  const first = await workspaceOf(makeEmail('nadia'), managers, identities);
-  const own = await workspaceOf(makeEmail(), new MemoryMembers(), identities);
+  const { nadias: first, danas: own } = await nadiasAndDanas();
   const served = { ...oneWorkspace(first.services), forPerson: () => Promise.resolve(own.services), ...over };
-  const app = makeApp(first.services, { static: first.root, hosts: new Set(hosts) }, served);
+  const shared = { ...served.first(), signIn: first.services.signIn };
+  const app = makeApp(shared, { static: first.root, hosts: new Set(hosts) }, served);
   return async (request) => app.fetch(request);
 }
 
@@ -108,6 +114,16 @@ test('on a server a manager of the first workspace who owns another only reads t
   ]);
 });
 
+test('on a server the owner of the first workspace updates the copy from another they have open, a manager there', async () => {
+  const { nadias, danas } = await nadiasAndDanas();
+  const turned = { first: () => danas.services, forPerson: () => Promise.resolve(nadias.services) };
+  const answers = await danasUpdates(await twoWorkspacesApp(turned, [SERVER]));
+  assert.deepEqual(
+    answers.map(([status]) => status),
+    [200, 200, 422],
+  );
+});
+
 /** The services of the copy's first workspace, deleted and the copy opened again, Dana owning a demo beside it. */
 async function firstDeleted(): Promise<Services> {
   const { settings } = makeKeptWorkspace();
@@ -131,6 +147,18 @@ test('on a server whose first workspace was deleted the owner of a demo beside i
     [403, { error: 'Only the owner of this copy asks for new releases' }],
     [403, { error: 'Only the owner of this copy starts an update' }],
   ]);
+});
+
+test.each([
+  ['the account the environment names as the copy’s owner reaches the updates', makeEmail(), [200, 200, 422]],
+  ['whoever else owns a workspace only reads the updates', makeEmail('nadia'), [200, 403, 403]],
+])('on a server whose first workspace was deleted %s', async (_whose, namedOwner, expected) => {
+  const none = { ...(await firstDeleted()), namedOwner };
+  const answers = await danasUpdates(await twoWorkspacesApp({ first: () => none }, [SERVER]));
+  assert.deepEqual(
+    answers.map(([status]) => status),
+    expected,
+  );
 });
 
 test('on a server nobody reaches the updates at the address of a workspace they are not in', async () => {

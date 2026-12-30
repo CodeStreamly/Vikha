@@ -197,6 +197,13 @@ void test('whoever is not the copy’s owner is offered no «Add» in the switch
   assert.deepEqual([steps, 'onAddWorkspace' in whoProps(makeSignedInHere({ switcher }))], [['steps'], false]);
 });
 
+void test('#394 AC7: whoever makes workspaces in a copy not their own is offered «Add» in the switcher', () => {
+  const { at, steps } = makeSwitcherWorld();
+  const session = { ways: [], isCopyOwner: false, canMakeWorkspaces: true } as const;
+  switcherOf(() => null, { ...at, session }).onAdd?.();
+  assert.deepEqual(steps, ['steps']);
+});
+
 void test('AC3: a sign-in that ran out leads to signing in with the account again, where the copy offers it', () => {
   const world = makeSwitcherWorld();
   const [withAccount, byNameOnly] = [

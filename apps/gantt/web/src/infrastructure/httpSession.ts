@@ -125,9 +125,13 @@ function asideOf(reply: Reply, body: unknown): Pick<PageSession, 'isEmpty' | 'ou
   return fieldOf(body, 'empty') === true ? { isEmpty: true } : {};
 }
 
-/** That the person or the account is not the copy's owner, when the answer says so; nothing otherwise. */
-function ownerOf(body: unknown): Pick<PageSession, 'isCopyOwner'> {
-  return fieldOf(body, 'copyOwner') === false ? { isCopyOwner: false } : {};
+/**
+ * That the person or the account is not the copy's owner, when the answer says so, and whether they make workspaces
+ * there all the same; nothing otherwise.
+ */
+function ownerOf(body: unknown): Pick<PageSession, 'isCopyOwner' | 'canMakeWorkspaces'> {
+  if (fieldOf(body, 'copyOwner') !== false) return {};
+  return { isCopyOwner: false, ...(fieldOf(body, 'add') === true && { canMakeWorkspaces: true }) };
 }
 
 /** The copy's own address, when an answer at a workspace's says it; nothing otherwise. */

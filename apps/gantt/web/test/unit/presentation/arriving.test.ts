@@ -86,6 +86,12 @@ void test('whoever is not the copy’s owner gets its start in place of the step
   );
 });
 
+void test('#394 AC7: whoever makes workspaces in a copy not their own gets the steps', () => {
+  const session: PageSession = { person: makeSignedInPerson(), ways: ['google'], names: [], isCopyOwner: false };
+  const steps = arrivedAt({ ...session, canMakeWorkspaces: true }, '?new=workspace');
+  assert.deepEqual(steps, ['new workspace for Dana Reyes']);
+});
+
 void test('a sign-in refused on the way to the steps is told at the start they lead to', () => {
   const session: PageSession = { person: makeSignedInPerson(), ways: ['google'], names: [], isCopyOwner: false };
   const steps = arrivedAt(session, `${REFUSED}&new=workspace`);

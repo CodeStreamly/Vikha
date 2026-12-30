@@ -191,16 +191,19 @@ export interface SignInSessions {
 }
 
 /**
- * The copy as signing in meets it: its first workspace's team, whether it holds no workspace, who belongs or is invited, and who
- * comes in.
+ * The copy as signing in meets it: its first workspace's team, whether anybody may come in, who belongs or is invited,
+ * and who comes in.
  */
 export interface Door {
   /** The workspace held now; null when it holds none. */
   held(): Workspace | null;
   /** The team people are admitted by. */
   team(): Promise<Team>;
-  /** Whether the copy holds no workspace at all, so whoever comes in first makes its first one. */
-  holdsNone(): Promise<boolean>;
+  /**
+   * Whether somebody of no workspace comes in, to make one: the copy holds none at all, so theirs is its first, or its
+   * sign-up is open.
+   */
+  isOpen(): Promise<boolean>;
   /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
   belongs(email: string): Promise<boolean>;
   /** Whether an open invitation into any of the copy's workspaces waits for the person. */

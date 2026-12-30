@@ -6,7 +6,13 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mustSignIn, readSession, type SessionSource } from '../../../src/application/session.ts';
+import {
+  canManageCopy,
+  makesWorkspaces,
+  mustSignIn,
+  readSession,
+  type SessionSource,
+} from '../../../src/application/session.ts';
 import { reporter } from '../../fixtures.ts';
 import { makeSignedInPerson } from '../../signingIn.ts';
 
@@ -42,5 +48,17 @@ void test('the sign-in screen is shown only when nobody is signed in and the cop
       mustSignIn({ person: makeSignedInPerson(), ways: ['google'], names: [] }),
     ],
     [true, false, false],
+  );
+});
+
+void test('#394 AC7: whoever makes workspaces in a copy not their own still manages nothing of the copy itself', () => {
+  const sessions = [{}, { isCopyOwner: false }, { isCopyOwner: false, canMakeWorkspaces: true }] as const;
+  assert.deepEqual(
+    sessions.map((session) => [canManageCopy(session), makesWorkspaces(session)]),
+    [
+      [true, true],
+      [false, false],
+      [false, true],
+    ],
   );
 });

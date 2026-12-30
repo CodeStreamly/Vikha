@@ -150,7 +150,8 @@ test('the team’s access and, on a server, the copy’s owner are asked by the 
   const { copy, members } = await openKeptCopy(makeOlas());
   const member = await new TeamAccess(copy, members).memberOf(ACCOUNT);
   const asker = { isOnOwnMachine: false, isAllowedHere: false };
-  const owns = await Promise.all([ACCOUNT, makeEmail('zoe')].map((email) => ownsCopy(copy, { ...asker, email })));
+  const first = { workspace: copy, namedOwner: null };
+  const owns = await Promise.all([ACCOUNT, makeEmail('zoe')].map((email) => ownsCopy(first, { ...asker, email })));
   assert.deepEqual([member?.role, owns], ['owner', [true, false]]);
 });
 
