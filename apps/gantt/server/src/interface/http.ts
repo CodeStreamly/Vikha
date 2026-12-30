@@ -13,6 +13,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { Hono } from 'hono';
+import { etag, RETAINED_304_HEADERS } from 'hono/etag';
 import { planSources, refreshPlan, wholePlan } from '../application/planReading.ts';
 import { NotConnectedError } from '../application/ports.ts';
 import { answering, failed, json, pathOf, sent, type Ctx, type Bound } from './answering.ts';
@@ -89,14 +90,22 @@ function noFile(c: Ctx): Response {
   return c.redirect(task, 302);
 }
 
-/** The page's files under the site's folder. */
+/** Marks an answer by its content, and sends only «not changed» to a browser that holds that content already. */
+const marked = etag({ weak: true, retainedHeaders: [...RETAINED_304_HEADERS, 'X-Request-Id'] });
+
+/**
+ * The page's files under the site's folder: a page is never kept, any other file is kept by the person's own browser,
+ * which asks at each use whether it is still the same, so a reload after an upgrade runs the new version.
+ */
 function staticRoutes(app: Hono<Bound>, site: Site): void {
-  app.get('*', (c) => {
+  app.get('*', marked, (c) => {
     const target = staticFile(site.static, pathOf(c));
     if (target === null) return noFile(c);
     const type = contentType(target);
-    const body = type.startsWith('text/html') ? pageText(c, target) : readFileSync(target);
-    return sent(c, 200, { body, type });
+    if (type.startsWith('text/html')) return sent(c, 200, { body: pageText(c, target), type });
+    const file = sent(c, 200, { body: readFileSync(target), type });
+    file.headers.set('Cache-Control', 'private, no-cache');
+    return file;
   });
 }
 
