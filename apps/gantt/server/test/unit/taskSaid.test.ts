@@ -11,14 +11,14 @@ import { makeHarborDraft, makeHeldTasks, makeWholeDraft } from '../ownTasks.ts';
 import { makeEmptyPlan, makeMilestone } from '../planning.ts';
 import { makeLumenWork, makeWorkStatus, makeWorkType } from '../work.ts';
 
-/** The plan as it is seen: a task that had another key, one called by that key now, and three projects, two of Vikha's. */
+/** The plan as it is seen: a task that had another key, one called by that key now, ACME's, and three projects, two own. */
 function makeSeen(over: Partial<GanttPlan> = {}): GanttPlan {
   const project = { priority: 1, team: [] };
   return makeEmptyPlan({
     items: [
       makeMilestone({ key: 'NEW-1', formerKeys: ['OLD-1', 'OLD-2'] }),
       makeMilestone({ key: 'OLD-2' }),
-      makeMilestone({ key: 'ACME-2' }),
+      ...['ACME-1', 'ACME-2', 'ACME-3'].map((key) => makeMilestone({ key })),
     ],
     projects: [
       { ...project, id: 'harbor', name: 'Harbor Works', own: true },
@@ -119,6 +119,19 @@ test('AC6: a type left out is chosen alike under a task nobody sees and under on
   const kindUnder = (parent: string): string =>
     newTaskMeant(makeHeldTasks(tasks, work), seen, { title: 'Cart', project: null, parent }).kind;
   assert.deepEqual([kindUnder('ACME-2'), kindUnder('ACME-3'), kindUnder('ZZ-9')], ['task', 'task', 'task']);
+});
+
+test('AC6: so it is under a task not sent to who sees its project', () => {
+  const seen = makeSeen({ items: [makeMilestone({ key: 'ACME-1' })] });
+  const kindUnder = (parent: string): string =>
+    newTaskMeant(makeHeldTasks(), seen, { title: 'Cart', project: 'harbor', parent }).kind;
+  assert.deepEqual([kindUnder('ACME-1'), kindUnder('ACME-2'), kindUnder('ZZ-9')], ['task', 'task', 'task']);
+});
+
+test('AC1: the usual type is taken though another of its level stands before it', () => {
+  const { types } = makeHeldTasks().work;
+  const lists = { types: [makeWorkType({ id: 'cut', level: 'sub' }), makeWorkType({ id: 'shoot' }), ...types] };
+  assert.deepEqual([chosen({}, lists)[0], chosen({ parent: 'ACME-2' }, lists)[0]], ['task', 'subtask']);
 });
 
 test('AC1: where the usual type was removed, the first of its level is taken', () => {

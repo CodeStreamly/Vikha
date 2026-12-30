@@ -83,10 +83,10 @@ export function fieldsMeant({ types, statuses }: WorkLists, seen: Seen, said: Pa
   };
 }
 
-/** The type of a new task when none is said: a sub-task's under a task of a project that is seen, else a task's. */
-function kindUsual({ tasks, work }: TasksHeld, { projects }: Seen, parent: string | null | undefined): string {
-  const seen = new Set<string | null>(projects.map(({ id }) => id));
-  const over = tasks.find(({ key, draft: { project } }) => key === parent && seen.has(project));
+/** The type of a new task when none is said: a sub-task's under a task that is seen, else a task's. */
+function kindUsual({ tasks, work }: TasksHeld, { items }: Seen, parent: string | null | undefined): string {
+  const seen = items.find(({ key }) => key === parent);
+  const over = tasks.find(({ key }) => key === seen?.key);
   const level = over === undefined || standingOf(work, over.draft).type.level === 'over' ? 'task' : 'sub';
   const type = work.types.find(({ id }) => id === USUAL[level]) ?? work.types.find((one) => one.level === level);
   if (type === undefined) throw new TaskRefusedError('kind', 'gone');
