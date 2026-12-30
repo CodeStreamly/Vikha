@@ -6,7 +6,7 @@ import { readyRole, type GanttPlan, type GanttProject } from '@vikha/domain';
 import { test } from 'vitest';
 import { planSeen } from '../../src/domain/seen.ts';
 import { namedOnInvoiceTasks } from '../../src/domain/seenMoney.ts';
-import { makeInvoicedPlan, makeMilestone, makeViewer } from '../planning.ts';
+import { makeInvoicedPlan, makeMilestone, makePlanPayment, makeViewer } from '../planning.ts';
 import { rightsBy, rightsByEach } from '../rights.ts';
 import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
 
@@ -100,4 +100,17 @@ test('the team of a project is told of only where its payments are open, whateve
   const rights = rightsByEach([[{ payments: { do: ['see'], whose: 'projects' } }, ['app']]], plan);
   const named = namedOnInvoiceTasks({ ...plan, items: [] }, rights);
   assert.deepEqual([...named], ['dev-1']);
+});
+
+test('an invoice’s milestone is not told by a payment of another project to one who sees no payments of its own', () => {
+  const projects = [makeProject('site', []), makeProject('app', [])];
+  const items = ['AP-8', 'AP-9'].map((key) => makeMilestone({ key, project: 'app', invoice: key === 'AP-8' }));
+  const payments = items.map(({ key }) => makePlanPayment({ id: key, epic: key }));
+  const plan = makeInvoicedPlan({ projects, items, payments, worklogs: [] });
+  const role = { plan: { do: ['see'], whose: 'all' }, payments: { do: ['see'], whose: 'projects' } } as const;
+  const seen = planSeen(plan, { rights: rightsByEach([[role, ['site']]], plan), team: new Set() });
+  assert.deepEqual(
+    [seen.items.map(({ key }) => key), seen.payments?.map(({ epic }) => epic)],
+    [['AP-9'], [null, 'AP-9']],
+  );
 });

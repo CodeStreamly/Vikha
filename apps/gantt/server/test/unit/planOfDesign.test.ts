@@ -50,8 +50,9 @@ const worked = plans.map((plan) => {
 const CUT = `const out = NS.GanttReach.plan(input.data, input.member);
   const by = (word, isWhole, less) => word + ' ' + (isWhole ? 'whole' : less);
   const paid = new Set(out.payments.map((p) => p.epic)), of = (key) => input.data.byKey[key] || {};
-  const isShut = (key) => of(key).invoice === true && !(out.byKey[key] || {}).created && !paid.has(key);
-  const ongoing = input.data.items.filter((i) => paid.has(i.key) && !out.byKey[i.key] && out.projects.some((p) => p.id === i.project)).map((i) => i.key);`;
+  const isTold = (key) => paid.has(key) && NS.GanttReach.open(out, 'payments', of(key).project);
+  const isShut = (key) => of(key).invoice === true && !(out.byKey[key] || {}).created && !isTold(key);
+  const ongoing = input.data.items.filter((i) => paid.has(i.key) && !isShut(i.key) && !out.byKey[i.key] && out.projects.some((p) => p.id === i.project)).map((i) => i.key);`;
 
 /** What the design system's rules make of the plan for this person, one who is nobody of it under an id of nobody's. */
 function cut(script: string, plan: GanttPlan, one: Ticked): unknown {
@@ -71,7 +72,7 @@ function told(name: string, isWhole: boolean, less: string): string {
 }
 
 test.prop([plans, ticked])(
-  'the projects and the tasks sent are the design system’s, but for an invoice no payment sent stands on, and ongoing work one does',
+  'the projects and the tasks sent are the design system’s, but for an invoice of closed payments or with none sent on it, and ongoing work with one',
   (plan, one) => {
     const { projects, items, marks } = seenBy(plan, one);
     const sent = {

@@ -30,11 +30,15 @@ function isOwnOpen(rights: Rights, { project, assignee }: Pick<Placed, 'project'
   return assignee !== null && assignee === rights.person && rights.may('tasks', 'see', project);
 }
 
+/** Whether the task is an invoice's of a project whose payments are closed to them. */
+function isInvoiceClosed(rights: Rights, { project, invoice }: Pick<Placed, 'project' | 'invoice'>): boolean {
+  return invoice === true && !rights.may('payments', 'see', project);
+}
+
 /** Whether somebody is sent the task whole. */
-export function isItemWhole(rights: Rights, { project, assignee, invoice }: Placed): boolean {
-  if (project === null) return false;
-  if (invoice === true && !rights.may('payments', 'see', project)) return false;
-  return isWorkOpen(rights, project) || isOwnOpen(rights, { project, assignee });
+export function isItemWhole(rights: Rights, item: Placed): boolean {
+  if (item.project === null || isInvoiceClosed(rights, item)) return false;
+  return isWorkOpen(rights, item.project) || isOwnOpen(rights, item);
 }
 
 /** Whether somebody is sent every task of every project whole, those still to come too. */
@@ -80,6 +84,17 @@ function keysPaid({ payments }: GanttPlan, rights: Rights): ReadonlySet<string |
   return new Set(payments?.filter(({ project }) => rights.may('payments', 'see', project)).map(({ epic }) => epic));
 }
 
+/** Whether a task not sent whole is still named: over one that is, a milestone, or what a payment they see stands on. */
+function isNamed(
+  rights: Rights,
+  item: GanttItem,
+  { above, paid }: Readonly<Record<'above' | 'paid', ReadonlySet<string | null>>>,
+): boolean {
+  if (!rights.sees(item.project) || isInvoiceClosed(rights, item)) return false;
+  const isStone = above.has(item.key) || (item.type === 'epic' && item.loe !== true);
+  return paid.has(item.key) || (isStone && item.invoice !== true);
+}
+
 /**
  * The hours somebody is sent: every one of a project whose costs are open, and their own, on a task they are not sent too.
  *
@@ -120,9 +135,7 @@ export function withItemsSeen(
   const paid = keysPaid(plan, rights);
   const items = plan.items.flatMap((item) => {
     if (wholeKeys.has(item.key)) return item;
-    const isStone = above.has(item.key) || (item.type === 'epic' && item.loe !== true);
-    const isNamed = paid.has(item.key) || (isStone && item.invoice !== true);
-    return isNamed && rights.sees(item.project) ? stoneOf(item) : [];
+    return isNamed(rights, item, { above, paid }) ? stoneOf(item) : [];
   });
   const seen = withTasks(
     plan,
