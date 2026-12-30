@@ -21,8 +21,8 @@ Each person connects their own AI client, and it works in Vikha for them. Yours 
   history says that an agent did it for you.
 - **See and stop.** The same page, in whichever company you open it, lists each client you connected with its companies.
   In each you change what it may do or disconnect it, and you add a company or disconnect it from all. Less access needs
-  no sign-in; more does, in that company. One who may edit the company's settings changes everybody's clients, in that
-  company alone.
+  no sign-in; more does, in that company. One who may edit the company's settings gives everybody's clients less or
+  disconnects them, in that company alone; more is given only by the person who let the client in.
 - **A key for an agent on a server.** For one with nobody beside it. The owner issues it in the settings, and it works
   with the owner's rights.
 - **Told of events.** A client that can listen is told when a milestone moves or is late, when money comes or is due,

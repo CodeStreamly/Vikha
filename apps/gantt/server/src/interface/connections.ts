@@ -14,8 +14,8 @@
  * list comes with `home`, the copy's own, where a client of any workspace connects (`places.ts`). `PUT /api/connections/<id>` with
  * `{"rights": "read" | "propose"}` and `DELETE /api/connections/<id>` answer the list after the change; 404 when no
  * client is connected by that id, 400 for a body that is not a change of rights. Both change this workspace alone: a
- * client that works in others too goes on there. One whose role is `client` lets no AI client in: they are answered 403
- * when they ask more rights for one from before.
+ * client that works in others too goes on there. More rights are given by the person who let the client in alone: another
+ * is answered 403, whatever they may change in the workspace, and so is one whose role is `client`, who lets none in.
  *
  * The clients a person let in are theirs in whichever workspace: one let in to another workspace their browser knows
  * stands in the list too, after those of this one, with a grant from there as `id`. Each of theirs comes once, with
@@ -27,6 +27,8 @@
 import type { Hono } from 'hono';
 import { NotFoundError } from '../application/money.ts';
 import { isMore } from '../application/knownWorkspaces.ts';
+import type { Connection } from '../domain/access.ts';
+import { isLetInBy } from '../domain/clientsSeen.ts';
 import type { CopyHosts } from '../domain/copyHosts.ts';
 import { json, withBody, type Bound, type Ctx } from './answering.ts';
 import { invalid, isMalformed, MAX_BODY, rightsChange } from './bodies.ts';
@@ -44,8 +46,23 @@ const GRANT = '/api/connections/:grant{[A-Za-z0-9-]{1,64}}';
 /** Why a change of a client that was disconnected meanwhile, or never let in, is refused, as the page shows it. */
 const NOT_CONNECTED = 'This client is not connected any more';
 
+/** Why one who did not let a client in gives it no more rights. */
+const NOT_THEIRS = 'Only the person who let this client in gives it more rights';
+
 /**
- * The client of the grant given the rights the body sets; null once it has them, else why the asker's role gives no more.
+ * Why the asker gives this client no more rights; null when they may.
+ *
+ * @security more rights for an AI client - only the person whose access it works with gives them, not whoever may change
+ * the workspace's settings; a request that names nobody has the owner's rights, on a copy without sign-in
+ */
+function moreRefused(c: Ctx, client: Connection): string | null {
+  if (rightsIn(c).isClient) return NOT_BY_ROLE;
+  const email = c.get('signedIn')?.email ?? null;
+  return email === null || isLetInBy(client, email) ? null : NOT_THEIRS;
+}
+
+/**
+ * The client of the grant given the rights the body sets; null once it has them, else why the asker gives no more.
  *
  * @remarks
  * Rights it has already are not written again: what somebody else gave it meanwhile stays.
@@ -53,10 +70,10 @@ const NOT_CONNECTED = 'This client is not connected any more';
 async function rightsSet(c: Ctx, grant: string, text: string): Promise<Response | null> {
   const services: Services = servicesIn(c);
   const rights = rightsChange(text);
-  const before = (await clientHere(c, grant)).rights;
-  if (rights === before) return null;
-  const isMoreOff = rightsIn(c).isClient && isMore(rights, before);
-  if (isMoreOff) return json(c, 403, { error: NOT_BY_ROLE });
+  const client = await clientHere(c, grant);
+  if (rights === client.rights) return null;
+  const refused = isMore(rights, client.rights) ? moreRefused(c, client) : null;
+  if (refused !== null) return json(c, 403, { error: refused });
   await services.connections.change(grant, rights);
   return null;
 }

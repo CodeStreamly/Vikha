@@ -103,6 +103,28 @@ test('AC6: somebody on the reader’s own project is named beside the client the
   );
 });
 
+test('who manages the clients gives another person’s fewer rights and ends it; more only that person gives', async () => {
+  const { send, store } = await acmeWith('member', ['of-dana', 'of-omar'], { roles: [SETTING] });
+  await store.setRights('of-dana', 'read');
+  const statuses = [
+    (await send('/api/connections/of-omar', 'PUT', '{"rights":"read"}'))[0],
+    (await send('/api/connections/of-dana', 'PUT', '{"rights":"propose"}'))[0],
+  ];
+  const more = await send('/api/connections/of-omar', 'PUT', '{"rights":"propose"}');
+  const between = kept(store);
+  const ended = (await send('/api/connections/of-omar', 'DELETE'))[0];
+  assert.deepEqual(
+    [statuses, more, between, ended, kept(store)],
+    [
+      [200, 200],
+      [403, { error: 'Only the person who let this client in gives it more rights' }],
+      ['of-dana propose', 'of-omar read'],
+      200,
+      ['of-dana propose', 'of-omar ended'],
+    ],
+  );
+});
+
 test('AC6: a member with no client yet is answered an empty list, so the page tells them where to connect one', async () => {
   const { send } = await acmeWith('member', ['of-omar']);
   assert.deepEqual(await send('/api/connections'), [200, { clients: [] }]);
