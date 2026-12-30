@@ -10,6 +10,7 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { sql } from 'kysely';
 import { test } from 'vitest';
 import { AgentAccess } from '../../src/application/access.ts';
 import type { Connection, GrantPerson } from '../../src/domain/access.ts';
@@ -59,6 +60,43 @@ test('a registered client is read back with its name and redirect URIs; an id th
         null,
       ],
     );
+  });
+});
+
+/** The clients kept, each with the workspace it is kept in. */
+async function clientsKept(
+  db: Parameters<Parameters<typeof withMigrated>[0]>[0],
+): Promise<readonly { readonly id: string; readonly at: string }[]> {
+  const kept = sql<{ id: string; at: string }>`SELECT id::text, workspace_id::text AS at FROM agent_clients`;
+  return (await kept.execute(db)).rows;
+}
+
+test('of the clients nobody let in the newest thousand are kept; one let in once, or whose code waits, stays however old', async () => {
+  await withMigrated(async (db) => {
+    const [acme, lumen] = await twoWorkspaces(db);
+    const [granted, coded, oldest] = [randomUUID(), randomUUID(), randomUUID()];
+    const scope = scopeFor(acme);
+    await sql`INSERT INTO agent_clients (id, name, redirect_uris, workspace_id, created_at)
+      SELECT unnest(${[granted, coded, oldest]}::uuid[]), 'Acme Agent', ARRAY[${CALLBACK}], w, now() - interval '9 days'
+      FROM unnest(${[acme, lumen]}::uuid[]) AS w`.execute(db);
+    await sql`INSERT INTO agent_clients (name, redirect_uris, workspace_id, created_at)
+      SELECT 'Acme Agent', ARRAY[${CALLBACK}], ${scope}, now() - interval '1 day' FROM generate_series(1, 999)`.execute(
+      db,
+    );
+    await sql`INSERT INTO agent_grants (agent_client_id, rights, resource, workspace_id, revoked_at)
+      VALUES (${granted}, 'read', ${RESOURCE}, ${scope}, now())`.execute(db);
+    const whole = new DbAgentConnections(db);
+    const places = [makeCodePlace({ workspace: acme })];
+    await whole.keepCode(
+      makeAgentClient({ id: coded }),
+      makeIssuedCode({ client: coded, connection: randomUUID(), places }),
+    );
+    const added = makeAgentClient({ id: randomUUID() });
+    await new DbAgentAccess(db, scope).addClient(added);
+    const rows = await clientsKept(db);
+    const here = rows.filter(({ at }) => at === acme).map(({ id }) => id);
+    const watched = [granted, coded, oldest, added.id].map((id) => here.includes(id));
+    assert.deepEqual([here.length, watched, rows.length - here.length], [1002, [true, true, false, true], 3]);
   });
 });
 

@@ -13,6 +13,7 @@
  */
 import { buildOAuthProtectedResourceMetadata, type OAuthMetadata } from '@modelcontextprotocol/server';
 import type { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { AccessRefused, AGENT_RIGHTS } from '../domain/access.ts';
 import { RefusedError } from '../domain/recording.ts';
@@ -143,22 +144,30 @@ function tokensAnswer(c: Ctx, tokens: Tokens): Response {
   });
 }
 
-/** The request's form body, or null when it is none or larger than the limit. */
+/** The answer to a token request whose body is no form, is empty or is larger than the limit. */
+function noForm(c: Ctx): Response {
+  return refused(c, 'invalid_request', `A form body of at most ${String(LIMIT / 1024)} KB is expected`);
+}
+
+/** The request's form body, or null when it is none. */
 async function formOf(c: Ctx): Promise<URLSearchParams | null> {
   const isForm = c.req.header('Content-Type')?.startsWith('application/x-www-form-urlencoded') === true;
   const text = await c.req.text();
-  return !isForm || text === '' || text.length > LIMIT ? null : new URLSearchParams(text);
+  return !isForm || text === '' ? null : new URLSearchParams(text);
 }
 
-/** The discovery documents, `/mcp/register` and `/mcp/token`. */
+/**
+ * The discovery documents, `/mcp/register` and `/mcp/token`.
+ *
+ * @security anybody, with no account - a body is read no further than `LIMIT`, whether or not it says its length
+ */
 export function oauthRoutes(app: Hono<Bound>, served: ServedWorkspaces): void {
   app.get('/.well-known/oauth-protected-resource', (c) => json(c, 200, resourceMetadata(c)));
   app.get('/.well-known/oauth-protected-resource/mcp', (c) => json(c, 200, resourceMetadata(c)));
   app.get('/.well-known/oauth-authorization-server', (c) => json(c, 200, serverMetadata(siteOrigin(c))));
   app.post('/mcp/register', (c) => withBody(c, LIMIT, (text) => register(c, served, text)));
-  app.post('/mcp/token', async (c) => {
+  app.post('/mcp/token', bodyLimit({ maxSize: LIMIT, onError: noForm }), async (c) => {
     const form = await formOf(c);
-    if (form === null) return refused(c, 'invalid_request', 'A form body of at most 16 KB is expected');
-    return token(c, served, form);
+    return form === null ? noForm(c) : token(c, served, form);
   });
 }

@@ -15,6 +15,9 @@ import { isUuid, personOf } from './agentTables.ts';
 import { changing } from './changes.ts';
 import { withinWorkspace, WorkspaceStore } from './queries.ts';
 
+/** How many clients nobody let in yet a workspace keeps: whoever registers one more takes the place of the oldest. */
+const MOST_WAITING = 1000;
+
 /** A live grant's row as Settings lists it. */
 interface ConnectionRow {
   readonly grant: string;
@@ -32,9 +35,21 @@ export class DbAgentAccess extends WorkspaceStore implements AgentAccessStore {
    * Keep a client that registered; one the workspace keeps already stays as it is.
    *
    * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
+   *
+   * @security anybody, with no account - of the clients nobody ever let in only the newest `MOST_WAITING` are kept;
+   * one that was let in, or has a code that waits, is not touched
    */
   async addClient(client: AgentClient): Promise<void> {
-    const kept = sql`INSERT INTO agent_clients (id, name, redirect_uris, workspace_id)
+    const kept = sql`WITH waiting AS (
+        SELECT c.id FROM agent_clients c WHERE c.workspace_id = ${this.scope}
+          AND NOT EXISTS (SELECT FROM agent_grants g WHERE g.workspace_id = ${this.scope} AND g.agent_client_id = c.id)
+          AND NOT EXISTS (SELECT FROM agent_codes k WHERE k.workspace_id = ${this.scope} AND k.agent_client_id = c.id)
+        ORDER BY c.created_at DESC, c.id OFFSET ${MOST_WAITING - 1}
+      ), dropped AS (
+        DELETE FROM agent_clients USING waiting
+        WHERE agent_clients.id = waiting.id AND agent_clients.workspace_id = ${this.scope}
+      )
+      INSERT INTO agent_clients (id, name, redirect_uris, workspace_id)
       VALUES (${client.id}::uuid, ${client.name}, ${[...client.redirectUris]}::text[], ${this.scope})
       ON CONFLICT (workspace_id, id) DO NOTHING`;
     await withinWorkspace(kept.execute(this.db));

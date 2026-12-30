@@ -186,6 +186,41 @@ test('a token request of 16 KB is read; a byte more is refused as invalid', asyn
   assert.deepEqual(statuses, [400, 200]);
 });
 
+/** A token request of 40 parts of 1 KB as a stream, with these headers beside its type, and how many parts were taken. */
+function streamed(headers: Readonly<Record<string, string>> = {}): { request: Request; taken: () => number } {
+  let parts = 0;
+  const pull = (controller: ReadableStreamDefaultController<Uint8Array>): void => {
+    parts += 1;
+    controller.enqueue(new Uint8Array(1024).fill(0x78));
+    if (parts === 40) controller.close();
+  };
+  const type = { 'Content-Type': 'application/x-www-form-urlencoded' };
+  const body = new ReadableStream({ pull }, { highWaterMark: 0 });
+  const request = new Request('http://127.0.0.1/mcp/token', {
+    ...{ method: 'POST', body, duplex: 'half' },
+    headers: { Host: '127.0.0.1', ...type, ...headers },
+  });
+  return { request, taken: () => parts };
+}
+
+test('a token request that says no length is read no further than 16 KB, one that says more not at all', async () => {
+  const { fetch } = await authorizingApp();
+  const [unsaid, said] = [streamed(), streamed({ 'Content-Length': '40960' })];
+  const answers = [await read(await fetch(unsaid.request)), await read(await fetch(said.request))];
+  const refusal = [400, { error: 'invalid_request', error_description: 'A form body of at most 16 KB is expected' }];
+  assert.deepEqual([answers, unsaid.taken(), said.taken()], [[refusal, refusal], 17, 0]);
+});
+
+test('a registration of 16 KB is kept; a byte more is refused, and nothing is kept', async () => {
+  const { fetch, store } = await authorizingApp();
+  const sent = { client_name: 'Acme Agent', redirect_uris: [CALLBACK], pad: '' };
+  const pad = (bytes: number): string => 'x'.repeat(bytes - JSON.stringify(sent).length);
+  const over = await fetch(posted('/mcp/register', { ...sent, pad: pad(16 * 1024 + 1) }));
+  const before = store.clients.size;
+  const whole = await fetch(posted('/mcp/register', { ...sent, pad: pad(16 * 1024) }));
+  assert.deepEqual([over.status, before, whole.status, store.clients.size], [400, 0, 201, 1]);
+});
+
 test('a form with its charset is read; a form body sent without saying it is a form is not', async () => {
   const { fetch } = await authorizingApp();
   await allowedOver(fetch, 'propose');
