@@ -109,7 +109,7 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   const listed = new Set(['127.0.0.1', 'localhost', ...site.hosts]);
   const hosts = new CopyHosts(listed);
   app.use(answering(hosts));
-  app.use(behindLock(site.lock ?? null));
+  app.use(behindLock(site.lock ?? null, hosts));
   app.use(localCopy(listed));
   placeRoutes(app, hosts, served);
   signInRoutes(app, services, served);

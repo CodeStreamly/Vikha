@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** One login and password before a whole copy: the page and all it asks for need them, AI clients go by their own way. */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'vitest';
 import { lockOf } from '../../src/copySignIn.ts';
 import { makeApp } from '../../src/interface/http.ts';
@@ -156,6 +157,74 @@ test('with the login an address of no workspace says so to an AI client as to an
     [answer.status, await answer.json()],
     [404, { error: 'There is no workspace at this address', reason: 'no-workspace', home: 'https://vikha.local' }],
   );
+});
+
+/** The copy with host names for its workspaces, behind this lock: whether one asking at this name is let in, and is left. */
+async function atNames(lock: typeof LOCK = LOCK) {
+  const { app } = await switcherApp({}, { hosts: ['vikha.local', '*.vikha.local'], lock });
+  return async (host: string, sent: Record<string, string>): Promise<[boolean, string[]]> => {
+    const answer = await app.fetch(new Request(`https://${host}/health`, { headers: { Host: host, ...sent } }));
+    const isLet = (await answer.text()).includes('"version"');
+    return [isLet, answer.headers.getSetCookie().filter((line) => line.startsWith('vikha_lock='))];
+  };
+}
+
+/** What a browser let in at the copy's own name is given to keep, and what it sends of it. */
+async function letIn(lock: typeof LOCK = LOCK): Promise<{ line: string; sent: { Cookie: string } }> {
+  const ask = await atNames(lock);
+  const [, [line = '']] = await ask('vikha.local', { Authorization: basic(lock.login, lock.password) });
+  return { line, sent: { Cookie: `theme=dark; ${line.slice(0, line.indexOf(';'))}` } };
+}
+
+test('a browser let in at one address of the copy is asked at none of its others, for thirty days', async () => {
+  const { line, sent } = await letIn();
+  const ask = await atNames();
+  assert.match(
+    line,
+    /^vikha_lock=[0-9a-f]{64}; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax; Domain=vikha\.local$/u,
+  );
+  assert.deepEqual(
+    [await ask('acme.vikha.local', sent), await ask('vikha.local', sent), await ask('acme.vikha.local', {})],
+    [
+      [true, []],
+      [true, []],
+      [false, []],
+    ],
+  );
+});
+
+test('a browser let in at a workspace’s address is given the same as at the copy’s own', async () => {
+  const [ask, { line }] = [await atNames(), await letIn()];
+  const given = { Authorization: basic(LOCK.login, LOCK.password) };
+  assert.deepEqual(await ask('acme.vikha.local', given), [true, [line]]);
+});
+
+test('what a browser keeps opens nothing once the login or the password is another, nor when it is made up', async () => {
+  const kept = [await letIn({ ...LOCK, login: 'lumen' }), await letIn({ ...LOCK, password: 'another long password' })];
+  const mark = createHash('sha256')
+    .update(JSON.stringify([LOCK.login, LOCK.password]))
+    .digest('hex');
+  const ask = await atNames();
+  const sent = [...kept.map((one) => one.sent), ...['', mark].map((value) => ({ Cookie: `vikha_lock=${value}` }))];
+  const answers = await Promise.all(sent.map((one) => ask('acme.vikha.local', one)));
+  assert.deepEqual(
+    answers.map(([isLet]) => isLet),
+    [false, false, false, false],
+  );
+});
+
+test('one who keeps what opens nothing any more is asked again, and given what does', async () => {
+  const [{ sent }, { line }, ask] = [await letIn({ ...LOCK, login: 'lumen' }), await letIn(), await atNames()];
+  const answer = await ask('vikha.local', { ...sent, Authorization: basic(LOCK.login, LOCK.password) });
+  assert.deepEqual(answer, [true, [line]]);
+});
+
+test('a copy with one address leaves the login to the browser, and one refused is given nothing to keep', async () => {
+  const app = makeApp(await services(folder(), new KeptReports()), { static: folder(), hosts: new Set(), lock: LOCK });
+  const given = { Host: '127.0.0.1', Authorization: basic(LOCK.login, LOCK.password) };
+  const alone = await app.fetch(new Request('http://127.0.0.1/health', { headers: given }));
+  const refused = await (await atNames())('vikha.local', { Authorization: basic('acme', 'a long') });
+  assert.deepEqual([alone.status, alone.headers.getSetCookie(), refused], [200, [], [false, []]]);
 });
 
 test('a lock is asked for by its login and its password, and by one of them alone the copy does not start', () => {
