@@ -22,6 +22,7 @@ import { ownSignInOver, signInSetupOver } from './infrastructure/ownSignIn.ts';
 import { NodeSecrets } from './infrastructure/secrets.ts';
 import { SupabaseIdentities, type SupabaseAuth } from './infrastructure/supabase/identities.ts';
 import { logLine } from './interface/log.ts';
+import type { Lock } from './interface/services.ts';
 
 /** Where the sign-in server is, by the environment; null when it names none. */
 export function signInAuth(env: Env): SupabaseAuth | null {
@@ -49,6 +50,24 @@ export function hostsOf(env: Env): string[] {
   const hosts = value(env, 'ALLOWED_HOSTS').split(',');
   const listed = hosts.map((host) => host.trim().toLowerCase()).filter((host) => host !== '');
   return hostsWithin(listed, patternScopeOf(env));
+}
+
+/** The shortest password of a lock: nothing counts the tries, so one a person makes up would be found by trying. */
+const SHORTEST = 20;
+
+/**
+ * The lock on the whole copy: `VIKHA_LOCK_LOGIN` and `VIKHA_LOCK_PASSWORD`; null when neither is set.
+ *
+ * @throws an Error when only one of them is, or the password is short, rather than leave the copy open.
+ */
+export function lockOf(env: Env): Lock | null {
+  const lock = { login: value(env, 'VIKHA_LOCK_LOGIN'), password: value(env, 'VIKHA_LOCK_PASSWORD') };
+  if (lock.login === '' && lock.password === '') return null;
+  if (lock.login === '' || lock.password === '') {
+    throw new Error('a lock needs both VIKHA_LOCK_LOGIN and VIKHA_LOCK_PASSWORD');
+  }
+  if (lock.password.length >= SHORTEST) return lock;
+  throw new Error(`VIKHA_LOCK_PASSWORD is ${String(SHORTEST)} characters or more, better made than thought up`);
 }
 
 /** Whether the copy is on its own machine: every host name it answers is local (`interface/hosts.ts`). */

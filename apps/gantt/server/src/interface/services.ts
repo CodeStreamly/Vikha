@@ -121,8 +121,21 @@ export interface ServedWorkspaces {
   readonly switcher: WorkspaceSwitcher;
 }
 
-/** The page's folder, and the host names and patterns answered besides 127.0.0.1 and localhost (`domain/copyHosts.ts`). */
+/** The one login and password asked before a whole copy. */
+export interface Lock {
+  readonly login: string;
+  readonly password: string;
+}
+
+/**
+ * The page's folder, the host names and patterns answered besides 127.0.0.1 and localhost (`domain/copyHosts.ts`), and
+ * the lock on all of it; none when absent.
+ */
 export interface Site {
   readonly static: string;
   readonly hosts: ReadonlySet<string>;
+  readonly lock?: Lock | null;
 }
+
+/** A site served to the world: whether it has a lock is said, never left out. */
+export type ServedSite = Site & Required<Pick<Site, 'lock'>>;

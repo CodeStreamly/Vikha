@@ -43,6 +43,8 @@ export interface Bound {
     /** Whose the lone session is, once the sign-in server was asked; null: nobody's. */
     lone?: Standing | null;
     isLocalCopy?: boolean;
+    /** Whether the request passed the copy's lock with no login, as an AI client's own do (`lock.ts`). */
+    isPastLock?: boolean;
     signIn?: SignInService | null;
     signedIn?: SignedIn;
     renewed?: Session | null;

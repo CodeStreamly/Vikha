@@ -130,20 +130,32 @@ async function movedPage(
   return c.redirect(to.href, 302);
 }
 
+/**
+ * Keeps which workspace the request's address is of; at an address no workspace has, the answer saying so.
+ *
+ * @remarks
+ * A request the copy's lock let by with no login is not told: it is answered as at an address some workspace has.
+ */
+async function noWorkspace(
+  c: Ctx,
+  served: ServedWorkspaces,
+  place: { readonly address: string; readonly base: string },
+): Promise<Response | null> {
+  const at = await served.at(place.address);
+  if (at !== null) c.set('at', at);
+  if (at !== null || c.get('isPastLock') === true) return null;
+  const home = originAt(c, place.base);
+  return json(c, 404, { error: 'There is no workspace at this address', reason: 'no-workspace', home });
+}
+
 /** A request at a workspace's address learns which workspace it is, or is told there is none. */
 function addressed(served: ServedWorkspaces): MiddlewareHandler<Bound> {
   return async (c, next) => {
     const place = c.get('place') ?? null;
     if (place === null || place.address === null) return next();
     const { address, base } = place;
-    if (!OF_WORKSPACE.test(c.req.path)) return (await movedPage(c, served, { address, base })) ?? next();
-    const at = await served.at(address);
-    if (at === null) {
-      const home = originAt(c, base);
-      return json(c, 404, { error: 'There is no workspace at this address', reason: 'no-workspace', home });
-    }
-    c.set('at', at);
-    return next();
+    const answered = OF_WORKSPACE.test(c.req.path) ? noWorkspace : movedPage;
+    return (await answered(c, served, { address, base })) ?? next();
   };
 }
 

@@ -131,7 +131,7 @@ export async function running<T>(
   const page = join(root, 'static');
   mkdirSync(page, { recursive: true });
   writeFileSync(join(page, 'index.html'), '<p>page</p>');
-  const server = await serve(oneWorkspace(served), { static: page, hosts }, 0);
+  const server = await serve(oneWorkspace(served), { static: page, hosts, lock: null }, 0);
   try {
     const address: AddressInfo | string | null = server.address();
     return await body(`http://127.0.0.1:${String(typeof address === 'object' && address !== null ? address.port : 0)}`);

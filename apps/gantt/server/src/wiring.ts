@@ -7,9 +7,10 @@
  * The environment, as compose.yaml and README.md give it. The workspace's settings below (the tracker, its account and
  * priorities page, the time off calendar) are moved into the first workspace on the first start and read from it
  * after that; a value set here still wins (`environment.ts`). Its tokens are sealed with the copy's key, made on the
- * first start at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default) and never put in the database. A copy whose
- * environment and team file give nothing starts empty: the first person to come in makes its first workspace, and none of
- * these settings apply to it. A copy whose workspace was deleted stays empty after a restart.
+ * first start at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default) and never put in the database. Where no disk
+ * lasts, `VIKHA_KEY` gives the key (32 bytes in base64) and `VIKHA_KEY_FILE` is `none`: a start without the key stops. A
+ * copy whose environment and team file give nothing starts empty: the first person to come in makes its first workspace,
+ * and none of these settings apply to it. A copy whose workspace was deleted stays empty after a restart.
  *
  * - `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` (or `CONFLUENCE_EMAIL`, `CONFLUENCE_TOKEN`): the Atlassian account,
  *   read only. Without it the chart serves the cache and «Refresh» says why it failed.
@@ -27,6 +28,9 @@
  * - `ALLOWED_HOSTS`: host names answered besides 127.0.0.1 and localhost, comma-separated; the first public one is the
  *   copy's main address. `*.` before one of them (`vikha.local,*.vikha.local`) opens each workspace at its own
  *   address under it (`domain/copyHosts.ts`), where every such name reaches this copy.
+ * - `VIKHA_LOCK_LOGIN`, `VIKHA_LOCK_PASSWORD`: one login and password the browser asks for before anything of the copy
+ *   (`interface/lock.ts`); none by default, both or neither, the password of 20 characters or more. `/health` then names
+ *   no version to who has not given them, so a copy with an updater of its own is not given a lock.
  * - `WORKSPACE_ADDRESSES`: `local` leaves out such a pattern under a public name (`domain/hostPatterns.ts`); `all`, the
  *   default, takes every one listed.
  * - `VIKHA_PORT`: the port a person opens the copy at on its own machine, `PORT` by default. From it and
@@ -65,7 +69,7 @@ import { connect, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbWorkspaceAddresses } from './infrastructure/database/workspaceAddresses.ts';
 import { DbChannel, DbNightLog, DbNightSwitch, DbRates } from './infrastructure/database/stores.ts';
-import { hostsOf, ownSignIn, signInSetupFor } from './copySignIn.ts';
+import { hostsOf, lockOf, ownSignIn, signInSetupFor } from './copySignIn.ts';
 import { copyOver, namedOver, servicesOf, type CopyWide } from './served.ts';
 import { ServedCopy } from './servedCopy.ts';
 import { foundUp, JsonPaymentsFile } from './infrastructure/files.ts';
@@ -214,7 +218,8 @@ export async function start(env: Env, reporter: ErrorReporter): Promise<Serving>
   await changes.open();
   const boss = await startQueues(value(env, 'DATABASE_URL'), passwordOf(env), reporter);
   await startFollowing(services.workspace, { jobs: new PgBossJobs(boss), reporter });
-  const site = { static: value(env, 'STATIC_DIR', PAGE), hosts: new Set(hostsOf(env)) };
+  const site = { static: value(env, 'STATIC_DIR', PAGE), hosts: new Set(hostsOf(env)), lock: lockOf(env) };
+  logLine('info', `A login and a password before the whole copy: ${site.lock === null ? 'none' : 'asked'}`);
   const server = await serve(served, site, portOf(env));
   const steps = [() => changes.close(), () => boss.stop(), () => db.destroy()];
   const ending = (): void => {

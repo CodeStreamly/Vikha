@@ -32,6 +32,7 @@ import { oauthRoutes } from './oauth.ts';
 import { openInvitationRoutes } from './openInvitations.ts';
 import { profileRoutes } from './profiles.ts';
 import { timeOffRoutes } from './timeOff.ts';
+import { behindLock } from './lock.ts';
 import type { Services, Site } from './services.ts';
 import { matchRoutes } from './match.ts';
 import { memberRoutes } from './members.ts';
@@ -107,6 +108,7 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   const listed = new Set(['127.0.0.1', 'localhost', ...site.hosts]);
   const hosts = new CopyHosts(listed);
   app.use(answering(hosts));
+  app.use(behindLock(site.lock ?? null));
   app.use(localCopy(listed));
   placeRoutes(app, hosts, served);
   signInRoutes(app, services, served);

@@ -10,7 +10,7 @@ import { nameEmail } from '../src/domain/enteredNames.ts';
 import type { Addressed, Membership } from '../src/application/workspacePorts.ts';
 import { makeApp } from '../src/interface/http.ts';
 import { oneWorkspace } from '../src/interface/requestWorkspace.ts';
-import type { Services } from '../src/interface/services.ts';
+import type { Lock, Services } from '../src/interface/services.ts';
 import { makeKeptWorkspace, openCopy } from './copying.ts';
 import { MemoryWorkspaces } from './memoryWorkspaces.ts';
 import { MemoryEnteredNames } from './naming.ts';
@@ -42,6 +42,8 @@ export interface Around {
   readonly quillbrook?: Partial<Services>;
   /** The host names and patterns answered besides the machine's own; none by default. */
   readonly hosts?: readonly string[];
+  /** The lock on the whole copy; none by default. */
+  readonly lock?: Lock;
 }
 
 /** The workspaces by their addresses; nobody is in Lumen Works. */
@@ -92,7 +94,8 @@ export async function switcherApp(over: Partial<Services> = {}, around: Around =
     at: (address: string) => Promise.resolve(ledTo(address)),
     switcher: new WorkspaceSwitcher(workspaces),
   };
-  return { app: makeApp(first, { static: root, hosts: new Set(around.hosts) }, served), root, workspaces };
+  const site = { static: root, hosts: new Set(around.hosts), lock: around.lock ?? null };
+  return { app: makeApp(first, site, served), root, workspaces };
 }
 
 /**
