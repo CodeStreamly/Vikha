@@ -6,7 +6,15 @@
  * @remarks
  * A workspace a test does not describe has the projects the member is given, with nobody on them.
  */
-import { readyRole, workspaceMember, type ProjectsSeen, type Role, type RoleRows, type RoleSpace } from '@vikha/domain';
+import {
+  readyRole,
+  workspaceMember,
+  type ProjectsSeen,
+  type Role,
+  type RoleException,
+  type RoleRows,
+  type RoleSpace,
+} from '@vikha/domain';
 import type { Roster } from '../src/domain/members.ts';
 import type { Judging } from '../src/domain/seatChanges.ts';
 import { Rights, spaceOf, type PlanGround } from '../src/domain/rights.ts';
@@ -82,13 +90,13 @@ export function rightsByEach(
   return new Rights(spaceOf(ground, roles), { ...kept, roles: given });
 }
 
-/** The rights of whoever has this role of the workspace's own on these projects. */
+/** The rights of whoever has this role of the workspace's own on these projects, with what is different for them. */
 export function rightsBy(
   role: Role,
   ground: PlanGround,
-  over: { projects?: ProjectsSeen; person?: string } = {},
+  over: { projects?: ProjectsSeen; person?: string; except?: readonly RoleException[] } = {},
 ): Rights {
-  const { projects = 'all', person = null } = over;
-  const given = { email: '', person, state: 'active' as const, role: 'member' as const, except: [] };
+  const { projects = 'all', person = null, except = [] } = over;
+  const given = { email: '', person, state: 'active' as const, role: 'member' as const, except };
   return new Rights(spaceOf(ground, [role]), { ...given, roles: [{ role: role.id, projects }] });
 }

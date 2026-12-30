@@ -24,7 +24,7 @@ import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { planSeen, type Viewer } from '../../src/domain/seen.ts';
 import { PROJECTS, someProjects } from '../drawnAccess.ts';
 import { PEOPLE, plans } from '../drawnPlans.ts';
-import { heldBy, rightsOf, someTicks, ticked, withoutProjects, withoutTicks, type Ticked } from '../drawnRights.ts';
+import { excepted, heldBy, rightsOf, someTicks, withoutProjects, withoutTicks, type Ticked } from '../drawnRights.ts';
 
 /** Which of the plan's people are the workspace's own. */
 const teams = fc.subarray([...PEOPLE]);
@@ -53,8 +53,8 @@ function saidIn(plan: GanttPlan): [string, string][] {
 
 /** Whether the shared rules let the person see this kind there: of no project, or of a task that is not held, everywhere. */
 function isOpen(plan: GanttPlan, one: Ticked, kind: RoleKind, whose: string): boolean {
-  const project = PROJECTS.find((id) => id === whose) ?? PROJECT_TO_COME;
-  return may(...heldBy(plan, one), { kind, act: 'see', project });
+  const places = PROJECTS.some((id) => id === whose) ? [whose] : [...PROJECTS, PROJECT_TO_COME];
+  return places.every((project) => may(...heldBy(plan, one), { kind, act: 'see', project }));
 }
 
 /** Whether the shared rules let them do this, there when a project is named. */
@@ -96,7 +96,7 @@ function isGiven(plan: GanttPlan, one: Ticked, said: readonly [string, string]):
   return isGivenOfProject(plan, one, said);
 }
 
-test.prop([plans, ticked, teams])('a person is sent nothing their rights do not give', (plan, one, team) => {
+test.prop([plans, excepted, teams])('a person is sent nothing their rights do not give', (plan, one, team) => {
   const sentNow = saidIn(planSeen(plan, viewerOf(plan, one, team)));
   assert.deepEqual(
     sentNow.filter((said) => !isGiven(plan, one, said)),
@@ -104,7 +104,7 @@ test.prop([plans, ticked, teams])('a person is sent nothing their rights do not 
   );
 });
 
-test.prop([plans, ticked, teams])(
+test.prop([plans, excepted, teams])(
   'a project a person has no role on is not named to them anywhere in the plan',
   (plan, one, team) => {
     const texts = textsOf(planSeen(plan, viewerOf(plan, one, team)));
@@ -116,7 +116,7 @@ test.prop([plans, ticked, teams])(
   },
 );
 
-test.prop([plans, ticked, teams, someProjects])(
+test.prop([plans, excepted, teams, someProjects])(
   'one limited to some projects is sent no person but themselves, those named in the rest of it and those open to them',
   (plan, drawn, team, projects) => {
     const one = { ...drawn, projects };
@@ -131,7 +131,7 @@ test.prop([plans, ticked, teams, someProjects])(
   },
 );
 
-test.prop([plans, ticked, teams])(
+test.prop([plans, excepted, teams])(
   'a person is told whose hours only those are whose load is open to them',
   (plan, one, team) => {
     const people = peopleFor(...heldBy(plan, one), { kind: 'load', act: 'see' });
@@ -180,14 +180,14 @@ function gained(
   return textsOf(told(plan, viewerOf(plan, less, team))).filter((text) => !known.has(text));
 }
 
-test.prop([plans, ticked, teams, someProjects])(
+test.prop([plans, excepted, teams, someProjects])(
   'taking projects away from a person never gives them more of any project’s records',
   (plan, one, team, taken) => {
     assert.deepEqual(gained(plan, [one, withoutProjects(one, taken)], team, sentOfProjects), []);
   },
 );
 
-test.prop([plans, ticked, teams, someTicks])(
+test.prop([plans, excepted, teams, someTicks])(
   'taking ticks out of a person’s role never widens what they are sent',
   (plan, one, team, taken) => {
     assert.deepEqual(gained(plan, [one, withoutTicks(one, taken)], team), []);

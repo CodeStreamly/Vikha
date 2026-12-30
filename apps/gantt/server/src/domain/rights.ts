@@ -10,6 +10,7 @@
  * @security every right on the server - somebody invited, gone or unknown has none, and no place keeps a rule of its own
  */
 import {
+  everyProject,
   gives,
   isClientMember,
   may,
@@ -142,23 +143,19 @@ export class Rights {
     return this.seen === 'all' || (project !== null && this.seen.includes(project));
   }
 
-  /** Whether they may do this on the project; with none named, on any there is or will be. */
+  /** Whether they may do this on the project; of no project, on every one; with none named, on any there is or will be. */
   may(kind: RoleKind, act: RoleAct, project?: string | null): boolean {
-    const at = project === null ? PROJECT_TO_COME : project;
-    return this.#asked(
-      `may ${kind} ${act} ${JSON.stringify(at)}`,
-      () => this.#isWithin(at) && may(this.#space, this.#member, { kind, act, project: at }),
+    return this.#asked(`may ${kind} ${act} ${JSON.stringify(project)}`, () =>
+      this.#isOnEach(project, (at) => may(this.#space, this.#member, { kind, act, project: at })),
     );
   }
 
   /** Whether they may do this there with somebody else's records too, not with their own alone. */
   mayOthers(kind: RoleKind, act: RoleAct, project?: string | null): boolean {
-    const at = project === null ? PROJECT_TO_COME : project;
-    return this.#asked(
-      `others ${kind} ${act} ${JSON.stringify(at)}`,
-      () =>
-        this.#isWithin(at) &&
+    return this.#asked(`others ${kind} ${act} ${JSON.stringify(project)}`, () =>
+      this.#isOnEach(project, (at) =>
         gives(this.#space, this.#member, { kind, act, project: at }).some(({ whose }) => whose !== 'own'),
+      ),
     );
   }
 
@@ -214,14 +211,16 @@ export class Rights {
 
   /** The projects seen, asked one by one. */
   #seenNow(): ProjectsSeen {
-    const isSeen = (project: string): boolean => seesProjectByRoles(this.#space, this.#member, project);
-    if (isSeen(PROJECT_TO_COME)) return this.#ofThese('all');
-    return this.#ofThese(this.#space.projects.map(({ id }) => id).filter(isSeen));
+    const every = everyProject(this.#space);
+    const open = every.filter((project) => seesProjectByRoles(this.#space, this.#member, project));
+    return this.#ofThese(open.length === every.length ? 'all' : open.filter((project) => project !== PROJECT_TO_COME));
   }
 
-  /** Whether the question is of a project these rights are kept to; one that names none is. */
-  #isWithin(project: string | undefined): boolean {
-    return this.#within === null || project === undefined || this.#within.includes(project);
+  /** Whether this holds on the project, one these rights are kept to; of no project, on every one and one to come. */
+  #isOnEach(project: string | null | undefined, isMet: (project: string | undefined) => boolean): boolean {
+    const isWithin = (at?: string): boolean => this.#within === null || at === undefined || this.#within.includes(at);
+    const asked = project === null ? everyProject(this.#space) : [project];
+    return asked.every((at) => isWithin(at) && isMet(at));
   }
 
   /** Those of these projects the rights are kept to. */

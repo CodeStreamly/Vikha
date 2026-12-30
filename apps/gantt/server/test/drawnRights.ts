@@ -10,6 +10,7 @@ import {
   type ProjectsSeen,
   type Role,
   type RoleAct,
+  type RoleException,
   type RoleKind,
   type RoleMember,
   type RoleRows,
@@ -20,10 +21,11 @@ import { PROJECTS, someProjects } from './drawnAccess.ts';
 import { PEOPLE } from './drawnPlans.ts';
 import { rows } from './drawnRoles.ts';
 
-/** A person: the rows of their one role, the projects it is given on, and who they are on the plan. */
+/** A person: the rows of their one role, the projects it is given on, what is different for them on some, and who they are. */
 export interface Ticked {
   readonly can: RoleRows;
   readonly projects: ProjectsSeen;
+  readonly except?: readonly RoleException[];
   readonly person: string | null;
 }
 
@@ -37,6 +39,11 @@ export const ticked: fc.Arbitrary<Ticked> = fc.record({
   person: fc.option(fc.constantFrom(...PEOPLE)),
 });
 
+/** Anybody, with up to two exceptions of rows of their own on some projects. */
+export const excepted: fc.Arbitrary<Ticked> = fc
+  .tuple(ticked, fc.array(fc.record({ projects: someProjects, can: rows(ROLE_KINDS.length) }), { maxLength: 2 }))
+  .map(([one, except]) => ({ ...one, except }));
+
 /** Every tick there is. */
 const TICKS = ROLE_KINDS.flatMap(({ id, acts }) => acts.map((act): Tick => [id, act]));
 
@@ -44,9 +51,12 @@ const TICKS = ROLE_KINDS.flatMap(({ id, acts }) => acts.map((act): Tick => [id, 
 export const someTicks = fc.subarray(TICKS);
 
 /** The workspace this person is in, and their record there. */
-export function heldBy(ground: PlanGround, { can, projects, person }: Ticked): readonly [RoleSpace, RoleMember] {
+export function heldBy(
+  ground: PlanGround,
+  { can, projects, person, except = [] }: Ticked,
+): readonly [RoleSpace, RoleMember] {
   const role: Role = { id: 'R-1', name: 'Drawn', can };
-  const kept = { email: '', person, state: 'active' as const, role: 'member' as const, except: [] };
+  const kept = { email: '', person, state: 'active' as const, role: 'member' as const, except };
   return [spaceOf(ground, [role]), { ...kept, roles: [{ role: role.id, projects }] }];
 }
 

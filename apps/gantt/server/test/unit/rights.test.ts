@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict';
 import { workspaceMember, type Role, type RoleAct, type RoleRow, type RoleRows } from '@vikha/domain';
 import { test } from 'vitest';
-import { Rights, spaceOf, type PlanGround } from '../../src/domain/rights.ts';
+import { OWNERS_RIGHTS, Rights, spaceOf, type PlanGround } from '../../src/domain/rights.ts';
+import { EVERYTHING, only } from '../oneRight.ts';
 import { rightsBy, rightsByEach, TWO_PROJECTS } from '../rights.ts';
 
 /** The workspace's own role that opens this. */
@@ -32,6 +33,31 @@ test('a right on some projects is theirs there and on any, never on another or o
 
 test('a right on every project reaches what is of none', () => {
   assert.equal(rightsBy(LEADING, TWO_PROJECTS).may('plan', 'change', null), true);
+});
+
+test('what is of no project is theirs only with the right on every one: closed on one, it is closed there too', () => {
+  const none = { do: [], whose: 'projects' as const };
+  const but = (id: string): Rights =>
+    rightsBy(LEADING, TWO_PROJECTS, { except: [{ projects: [id], can: { plan: none } }] });
+  const asked = ['site', 'app', null, undefined];
+  assert.deepEqual(
+    [but('site'), but('app')].map((rights) => asked.map((project) => rights.may('plan', 'change', project))),
+    [
+      [false, true, false, true],
+      [true, false, false, true],
+    ],
+  );
+  assert.deepEqual(
+    asked.map((project) => but('site').mayOthers('plan', 'change', project)),
+    [false, true, false, true],
+  );
+});
+
+test('a project closed whole to one who reaches every other by their role is not seen, nor is what is of none', () => {
+  const planning = makeRole({ plan: { do: ['see'], whose: 'all' } });
+  const except = [{ projects: ['app'], can: { plan: { do: [], whose: 'all' as const } } }];
+  const rights = rightsBy(planning, TWO_PROJECTS, { projects: [], except });
+  assert.deepEqual([rights.seen, rights.sees('app'), rights.sees(null)], [['site'], false, false]);
 });
 
 test('a right to one’s own alone is a right, and none to somebody else’s', () => {
@@ -173,6 +199,19 @@ test('what is told of rights changes with a role’s tick, with a project and wi
     [told(rightsBy(LEADING, TWO_PROJECTS)) === same, others.map((one) => told(one) === same), teams[0] === teams[1]],
     [true, [false, false, false], false],
   );
+});
+
+test('what is told of rights changes with each act of each kind a role ticks', () => {
+  const told = (role: Role): string => JSON.stringify(rightsBy(role, TWO_PROJECTS).told.open);
+  const nothing = told({ ...makeRole({}), id: 'member' });
+  assert.deepEqual(
+    EVERYTHING.filter((tick) => told(only(tick)) === nothing),
+    [],
+  );
+});
+
+test('the owner’s rights with nobody named are the owner’s, and of no address and no person', () => {
+  assert.deepEqual([OWNERS_RIGHTS.isOwner, OWNERS_RIGHTS.email, OWNERS_RIGHTS.person], [true, '', null]);
 });
 
 test('one who is not in the workspace is nobody there and has no right', () => {
