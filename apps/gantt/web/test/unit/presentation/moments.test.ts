@@ -6,9 +6,10 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { GanttAppProps } from '../../../../design-system/index.d.ts';
+import type { BackupResult, GanttAppProps } from '../../../../design-system/index.d.ts';
 import { mountPage } from '../../../src/presentation/ganttPage.ts';
 import { momentsIn } from '../../../src/presentation/moments.ts';
+import { TOLD } from '../../backingUp.ts';
 import { makeInUse } from '../../copySignIn.ts';
 import { makeDrawn, makeHost, makePageDeps, PAGE_VERSION } from '../../drawing.ts';
 import { makeMoments, makePlaced } from '../../moments.ts';
@@ -38,6 +39,19 @@ void test('what is not there stays so, and a build with no moment has none', () 
   const nothing: Partial<GanttAppProps> = { version: null, googleSignIn: null, mcp: null, agentKey: null };
   const version = { current: '1.4.0', build: '', builtAt: '' };
   assert.deepEqual([momentsIn(nothing), momentsIn({}), momentsIn({ version })], [{}, {}, { version }]);
+});
+
+void test('#260: when the data was last saved, and when it is saved now, are told on the workspace’s clock', async () => {
+  const [saved, zone] = [{ ...TOLD, file: 'my copy.dump', at: LATE }, makePlaced({ settings: 'America/New_York' })];
+  const { backupAt, onBackup } = momentsIn({ ...zone, backupAt: LATE, onBackup: () => Promise.resolve(saved) });
+  assert.deepEqual([backupAt, await onBackup?.()], [NEW_YORK, { ...saved, at: NEW_YORK }]);
+});
+
+void test('#260: data never saved has no moment, and why it is not saved now stays as it was said', async () => {
+  const onBackup = (): Promise<BackupResult> => Promise.reject(new Error('Cancelled'));
+  const told = momentsIn({ backupAt: null, onBackup });
+  await assert.rejects(told.onBackup?.() ?? Promise.resolve(), /^Error: Cancelled$/u);
+  assert.equal(told.backupAt, null);
 });
 
 void test('two failures of one minute stay two', async () => {

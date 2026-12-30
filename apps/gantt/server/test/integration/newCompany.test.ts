@@ -6,7 +6,7 @@
  *
  * @remarks
  * The copy was set up by nobody; one person entered by name makes an empty workspace, with no tracker and no payment.
- * The releases are never asked: their sender refuses, as with no network.
+ * The releases are never asked: their sender refuses, as with no network; pg_dump is the tests' own.
  */
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -24,6 +24,7 @@ import { callWith, posted, toCopy } from '../authorizing.ts';
 import { folder, KeptReports } from '../serving.ts';
 import { makeAsked } from '../switching.ts';
 import { makeTaskAdding } from '../ownTasks.ts';
+import { pgDump } from '../pgDumping.ts';
 import {
   makeStatusAdded,
   makeStatusEdited,
@@ -40,6 +41,7 @@ import { keepTasks } from './crossedTasks.ts';
 import { withDatabase } from './databases.ts';
 
 vi.mock('../../src/infrastructure/http.ts', async (original) => (await import('./offline.ts')).offline(original));
+vi.stubEnv('PATH', `${pgDump().folder}:/usr/bin:/bin`);
 
 /** Runs the body with the browser of Dana, whose company «Acme» was made a moment ago on a copy nobody set up. */
 async function inNewCompany(body: (browser: AcmeBrowser) => Promise<void>): Promise<void> {

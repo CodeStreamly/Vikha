@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # The production image starts and answers (stage `image`): build apps/gantt/Dockerfile for the checkout's commit, run
 # it as it ships, on a free port of 127.0.0.1, against a throwaway PostgreSQL and the invented team of the tests, then
-# wait for GET /health to answer 200 with the version in version.txt and the commit it was built from. The image's
-# version label must read <version>+<short commit> (a Docker tag cannot hold «+», so the label carries it).
+# wait for GET /health to answer 200 with the version in version.txt and the commit it was built from, and for POST
+# /api/backup to give all of the data as a file that brings it all back: only here does the image's own pg_dump run.
+# The image's version label must read <version>+<short commit> (a Docker tag cannot hold «+», so the label carries it).
 # Everything it starts (the containers, their network, the team folder) is removed at the end, green or red; the
 # image is tagged vikha:image-check, never the running app's vikha:local.
 #
@@ -18,6 +19,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${ROOT}"
+# shellcheck source=scripts/backups.sh
+source "${ROOT}/scripts/backups.sh"
 
 IMAGE="vikha:image-check"
 NAME="vikha-image-check-$$"
@@ -31,6 +34,32 @@ cleanup() {
   rm -rf "${TEAM}"
 }
 trap cleanup EXIT
+
+# All of the copy's data, as the page asks for it, and the way back: the server stopped and its schema emptied, the file
+# is loaded as scripts/restore.sh loads a dump, and every table must hold as many rows as it did.
+saves_its_data() {
+  local kept loaded
+  curl --silent --show-error --fail --max-time 60 --request POST --output "${TEAM}/data.dump" \
+    "http://127.0.0.1:${port}/api/backup"
+  docker stop "${NAME}" >/dev/null
+  # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
+  kept="$(row_counts "${NAME}-db" postgres)"
+  if ! grep --quiet '^workspaces 1$' <<< "${kept}"; then
+    echo "image: the server kept no workspace of the invented team, so its file proves nothing" >&2
+    exit 1
+  fi
+  docker exec "${NAME}-db" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres -c \
+    "SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+  restore_into "${NAME}-db" "${TEAM}/data.dump" postgres
+  # shellcheck disable=SC2311 # macOS bash 3.2 has no inherit_errexit; the function returns its failure itself
+  loaded="$(row_counts "${NAME}-db" postgres)"
+  if [[ "${loaded}" != "${kept}" ]]; then
+    echo "image: the file of all the data brought back other rows than the copy held:" >&2
+    diff <(echo "${kept}") <(echo "${loaded}") >&2 || true
+    exit 1
+  fi
+  echo "image: POST /api/backup gave all of the data as a file that brings back every row of every table"
+}
 
 expected="$(tr -d '[:space:]' < version.txt)"
 build="${VIKHA_BUILD:-$(git rev-parse --short HEAD)}"
@@ -75,6 +104,7 @@ for _ in $(seq "${WAIT_SECONDS}"); do
   if [[ -n "${answered}" ]]; then
     if [[ "${answered}" == "${expected}+${build}" ]]; then
       echo "image: /health answered 200 with version ${expected} and build ${build}"
+      saves_its_data
       exit 0
     fi
     echo "image: /health answered ${answered}, the checkout is ${expected}+${build}" >&2

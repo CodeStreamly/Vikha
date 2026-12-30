@@ -25,7 +25,10 @@ import { WorkKeeper } from './application/work.ts';
 import { keepSettings, SettingsKeeper, startPage } from './application/settings.ts';
 import { VersionWatch } from './application/versionWatch.ts';
 import { httpUpdates } from './infrastructure/httpUpdates.ts';
-import { followVersions, versionProps } from './presentation/versionProps.ts';
+import { httpBackup } from './infrastructure/httpBackup.ts';
+import { browserFiles } from './presentation/browserFiles.ts';
+import { openBackup } from './presentation/backup.ts';
+import { followVersions } from './presentation/versionProps.ts';
 import { httpPlanSource } from './infrastructure/httpPlanSource.ts';
 import { httpKept } from './infrastructure/httpKept.ts';
 import { httpProblems } from './infrastructure/httpProblems.ts';
@@ -84,6 +87,7 @@ const [letIn, kept] = [lettingIn(window, httpTeamCalendar(fetchHere)), httpKept(
 const problems = new ProblemsKeeper(httpProblems(fetchHere));
 const [notes, members, tasks] = [new OwnNotes(kept.notes), httpMembers(fetchHere), new OwnTasksKeeper(kept.tasks)];
 const connections = new ConnectionsKeeper(httpConnections(fetchHere), window.location.origin);
+const saving = { source: httpBackup(fetchHere), places: browserFiles(window), words: window.Vikha, reporter };
 /** The page as last drawn, so a new answer about versions draws it again. */
 let last: Parameters<ReturnType<typeof mountPage>> = ['loading', null];
 /** Draw the page again as last drawn; nothing until the plan is open. */
@@ -92,6 +96,11 @@ let redraw = (): void => undefined;
 const reloadHere = (): void => {
   window.location.reload();
 };
+/** Draw the page again as it stands by then. */
+const redrawn = (): void => {
+  redraw();
+};
+const agentKey = { source: httpAgentKey(fetchHere), reporter, redraw: redrawn };
 /** Go to another page of the copy, or to another of its addresses; be led there. */
 const { go: goTo, lead } = waysOn(window);
 /** The tasks' statuses and types, drawn again as the server has them when somebody changed them under a form. */
@@ -109,23 +118,17 @@ const versions = new VersionWatch({
   source: httpUpdates(fetchHere),
   wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   reload: reloadHere,
-  redraw: () => {
-    redraw();
-  },
+  redraw: redrawn,
   reporter,
 });
 const { session: sessions, enter } = httpEntry(fetchHere, reporter);
 const invitations = { server: httpInvitations(fetchHere), reporter };
-
 /** What signing out goes through: whoever is left in the browser goes on, else the sign-in says who is out. */
 const leaving = { sessions, reporter, go: goTo, toSignIn: signingInAgain(window, reloadHere) };
-
 /** The copy's workspaces at the server, and where a failure to reach them goes. */
 const workspaces = { source: httpWorkspaces(fetchHere), reporter };
-
 /** The pages opened in place of the copy, by a person who is in or an account that waits for a workspace. */
-const [invited, store] = [httpWaitingInvitations(fetchHere), kept.profile];
-const asides = asidesOf(window, { workspaces, invited, store, enter });
+const asides = asidesOf(window, { workspaces, invited: httpWaitingInvitations(fetchHere), store: kept.profile, enter });
 
 /** What was chosen for an AI client before a sign-in to one more workspace, and coming back to it. */
 const away = tabAwayChoice(window.sessionStorage, { clock: () => new Date(), reporter });
@@ -140,13 +143,10 @@ const switcherWiring = {
   start: (way: string): void => {
     goTo(startOf(way));
   },
-  redraw: (): void => {
-    redraw();
-  },
+  redraw: redrawn,
 };
 
 /** The workspace at the server, to delete, who is in once it is, where its owner goes then, and the page drawn again. */
-const { redraw: redrawn } = switcherWiring;
 const deleting = { workspace: httpWorkspace(fetchHere), session: sessions, reporter, go: goTo, redraw: redrawn };
 
 /** What the person's own menu and the switcher go through. */
@@ -174,17 +174,17 @@ function follow({ readOver, ...opened }: OpenedParts, started: PageState): void 
 /** Open the plan for this session: the person signed in, or entered by name on the copy's own machine. */
 function openPlan(session: PageSession, entered: Entered, signing: SigningAway): void {
   const workspace = ownedWorkspace(session, entered.workspaces.rows());
-  const key = { source: httpAgentKey(fetchHere), workspace, reporter, redraw: switcherWiring.redraw };
-  const clients = openConnectionsPart(connections, key, signing);
+  const clients = openConnectionsPart(connections, { ...agentKey, workspace }, signing);
   const today = minuteIn(new Date(), new Intl.DateTimeFormat().resolvedOptions().timeZone).slice(0, 10);
   const people = openTeam(new MembersKeeper(members, roles, session.person), reporter, readsMembers(session));
   const owner = session.person?.role === 'owner' ? ownerActsIn(entered.workspaces, deleting) : null;
   const setup = openSetup(setups, reporter, { owner, letIn });
-  const copySignIn = openGoogleSignIn(httpCopySignIn(fetchHere), { reporter, go: goTo, redraw: switcherWiring.redraw });
+  const backup = openBackup({ ...saving, clock: () => new Date() }, canManageCopy(session));
+  const copySignIn = openGoogleSignIn(httpCopySignIn(fetchHere), { reporter, go: goTo, redraw: redrawn });
   const page = mountPage({
     signedIn: signedInHere(session, entered, here),
     window,
-    versionProps: () => versionProps(versions.shown(), VIKHA_PAGE, canManageCopy(session) ? versions.actions : null),
+    versionProps: () => backup.beside(versions, VIKHA_PAGE),
     connections: clients.props,
     workspace: () => withAddress(setup.props(), { ...workspaces, rows: entered.workspaces.rows(), window, go: goTo }),
     copySignIn: copySignIn.props,
@@ -199,7 +199,7 @@ function openPlan(session: PageSession, entered: Entered, signing: SigningAway):
     ...savingProps({ ...kept, work, tasks, reporter }),
     hearing: [work, tasks],
   });
-  const [draw, parts] = [atItsAddress(window, page), [people, setup, copySignIn].map(({ opened }) => opened)];
+  const [draw, parts] = [atItsAddress(window, page), [people, setup, copySignIn, backup].map(({ opened }) => opened)];
   const ready = Promise.all([...parts, problems.open(reporter), notes.open(reporter)]);
   const show = drawnAfter(ready, (...state: Parameters<typeof draw>) => {
     last = state;

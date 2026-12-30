@@ -5,6 +5,7 @@
  * fails in a way nobody expected or a refresh succeeds.
  */
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, get as httpGet, IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
@@ -20,6 +21,7 @@ import { firstLine, invalid } from '../../src/interface/bodies.ts';
 import { listener } from '../../src/interface/server.ts';
 import { contentType, staticFile } from '../../src/interface/static.ts';
 import { NoCredentials } from '../../src/infrastructure/atlassian/cache.ts';
+import { askInMemory } from '../askedInMemory.ts';
 import { folder, get, KeptReports, running, services } from '../serving.ts';
 import { FIXTURES, loadedPayments } from '../support.ts';
 
@@ -202,6 +204,29 @@ test('a client that left before its answer was ready: the answer is let go, and 
   listener(answer, reporter)(incoming, outgoing);
   await left.promise;
   assert.deepEqual(reporter.reports, []);
+});
+
+test('what is asked, with a body or without, is told once its answer is closed, and not before', async () => {
+  const [before, closed] = [new Array<boolean>(), new Array<Promise<unknown>>()];
+  const answer = async (request: Request): Promise<Response> => {
+    closed.push(once(request.signal, 'abort'));
+    const text = await request.text();
+    before.push(request.signal.aborted);
+    return new Response(text);
+  };
+  const server = createServer(listener(answer, new KeptReports()));
+  const answers = [await askInMemory(server, 'GET /').answer, await askInMemory(server, 'POST /', 'asked').answer];
+  assert.deepEqual(
+    [answers, before],
+    [
+      [
+        [200, ''],
+        [200, 'asked'],
+      ],
+      [false, false],
+    ],
+  );
+  assert.equal((await Promise.all(closed)).length, 2);
 });
 
 test('an answer with no body ends at once, with its status', async () => {

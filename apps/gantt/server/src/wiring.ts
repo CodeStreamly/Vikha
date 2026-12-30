@@ -59,6 +59,7 @@
 import { readFileSync } from 'node:fs';
 import { DEFAULT_PLACES, envFor, portOf, sealerOf, value, type Env } from './environment.ts';
 import type { Kysely } from 'kysely';
+import { BackupService } from './application/backup.ts';
 import { heldClock } from './application/copyParts.ts';
 import type { ChannelStore, ErrorReporter, NightSwitchStore } from './application/ports.ts';
 import { RateService } from './application/rates.ts';
@@ -69,7 +70,9 @@ import type { CopyWorkspace } from './application/workspace.ts';
 import type { Build } from './domain/channels.ts';
 import { DbAgentWorkspaces } from './infrastructure/database/agentWorkspaces.ts';
 import { DbChanges, listenerAt } from './infrastructure/database/changes.ts';
-import { connect, migrate } from './infrastructure/database/connection.ts';
+import { PgDumpFiles } from './infrastructure/dataFiles.ts';
+import { DbBackups } from './infrastructure/database/backups.ts';
+import { connect, databaseAt, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbWorkspaceAddresses } from './infrastructure/database/workspaceAddresses.ts';
 import { DbChannel, DbNightLog, DbNightSwitch, DbRates } from './infrastructure/database/stores.ts';
@@ -177,7 +180,9 @@ function copyWide(
   const updates = updatesFor(env, copy, { ...stores, clock, zoned: following(workspace), reporter });
   const { version, build } = copy;
   const own = { names: sealerOf(env), moment: new SystemMoment(), ...signUpOf(env) };
-  return { version, build, reporter, rates, updates, signInSetup, ...own };
+  const files = new PgDumpFiles(databaseAt(value(env, 'DATABASE_URL'), passwordOf(env)));
+  const backup = new BackupService({ files, log: new DbBackups(db), moment: own.moment });
+  return { version, build, reporter, rates, updates, backup, signInSetup, ...own };
 }
 
 /**

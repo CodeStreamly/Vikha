@@ -21,7 +21,7 @@ import { RefusedError } from '../domain/recording.ts';
 import type { UpdateProgress } from '../domain/updates.ts';
 import { failed, json, withBody, type Bound, type Ctx } from './answering.ts';
 import { firstLine, invalid, isMalformed, MAX_BODY, nightTurn, updateChannel, updateVersion } from './bodies.ts';
-import { maySetCopy } from './rights.ts';
+import { mayTouchCopy } from './rights.ts';
 import type { Services } from './services.ts';
 import { askingPerson } from './signIn.ts';
 
@@ -93,7 +93,7 @@ export function updateRoutes(app: Hono<Bound>, services: Services): void {
   const failure = 'The update could not start';
   app.get('/api/updates', async (c) => {
     const status = await services.updates.status();
-    return json(c, 200, { updates: updatesTold(status, await maySetCopy(c, services)) });
+    return json(c, 200, { updates: updatesTold(status, await mayTouchCopy(c, services, { isAll: false })) });
   });
   app.post('/api/updates/check', async (c) => {
     try {

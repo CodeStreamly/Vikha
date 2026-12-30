@@ -210,3 +210,11 @@ const NIGHT = z.strictObject({ on: z.boolean() });
 export function nightTurn(text: string): boolean {
   return read(NIGHT, text).on;
 }
+
+/** That a person has a file of all the data: the moment told with it, as the server writes one. */
+const FILE_KEPT = z.strictObject({ at: z.iso.datetime({ precision: 3 }) });
+
+/** The moment of the file a person has: `{"at": "2026-12-30T08:22:16.000Z"}`. */
+export function savedMoment(text: string): string {
+  return read(FILE_KEPT, text).at;
+}

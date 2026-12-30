@@ -30,7 +30,7 @@ import {
 } from '../changingRoles.ts';
 import { makeEmail } from '../factories.ts';
 import { seatOf } from '../memoryMembers.ts';
-import { rollBack, twoWorkspaces, withMigrated } from './databases.ts';
+import { rollBackThrough, twoWorkspaces, withMigrated } from './databases.ts';
 import { assertNoWayBack, makeAgain } from './goingBack.ts';
 import { keepRole } from './keptRoles.ts';
 import { untilWaiting } from './waiting.ts';
@@ -226,8 +226,7 @@ test('a role by its id is not taken back while somebody has one, and their row s
     await assertNoWayBack(db, BY_ID, message);
     const before = await new DbMembers(db, assert.fail).kept(acme);
     await db.updateTable('workspace_members').set({ role: 'finance' }).execute();
-    await rollBack(db, LOG);
-    await rollBack(db, BY_ID);
+    await rollBackThrough(db, BY_ID);
     await makeAgain(db, BY_ID);
     const after = await new DbMembers(db, assert.fail).kept(acme);
     assert.deepEqual(

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The moments beside the plan's own as GanttApp takes them: when the version was built and its channel chosen, when a
- * client was let in and last called, when the copy's sign-in was set, passed and failed, when the agent key was made.
+ * client was let in and last called, when the copy's sign-in was set, passed and failed, when the agent key was made, when
+ * all of the data was saved.
  *
  * @remarks
  * The server and the build tell them in UTC. GanttApp takes every moment for one on the workspace's clock and shows its
@@ -12,7 +13,10 @@ import type { GanttAppProps } from '../../../design-system/index.d.ts';
 import { wallTimeOf } from '../domain/wallClock.ts';
 
 /** GanttApp's props that hold such a moment. */
-type Moments = Pick<GanttAppProps, 'version' | 'mcp' | 'googleSignIn' | 'agentKey'>;
+type Moments = Pick<GanttAppProps, 'version' | 'mcp' | 'googleSignIn' | 'agentKey'> & Saved;
+
+/** When all of the data was last saved, and saving it now, for the copy's owner. */
+type Saved = Pick<GanttAppProps, 'backupAt' | 'onBackup'>;
 
 /** One of them that is there. */
 type Shown<P extends keyof Moments> = NonNullable<Moments[P]>;
@@ -61,6 +65,16 @@ function signInBy(clock: Clock, signIn: Shown<'googleSignIn'>): Shown<'googleSig
   };
 }
 
+/** The last saving of the data on this clock, and the one made now. */
+function savedBy(clock: Clock, { backupAt, onBackup }: Saved): Saved {
+  if (!onBackup) return {};
+  const save = async (): ReturnType<typeof onBackup> => {
+    const saved = await onBackup();
+    return { ...saved, at: clock(saved.at) };
+  };
+  return { backupAt: backupAt ? clock(backupAt) : null, onBackup: save };
+}
+
 /** The clock of the workspace these props are of. */
 function clockOf(props: Placed): Clock {
   const zone = props.workspaceSetup?.tz ?? props.data?.sync?.timezone ?? USUAL_ZONE;
@@ -72,6 +86,7 @@ export function momentsIn(props: Moments & Placed): Moments {
   const { version, mcp, googleSignIn, agentKey } = props;
   const clock = clockOf(props);
   return {
+    ...savedBy(clock, props),
     ...(version ? { version: versionBy(clock, version) } : {}),
     ...(mcp ? { mcp: clientsBy(clock, mcp) } : {}),
     ...(googleSignIn ? { googleSignIn: signInBy(clock, googleSignIn) } : {}),

@@ -8,11 +8,16 @@
  * a row the migrations would not allow fails loudly instead of reaching the chart.
  */
 import { decimal, moneyFromDecimal, type LogEntry, type RateSource } from '@vikha/domain';
-import type { Insertable } from 'kysely';
+import { sql, type Insertable, type RawBuilder } from 'kysely';
 import { z } from 'zod';
 import type { StoredReceipt } from '../../domain/stored.ts';
 import { minuteOf } from './connection.ts';
 import type { ReceiptsTable } from './schema.ts';
+
+/** The moment in this column, as ISO 8601 in UTC; null where the column is. */
+export function momentIn<T extends string | null>(column: string): RawBuilder<T> {
+  return sql<T>`to_char(${sql.ref(column)} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+}
 
 /** The planning rates as kept. */
 export const RATES = z.record(z.string(), z.number());

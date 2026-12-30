@@ -74,6 +74,7 @@ const BY_PERSON: Shared = [
     ],
   ],
   ['their own name and photo, and the notes that nobody else reads', ['PUT /api/notes', 'PUT /api/profile']],
+  ['all of the copy’s data, as a file its owner keeps', ['POST /api/backup', 'PUT /api/backup']],
   ['no act of a person: the page reports its own error', ['POST /api/errors']],
 ];
 

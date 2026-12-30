@@ -50,7 +50,7 @@ import { partsFor, tasksRoot } from './parts.ts';
 /** What every workspace's services share: the version and build, the rates, updates, reporter and sign-in's setup. */
 export type CopyWide = Pick<
   Services,
-  | ('version' | 'build' | 'isSignUpOpen' | 'namedOwner' | 'rates' | 'updates')
+  | ('version' | 'build' | 'isSignUpOpen' | 'namedOwner' | 'rates' | 'updates' | 'backup')
   | ('reporter' | 'names' | 'moment' | 'signInSetup')
 >;
 

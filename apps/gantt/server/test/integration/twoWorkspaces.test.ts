@@ -8,15 +8,15 @@
  *
  * @remarks
  * Every route the app registers and every tool an agent is offered is written out here, so a new one fails the test
- * until it is called too. The releases and the NBU are never asked: their sender refuses, as with no network. The
- * copy's environment names a sign-in server, so it keeps no Google client of its own and the routes that set one up
- * answer 404.
+ * until it is called too. The releases and the NBU are never asked: their sender refuses, as with no network; pg_dump
+ * is the tests' own. The copy's environment names a sign-in server, so the routes of its own Google client answer 404.
  */
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
+import { pgDump } from '../pgDumping.ts';
 import { crossed } from './crossing.ts';
-
 vi.mock('../../src/infrastructure/http.ts', async (original) => (await import('./offline.ts')).offline(original));
+vi.stubEnv('PATH', `${pgDump().folder}:/usr/bin:/bin`);
 
 /** How long one run may take: a database made, migrated, filled and called some sixty times. */
 const RUN = 60_000;
@@ -34,6 +34,7 @@ const ROUTES = [
   'GET /.well-known/oauth-authorization-server',
   'GET /.well-known/oauth-protected-resource',
   'GET /.well-known/oauth-protected-resource/mcp',
+  'GET /api/backup',
   'GET /api/changes',
   'GET /api/connections',
   'GET /api/copy/sign-in',
@@ -65,6 +66,7 @@ const ROUTES = [
   'GET /mcp/authorize',
   'GET /mcp/consent',
   'GET /workspace/delete',
+  'POST /api/backup',
   'POST /api/costs',
   'POST /api/errors',
   'POST /api/invitations',
@@ -97,6 +99,7 @@ const ROUTES = [
   'POST /mcp/consent',
   'POST /mcp/register',
   'POST /mcp/token',
+  'PUT /api/backup',
   'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}',
   'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}/places',
   'PUT /api/copy/sign-in',
@@ -236,7 +239,7 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'POST /api/invitations': 201, 'POST /api/invitations/read': 200, 'POST /api/invitations/accept': 403 },
     ...{ 'POST /api/invitations/accept-open': 403 },
     ...{ 'POST /mcp/register': 201, 'POST /mcp/consent': 200, 'POST /mcp/token': 200 },
-    ...{ [NAMED_CLIENT]: 200 },
+    ...{ [NAMED_CLIENT]: 200, 'POST /api/backup': 200, 'PUT /api/backup': 200 },
     ...{ "PUT Quillbrook's grant": 404, "DELETE Quillbrook's grant": 404 },
     ...{ 'PUT /api/connections/:grant{[A-Za-z0-9-]{1,64}}': 200 },
     ...{ "PUT Quillbrook's places": 404, "DELETE Quillbrook's everywhere": 404 },

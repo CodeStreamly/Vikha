@@ -11,7 +11,8 @@ import { sql, type Selectable } from 'kysely';
 import type { TrialFailure } from '@vikha/domain';
 import type { SignInTrials } from '../../application/ports.ts';
 import type { ClientToTry, KeptTrial } from '../../application/signInTrialPorts.ts';
-import { ClientStore, momentIn, ONLY, SET_AT } from './clientStore.ts';
+import { ClientStore, ONLY, SET_AT } from './clientStore.ts';
+import { momentIn } from './rows.ts';
 import type { Database } from './schema.ts';
 
 /** What is read of the row beside when it was set. */

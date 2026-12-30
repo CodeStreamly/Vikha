@@ -25,7 +25,7 @@ import { DOMAIN_RULES } from '../application/rules.ts';
 import { emptyPlan, prepare } from '../domain/plan.ts';
 import { watchingFreshness } from './freshness.ts';
 import { watchingTracker } from './tracker.ts';
-import type { VersionProps } from './versionProps.ts';
+import type { CopyProps } from './backup.ts';
 import type { openConnectionsPart } from './connections.ts';
 import type { openSetup } from './workspaceSetup.ts';
 import type { Host } from './host.ts';
@@ -36,8 +36,8 @@ import { savedThrough, type SavingProps } from './savingProps.ts';
 /** What the page needs from the composition root: the window it lives in, today, and the use cases it calls. */
 interface PageDeps extends HelpDeps, SavingProps, HearingPlans {
   readonly window: Host;
-  /** The version, the update button and the reload offer, as they stand at each draw. */
-  readonly versionProps: () => VersionProps;
+  /** The version, the update button, the reload offer and saving the copy's data, as they stand at each draw. */
+  readonly versionProps: () => CopyProps;
   /** The AI clients and the workspace's agent key, as they stand at each draw (presentation/connections.ts). */
   readonly connections: ReturnType<typeof openConnectionsPart>['props'];
   /** The workspace's settings and its owner's acts, as they stand at each draw (presentation/workspaceSetup.ts). */

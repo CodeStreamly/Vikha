@@ -23,6 +23,18 @@ export function isOwnerOfCopy(c: Ctx, first: CopyOwned, asking: Asking): Promise
 }
 
 /**
+ * Whether the asker may take all of the copy's data away, `first` being its first workspace's services: whom the
+ * environment names, else the owner of that workspace, wherever the copy lives.
+ *
+ * @remarks
+ * On the copy's own machine other workspaces may be other people's, so whoever is named there is asked for the same;
+ * one the copy names by nothing is whoever is at the machine, where the data lies.
+ */
+export function ownsAllData(c: Ctx, first: CopyOwned, email: string | null): Promise<boolean> {
+  return ownsCopy(first, { email, isAllowedHere: true, isOnOwnMachine: isLocalCopy(c) && email === null });
+}
+
+/**
  * What the session tells a person of the copy's owner: `copyOwner: false` on a server when they are not, with
  * `add: true` where they make workspaces all the same (#394); nothing otherwise, `first` being the copy's first
  * workspace's services.

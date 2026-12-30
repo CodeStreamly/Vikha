@@ -18,6 +18,7 @@ import { NotConnectedError } from '../application/ports.ts';
 import { answering, failed, json, pathOf, sent, type Ctx, type Bound } from './answering.ts';
 import { firstLine } from './bodies.ts';
 import { agentKeyRoutes } from './agentKeys.ts';
+import { backupRoutes } from './backups.ts';
 import { changeRoutes } from './changes.ts';
 import { connectionRoutes } from './connections.ts';
 import { consentRoutes } from './consent.ts';
@@ -120,7 +121,7 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   agentKeyRoutes(app, served);
   const reads = [rightsRoutes, memberRoutes, invitationRoutes, matchRoutes, planRoutes, changeRoutes, exportRoutes];
   const own = [decisionRoutes, timeOffRoutes, cardRoutes, profileRoutes];
-  const routes = [...reads, moneyRoutes, ...own, updateRoutes, signInSetupRoutes, signInTrialRoutes];
+  const routes = [...reads, moneyRoutes, ...own, updateRoutes, backupRoutes, signInSetupRoutes, signInTrialRoutes];
   routes.forEach((add) => {
     add(app, services);
   });

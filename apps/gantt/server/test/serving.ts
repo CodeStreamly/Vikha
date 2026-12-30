@@ -38,6 +38,7 @@ import { MemoryProjects, namingOver } from './projects.ts';
 import { FakeNbu, FIXTURES, loadedPayments, MemoryRates, rawItems, type MemoryPayments } from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
 import { accessOver, CountingSecrets, StoppedMoment } from './access.ts';
+import { backupOver, MemoryBackupLog, MemoryDataFiles } from './backingUp.ts';
 import { invitationsIn } from './inviting.ts';
 import { followedOver } from './changing.ts';
 import { calendarOver } from './connecting.ts';
@@ -104,6 +105,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     tasks: tasksOver(ownTasks, { plans, clock: CLOCK }),
     ...{ decisions, timeOff, cards, notes, work, profiles },
     updates: new UpdateService(RUNNING, new FakeReleases(), null),
+    backup: backupOver(new MemoryDataFiles(), new MemoryBackupLog()),
     ...{ version: '1.4.0', build: 'abc1234', isSignUpOpen: false, namedOwner: null, reporter },
     ...{ ...keys, ...agents, signIn: null, signInSetup: null, workspace, team: members },
     invitations: invitationsIn(members, store),

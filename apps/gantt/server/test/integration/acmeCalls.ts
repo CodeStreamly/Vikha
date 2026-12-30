@@ -40,6 +40,7 @@ const PLAIN = [
   '/api/export',
   '/api/settings',
   '/api/updates',
+  '/api/backup',
   '/api/workspace',
   '/api/workspace/calendar',
   '/api/workspace/problems',
@@ -179,6 +180,8 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('POST /api/refresh', toCopy('/api/refresh', { method: 'POST' }));
   const report = { error: { name: 'TypeError', message: 'boom', stack: null }, context: {} };
   await browser.send('POST /api/errors', posted('/api/errors', report));
+  await browser.send('POST /api/backup', toCopy('/api/backup', { method: 'POST' }));
+  await browser.send('PUT /api/backup', sent('PUT', '/api/backup', { at: '2026-12-03T18:15:00.000Z' }));
   await browser.send('POST /api/updates/check', toCopy('/api/updates/check', { method: 'POST' }));
   await browser.send('POST /api/updates', posted('/api/updates', { version: '9.9.9' }));
   await browser.send('PUT /api/updates/channel', sent('PUT', '/api/updates/channel', { channel: 'edge' }));

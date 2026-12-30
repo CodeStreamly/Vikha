@@ -6,6 +6,7 @@
 import type { AgentAccess } from '../application/access.ts';
 import type { AgentKeyService } from '../application/agentKey.ts';
 import type { AgentKeys } from '../application/agentKeyPorts.ts';
+import type { BackupService } from '../application/backup.ts';
 import type { ChangesService } from '../application/changes.ts';
 import type { ServedParts } from '../application/copyParts.ts';
 import type { ErrorReporter, Moment, SettingsStore } from '../application/ports.ts';
@@ -47,6 +48,8 @@ export interface Services extends ServedParts {
   readonly rates: RateService;
   /** Versions and updates: the newest release, and the update Settings starts. */
   readonly updates: UpdateService;
+  /** All of the copy's data saved to a file its owner keeps. */
+  readonly backup: BackupService;
   /** Whether anybody a way of signing in vouches for comes into the copy and makes workspaces of their own (#394). */
   readonly isSignUpOpen: boolean;
   /** The account the environment names as the copy's owner, in lower case; null: whoever owns its first workspace is. */

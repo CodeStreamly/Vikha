@@ -55,11 +55,11 @@ export async function serveEmpty({
 } = {}): Promise<ServedEmpty> {
   const [memory, signing, reporter] = [await openCopy(), await openSettingUp(), new KeptReports()];
   const read: unknown[] = [];
-  const { version, build, rates, updates, names, moment, signInSetup } = await services(folder(), reporter);
+  const { version, build, rates, updates, backup, names, moment, signInSetup } = await services(folder(), reporter);
   const around = {
     env: {},
     db: openDatabase((event) => read.push(event.query.parameters.at(-1))),
-    wide: { version, build, isSignUpOpen, namedOwner, rates, updates, reporter, names, moment, signInSetup },
+    wide: { version, build, isSignUpOpen, namedOwner, rates, updates, backup, reporter, names, moment, signInSetup },
     named: {
       names: new MemoryEnteredNames(),
       belongs: () => Promise.resolve(false),

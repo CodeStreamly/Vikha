@@ -33,8 +33,11 @@ FROM deps AS server
 RUN pnpm install --frozen-lockfile --prod --filter vikha-server...
 
 # 4. The server: TypeScript run by Node as it is (type stripping), the shared domain beside it, the built page.
+# pg_dump saves all of the copy's data to the file its owner asks for (src/infrastructure/dataFiles.ts): of PostgreSQL's
+# own major version, since an older one refuses a newer server.
 FROM node:26-slim AS runtime
-RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends postgresql-client-17 \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=server /repo/node_modules node_modules
 COPY --from=server /repo/apps/gantt/server/node_modules apps/gantt/server/node_modules

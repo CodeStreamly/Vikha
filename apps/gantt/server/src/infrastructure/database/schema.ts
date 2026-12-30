@@ -126,11 +126,15 @@ interface CostLogTable extends LogColumns {
 /**
  * The copy's mark, one row at most: it has had a workspace since then, and which one is its first (null once that one
  * is deleted); kept when a workspace is deleted.
+ *
+ * @remarks
+ * `backed_up_at` is when all of the copy's data was last saved to a file of its owner's; null: never.
  */
 interface CopyMarksTable {
   id: Defaulted<number>;
   first_workspace_at: Defaulted<string>;
   first_workspace_id: string | null;
+  backed_up_at: string | null;
 }
 
 /** A name the copy was entered by on its own machine, and the address it is known by (#379). */

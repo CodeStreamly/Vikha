@@ -35,7 +35,7 @@ import {
 import type { Rights } from '../domain/rights.ts';
 import type { Hono, MiddlewareHandler } from 'hono';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
-import { isOwnerOfCopy } from './copyOwner.ts';
+import { isOwnerOfCopy, ownsAllData } from './copyOwner.ts';
 import { isLocalCopy } from './hosts.ts';
 import { askingPerson } from './signIn.ts';
 import type { Services } from './services.ts';
@@ -49,6 +49,8 @@ interface Closed {
   readonly need: Need;
   /** What it does to the whole copy, as its refusal names it; absent for a route of one workspace. */
   readonly copys?: string;
+  /** That it takes the data of every workspace, so the copy's owner is asked for on its own machine too. */
+  readonly isAll?: true;
 }
 
 /** What each route needs; a closed route not named here needs only to be in the workspace, its answer narrowed to them. */
@@ -73,6 +75,10 @@ const NEEDS: readonly Closed[] = [
     ...{ method: 'PUT', path: /^\/api\/updates\/night$/, need: OF_SETTINGS.changed },
     copys: 'turns the night updates on or off',
   },
+  ...['POST', 'PUT'].map((method) => ({
+    ...{ method, path: /^\/api\/backup$/, need: OF_SETTINGS.changed },
+    ...({ copys: 'saves all of its data', isAll: true } as const),
+  })),
   { method: 'GET', path: /^\/api\/members$/, need: OF_PEOPLE.listed },
   { method: 'PUT', path: /^\/api\/members$/, need: OF_PEOPLE.roles },
   { method: 'POST', path: /^\/api\/invitations$/, need: OF_PEOPLE.added },
@@ -102,21 +108,31 @@ function refusedHere(rights: Rights | null, need: Need | undefined): string | nu
   return need === undefined || isMet(rights, need) ? null : new LackingRightError(need).message;
 }
 
-/** What a route of the whole copy is judged by: why the person's rights refuse it (null: they do not), what it does. */
+/**
+ * What a route of the whole copy is judged by: why the person's rights refuse it (null: they do not), what it does, and
+ * whether it takes the data of every workspace.
+ */
 interface Judged {
   readonly here: string | null;
   readonly does: string;
+  readonly isAll: boolean;
 }
 
 /**
- * Why a route of the whole copy is refused; null when it is not.
+ * Whether what the whole copy shares, or all of its data, is the asker's to touch, their rights here letting them.
  *
  * @security a change to what the whole copy shares - what the person's rights say is the answer on the copy's own
- * machine; on a server the copy's owner alone passes, and a request that names nobody never does
+ * machine, unless all of the data is asked for; on a server the copy's owner alone passes, and a request that names
+ * nobody never does
  */
-async function refusedCopyWide(c: Ctx, first: Services, { here, does }: Judged): Promise<string | null> {
+function ownsCopyWide(c: Ctx, first: Services, isAll: boolean): Promise<boolean> {
   const email = c.get('signedIn')?.email ?? null;
-  if (here === null && (await isOwnerOfCopy(c, first, { email, isAllowedHere: true }))) return null;
+  return isAll ? ownsAllData(c, first, email) : isOwnerOfCopy(c, first, { email, isAllowedHere: true });
+}
+
+/** Why a route of the whole copy is refused; null when it is not. */
+async function refusedCopyWide(c: Ctx, first: Services, { here, does, isAll }: Judged): Promise<string | null> {
+  if (here === null && (await ownsCopyWide(c, first, isAll))) return null;
   return (isLocalCopy(c) ? here : null) ?? copyOwnersOnly(does);
 }
 
@@ -135,7 +151,7 @@ function rightsGuard(first: Services): MiddlewareHandler<Bound> {
     const here = isNamed ? refusedHere(rights, closed?.need) : null;
     const refused = await (closed?.copys === undefined
       ? here
-      : refusedCopyWide(c, first, { here, does: closed.copys }));
+      : refusedCopyWide(c, first, { here, does: closed.copys, isAll: closed.isAll === true }));
     if (refused !== null) return json(c, 403, { error: refused });
     if (rights !== null) c.set('rights', rights);
     return next();
@@ -178,10 +194,12 @@ export function makerIn(c: Ctx, services: Services): Asker {
   return askerIn(c, services);
 }
 
-/** Whether whoever the request comes from may set what the whole copy shares, judged as the routes that set it are. */
-export async function maySetCopy(c: Ctx, first: Services): Promise<boolean> {
-  const here = refusedHere(rightsIn(c), OF_SETTINGS.changed);
-  return (await refusedCopyWide(c, first, { here, does: 'sets what it shares' })) === null;
+/**
+ * Whether whoever the request comes from may set what the whole copy shares or, `isAll`, save all of its data, judged
+ * as the routes that do it are.
+ */
+export async function mayTouchCopy(c: Ctx, first: Services, { isAll }: Pick<Judged, 'isAll'>): Promise<boolean> {
+  return refusedHere(rightsIn(c), OF_SETTINGS.changed) === null && (await ownsCopyWide(c, first, isAll));
 }
 
 /** Whom the request asks for: their rights, and the email they are known by (null: the copy's owner). */

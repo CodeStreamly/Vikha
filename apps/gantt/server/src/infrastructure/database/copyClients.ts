@@ -13,7 +13,8 @@
 import { sql, type Selectable, type Transaction } from 'kysely';
 import type { CopyClients } from '../../application/ports.ts';
 import type { ClientInUse, PassingAccount } from '../../application/signInTrialPorts.ts';
-import { ClientStore, momentIn, ONLY, SET_AT } from './clientStore.ts';
+import { ClientStore, ONLY, SET_AT } from './clientStore.ts';
+import { momentIn } from './rows.ts';
 import type { Database } from './schema.ts';
 
 /** What is read of the client's row beside when it was set. */

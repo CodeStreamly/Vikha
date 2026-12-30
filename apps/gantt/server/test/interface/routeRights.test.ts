@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { letThroughBy, openGuard } from '../routeRights.ts';
+import { askedByNobody, letThroughBy, openGuard } from '../routeRights.ts';
 
 /** Each route that takes a right: the acts of which one is enough, and what one who has none may not do. */
 const TAKES = [
@@ -73,9 +73,41 @@ test('on a server what the whole copy shares is the copy’s owner’s, whatever
   ]);
 });
 
+/** What takes all of the copy's data: the file, and that whoever asked for it has it. */
+const OF_ALL_DATA = ['POST /api/backup', 'PUT /api/backup'];
+
+test.each(OF_ALL_DATA)('%s is the copy’s owner’s alone, whatever a role has and wherever it lives', async (save) => {
+  const guard = await openGuard();
+  const can = { settings: { do: ['see', 'change'], whose: 'all' } } as const;
+  assert.deepEqual(
+    [
+      await letThroughBy(guard, save, 'all'),
+      await guard(save, {}),
+      await guard(save, can),
+      await guard(save, can, 'a server'),
+    ],
+    [
+      [],
+      'You may not edit the settings of this workspace',
+      'Only the owner of this copy saves all of its data',
+      'Only the owner of this copy saves all of its data',
+    ],
+  );
+});
+
+test.each(OF_ALL_DATA)(
+  '%s that names nobody goes through on the copy’s own machine, never on a server',
+  async (save) => {
+    assert.deepEqual(
+      [await askedByNobody(save, 'its own machine'), await askedByNobody(save, 'a server')],
+      ['through', 'Only the owner of this copy saves all of its data'],
+    );
+  },
+);
+
 test('a route whose path only holds another’s, or goes on after it, takes nothing even of a client', async () => {
   const guard = await openGuard('client');
-  const longer = [...TAKES.map(([request]) => request), ...OF_TASKS].flatMap((request) => {
+  const longer = [...OF_ALL_DATA, ...TAKES.map(([request]) => request), ...OF_TASKS].flatMap((request) => {
     const hasMore = /\/api\/(payments|tasks)/u.test(request);
     return [request.replace(' ', ' /own'), ...(hasMore ? [] : [`${request}/more`])];
   });

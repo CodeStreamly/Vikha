@@ -41,10 +41,10 @@ function headersFor(headers: Headers): Record<string, string | string[]> {
   return { ...Object.fromEntries(headers), 'set-cookie': headers.getSetCookie() };
 }
 
-/** The request as a web Request: its URL, method, headers and, unless it is a GET or HEAD, its body. */
-function webRequest(incoming: IncomingMessage): Request {
+/** The request as a web Request with this signal: its URL, method, headers and, unless it is a GET or HEAD, its body. */
+function webRequest(incoming: IncomingMessage, signal: AbortSignal): Request {
   const method = incoming.method ?? 'GET';
-  const init = { method, headers: headersOf(incoming) };
+  const init = { method, headers: headersOf(incoming), signal };
   if (method === 'GET' || method === 'HEAD') return new Request(urlOf(incoming), init);
   return new Request(urlOf(incoming), { ...init, body: Readable.toWeb(incoming), duplex: 'half' });
 }
@@ -60,15 +60,20 @@ function isClientGone(error: unknown): boolean {
  * @remarks
  * The answer is written as it is made, so an event stream (MCP's) reaches the client before it ends.
  * A client that leaves before its answer ends (a closed tab, an agent's stream) is no failure of the server's; one that
- * left before the answer was ready has it let go unread, so no event stream goes on for nobody.
+ * left before the answer was ready has it let go unread, so no event stream goes on for nobody. The request's signal is
+ * aborted once its answer is closed, whole or not, so what is being made for it can end too.
  */
 export function listener(
   fetch: Fetch,
   reporter: ErrorReporter,
 ): (incoming: IncomingMessage, outgoing: ServerResponse) => void {
   return (incoming, outgoing) => {
+    const closed = new AbortController();
+    outgoing.once('close', () => {
+      closed.abort();
+    });
     const answer = async (): Promise<void> => {
-      const response = await fetch(webRequest(incoming));
+      const response = await fetch(webRequest(incoming, closed.signal));
       outgoing.writeHead(response.status, headersFor(response.headers));
       const { body }: { readonly body: ReadableStream<Uint8Array> | null } = response;
       if (body === null) outgoing.end();

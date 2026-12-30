@@ -252,6 +252,9 @@ bash -c 'source backups.sh; restore_into "$(docker compose ps -q db)" "$1" postg
 docker compose up -d
 ```
 
+The file the owner of the copy saves on the page (Settings → Data and backups) is the same kind of dump, and loads the
+same way: give its path in place of the last one. The copy's key, `secrets/workspace.key`, is in neither.
+
 ## Remove a copy
 
 **Only on the person's own yes**, asked for this alone: it deletes the copy's data in Docker for good. Say which folder

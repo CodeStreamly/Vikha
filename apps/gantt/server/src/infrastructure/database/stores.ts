@@ -14,6 +14,7 @@ import { settingsOf, settingsText } from '../settings.ts';
 import { DbAgentAccess } from './access.ts';
 import { DbAgentKeys } from './agentKeys.ts';
 import { changing } from './changes.ts';
+import { momentIn } from './rows.ts';
 import { DbStore, withinWorkspace, WorkspaceStore, type In, type Scope } from './queries.ts';
 import type { Database } from './schema.ts';
 
@@ -108,7 +109,7 @@ export class DbNightSwitch extends DbStore implements NightSwitchStore {
 }
 
 /** When the choice was kept, as ISO 8601 in UTC. */
-const CHOSEN_AT = sql<string>`to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`.as('at');
+const CHOSEN_AT = momentIn<string>('updated_at').as('at');
 
 /** The copy's update channel in the database: one row, the last choice with who made it, replaced by the next. */
 export class DbChannel extends DbStore implements ChannelStore {
