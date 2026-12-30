@@ -7,9 +7,10 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'vitest';
-import { keyAt, Sealer } from '../../src/infrastructure/sealing.ts';
+import { sealerOf } from '../../src/environment.ts';
+import { copyKey, keyAt, Sealer } from '../../src/infrastructure/sealing.ts';
 import { makeKey } from '../workspaces.ts';
 
 /** A key file's path in a fresh folder. */
@@ -30,6 +31,20 @@ test('a sealed text opens with the same key, and does not read as the text', () 
   const sealer = new Sealer(makeKey());
   const sealed = sealer.seal('token-1');
   assert.deepEqual([sealer.open(sealed), sealed.includes('token-1')], ['token-1', false]);
+});
+
+test('the mark of a name never passes for the mark of a sign-in’s state, nor the other way, whatever either holds', () => {
+  const sealer = new Sealer(makeKey());
+  const [name, state] = ['vikha name sign-in\u0000dana', 'vikha sign-in return\u0000dana'];
+  assert.deepEqual(
+    [
+      sealer.isReturnMark('dana', sealer.markReturn('dana')),
+      sealer.isReturnMark('dana', sealer.mark('dana')),
+      sealer.isReturnMark(name, sealer.mark('dana')),
+      sealer.mark(state) === sealer.markReturn('dana'),
+    ],
+    [true, false, false, false],
+  );
 });
 
 test('the same text sealed twice reads differently', () => {
@@ -66,6 +81,12 @@ test('the first start makes the key, readable by its owner only, and the next st
   assert.deepEqual([first.length, statSync(file).mode & 0o777, keyAt(file).equals(first)], [32, 0o600, true]);
 });
 
+test('the folder made for the key is open to its owner only', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'vikha-key-')), 'secrets', 'workspace.key');
+  keyAt(file);
+  assert.deepEqual([statSync(dirname(file)).mode & 0o777, statSync(file).mode & 0o777], [0o700, 0o600]);
+});
+
 test('a key file that holds no 32-byte key stops the start', () => {
   const file = freshKeyFile();
   writeFileSync(file, 'short');
@@ -77,6 +98,38 @@ test('a key file written by hand with a line break at its end reads as its key',
   const file = freshKeyFile();
   writeFileSync(file, `${makeKey().toString('base64')}\n`);
   assert.equal(keyAt(file).equals(makeKey()), true);
+});
+
+test('a key given from outside is the copy’s key, and no file is read or made', () => {
+  const file = freshKeyFile();
+  const given = makeKey().toString('base64');
+  assert.deepEqual([copyKey({ given, file }).equals(makeKey()), existsSync(file)], [true, false]);
+});
+
+test('with no key given the copy keeps one of its own in its file', () => {
+  const file = freshKeyFile();
+  assert.equal(copyKey({ given: '', file }).equals(keyAt(file)), true);
+});
+
+test('a copy given its key by the environment opens what that key sealed, and makes no key file', () => {
+  const folder = dirname(freshKeyFile());
+  const env = { VIKHA_KEY: makeKey().toString('base64'), CACHE_DIR: folder };
+  const opened = sealerOf(env).open(new Sealer(makeKey()).seal('token-1'));
+  assert.deepEqual([opened, existsSync(join(folder, 'workspace.key'))], ['token-1', false]);
+});
+
+test('a key given that is no 32-byte key stops the start, and is not repeated', () => {
+  assert.throws(() => copyKey({ given: 'short', file: freshKeyFile() }), {
+    name: 'RangeError',
+    message: 'VIKHA_KEY holds no 32-byte key',
+  });
+});
+
+test('a copy that keeps no key file stops when none is given, rather than make one that opens nothing kept', () => {
+  assert.throws(() => copyKey({ given: '', file: 'none' }), {
+    message:
+      'VIKHA_KEY is not set, and this copy keeps no key file (VIKHA_KEY_FILE is none): set the key it was made with',
+  });
 });
 
 test('a key path that is a folder stops the start, and no key is made', () => {

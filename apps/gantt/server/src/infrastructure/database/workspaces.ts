@@ -236,7 +236,7 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
       return this.sealer.open(sealed);
     } catch (error: unknown) {
       throw new Error(
-        "the workspace's tokens were sealed with another key: put back the copy's key file (VIKHA_KEY_FILE) it was made with",
+        "the workspace's tokens were sealed with another key: put back the copy's key (VIKHA_KEY, or the file at VIKHA_KEY_FILE) it was made with",
         { cause: error },
       );
     }

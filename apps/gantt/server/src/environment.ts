@@ -20,7 +20,7 @@ import type { Database } from './infrastructure/database/schema.ts';
 import { DbTeam } from './infrastructure/database/team.ts';
 import { DbWorkspaces } from './infrastructure/database/workspaces.ts';
 import { TomlTeamFile } from './infrastructure/files.ts';
-import { keyAt, Sealer } from './infrastructure/sealing.ts';
+import { copyKey, Sealer } from './infrastructure/sealing.ts';
 import type { TrackerAccount } from './infrastructure/atlassian/sources.ts';
 
 /** The environment the server reads. */
@@ -204,11 +204,10 @@ class FileFirstTeam implements TeamSource {
   }
 }
 
-/** The copy's key at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default), made on the first start. */
+/** The copy's key: `VIKHA_KEY`, else at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default), made on the first start. */
 export function sealerOf(env: Env): Sealer {
-  return new Sealer(
-    keyAt(value(env, 'VIKHA_KEY_FILE', `${value(env, 'CACHE_DIR', DEFAULT_PLACES.data)}/workspace.key`)),
-  );
+  const file = value(env, 'VIKHA_KEY_FILE', `${value(env, 'CACHE_DIR', DEFAULT_PLACES.data)}/workspace.key`);
+  return new Sealer(copyKey({ given: value(env, 'VIKHA_KEY'), file }));
 }
 
 /** The copy's workspaces over its database, their tokens sealed with the copy's key, and the one it holds. */
@@ -222,8 +221,8 @@ interface Settled {
  * never had one and they give anything; else none.
  *
  * @remarks
- * The tokens are sealed with the copy's key at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default), made on the
- * first start. A copy whose workspace was deleted stays empty across restarts and upgrades.
+ * The tokens are sealed with the copy's key ({@link sealerOf}). A copy whose workspace was deleted stays empty across
+ * restarts and upgrades.
  */
 export async function settle(env: Env, db: Kysely<Database>): Promise<Settled> {
   const store = new DbWorkspaces(db, sealerOf(env));

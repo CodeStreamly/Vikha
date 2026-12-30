@@ -133,7 +133,7 @@ test('tokens sealed with another key stop the start', async () => {
     assert.ok(refused instanceof Error);
     assert.match(
       refused.message,
-      /^the workspace's tokens were sealed with another key: put back the copy's key file \(VIKHA_KEY_FILE\) it was made with$/u,
+      /^the workspace's tokens were sealed with another key: put back the copy's key \(VIKHA_KEY, or the file at VIKHA_KEY_FILE\) it was made with$/u,
     );
     assert.equal(String(refused.cause), 'Error: the sealed text was changed, or sealed with another key');
   });

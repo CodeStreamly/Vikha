@@ -6,7 +6,8 @@
  *
  * @remarks
  * The key is made on the first start (32 random bytes, base64, the file readable by its owner only) and read on
- * every next one; it never enters the database, so a dump of the database holds the tokens sealed. A sealed text
+ * every next one, or given from outside where no disk lasts; it never enters the database, so a dump of the database
+ * holds the tokens sealed. A sealed text
  * is `iv.tag.text`, each base64url: a fresh 12-byte iv per seal, the 16-byte tag that refuses any change. A name a
  * browser keeps, and the state of a sign-in, are marked with an HMAC-SHA256 under the same key, each input labelled so
  * it never equals another use of the key: a copy installed anew makes a new key, so its marks differ.
@@ -97,12 +98,20 @@ export class Sealer implements NameMarks, ReturnMarks {
   }
 }
 
+/** What the place of the key's file says where no disk lasts: the key is given, and never made. */
+const NO_FILE = 'none';
+
+/** The key this text holds, in base64; a RangeError that names its place when it holds anything else. */
+function keyIn(text: string, place: string): Buffer {
+  const key = Buffer.from(text, 'base64');
+  if (key.length !== KEY_BYTES) throw new RangeError(`${place} holds no ${String(KEY_BYTES)}-byte key`);
+  return key;
+}
+
 /** The key the file holds, or null when there is no file. */
 function keptKey(file: string): Buffer | null {
   try {
-    const key = Buffer.from(readFileSync(file, 'utf8'), 'base64');
-    if (key.length !== KEY_BYTES) throw new RangeError(`${file} holds no ${String(KEY_BYTES)}-byte key`);
-    return key;
+    return keyIn(readFileSync(file, 'utf8'), file);
   } catch (error) {
     if (isMissing(error)) return null;
     throw error;
@@ -121,4 +130,20 @@ export function keyAt(file: string): Buffer {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   writeFileSync(file, key.toString('base64'), { mode: 0o600, flag: 'wx' });
   return key;
+}
+
+/**
+ * The copy's key: the one given from outside, else its own from its file.
+ *
+ * @throws a RangeError when what is given is no key; an Error when none is given and the copy keeps no file, since a key
+ * made anew would open nothing kept; as {@link keyAt} otherwise.
+ */
+export function copyKey({ given, file }: { readonly given: string; readonly file: string }): Buffer {
+  if (given !== '') return keyIn(given, 'VIKHA_KEY');
+  if (file === NO_FILE) {
+    throw new Error(
+      'VIKHA_KEY is not set, and this copy keeps no key file (VIKHA_KEY_FILE is none): set the key it was made with',
+    );
+  }
+  return keyAt(file);
 }
