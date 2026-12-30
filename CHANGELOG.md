@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.23.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.22.0...vikha-v0.23.0) (2026-12-30)
+
+
+### Features
+
+* **#235:** a copy can ask for one login and password before it shows anything ([9c5c541](https://github.com/CodeStreamly/Vikha/commit/9c5c541b8d34faa05a710632570f9566788b8050)), closes [#235](https://github.com/CodeStreamly/Vikha/issues/235)
+* **#235:** a copy with no disk of its own takes its key from the environment ([43c5014](https://github.com/CodeStreamly/Vikha/commit/43c50141f2bc2992a0ca19a939ab7513a3a64bdb)), closes [#235](https://github.com/CodeStreamly/Vikha/issues/235)
+* **#260:** the owner of a copy saves all of its data to a file they choose ([0072ec0](https://github.com/CodeStreamly/Vikha/commit/0072ec042e311a93aa5625c2d15fbc3de4a83949)), closes [#260](https://github.com/CodeStreamly/Vikha/issues/260)
+* **#394:** a copy on a server can let anybody in to make a workspace of their own ([2eb475e](https://github.com/CodeStreamly/Vikha/commit/2eb475e8b8af79dde3abdfebd59f0e25897cdc98)), closes [#394](https://github.com/CodeStreamly/Vikha/issues/394)
+
+
+### Bug Fixes
+
+* **#235:** a connection to the database that slept in the pool is not used again ([4981f92](https://github.com/CodeStreamly/Vikha/commit/4981f92b4d494e50bb91e0c3e142354ee9c1e095)), closes [#235](https://github.com/CodeStreamly/Vikha/issues/235)
+* **#260:** the image takes pg_dump alone, without the Perl its package brings ([8b40d78](https://github.com/CodeStreamly/Vikha/commit/8b40d7852a46278e0591342c681fab9c182c4a63)), closes [#260](https://github.com/CodeStreamly/Vikha/issues/260)
+* **#440:** what stands on no project asks the right on every project ([87a5d06](https://github.com/CodeStreamly/Vikha/commit/87a5d0601b87b2e84209efecb453a4b35cebaf59)), closes [#440](https://github.com/CodeStreamly/Vikha/issues/440)
+* **#835:** a token request's body is read up to 16 KB only ([53cabde](https://github.com/CodeStreamly/Vikha/commit/53cabdea0f11e391fead5a1361d2c4dd8ca57596)), closes [#835](https://github.com/CodeStreamly/Vikha/issues/835)
+* **#836:** the window that lets an AI client in names the address its access goes to ([98de6a2](https://github.com/CodeStreamly/Vikha/commit/98de6a204680cffa41da497a5a24dc2b85c61a28)), closes [#836](https://github.com/CodeStreamly/Vikha/issues/836)
+* **#837:** a sign-in is judged by who is in a workspace now ([18a86dd](https://github.com/CodeStreamly/Vikha/commit/18a86dd236a3c4a1c84913adcd78c9557aaad8c9)), closes [#837](https://github.com/CodeStreamly/Vikha/issues/837)
+* **#838:** only the person who let an AI client in gives it more rights ([857ffbb](https://github.com/CodeStreamly/Vikha/commit/857ffbbff68ef92502691fda165b18fe94e2a23b)), closes [#838](https://github.com/CodeStreamly/Vikha/issues/838)
+* **#840:** refreshes asked for together are one pull, and an outside answer has a bound ([1f18693](https://github.com/CodeStreamly/Vikha/commit/1f186930ee44782e4853819480dac9b4cdee24b6)), closes [#840](https://github.com/CodeStreamly/Vikha/issues/840)
+* **#841:** the type of a new task follows only a parent the asker is sent ([d6d8561](https://github.com/CodeStreamly/Vikha/commit/d6d8561ea05bc90b3c299834705c60740458530f)), closes [#841](https://github.com/CodeStreamly/Vikha/issues/841)
+* **#842:** a payment names only a milestone its reader is sent ([5d14f89](https://github.com/CodeStreamly/Vikha/commit/5d14f8933c1ff19b216a8f1ede1c267a3ee8c9fb)), closes [#842](https://github.com/CodeStreamly/Vikha/issues/842)
+* the queue of heavy runs writes only into a file of its own ([c567aff](https://github.com/CodeStreamly/Vikha/commit/c567affa8bcedcc3a662ba79c11ac40d0a92b581))
+
 ## [0.22.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.21.0...vikha-v0.22.0) (2026-12-29)
 
 
