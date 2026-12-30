@@ -3,7 +3,7 @@
 /** What kind of failure an error of a pull is, in the core's words; the error's own text is never read. */
 import { ZodError } from 'zod';
 import type { PullState } from '../../application/ports.ts';
-import { HttpStatusError } from '../http.ts';
+import { HttpStatusError, LongAnswerError } from '../http.ts';
 import { PrivateAddressError } from '../publicAddress.ts';
 import { EndlessListError } from './site.ts';
 
@@ -60,10 +60,15 @@ function isNowhere(error: unknown): boolean {
   return isInside || error instanceof NoProjectError || isLookUp(error, 'ENOTFOUND');
 }
 
+/** Whether the site answered what cannot be read: another shape, no JSON, or an answer too long. */
+function isUnreadable(error: unknown): boolean {
+  return error instanceof ZodError || error instanceof SyntaxError || error instanceof LongAnswerError;
+}
+
 /** The kind of failure this error of a pull is. */
 export function failureOf(error: unknown): PullFailure {
   if (error instanceof HttpStatusError) return ofStatus(error.status);
   if (isNowhere(error)) return 'missing';
-  if (error instanceof ZodError || error instanceof SyntaxError) return 'unreadable';
+  if (isUnreadable(error)) return 'unreadable';
   return isUnanswered(error) ? 'silent' : 'other';
 }

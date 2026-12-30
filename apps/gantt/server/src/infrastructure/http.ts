@@ -42,6 +42,17 @@ export interface HttpAnswer {
 /** Sends a request: `fetch` in the running server, a fake in tests. */
 export type Send = (request: HttpRequest) => Promise<HttpAnswer>;
 
+/** The longest answer read, unpacked, in megabytes. */
+const LONGEST = 32;
+
+/** A failure that asking again does not mend: the request is not sent a second time. */
+export abstract class FinalError extends Error {}
+
+/** An answer longer than Vikha reads of one. */
+export class LongAnswerError extends FinalError {
+  override readonly name = 'LongAnswerError';
+}
+
 /** An answer that is an error, 400 or above. */
 export class HttpStatusError extends Error {
   override readonly name = 'HttpStatusError';
@@ -67,11 +78,30 @@ interface FetchInit {
 interface FetchedAnswer {
   readonly status: number;
   readonly headers: { get(name: string): string | null };
-  text(): Promise<string>;
+  readonly body: AsyncIterable<Uint8Array> | null;
 }
 
 /** `fetch`: the runtime's own, or one with a connection of its own (the tracker's: `publicAddress.ts`). */
 export type Fetcher = (url: string, init: FetchInit) => Promise<FetchedAnswer>;
+
+/**
+ * The text of an answer's body, read part by part and no further than the longest one read.
+ *
+ * @security whoever answers - an answer of any length costs the memory of one of {@link LONGEST} megabytes, unpacked
+ * @throws LongAnswerError when it goes on past that.
+ */
+async function textOf(parts: FetchedAnswer['body']): Promise<string> {
+  const decoder = new TextDecoder();
+  let [text, size] = ['', 0];
+  for await (const part of parts ?? []) {
+    size += part.byteLength;
+    if (size > LONGEST * 1024 * 1024) {
+      throw new LongAnswerError(`The answer is longer than the ${String(LONGEST)} MB read of one`);
+    }
+    text += decoder.decode(part, { stream: true });
+  }
+  return text + decoder.decode();
+}
 
 /**
  * A sender with `fetch`, its answer read whole: `follow` goes where a redirect sends it, `error` fails on one (the
@@ -87,7 +117,7 @@ export function fetchSendWith(redirect: 'follow' | 'error', fetcher: Fetcher = f
       body: request.body ?? null,
     };
     const response = await fetcher(request.url, init);
-    const text = await response.text();
+    const text = await textOf(response.body);
     return { status: response.status, header: (name) => response.headers.get(name), text };
   };
 }
@@ -140,9 +170,14 @@ async function attempt(send: () => Promise<HttpAnswer>): Promise<Tried> {
   }
 }
 
+/** Whether a failed try is worth another: not after a final failure, and one that does harm only when it never left. */
+function isWorthAnother(error: unknown, safe: boolean): boolean {
+  return !(error instanceof FinalError) && (safe || neverSent(error));
+}
+
 /** The seconds to wait before trying again, or null when this try is final. */
 function delayAfter(tried: Tried, wait: number, safe: boolean): number | null {
-  if ('error' in tried) return safe || neverSent(tried.error) ? wait : null;
+  if ('error' in tried) return isWorthAnother(tried.error, safe) ? wait : null;
   const status = tried.answer.status;
   if (!RETRY_STATUS.has(status) || (!safe && status !== 429)) return null;
   return retryAfter(tried.answer) ?? wait;

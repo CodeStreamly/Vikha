@@ -13,7 +13,7 @@ import { JiraCache, NoCredentials } from '../../src/infrastructure/atlassian/cac
 import { failureOf } from '../../src/infrastructure/atlassian/failure.ts';
 import { JiraApi } from '../../src/infrastructure/atlassian/jira.ts';
 import { JiraMirror } from '../../src/infrastructure/atlassian/mirror.ts';
-import { HttpStatusError, type HttpAnswer } from '../../src/infrastructure/http.ts';
+import { HttpStatusError, LongAnswerError, type HttpAnswer } from '../../src/infrastructure/http.ts';
 import { publicOnly } from '../../src/infrastructure/publicAddress.ts';
 import { makeEmail } from '../factories.ts';
 import { answer, RecordedWaits } from '../http.ts';
@@ -81,11 +81,15 @@ test('AC2: no answer, an answer that cannot be read and an address refused are k
       failureOf(Object.assign(new Error('getaddrinfo EAI_AGAIN x'), { code: 'EAI_AGAIN' })),
       (await unread.pullState())?.failure,
       (await misshapen.pullState())?.failure,
+      failureOf(new LongAnswerError('too long')),
       failureOf(new TypeError('x is not a function')),
       failureOf(new Error('ENOSPC', { cause: new Error('disk') })),
       failureOf('plain'),
     ],
-    ['silent', 'silent', 'missing', 'missing', 'silent', 'unreadable', 'unreadable', 'other', 'other', 'other'],
+    [
+      ...['silent', 'silent', 'missing', 'missing', 'silent'],
+      ...['unreadable', 'unreadable', 'unreadable', 'other', 'other', 'other'],
+    ],
   );
 });
 

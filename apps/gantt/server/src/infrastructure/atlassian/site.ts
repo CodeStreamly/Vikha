@@ -77,9 +77,36 @@ export interface Page<Row> {
   readonly last: (held: number) => boolean;
 }
 
+/** The most pages read of one list: a million tasks of a search, 500 a page. */
+export const LIST_PAGES = 2000;
+
+/** The most characters of the answers one task, or one search, is put together from. */
+const MOST_READ = 256 * 1024 * 1024;
+
 /** A list that goes on past the pages Vikha reads of it. */
 export class EndlessListError extends Error {
   override readonly name = 'EndlessListError';
+
+  /** The error, in the words of every list. */
+  constructor() {
+    super('The list goes on past the pages read of it');
+  }
+}
+
+/**
+ * This way of reading, for one thing put together from many answers.
+ *
+ * @security the site a workspace names - what it answers without end is given up on before it fills the memory
+ * @throws EndlessListError, from the read that goes past the most characters of them all.
+ */
+export function boundedRead(read: ReadSite): ReadSite {
+  let left = MOST_READ;
+  return async (asked) => {
+    const text = await read(asked);
+    left -= text.length;
+    if (left < 0) throw new EndlessListError();
+    return text;
+  };
 }
 
 /**
@@ -87,15 +114,12 @@ export class EndlessListError extends Error {
  *
  * @throws EndlessListError when the list goes on after `most` pages.
  */
-export async function everyPage<Row>(
-  read: (startAt: number) => Promise<Page<Row>>,
-  most = Number.POSITIVE_INFINITY,
-): Promise<Row[]> {
+export async function everyPage<Row>(read: (startAt: number) => Promise<Page<Row>>, most = LIST_PAGES): Promise<Row[]> {
   const rows: Row[] = [];
   for (let pages = 1; pages <= most; pages += 1) {
     const page = await read(rows.length);
     rows.push(...page.rows);
     if (page.rows.length === 0 || page.last(rows.length)) return rows;
   }
-  throw new EndlessListError('The list goes on past the pages read of it');
+  throw new EndlessListError();
 }

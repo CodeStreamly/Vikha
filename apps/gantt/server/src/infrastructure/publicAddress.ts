@@ -14,7 +14,7 @@
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { Agent, fetch as connectedFetch } from 'undici';
-import { fetchSendWith, type Fetcher, type Send } from './http.ts';
+import { fetchSendWith, FinalError, type Fetcher, type Send } from './http.ts';
 
 /** The addresses a name resolves to, every one of them. */
 export type Resolve = (hostname: string) => Promise<readonly string[]>;
@@ -24,7 +24,7 @@ const systemResolve: Resolve = async (hostname) =>
   (await lookup(hostname, { all: true, order: 'verbatim' })).map(({ address }) => address);
 
 /** A request the tracker's address would send inside the copy's own network, or not over https. */
-export class PrivateAddressError extends Error {
+export class PrivateAddressError extends FinalError {
   /** The error's name, as reports show it. */
   override readonly name = 'PrivateAddressError';
 }

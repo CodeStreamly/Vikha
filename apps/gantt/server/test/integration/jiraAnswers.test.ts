@@ -53,6 +53,43 @@ test('the index goes on after a page that says it is not the last, and ends on t
   assert.deepEqual(Object.fromEntries(stamps), { 'AC-1': 'a', 'AC-2': 'b' });
 });
 
+/** How a read of a list without an end fails. */
+const ENDLESS = { name: 'EndlessListError', message: 'The list goes on past the pages read of it' };
+
+/** How many answers are asked of a site that always gives one more page before the search or the item is given up. */
+async function askedOfEndless(read: 'search' | 'changelog' | 'worklog', page: string): Promise<number> {
+  const asked: string[] = [];
+  const item = { key: 'AC-8', fields: { timespent: 60 }, changelog: { total: read === 'changelog' ? 1 : 0 } };
+  const account = fakeAccount((url) => answer(url.pathname.endsWith('/AC-8') ? item : page), asked);
+  const api = new JiraApi(account, ['AC']);
+  const projects = [{ id: '1', key: 'AC', name: 'Acme' }];
+  await assert.rejects(read === 'search' ? api.index({ projects, telling: [] }) : api.item('AC-8', []), ENDLESS);
+  return asked.length;
+}
+
+test('a list that never ends is given up on after two thousand pages, of a search and of an item alike', async () => {
+  const logged = JSON.stringify({ worklogs: [{ timeSpentSeconds: 60 }], total: 1_000_000 });
+  assert.deepEqual(
+    [
+      await askedOfEndless('search', '{"issues":[],"nextPageToken":"more"}'),
+      await askedOfEndless('changelog', '{"values":[{"created":"2026-11-01T10:00:00.000+0200"}],"isLast":false}'),
+      await askedOfEndless('worklog', logged),
+    ],
+    [2000, 2001, 2001],
+  );
+});
+
+/** A page of 32 MB: what it begins and ends with, and one long word between. */
+function makeLongPage(start: string, end: string): string {
+  return `${start}${'x'.repeat(32 * 1024 * 1024 - start.length - end.length)}${end}`;
+}
+
+test('one of long pages is given up on once more than 256 MB of them were read', async () => {
+  const search = makeLongPage('{"issues":[],"nextPageToken":"', '"}');
+  const history = makeLongPage('{"values":[{"created":"', '"}],"isLast":false}');
+  assert.deepEqual([await askedOfEndless('search', search), await askedOfEndless('changelog', history)], [9, 9]);
+});
+
 test('an index that names a task by no key of a Jira task is refused whole', async () => {
   const issues = ['AC-1', '../AC-2'].map((key) => ({ key, fields: {} }));
   const api = new JiraApi(

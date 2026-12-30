@@ -91,6 +91,15 @@ test('a refresh pulls and reads the priorities', async () => {
   assert.deepEqual([source.pulls, built.plan.projects[0]?.priority], [1, 9]);
 });
 
+test('refreshes asked for at once are one pull, and one asked for once it began is the next', async () => {
+  const source = new FakeTasks(sourcedTasks());
+  const plans = new PlanService(planSources(source));
+  const built = await Promise.all([plans.refresh(), plans.refresh(), plans.refresh()]);
+  const atOnce = source.pulls;
+  await plans.refresh();
+  assert.deepEqual([atOnce, new Set(built).size, source.pulls], [1, 1, 2]);
+});
+
 test('a refresh tells whoever follows once the plan is built; a read, and a refresh that failed, tell nobody', async () => {
   const told: string[] = [];
   const made = (source: FakeTasks): PlanService =>

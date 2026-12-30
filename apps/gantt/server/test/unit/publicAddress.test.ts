@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo, LookupFunction } from 'node:net';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import type { HttpAnswer, Send } from '../../src/infrastructure/http.ts';
 import { fetchSendWith } from '../../src/infrastructure/http.ts';
 import {
@@ -49,6 +49,11 @@ const ADDRESSES: readonly (readonly [string, boolean])[] = [
   ['198.51.100.1', false],
   ['203.0.113.10', false],
   ['255.255.255.255', false],
+  ['192.0.0.8', false],
+  ['198.18.0.1', false],
+  ['198.19.255.255', false],
+  ['3fff::1', false],
+  ['198.20.0.1', true],
   ['2a00:1450:4001::1', true],
   ['not an address', false],
   ['93.184.216.34', true],
@@ -186,15 +191,23 @@ test('the connection is refused when its own lookup finds an address that is not
   assert.deepEqual(answers, ['PrivateAddressError', 'PrivateAddressError', 'PrivateAddressError']);
 });
 
-test('a name the lookup cannot resolve fails the connection with its resolver error', async () => {
-  const unknownName = new Error('getaddrinfo ENOTFOUND lumen.example');
-  const lookup = publicLookup(() => Promise.reject(unknownName));
-  const failed = await new Promise<unknown>((resolve) => {
-    lookup('lumen.example', { all: false }, (error) => {
-      resolve(error);
+/** What the lookup through this resolver fails with. */
+function failedLookup(resolve: Resolve): Promise<unknown> {
+  return new Promise((told) => {
+    publicLookup(resolve)('lumen.example', { all: false }, (error) => {
+      told(error);
     });
   });
-  assert.equal(failed, unknownName);
+}
+
+test('a name the lookup cannot resolve fails the connection with its resolver error', async () => {
+  const unknownName = new Error('getaddrinfo ENOTFOUND lumen.example');
+  assert.equal(await failedLookup(() => Promise.reject(unknownName)), unknownName);
+});
+
+test('a resolver that fails with no error of its own still fails the connection with one', async () => {
+  const down = vi.fn<Resolve>().mockRejectedValue('no resolver');
+  assert.deepEqual(await failedLookup(down), new Error('no resolver'));
 });
 
 test('the tracker sender does not connect to a name that leads inside, whatever was checked before', async () => {

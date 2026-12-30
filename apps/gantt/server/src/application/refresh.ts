@@ -24,7 +24,7 @@ import { CalendarExchange, type CalendarState } from './calendarExchange.ts';
 import { NOT_READ, takeIn, type CalendarRead } from './calendarReading.ts';
 import { withRecords } from './planRecords.ts';
 import { projectsLearned } from './projects.ts';
-import { Serial } from '@vikha/domain';
+import { Serial, SharedStep } from '@vikha/domain';
 import { keysNow } from '../domain/keysNow.ts';
 import { idsKeptUnder, type CalledNow } from '../domain/stored.ts';
 import type { PlanSources } from './planSources.ts';
@@ -55,6 +55,7 @@ export class PlanService {
   readonly #calendar: CalendarExchange | null;
   #last: Drawn | null = null;
   readonly #line = new Serial();
+  readonly #pull = new SharedStep(this.#line, () => this.#pulled());
   #opening: () => Promise<void> = () => Promise.resolve();
 
   /** A service over these sources; nothing is read yet. */
@@ -90,25 +91,28 @@ export class PlanService {
   }
 
   /**
-   * Pull the task source and build again, then tell whoever follows the workspace; a pull that fails for another
-   * reason than the one before tells them too.
+   * Pull the task source and build again, once for all who ask before the pull begins, then tell whoever follows the
+   * workspace; a pull that fails for another reason than the one before tells them too.
    *
    * @throws an Error saying why the source could not be read in Vikha's own words, its `cause` what the source said.
    */
   async refresh(): Promise<Built> {
     await this.#opening();
-    return this.#line.run(async () => {
-      const before = await this.#failure();
-      try {
-        this.#last = await this.#build(true);
-      } catch (error) {
-        const failure = await this.#failure();
-        if (failure !== before) await this.#src.tell?.();
-        throw failure === null ? error : new Error(pullFailureWords(failure), { cause: error });
-      }
-      await this.#src.tell?.();
-      return this.#synced(this.#last);
-    });
+    return this.#pull.ask();
+  }
+
+  /** The pull of `refresh`, in its turn. */
+  async #pulled(): Promise<Built> {
+    const before = await this.#failure();
+    try {
+      this.#last = await this.#build(true);
+    } catch (error) {
+      const failure = await this.#failure();
+      if (failure !== before) await this.#src.tell?.();
+      throw failure === null ? error : new Error(pullFailureWords(failure), { cause: error });
+    }
+    await this.#src.tell?.();
+    return this.#synced(this.#last);
   }
 
   /** Put the database's payments and procurements into the last plan again. */

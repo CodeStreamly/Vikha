@@ -57,6 +57,7 @@ export { isReadyRole, readyRole, roleBy, roleDiff, roleMark, roleRow, roleSettle
 export type * from './roles.ts';
 export {
   AREAS_BY_HAND,
+  everyProject,
   isClientMember,
   PROJECT_TO_COME,
   rolesKept,
@@ -70,7 +71,7 @@ export { memberBack, memberGiven, memberMoved } from './membersKept.ts';
 export { alters, passes, removes, type AccessFinding } from './rolesPassed.ts';
 export type * from './settings.ts';
 export type * from './teamCalendar.ts';
-export { Serial } from './serial.ts';
+export { Serial, SharedStep } from './serial.ts';
 export { isTaken, TIME_OFF_ACTIONS, TIME_OFF_KINDS, TIME_OFF_LINE_KINDS, TIME_OFF_STATES } from './timeOff.ts';
 export type * from './timeOff.ts';
 export { CONSENT_PAGE, isPageKept, isViewNamed } from './signInPages.ts';

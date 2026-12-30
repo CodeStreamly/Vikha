@@ -4,15 +4,18 @@
  * Temporary failures are retried; definite answers and risky repeats are not.
  */
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import {
   body,
+  fetchSendWith,
   HttpStatusError,
+  LongAnswerError,
   MAX_RETRY_AFTER,
   RETRY_WAITS,
   withRetries,
   type HttpAnswer,
 } from '../../src/infrastructure/http.ts';
+import { makeRequest } from '../factories.ts';
 import { answer, RecordedWaits } from '../http.ts';
 
 /** An error as fetch throws it when the connection fails. */
@@ -98,9 +101,7 @@ test('a post is repeated when it surely did not go through', async () => {
 
 test('a value thrown that is not an error is named Error', async () => {
   const waiting = new RecordedWaits();
-  let n = 0;
-  const send = (): Promise<HttpAnswer> =>
-    n++ === 0 ? Promise.reject(new Error('x', { cause: 'plain' })) : Promise.resolve(answer());
+  const send = vi.fn<() => Promise<HttpAnswer>>().mockRejectedValueOnce('down').mockResolvedValue(answer());
   assert.equal((await withRetries(send, 'x', { waiting })).status, 200);
   assert.deepEqual(waiting.said, ['x: Error, trying again in 10s']);
 });
@@ -110,4 +111,52 @@ test('an answer of 400 or above is an error with its status and the server that 
   assert.throws(() => body(answer('no', 404), 'https://x/a/b.ics?key=c'), new HttpStatusError(404, 'https://x'));
   assert.throws(() => body(answer('no', 400), 'https://x/a'), new HttpStatusError(400, 'https://x'));
   assert.equal(new HttpStatusError(500, 'u').name, 'HttpStatusError');
+});
+
+/** What is read of an answer of this many parts, 1 MB each, and how many of them were taken. */
+async function readOf(parts: number): Promise<[number | string, number]> {
+  let taken = 0;
+  const pull = (controller: ReadableStreamDefaultController<Uint8Array>): void => {
+    taken += 1;
+    controller.enqueue(new Uint8Array(1024 * 1024).fill(0x78));
+    if (taken === parts) controller.close();
+  };
+  const body = new ReadableStream({ pull }, { highWaterMark: 0 });
+  const send = fetchSendWith('error', () => Promise.resolve(new Response(body)));
+  const read = await send(makeRequest('https://acme.example/')).then(({ text }) => text.length, String);
+  return [read, taken];
+}
+
+test('an answer of 32 MB is read whole, and a longer one no further than that', async () => {
+  assert.deepEqual(
+    [await readOf(32), await readOf(40)],
+    [
+      [32 * 1024 * 1024, 32],
+      ['LongAnswerError: The answer is longer than the 32 MB read of one', 33],
+    ],
+  );
+});
+
+test('an answer is read as its text, a letter cut between two parts and the mark before it too; none is empty', async () => {
+  const bytes = new TextEncoder().encode('\uFEFFcaf\u00E9');
+  const cut = new ReadableStream<Uint8Array>({
+    start: (controller) => {
+      controller.enqueue(bytes.slice(0, -1));
+      controller.enqueue(bytes.slice(-1));
+      controller.close();
+    },
+  });
+  const read = async (body: ReadableStream | null): Promise<string> => {
+    const send = fetchSendWith('follow', () => Promise.resolve(new Response(body)));
+    return (await send(makeRequest('https://acme.example/'))).text;
+  };
+  const torn = new Response(bytes.slice(0, -1)).body;
+  assert.deepEqual([await read(cut), await read(torn), await read(null)], ['caf\u00E9', 'caf\uFFFD', '']);
+});
+
+test('an answer too long is final: it is not asked for again', async () => {
+  const waiting = new RecordedWaits();
+  const [send, calls] = sequence(new LongAnswerError('too long'), 200);
+  await assert.rejects(withRetries(send, 'Jira', { waiting }), { name: 'LongAnswerError', message: 'too long' });
+  assert.deepEqual([calls.length, waiting.waits], [1, []]);
 });
