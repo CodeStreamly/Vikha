@@ -13,7 +13,7 @@ import { nameEmail } from '../../src/domain/enteredNames.ts';
 import { ACME, enterAt, HOME, hostBrowser, LUMEN, openAt, QUILLBROOK, said, type HostBrowser } from '../hostBrowser.ts';
 import { makeMembership } from '../switching.ts';
 import { signInAt, visitingAsOmar } from '../visiting.ts';
-import { NET, waitingCopy } from '../waiting.ts';
+import { madeMember, NET, waitingCopy } from '../waiting.ts';
 
 /** Open the page at each of these addresses in turn, as far as the server is asked who is there. */
 async function openedAt(browser: HostBrowser, ...origins: readonly string[]): Promise<number[]> {
@@ -165,4 +165,13 @@ test('somebody in no workspace is led nowhere: what is theirs is shown at the co
   const { browser } = await waitingCopy({ on: 'machine' });
   await signInAt(browser, HOME);
   assert.deepEqual(await ledFrom(browser), [403, undefined]);
+});
+
+test('AC1: a person signed in with an account is led to the workspace opened last too, before their first', async () => {
+  const copy = await waitingCopy({ on: 'machine' });
+  await madeMember(copy, 'workspace-1');
+  await madeMember(copy, 'quill-1');
+  await signInAt(copy.browser, HOME);
+  copy.browser.keep('vikha.local', ['vikha_last=quillbrook; Domain=vikha.local; Path=/']);
+  assert.deepEqual(await ledFrom(copy.browser), [200, QUILLBROOK]);
 });

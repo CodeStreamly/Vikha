@@ -200,7 +200,7 @@ export class OwnTasksService {
 
   /** The task the save was of, as its person sees it on the plan built after it. */
   async #saved(asker: TaskAsker, save: () => Promise<string>): Promise<GanttItem> {
-    return this.#itemOf(asker, await this.#kept(asker, save));
+    return this.read(asker, await this.#kept(asker, save));
   }
 
   /** The key of the task the save was of, what refuses it said as the one asking is told it. */
@@ -209,19 +209,8 @@ export class OwnTasksService {
       return await save();
     } catch (error: unknown) {
       if (error instanceof TaskUnseenError) throw new NotFoundError(error.asked);
-      if (error instanceof TaskMovedOnError) throw new TaskChangedError(await this.#itemOf(asker, error.key));
+      if (error instanceof TaskMovedOnError) throw new TaskChangedError(await this.read(asker, error.key));
       throw error;
     }
-  }
-
-  /**
-   * The task called by this key now, as the one asking sees it.
-   *
-   * @throws NotFoundError when they do not.
-   */
-  async #itemOf(asker: TaskAsker, key: string): Promise<GanttItem> {
-    const item = (await this.#seen(asker)).items.find((one) => one.key === key);
-    if (item === undefined) throw new NotFoundError(key);
-    return item;
   }
 }

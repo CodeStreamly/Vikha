@@ -6,10 +6,10 @@
  */
 import assert from 'node:assert/strict';
 import { workspaceMember } from '@vikha/domain';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { CopyWorkspaces } from '../../src/application/copyWorkspaces.ts';
 import type { Belonging } from '../../src/application/workspacePorts.ts';
-import type { CopyWorkspace } from '../../src/application/workspace.ts';
+import { CopyWorkspace } from '../../src/application/workspace.ts';
 import { TeamAccess } from '../../src/application/teamAccess.ts';
 import type { Workspace } from '../../src/domain/workspace.ts';
 import { makeEmail } from '../factories.ts';
@@ -218,6 +218,14 @@ test('AC4: «Add» with a name that is not one keeps nothing, refused, in a copy
   assert.deepEqual([store.beside, empty.first.store.kept, empty.first.store.beside], [[], null, []]);
 });
 
+test('a demo that was not made is no workspace of its maker’s: it is said, and none is kept', async () => {
+  const { workspaces, store } = await makeCopy();
+  vi.spyOn(CopyWorkspace.prototype, 'welcome').mockResolvedValueOnce(false);
+  const making = workspaces.make(makeNewcomer(), makeAsked({ start: 'example' }));
+  await assert.rejects(making, { message: 'A demo was made and is not held' });
+  assert.deepEqual(store.beside, []);
+});
+
 /**
  * Quillbrook, the copy's first, deleted while Omar's demo is held beside it: the store, and the copy opened again over
  * it.
@@ -267,4 +275,17 @@ test('AC4: «Add» in a copy whose first was deleted makes one for a person of o
       ['Zora', makeEmail('zora')],
     ],
   );
+});
+
+test('nobody comes into a workspace the copy does not hold: no day is kept', async () => {
+  const { workspaces, visits } = await openNamedCopy();
+  await workspaces.cameIn('quill-1', makeEmail());
+  assert.equal(await visits.lastOf('quill-1', makeEmail()), null);
+});
+
+test('a first workspace somebody else made meanwhile stays theirs, and none is made for the one who asked', async () => {
+  const store = new MemoryWorkspaces();
+  const { workspaces, first } = await openNamedCopy(store);
+  store.keepFirst = () => Promise.resolve(null);
+  assert.deepEqual([await workspaces.makeFirst(makeNewcomer(), makeAsked()), first.copy.held()], [null, null]);
 });

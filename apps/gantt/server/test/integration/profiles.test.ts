@@ -83,6 +83,22 @@ test('each workspace reads its own choice of the same person, and a delete of th
   });
 });
 
+test('a photo is read in its own workspace alone: none where the same person put none, each its own where both did', async () => {
+  await withMigrated(async (db) => {
+    const [acme, lumen] = await twoWorkspaces(db);
+    const [ours, theirs] = [new DbProfiles(db, scopeFor(acme)), new DbProfiles(db, scopeFor(lumen))];
+    await ours.keep(makeEmail(), { name: 'Dana at Acme' });
+    await theirs.keep(makeEmail(), { picture: makePicture('b') });
+    const before = await ours.picture(makeEmail());
+    await ours.keep(makeEmail(), { picture: makePicture('a') });
+    const [own, other] = [await ours.picture(makeEmail()), await theirs.picture(makeEmail())];
+    assert.deepEqual(
+      [before, own?.bytes, other?.bytes, own?.version === other?.version],
+      [null, makePicture('a').bytes, makePicture('b').bytes, false],
+    );
+  });
+});
+
 test('a copy that holds no workspace keeps nothing and says so', async () => {
   await withMigrated(async (db) => {
     const store = new DbProfiles(db, scopeFor(null));

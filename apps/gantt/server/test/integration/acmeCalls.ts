@@ -32,37 +32,42 @@ const KEY = '/api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key';
 /** The route of a payment's receipts. */
 const PAYMENT = 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}';
 
-/** The windows at an address of their own that only show themselves. */
-const WINDOWS = ['/workspace/delete', '/connect', '/invite', '/auth/calendar'];
+/** The addresses a GET reads with nothing after them, the windows that only show themselves among them. */
+const PLAIN = [
+  '/health',
+  '/api/session',
+  '/api/plan',
+  '/api/export',
+  '/api/settings',
+  '/api/updates',
+  '/api/workspace',
+  '/api/workspace/calendar',
+  '/api/workspace/problems',
+  '/api/workspaces',
+  '/api/members',
+  '/api/notes',
+  '/api/match',
+  '/api/tracker/projects',
+  '/api/connections',
+  '/api/copy/sign-in',
+  '/.well-known/oauth-protected-resource',
+  '/.well-known/oauth-protected-resource/mcp',
+  '/.well-known/oauth-authorization-server',
+  '/auth/back',
+  '/auth/trial',
+  '/workspace/delete',
+  '/connect',
+  '/invite',
+  '/auth/calendar',
+];
 
 /** What every GET reads before anything is written: its route and the path asked. */
 const READS: readonly (readonly [string, string])[] = [
-  ['GET /health', '/health'],
   ['GET /*', '/'],
-  ['GET /api/session', '/api/session'],
-  ['GET /api/plan', '/api/plan'],
-  ['GET /api/export', '/api/export'],
-  ['GET /api/settings', '/api/settings'],
   ['GET /api/rates', '/api/rates?date=2026-12-02&currency=EUR'],
-  ['GET /api/updates', '/api/updates'],
-  ['GET /api/workspace', '/api/workspace'],
-  ['GET /api/workspace/calendar', '/api/workspace/calendar'],
-  ['GET /api/workspace/problems', '/api/workspace/problems'],
-  ['GET /api/workspaces', '/api/workspaces'],
-  ['GET /api/members', '/api/members'],
   ['GET /api/people/:person/picture', '/api/people/dev-1/picture'],
-  ['GET /api/notes', '/api/notes'],
-  ['GET /api/match', '/api/match'],
-  ['GET /api/tracker/projects', '/api/tracker/projects'],
-  ['GET /api/connections', '/api/connections'],
-  ['GET /api/copy/sign-in', '/api/copy/sign-in'],
-  ...WINDOWS.map((path): readonly [string, string] => [`GET ${path}`, path]),
-  ['GET /.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource'],
-  ['GET /.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource/mcp'],
-  ['GET /.well-known/oauth-authorization-server', '/.well-known/oauth-authorization-server'],
+  ...PLAIN.map((path): readonly [string, string] => [`GET ${path}`, path]),
   ['GET /auth/start/:way{[a-z_]{1,32}}', '/auth/start/google'],
-  ['GET /auth/back', '/auth/back'],
-  ['GET /auth/trial', '/auth/trial'],
 ];
 
 /** A `tools/list` answer. */

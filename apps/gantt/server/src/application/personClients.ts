@@ -8,7 +8,7 @@
  * the person who gave one of its live grants, in that very workspace; a sign-in that ran out is the browser's word alone
  */
 import type { Connection, Grant, UsedGrant } from '../domain/access.ts';
-import type { PersonIn } from './accessPorts.ts';
+import type { PersonIn, PlacesMove } from './accessPorts.ts';
 import { grantIn, offersOf, type KnownWorkspace, type Offer } from './knownWorkspaces.ts';
 
 /** A connection of the browser's own people, over the workspaces the browser knows. */
@@ -23,9 +23,15 @@ export interface PersonClient<G extends Grant = Grant> {
   readonly offers: readonly Offer[];
 }
 
+/** Who acts in each of these workspaces; none where nobody is named, on a copy without sign-in. */
+export function actingIn(known: readonly KnownWorkspace[]): PlacesMove['known'] {
+  return known.flatMap(({ row, by }) => (by === null ? [] : [{ workspace: row.id, person: by }]));
+}
+
 /** Who acts in a workspace by a live sign-in of the browser. */
 export function livePeople(known: readonly KnownWorkspace[]): readonly PersonIn[] {
-  return known.flatMap(({ row, by }) => (row.expired || by === null ? [] : [{ workspace: row.id, email: by.email }]));
+  const live = known.filter(({ row }) => !row.expired);
+  return actingIn(live).map(({ workspace, person }) => ({ workspace, email: person.email }));
 }
 
 /** The connection with these live grants as its person's own; null when nobody signed in here now gave one of them. */

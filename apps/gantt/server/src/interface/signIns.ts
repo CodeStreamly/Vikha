@@ -101,8 +101,11 @@ function choosingAmong(c: Ctx, kept: readonly KeptSignIn[]): KeptSignIn | undefi
 }
 
 /** The first of these sign-ins, and what is open or else it entered first; null when there is none. */
-function firstOf([first]: readonly KeptSignIn[], open: string | null): Chosen | null {
-  return first === undefined ? null : { by: first, asked: open ?? first.entered[0]?.id ?? null };
+function firstOf(kept: readonly KeptSignIn[], open: string | null): Chosen | null {
+  const asking = kept.flatMap((by) =>
+    (open === null ? by.entered.map(({ id }) => id) : [open]).map((asked) => ({ by, asked })),
+  );
+  return asking[0] ?? null;
 }
 
 /**

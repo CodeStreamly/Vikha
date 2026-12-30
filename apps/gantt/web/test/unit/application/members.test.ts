@@ -28,7 +28,7 @@ function fakeMembers(kept: ServerMember[], fails = false): MembersStore & { save
   const saved: [ServerMember, string][] = [];
   return {
     saved,
-    list: () => (fails ? Promise.reject(new Error('offline')) : Promise.resolve({ members: kept })),
+    list: () => (fails ? Promise.reject(new Error('offline')) : Promise.resolve({ members: [...kept] })),
     save: (member, note) => {
       saved.push([member, note]);
       return Promise.resolve({ members: kept.map((one) => (one.email === member.email ? member : one)) });
@@ -47,6 +47,12 @@ void test('AC1: members are shown by their place on the team; one off the team b
     { person: 'dev-1', role: 'member', access: {}, state: 'active' },
     { person: null, email: 'omar@acme.example', role: 'member', access: {}, state: 'invited' },
   ]);
+});
+
+void test('a role of the workspace’s own, from a server that tells no word for it, is shown as a member’s', async () => {
+  const store = fakeMembers([makeServerMember({ role: 'site-lead' })]);
+  const [dana] = await new MembersKeeper(store, asTold).read();
+  assert.deepEqual(dana, { person: 'dev-1', role: 'member', access: {}, state: 'active' });
 });
 
 void test('a change is sent as the person’s access by their email, with its summary as why, and the kept one returned', async () => {

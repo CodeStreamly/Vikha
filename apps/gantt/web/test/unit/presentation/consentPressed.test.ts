@@ -27,8 +27,9 @@ import { fakeSession, makeSignedInPerson } from '../../signingIn.ts';
 const design = await openDesignSystem();
 const REQUEST = '?client_id=client-1&state=state-1';
 
-/** What the server does with an Allow, and what a sign-in left behind. */
+/** What the server does with an Allow, what a sign-in left behind, and the workspace open: Acme unless told otherwise. */
 interface Setup {
+  readonly open?: string | null;
   readonly answered?: string | Error;
   readonly away?: AwayChoice | null;
 }
@@ -38,11 +39,12 @@ function makeGoing() {
   return { askToSignIn: () => undefined, go: () => undefined };
 }
 
-/** The window over these workspaces, Acme open, pressed by Dana; what was sent and left behind is kept. */
-async function openWindow(workspaces: ConsentAsk['workspaces'], { answered, away = null }: Setup = {}) {
+/** The window over these workspaces pressed by Dana; what was sent and left behind is kept. */
+async function openWindow(workspaces: ConsentAsk['workspaces'], setup: Setup = {}) {
+  const { answered, away = null, open = 'acme-1' } = setup;
   const page = await makePressedPage(design);
   stretchBrowser();
-  const server = fakeConsent(makeConsentAsk({ workspaces, workspace: 'acme-1' }), answered);
+  const server = fakeConsent(makeConsentAsk({ workspaces, workspace: open }), answered);
   const left: AwayChoice[] = [];
   const session = fakeSession({ person: makeSignedInPerson(), ways: ['google'], names: [] });
   const ports = { ...makeGoing(), server, reporter: reporter(), session };
@@ -112,6 +114,15 @@ void test('AC1: «Sign in» of a workspace, or of another, leaves with everythin
   await other.page.press('Sign in to another workspace');
   assert.deepEqual([other.left[0]?.asked, other.left[0]?.chosen], [null, [{ id: 'acme-1', rights: 'read' }]]);
   await other.page.leave();
+});
+
+void test('AC1: the way back leads to the workspace that was open, or to none where none was', async () => {
+  const [acme, none] = [await openWindow(makeThree()), await openWindow(makeThree(), { open: null })];
+  await acme.page.press('Sign in to another workspace');
+  await acme.page.leave();
+  await none.page.press('Sign in to another workspace');
+  await none.page.leave();
+  assert.deepEqual([acme.left[0]?.workspace, none.left[0]?.workspace], ['acme-1', null]);
 });
 
 /** What Dana had chosen as she left to sign in to Northwind. */

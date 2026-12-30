@@ -18,6 +18,7 @@ import { makePassing, makeToTry } from '../signInClients.ts';
 import { makeKey } from '../workspaces.ts';
 import { newerThan, rollBack, runFile, withMigrated } from './databases.ts';
 import { clientsOver, takenIntoUse, tried } from './ownClients.ts';
+import { untilWaiting } from './waiting.ts';
 
 /** The migration that made the table. */
 const MADE = '20261223190859_sign_in_trials.sql';
@@ -103,6 +104,24 @@ test('the client that passed is in use with who passed it, closed to their compa
     );
     assert.deepEqual([used?.tested, await over.trials.kept()], [kept?.tested, null]);
     assert.match(kept?.tested?.at ?? '', MOMENT);
+  });
+}, 60_000);
+
+test('a sign-in by the client before, still beginning when another comes into use, is over with it', async () => {
+  await withMigrated(async (db) => {
+    const { over, sessions, attempt } = await triedBeside(db);
+    const begun = '2'.padStart(64, '0');
+    const { keeping } = await db.transaction().execute(async (trx) => {
+      await trx.selectFrom('copy_sign_in').select('id').where('client_id', '=', 'client-1').forShare().execute();
+      const waiting = over.clients.keep(attempt, makePassing());
+      await untilWaiting(trx);
+      await sql`insert into sign_in_sessions (token_hash, sub, email, name, expires_at)
+        select ${begun}, sub, email, name, expires_at from sign_in_sessions`.execute(trx);
+      return { keeping: waiting };
+    });
+    const used = await keeping;
+    const left = await Promise.all([DIGEST, begun].map((digest) => sessions.live(digest, NOW)));
+    assert.deepEqual([used?.id, left], ['client-2', [null, null]]);
   });
 }, 60_000);
 

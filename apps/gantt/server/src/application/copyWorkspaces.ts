@@ -201,8 +201,8 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
       asked.start === 'example'
         ? await this.#first.welcome(maker, named)
         : await this.#first.start(madeDraft({ maker, name: named.name }), named.address);
-    const held = this.#first.held();
-    return isMade && held !== null ? addressedAs(held) : null;
+    const held = isMade ? this.#first.held() : null;
+    return held === null ? null : addressedAs(held);
   }
 
   /**
@@ -213,7 +213,7 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     const held = await this.of(asked);
     if (held === null) return null;
     const team = this.#opening.teamOf(held);
-    const isShut = mailboxOf(email) === null && (await team.isByAccountAlone());
+    const isShut = await (mailboxOf(email) === null ? team.isByAccountAlone() : false);
     if (held === this.#first && !isShut) return held;
     const member = await team.memberOf(email);
     return member?.state === 'active' ? held : null;

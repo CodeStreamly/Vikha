@@ -38,11 +38,15 @@ test('a place is told by the role’s own word when there is one, by the client�
   const words = ['owner', 'manager', 'member', 'finance', 'office', 'R-1'].map((role) => wordOfRole(role, false));
   assert.deepEqual(words, ['owner', 'manager', 'member', 'finance', 'member', 'member']);
   assert.deepEqual([wordOfRole('R-2', true), wordOfRole('client', false)], ['client', 'member']);
-  assert.deepEqual([isRoleWord('client'), isRoleWord('R-1')], [true, false]);
   assert.deepEqual(
     ['R-1', 'R-2', 'client'].map((role) => wordOfMember([makeOwnRole(), guest], makeSeat('kim', { role }))),
     ['member', 'client', 'client'],
   );
+});
+
+test('there is a word for five of the ready roles and for no other', () => {
+  const roles = ['owner', 'manager', 'member', 'finance', 'client', 'office', 'R-1', ''];
+  assert.deepEqual(roles.filter(isRoleWord), ['owner', 'manager', 'member', 'finance', 'client']);
 });
 
 test('an invitation calls a role by a ready one’s id, else by its name, and one that is gone as a member’s', () => {

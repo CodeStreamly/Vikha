@@ -15,7 +15,7 @@ import { planSeen } from '../domain/seen.ts';
 import type { Caller } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { viewerIn } from './agentReach.ts';
-import { AUTHOR, projectSaid, signed, type Signing } from './agentRecords.ts';
+import { AUTHOR, filedIn, signed, type Signing } from './agentRecords.ts';
 import { ADDS, tool } from './agentToolSpec.ts';
 import { CHANGES } from './agentWork.ts';
 import type { Services } from './services.ts';
@@ -109,7 +109,7 @@ function ratedBy(rate: number | undefined): Pick<GanttCost, 'rate' | 'rateSource
 async function changedBy(services: Services, sent: z.infer<typeof CHANGE>, caller: Caller): Promise<GanttCost> {
   const { project: called, rate } = sent;
   const held = await costOf(services, sent.cost, caller);
-  const filed = called === undefined ? {} : { project: await projectSaid(services, called, caller) };
+  const filed = called === undefined ? {} : { project: await filedIn(services, called, caller) };
   const asked = { ...without(sent, ['cost', 'by', 'comment', 'project', 'rate']), ...filed, ...ratedBy(rate) };
   if (Object.keys(asked).length === 0) throw new RefusedError('Name at least one field to change');
   return { ...held, ...asked };
@@ -134,7 +134,7 @@ export const COSTS: readonly Registering[] = [
     ...{ name: 'record_cost', title: 'Record a procurement', hints: ADDS, need: OF_COSTS.added, input: COST },
     description: 'Adds a procurement, as the procurement window does.',
     run: async (services, { by, comment, project: called, rate, ...said }, caller) => {
-      const project = await projectSaid(services, called, caller);
+      const project = await filedIn(services, called, caller);
       const cost = { ...said, ...ratedBy(rate), id: null, project, log: [] };
       return kept(services, { action: 'cost.add', cost, said: 'added' }, { caller, by, comment });
     },

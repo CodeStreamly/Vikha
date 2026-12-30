@@ -4,9 +4,22 @@
 import assert from 'node:assert/strict';
 import type { ProjectsSeen, Role, RoleAct, RoleKind } from '@vikha/domain';
 import { test } from 'vitest';
-import { isMet, LackingRightError, MONEY_SEEN, OF_PEOPLE, OF_TASKS, type Need } from '../../src/domain/needs.ts';
+import {
+  isMet,
+  LackingRightError,
+  MONEY_SEEN,
+  OF_COSTS,
+  OF_PAYMENTS,
+  OF_PEOPLE,
+  OF_SETTINGS,
+  OF_TASKS,
+  PROJECT_NAMED,
+  ROLES_SAVED,
+  type Need,
+} from '../../src/domain/needs.ts';
 import { mayName, mayNameAny, NamingRefusedError } from '../../src/domain/naming.ts';
 import type { Rights } from '../../src/domain/rights.ts';
+import { EVERYTHING, only, type Tick } from '../oneRight.ts';
 import { rightsBy } from '../rights.ts';
 
 /** The site and the app, with nobody on them. */
@@ -22,14 +35,43 @@ function having(kind: RoleKind, act: RoleAct, projects: ProjectsSeen = 'all', pe
   return rightsBy(role, GROUND, { projects, ...(person === undefined ? {} : { person }) });
 }
 
-test.each([
-  ['the money', MONEY_SEEN, [having('payments', 'see'), having('costs', 'see'), having('contracts', 'see')]],
-  ['a task’s change', OF_TASKS.changed, [having('tasks', 'change'), having('plan', 'change')]],
-  ['people', OF_PEOPLE.seen, [having('people', 'see')]],
-] as const)('%s is met by any one of its rights, and by no other', (_what, need: Need, held) => {
+/** Each need, the acts any one of which meets it, and what one who lacks it is told they may not do. */
+const NEEDS: readonly (readonly [Need, readonly Tick[], string])[] = [
+  [MONEY_SEEN, ['payments.see', 'costs.see', 'contracts.see'], 'view the money'],
+  [OF_PAYMENTS.seen, ['payments.see'], 'view the money'],
+  [OF_PAYMENTS.added, ['payments.create'], 'edit the money'],
+  [OF_PAYMENTS.changed, ['payments.change'], 'edit the money'],
+  [OF_PAYMENTS.deleted, ['payments.delete'], 'edit the money'],
+  [OF_PAYMENTS.saved, ['payments.create', 'payments.change', 'payments.delete'], 'edit the money'],
+  [OF_COSTS.seen, ['costs.see'], 'view the money'],
+  [OF_COSTS.added, ['costs.create'], 'edit the money'],
+  [OF_COSTS.changed, ['costs.change'], 'edit the money'],
+  [OF_COSTS.deleted, ['costs.delete'], 'edit the money'],
+  [OF_COSTS.saved, ['costs.create', 'costs.change', 'costs.delete'], 'edit the money'],
+  [OF_TASKS.added, ['plan.change', 'tasks.create'], 'edit the tasks'],
+  [OF_TASKS.changed, ['plan.change', 'tasks.change'], 'edit the tasks'],
+  [PROJECT_NAMED, ['plan.change', 'settings.change'], 'edit the chart'],
+  [OF_PEOPLE.seen, ['people.see'], 'view the people'],
+  [OF_PEOPLE.listed, ['people.see', 'settings.see', 'roles.see'], 'view the people'],
+  [OF_PEOPLE.added, ['people.create'], 'edit the people'],
+  [OF_PEOPLE.changed, ['people.change'], 'edit the people'],
+  [OF_PEOPLE.carded, ['contracts.change', 'people.change'], 'edit the people'],
+  [OF_PEOPLE.agreed, ['contracts.change'], 'edit the contracts'],
+  [OF_PEOPLE.roles, ['roles.change'], 'edit the people'],
+  [ROLES_SAVED, ['roles.create', 'roles.change', 'roles.delete'], 'edit the roles'],
+  [OF_SETTINGS.seen, ['settings.see'], 'view the settings'],
+  [OF_SETTINGS.changed, ['settings.change'], 'edit the settings'],
+];
+
+/** The acts each of which, alone in a role, meets the need. */
+function metBy(need: Need): Tick[] {
+  return EVERYTHING.filter((tick) => isMet(rightsBy(only(tick), GROUND), need));
+}
+
+test('each need is met by any one of its rights and by no other act of any kind, and says what is lacking', () => {
   assert.deepEqual(
-    [held.map((one) => isMet(one, need)), isMet(having('meetings', 'see'), need)],
-    [held.map(() => true), ...[false]],
+    NEEDS.map(([need]) => [metBy(need), need.told]),
+    NEEDS.map(([, acts, told]) => [acts, told]),
   );
 });
 

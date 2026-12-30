@@ -220,3 +220,23 @@ test('AC6: a call of a client in several workspaces that names none is counted n
     [null, null],
   );
 });
+
+test('a client ended by somebody while it is being moved is answered as not connected any more', async () => {
+  const made = await letIntoBoth();
+  made.store.move = async () => {
+    await Promise.all(['client-2', 'client-2-quill-1'].map((grant) => made.store.revokeGrant(grant)));
+    return false;
+  };
+  const answer = await moved(made, { workspaces: [IN_ACME], was: WAS });
+  assert.deepEqual([answer.status, answer.body], [404, { error: 'This client is not connected any more' }]);
+});
+
+test('a client that is somebody else’s by the time it is to be moved is told to be theirs', async () => {
+  const made = await letIntoBoth();
+  made.store.move = () => {
+    for (const workspace of ['workspace-1', 'quill-1']) givenIn(made.store, workspace, makeOmar());
+    return Promise.resolve(false);
+  };
+  const { status } = await moved(made, { workspaces: [IN_ACME], was: WAS });
+  assert.deepEqual([status, standing(made.store).length], [403, 2]);
+});

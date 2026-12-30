@@ -52,8 +52,9 @@ function namedIn({ services }: Placed): { readonly name: string; readonly addres
 
 /** The workspace a call means: the one at this address, or, when it names none, the only one there is; else null. */
 export function meantBy<P extends Placed>(places: readonly P[], address: string | undefined): P | null {
-  if (address === undefined) return places.length === 1 ? (places[0] ?? null) : null;
-  return places.find((place) => namedIn(place)?.address === address.toLowerCase()) ?? null;
+  const isMeant = (place: P): boolean =>
+    address === undefined ? places.length === 1 : namedIn(place)?.address === address.toLowerCase();
+  return places.find(isMeant) ?? null;
 }
 
 /** Where the client works, by address and name. */

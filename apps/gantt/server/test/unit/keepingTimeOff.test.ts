@@ -11,10 +11,11 @@ import assert from 'node:assert/strict';
 import type { KeptTimeOff, TimeOffAction } from '@vikha/domain';
 import { test } from 'vitest';
 import { DecisionRefusedError } from '../../src/domain/deciding.ts';
-import { movedTimeOff, type TimeOffMaking, type TimeOffSent } from '../../src/domain/keepingTimeOff.ts';
+import { isArranging, movedTimeOff, type TimeOffMaking, type TimeOffSent } from '../../src/domain/keepingTimeOff.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
 import { makeDeciding, makeKeptTimeOff, makeMaking, makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
-import { makeRights } from '../rights.ts';
+import { only, type Tick } from '../oneRight.ts';
+import { makeRights, rightsBy } from '../rights.ts';
 
 /** The time off as kept once approved by Pat. */
 function makeApproved(over: Partial<KeptTimeOff> = {}): KeptTimeOff {
@@ -179,6 +180,24 @@ test('one who may enter somebody’s time off asks for it, and it waits with who
   assert.deepEqual(
     [off.person, off.state, off.by, step.action, step.by],
     ['dev-1', 'asked', null, 'timeOff.ask', 'pm-1'],
+  );
+});
+
+test('deciding on somebody’s time off gives every action on it, changing it a change alone, and deleting it a removal', () => {
+  const ground = { projects: [], people: [{ id: 'dev-1' }] };
+  const given = (tick: Tick): string[] => {
+    const rights = rightsBy(only(tick), ground);
+    const actions = ['timeOff.add', ...ON_KEPT] as const;
+    return actions.filter((action) => isArranging(rights, action, 'dev-1'));
+  };
+  assert.deepEqual(
+    {
+      decide: given('timeOff.decide'),
+      change: given('timeOff.change'),
+      delete: given('timeOff.delete'),
+      others: [...given('timeOff.see'), ...given('timeOff.create'), ...given('people.change')],
+    },
+    { decide: ['timeOff.add', ...ON_KEPT], change: ['timeOff.edit'], delete: ['timeOff.withdraw'], others: [] },
   );
 });
 

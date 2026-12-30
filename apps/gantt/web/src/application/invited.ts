@@ -108,14 +108,15 @@ export async function openInvitation(
 }
 
 /**
- * Join as the person signed in with this account: null once they are in, else why the link does not let them in.
+ * Join as the person signed in with this account (null: with none): null once they are in, else why the link does not
+ * let them in.
  *
  * @remarks
  * Any other failure is reported and rejects, for the page to say beside the invitation, which may be tried again.
  */
 export async function joinWith(
   { server, reporter }: InvitationPorts,
-  account: Account,
+  account: Account | null,
 ): Promise<InvitationShown | null> {
   const expected = { kind: InvitationRefusedError, action: 'join by an invitation' };
   try {

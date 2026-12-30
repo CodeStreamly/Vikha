@@ -18,11 +18,14 @@ import { body, fetchSend, HTTP_TIMEOUT, withRetries, type HttpAnswer, type Send 
 import { wallTime } from '../zone.ts';
 import { allDayOff, timedOff } from './spans.ts';
 
-/** One property: its value and parameters. */
+/** One property: its value and its parameters as written, `TZID=Europe/Kyiv`. */
 interface Property {
   readonly value: string;
-  readonly params: ReadonlyMap<string, string>;
+  readonly params: readonly string[];
 }
+
+/** What begins the parameter that names a time zone. */
+const ZONE_SAID = 'TZID=';
 
 /** A date or a date with a time, as iCal writes it. */
 const STAMP = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/u;
@@ -36,8 +39,7 @@ function unfolded(text: string): string[] {
 function propertyOf(line: string): readonly [string, Property] {
   const colon = line.indexOf(':');
   const [name = '', ...params] = line.slice(0, colon).split(';');
-  const pairs = params.map((param): [string, string] => [param.split('=')[0] ?? '', param.split('=')[1] ?? '']);
-  return [name.toUpperCase(), { value: line.slice(colon + 1), params: new Map(pairs) }];
+  return [name.toUpperCase(), { value: line.slice(colon + 1), params }];
 }
 
 /** Every event as its properties, by name. */
@@ -59,6 +61,11 @@ function unescaped(text: string): string {
   return text.replaceAll(/\\([\x5c;,nN])/gu, (_found, sign: string) => (sign.toLowerCase() === 'n' ? '\n' : sign));
 }
 
+/** The time zone a property says its moment is in; undefined when it says none. */
+function zoneOf({ params }: Property): string | undefined {
+  return params.find((param) => param.startsWith(ZONE_SAID))?.slice(ZONE_SAID.length);
+}
+
 /** The moment of a wall time: UTC when it ends in `Z`, else in its TZID or the team's zone. */
 function momentOf(wall: string, utc: boolean, zone: string): Date {
   return utc ? new Date(`${wall}Z`) : wallTime(wall, zone);
@@ -71,7 +78,7 @@ function stampOf(property: Property, zone: string): string | Date | null {
   const [, year, month, day, hour, minute, second, utc] = parts;
   const date = [year, month, day].join('-');
   if (hour === undefined) return date;
-  return momentOf(`${date}T${[hour, minute, second].join(':')}`, utc === 'Z', property.params.get('TZID') ?? zone);
+  return momentOf(`${date}T${[hour, minute, second].join(':')}`, utc === 'Z', zoneOf(property) ?? zone);
 }
 
 /** The start and the end of an event; the end is the start when it has none. */

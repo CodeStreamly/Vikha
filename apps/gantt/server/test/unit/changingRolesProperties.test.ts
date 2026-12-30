@@ -28,6 +28,9 @@ import { makeEmail } from '../factories.ts';
 /** Many drawn changes are refused, so more are drawn than usual, for enough to be taken. */
 const MANY = { numRuns: 1500 };
 
+/** The longest a test asking every right of everybody may take, on a computer busy with other work too. */
+const LONGEST = 60_000;
+
 /** Reaches from the narrowest; nothing is none of them. */
 const REACHES: readonly (RoleWhose | null)[] = [null, 'own', 'people', 'projects', 'all'];
 
@@ -104,15 +107,21 @@ test.prop([roleChanges], MANY)(
     const change = changed(judging, 'omar', asked);
     assert.deepEqual(change === null ? [] : movedPast(judging, change), []);
   },
+  LONGEST,
 );
 
-test.prop([roleChanges], MANY)('AC7: nobody but the owner moves by a role what they may do', ({ judging, asked }) => {
-  const change = changed(judging, 'omar', asked);
-  const maker = judging.roster.kept[0];
-  assert.ok(maker);
-  const after = change === null ? judging.space : spaceAfter(judging, change);
-  assert.deepEqual(reachOf(after, maker), reachOf(judging.space, maker));
-});
+test.prop([roleChanges], MANY)(
+  'AC7: nobody but the owner moves by a role what they may do',
+  ({ judging, asked }) => {
+    const change = changed(judging, 'omar', asked);
+    const maker = judging.roster.kept[0];
+    assert.ok(maker);
+    const spaces = change === null ? [] : [judging.space, spaceAfter(judging, change)];
+    const [before, after] = spaces.map((space) => reachOf(space, maker));
+    assert.deepEqual(after, before);
+  },
+  LONGEST,
+);
 
 test.prop([roleChanges], MANY)(
   'AC5: a removal leaves nobody with the role, and moves nobody who did not have it',

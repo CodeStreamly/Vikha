@@ -134,12 +134,13 @@ function newsIn(held: Workspace, { account, client }: TrialPass): string | null 
 
 /**
  * On the copy's own machine: the pass kept in the workspace it is of, the account its owner's where they came by a name;
- * a line in its history says what that changed, and nothing is written where it changed nothing.
+ * a line in its history says what that changed, and nothing is written where it changed nothing or the workspace was
+ * deleted meanwhile.
  */
 async function keptIn(workspace: CopyWorkspace, { found, pass }: Passed): Promise<void> {
   const { account, client } = pass;
-  const held = workspace.held();
-  const what = changeIn(pass) ?? (held === null ? null : newsIn(held, pass));
+  const held = await workspace.nameRead();
+  const what = held === null ? null : (changeIn(pass) ?? newsIn(held, pass));
   if (what === null) return;
   const [linked, kept] = [ownersAccount(account.email), passKept(passOf(account, client))];
   await workspace.edit((from, fixed) => kept(linked(from, fixed), fixed), setupLine(found.person, what));
@@ -156,7 +157,6 @@ async function changeWritten(c: Ctx, served: ServedWorkspaces, passed: Passed): 
   const { found, trial, pass } = passed;
   if (isLocalCopy(c)) {
     const services = await served.of(trial.workspace);
-    await services?.workspace.nameRead();
     if (services !== null) await keptIn(services.workspace, passed);
     return;
   }

@@ -6,7 +6,13 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { isWithin, openedBy, tokenPrincipal, type OpenedWorkspace } from '../../src/interface/agentReach.ts';
+import {
+  isWithin,
+  openedBy,
+  principalIn,
+  tokenPrincipal,
+  type OpenedWorkspace,
+} from '../../src/interface/agentReach.ts';
 import { oneWorkspace } from '../../src/interface/requestWorkspace.ts';
 import { makeAccess, makeCodePlace } from '../access.ts';
 import { makeAuthorizationAsk, makeRegistration, makeTokenAsk, RESOURCE } from '../factories.ts';
@@ -48,4 +54,31 @@ test('a principal opens the workspaces of its token whatever address it came at,
     ].map(async (principal) => (await openedBy(served, principal)).length),
   );
   assert.deepEqual(opened, [1, 1, 0, 0, 0]);
+});
+
+test('a credential with no principal on it is of none', () => {
+  const verified = { token: 'secret-2', clientId: 'client-1', scopes: [] };
+  assert.deepEqual(
+    [
+      undefined,
+      verified,
+      { ...verified, extra: { principal: 7 } },
+      { ...verified, extra: { principal: 'token:1' } },
+    ].map(principalIn),
+    [null, null, null, 'token:1'],
+  );
+});
+
+test('a token still good in a workspace the copy holds no more opens the others alone', async () => {
+  const { access, tokens, connections } = makeAccess();
+  const own = { ...(await services(folder(), new KeptReports())), access, tokens, connections };
+  await access.register(makeRegistration());
+  const places = ['workspace-1', 'quill-1'].map((workspace) => makeCodePlace({ workspace }));
+  await access.allow(await access.check(makeAuthorizationAsk(), RESOURCE), places);
+  await tokens.exchange(makeTokenAsk());
+  const opened = await openedBy(oneWorkspace(own), tokenPrincipal('sha:secret-2'));
+  assert.deepEqual(
+    opened.map(({ grant }) => grant?.workspace),
+    ['workspace-1'],
+  );
 });

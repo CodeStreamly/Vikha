@@ -124,3 +124,12 @@ test('AC6: a person refused as the invitation is for another address is set no c
   const { status } = await browser.ask(`${HOME}/api/invitations/accept`, { method: 'POST' });
   assert.deepEqual([status, browser.set.slice(before)], [403, []]);
 });
+
+test('a sign-in from the link that the provider does not finish ends on the invitation’s page with why alone', async () => {
+  const { browser, invitations } = await makeInvitingBrowser('elsewhere');
+  const { token } = await invitations.invite(makeSignedIn(), makeInvitee());
+  await browser.ask(`${HOME}/api/invitations/read`, { method: 'POST', body: { token } });
+  await browser.ask(`${HOME}/auth/start/google?page=/invite`);
+  const { to } = await browser.ask(`${HOME}/auth/back?code=code-9&state=secret-2`);
+  assert.equal(to, '/invite?signIn=The%20code%20is%20not%20valid');
+});

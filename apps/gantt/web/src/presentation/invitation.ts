@@ -111,7 +111,7 @@ function drawing(window: InvitationHost, deps: InvitationDeps): (drawn: Drawn) =
       ...saidOf(shown),
       home: own,
       onJoin: async () => {
-        const refused = shown.kind === 'join' ? await joinWith(deps, shown.account) : shown;
+        const refused = await joinWith(deps, shown.account);
         if (refused === null) go(FIRST_VISIT);
         else draw({ shown: refused, ways, own });
       },

@@ -23,7 +23,7 @@ import { z } from 'zod';
 import type { Connections } from '../application/connections.ts';
 import { NotFoundError } from '../application/money.ts';
 import { isMoveGiven } from '../application/knownWorkspaces.ts';
-import { personClient, type PersonClient } from '../application/personClients.ts';
+import { actingIn, personClient, type PersonClient } from '../application/personClients.ts';
 import type { CopyHosts } from '../domain/copyHosts.ts';
 import { json, type Ctx } from './answering.ts';
 import { CHANGED, CHOICE, placesIn, shownPlaces } from './clientPlaces.ts';
@@ -86,7 +86,7 @@ export async function movedAs(
   if (reached instanceof Response) return reached;
   const { connection, resource } = reached.proof;
   if (isAlone(hosts, resource)) return json(c, 403, { error: ALONE });
-  const known = reached.offers.flatMap(({ row, by }) => (by === null ? [] : [{ workspace: row.id, person: by }]));
+  const known = actingIn(reached.offers);
   const connections: Connections = servicesIn(c).connections;
   const isMoved = isMoveGiven(reached.offers, { was, to }) && (await connections.move({ connection, known, was, to }));
   if (isMoved) return null;

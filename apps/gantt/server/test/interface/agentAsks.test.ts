@@ -126,6 +126,20 @@ test('a long answer that is not a yes is noted cut to its first 200 characters',
   assert.deepEqual(lines, [noted('start_update', `not confirmed: ${said}`)]);
 });
 
+for (const version of ['1.5', 'v1.5.0', '1.5.0-rc.1', '1.5.0 ', '1.x.0', '']) {
+  test(`an update to "${version}", no version of three numbers, is refused before the person is asked`, async () => {
+    const [asking, updater] = await updating({ form: {} }, { action: 'accept', content: { confirm: true } });
+    const [, isError] = await called(asking, 'start_update', { version });
+    assert.deepEqual([isError, asking.asked, updater.started], [true, [], []]);
+  });
+}
+
+test('an update to a version of longer numbers is asked by its whole name', async () => {
+  const [asking] = await updating({ form: {} }, { action: 'decline' });
+  const [text] = await called(asking, 'start_update', { version: '10.20.30' });
+  assert.equal(text, 'The person did not confirm the update to 10.20.30: nothing changed.');
+});
+
 test('a client that cannot ask its person is told where the update starts, and nothing starts', async () => {
   const [asking, updater] = await updating(null, { action: 'accept' });
   const answered = await heard(asking, 'start_update', { version: '1.5.0' });

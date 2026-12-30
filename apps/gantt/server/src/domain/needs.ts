@@ -25,17 +25,15 @@ function acts(kind: RoleKind, ...done: readonly RoleAct[]): Right[] {
   return done.map((act) => [kind, act]);
 }
 
-/** The kinds everybody has of their own: seeing one's own is no right to what holds everybody's. */
-const HAVE_OWN: ReadonlySet<RoleKind> = new Set<RoleKind>(['contracts', 'people', 'load', 'timeOff', 'log']);
-
 /**
  * Whether somebody has one of the rights needed.
  *
  * @remarks
- * What a role gives over one's own record alone meets a need, but for what everybody does with theirs.
+ * What a role gives over one's own record alone meets a need, but for what everybody does with theirs: seeing one's own
+ * card is no right to everybody's. One's own tasks are a right to ask, whose the task is being judged by the work.
  */
 export function isMet(rights: Rights, { by, isOfOthers = false }: Need): boolean {
-  const isEverybodys = ([kind, act]: Right): boolean => HAVE_OWN.has(kind) && MINE[kind]?.includes(act) === true;
+  const isEverybodys = ([kind, act]: Right): boolean => kind !== 'tasks' && MINE[kind]?.includes(act) === true;
   return by.some((right) => (isOfOthers || isEverybodys(right) ? rights.mayOthers(...right) : rights.may(...right)));
 }
 

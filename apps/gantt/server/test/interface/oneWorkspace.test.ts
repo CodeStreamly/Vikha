@@ -22,7 +22,7 @@ import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
-import { browsing, makeMembership, type Answer, type Browser } from '../switching.ts';
+import { browsing, makeAsked, makeMembership, type Answer, type Browser } from '../switching.ts';
 
 /** The switcher's one row: Acme, under Ola's name, hers, open, two people in it and no day kept. */
 function makeAcmeRow(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
@@ -132,4 +132,13 @@ test('AC1: a person not in the team of the one workspace, or in a copy that hold
     ],
     [nothing, nothing],
   );
+});
+
+test('AC4: the one workspace is not made by the switcher either, while the copy holds none', async () => {
+  const { copy } = await openCopy();
+  const { switcher } = oneWorkspace({ ...(await services(folder(), new KeptReports())), workspace: copy });
+  await assert.rejects(switcher.addFirst(makeSignedIn(), makeAsked()), {
+    name: 'RefusedError',
+    message: 'This copy serves one workspace',
+  });
 });

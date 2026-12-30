@@ -87,6 +87,15 @@ void test('AC1: an account that is not in the workspace is named; nobody signed 
   );
 });
 
+void test('AC1: a window opened by whoever is in by a name, or by nobody, names no account', () => {
+  const at = { page: PAGE, hasSignedIn: true, stranger: null };
+  const backs = [{ name: 'Omar', email: null }, null].map(
+    (person) => withChoice(makeOpened({ workspaces: [makePlace()], person }), fakeAway(makeLeft()), at).back,
+  );
+  const unnamed = { id: 'lumen-1', ok: false, email: null, why: 'not-a-member' };
+  assert.deepEqual(backs, [unnamed, unnamed]);
+});
+
 void test('AC1: an account in no team, let in nowhere, is told so by its own address, not that of who is in the window', () => {
   const at = { page: PAGE, hasSignedIn: false, stranger: makeEmail('ola') };
   const { back } = withChoice(makeOpened({ workspaces: [makePlace()] }), fakeAway(makeLeft()), at);

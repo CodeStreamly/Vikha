@@ -92,6 +92,18 @@ void test('AC5: at a workspace’s own address who signed in is not known by who
   assert.deepEqual(left?.came, { hasSignedIn: true, email: null, workspace: 'acme-1' });
 });
 
+void test('AC5: on the copy’s own machine whoever is in by a name, or nobody, signed in with no account to name', async () => {
+  const people = [makeSignedInPerson({ email: null }), null];
+  const landed = await Promise.all(
+    people.map((person) => makeBack(makeAway()).back.entered({ ...SESSION, person }, openAt('acme-1'), null)),
+  );
+  const came = { hasSignedIn: true, email: null, workspace: 'acme-1' };
+  assert.deepEqual(
+    landed.map(({ left }) => left?.came),
+    [came, came],
+  );
+});
+
 void test('AC5: a sign-in that opened another workspace goes back to the one before, how it ended kept with the choice', async () => {
   const { back, steps, store } = makeBack(makeAway());
   const { isLeaving, left } = await back.entered(SESSION, openAt('lumen-1'), null);

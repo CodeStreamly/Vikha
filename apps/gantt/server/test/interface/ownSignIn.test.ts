@@ -53,12 +53,15 @@ test('a sign-in begun at the registered address ends there', async () => {
   assert.equal(back.headers.get('location'), '/');
 });
 
-test('a sign-in the person cancelled at Google is told where it began', async () => {
+test.each([
+  ['with its words', { error_description: 'Cancelled' }, 'Cancelled'],
+  ['with none, in ours', {}, 'The%20sign-in%20was%20cancelled'],
+])('a sign-in the person cancelled at Google is told where it began, %s', async (_how, words, told) => {
   const { send, state, cookie } = await begun();
-  const query = new URLSearchParams({ error: 'access_denied', error_description: 'Cancelled', state });
+  const query = new URLSearchParams({ error: 'access_denied', ...words, state });
   const sentOn = await send({ url: `${REGISTERED}?${query.toString()}` });
   const back = await send({ url: sentOn.headers.get('location') ?? '', cookie });
-  assert.equal(back.headers.get('location'), '/?signIn=Cancelled&signInWhy=cancelled');
+  assert.equal(back.headers.get('location'), `/?signIn=${told}&signInWhy=cancelled`);
 });
 
 test('an answer with no state, a changed one, or one for an address not the copy’s goes to the page’s refusal only', async () => {

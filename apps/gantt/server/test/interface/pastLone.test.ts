@@ -81,10 +81,10 @@ test('who is there, their workspaces and their invitations are answered past a d
   await invited(invitations, 'quill-1');
   const answers = [
     said(await session.browser.ask(`${NET}/api/session`)).person?.name,
-    said(await list.browser.ask(`${NET}/api/workspaces`)).workspaces.map(({ name }) => name),
+    said(await list.browser.ask(`${NET}/api/workspaces`)).workspaces.map(({ name, current }) => [name, current]),
     said(await invitations.browser.ask(`${NET}/api/invitations`)).invitations.map(({ workspace }) => workspace.name),
   ];
-  assert.deepEqual(answers, ['Omar', ['Acme'], ['Quillbrook']]);
+  assert.deepEqual(answers, ['Omar', [['Acme', true]], ['Quillbrook']]);
   assert.deepEqual(
     [session, list, invitations].map(({ browser }) => loneNames(browser, NET)),
     [[], LONE, LONE],

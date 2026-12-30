@@ -103,6 +103,7 @@ flowchart LR
     security_scope["scope"]
     security_secrets["secrets"]
     security_sessions["sessions"]
+    security_sign_in_and_rights_are_proved["sign-in-and-rights-are-proved"]
     security_sign_in_ends["sign-in-ends"]
     security_the_page["the-page"]
   end
@@ -188,9 +189,13 @@ flowchart LR
   security_sessions --> security_account_in_none
   security_sessions --> security_invitations
   security_sessions --> security_sign_in_ends
+  security_sign_in_and_rights_are_proved --> code_documentation_tags
+  security_sign_in_and_rights_are_proved --> tests_mutation
   security_sign_in_ends --> security_account_in_none
+  tests_coverage --> security_sign_in_and_rights_are_proved
   tests_coverage --> tests_every_assertion_can_fail
   tests_coverage --> tests_mutation
+  tests_mutation --> security_sign_in_and_rights_are_proved
   tests_scope --> architecture_tests
   tests_scope --> naming_tests
   tests_strict_and_true --> tests_mutation

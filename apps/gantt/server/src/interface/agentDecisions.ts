@@ -16,7 +16,7 @@ import { OF_TASKS } from '../domain/needs.ts';
 import type { Caller } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { askerOf } from './agentReach.ts';
-import { AUTHOR, byAgent, projectSaid } from './agentRecords.ts';
+import { AUTHOR, byAgent, filedIn } from './agentRecords.ts';
 import { ADDS, tool } from './agentToolSpec.ts';
 import type { Services } from './services.ts';
 
@@ -86,7 +86,7 @@ export const DECISIONS: readonly Registering[] = [
     input: CHECK,
     run: async (services, { rule, project, to, by, comment }, caller) => {
       const said = `check ${rule} ${to}`;
-      const about = { rule, project: await projectSaid(services, project, caller) };
+      const about = { rule, project: await filedIn(services, project, caller) };
       const who = await asked(services, caller, { action: SWITCHES[to], by, comment, said });
       return { check: await decideCheck(decidingSources(services), about, who) };
     },

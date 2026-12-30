@@ -121,6 +121,17 @@ test('in a copy that holds no workspace any more an answer names none, and the l
   assert.deepEqual([rate.texts.length, list.texts], [1, ['{"workspaces":[]}']]);
 });
 
+test('a workspace the copy holds no more is not among those a client is told it works in', async () => {
+  const { copy } = await openCopy();
+  const [acme, quillbrook] = await makePlaces();
+  const gone = { ...acme, services: { ...acme.services, workspace: copy } };
+  const told = 'This client works in several workspaces: name one in "workspace" by its address. Nothing was done.';
+  assert.deepEqual(await answerIn([gone, quillbrook], 'read_people'), {
+    isError: true,
+    texts: [`${told} It works in quillbrook ("Quillbrook").`],
+  });
+});
+
 test('AC6: a call of a client in several workspaces is counted in the one it names; a lone one’s by the entry alone', async () => {
   const counted: string[] = [];
   const [acme, quillbrook] = (await makePlaces()).map((place) => ({

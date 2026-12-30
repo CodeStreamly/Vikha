@@ -26,6 +26,14 @@ export const EVERYTHING: readonly Tick[] = ROLE_KINDS.flatMap(({ id, acts }) =>
   acts.map((act): Tick => `${id}.${act}`),
 );
 
+/** A role with this act alone, on every record, not even seeing what is acted on. */
+export function only(tick: Tick): Role {
+  const rows = ROLE_KINDS.flatMap(({ id, acts }) =>
+    acts.filter((act) => tick === `${id}.${act}`).map((act) => [id, { do: [act], whose: 'all' }] as const),
+  );
+  return { id: 'member', name: null, can: Object.fromEntries(rows) };
+}
+
 /** The id of the time off of pm-1 that waits for a decision; {@link FIRST_ID} is approved. */
 export const WAITING_ID = FIRST_ID.replace('1', '2');
 

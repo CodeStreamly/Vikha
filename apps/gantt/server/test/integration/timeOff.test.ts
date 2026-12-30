@@ -135,7 +135,10 @@ test('two workspaces keep time off apart, and the delete of one takes its own al
     const [acme, lumen] = await twoWorkspaces(db);
     const [ours, theirs] = [new DbTimeOff(db, scopeFor(acme)), new DbTimeOff(db, scopeFor(lumen))];
     const { id } = await ours.add(makeBegun());
-    await assert.rejects(theirs.move({ id, seen: 1 }, decided('timeOff.approve')), ConflictError);
+    const before = await ours.all();
+    const gone = { name: 'ConflictError', message: 'This time off is kept no more. Reload the page.' };
+    await assert.rejects(theirs.move({ id, seen: 0 }, decided('timeOff.approve')), gone);
+    assert.deepEqual(await ours.all(), before);
     await assertDeleteTakesOurs(db, acme, { ours, theirs, keep: () => theirs.add(makeBegun()) });
   });
 });

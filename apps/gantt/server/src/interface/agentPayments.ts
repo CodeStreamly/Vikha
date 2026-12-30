@@ -88,7 +88,7 @@ async function changedTerms(
 ): Promise<{ readonly payment: GanttPayment }> {
   const held = await found(services, id, caller);
   const action = isAssigned(held, remember) ? ('payment.assign' as const) : ('payment.edit' as const);
-  const filed = project === undefined ? {} : { project: (await projectSaid(services, project, caller)) ?? project };
+  const filed = project === undefined ? {} : { project: await projectSaid(services, project, caller) };
   const terms = { ...said, ...filed };
   if (Object.keys(terms).length === 0) throw new RefusedError('Name at least one field to change');
   const change = await signed(services, caller, { action, by, comment });

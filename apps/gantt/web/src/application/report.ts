@@ -51,6 +51,11 @@ function described(error: unknown): ReportedError {
   return { name: 'NonError', message: String(error), stack: null };
 }
 
+/** What was thrown says: an Error's message, or any other value as its text. */
+export function wordsOf(error: unknown): string {
+  return described(error).message;
+}
+
 /** The report of an error with its context, every text in it scrubbed. */
 export function errorReport(error: unknown, context: ReportContext): ErrorReport {
   const { name, message, stack } = described(error);

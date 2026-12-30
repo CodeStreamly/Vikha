@@ -17,5 +17,7 @@ paths:
   Stryker on what the change adds or edits since `origin/main` and on every new file, incremental where the test
   runner names its tests (Vitest; the page's `command` runner runs every changed mutant again, since Stryker cannot see
   a changed test there); one surviving mutant, or one no test runs, fails the stage, named with its file and line.
+- **A file about sign-in or rights is mutated whole** by the same script with `--whole`, and held to a floor of its own
+  (`security/sign-in-and-rights-are-proved.md`).
 - The full mutation stages (`bash scripts/quality.sh --mutation`) run when a task changes logic: rules, money, dates,
   rights. A surviving mutant is a missing test, or an equivalent mutant recorded with its reason.

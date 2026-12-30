@@ -91,3 +91,6 @@ def test_every_secret_path_a_container_reads_is_the_volume_s(name: str) -> None:
 def test_the_app_image_runs_as_the_uid_and_gid_the_secrets_are_given_to() -> None:
     dockerfile = (ROOT / "apps/gantt/Dockerfile").read_text()
     assert "groupadd --system --gid 10001 gantt && useradd --system --uid 10001 --gid 10001 gantt" in dockerfile
+    stage = re.search(r"^FROM \S+ AS runtime\n(.*?)^FROM ", dockerfile, re.MULTILINE | re.DOTALL)
+    assert stage is not None, "the app's image has no stage `runtime`"
+    assert firsts(re.compile(r"^USER (\S+)$", re.MULTILINE), stage.group(1)) == ["gantt"]

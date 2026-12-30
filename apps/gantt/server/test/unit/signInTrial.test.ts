@@ -249,6 +249,11 @@ test('an answer that comes after its client was dropped, or saved again, changes
   assert.equal(replaced.trials.trial?.attempt, 'attempt-2');
 });
 
+test('a passed client that is no longer the one on trial when it is to be taken into use passes nobody', async () => {
+  const after = await tried({ before: ({ own }) => Object.assign(own, { keep: () => Promise.resolve(null) }) });
+  assertNothing(after);
+});
+
 test('a client saved again while the provider is asked is neither taken into use nor told how the one before it failed', async () => {
   const saveAgain = ({ provider, trials }: SettingUp): void => {
     provider.meanwhile = () => trials.keep(makeToTry(), 'Omar');

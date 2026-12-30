@@ -108,15 +108,17 @@ function refusedField(over: Partial<CardSent>): string {
   }
 }
 
-test('an address that is none, or a last day before the first, is refused for its field', () => {
+test('an address that is none, or more than one, and a last day before the first are refused for their field', () => {
   assert.deepEqual(
     [
       refusedField({ email: 'dana at home' }),
+      refusedField({ email: `Dana ${makeEmail()}` }),
+      refusedField({ email: `${makeEmail()} ${makeEmail('kim')}` }),
       refusedField({ contractTo: '2025-12-31' }),
       refusedField({ contractTo: '2026-01-01' }),
       refusedField({ contractFrom: null }),
     ],
-    ['email', 'contractTo', 'kept', 'kept'],
+    ['email', 'email', 'email', 'contractTo', 'kept', 'kept'],
   );
 });
 

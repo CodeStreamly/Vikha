@@ -19,17 +19,11 @@ import {
   type RoleOpens,
   type RoleRow,
 } from '../src/roles.ts';
-import { makeRole, rowOf } from './roleSpaces.ts';
+import { makeRole, opened, rowOf } from './roleSpaces.ts';
 
 /** The role's row of the kind of this name. */
 function rowIn(role: RoleOpens, kind: RoleKind): RoleRow | undefined {
   return ROLE_KINDS.filter(({ id }) => id === kind).map((row) => roleRow(role, row))[0];
-}
-
-/** The kinds a role opens, each with its acts and its reach. */
-function opened(role: RoleOpens): string[] {
-  const rows = ROLE_KINDS.map((kind) => ({ id: kind.id, ...roleRow(role, kind) }));
-  return rows.filter((row) => row.do.length > 0).map((row) => `${row.id} ${row.do.join(' ')} @${row.whose}`);
 }
 
 test('a client’s role opens what waits for their answer and the reports, on its projects', () => {

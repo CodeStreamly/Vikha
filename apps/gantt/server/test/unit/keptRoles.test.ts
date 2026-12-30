@@ -20,6 +20,19 @@ test('a row is read as the role it keeps, with nothing said of what it does not 
   ]);
 });
 
+test('every act there is and every reach are read as they are kept', () => {
+  const [scope, costs] = [
+    { do: ['see', 'create', 'change', 'delete', 'decide'], whose: 'all' },
+    { do: ['see'], whose: 'projects' },
+  ];
+  const [people, timeOff] = [
+    { do: ['see'], whose: 'people' },
+    { do: ['see'], whose: 'own' },
+  ];
+  const [one] = rolesRead([makeRow({ scope, costs, people, timeOff })]);
+  assert.deepEqual([one?.role.can, one?.unknown], [{ scope, costs, people, timeOff }, []]);
+});
+
 test('the role it was copied from and the client’s mark are read, a client’s role opening only what a client’s may', () => {
   const every = { do: ['see', 'create', 'change', 'delete', 'decide'], whose: 'projects' };
   const [copied, agency] = rolesRead([

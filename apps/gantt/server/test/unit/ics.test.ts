@@ -191,3 +191,18 @@ test('an event without a summary, a parameter without a value, a new line escape
     { summary: 'Away\nall day', creator: '', first: '2026-12-09', last: '2026-12-09', hours: 0 },
   ]);
 });
+
+test('a moment in another zone is on the day it is for the team, whatever else its line says', () => {
+  const zone = 'X-LOCAL;TZID=America/New_York';
+  const lines = ['BEGIN:VEVENT', `DTSTART;${zone}:20261201T200000`, `DTEND;${zone}:20261201T220000`, 'END:VEVENT'];
+  assert.deepEqual(readFrom(lines.join('\n')), [
+    { summary: '', creator: '', first: '2026-12-02', last: '2026-12-02', hours: 2 },
+  ]);
+});
+
+test('a moment in UTC is on the day it is for the team', () => {
+  const lines = ['BEGIN:VEVENT', 'DTSTART:20261209T230000Z', 'DTEND:20261210T010000Z', 'END:VEVENT'];
+  assert.deepEqual(readFrom(lines.join('\n')), [
+    { summary: '', creator: '', first: '2026-12-10', last: '2026-12-10', hours: 2 },
+  ]);
+});

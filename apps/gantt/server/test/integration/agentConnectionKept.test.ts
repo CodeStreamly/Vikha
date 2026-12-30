@@ -120,3 +120,11 @@ test('a client nobody registered, and an id that is no client’s at all, are no
     assert.deepEqual([await client.whole.client('client-1'), await client.whole.client(randomUUID())], [null, null]);
   });
 });
+
+test('a refresh token nobody was given is turned into none, and nothing is kept in its place', async () => {
+  await withMigrated(async (db) => {
+    const { client } = await inBoth(db);
+    const turned = await client.whole.rotate(digestOf(8), tokensOf(9), NOW);
+    assert.deepEqual([turned, await client.worksIn(9, NOW), await client.worksIn(2, NOW)], [[], null, 2]);
+  });
+});

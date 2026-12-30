@@ -103,6 +103,20 @@ test('AC6: disconnected in one workspace the client works on in the other, and i
   });
 });
 
+test('AC6: a workspace changes and ends only a connection of its own: by the id of another’s nothing is changed', async () => {
+  await withMigrated(async (db) => {
+    const { client, acme, lumen } = await inBoth(db);
+    const [ours, theirs] = [acme, lumen].map((id) => new DbAgentAccess(db, scopeFor(id)));
+    const grant = (await theirs?.connections())?.[0]?.grant ?? '';
+    const told = [await ours?.setRights(grant, 'propose'), await ours?.revokeGrant(grant)];
+    const stands = [await client.stands(), await client.worksIn(1)];
+    assert.deepEqual(
+      [told, stands, await theirs?.setRights(grant, 'propose')],
+      [[false, false], [['Acme propose Dana', 'Lumen Works read Dana'], 2], true],
+    );
+  });
+});
+
 test('AC6: a workspace deleted takes only its own rows of the connection', async () => {
   await withMigrated(async (db) => {
     const { client, acme } = await inBoth(db);

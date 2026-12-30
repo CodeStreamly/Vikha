@@ -64,10 +64,13 @@ export function makeUnreadable(): object[] {
     ...[
       { ...used, tested: { ...used.tested, domain: 7 } },
       { ...used, tested: { ...used.tested, at: null } },
+      { ...used, tested: { ...used.tested, name: undefined } },
+      { ...used, tested: { ...used.tested, email: null } },
     ],
     ...[
       { ...failed, failure: { kind: 'odd', reason: '', at: AT } },
       { ...failed, failure: { kind: 'failed', reason: '' } },
+      { ...failed, failure: { kind: 'failed', at: AT } },
     ],
     ...[
       { ...used, inUse: { clientId: 'client-1' } },

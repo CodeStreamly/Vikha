@@ -223,6 +223,36 @@ test('money that is late is told with the payments, also where the task it is bi
   assert.deepEqual(toldTo(plan, [[own, ['site']]]), ['payUnconfirmed AC-2']);
 });
 
+/** Dana's open task of the site over a done sub-task of hers and another of nobody's, done or not. */
+function makeOver(isOtherDone: boolean): GanttPlan {
+  const done = { cat: 'done', status: 'Done' } as const;
+  const under = { type: 'subtask', parent: 'AC-1', due: null } as const;
+  return makeTwoProjects({
+    items: [
+      makeMilestone({ type: 'task', cat: 'progress', assignee: 'dev-1', due: null }),
+      makeMilestone({ ...under, ...done, key: 'AC-2', assignee: 'dev-1' }),
+      makeMilestone({ ...under, ...(isOtherDone ? done : { cat: 'todo' }), key: 'AC-3' }),
+    ],
+  });
+}
+
+test('a task is said to be open over sub-tasks all done by all of them alone, never by those one is sent', () => {
+  const reaches = ['own', 'projects'] as const;
+  assert.deepEqual(
+    reaches.map((whose) =>
+      [true, false].map((isOtherDone) =>
+        toldTo(makeOver(isOtherDone), [[{ tasks: { do: ['see'], whose } }, ['site']]]).filter((one) =>
+          one.startsWith('parentMismatch'),
+        ),
+      ),
+    ),
+    [
+      [[], []],
+      [['parentMismatch AC-1'], []],
+    ],
+  );
+});
+
 test('a project is said to have no charter only to one who sees the work of that project, not of another', () => {
   const plan = makeTwoProjects({
     charters: [],

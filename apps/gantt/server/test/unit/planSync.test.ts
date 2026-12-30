@@ -9,7 +9,7 @@ import { taskPlacesOf, PULL_FAILURES, type PullFailure } from '@vikha/domain';
 import { test } from 'vitest';
 import type { PullState } from '../../src/application/ports.ts';
 import { PlanService } from '../../src/application/refresh.ts';
-import { partNotes, pullFailureWords } from '../../src/domain/pullFailure.ts';
+import { partNotes, PrioritiesUnreadError, prioritiesNote, pullFailureWords } from '../../src/domain/pullFailure.ts';
 import { builtAsked } from '../../src/domain/planAsk.ts';
 import { builtSeen } from '../../src/domain/seen.ts';
 import { DemoTracker } from '../../src/infrastructure/demo/tracker.ts';
@@ -82,6 +82,21 @@ test('AC2: each kind of failure has its own fixed words', () => {
       'the tasks could not be read',
     ],
   );
+});
+
+test('why the priorities were not read is said in words of their own page, and of an error of no known kind that alone', () => {
+  const kinds = ['signIn', 'access', 'missing', 'busy', 'silent', 'unreadable', 'other'] as const;
+  const errors = [...kinds.map((kind) => new PrioritiesUnreadError(kind)), new Error('HTTP 418')];
+  assert.deepEqual(errors.map(prioritiesNote), [
+    'Priorities not read: the access token has expired or was revoked',
+    'Priorities not read: the tracker account may not read their page',
+    'Priorities not read: their page was not found at the address in the settings',
+    'Priorities not read: the tracker asked to wait: too many requests',
+    'Priorities not read: the tracker did not answer',
+    'Priorities not read: their page gave an answer Vikha could not read',
+    'Priorities not read: their page could not be read',
+    'Priorities not read: their page could not be read',
+  ]);
 });
 
 test('of all the kinds only a reading of a part adds a note, which names no project', () => {

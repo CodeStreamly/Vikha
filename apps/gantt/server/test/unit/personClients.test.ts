@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { KnownWorkspace } from '../../src/application/knownWorkspaces.ts';
-import { personClient, personClients } from '../../src/application/personClients.ts';
+import { actingIn, personClient, personClients } from '../../src/application/personClients.ts';
 import type { Grant, GrantPerson } from '../../src/domain/access.ts';
 import { connected } from '../access.ts';
 import { makeEmail, makeGrant, makeGrantPerson } from '../factories.ts';
@@ -62,4 +62,26 @@ test('where nobody is signed in no connection is looked for', async () => {
   const { connections, store } = await connected();
   store.letInBy = () => Promise.reject(new Error('read'));
   assert.deepEqual(await connections.letInBy([]), []);
+});
+
+test('a connection of somebody who is not signed in here is none of theirs', () => {
+  const omar = makeGrantPerson({ email: makeEmail('omar'), name: 'Omar' });
+  const grants = [makeGiven('client-2', 'workspace-1', omar), makeGiven('client-3', 'workspace-1')];
+  const theirs = personClients([makeKnownPlace('workspace-1')], grants);
+  assert.deepEqual(
+    theirs.map(({ proof }) => proof.connection),
+    ['client-3'],
+  );
+});
+
+test('a client is moved for whoever is named in a workspace, a sign-in that ran out too, and for nobody else', () => {
+  const known = [
+    makeKnownPlace('workspace-1'),
+    makeKnownPlace('quill-1', null),
+    makeKnownPlace('lumen-1', undefined, true),
+  ];
+  assert.deepEqual(actingIn(known), [
+    { workspace: 'workspace-1', person: makeGrantPerson() },
+    { workspace: 'lumen-1', person: makeGrantPerson() },
+  ]);
 });

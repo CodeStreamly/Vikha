@@ -11,9 +11,11 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { makeApp } from '../../src/interface/http.ts';
 import { slotFor } from '../../src/interface/signIns.ts';
-import { openKeptCopy } from '../copying.ts';
+import { nameEmail } from '../../src/domain/enteredNames.ts';
+import { makeKeptWorkspace, openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { ACME, HOME, hostBrowser, HostBrowser } from '../hostBrowser.ts';
+import { MemoryWorkspaces } from '../memoryWorkspaces.ts';
 import { openNamedCopy, servedOver } from '../naming.ts';
 import { folder, KeptReports, namedCopyApp, services } from '../serving.ts';
 import { browsing, makeKeptSignIn, makeNameWay, type Browser } from '../switching.ts';
@@ -62,4 +64,16 @@ test('on a server with no sign-in nobody makes the first workspace of an empty c
   const app = makeApp(served.first(), { static: root, hosts: new Set(['vikha.acme.example']) }, served);
   const made = await new HostBrowser(app).ask(`${NET}/api/workspaces`, { method: 'POST', body: { name: 'Studio' } });
   assert.deepEqual([made.status, await named.workspaces.holdsNone()], [403, true]);
+});
+
+test('a name of another workspace, entered where the first was deleted, is told and has nothing opened', async () => {
+  const store = new MemoryWorkspaces();
+  const named = await openNamedCopy(store);
+  const theirs = makeKeptWorkspace({ name: 'Quillbrook' });
+  store.beside.push({ ...theirs, id: 'quill-1', settings: { ...theirs.settings, owner: nameEmail('Ola') } });
+  const over = { workspace: named.first.copy, entry: named.entryIn(named.first.copy) };
+  const root = folder();
+  const app = makeApp({ ...(await services(root, new KeptReports())), ...over }, { static: root, hosts: new Set() });
+  const [status, , set] = await browsing(app)({ path: '/api/who', method: 'POST', body: { name: 'Ola' } });
+  assert.deepEqual([status, set.filter((line) => line.startsWith('vikha_workspace='))], [200, []]);
 });

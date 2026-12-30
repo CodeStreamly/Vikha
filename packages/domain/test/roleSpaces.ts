@@ -17,8 +17,8 @@ import type {
   RoleMember,
   RoleSpace,
 } from '../src/memberRoles.ts';
-import type { RoleAct, RoleKind, RoleWhose } from '../src/roleKinds.ts';
-import type { Role, RoleRows } from '../src/roles.ts';
+import { ROLE_KINDS, type RoleAct, type RoleKind, type RoleWhose } from '../src/roleKinds.ts';
+import { roleRow, type Role, type RoleOpens, type RoleRows } from '../src/roles.ts';
 import { inventPerson } from './invented.ts';
 
 /** A role of the workspace's own that opens nothing. */
@@ -29,6 +29,12 @@ export function makeRole(over: Partial<Role> = {}): Role {
 /** One row ticked: the acts of a kind, on the role's projects unless said otherwise. */
 export function rowOf(kind: RoleKind, acts: readonly RoleAct[], whose: RoleWhose = 'projects'): RoleRows {
   return { [kind]: { do: acts, whose } };
+}
+
+/** The kinds a role opens, each with its acts and its reach. */
+export function opened(role: RoleOpens): string[] {
+  const rows = ROLE_KINDS.map((kind) => ({ id: kind.id, ...roleRow(role, kind) }));
+  return rows.filter((row) => row.do.length > 0).map((row) => `${row.id} ${row.do.join(' ')} @${row.whose}`);
 }
 
 /** The workspace of the site, the app and the CRM, with no role changed. */

@@ -55,8 +55,7 @@ export async function signed<Action extends string>(
 }
 
 /** The id of the project an agent names, among those its person sees; as it was sent when it is none of them. */
-export async function projectSaid(services: Services, said: string | null, reach: Reach): Promise<string | null> {
-  if (said === null) return null;
+export async function projectSaid(services: Services, said: string, reach: Reach): Promise<string> {
   const { projects } = (await services.plan.last()).plan;
   return (
     projectNamed(
@@ -64,4 +63,9 @@ export async function projectSaid(services: Services, said: string | null, reach
       said,
     ) ?? said
   );
+}
+
+/** The same for a record that may be of no project: null when it is said to be of none. */
+export async function filedIn(services: Services, said: string | null, reach: Reach): Promise<string | null> {
+  return said === null ? null : projectSaid(services, said, reach);
 }

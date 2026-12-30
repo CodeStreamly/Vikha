@@ -45,6 +45,21 @@ test('AC5: one address keeps notes apart in two workspaces, and the delete of on
   });
 });
 
+test('AC5: a note emptied goes alone: another author’s on the same person stays, and their own in another workspace', async () => {
+  await withMigrated(async (db) => {
+    const [acme, lumen] = await twoWorkspaces(db);
+    const [ours, theirs] = [new DbNotes(db, scopeFor(acme)), new DbNotes(db, scopeFor(lumen))];
+    await ours.keep(makeEmail(), 'pm-1', note('Acme'));
+    await ours.keep(makeEmail('pat'), 'pm-1', note('Their own'));
+    await theirs.keep(makeEmail(), 'pm-1', note('Lumen'));
+    await ours.keep(makeEmail(), 'pm-1', null);
+    assert.deepEqual(
+      [await ours.of(makeEmail()), await ours.of(makeEmail('pat')), await theirs.of(makeEmail())],
+      [{}, { 'pm-1': note('Their own') }, { 'pm-1': note('Lumen') }],
+    );
+  });
+});
+
 test('one note and twenty are read in one query', async () => {
   await withWorkspace(async (db) => {
     const store = new DbNotes(db, COPY_WORKSPACE);

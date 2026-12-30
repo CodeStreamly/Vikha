@@ -37,6 +37,9 @@ const CLIENT = z.object({ installed: INSTALLED });
 /** What the token endpoint answers for a code. */
 const GRANT = z.object({ access_token: z.string(), refresh_token: z.string() });
 
+/** Where a server that listens on a port says it is. */
+const LISTENING = z.object({ port: z.number() });
+
 /** Where a token sent to standard output goes: a copy's container has no folder of the person's to write into. */
 export const STANDARD_OUTPUT = '-';
 
@@ -89,8 +92,7 @@ function codeFrom(
     });
     server.on('error', reject);
     server.listen(port, '0.0.0.0', () => {
-      const address = server.address();
-      listening = typeof address === 'object' && address !== null ? address.port : port;
+      listening = LISTENING.parse(server.address()).port;
       ready(listening);
     });
   });

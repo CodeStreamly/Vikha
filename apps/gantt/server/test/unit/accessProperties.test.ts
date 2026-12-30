@@ -28,8 +28,8 @@ const PROJECT_TICKS = ROLE_KINDS.filter(({ of }) => of === 'project').flatMap(({
 );
 
 /**
- * The projects where the person's one role lets them do it, of these and one that is still to come; a reach narrower
- * than a project opens none to one who is nobody of the plan.
+ * The projects where the person's one role lets them do it with anybody's records, of these and one that is still to
+ * come; a reach narrower than a project opens nobody's to one who is nobody of the plan.
  */
 function openTo({ can, projects }: Ticked, [kind, act]: Tick): string[] {
   const row = can[kind];
@@ -48,8 +48,24 @@ test.prop([ticked, states, fc.constantFrom(...PROJECT_TICKS)])(
     const [space, member] = heldBy(GROUND, { ...one, person: null });
     const rights = new Rights(space, { ...member, state });
     assert.deepEqual(
-      [...PROJECTS, PROJECT_TO_COME].filter((project) => rights.may(kind, act, project)),
+      [...PROJECTS, PROJECT_TO_COME].filter((project) => rights.mayOthers(kind, act, project)),
       state === 'active' ? openTo(one, [kind, act]) : [],
+    );
+  },
+);
+
+test.prop([ticked, states, fc.constantFrom(...PROJECT_TICKS)])(
+  'an act on a project is open where it is with anybody’s records, and by a reach to one’s own alone only on the projects given',
+  (one, state, [kind, act]) => {
+    const [space, member] = heldBy(GROUND, one);
+    const rights = new Rights(space, { ...member, state });
+    const beyond = [...PROJECTS, PROJECT_TO_COME].filter(
+      (project) => rights.may(kind, act, project) && !rights.mayOthers(kind, act, project),
+    );
+    const given = one.projects === 'all' ? [...PROJECTS, PROJECT_TO_COME] : one.projects;
+    assert.deepEqual(
+      [beyond.filter((project) => !given.includes(project)), state === 'active' || beyond.length === 0],
+      [[], true],
     );
   },
 );

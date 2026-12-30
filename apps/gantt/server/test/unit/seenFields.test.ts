@@ -14,8 +14,11 @@ function makeFullPlan(): GanttPlan {
   const sync = { source: 'Board', timezone: 'Asia/Tbilisi' };
   const finance = { reporting: 'EUR', rates: {}, paidShare: 0.95 };
   const money = { finance, unplaced: [], paymentsAsOf: '2026-12-03T19:41' };
+  const decided = { checks: [], dismissed: [], marks: {} };
   return makeEmptyPlan({
     ...money,
+    ...decided,
+    holidays: { country: 'GE', off: [], own: [], lists: {} },
     sync,
     charters: [{ project: 'site', state: 'draft' }],
     work: USUAL_WORK,

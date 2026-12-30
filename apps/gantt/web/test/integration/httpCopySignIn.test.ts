@@ -51,7 +51,7 @@ void test('AC4: a read that failed is no answer, whatever its body holds', async
 
 void test('AC4: an answer the page cannot read is refused whole', async () => {
   const outcomes = await outcomesOf(makeUnreadable(), (answer) => readAt(200, answer));
-  assert.deepEqual(outcomes, Array<string>(21).fill('HTTP 200'));
+  assert.deepEqual(outcomes, Array<string>(24).fill('HTTP 200'));
 });
 
 void test('AC4, AC6: the client is saved with PUT, the one on trial dropped and all removed with DELETE, each answering how it stands', async () => {

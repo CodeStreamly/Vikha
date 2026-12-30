@@ -233,3 +233,16 @@ test('a check answers the status read now (200), or the reason the releases coul
     ],
   );
 });
+
+test('a choice that could not be kept is a reported 500, never told as a refusal', async () => {
+  const [channels, reporter, root] = [new KeptChannel(), new KeptReports(), folder()];
+  channels.keep = () => Promise.reject(new Error('the database did not answer'));
+  const updates = new UpdateService(RUNNING, new FakeReleases(), buttonOf(new FakeUpdater(), { channels }));
+  const served = { ...(await services(root, reporter)), updates };
+  const put = { method: 'PUT', body: '{"channel":"edge"}' };
+  const [status, body] = await running(served, root, (url) => get(`${url}/api/updates/channel`, put));
+  assert.deepEqual(
+    [status, body['error'], reporter.reports.map(([error]) => String(error))],
+    [500, 'Something went wrong on the server', ['Error: the database did not answer']],
+  );
+});

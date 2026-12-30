@@ -100,8 +100,9 @@ test('hours a month are told only with the load area, a person’s own always', 
 });
 
 test('without the load area a person the plan shows is seen in the lists of people, their hours not', () => {
-  const { hiddenPeople, peopleOrder, people } = settingsSeen(makeShared(), sight(['site'], 'none'));
-  assert.deepEqual([hiddenPeople, peopleOrder, people], [[], ['dana'], {}]);
+  const shared = { ...makeShared(), hiddenPeople: ['omar', 'dana'] };
+  const { hiddenPeople, peopleOrder, people } = settingsSeen(shared, sight(['site'], 'none'));
+  assert.deepEqual([hiddenPeople, peopleOrder, people], [['dana'], ['dana'], {}]);
 });
 
 test('an entry that is no id is seen by nobody, and a setting of entries kept as something else is left as it is', () => {

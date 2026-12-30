@@ -11,13 +11,17 @@
 import assert from 'node:assert/strict';
 import { workspaceMember } from '@vikha/domain';
 import { afterEach, test, vi } from 'vitest';
+import { SignInService } from '../../src/application/signIn.ts';
 import { makeApp } from '../../src/interface/http.ts';
 import type { Services } from '../../src/interface/services.ts';
+import { CountingSecrets } from '../access.ts';
 import { EventReader, followedOver, halves, type MemoryFeed } from '../changing.ts';
+import { openKeptCopy } from '../copying.ts';
 import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { makeSignedInApp } from '../signedIn.ts';
+import { MemoryIdentities } from '../signingIn.ts';
 import { makeFee } from '../support.ts';
 import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import type { Access } from '../setAreas.ts';
@@ -264,4 +268,19 @@ test('a copy where nobody signs in follows as its owner; one with sign-in asks f
   const first = await events.next();
   await events.leave();
   assert.deepEqual([first?.['event'], (await app.fetch(asked())).status], ['now', 401]);
+});
+
+test('a stream opened before sign-in was set up is told that it is over once it is', async () => {
+  const [root, over] = [folder(), await services(folder(), new KeptReports())];
+  const { changes, feed } = followedOver(over);
+  const served = { ...over, changes };
+  const app = makeApp(served, { static: root, hosts: new Set() });
+  const events = new EventReader(
+    await app.fetch(new Request('http://127.0.0.1/api/changes', { headers: { Host: '127.0.0.1' } })),
+  );
+  await events.next();
+  const { door } = await openKeptCopy();
+  Object.assign(served, { signIn: new SignInService(new MemoryIdentities(), new CountingSecrets(), door) });
+  feed.tell('workspace-1');
+  assert.deepEqual([await events.next(), await events.next()], [{ event: 'gone', data: 'gone' }, null]);
 });

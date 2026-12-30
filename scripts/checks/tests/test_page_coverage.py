@@ -13,6 +13,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from gitrepo import write_file
 from repo import ROOT
 
 CHECK = ROOT / "apps/gantt/web/lint/coverageCheck.ts"
@@ -20,9 +21,10 @@ RAN = "TN:\nSF:src/a.ts\nLF:100\nLH:100\nend_of_record\n"
 
 
 def run_check(page: Path, lcov: str) -> tuple[int, str]:
-    """The check's exit code and what it printed, run in a page folder whose report holds these records."""
-    (page / "reports/coverage").mkdir(parents=True)
-    (page / "reports/coverage/lcov.info").write_text(lcov)
+    """The check's exit code and what it printed, run in a page folder of two files whose report holds these records."""
+    write_file(page, "src/a.ts", "export const a = 1;\n")
+    write_file(page, "src/b.ts", "export const b = 2;\n")
+    write_file(page, "reports/coverage/lcov.info", lcov)
     done = subprocess.run(
         ["node", str(CHECK)],
         cwd=page,

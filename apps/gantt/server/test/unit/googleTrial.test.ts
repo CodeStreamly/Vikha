@@ -68,6 +68,17 @@ test('Google is asked at its token endpoint with the id, the secret and the regi
   assert.deepEqual([asked?.form['grant_type'], asked?.form['redirect_uri']], ['authorization_code', REGISTERED]);
 });
 
+test('Google is asked about the client with a code nobody was given and a verifier as long as PKCE wants one', async () => {
+  const provider = new MemoryProvider();
+  provider.refusal = REFUSALS.code;
+  await trialOver(provider).refusedClient();
+  const form = provider.asked[0]?.form;
+  assert.deepEqual(
+    [form?.['code'], form?.['code_verifier']],
+    ['vikha-asks-whether-this-client-is-known', 'asked--------------------------------------'],
+  );
+});
+
 test('a client Google does not know is refused with its sentence, or its code when it says none', async () => {
   const said = [await refusedBy(REFUSALS.unknown), await refusedBy(REFUSALS.bare)];
   assert.deepEqual(said, ['The OAuth client was not found.', 'invalid_client']);
@@ -190,4 +201,9 @@ test('Google away while an account comes back is an error that holds no secret, 
   const error = await away.came({ code: 'code-1', state: 'secret-2' }, makeProof()).catch((thrown: unknown) => thrown);
   assert.deepEqual([error instanceof Error, error instanceof UnprovenAnswerError], [true, false]);
   assert.equal(inspect(error, { depth: 9 }).includes('client-secret'), false);
+});
+
+test('a Google that takes even the made-up code refuses no client', async () => {
+  const provider = new MemoryProvider(makeClaims({ aud: 'client-2', nonce: 'asked' }));
+  assert.equal(await trialOver(provider).refusedClient(), null);
 });

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Mutate only what a change touches: every line it adds or edits since `origin/main`, and every new file.
+"""Mutate what a change touches: every line it adds or edits since `origin/main`, and every new file.
 
 The full mutation run takes minutes and runs only with `--mutation`; this one runs on every gate, so a change to logic
 meets its tests at once. For each Stryker config named, it takes the package's changed lines that the config's
@@ -10,7 +10,8 @@ a line main changed since is not counted, and the untracked files git would add)
 which reports no tests, so Stryker could not see a test change and would keep an old survivor), and reads the config's
 JSON report: a mutant that survived, or that no test runs, fails the check, named with its file, line, column, mutator
 and replacement. Stryker's own list of mutants is not printed: an incremental report holds every earlier run's too,
-so it named lines the change never touched. A change with no line to mutate passes at once.
+so it named lines the change never touched. A change with nothing to mutate passes at once. With `--whole` the files
+about sign-in and rights are mutated whole beside it, each held to a floor of its own (`strict_mutation.py`).
 
     uv run python ../../../scripts/checks/mutation_changed.py stryker.config.json    (from the package's folder)
 """
@@ -27,12 +28,15 @@ from jscpd_files import glob_regex
 from parsing import groups
 from pydantic import ConfigDict, TypeAdapter, with_config
 from repo import report
+from strict_mutation import strict_files, under_floor
 
 BASE = "origin/main"
+WHOLE = "--whole"
 # a third of the processors: the gate runs this for three packages at once, and Stryker's own default, all of them but
 # one for each run (its docs' `concurrency`), leaves nothing to whoever works on the machine
 WORKERS = "33%"
 FAILED = frozenset({"Survived", "NoCoverage"})
+CAUGHT = frozenset({"Killed", "Timeout"})
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
 
 
@@ -134,6 +138,17 @@ def survivors(result: Report, mutate: list[str]) -> list[str]:
     ]
 
 
+def below(result: Report, strict: list[str]) -> list[str]:
+    """Each strict file whose tests catch less than its floor, then every place in it no test noticed."""
+    out: list[str] = []
+    for file in strict:
+        found = result["files"].get(file, {"mutants": []})["mutants"]
+        missed = [m for m in found if m["status"] in FAILED]
+        said = under_floor(file, sum(m["status"] in CAUGHT for m in found), len(missed))
+        out += [] if said is None else [said, *(named(file, m) for m in missed)]
+    return out
+
+
 def git(*args: str) -> str:
     """Git's output for these arguments, run in the package's folder."""
     done = subprocess.run(["git", *args], capture_output=True, check=True, text=True)  # noqa: S603, S607 - git from PATH
@@ -166,22 +181,37 @@ def try_again(incremental: Path) -> None:
     incremental.write_bytes(REPORT.dump_json(kept))
 
 
-def check(config_path: Path) -> list[str]:
-    """What fails a change's lines under one Stryker config: a mutant that survives or no test runs, or no report."""
-    config = CONFIG.validate_json(config_path.read_text())
+def scope(config: Config) -> tuple[list[str], list[str]]:
+    """The changed ranges and new files a config covers, and the strict files to mutate whole beside them."""
     # --default-prefix: a person's diff.noprefix or diff.mnemonicPrefix would hide every `+++ b/` name otherwise
     # --merge-base: once main moves on, a plain diff against it counts the lines this copy still has the old way
-    shape = ["-U0", "--no-color", "--default-prefix", "--relative"]
-    ranges = changed_ranges(git("diff", "--ignore-submodules=all", *shape, "--merge-base", BASE, "--", "."))
+    against = ["--relative", "--merge-base", BASE, "--", "."]
+    ranges = changed_ranges(git("diff", "--ignore-submodules=all", "-U0", "--no-color", "--default-prefix", *against))
     new_files = [f for f in git("ls-files", "--others", "--exclude-standard", "--", ".").splitlines() if f]
-    mutate = targets(ranges, new_files, config["mutate"])
-    if not mutate:
-        print(f"{config_path.name}: no changed line to mutate")
+    named = git("diff", "--ignore-submodules=all", "--name-only", "--no-renames", *against)
+    touched = [*named.splitlines(), *new_files]
+    sources = git("ls-files", "--cached", "--others", "--exclude-standard", "--", "src").splitlines()
+    strict = strict_files(
+        [f for f in sources if covered(f, config["mutate"]) and Path(f).is_file()],
+        [f for f in touched if f.startswith(("src/", "test/"))],
+        keeps_results=config["testRunner"] != "command",
+    )
+    return targets(ranges, new_files, config["mutate"]), strict
+
+
+def check(config_path: Path, *, is_whole: bool = False) -> list[str]:
+    """What fails under one Stryker config: a mutant no test kills on a changed line, a strict file, or no report."""
+    config = CONFIG.validate_json(config_path.read_text())
+    mutate, held = scope(config)
+    strict = held if is_whole else []
+    whole = [*strict, *(t for t in mutate if t.split(":")[0] not in strict)]
+    if not whole:
+        print(f"{config_path.name}: nothing to mutate")
         return []
     # --allowEmpty: a change of types only (a union widened) leaves no mutant and so no test to run; Stryker then ends
     # well and writes no report, which is no failure. Any other run that writes no report fails.
     # --reporters: the config's clear-text would print the unkilled mutants of every earlier run beside this one's
-    run = [config_path.name, "--mutate", ",".join(mutate), "--allowEmpty", "--reporters", "progress,json"]
+    run = [config_path.name, "--mutate", ",".join(whole), "--allowEmpty", "--reporters", "progress,json"]
     run += ["--concurrency", WORKERS]
     if config["testRunner"] != "command":  # the command runner names no tests, so a changed test would go unseen
         incremental = f"reports/mutation/stryker-changed-{config_path.stem}.json"  # beside the reports git ignores
@@ -194,15 +224,18 @@ def check(config_path: Path) -> list[str]:
     code = stryker(run)
     if written(result) in (None, before):
         if code == 0:
-            print(f"{config_path.name}: no mutant on the changed lines")
+            print(f"{config_path.name}: no mutant in what is mutated")
             return []
         return [f"{config_path.name}: Stryker wrote no report at {result}"]
-    return survivors(REPORT.validate_json(result.read_text()), mutate)
+    read = REPORT.validate_json(result.read_text())
+    changed = survivors(read, mutate)
+    return changed + [line for line in below(read, strict) if line not in changed]
 
 
 def main(args: list[str]) -> int:
-    """Check each Stryker config named on the command line; exit 1 when a mutant survives on a changed line."""
-    found = [line for name in args for line in check(Path(name))]
+    """Check each Stryker config named; exit 1 when a mutant survives on a changed line or a strict file is too low."""
+    configs = [Path(name) for name in args if name != WHOLE]
+    found = [line for config in configs for line in check(config, is_whole=WHOLE in args)]
     return report(found, f"mutation on changed lines: {len(found)} failed (survived, run by no test, or no report)")
 
 

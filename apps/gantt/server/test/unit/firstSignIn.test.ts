@@ -99,3 +99,9 @@ test("a session of someone in another of the copy's workspaces is kept on every 
   memory.belonging.theirs.delete(makeEmail('pat'));
   assert.deepEqual([kept?.isIn, (await service.standing({ access: 'access-9' }, unheard))?.isIn], [true, false]);
 });
+
+test('in a copy that holds no workspace the person is on no chart', async () => {
+  const service = new SignInService(new MemoryIdentities(), new CountingSecrets(), (await openCopy()).door);
+  const { member, role } = await service.viewer(makeSignedIn());
+  assert.deepEqual([member, role], [null, 'member']);
+});

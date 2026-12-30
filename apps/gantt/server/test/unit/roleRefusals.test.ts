@@ -6,6 +6,7 @@ import { test } from 'vitest';
 import type { RoleAsked } from '../../src/domain/changingRoles.ts';
 import { NamingRefusedError } from '../../src/domain/naming.ts';
 import { PrioritiesUnreadError } from '../../src/domain/pullFailure.ts';
+import { RoleRefusedError } from '../../src/domain/roleRefusals.ts';
 import {
   changedBy,
   makeAdded,
@@ -44,6 +45,23 @@ test('a role that gives more than its maker has, one changed meanwhile, a name t
       'ConflictError: This role changed since you opened it. Look at it again, then make your change.',
       'RefusedError: Another role of this workspace has this name',
       'RefusedError: People have this role (1): say which they get instead',
+    ],
+  );
+});
+
+test('each refusal of a field of a role is told in its own words', () => {
+  const kinds = ['empty', 'long', 'name-taken', 'gone', 'mark', 'ready', 'own', 'teams'] as const;
+  assert.deepEqual(
+    kinds.map((kind) => new RoleRefusedError('name', kind).message),
+    [
+      'A role needs a name',
+      'The name of a role is longer than 40 letters',
+      'Another role of this workspace has this name',
+      'This workspace has no such role any more',
+      'A client’s role gives way to a client’s, and a role of the team to one of the team',
+      'A role that comes with Vikha is brought back, not removed',
+      'Only a role that comes with Vikha is brought back as it came',
+      'This workspace keeps no teams yet, so no role reaches the people of one',
     ],
   );
 });

@@ -58,20 +58,26 @@ def test_a_change_with_nothing_to_mutate_passes_without_running_stryker(
     assert (guard.main(["stryker.config.json"]), calls) == (0, [])
 
 
-def run_on_change(
-    package: Path, monkeypatch: pytest.MonkeyPatch, *mutants: tuple[str, int, str]
-) -> tuple[list[str], list[list[str]]]:
-    """What the check finds when src/money.ts gains a second line and Stryker reports these mutants, and its calls."""
-    write_file(package, "src/money.ts", "export const a = 1;\nexport const b = a + 1;\n")
+def reporting(package: Path, monkeypatch: pytest.MonkeyPatch, report: guard.Report) -> list[list[str]]:
+    """Stand in the package with a Stryker that writes this report; the calls it gets, as they come."""
     monkeypatch.chdir(package)
     calls: list[list[str]] = []
 
     def stryker(args: list[str]) -> int:
         calls.append(args)
-        write_file(package, "reports/mutation/mutation.json", json.dumps(make_result(*mutants)))
+        write_file(package, "reports/mutation/mutation.json", json.dumps(report))
         return 0
 
     monkeypatch.setattr(guard, "stryker", stryker)
+    return calls
+
+
+def run_on_change(
+    package: Path, monkeypatch: pytest.MonkeyPatch, *mutants: tuple[str, int, str]
+) -> tuple[list[str], list[list[str]]]:
+    """What the check finds when src/money.ts gains a second line and Stryker reports these mutants, and its calls."""
+    write_file(package, "src/money.ts", "export const a = 1;\nexport const b = a + 1;\n")
+    calls = reporting(package, monkeypatch, make_result(*mutants))
     return guard.check(Path("stryker.config.json")), calls
 
 

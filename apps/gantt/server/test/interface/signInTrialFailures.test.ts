@@ -164,6 +164,25 @@ test('a trial begun while its workspace is being deleted is none: its answer fin
   );
 });
 
+test.each(['while the provider is asked who came', 'while its pass is about to be written'])(
+  'a trial whose workspace is deleted %s ends on its page, and its pass is written nowhere',
+  async (when) => {
+    const { browser, memory, provider, own } = await openOlas(makeCopyClient());
+    const [{ copy, store }, written] = [memory, memory.store.log.length];
+    const [read, keep] = [copy.nameRead.bind(copy), own.keep.bind(own)];
+    const remove = (): Promise<unknown> => copy.remove({ by: { email: nameEmail('Ola') }, name: 'Acme' });
+    const { query } = await begun(browser);
+    if (when.includes('provider')) provider.meanwhile = remove;
+    else
+      own.keep = (...passed) => {
+        copy.nameRead = () => remove().then(read);
+        return keep(...passed);
+      };
+    const ended = await browser.ask(backWith(query));
+    assert.deepEqual([ended.status, ended.to, copy.isEmpty(), store.log.length], [302, PAGE, true, written]);
+  },
+);
+
 test('an answer that comes once its client was dropped, or saved again, changes nothing', async () => {
   const olas = await openOlas(makeCopyClient());
   const { query } = await begun(olas.browser);

@@ -50,7 +50,7 @@ export async function agentKeyCommand(
     say("usage: node src/main.ts agent-key [the first part of a workspace's address]");
     return 2;
   }
-  const found = address === undefined ? await firstOf(served) : await namedAt(served, address);
+  const found = await (address === undefined ? firstOf(served) : namedAt(served, address));
   if ('services' in found) return issuedIn(found.services, say);
   say(found.why);
   return 1;

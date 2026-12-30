@@ -266,3 +266,21 @@ test('AC3: a lone session stays signed in when it is renewed on the way', async 
   copy.identities.renewals.set('refresh-7', makeSession({ access: 'access-8', refresh: 'refresh-8' }));
   assert.deepEqual([await waitingNames(copy.browser), await waitingNames(copy.browser)], [['Acme'], ['Acme']]);
 });
+
+test('an accept the database fails is a reported 500, never told as a refusal, and the invitation still waits', async () => {
+  const copy = await omarWaits();
+  copy.store.redeemOpen = () => Promise.reject(new Error('the database did not answer'));
+  const { status, body } = await acceptAt(copy.browser);
+  assert.partialDeepStrictEqual([status, body], [500, { error: 'Something went wrong on the server' }]);
+  assert.deepEqual(
+    [copy.reports.map(([error]) => String(error)), await omarsState(copy), await waitingNames(copy.browser)],
+    [['Error: the database did not answer'], 'invited', ['Acme']],
+  );
+});
+
+test('AC3: a person let in whose place ended before the answer is told the workspace, and no address of it', async () => {
+  const copy = await omarWaits();
+  copy.named.workspaces.memberIn = () => Promise.resolve(null);
+  const { status, body } = await acceptAt(copy.browser);
+  assert.deepEqual([status, body], [200, { workspace: { id: 'workspace-1', name: 'Acme' } }]);
+});

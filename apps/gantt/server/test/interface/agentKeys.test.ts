@@ -251,3 +251,12 @@ test('at one workspace’s address the key of another is refused to its own owne
   const { body: after } = await browser.ask(`${ACME}${ACMES}`);
   assert.partialDeepStrictEqual(after, { state: 'none' });
 });
+
+test('a key the database fails to read is a 500, never told as a refusal or as none kept', async () => {
+  const [{ copy }, owner, keys] = [await openKeptCopy(), makeEmail(), new MemoryAgentKeys('last')];
+  await copy.enter(owner);
+  keys.kept = () => Promise.reject(new Error('the database did not answer'));
+  const ask = sendingAsDana(await makeSignedInApp(owner, new MemoryMembers(), { swapped: keyServed(copy, keys) }));
+  const [status, body] = await ask(ACMES);
+  assert.partialDeepStrictEqual([status, body], [500, { error: 'Something went wrong on the server' }]);
+});

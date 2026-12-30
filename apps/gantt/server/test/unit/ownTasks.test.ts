@@ -99,3 +99,8 @@ test('AC4, AC6: a task gone since the plan was built is not found by a comment a
   const change = makeTaskChanging({ title: 'Checkout' }, { title: 'Pay' });
   await assert.rejects(tasks.change(askedBy('dev-1'), 'NEW-1', change), gone);
 });
+
+test('a task that is not among those the asker sees is not found', async () => {
+  const { tasks } = harborTasks();
+  await assert.rejects(tasks.read(askedBy('dev-1'), 'NEW-9'), { name: 'NotFoundError', message: 'NEW-9' });
+});

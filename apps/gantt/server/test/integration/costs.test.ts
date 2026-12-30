@@ -10,10 +10,10 @@ import { test } from 'vitest';
 import { moneyOf, type CostAction, type LogEntry } from '@vikha/domain';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
-import { logOf } from '../../src/infrastructure/database/queries.ts';
+import { logOf, scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { makeLogEntry, makeStoredFee, makeStoredTool } from '../factories.ts';
 import { importedDoc } from '../support.ts';
-import { COPY_WORKSPACE, withWorkspace } from './databases.ts';
+import { COPY_WORKSPACE, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
 
 /** A referral fee in euros for two payments, at the NBU's rate. */
 const FEE = makeStoredFee({ payments: ['PL-1', 'PL-5'], note: 'by transfer' });
@@ -82,6 +82,16 @@ test('each project a procurement is kept under is told once, a deleted one’s t
     for (const cost of [FEE, ...tools]) await store.keep(cost, ADDED, 0);
     await store.remove({ id: 'CO-004', seen: 1 }, { ...ADDED, action: 'cost.delete', at: '2026-12-04T22:00' });
     assert.deepEqual(await store.projectIds(), ['alpha', 'oldgarden']);
+  });
+});
+
+test('the projects procurements are kept under are told of its own workspace alone', async () => {
+  await withMigrated(async (db) => {
+    const [acme, lumen] = await twoWorkspaces(db);
+    const [ours, theirs] = [new DbCosts(db, scopeFor(acme)), new DbCosts(db, scopeFor(lumen))];
+    await ours.keep(TOOL, ADDED, 0);
+    await theirs.keep({ ...TOOL, project: 'oldgarden' }, ADDED, 0);
+    assert.deepEqual([await ours.projectIds(), await theirs.projectIds()], [['alpha'], ['oldgarden']]);
   });
 });
 

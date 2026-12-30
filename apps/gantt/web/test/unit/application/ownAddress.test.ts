@@ -3,7 +3,7 @@
 /** Where a page at the copy's own address is led (#709): to a workspace's address the server gave, and nowhere else. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ledAcross, ledTo, onlyHere, openHere, samePageAt } from '../../../src/application/ownAddress.ts';
+import { ledAcross, ledTo, onlyHere, openHere, pageThere, samePageAt } from '../../../src/application/ownAddress.ts';
 
 /** Acme, open, at its address. */
 const ACME = { url: 'https://acme.vikha.local:8443', current: true };
@@ -51,6 +51,14 @@ void test('AC1: the host is the workspace’s whatever the page asked for looks 
   assert.deepEqual(
     asked.map((pathname) => new URL(samePageAt(ACME.url, makeAt('vikha.local', pathname))).host),
     asked.map(() => 'acme.vikha.local:8443'),
+  );
+});
+
+void test('AC2: the page asked for is opened at the workspace’s address; where it has none the copy’s start is, as it is', () => {
+  const at = { pathname: '/', search: '?setup=workspace', hash: '#/tasks' };
+  assert.deepEqual(
+    ['https://acme.vikha.local:8443', '/'].map((url) => pageThere(url, at)),
+    ['https://acme.vikha.local:8443/?setup=workspace#/tasks', '/'],
   );
 });
 

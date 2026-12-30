@@ -148,6 +148,13 @@ test('on a server a pass is kept with the client alone, in no workspace', async 
   assert.deepEqual([shared.own.inUse()?.tested?.email, kept], [makeEmail('nadia'), [undefined, undefined]]);
 });
 
+test('on a server the client in use that passes once more adds no line to the history', async () => {
+  const shared = await openAs('nadia');
+  const lines = linesWritten(shared.copy.store);
+  for (let pass = 0; pass < 2; pass += 1) await tried(shared, makeEmail('nadia'));
+  assert.deepEqual([lines, shared.trials.saves], [[`Acme, ${makeEmail('nadia')}: Google sign-in: switched on`], 2]);
+});
+
 test('a session renewed as the trial ends is kept in the browser, and the proof of the trial dropped', async () => {
   const shared = await openAs('dana');
   const { copy, browser, origin } = shared;

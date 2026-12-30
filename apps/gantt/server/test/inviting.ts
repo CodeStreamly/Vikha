@@ -20,6 +20,9 @@ import { openKeptCopy, type MemoryCopy } from './copying.ts';
 import { MemoryMembers } from './memoryMembers.ts';
 import { makeEmail } from './factories.ts';
 
+/** Who is invited: their name and their address. */
+type Named = Pick<Invitee, 'email' | 'name'>;
+
 /** Omar as Dana types him: given a member's access. */
 export function makeInvitee(over: Partial<Invitee> = {}): Invitee {
   return { name: 'Omar Reed', email: makeEmail('omar'), given: { role: 'member', access: {} }, ...over };
@@ -40,18 +43,18 @@ export function digestOf(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-/** Omar as finance, invited unless he is in. */
-function omarInvited({ members }: SeatsKept): WorkspaceMember {
-  const [email, state] = [makeEmail('omar'), 'invited'] as const;
+/** The member of this address as finance, invited unless they are in. */
+function invitedBy(email: string, { members }: SeatsKept): WorkspaceMember {
   const isIn = members.some((one) => one.email === email && one.state === 'active');
-  if (isIn) throw new Error('Omar is in already');
-  return workspaceMember({ email, person: null, role: 'finance', state });
+  if (isIn) throw new Error(`${email} is in already`);
+  return workspaceMember({ email, person: null, role: 'finance', state: 'invited' });
 }
 
-/** Omar invited by Dana as finance with this token, till the second 2,000,000,000. */
-export function makeSentInvitation(token: string): SentInvitation {
-  const change = { email: makeEmail('omar'), by: makeEmail(), note: 'Invited by a link', judge: omarInvited };
-  return { digest: digestOf(token), name: 'Omar Reed', byName: 'Dana', expiresAt: 2_000_000_000, change };
+/** Omar, or whoever is named, invited by Dana as finance with this token, till the second 2,000,000,000. */
+export function makeSentInvitation(token: string, { email, name }: Named = makeInvitee()): SentInvitation {
+  const judge = (kept: SeatsKept): WorkspaceMember => invitedBy(email, kept);
+  const change = { email, by: makeEmail(), note: 'Invited by a link', judge };
+  return { digest: digestOf(token), name, byName: 'Dana', expiresAt: 2_000_000_000, change };
 }
 
 /** An invitation in memory: as sent, its workspace, and what became of it. */

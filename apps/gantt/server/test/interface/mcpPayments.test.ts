@@ -13,7 +13,7 @@ import { moneyOf } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { AGREED_BY_DEV, answeredIn, app, appAfter, asked, type Fetch } from '../agent.ts';
-import { makeAgentReceipt, makeReceipt } from '../factories.ts';
+import { makeAgentReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { danasClient } from '../grantPeople.ts';
 import { renamingCopy, type Renaming } from '../projects.ts';
 import { loadedPayments, storedPayment } from '../support.ts';
@@ -210,4 +210,11 @@ test('AC4: what the page refuses of a payment is refused to an agent, and nothin
   );
   const { log, received } = await kept(fetch, 'change_payment', { payment, title: 'x' });
   assert.deepEqual([log.length, received.length], [2, 2]);
+});
+
+test('AC3: a receipt removed before its values were kept in the history cannot be brought back', async () => {
+  const [payments, held] = [await loadedPayments(), storedPayment('PL-1')];
+  payments.stored.set('PL-1', { ...held, log: [...held.log, makeLogEntry('receipt.delete')] });
+  const refused = await asked(await app(undefined, {}, payments), 'restore_receipt', { payment: 'PL-1' });
+  assert.equal(refused, 'The last change of this payment removed no receipt');
 });

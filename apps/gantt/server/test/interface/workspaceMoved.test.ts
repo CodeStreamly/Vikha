@@ -54,7 +54,7 @@ test('AC2, AC3: an address that may not be one names the rule, and one not avail
 test('AC5: a page at an address its workspace left goes to the same page at the one it has now, signed in or not', async () => {
   const browser = await hostBrowser();
   const moved: AnswerAt[] = [];
-  for (const path of ['/', '/?view=people&person=dev-1', '//lumen.example/join?token=t-1']) {
+  for (const path of ['/', '/?view=people&person=dev-1', '//lumen.example/join?token=t-1', '/charts/api']) {
     moved.push(await browser.ask(`${OLD}${path}`, { accept: PAGE }));
   }
   assert.deepEqual(
@@ -63,6 +63,7 @@ test('AC5: a page at an address its workspace left goes to the same page at the 
       [302, `${ACME}/`],
       [302, `${ACME}/?view=people&person=dev-1`],
       [302, `${ACME}//lumen.example/join?token=t-1`],
+      [302, `${ACME}/charts/api`],
     ],
   );
 });
