@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.24.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.23.0...vikha-v0.24.0) (2026-12-30)
+
+
+### Features
+
+* **#235:** the login before a copy is asked once for all of its addresses ([0cfa59e](https://github.com/CodeStreamly/Vikha/commit/0cfa59e96628350ef88823c48202e7c74fec114e)), closes [#235](https://github.com/CodeStreamly/Vikha/issues/235)
+
+
+### Bug Fixes
+
+* **#235:** a browser asks for the copy's login once when a page is opened ([67c8b28](https://github.com/CodeStreamly/Vikha/commit/67c8b28c16187356b4ea84f08374b7cad028cf58)), closes [#235](https://github.com/CodeStreamly/Vikha/issues/235)
+
 ## [0.23.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.22.0...vikha-v0.23.0) (2026-12-30)
 
 
