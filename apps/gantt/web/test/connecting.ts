@@ -136,6 +136,7 @@ export function fakeAway(waiting: AwayChoice | null = null): AwayStore & { reado
 export function makeConsentAsk(over: Partial<ConsentAsk> = {}): ConsentAsk {
   return {
     client: 'Acme Agent',
+    host: 'agent.acme.example',
     person: { name: 'Dana', email: 'dana@acme.example' },
     workspaces: makeWorkspaces(),
     workspace: 'lumen-1',

@@ -32,6 +32,7 @@ void test('a consent ask is the Acme Agent asking a person of Acme and Lumen Wor
   );
   assert.deepEqual(makeConsentAsk(), {
     client: 'Acme Agent',
+    host: 'agent.acme.example',
     person: { name: 'Dana', email: 'dana@acme.example' },
     workspaces: both,
     workspace: 'lumen-1',

@@ -62,6 +62,15 @@ test('a copy without sign-in that holds no workspace offers none', async () => {
   const [status, body] = await read(await fetch(toCopy(`/mcp/consent?${authorizeQuery()}`)));
   assert.deepEqual(
     [status, body],
-    [200, { client: { name: 'Acme Agent' }, person: null, workspaces: [], workspace: null, places: [] }],
+    [
+      200,
+      {
+        client: { name: 'Acme Agent', host: 'localhost:4100' },
+        person: null,
+        workspaces: [],
+        workspace: null,
+        places: [],
+      },
+    ],
   );
 });

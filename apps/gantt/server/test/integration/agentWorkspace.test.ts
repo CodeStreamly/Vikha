@@ -77,7 +77,8 @@ test(
       const after = await asking(on, on.ids.quillbrook, toCopy(path));
       const acme = { id: on.ids.acme, name: 'Workspace' };
       const quillbrook = { id: on.ids.quillbrook, name: 'Quillbrook Studio' };
-      const shown = { client: { name: 'Acme Agent' }, person: { name: 'Dana', email: null } };
+      const client = { name: 'Acme Agent', host: 'localhost:4100' };
+      const shown = { client, person: { name: 'Dana', email: null } };
       const places = [
         makeUnaddressedRow({ ...acme, person: 'Dana' }),
         makeUnaddressedRow({ ...quillbrook, person: 'Dana', role: 'manager' }),

@@ -122,8 +122,11 @@ export class AgentAccess {
   /**
    * Check an authorization request for this resource.
    *
-   * @throws AccessRefused when it does not hold; once the client and its redirect URI are sound, with the address
-   * that hands the refusal back to the client.
+   * @throws AccessRefused when it does not hold; with the address that hands the refusal back to the client once the
+   * client and its redirect URI are sound and somebody let the client in.
+   *
+   * @security a request that does not hold - anybody registers a client, so the browser is sent on by itself only to one
+   * a person already let in (RFC 9700 §4.11.2)
    */
   async check(ask: AuthorizationAsk, resource: string): Promise<Asked> {
     const [client, redirectUri] = await clientOf(this.#parts.whole, ask);
@@ -131,11 +134,9 @@ export class AgentAccess {
     const challenge = challengeOf(ask, resource);
     if (typeof challenge !== 'string') {
       const [code, description] = challenge;
-      throw new AccessRefused(
-        code,
-        description,
-        backTo({ redirectUri, state }, { error: code, error_description: description }),
-      );
+      const isLetIn = (await this.standing(client.id)).length > 0;
+      const back = backTo({ redirectUri, state }, { error: code, error_description: description });
+      throw new AccessRefused(code, description, isLetIn ? back : null);
     }
     return { client, redirectUri, challenge, resource, state };
   }

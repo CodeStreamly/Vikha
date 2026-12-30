@@ -154,9 +154,10 @@ test('a member may answer the consent window: what it asks is shown to her, not 
   const workspaces = [{ id: 'workspace-1', name: 'Acme' }];
   const { name, email } = makeSignedIn();
   const places = [makeUnaddressedRow({ email, person: null, role: 'member', rights: 'read' })];
+  const asking = { name: 'Acme Agent', host: 'localhost:4100' };
   assert.deepEqual(asked, [
     200,
-    { client: { name: 'Acme Agent' }, person: { name, email }, workspaces, workspace: 'workspace-1', places },
+    { client: asking, person: { name, email }, workspaces, workspace: 'workspace-1', places },
   ]);
 });
 

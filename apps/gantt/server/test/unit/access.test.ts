@@ -11,6 +11,7 @@ import { makeAccess, makeCodePlace, refusalOf, registered } from '../access.ts';
 import {
   CALLBACK,
   makeAuthorizationAsk,
+  makeGrant,
   makeGrantPerson,
   makeIssuedCode,
   makeRegistration,
@@ -101,10 +102,37 @@ test.each([
     'invalid_target',
     'The+resource+is+not+this+copy%E2%80%99s+MCP+entry',
   ],
-])('a sound client’s request %j is refused back to it with its state', async (over, code, words) => {
-  const { access } = await registered();
-  const refusal = await refusedAs(access.check(makeAuthorizationAsk(over), RESOURCE));
-  assert.equal(refusal[2], `${CALLBACK}?error=${code}&error_description=${words}&state=state-1`);
+])(
+  'a request %j is refused back to a client let in, with its state, and to the person for another',
+  async (...faulty) => {
+    const [over, code, words] = faulty;
+    const { access, store } = await registered();
+    const refused = (): Promise<unknown> => refusedAs(access.check(makeAuthorizationAsk(over), RESOURCE));
+    const said = words.replaceAll('+', ' ').replace('%E2%80%99', '’');
+    const before = await refused();
+    store.grants.set('grant-1', { ...makeGrant({ client: 'client-1' }), isRevoked: false, lastUsedAt: null });
+    const letIn = await refused();
+    store.grants.set('grant-1', { ...makeGrant({ client: 'client-1' }), isRevoked: true, lastUsedAt: null });
+    const back = `${CALLBACK}?error=${code}&error_description=${words}&state=state-1`;
+    assert.deepEqual(
+      [before, letIn, await refused()],
+      [
+        [code, said, null],
+        [code, said, back],
+        [code, said, null],
+      ],
+    );
+  },
+);
+
+test('a client nobody let in is not trusted for another that was: its faulty request stays with the person', async () => {
+  const { access, store } = await registered();
+  store.grants.set('grant-1', { ...makeGrant({ client: 'client-2' }), isRevoked: false, lastUsedAt: null });
+  assert.deepEqual(await refusedAs(access.check(makeAuthorizationAsk({ responseType: 'token' }), RESOURCE)), [
+    'unsupported_response_type',
+    'Only the code flow is offered',
+    null,
+  ]);
 });
 
 test('Allow keeps a one-time code for five minutes, naming who allowed it, and sends the person back with it and the state', async () => {
@@ -134,5 +162,14 @@ test('Cancel sends the person back with access_denied and the state, and keeps n
   assert.deepEqual(
     [back, store.codes.size],
     [`${CALLBACK}?from=acme&error=access_denied&error_description=The+person+cancelled&state=state-1`, 0],
+  );
+});
+
+test('a client that gave no state is sent back without one, let in or not', async () => {
+  const { access } = await registered();
+  const asked = await access.check(makeAuthorizationAsk({ state: undefined }), RESOURCE);
+  assert.deepEqual(
+    [await access.allow(asked, [makeCodePlace()]), cancelled(asked)],
+    [`${CALLBACK}?code=secret-1`, `${CALLBACK}?error=access_denied&error_description=The+person+cancelled`],
   );
 });

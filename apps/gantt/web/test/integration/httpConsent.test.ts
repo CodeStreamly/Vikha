@@ -21,7 +21,7 @@ const BACK = 'https://agent.acme.example/cb?code=code-1&state=state-1';
 /** The server's answer about the Acme Agent: these places, and the workspaces of an older window, which are not read. */
 function makeAnswer(places: unknown = makeWorkspaces()): object {
   const { person, workspace } = makeConsentAsk();
-  return { client: { name: 'Acme Agent' }, person, workspace, workspaces: [], places };
+  return { client: { name: 'Acme Agent', host: 'agent.acme.example' }, person, workspace, workspaces: [], places };
 }
 
 void test('ask is GET /mcp/consent with the request as its query, answering the client, the places and the one open', async () => {
@@ -78,7 +78,7 @@ void test('AC6: a person not in the workspace is refused with the reason, none o
   const stranger = fakeServer(403, { error: 'You are not in this workspace' });
   const refused = httpConsent(stranger.fetchFn).ask(REQUEST);
   await assert.rejects(refused, new RequestRefusedError('You are not in this workspace'));
-  const none = fakeServer(200, { client: { name: 'Acme Agent' }, places: [], workspace: null });
+  const none = fakeServer(200, { ...makeAnswer([]), workspace: null });
   assert.equal((await httpConsent(none.fetchFn).ask(REQUEST)).workspace, null);
 });
 
@@ -95,7 +95,8 @@ void test('any other failure, or an answer the page cannot read, is a plain erro
   const failures = [
     httpConsent(fakeServer(500, { error: 'Something went wrong', code: 'req-1' }).fetchFn).ask(REQUEST),
     httpConsent(fakeServer(400, 'not json').fetchFn).ask(REQUEST),
-    httpConsent(fakeServer(200, { client: { name: 'Acme Agent' }, places: [{ id: 'copy' }] }).fetchFn).ask(REQUEST),
+    httpConsent(fakeServer(200, makeAnswer([{ id: 'copy' }])).fetchFn).ask(REQUEST),
+    httpConsent(fakeServer(200, { ...makeAnswer(), client: { name: 'Acme Agent' } }).fetchFn).ask(REQUEST),
     httpConsent(fakeServer(200, { client: {}, places: [] }).fetchFn).ask(REQUEST),
     httpConsent(fakeServer(200, { redirect: null }).fetchFn).answer(REQUEST, { answer: 'cancel' }),
   ];
@@ -107,6 +108,7 @@ void test('any other failure, or an answer the page cannot read, is a plain erro
   assert.deepEqual(reasons, [
     [false, 'Error: HTTP 500'],
     [false, 'Error: HTTP 400'],
+    [false, 'Error: HTTP 200'],
     [false, 'Error: HTTP 200'],
     [false, 'Error: HTTP 200'],
     [false, 'Error: HTTP 200'],

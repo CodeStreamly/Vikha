@@ -10,8 +10,9 @@
  * the page, so opening it sends the browser nowhere and issues nothing. The page asks `/mcp/consent` there as well, which
  * checks the request again.
  *
- * A request whose client or redirect URI is in doubt is answered here, to the person, never redirected (OAuth 2.1
- * §4.1.2.1); any other refusal goes back to the client with its state. The window is never framed (RFC 9700 §4.16).
+ * A request whose client or redirect URI is in doubt, or whose client nobody let in yet, is refused here, to the person,
+ * never redirected (OAuth 2.1 §4.1.2.1); any other refusal goes back to the client with its state. The window is told
+ * the host the access would go to, beside the name the client gave itself, and is never framed (RFC 9700 §4.16).
  * The answer is a JSON post from the copy's own page: a page on another site cannot send it (the Origin check and
  * the preflight its content type needs, which the server never grants). Anyone in the workspace but a client
  * may allow a client: the code, and the grant it starts, carry the person signed in, whose access its agent then reads with
@@ -140,12 +141,16 @@ function personIn(c: Ctx): { readonly name: string; readonly email: string | nul
   return person === undefined ? null : { name: person.name, email: mailboxOf(person.email) };
 }
 
-/** What the window shows: the client's name, who is signed in, the workspaces to choose from, the one open and the rows. */
+/** A character that is not drawn, or turns the ones after it around: a name with it could hide the host told beside it. */
+const UNDRAWN = /\p{C}/gu;
+
+/** What the window shows: the client's name and the host its access goes to, who is signed in, the workspaces to choose from, the one open and the rows. */
 async function shown(c: Ctx, served: ServedWorkspaces, asked: Asked): Promise<Response> {
   const workspaces = (await choicesOf(c, served)).filter(mayLetIn).map(({ id, name }) => ({ id, name }));
   const workspace = servicesIn(c).workspace.held()?.id ?? null;
   const places = shownPlaces(c, await offeredTo(c, served, asked.client));
-  return json(c, 200, { client: { name: asked.client.name }, person: personIn(c), workspaces, workspace, places });
+  const client = { name: asked.client.name.replaceAll(UNDRAWN, ''), host: new URL(asked.redirectUri).host };
+  return json(c, 200, { client, person: personIn(c), workspaces, workspace, places });
 }
 
 /** The person signed in who answers, as the grant names them; null on a copy without sign-in. */

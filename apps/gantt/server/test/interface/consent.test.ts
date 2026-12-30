@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { app } from '../agent.ts';
-import { CALLBACK } from '../factories.ts';
+import { CALLBACK, makeGrant } from '../factories.ts';
 import { makeUnaddressedRow } from '../lettingIn.ts';
 import {
   allowedOver,
@@ -64,15 +64,38 @@ test('a request with an unknown client or redirect URI is answered to the person
   ]);
 });
 
-test.each([
-  [{ code_challenge_method: 'plain' }, 'invalid_request', 'A+PKCE+challenge+with+the+method+S256+is+required'],
+/** Requests of a sound client that do not hold, each with its OAuth error, the words of it, and those in an address. */
+const FAULTY = [
+  [
+    { code_challenge_method: 'plain' },
+    'invalid_request',
+    'A PKCE challenge with the method S256 is required',
+    'A+PKCE+challenge+with+the+method+S256+is+required',
+  ],
   [
     { resource: 'https://other.acme.example/mcp' },
     'invalid_target',
+    'The resource is not this copy’s MCP entry',
     'The+resource+is+not+this+copy%E2%80%99s+MCP+entry',
   ],
-])('a request with %j goes back to the client, empty, with the error and its state', async (over, error, words) => {
-  const { fetch } = await registeredApp();
+] as const;
+
+test.each(FAULTY)(
+  'a request with %j of a client nobody let in is answered to the person',
+  async (over, error, words) => {
+    const { fetch } = await registeredApp();
+    const answer = await fetch(toCopy(`/mcp/authorize?${authorizeQuery(over)}`));
+    assert.deepEqual(
+      [answer.headers.get('Location'), await read(answer)],
+      [null, [400, { error, error_description: words }]],
+    );
+  },
+);
+
+test.each(FAULTY)('a request with %j of a client let in goes back to it, empty, with its state', async (...faulty) => {
+  const [over, error, , words] = faulty;
+  const { fetch, store } = await registeredApp();
+  store.grants.set('grant-1', { ...makeGrant({ client: 'client-1' }), isRevoked: false, lastUsedAt: null });
   const answer = await fetch(toCopy(`/mcp/authorize?${authorizeQuery(over)}`));
   assert.deepEqual(
     [answer.status, answer.headers.get('Location'), answer.headers.get('Content-Type'), await answer.text()],
@@ -94,13 +117,20 @@ test('AC6: the window is told the client’s name and the workspace it would wor
   assert.deepEqual(await read(await fetch(toCopy(`/mcp/consent?${authorizeQuery()}`))), [
     200,
     {
-      client: { name: 'Acme Agent' },
+      client: { name: 'Acme Agent', host: 'localhost:4100' },
       person: null,
       workspaces: [{ id: 'workspace-1', name: 'Acme' }],
       workspace: 'workspace-1',
       places: [makeUnaddressedRow({ person: null })],
     },
   ]);
+});
+
+test('the window is told a client’s name without the signs that are not drawn or turn the words after them around', async () => {
+  const { fetch } = await authorizingApp();
+  await fetch(posted('/mcp/register', { client_name: 'Acme\u202E \u200BAgent\u0007', redirect_uris: [CALLBACK] }));
+  const [, body] = await read(await fetch(toCopy(`/mcp/consent?${authorizeQuery()}`)));
+  assert.partialDeepStrictEqual(body, { client: { name: 'Acme Agent', host: 'localhost:4100' } });
 });
 
 test('the window asking about an unknown client is refused', async () => {
@@ -142,7 +172,7 @@ test.each([
   [
     { request: authorizeQuery({ response_type: 'token' }), answer: 'allow', rights: 'read' },
     'Only the code flow is offered',
-    `${CALLBACK}?error=unsupported_response_type&error_description=Only+the+code+flow+is+offered&state=state-1`,
+    null,
   ],
   [
     { request: authorizeQuery({ client_id: 'client-9' }), answer: 'cancel' },
@@ -150,10 +180,13 @@ test.each([
     null,
   ],
   [{ request: authorizeQuery(), answer: 'allow', rights: 'admin' }, 'Invalid input', null],
-])('an answer to an unsound request, %j, is refused with where to go, if anywhere', async (body, error, redirect) => {
-  const { fetch } = await registeredApp();
-  assert.deepEqual(await read(await fetch(posted('/mcp/consent', body))), [400, { error, redirect }]);
-});
+])(
+  'an answer to an unsound request, %j, of a client nobody let in is refused and leads nowhere',
+  async (body, error, redirect) => {
+    const { fetch } = await registeredApp();
+    assert.deepEqual(await read(await fetch(posted('/mcp/consent', body))), [400, { error, redirect }]);
+  },
+);
 
 test('an answer posted from another site is refused before it is read', async () => {
   const { fetch, store } = await registeredApp();

@@ -59,12 +59,12 @@ function personOf(body: unknown): ConsentAsk['person'] {
   return typeof name === 'string' ? { name, email: typeof email === 'string' ? email : null } : null;
 }
 
-/** What the window shows, when the answer holds the client's name and readable workspaces. */
+/** What the window shows, when the answer holds the client's name, the host its access goes to and readable workspaces. */
 function askOf(body: unknown): ConsentAsk | null {
-  const client = textOf(fieldOf(body, 'client'), 'name');
+  const [client, host] = [textOf(fieldOf(body, 'client'), 'name'), textOf(fieldOf(body, 'client'), 'host')];
   const workspaces = placesIn(body, 'places');
-  if (client === null || workspaces === null) return null;
-  return { client, person: personOf(body), workspaces, workspace: textOf(body, 'workspace') };
+  if (client === null || host === null || workspaces === null) return null;
+  return { client, host, person: personOf(body), workspaces, workspace: textOf(body, 'workspace') };
 }
 
 /** GET asks what to show for the request; POST gives the person's answer. */

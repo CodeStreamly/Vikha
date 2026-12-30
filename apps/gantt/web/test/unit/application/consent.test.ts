@@ -84,8 +84,8 @@ void test('a copy without sign-in and a person entered are shown the request at 
     await openedOn({ person: makeSignedInPerson(), ways: ['google', 'name'], names: [] }),
   ];
   assert.deepEqual(shown, [
-    ['Acme Agent', [], []],
-    ['Acme Agent', [], []],
+    ['Acme Agent (agent.acme.example)', [], []],
+    ['Acme Agent (agent.acme.example)', [], []],
   ]);
 });
 
@@ -120,7 +120,7 @@ void test('#386: an account in none that may make no workspace is still asked to
 
 void test('a session that cannot be read is reported, and the server is still asked about the request', async () => {
   const report = ['HTTP 502', { action: 'read the session' }];
-  assert.deepEqual(await openedOn(new Error('HTTP 502')), ['Acme Agent', [], [report]]);
+  assert.deepEqual(await openedOn(new Error('HTTP 502')), ['Acme Agent (agent.acme.example)', [], [report]]);
 });
 
 void test('the window says who is signed in: with no address when they entered by name, nobody without sign-in', async () => {
@@ -135,7 +135,7 @@ void test('the window says who is signed in: with no address when they entered b
 void test('AC6: a sound request opens with the client by the name it gave, the workspaces and the one open on the page', async () => {
   const seen = reporter();
   assert.deepEqual(await openConsent(opening(makeConsentAsk(), seen), REQUEST), {
-    client: { kind: 'other', name: 'Acme Agent' },
+    client: { kind: 'other', name: 'Acme Agent (agent.acme.example)' },
     person: { name: 'Dana', email: 'dana@acme.example' },
     workspaces: makeWorkspaces(),
     workspace: 'lumen-1',

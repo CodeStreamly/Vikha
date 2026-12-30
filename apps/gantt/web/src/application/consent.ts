@@ -33,6 +33,7 @@ import {
 } from './awayChoice.ts';
 import type { ErrorReporter } from './ports.ts';
 import { RequestRefusedError } from './ports.ts';
+import { wordsOf } from './report.ts';
 import { mustSignIn, readSession, type PageSession, type SessionSource } from './session.ts';
 import { pageAt } from './signInPage.ts';
 import { signInWays, signsIn } from './who.ts';
@@ -42,7 +43,10 @@ import { signInWays, signsIn } from './who.ts';
  * with what the client may do there now, and the one open on the page, chosen first (null when none is).
  */
 export interface ConsentAsk {
+  /** The name the client gave itself. */
   readonly client: string;
+  /** Where the access goes: the host the server sends the person back to. */
+  readonly host: string;
   /** Who is signed in, whose access the client gets: no email when entered by name; null where nobody signs in. */
   readonly person: { readonly name: string; readonly email: string | null } | null;
   readonly workspaces: ClientSpace[];
@@ -125,11 +129,6 @@ function handOn(ports: Pick<ConsentPorts, 'reporter' | 'go'>, error: unknown, ac
   else if (error.back !== null) ports.go(error.back);
 }
 
-/** The reason a failure gives the person. */
-function reasonOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** The session with no account's way in: the name alone, where the copy offers it. */
 function withoutAccounts(session: PageSession): PageSession {
   const accounts = signInWays(session);
@@ -144,7 +143,7 @@ function failedFor(why: string, state: 'failed' | 'gone' = 'failed'): ConsentOpe
 /** The window whose request could not be asked about; a failure that is no refusal is reported. */
 function notOpened(reporter: ErrorReporter, error: unknown): ConsentOpened {
   if (!(error instanceof RequestRefusedError)) reporter.report(error, { action: 'open the consent window' });
-  return failedFor(reasonOf(error), error instanceof ClientGoneError ? 'gone' : 'failed');
+  return failedFor(wordsOf(error), error instanceof ClientGoneError ? 'gone' : 'failed');
 }
 
 /**
@@ -171,9 +170,9 @@ export async function openConsent(
     return null;
   }
   try {
-    const { client, person, workspaces, workspace } = await server.ask(request);
+    const { client, host, person, workspaces, workspace } = await server.ask(request);
     return {
-      client: { kind: 'other', name: client },
+      client: { kind: 'other', name: `${client} (${host})` },
       person,
       workspaces,
       workspace,
