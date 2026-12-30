@@ -45,11 +45,9 @@ def pulled(root: Path, *issues: dict[str, Json]) -> Path:
     return root / pull_news.SEEN
 
 
-def test_ac4_the_two_tasks_built_with_more_than_seven_criteria_are_the_known_ones(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_ac4_no_open_task_is_a_known_one(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.undo()
-    assert sorted(named_tasks.KNOWN) == [434, 444]
+    assert sorted(named_tasks.KNOWN) == []
 
 
 def test_ac4_the_gate_runs_the_stage_on_every_run_the_documents_one_too() -> None:

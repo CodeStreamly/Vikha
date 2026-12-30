@@ -19,9 +19,8 @@ from parsing import Json, Unparsed
 from pull_news import NAMED, SEEN, UNREADABLE, recorded
 from repo import ROOT
 
-BUILT = "built with more than seven criteria, its tests named by their numbers"
-# the open tasks a pull may go on naming until they close, each with its reason
-KNOWN = {434: BUILT, 444: BUILT}
+# the open tasks a pull may go on naming until they close, each with its reason; none today
+KNOWN: dict[int, str] = {}
 
 
 @dataclass(frozen=True)
