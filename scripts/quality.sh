@@ -36,7 +36,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOGS="${ROOT}/.quality-reports"
 cd "${ROOT}" || exit 2
-renice -n 10 "$$" > /dev/null 2>&1 || true # every stage gives way to the programs of whoever works on this machine
+. scripts/checks/turn.sh && take_turn "${ROOT}/scripts/quality.sh" "$@" # one heavy run at a time on this machine
 # name|folder|command - the folder is relative to the root.
 STAGES=(
   "catalog|.|uv run python scripts/checks/catalog.py"
