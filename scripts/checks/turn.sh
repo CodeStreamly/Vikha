@@ -37,11 +37,30 @@ is_free() {
   if command -v lockf > /dev/null; then lockf -s -k -t 0 "$1" true; else flock -n "$1" true; fi
 }
 
+# queue_file <file> [text]: puts the text into the queue's file, or with none prints what it says, one short line of
+# plain letters. Any program of this machine may write in that folder, so the file is opened only as a plain one of
+# whoever runs this, with no other name: a link there leads nowhere. Else it prints what is wrong, and fails.
+queue_file() {
+  perl -MErrno -MFcntl=:DEFAULT,:mode -e '
+    my ($path, $text) = @ARGV;
+    my $foreign = "is not a file of its own";
+    my $is_open = sysopen(my $file, $path, O_RDWR | O_CREAT | O_NOFOLLOW, 0644);
+    if (!$is_open) { print $!{ELOOP} ? $foreign : "cannot be written"; exit 1; }
+    my ($mode, $names, $owner) = (stat $file)[2, 3, 4];
+    if (!S_ISREG($mode) || $names != 1 || $owner != $>) { print $foreign; exit 1; }
+    if (defined $text) { truncate $file, 0; print $file "$text\n"; exit 0; }
+    sysread $file, my $said, 600;
+    $said =~ s/\n.*//s;
+    $said =~ s/[^ -~]//g;
+    print $said;
+  ' "$@"
+}
+
 # Says whose turn it is, for those who wait, and takes fewer stages at a time while somebody works here.
 begin_turn() {
   local since
   since=$(date +%H:%M)
-  printf '%s since %s\n' "$2" "${since}" > "$1"
+  queue_file "$1" "$2 since ${since}" || printf ': nobody is told whose turn it is.\n'
   if [[ -z "${VIKHA_GATE_JOBS:-}" ]] && is_somebody_here; then export VIKHA_GATE_JOBS=2; fi
 }
 
@@ -55,13 +74,13 @@ take_turn() {
   export VIKHA_TURN_TAKEN=before
   if command -v taskpolicy > /dev/null; then polite=(taskpolicy -c utility); fi
   if is_heavy "$@"; then
-    if { mkdir -p "${file%/*}" && : >> "${file}"; } 2> /dev/null; then
+    mkdir -p "${file%/*}" 2> /dev/null || true
+    if holder=$(queue_file "${file}"); then
       export VIKHA_TURN_TAKEN=now
       if command -v lockf > /dev/null; then queue=(lockf -k "${file}"); else queue=(flock "${file}"); fi
-      holder=$(< "${file}")
       is_free "${file}" || printf 'Another heavy run goes on this machine (%s); waiting for its end...\n' "${holder}"
     else
-      printf 'No turn is taken: %s cannot be written.\n' "${file}"
+      printf 'No turn is taken: %s %s.\n' "${file}" "${holder}"
     fi
   fi
   exec "${polite[@]}" ${queue[@]+"${queue[@]}"} bash "${script}" "$@"

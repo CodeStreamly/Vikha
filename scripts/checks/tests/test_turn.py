@@ -56,11 +56,13 @@ def ended(*runs: subprocess.Popen[str]) -> None:
         run.communicate(timeout=20)
 
 
-def test_a_heavy_run_waits_for_the_one_that_goes_and_says_whose_it_is(tmp_path: Path) -> None:
-    first = going(tmp_path)
-    second = started(tmp_path, "server:test")
+def test_a_heavy_run_waits_for_the_one_that_goes_and_says_whose_it_is_however_long_its_path(tmp_path: Path) -> None:
+    folder = tmp_path / "deeper" / ("a" * 90) / ("b" * 90)
+    folder.mkdir(parents=True)
+    first = going(folder)
+    second = started(folder, "server:test")
     waiting = said(second)
-    assert waiting.startswith(f"Another heavy run goes on this machine ({tmp_path}/run.sh since ")
+    assert waiting.startswith(f"Another heavy run goes on this machine ({folder}/run.sh since ")
     ended(first)
     assert said(second) == GOES
     ended(second)
@@ -118,3 +120,28 @@ def test_a_queue_that_cannot_be_written_stops_no_run(tmp_path: Path) -> None:
     assert said(run) == "No turn is taken: /dev/null/heavy.turn cannot be written."
     assert said(run) == GOES
     ended(run)
+
+
+@pytest.mark.parametrize("link", ["symbolic", "hard"])
+def test_a_queue_that_is_another_file_under_its_name_is_neither_read_nor_written(tmp_path: Path, link: str) -> None:
+    kept = tmp_path / "kept.txt"
+    kept.write_text("a line of its own\n", encoding="utf-8")
+    queue = tmp_path / "queue/heavy.turn"
+    queue.parent.mkdir()
+    if link == "symbolic":
+        queue.symlink_to(kept)
+    else:
+        queue.hardlink_to(kept)
+    run = started(tmp_path)
+    assert said(run) == f"No turn is taken: {queue} is not a file of its own."
+    assert said(run) == GOES
+    ended(run)
+    assert kept.read_text(encoding="utf-8") == "a line of its own\n"
+
+
+def test_whose_turn_it_is_is_told_as_one_short_plain_line(tmp_path: Path) -> None:
+    first = going(tmp_path)
+    (tmp_path / "queue/heavy.turn").write_text("a\x1b[2Jb" + "c" * 900 + "\nmore\n", encoding="utf-8")
+    second = started(tmp_path, "image")
+    assert said(second) == f"Another heavy run goes on this machine (a[2Jb{'c' * 594}); waiting for its end..."
+    ended(first, second)
