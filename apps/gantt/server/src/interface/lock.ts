@@ -6,6 +6,9 @@
  * @remarks
  * It stands before the copy's own sign-in and takes nothing from it: whoever is let through still signs in.
  *
+ * A browser sends the two with a page it opens, yet leaves them out of some of what that page asks for, its fonts among
+ * them. Told to ask there too, it would show its window again over a page already open, so it is told only at a page.
+ *
  * @security whoever reaches a copy on the internet - nothing of it is answered without the login but that it is up, with
  *   no version, and what an AI client asks by itself: it brings a token of its own, which a person gives it behind the lock
  */
@@ -13,7 +16,7 @@ import { createHash } from 'node:crypto';
 import type { MiddlewareHandler } from 'hono';
 import { auth } from 'hono/utils/basic-auth';
 import { isSameMark } from '../common/sameMark.ts';
-import { json, pathOf, type Bound } from './answering.ts';
+import { json, pathOf, type Bound, type Ctx } from './answering.ts';
 import type { Lock } from './services.ts';
 
 /** What an AI client asks by itself, with no login. */
@@ -29,6 +32,11 @@ function markOf(login: string, password: string): string {
     .digest('hex');
 }
 
+/** Whether a page is being opened: a browser says what each request is for, and whoever does not say is taken for one. */
+function isPageOpened(c: Ctx): boolean {
+  return (c.req.header('Sec-Fetch-Dest') ?? 'document') === 'document';
+}
+
 /** Lets a request through by the login and the password alone; every one where the copy has no lock. */
 export function behindLock(lock: Lock | null): MiddlewareHandler<Bound> {
   if (lock === null) return (_c, next) => next();
@@ -40,7 +48,7 @@ export function behindLock(lock: Lock | null): MiddlewareHandler<Bound> {
     if (isLet || c.get('isPastLock') === true) return next();
     if (pathOf(c) === '/health') return json(c, 200, { status: 'ok' });
     const refused = json(c, 401, { error: 'This Vikha asks for a login and a password' });
-    refused.headers.set('WWW-Authenticate', ASKING);
+    if (isPageOpened(c)) refused.headers.set('WWW-Authenticate', ASKING);
     return refused;
   };
 }

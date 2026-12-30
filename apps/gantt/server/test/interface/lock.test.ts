@@ -39,6 +39,22 @@ test('without the login the page, the plan and the way an AI client is let in ar
   assert.equal(answers.length, 6);
 });
 
+test('the browser is told to ask when a page is opened, never for what the page itself asks for', async () => {
+  const app = makeApp(await services(folder(), new KeptReports()), { static: folder(), hosts: new Set(), lock: LOCK });
+  const asked = async (destination: string): Promise<readonly [string, number, string | null]> => {
+    const headers = { Host: '127.0.0.1', 'Sec-Fetch-Dest': destination };
+    const answer = await app.fetch(new Request('http://127.0.0.1/ds/fonts/plex.woff2', { headers }));
+    return [destination, answer.status, answer.headers.get('WWW-Authenticate')];
+  };
+  assert.deepEqual(await Promise.all(['document', 'font', 'manifest', 'script', 'empty'].map(asked)), [
+    ['document', 401, 'Basic realm="Vikha", charset="UTF-8"'],
+    ['font', 401, null],
+    ['manifest', 401, null],
+    ['script', 401, null],
+    ['empty', 401, null],
+  ]);
+});
+
 test('an address that only holds one an AI client asks by itself is closed as any other', async () => {
   const paths = ['/api/mcp', '/mcp/tokens', '/api/.well-known/any', '/awell-known/any', '/.well-known'];
   const answers = await answered(paths, null);
