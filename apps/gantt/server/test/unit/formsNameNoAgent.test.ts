@@ -6,8 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { costSave } from '../../src/interface/bodies.ts';
 import { cardSave } from '../../src/interface/cardBodies.ts';
+import { costSave } from '../../src/interface/costBodies.ts';
 import { paymentSave } from '../../src/interface/paymentBodies.ts';
 import { projectAdd, projectSave } from '../../src/interface/projectBodies.ts';
 import { timeOffSave } from '../../src/interface/timeOffBodies.ts';

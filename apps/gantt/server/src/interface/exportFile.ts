@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The exported file as it is read, field by field: the one definition both an export and an import go through.
+ * The exported file as it is read, field by field: the one definition both an export and an import go through; its tasks
+ * (`exportTasks.ts`) and its money (`exportMoney.ts`) apart.
  *
  * @remarks
  * A key not named here is dropped, so a field added to a plan's record stays out of the file until it is added here
@@ -29,9 +30,9 @@ import {
   TRACKER_PROJECTS,
   TRACKER_STATUSES,
 } from '../common/workspaceSettings.ts';
-import { COST, read } from './bodies.ts';
+import { read } from './bodies.ts';
+import { MONEY } from './exportMoney.ts';
 import { ITEM } from './exportTasks.ts';
-import { RECEIPT } from './paymentBodies.ts';
 
 /** A text that is always there. */
 const SAID = z.string();
@@ -118,67 +119,6 @@ const WORKLOG = z.object({ person: SAID, date: SAID, hours: z.number(), key: SAI
 const WORK = z.object({
   statuses: z.array(z.object({ id: SAID, name: TEXT, means: z.enum(WORK_MEANINGS) })),
   types: z.array(z.object({ id: SAID, name: TEXT, level: z.enum(WORK_LEVELS), statuses: TEXTS.nullable() })),
-});
-
-/** What every payment is of, on the chart or off it. */
-const OWED = {
-  title: SAID,
-  amount: z.number(),
-  currency: SAID,
-  dueByContract: TEXT,
-};
-
-/** The terms of a payment on the chart. */
-const TERMS = { ...OWED, project: SAID, termsDays: z.number() };
-
-/** Every action of a payment's history. */
-const PAYMENT_ACTION = z.enum([
-  ...(['receipt.add', 'receipt.edit', 'receipt.delete', 'receipt.restore'] as const),
-  ...(['payment.edit', 'payment.assign', 'payment.restore'] as const),
-  ...(['payment.notCome', 'payment.unsaid'] as const),
-]);
-
-/** A receipt as a line of the history keeps it, or none. */
-const LOGGED_RECEIPT = RECEIPT.and(z.object({ currency: SAID })).nullable();
-
-/** A payment's history. */
-const PAYMENT_LOG = z.array(
-  z.object({
-    ...LINE,
-    action: PAYMENT_ACTION,
-    before: z.object({ ...TERMS, step: z.number() }).exactOptional(),
-    receipt: z.object({ before: LOGGED_RECEIPT, after: LOGGED_RECEIPT }).exactOptional(),
-  }),
-);
-
-/** A payment of the plan. */
-const PAYMENT = z.object({
-  id: SAID,
-  ...TERMS,
-  ...{ epic: TEXT, task: TEXT },
-  invoices: z.array(z.object({ id: SAID, number: TEXT, date: SAID, amount: z.number() })),
-  received: z.array(RECEIPT),
-  trigger: z.enum(['before', 'after']).exactOptional(),
-  log: PAYMENT_LOG.exactOptional(),
-});
-
-/** A payment the chart cannot place. */
-const UNPLACED = z.object({
-  id: SAID,
-  ...OWED,
-  project: SAID.exactOptional(),
-  label: SAID,
-  received: z.array(RECEIPT),
-  reason: z.enum(['noProject', 'noDate']),
-  log: PAYMENT_LOG.exactOptional(),
-});
-
-/** The money. */
-const MONEY = z.object({
-  finance: z.object({ reporting: SAID, rates: z.record(SAID, z.number()), paidShare: z.number() }).nullable(),
-  payments: z.array(PAYMENT),
-  unplaced: z.array(UNPLACED),
-  costs: z.array(COST),
 });
 
 /** The settings that carry over; a file written before `projects` names one project, as `project`. */

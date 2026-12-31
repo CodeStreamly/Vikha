@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The agent's tools of the procurements and referral fees: recorded, changed, removed and brought back, by the use case
- * and the rules of the page's window.
+ * The agent's tools of the procurements, the referral fees and the company's other costs: recorded, changed, removed and
+ * brought back, by the use case and the rules of the page's window.
  *
  * @security every save - only on a procurement the person the agent acts for sees, every project it stands on theirs
  */
-import type { CostAction, GanttCost } from '@vikha/domain';
+import { COST_CATEGORIES, COST_KINDS, type CostAction, type GanttCost } from '@vikha/domain';
 import { z } from 'zod';
 import type { CostsService } from '../application/costs.ts';
 import { OF_COSTS, type Need } from '../domain/needs.ts';
@@ -22,7 +22,10 @@ import type { Services } from './services.ts';
 
 /** What a procurement says, each field with its words. */
 const SAYS = {
-  kind: z.enum(['tool', 'contractor', 'other', 'fee']),
+  kind: z
+    .enum(COST_KINDS)
+    .describe('tool, contractor or other: a procurement; fee: paid once; overhead: another cost of the company'),
+  category: z.enum(COST_CATEGORIES).describe('Only for an overhead, which cannot do without it: what it is for'),
   title: z.string().min(1).max(200),
   vendor: z.string().max(200),
   project: z
@@ -44,6 +47,7 @@ const SAYS = {
 /** A procurement to record. */
 export const COST = z.object({
   ...SAYS,
+  category: SAYS.category.exactOptional(),
   to: SAYS.to.default(null),
   seats: SAYS.seats.default(null),
   owner: SAYS.owner.default(null),
@@ -105,14 +109,15 @@ function ratedBy(rate: number | undefined): Pick<GanttCost, 'rate' | 'rateSource
   return rate === undefined ? {} : { rate, rateSource: 'manual' };
 }
 
-/** The procurement with the fields an agent says in place of its own. */
+/** The procurement with the fields an agent says in place of its own; one that is no overhead any more has no category. */
 async function changedBy(services: Services, sent: z.infer<typeof CHANGE>, caller: Caller): Promise<GanttCost> {
   const { project: called, rate } = sent;
   const held = await costOf(services, sent.cost, caller);
   const filed = called === undefined ? {} : { project: await filedIn(services, called, caller) };
   const asked = { ...without(sent, ['cost', 'by', 'comment', 'project', 'rate']), ...filed, ...ratedBy(rate) };
   if (Object.keys(asked).length === 0) throw new RefusedError('Name at least one field to change');
-  return { ...held, ...asked };
+  const isOther = asked.kind === undefined || asked.kind === 'overhead';
+  return { ...(isOther ? held : without(held, ['category'])), ...asked };
 }
 
 /** A tool that takes a procurement by its id alone: what it is called and does, and where it finds the procurement. */
@@ -132,7 +137,9 @@ function onOne(
 export const COSTS: readonly Registering[] = [
   tool({
     ...{ name: 'record_cost', title: 'Record a procurement', hints: ADDS, need: OF_COSTS.added, input: COST },
-    description: 'Adds a procurement, as the procurement window does.',
+    description:
+      'Adds a procurement, a fee, or another cost of the company (rent, bank, accounting, legal, taxes, office), as ' +
+      'their windows do.',
     run: async (services, { by, comment, project: called, rate, ...said }, caller) => {
       const project = await filedIn(services, called, caller);
       const cost = { ...said, ...ratedBy(rate), id: null, project, log: [] };
@@ -141,7 +148,8 @@ export const COSTS: readonly Registering[] = [
   }),
   tool({
     ...{ name: 'change_cost', title: 'Change a procurement', hints: CHANGES, need: OF_COSTS.changed, input: CHANGE },
-    description: 'Changes the fields named of a procurement and leaves the others as they are.',
+    description:
+      'Changes the fields named of a procurement, a fee or another cost of the company and leaves the others as they are.',
     run: async (services, sent, caller) => {
       const step = { action: 'cost.edit' as const, cost: await changedBy(services, sent, caller), said: 'changed' };
       return kept(services, step, { caller, by: sent.by, comment: sent.comment });

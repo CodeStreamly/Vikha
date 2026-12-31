@@ -10,6 +10,7 @@ import { asDana } from '../signedIn.ts';
 test('a malformed save says what it is not, of whatever is saved', async () => {
   const send = await asDana(makeEmail());
   const paths = [
+    '/api/payments',
     '/api/payments/PL-1',
     '/api/costs',
     '/api/projects/acmewebsite',
@@ -23,8 +24,9 @@ test('a malformed save says what it is not, of whatever is saved', async () => {
   assert.deepEqual(
     answers.map(([status, body]) => [status, z.object({ error: z.string() }).parse(body).error.split(': ')[0]]),
     [
+      [400, 'not a new payment the chart sends'],
       [400, 'not a receipt or payment change the chart sends'],
-      [400, 'not a procurement the chart sends'],
+      [400, 'Vikha could not read this cost'],
       [400, 'not a project change the chart sends'],
       [400, 'not a new project the chart sends'],
       [400, 'not a card the chart sends'],

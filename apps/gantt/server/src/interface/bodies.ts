@@ -4,7 +4,7 @@
  * What the page sends in a request body, validated strictly at the boundary.
  */
 import { randomUUID } from 'node:crypto';
-import type { CostChange, GanttCost, Settings } from '@vikha/domain';
+import type { Settings } from '@vikha/domain';
 import { z } from 'zod';
 import type { AgentRights } from '../domain/access.ts';
 import { scrub } from '../application/scrub.ts';
@@ -35,39 +35,10 @@ export function changeBy<A extends string>(actions: readonly A[]): z.ZodObject<C
   return z.object({ action: z.enum(actions), ...CHANGE });
 }
 
-/** A change to a procurement. */
-const COST_CHANGE = changeBy(['cost.add', 'cost.edit', 'cost.delete', 'cost.restore']);
-
 /** A settings save: the document and the version the page read (null when there was none). */
 const SETTINGS_SAVE = z
   .object({ settings: z.record(z.string(), z.json()), version: z.number().int().min(1).nullable() })
   .strict();
-
-/** A procurement as the window sends it. */
-export const COST: z.ZodType<GanttCost> = z.object({
-  id: z.string().nullable(),
-  kind: z.enum(['tool', 'contractor', 'other', 'fee']),
-  title: z.string(),
-  vendor: z.string(),
-  project: z.string().nullable(),
-  payments: z.array(z.string()).exactOptional(),
-  rate: z.number().nullable().exactOptional(),
-  rateSource: SOURCE.exactOptional(),
-  amount: z.number(),
-  currency: z.string(),
-  billing: z.enum(['month', 'year', 'once']),
-  from: z.string(),
-  to: z.string().nullable(),
-  seats: z.number().int().nullable(),
-  owner: z.string().nullable(),
-  note: z.string(),
-  log: z.array(
-    COST_CHANGE.extend({ at: z.string(), agent: z.string().exactOptional(), closed: z.literal(true).exactOptional() }),
-  ),
-});
-
-/** A procurement's save: the procurement and the change. */
-const COST_SAVE = z.object({ cost: COST, change: COST_CHANGE });
 
 /** An error the page caught. */
 const PAGE_REPORT = z.object({
@@ -163,12 +134,6 @@ export function settingsSave(text: string): { readonly settings: Settings; reado
   return { settings, seen: version };
 }
 
-/** The procurement and the change of a procurement's save. */
-export function costSave(text: string): readonly [GanttCost, CostChange] {
-  const sent = read(COST_SAVE, text);
-  return [sent.cost, sent.change];
-}
-
 /** What zod found wrong, a line each, without the sign it draws before one. */
 function found(error: z.ZodError): string {
   return z.prettifyError(error).replaceAll(/^✖ /gmu, '');
@@ -193,6 +158,11 @@ export function invalid(what: string, error: unknown): string {
 /** Whether the error is a body that is not what the chart sends: not JSON, or not the shape. */
 export function isMalformed(error: unknown): boolean {
   return error instanceof z.ZodError || error instanceof SyntaxError;
+}
+
+/** What to answer a save whose body is malformed; null for any other error, and for a save that says it itself. */
+export function malformed(what: string | undefined, error: unknown): string | null {
+  return what !== undefined && isMalformed(error) ? invalid(what, error) : null;
 }
 
 /** The channels a person may choose, as a choice of the update channel names them. */

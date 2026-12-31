@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { foundUp } from '../../src/infrastructure/files.ts';
-import { costSave, whoEnters } from '../../src/interface/bodies.ts';
+import { whoEnters } from '../../src/interface/bodies.ts';
+import { costSave } from '../../src/interface/costBodies.ts';
 import { workspaceAdd, workspaceSave } from '../../src/interface/workspaceBodies.ts';
 
 /** The bodies by what they send; the script puts its own names, title, id and token in place of the texts there. */

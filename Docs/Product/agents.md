@@ -11,12 +11,13 @@ Each person connects their own AI client, and it works in Vikha for them. Yours 
   several or all, give each «Read only» or «Read and record», and may sign in to one more from there. Connecting the
   client again changes the choice: where you take the tick off, it is disconnected. A company made later is not added by
   itself. A client connected at a company's own address works in that company alone.
-- **What it can read.** The plan with its problems, the team with load and time off, the payments, the purchases, the
-  currency rates, the company's statuses and types, the projects Jira shows, and one task whole, with its comments and
-  history.
-- **What it can record.** Money received, a purchase and time off: entered, changed, taken away and brought back. A
-  payment's terms, a person's card without what was agreed with them, a decision about a problem, the statuses and types,
-  a project made (in Vikha or from Jira) or changed, and a [task kept in Vikha](tasks/in-vikha.md): made, changed and commented on.
+- **What it can read.** The plan with its problems, the team with load and time off, the payments, the purchases and the
+  company's other costs, the currency rates, the company's statuses and types, the projects Jira shows, and one task
+  whole, with its comments and history.
+- **What it can record.** Money received, a payment, a purchase, another cost of the company and time off: entered,
+  changed, taken away and brought back. A person's card without what was agreed with them, a decision about a problem,
+  the statuses and types, a project made (in Vikha or from Jira) or changed, and a
+  [task kept in Vikha](tasks/in-vikha.md): made, changed and commented on.
 - **It is recorded at once.** A client allowed to record writes straight into Vikha, without your yes there, and the
   history says that an agent did it for you.
 - **See and stop.** The same page, in whichever company you open it, lists each client you connected with its companies.
@@ -26,12 +27,12 @@ Each person connects their own AI client, and it works in Vikha for them. Yours 
 - **A key for an agent on a server.** For one with nobody beside it. The owner issues it in the settings, and it works
   with the owner's rights.
 - **Told of events.** A client that can listen is told when a milestone moves or is late, when money comes or is due,
-  when something is bought, and when a person has too much work.
+  when something is bought or another cost is recorded, and when a person has too much work.
 
 ## Not built yet
 
 - The rest of what you do on the page, done by the agent too: people's rights, pay and the settings (#815)
-- Your yes in Vikha to each change a client proposed (#487)
+- Your yes in Vikha to a change of money, pay or rights and to a removal your client asked for (#487)
 - Your own tasks listed, made and moved by an agent (#8), and tasks taken from a queue (#278)
 - An agent of the company's own, on its key (#164), and a chat with it (#153)
 - Spending of agents (#293), and limits on it (#283)

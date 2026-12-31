@@ -11,16 +11,31 @@ export type CostAction = 'cost.add' | 'cost.edit' | 'cost.delete' | 'cost.restor
 /** The change a procurement window sends. */
 export type CostChange = Change<CostAction>;
 
-/** The kinds of procurement. */
-export type CostKind = 'tool' | 'contractor' | 'other' | 'fee';
+/** The kinds of cost: three of procurement, a commission or a referral fee, and the company's other costs (`overhead`). */
+export const COST_KINDS = ['tool', 'contractor', 'other', 'fee', 'overhead'] as const;
+
+/** What a cost is. */
+export type CostKind = (typeof COST_KINDS)[number];
+
+/** What one of the company's other costs is for. */
+export const COST_CATEGORIES = ['rent', 'bank', 'accounting', 'legal', 'taxes', 'office', 'other'] as const;
+
+/** The category an `overhead` is listed under. */
+export type CostCategory = (typeof COST_CATEGORIES)[number];
 
 /** How a procurement is paid. */
 export type CostBilling = 'month' | 'year' | 'once';
 
-/** A procurement or a referral fee; `id` is null for a new one. */
+/**
+ * A procurement, a referral fee or another cost of the company; `id` is null for a new one.
+ *
+ * @remarks
+ * An `overhead` always has its category and no other kind has one. A cost of no project is the whole company's.
+ */
 export interface GanttCost {
   id: string | null;
   kind: CostKind;
+  category?: CostCategory;
   title: string;
   vendor: string;
   project: string | null;

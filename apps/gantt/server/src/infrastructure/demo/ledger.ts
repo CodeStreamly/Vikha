@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The demo studio's money: each project's payments (an advance, then one per milestone), the money
- * received on them, and what the studio pays for (its tools, each project's contractor and subscriptions, one
- * referral fee).
+ * received on them, and what the studio pays for (its tools, its rent and accounting, each project's contractor and
+ * subscriptions, one referral fee).
  *
  * @remarks
  * A project is priced at the studio's hourly rate over its estimates. Most payments come in around their due day;
@@ -128,20 +128,22 @@ export function moneyOf(project: DemoProject): ProjectMoney {
   return { payments, receipts: receiptsOf(project, payments, faker), costs };
 }
 
+/** What every cost of the whole studio is alike in: in dollars, from its first day, with no end. */
+const OF_STUDIO = { project: null, currency: 'USD', from: STUDIO_START, to: null, note: '' } as const;
+
 /** The tools the studio pays for from its first day. */
 export function studioTools(): DemoCost[] {
-  return studioFile().tools.map(([title, vendor, amount, billing, seats, owner]) => ({
-    kind: 'tool',
-    title,
-    vendor,
-    project: null,
-    amount,
-    currency: 'USD',
-    billing,
-    from: STUDIO_START,
-    to: null,
-    seats,
-    owner,
-    note: '',
+  return studioFile().tools.map(([title, vendor, amount, billing, seats, owner]) => {
+    const paid = { title, vendor, amount, billing, owner };
+    return { ...OF_STUDIO, ...paid, kind: 'tool', seats };
+  });
+}
+
+/** The studio's other costs, from its first day: what its office and its accounting take. */
+export function studioOverheads(): DemoCost[] {
+  return studioFile().overheads.map(([title, vendor, amount, billing, category, owner]) => ({
+    ...OF_STUDIO,
+    kind: 'overhead',
+    ...{ category, title, vendor, amount, billing, seats: null, owner },
   }));
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The demo studio's money, project by project: its payments, the money received on them, what it pays for, and the
- * tools the studio pays for from its first day.
+ * tools and the other costs the studio pays for from its first day.
  *
  * @remarks
  * The studio's timeline is fixed by its seeds and the catalog pins Faker, so a project's amounts and days are the
@@ -11,7 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { moneyOf, studioTools } from '../../src/infrastructure/demo/ledger.ts';
+import { moneyOf, studioOverheads, studioTools } from '../../src/infrastructure/demo/ledger.ts';
 import { projectsUntil, type DemoProject } from '../../src/infrastructure/demo/projects.ts';
 
 /** The studio's project with this number. */
@@ -117,6 +117,32 @@ test('the studio pays for its tools from its first day, with no project and no e
     to: null,
     seats: 2,
     owner: 'acct-lee',
+    note: '',
+  });
+});
+
+test('#24 AC4: the studio pays its rent and its accounting monthly from its first day, for the whole company', () => {
+  const costs = studioOverheads();
+  assert.deepEqual(
+    costs.map(({ title, category, billing }) => [title, category, billing]),
+    [
+      ['Office rent', 'rent', 'month'],
+      ['Bookkeeping', 'accounting', 'month'],
+    ],
+  );
+  assert.deepEqual(costs[0], {
+    kind: 'overhead',
+    category: 'rent',
+    title: 'Office rent',
+    vendor: 'Quayside Rooms',
+    project: null,
+    amount: 950,
+    currency: 'USD',
+    billing: 'month',
+    from: '2026-01-01',
+    to: null,
+    seats: null,
+    owner: 'acct-pm',
     note: '',
   });
 });

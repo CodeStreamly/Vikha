@@ -15,13 +15,14 @@ import type { Picture } from '../../domain/profile.ts';
 import type { TeamToml } from '../../domain/team.ts';
 import { ahead } from './calendar.ts';
 import { studioCards } from './cards.ts';
-import { moneyOf, studioTools } from './ledger.ts';
+import { moneyOf, studioOverheads, studioTools } from './ledger.ts';
 import { studioOwnProjects } from './ownProjects.ts';
 import { studioOwnTasks } from './ownTasks.ts';
 import { studioTeam } from './people.ts';
 import { projectsUntil } from './projects.ts';
 import { studioRequests } from './requests.ts';
 import { photoBeside, studioFile } from './sources.ts';
+import { studioUnsettled } from './unsettled.ts';
 
 /** Whether a record of this day falls in the span, the span's days moved by `lead` (six months ahead, or none). */
 function isIn(span: DemoSpan, day: string, lead: (day: string) => string): boolean {
@@ -37,7 +38,7 @@ function itself(day: string): string {
 function events(span: DemoSpan): DemoEvents {
   const books = projectsUntil(ahead(span.upTo)).map((project) => ({ project, money: moneyOf(project) }));
   const known = books.filter(({ project }) => isIn(span, project.start, ahead));
-  const costs = [...studioTools(), ...books.flatMap(({ money }) => money.costs)];
+  const costs = [...studioTools(), ...studioOverheads(), ...books.flatMap(({ money }) => money.costs)];
   const { rates, paidShare } = studioFile();
   return {
     payments: {
@@ -80,6 +81,7 @@ export const STUDIO: DemoContent = {
   cards: studioCards,
   projects: studioOwnProjects,
   tasks: studioOwnTasks,
+  unsettled: studioUnsettled,
   decided: { off: 'dayOff', dismissed: 'duplicate' },
   work: [
     { action: 'work.add', list: 'statuses', entry: { name: 'With the client', means: 'waiting' } },

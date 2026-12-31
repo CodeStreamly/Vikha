@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The demo studio's own files: `studio.json` (its people, tools, members, rates and the photos some of them put in, each
- * a PNG beside it) and `pools.json` (the kinds of
- * project it takes on, each with its milestones, tasks, contractor and subscriptions), read and checked once.
+ * The demo studio's own files: `studio.json` (its people, tools, other costs, members, rates and the photos some of
+ * them put in, each a PNG beside it) and `pools.json` (the kinds of project it takes on, each with its milestones,
+ * tasks, contractor and subscriptions), read and checked once.
  *
  * @remarks
  * Every name in them is invented (`product/`); the clients and vendors a project meets are Faker's
  * (`random.ts`). Rows are tuples, so the files stay short and free of repeated keys.
  */
 import { readFileSync } from 'node:fs';
+import { COST_CATEGORIES } from '@vikha/domain';
 import { z } from 'zod';
 
 /** What a person does on a project: the PM's seat sends invoices and runs reviews. */
@@ -21,15 +22,14 @@ export type Role = z.infer<typeof ROLE>;
 /** A person: id, name, email, weekly hours (none for the PM's seat) and role. */
 const PERSON = z.tuple([z.string(), z.string(), z.string(), z.number().int().positive().nullable(), ROLE]);
 
-/** A tool the studio pays for from its first day: title, vendor, USD, billing, seats and owner. */
-const TOOL = z.tuple([
-  z.string(),
-  z.string(),
-  z.number().positive(),
-  z.enum(['month', 'year']),
-  z.number(),
-  z.string(),
-]);
+/** What every cost of the studio begins with, from its first day: title, vendor, USD and billing. */
+const PAID = [z.string(), z.string(), z.number().positive(), z.enum(['month', 'year'])] as const;
+
+/** Another cost of the studio: what every one begins with, its category and owner. */
+const OVERHEAD = z.tuple([...PAID, z.enum(COST_CATEGORIES), z.string()]);
+
+/** A tool the studio pays for: what every cost begins with, its seats and owner. */
+const TOOL = z.tuple([...PAID, z.number(), z.string()]);
 
 /** A member besides the owner: email, their id on the team, role, and the kinds of project they see (null: all). */
 const MEMBER = z.tuple([
@@ -50,6 +50,7 @@ const STUDIO_FILE = z.strictObject({
   rates: z.record(z.string(), z.number().positive()),
   paidShare: z.number().positive().max(1),
   tools: z.array(TOOL),
+  overheads: z.array(OVERHEAD),
   members: z.array(MEMBER),
   /** The people who put in a photo: email and its file. */
   photos: z.array(z.tuple([z.string(), z.string().regex(/^[a-z]+\.png$/u)])),

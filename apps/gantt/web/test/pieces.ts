@@ -9,9 +9,9 @@
 
 type Listener = (event: object) => void;
 
-/** The document every element here belongs to, as React asks for it. */
+/** The document every element here belongs to, as React asks for it: by `oninput` it knows that typing is told. */
 export const page = {
-  ...{ nodeType: 9, nodeName: '#document', activeElement: null, defaultView: null },
+  ...{ nodeType: 9, nodeName: '#document', activeElement: null, defaultView: null, oninput: null },
   createElement: (name: string): Piece => new Piece(name),
   createElementNS: (_space: string, name: string): Piece => new Piece(name),
   createTextNode: (text: string): Piece => new Piece('#text', text),
@@ -20,7 +20,7 @@ export const page = {
 };
 
 /** What a person does to the page that React is told of. */
-export type Kind = 'click' | 'submit';
+export type Kind = 'click' | 'submit' | 'input';
 
 /** An element, or a piece of text, of the page. */
 class Piece {
@@ -30,7 +30,7 @@ class Piece {
   readonly ownerDocument = page;
   readonly namespaceURI = 'http://www.w3.org/1999/xhtml';
   readonly style = { setProperty: (): void => undefined, removeProperty: (): void => undefined };
-  readonly listeners: Record<Kind, Listener[]> = { click: [], submit: [] };
+  readonly listeners: Record<Kind, Listener[]> = { click: [], submit: [], input: [] };
   nodeValue: string;
   /** Of its attributes only those it is found and pressed by. */
   readonly attributes = new Map<string, string>();
@@ -77,7 +77,7 @@ class Piece {
 
   /** React listens on the page's root for everything done in it. */
   addEventListener(kind: string, listener: Listener): void {
-    if (kind === 'click' || kind === 'submit') this.listeners[kind].push(listener);
+    if (kind === 'click' || kind === 'submit' || kind === 'input') this.listeners[kind].push(listener);
   }
 
   /** Its name for a reader, its own id and its type are kept. */

@@ -35,6 +35,14 @@ function nameOf(whole: Piece, box: Piece): string {
   return named?.textContent ?? '';
 }
 
+/** The field called so: the one the label with these words is for. */
+function fieldOf(whole: Piece, name: string): Piece {
+  const label = whole.find(({ nodeName, textContent }) => nodeName === 'LABEL' && textContent === name);
+  const field = whole.find(({ attributes }) => attributes.get('id') === label?.getAttribute('for'));
+  if (label === null || field === null) throw new Error(`No field is called «${name}»: ${whole.textContent}`);
+  return field;
+}
+
 /** A page that is pressed: drawn anew, pressed on a button by its words or its name, and read. */
 interface PressedPage {
   readonly draw: (part: ReactElement) => void;
@@ -45,6 +53,8 @@ interface PressedPage {
   readonly press: (words: string, within?: string) => Promise<void>;
   /** Tick the box called so, or take its tick off, and wait for what comes of it. */
   readonly tick: (name: string) => Promise<void>;
+  /** Write these words into the field called so, in place of its own, and wait for what comes of it. */
+  readonly write: (name: string, words: string) => Promise<void>;
   /** The boxes to tick, each with its name, `*` after a ticked one. */
   readonly boxes: () => string[];
   /** Do this and wait until it is drawn. */
@@ -55,7 +65,7 @@ interface PressedPage {
 }
 
 /** What a person does on the page drawn in this box, each waited for as `settled` does. */
-function actsOn(box: Piece, settled: PressedPage['settled']): Pick<PressedPage, 'press' | 'tick' | 'boxes'> {
+function actsOn(box: Piece, settled: PressedPage['settled']): Pick<PressedPage, 'press' | 'tick' | 'write' | 'boxes'> {
   const send = (kind: Kind, target: Piece): Promise<void> =>
     settled(() => {
       for (const listener of box.listeners[kind])
@@ -78,6 +88,7 @@ function actsOn(box: Piece, settled: PressedPage['settled']): Pick<PressedPage, 
   return {
     press,
     tick,
+    write: (name, words) => send('input', Object.assign(fieldOf(box, name), { value: words })),
     boxes: () => boxesIn(box).map((found) => `${nameOf(box, found)}${isTicked(found) ? '*' : ''}`),
   };
 }

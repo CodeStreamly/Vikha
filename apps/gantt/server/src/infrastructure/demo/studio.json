@@ -6,6 +6,7 @@
   "columns": {
     "people": "id, name, email, weekly hours, role",
     "tools": "title, vendor, amount in USD, billing, seats, owner",
+    "overheads": "title, vendor, amount in USD, billing, category, owner",
     "members": "email, person, role, the kinds of project they see (null: every one)",
     "photos": "email, the file of the photo they put in",
     "referral": "the project's number, its share of the project's total",
@@ -29,6 +30,10 @@
     ["Design tool", "Canvasly", 15, "month", 2, "acct-lee"],
     ["Code hosting", "Repohub", 240, "year", 6, "acct-theo"],
     ["Task board", "Planwell", 12, "month", 6, "acct-pm"]
+  ],
+  "overheads": [
+    ["Office rent", "Quayside Rooms", 950, "month", "rent", "acct-pm"],
+    ["Bookkeeping", "Plainbooks", 180, "month", "accounting", "acct-pm"]
   ],
   "members": [
     ["nadia@studio.example", "acct-nadia", "manager", null],
