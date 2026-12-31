@@ -10,14 +10,18 @@ import type { Workspaces } from '../src/application/ports.ts';
 import type {
   Belonging,
   ExampleRows,
+  KeptWorkspace,
   Visits,
+  WorkspaceAfter,
+  WorkspaceChanging,
   WorkspaceEntry,
   WorkspaceFiles,
 } from '../src/application/workspacePorts.ts';
+import { NO_WORKSPACE, RefusedError } from '../src/domain/recording.ts';
 import { wordOfMember, type RoleWord } from '../src/domain/rolesTold.ts';
-import type { TeamToml } from '../src/domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../src/domain/workspace.ts';
 import { addressChoice, AddressTakenError, freeAddress } from '../src/domain/workspaceAddress.ts';
+import { MemoryFeed } from './changing.ts';
 import { MemoryPairs } from './support.ts';
 
 /** The day each person last came into each workspace, in memory, by the workspace's id and their email. */
@@ -53,9 +57,20 @@ export function makeOpening(parts: Pick<Opening, 'store' | 'belonging' | 'open'>
   return { visits: new MemoryVisits(), teamOf: () => nobody, ...parts };
 }
 
-/** The copy's workspaces in memory, and its mark: its first, and the ones made beside it, oldest first. */
+/**
+ * The copy's workspaces in memory, and its mark: its first, and the ones made beside it, oldest first; each write told,
+ * as the database tells it, to whoever hears its feed, so several copies opened over it are servers beside each other.
+ */
 export class MemoryWorkspaces implements Workspaces {
   kept: Workspace | null;
+  /** Where the writes are told. */
+  readonly feed = new MemoryFeed();
+  /** Whether a write is told at once; while it is not, the other servers have not heard of it yet. */
+  isTelling = true;
+  /** How many times it was asked which keeping of a workspace is kept now. */
+  questions = 0;
+  /** How many times each workspace was written, by its id. */
+  readonly #writes = new Map<string, number>();
   /** The workspaces made beside the first, oldest first. */
   readonly beside: Workspace[] = [];
   isMarked: boolean;
@@ -81,7 +96,18 @@ export class MemoryWorkspaces implements Workspaces {
 
   /** The workspace with this id, the first or one beside it. */
   byId(id: string): Promise<Workspace | null> {
-    return Promise.resolve([this.kept, ...this.beside].find((held) => held?.id === id) ?? null);
+    return Promise.resolve(this.#keptAs(id)?.workspace ?? null);
+  }
+
+  /** The same, with how many times it was written. */
+  asKept(id: string): Promise<KeptWorkspace | null> {
+    return Promise.resolve(this.#keptAs(id));
+  }
+
+  /** How many times the workspace with this id was written. */
+  keepingOf(id: string): Promise<string | null> {
+    this.questions += 1;
+    return Promise.resolve(this.#keptAs(id)?.keeping ?? null);
   }
 
   /** The draft kept beside the first, with the next id, at this address or one made from its name. */
@@ -122,16 +148,6 @@ export class MemoryWorkspaces implements Workspaces {
     return this.kept;
   }
 
-  /** The team kept in place of the one held. */
-  keepTeam(id: string, team: TeamToml): Promise<void> {
-    return this.#change(id, { team });
-  }
-
-  /** The day the demo was caught up to kept. */
-  keepCaughtUp(id: string, day: string): Promise<void> {
-    return this.#change(id, { caughtUpTo: day });
-  }
-
   /** The owner kept in lower case, unless the workspace has one. */
   async keepOwner(id: string, email: string): Promise<boolean> {
     if ((await this.byId(id))?.settings.owner !== undefined) return false;
@@ -139,14 +155,14 @@ export class MemoryWorkspaces implements Workspaces {
     return true;
   }
 
-  /** The workspace kept as it is, unless another has its address, and the entry in its history, the example's rows it names gone. */
-  keepChange(workspace: Workspace, entry: WorkspaceEntry): Promise<void> {
-    const others = [this.kept, ...this.beside].filter((held) => held?.id !== workspace.id);
-    if (others.some((held) => held?.address === workspace.address)) return Promise.reject(new AddressTakenError());
-    if (!this.#replaced(workspace)) return Promise.reject(new RangeError(`no workspace ${workspace.id}`));
-    if (entry.gone !== undefined) this.leave(workspace.id, entry.gone);
-    this.log.push(entry);
-    return Promise.resolve();
+  /**
+   * What the change makes of the workspace as kept now, kept unless another has its address, and its line in the
+   * history, the example's rows it names gone; nothing between the two, as in one transaction.
+   */
+  change(id: string, changing: WorkspaceChanging): Promise<WorkspaceAfter> {
+    return new Promise((resolve) => {
+      resolve(this.#changed(id, changing));
+    });
   }
 
   /** The tracker's project with this key read by the first workspace too, and the entry in its history. */
@@ -167,12 +183,39 @@ export class MemoryWorkspaces implements Workspaces {
     if (at >= 0) this.beside.splice(at, 1);
     else this.kept = null;
     this.wipes += 1;
+    this.#tell(id);
     return Promise.resolve();
   }
 
   /** The addresses of every workspace held. */
   #addresses(): Set<string> {
     return new Set([this.kept, ...this.beside].flatMap((held) => (held === null ? [] : [held.address])));
+  }
+
+  /** What {@link MemoryWorkspaces.change} answers. */
+  #changed(id: string, changing: WorkspaceChanging): WorkspaceAfter {
+    const kept = this.#keptAs(id);
+    if (kept === null) throw new RefusedError(NO_WORKSPACE);
+    const over = kept.keeping;
+    const { workspace, entry } = changing(kept.workspace) ?? { workspace: null, entry: null };
+    if (workspace === null) return { ...kept, over };
+    const others = [this.kept, ...this.beside].filter((held) => held?.id !== id);
+    if (others.some((held) => held?.address === workspace.address)) throw new AddressTakenError();
+    this.#replaced(workspace);
+    if (entry?.gone !== undefined) this.leave(id, entry.gone);
+    if (entry !== null) this.log.push(entry);
+    return { workspace, keeping: String(this.#writes.get(id)), over };
+  }
+
+  /** The workspace with this id and how many times it was written; null when there is none. */
+  #keptAs(id: string): KeptWorkspace | null {
+    const workspace = [this.kept, ...this.beside].find((held) => held?.id === id) ?? null;
+    return workspace && { workspace, keeping: String(this.#writes.get(id) ?? 0) };
+  }
+
+  /** The write told to whoever hears the workspace, while writes are told. */
+  #tell(id: string): void {
+    if (this.isTelling) this.feed.tell(id);
   }
 
   /** The settings of the workspace with this id changed, the first or one beside it. */
@@ -182,15 +225,13 @@ export class MemoryWorkspaces implements Workspaces {
     this.#replaced({ ...held, settings: { ...held.settings, ...settings } });
   }
 
-  /** The workspace with the same id, the first or one beside it, replaced by this one: false when there is none. */
-  #replaced(workspace: Workspace): boolean {
-    if (this.kept?.id === workspace.id) {
-      this.kept = workspace;
-      return true;
-    }
-    const at = this.beside.findIndex((one) => one.id === workspace.id);
-    if (at >= 0) this.beside[at] = workspace;
-    return at >= 0;
+  /** The workspace with the same id, the first or one beside it, replaced by this one, and told. */
+  #replaced(workspace: Workspace): void {
+    const { id } = workspace;
+    if (this.kept?.id === id) this.kept = workspace;
+    else this.beside[this.beside.findIndex((one) => one.id === id)] = workspace;
+    this.#writes.set(id, (this.#writes.get(id) ?? 0) + 1);
+    this.#tell(id);
   }
 }
 

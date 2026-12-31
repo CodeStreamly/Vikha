@@ -11,6 +11,7 @@ import { seesProjectByRoles, workspaceMember, type CostAction } from '@vikha/dom
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import type { WorkspaceEntry } from '../../src/application/workspacePorts.ts';
+import { startingFinance } from '../../src/domain/importing.ts';
 import { movedTimeOff } from '../../src/domain/keepingTimeOff.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbDecisions } from '../../src/infrastructure/database/decisions.ts';
@@ -28,11 +29,13 @@ import { seatOf } from '../memoryMembers.ts';
 import { makeCardFields, makeCardStep } from '../cards.ts';
 import { makeDecisionChange } from '../decisions.ts';
 import { makeEmail, makeLogEntry, makeReceipt, makeStoredFee, makeStoredTool } from '../factories.ts';
+import { makeUnpaid } from '../openPayments.ts';
+import { makeStoredRent } from '../otherCosts.ts';
 import { makeHarbor, makeMade } from '../ownProjects.ts';
 import { spaceWith } from '../rights.ts';
 import { importedDoc, storedPayment } from '../support.ts';
 import { makeDeciding, makeKeptTimeOff, makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
-import { makeKey, makeWorkspaceDraft } from '../workspaces.ts';
+import { makeWorkspaceChanging, makeKey, makeWorkspaceDraft } from '../workspaces.ts';
 import { queriesOf, twoWorkspaces, withMigrated } from './databases.ts';
 
 /** A step of a procurement's history by the PM's seat with this comment. */
@@ -128,9 +131,9 @@ async function heldIn(db: Kysely<Database>, id: string): Promise<unknown[]> {
 }
 
 /** The workspace with this id kept without the example, which leaves with these payments. */
-function clear(db: Kysely<Database>, id: string, payments: readonly string[]): Promise<void> {
+async function clear(db: Kysely<Database>, id: string, payments: readonly string[]): Promise<void> {
   const store = new DbWorkspaces(db, new Sealer(makeKey()));
-  return store.keepChange({ id, address: 'acme', ...makeWorkspaceDraft() }, makeLeaving(payments));
+  await store.change(id, makeWorkspaceChanging(makeWorkspaceDraft(), makeLeaving(payments)));
 }
 
 /** The ids of the fixtures' payments. */
@@ -154,6 +157,25 @@ test("AC5: the example's rows go and the person's own stay, their fee no longer 
     return [await heldIn(db, acme), rows[0]?.left];
   });
   assert.deepEqual(left, [[['OWN-1'], ['CO-103'], ['OWN-1'], ['omar@acme.example'], false], '0,0,1']);
+});
+
+test('#564: a payment the example added on the page goes with its history, and one a person added the same way stays', async () => {
+  const left = await withMigrated(async (db) => {
+    const [acme, lumen] = await twoWorkspaces(db);
+    const [ours, theirs] = [new DbPayments(db, scopeFor(acme)), new DbPayments(db, scopeFor(lumen))];
+    const added = {
+      ...makeUnpaid(),
+      log: [makeLogEntry('payment.add', { by: 'acct-pm', comment: 'Set up' })],
+    } as const;
+    const own = { ...added, log: [makeLogEntry('payment.add', { by: 'acct-pm', comment: 'Ours' })] } as const;
+    const starting = startingFinance('2026-12-01T10:00');
+    await ours.add(added, starting);
+    const [kept, other] = [await ours.add(own, starting), await theirs.add(added, starting)];
+    await clear(db, acme, []);
+    assert.deepEqual([await ours.all(), await theirs.all()], [[kept], [other]]);
+    return ours.finance();
+  });
+  assert.notEqual(left, null);
 });
 
 test('AC5: what the example decided about its problems goes, and what a person decided stays', async () => {
@@ -231,13 +253,32 @@ test('AC5: with no payment left the planning rates go too, and another workspace
   });
 });
 
+test('#791 AC2: with no payment left, the rate taken for a person’s own cost stays as it was, and the others go', async () => {
+  const left = await withMigrated(async (db) => {
+    const [acme] = await twoWorkspaces(db);
+    await plantExample(db, acme);
+    const [payments, costs] = [new DbPayments(db, scopeFor(acme)), new DbCosts(db, scopeFor(acme))];
+    const from = { name: 'National Bank of Ukraine', day: '2026-12-03' };
+    const rates = { USD: 1, PLN: 0.25, CZK: 0.04 };
+    await payments.keepRates({ ...startingFinance(null), rates, rateSources: { PLN: from, CZK: from } });
+    const rent = makeStoredRent({ id: 'CO-104', amount: { minor: 150_000, currency: 'PLN' } });
+    await costs.keep(rent, step('cost.add', 'Ours'), 0);
+    await clear(db, acme, PAYMENTS);
+    return payments.finance();
+  });
+  assert.deepEqual(left, {
+    ...{ reporting: 'USD', paidShare: 0.95, since: null, rates: { USD: 1, PLN: 0.25 } },
+    rateSources: { PLN: { name: 'National Bank of Ukraine', day: '2026-12-03' } },
+  });
+});
+
 test('AC5: a change to the settings that leaves nothing behind deletes no row', async () => {
   await withMigrated(async (db) => {
     const [acme] = await twoWorkspaces(db);
     await plantExample(db, acme);
     const store = new DbWorkspaces(db, new Sealer(makeKey()));
     const entry = { by: makeEmail(), comment: '', summary: 'Renamed' };
-    await store.keepChange({ id: acme, address: 'acme', ...makeWorkspaceDraft() }, entry);
+    await store.change(acme, makeWorkspaceChanging(makeWorkspaceDraft(), entry));
     const held = await heldIn(db, acme);
     assert.deepEqual(held, [PAYMENTS, ['CO-101', 'CO-102'], [], ['nadia@acme.example'], false]);
   });
@@ -249,6 +290,6 @@ test('AC5: an example of one payment and one of three leave in the same number o
     await plantExample(db, acme);
     const one = await queriesOf(db, (counting) => clear(counting, acme, ['PL-1']));
     const rest = await queriesOf(db, (counting) => clear(counting, acme, PAYMENTS));
-    assert.deepEqual([one, rest], [24, 24]);
+    assert.deepEqual([one, rest], [25, 25]);
   });
 });

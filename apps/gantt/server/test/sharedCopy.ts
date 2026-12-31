@@ -23,7 +23,7 @@ import { keyDigest } from '../src/interface/agentKey.ts';
 import { makeApp } from '../src/interface/http.ts';
 import { oneWorkspace } from '../src/interface/requestWorkspace.ts';
 import type { Services } from '../src/interface/services.ts';
-import { CountingSecrets } from './access.ts';
+import { CountingSecrets, type StoppedMoment } from './access.ts';
 import type { Fetch } from './agent.ts';
 import { KeptChannel, KeptNightSwitch } from './channelFakes.ts';
 import { calendarOver } from './connecting.ts';
@@ -62,7 +62,7 @@ interface TouchedByUpdates {
 }
 
 /** The copy two companies share: its app and requests to it, its workspaces and members, Acme's settings, what its updates touch. */
-interface SharedCopy extends TouchedByUpdates {
+export interface SharedCopy extends TouchedByUpdates {
   readonly app: ReturnType<typeof makeApp>;
   readonly send: SendAs;
   /** The calls of an agent that holds this workspace's key. */
@@ -76,6 +76,8 @@ interface SharedCopy extends TouchedByUpdates {
   readonly settings: SettingsStore;
   readonly identities: MemoryIdentities;
   readonly first: CopyWorkspace;
+  /** The second it is for every workspace held, which a test may move. */
+  readonly moment: StoppedMoment;
 }
 
 /** Acme as Nadia owns it, or as another does once the store names them. */
@@ -99,11 +101,14 @@ export function makeAdministrator(name: Who): WorkspaceMember {
 
 /** The lines written from now on into the histories of this store's workspaces, each with the workspace and by whom. */
 export function linesWritten(store: MemoryWorkspaces): readonly string[] {
-  const [lines, keep] = [[] as string[], store.keepChange.bind(store)];
-  store.keepChange = (workspace, entry) => {
-    lines.push(`${workspace.name}, ${entry.by}: ${entry.summary}`);
-    return keep(workspace, entry);
-  };
+  const [lines, change] = [[] as string[], store.change.bind(store)];
+  store.change = (id, changing) =>
+    change(id, (kept) => {
+      const changed = changing(kept);
+      const line = changed?.entry;
+      if (line) lines.push(`${changed.workspace.name}, ${line.by}: ${line.summary}`);
+      return changed;
+    });
   return lines;
 }
 
@@ -165,6 +170,14 @@ function signedInto(copy: SharedCopy['first']): Pick<SharedCopy, 'identities'> &
   return { identities, signIn: new SignInService(identities, new CountingSecrets(), door) };
 }
 
+/** The copy's updates as this build runs, over an updater, releases and switches that a test reads. */
+function updatesTouching(): Pick<Services, 'updates'> & { readonly touched: TouchedByUpdates } {
+  const [updater, releases] = [new FakeUpdater(), new FakeReleases()];
+  const [channels, switches] = [new KeptChannel(), new KeptNightSwitch()];
+  const updates = new UpdateService(RUNNING, releases, buttonOf(updater, { channels, switches }));
+  return { updates, touched: { updater, releases, channels, switches } };
+}
+
 /** The copy answering this host, every workspace with these services: on a server unless the host is local. */
 export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}): Promise<SharedCopy> {
   const store = new MemoryWorkspaces(makeAcme());
@@ -173,9 +186,7 @@ export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}):
   const { members } = first;
   await members.keep('workspace-1', { member: makeAdministrator('omar'), by: makeEmail('nadia'), note: '' });
   const { identities, signIn } = signedInto(first.copy);
-  const [updater, releases] = [new FakeUpdater(), new FakeReleases()];
-  const [channels, switches] = [new KeptChannel(), new KeptNightSwitch()];
-  const updates = new UpdateService(RUNNING, releases, buttonOf(updater, { channels, switches }));
+  const { updates, touched } = updatesTouching();
   const [root, reports] = [folder(), new KeptReports()];
   const keys = keysOfAll();
   const over = async (workspace: CopyWorkspace): Promise<Services> => {
@@ -201,6 +212,6 @@ export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}):
   const app = makeApp(acme, { static: root, hosts: new Set([host]) }, served);
   const agentWith = (key: string): Fetch => holdingKey(app, key);
   const agentOf = (workspace: 'acme' | 'lumen'): Fetch => agentWith(`${workspace}-k3y`);
-  const touched = { updater, releases, channels, switches, identities, first: first.copy, keyLines: keys.lines };
-  return { app, send: sendingTo(app, host), agentOf, agentWith, store, members, settings: acme.settings, ...touched };
+  const held = { store, members, settings: acme.settings, first: first.copy, moment: first.moment };
+  return { app, send: sendingTo(app, host), agentOf, agentWith, identities, keyLines: keys.lines, ...held, ...touched };
 }

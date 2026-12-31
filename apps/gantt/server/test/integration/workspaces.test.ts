@@ -15,6 +15,7 @@ import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { keptCalendar } from '../../src/domain/connectedCalendar.ts';
 import { madeDraft, type Workspace, type WorkspaceDraft } from '../../src/domain/workspace.ts';
 import {
+  makeWorkspaceChanging,
   makeKey,
   makeTeamToml,
   makeWorkspaceDraft,
@@ -189,13 +190,14 @@ test("the owner is kept in lower case beside the workspace's other settings", as
   });
 });
 
-test('the day a demo was caught up to is kept beside its other settings, the last one kept winning', async () => {
+test('the day a demo was caught up to is kept beside its other settings', async () => {
   await withMigrated(async (db) => {
     const store = new DbWorkspaces(db, new Sealer(makeKey()));
     const settings = makeWorkspaceSettings({ origin: 'demo', madeOn: '2026-12-18', caughtUpTo: '2026-12-18' });
     const { id } = await keptFirst(store, makeWorkspaceDraft({ settings }));
-    await store.keepCaughtUp(id, '2027-01-20');
-    await store.keepCaughtUp(id, '2027-02-01');
+    await store.change(id, (kept) =>
+      makeWorkspaceChanging({ settings: { ...kept.settings, caughtUpTo: '2027-02-01' } })(kept),
+    );
     const read = await store.first();
     assert.deepEqual(
       [read?.settings.caughtUpTo, read?.settings.madeOn, read?.settings.origin],

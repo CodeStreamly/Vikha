@@ -13,7 +13,7 @@ import { DbWorkspaceAddresses } from '../../src/infrastructure/database/workspac
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { makeEmail } from '../factories.ts';
-import { makeKey, makeWorkspaceDraft } from '../workspaces.ts';
+import { makeWorkspaceChanging, makeKey, makeWorkspaceDraft } from '../workspaces.ts';
 import { withMigrated } from './databases.ts';
 
 /** A copy that holds Acme at `acme`: its store, Acme, its moves, and which workspace each address leads to. */
@@ -30,7 +30,7 @@ async function makeMoving(db: Kysely<Database>): Promise<Moving> {
   const acme = await store.keepBeside(makeWorkspaceDraft(), 'acme');
   const entry = { by: makeEmail('nadia'), comment: '', summary: 'Address changed' };
   const move: Moving['move'] = async (workspace, ...to) => {
-    for (const address of to) await store.keepChange({ ...workspace, address }, entry);
+    for (const address of to) await store.change(workspace.id, makeWorkspaceChanging({ address }, entry));
   };
   return { store, acme, move, led: (...asked) => Promise.all(asked.map((address) => addresses.idAt(address))) };
 }

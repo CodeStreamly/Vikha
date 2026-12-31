@@ -6,7 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { JiraCache, NoCredentials } from '../../src/infrastructure/atlassian/cache.ts';
+import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
+import { NoCredentials } from '../../src/infrastructure/atlassian/cachedItems.ts';
 import { USUAL_SHAPE, type TrackerShape } from '../../src/infrastructure/atlassian/shape.ts';
 import {
   BY_FIELD,

@@ -6,7 +6,7 @@
  * on the consent page, and each workspace's own agent key.
  *
  * @remarks
- * Acme's tasks are in its task copy and Quillbrook has none, so a plan with the title of Acme's task, `Site launched`,
+ * Acme's tasks are in its task copy and Quillbrook shows none, so a plan with the title of Acme's task, `Site launched`,
  * is Acme's; a task's key tells nothing, since what Quillbrook decided about its problems names the same one.
  * `Quillbrook launch` is what Quillbrook's payments are for. The copy is on its own machine; whose agent runs its
  * updates is asked of the same copy on a server, since on its own machine an agent of any workspace does. The releases

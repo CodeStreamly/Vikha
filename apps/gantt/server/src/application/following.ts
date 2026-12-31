@@ -11,8 +11,17 @@ interface Following {
   readonly zone: () => string;
 }
 
-/** The plan and zone of whichever workspace the copy holds at each call, so a change reaches the schedules at once. */
+/**
+ * The plan and zone of whichever workspace the copy holds at each call, so a change reaches the schedules at once.
+ *
+ * @remarks
+ * A refresh first makes sure of the workspace, as a request does: another server may have changed what is read for it.
+ */
 export function following(copy: CopyWorkspace): Following {
   const { plans, zone } = heldParts(copy);
-  return { ...plans, zone };
+  const refresh = async (): Promise<unknown> => {
+    await copy.heldAsKept();
+    return plans.refresh();
+  };
+  return { ...plans, refresh, zone };
 }

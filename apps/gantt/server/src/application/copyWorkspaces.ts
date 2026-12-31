@@ -74,8 +74,10 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
    * next time it is named.
    */
   async of(id: string): Promise<CopyWorkspace | null> {
+    if (id === this.#first.held()?.id) await this.#first.heldAsKept();
     if (id === this.#first.held()?.id) return this.#first;
     const held = await this.#opened(id);
+    await held?.heldAsKept();
     if (held === null || held.isEmpty()) {
       this.#others.delete(id);
       return null;

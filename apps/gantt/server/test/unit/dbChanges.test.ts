@@ -107,6 +107,15 @@ test('AC5: a lost connection is opened again a second later, and again while it 
   );
 });
 
+test('whoever heard a workspace before the server listened is called once it does: a change told till then was told to nobody', async () => {
+  const { changes } = heardOver();
+  const heard: string[] = [];
+  changes.hear('acme', () => heard.push('acme'));
+  const before = [...heard];
+  await changes.open();
+  assert.deepEqual([before, heard], [[], ['acme']]);
+});
+
 test('a database that cannot be reached at the start is said by its own error, and nothing stays open', async () => {
   const { changes, made } = heardOver([new Error('refused')]);
   await assert.rejects(changes.open(), /^Error: refused$/u);

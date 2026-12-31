@@ -4,14 +4,17 @@
 import type { Fixed } from '../domain/settingsRunning.ts';
 import type { Workspace } from '../domain/workspace.ts';
 import type { AuthoredCopy } from './author.ts';
+import type { Moment } from './accessPorts.ts';
 import type { CostsService } from './costs.ts';
 import type { DemoContent } from './demoPorts.ts';
 import type { OwnTasksService } from './ownTasks.ts';
 import type { PaymentsService } from './money.ts';
 import type {
   CalendarAccounts,
+  ChangeFeed,
   Clock,
   DecisionsStore,
+  ErrorReporter,
   PeopleStores,
   TakenEventsStore,
   TeamSource,
@@ -64,18 +67,27 @@ export interface Parts extends ServedParts {
 }
 
 /**
- * What the copy's workspace is kept with: the store, the files beside it, the studio a demo is filled with, its
- * members and who belongs to the copy's workspaces, whether it is the copy's first, how its parts are made, where it
- * logs.
+ * What holding a workspace takes: its store, the feed its changes are told on, by this server or another, the files
+ * beside it, how its parts are made, now, and where a change that could not be taken up is told.
  */
-export interface CopyDeps {
+export interface HoldingDeps {
   readonly store: Workspaces;
-  readonly belonging: Belonging;
+  readonly feed: Pick<ChangeFeed, 'hear'>;
   readonly files: WorkspaceFiles;
-  readonly demo: DemoContent;
-  readonly members: MembersStore;
   /** The parts over this workspace, or over none. */
   readonly partsOf: (workspace: Workspace | null) => Promise<Parts>;
+  readonly moment: Moment;
+  readonly reporter: ErrorReporter;
+}
+
+/**
+ * What the copy's workspace is kept with: what holding it takes, the studio a demo is filled with, its members and who
+ * belongs to the copy's workspaces, whether it is the copy's first, where it logs.
+ */
+export interface CopyDeps extends HoldingDeps {
+  readonly belonging: Belonging;
+  readonly demo: DemoContent;
+  readonly members: MembersStore;
   /** One line to the server's log. */
   readonly say: (line: string) => void;
   /** Whether the workspace is held beside the copy's first, so a demo made in it is kept beside the others (#379). */

@@ -15,6 +15,7 @@ import { withMatch } from '../../src/domain/trackerMatch.ts';
 import { makeEmail } from '../factories.ts';
 import {
   makeAutomation,
+  makeWorkspaceChanging,
   makeIcon,
   makeKey,
   makeTeamToml,
@@ -49,10 +50,10 @@ test('a save is read back over a new store, its token sealed, and its history sa
     const ai = { on: false, provider: 'anthropic' as const, effort: 'high' as const };
     const problems = { to: 'email', email: makeEmail('help') } as const;
     const change = makeWorkspaceChange({ token: 'token-2', ai, automations: [makeAutomation()], problems });
-    await store.keepChange(
-      changedWorkspace(kept ?? { id: '', address: '', ...makeWorkspaceDraft() }, change, {}),
-      makeEntry(),
-    );
+    await store.change(kept?.id ?? '', (held) => ({
+      workspace: changedWorkspace(held, change, {}),
+      entry: makeEntry(),
+    }));
     const read = await new DbWorkspaces(db, new Sealer(makeKey())).first();
     const { name, secrets, settings } = read ?? makeWorkspaceDraft();
     assert.deepEqual(
@@ -73,7 +74,7 @@ test('who a person said they are in the tracker is read back over a new store, n
     const store = new DbWorkspaces(db, new Sealer(makeKey()));
     const kept = (await store.keepFirst(makeWorkspaceDraft())) ?? { id: '', address: '', ...makeWorkspaceDraft() };
     const matched = withMatch(withMatch(kept, makeEmail('pat'), 'pm-1'), makeEmail('omar'), null);
-    await store.keepChange(matched, { ...makeEntry(), summary: 'Matched to Pat in Jira' });
+    await store.change(kept.id, makeWorkspaceChanging(matched, { ...makeEntry(), summary: 'Matched to Pat in Jira' }));
     const read = await new DbWorkspaces(db, new Sealer(makeKey())).first();
     assert.deepEqual(read?.settings.matches, { 'pat@acme.example': 'pm-1', 'omar@acme.example': null });
   });
@@ -83,14 +84,7 @@ test('a wipe takes the history of the settings with the workspace', async () => 
   await withMigrated(async (db) => {
     const store = new DbWorkspaces(db, new Sealer(makeKey()));
     const kept = await store.keepFirst(makeWorkspaceDraft());
-    await store.keepChange(
-      changedWorkspace(
-        kept ?? { id: '', address: '', ...makeWorkspaceDraft() },
-        makeWorkspaceChange({ token: 'token-2' }),
-        {},
-      ),
-      makeEntry(),
-    );
+    await store.change(kept?.id ?? '', makeWorkspaceChanging({ name: 'Lumen Works' }, makeEntry()));
     await store.wipe(kept?.id ?? '');
     const { rows } = await sql<{ count: string }>`SELECT count(*)::text AS count FROM workspace_log`.execute(db);
     assert.deepEqual(rows, [{ count: '0' }]);
@@ -104,7 +98,8 @@ test('#387 AC6: an icon put in is read back over a new store, and is gone once t
     assert.ok(first !== null);
     const icons: unknown[] = [];
     for (const logo of [makeIcon(), null]) {
-      await store.keepChange(changedWorkspace(first, makeWorkspaceChange({ logo, token: 'token-2' }), {}), makeEntry());
+      const change = makeWorkspaceChange({ logo, token: 'token-2' });
+      await store.change(first.id, (held) => ({ workspace: changedWorkspace(held, change, {}), entry: makeEntry() }));
       icons.push((await new DbWorkspaces(db, new Sealer(makeKey())).first())?.settings.logo);
     }
     assert.deepEqual(icons, [makeIcon(), undefined]);

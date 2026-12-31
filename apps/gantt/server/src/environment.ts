@@ -10,15 +10,19 @@
  * workspace drafted from it and in no other: a demo workspace never reads a connector or the team file.
  */
 import { projectsIn, projectsText, type FixedPart } from '@vikha/domain';
-import type { TeamSource } from './application/ports.ts';
-import { teamFrom, type Team, type TeamToml } from './domain/team.ts';
+import type { TaskSource, TeamSource } from './application/ports.ts';
+import { teamFrom, type TeamToml } from './domain/team.ts';
 import { givesAnything, originOf, type Workspace, type WorkspaceDraft } from './domain/workspace.ts';
 import type { Fixed } from './domain/settingsRunning.ts';
+import type { TrackerRead } from './domain/trackerRead.ts';
 import type { Kysely } from 'kysely';
+import { TRACKER_NAME } from './infrastructure/atlassian/mirror.ts';
 import { shapeOf, USUAL_SHAPE, type TrackerShape } from './infrastructure/atlassian/shape.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbTeam } from './infrastructure/database/team.ts';
 import { DbWorkspaces } from './infrastructure/database/workspaces.ts';
+import { DemoTracker } from './infrastructure/demo/tracker.ts';
+import { FileFirstTeam, type FiledTeam } from './infrastructure/fileFirstTeam.ts';
 import { TomlTeamFile } from './infrastructure/files.ts';
 import { copyKey, Sealer } from './infrastructure/sealing.ts';
 import type { TrackerAccount } from './infrastructure/atlassian/sources.ts';
@@ -32,6 +36,11 @@ export const DEFAULT_PLACES = {
   team: '/team/config.toml',
   payments: '/finance/payments.json',
 } as const;
+
+/** The folder under which each workspace keeps its task copy: `CACHE_DIR`/jira. */
+export function tasksRoot(env: Env): string {
+  return `${value(env, 'CACHE_DIR', DEFAULT_PLACES.data)}/jira`;
+}
 
 /** The name a workspace gets when the environment drafts it. */
 const DRAFTED_NAME = 'Workspace';
@@ -72,6 +81,22 @@ function projectsNamed(env: Env, otherwise = ''): string {
 export function accountOf(env: Env): TrackerAccount | null {
   const [email, token, site] = [emailIn(env), tokenIn(env), siteOf(env)];
   return [email, token, site].includes('') ? null : { site, email, token, projects: projectsIn(projectsNamed(env)) };
+}
+
+/** Where a task opens in the tracker: its site's `/browse/` address, empty while no account of one is connected. */
+export function browseBase(account: TrackerAccount | null): string {
+  return account === null ? '' : `${account.site}/browse/`;
+}
+
+/** The name of the tracker the tasks are pulled from: Jira's when a project of it is read or the demo stands in for it; null for none. */
+export function trackerOf(env: Env, tasks: TaskSource): string | null {
+  const isRead = (accountOf(env)?.projects.length ?? 0) > 0;
+  return isRead || tasks instanceof DemoTracker ? TRACKER_NAME : null;
+}
+
+/** The tracker's site and the projects of it that are connected, whether or not an account reads them. */
+export function connectedIn(env: Env): TrackerRead {
+  return { site: siteOf(env), projects: projectsIn(projectsNamed(env)) };
 }
 
 /** The first workspace as the environment sets it today. */
@@ -163,47 +188,6 @@ export function fixedBy(env: Env, workspace: Workspace | null): Fixed {
   return Object.fromEntries(file === null ? set : [...set, ['timezone', teamFrom(file).timezone]]);
 }
 
-/** How a team is kept in the workspace, and the team the workspace holds now, as JSON. */
-interface TeamKeeping {
-  readonly keep: (team: TeamToml) => Promise<void>;
-  readonly last: string;
-}
-
-/**
- * The team file while it is there, kept in the workspace each time it reads differently; the workspace's copy once
- * it is gone.
- *
- * @remarks
- * The file wins as an environment value does: a person taken out of it is out at once, and stays out after the file
- * is removed.
- */
-class FileFirstTeam implements TeamSource {
-  readonly #file: TomlTeamFile;
-  readonly #kept: TeamSource;
-  readonly #keep: (team: TeamToml) => Promise<void>;
-  #last: string;
-
-  /** This file over this workspace's copy: how a team is kept there, and the team it holds now (as JSON). */
-  constructor(file: TomlTeamFile, kept: TeamSource, keeping: TeamKeeping) {
-    this.#file = file;
-    this.#kept = kept;
-    this.#keep = keeping.keep;
-    this.#last = keeping.last;
-  }
-
-  /** The team as the file says it, else as the workspace keeps it. */
-  async read(): Promise<Team> {
-    const document = this.#file.documentOrNull();
-    if (document === null) return await this.#kept.read();
-    const text = JSON.stringify(document);
-    if (text !== this.#last) {
-      await this.#keep(document);
-      this.#last = text;
-    }
-    return teamFrom(document);
-  }
-}
-
 /** The copy's key: `VIKHA_KEY`, else at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default), made on the first start. */
 export function sealerOf(env: Env): Sealer {
   const file = value(env, 'VIKHA_KEY_FILE', `${value(env, 'CACHE_DIR', DEFAULT_PLACES.data)}/workspace.key`);
@@ -214,6 +198,11 @@ export function sealerOf(env: Env): Sealer {
 interface Settled {
   readonly store: DbWorkspaces;
   readonly workspace: Workspace | null;
+}
+
+/** A workspace held over its store, and the team file as this server last kept it, when it has. */
+interface Teamed extends Settled {
+  readonly filed?: FiledTeam;
 }
 
 /**
@@ -238,11 +227,12 @@ export async function settle(env: Env, db: Kysely<Database>): Promise<Settled> {
  * The workspace's team: in one drafted from the environment, the team file while it is there, kept in the workspace
  * whenever it changes; in a demo, the team the workspace keeps; nobody in an empty copy.
  */
-export function teamFor(env: Env, { store, workspace }: Settled, db: Kysely<Database>): TeamSource {
+export function teamFor(env: Env, teamed: Teamed, db: Kysely<Database>): TeamSource {
+  const { store, workspace, filed = { text: null } } = teamed;
   if (workspace === null) return { read: () => Promise.resolve(teamFrom({})) };
   const kept = new DbTeam(db, workspace.id);
   if (originOf(workspace.settings) !== 'environment') return kept;
   const keep = (team: TeamToml): Promise<void> => store.keepTeam(workspace.id, team);
-  const last = JSON.stringify(workspace.settings.team ?? null);
-  return new FileFirstTeam(teamFileOf(env), kept, { keep, last });
+  const held = JSON.stringify(workspace.settings.team ?? null);
+  return new FileFirstTeam(teamFileOf(env), kept, { keep, held, filed });
 }

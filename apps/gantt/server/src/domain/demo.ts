@@ -9,9 +9,9 @@
  * studio's life up to the day it was made, which is the day it is caught up to; each later day it is opened on adds
  * the days between.
  */
-import { cardOf, type Newcomer } from './newcomers.ts';
+import { calledBy, cardOf, type Newcomer } from './newcomers.ts';
 import type { TeamToml } from './team.ts';
-import { originOf, type WorkspaceDraft, type WorkspaceSettings } from './workspace.ts';
+import { originOf, type Workspace, type WorkspaceDraft, type WorkspaceSettings } from './workspace.ts';
 
 /** The name of a demo nobody named. */
 export const DEMO_NAME = 'Demo';
@@ -33,7 +33,7 @@ export function demoTeam(seed: TeamToml, newcomer: Newcomer, seat: string): Team
   if (people.some((person) => person.email?.toLowerCase() === email)) return seed;
   if (people.some((person) => person.account === seat)) {
     const seated = people.map((person) =>
-      person.account === seat ? { ...person, name: newcomer.name, email } : person,
+      person.account === seat ? { ...person, name: calledBy(newcomer), email } : person,
     );
     return { ...seed, person: seated };
   }
@@ -69,4 +69,11 @@ export function behindDay(settings: WorkspaceSettings | undefined, today: string
 export function withTimeOff(held: TeamToml, studio: TeamToml): TeamToml {
   const away = new Map((studio.person ?? []).map((person) => [person.account, person.away]));
   return { ...held, person: (held.person ?? []).map((person) => ({ ...person, away: away.get(person.account) })) };
+}
+
+/** The demo caught up to this day over the studio's team by then; null when it is not behind that day any more. */
+export function demoCaughtUp(demo: Workspace, studio: TeamToml, upTo: string): Workspace | null {
+  if (behindDay(demo.settings, upTo) === null) return null;
+  const team = withTimeOff(demo.settings.team ?? {}, studio);
+  return { ...demo, settings: { ...demo.settings, team, caughtUpTo: upTo } };
 }

@@ -179,8 +179,9 @@ export function withWorkspace<T>(body: (db: Kysely<Database>, url: string, id: s
 
 /** Two workspaces in the database, Acme's then Lumen Works', by id. */
 export async function twoWorkspaces(db: Kysely<Database>): Promise<[string, string]> {
-  const { rows } = await sql<{ id: string }>`insert into workspaces (name, address, created_at)
-    values ('Acme', 'acme', '2026-12-01'), ('Lumen Works', 'lumen-works', '2026-12-02') returning id::text`.execute(db);
+  const { rows } = await sql<{ id: string }>`insert into workspaces (name, address, created_at, settings)
+    select *, ${JSON.stringify(makeWorkspaceSettings())}::jsonb from (values ('Acme', 'acme', timestamptz '2026-12-01'),
+      ('Lumen Works', 'lumen-works', '2026-12-02')) as made returning id::text`.execute(db);
   const [acme, lumen] = rows.map((row) => row.id);
   assert.ok(acme !== undefined && lumen !== undefined);
   return [acme, lumen];

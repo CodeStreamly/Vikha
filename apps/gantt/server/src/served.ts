@@ -6,9 +6,7 @@
  *
  * @remarks
  * Built by the composition root (`wiring.ts`). Each workspace's settings, agent key and agents' access are its own
- * stores, over the workspace it holds at each moment, so the copy's first follows one made after a delete. The
- * copy's task copies sit one folder per workspace; the one a copy kept before that is moved into its first's at the
- * start.
+ * stores, over the workspace it holds at each moment, so the copy's first follows one made after a delete.
  */
 import type { Kysely } from 'kysely';
 import { AgentKeyService } from './application/agentKey.ts';
@@ -16,36 +14,29 @@ import type { AgentKeys } from './application/agentKeyPorts.ts';
 import type { CalendarConnecting } from './application/calendarConnecting.ts';
 import { agentAccessOver } from './application/connections.ts';
 import { ChangesService } from './application/changes.ts';
-import { CopyWorkspaces } from './application/copyWorkspaces.ts';
+import type { CopyWorkspaces } from './application/copyWorkspaces.ts';
 import { EntryService, type NamedCopy } from './application/entry.ts';
 import { planEventsOver } from './application/planEvents.ts';
 import { heldPeople } from './application/heldPeople.ts';
 import type { OwnSignIn } from './application/ownSignIn.ts';
-import type { ChangeFeed, ErrorReporter, PeopleStores, SettingsStore } from './application/ports.ts';
+import type { ChangeFeed, PeopleStores, SettingsStore } from './application/ports.ts';
 import { doorOf } from './application/signInDoor.ts';
 import type { TeamAccess } from './application/teamAccess.ts';
 import { trackerServed, type TrackerServed } from './application/trackerProjects.ts';
-import { heldParts, type Parts } from './application/copyParts.ts';
-import { CopyWorkspace } from './application/workspace.ts';
+import { heldParts } from './application/copyParts.ts';
+import type { CopyWorkspace } from './application/workspace.ts';
 import { WorkspaceCalendar } from './application/workspaceCalendar.ts';
-import type { Workspace } from './domain/workspace.ts';
-import { accountsOver, membersOf, signInFor, teamOver } from './copySignIn.ts';
-import { settle, type Env } from './environment.ts';
+import { membersOf, signInFor, teamOver } from './copySignIn.ts';
+import type { Env } from './environment.ts';
 import { trackerAccounts } from './infrastructure/atlassian/sources.ts';
-import { DbBelonging } from './infrastructure/database/belonging.ts';
 import { DbEnteredNames } from './infrastructure/database/enteredNames.ts';
 import { invitationsOver } from './infrastructure/database/invitations.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbAgentConnections } from './infrastructure/database/agentConnections.ts';
 import { workspaceStores } from './infrastructure/database/stores.ts';
-import { DbVisits } from './infrastructure/database/visits.ts';
-import { STUDIO } from './infrastructure/demo/content.ts';
 import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
-import { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
 import type { Services } from './interface/services.ts';
-import { logLine } from './interface/log.ts';
-import { partsFor, tasksRoot } from './parts.ts';
 
 /** What every workspace's services share: the version and build, the rates, updates, reporter and sign-in's setup. */
 export type CopyWide = Pick<
@@ -207,37 +198,4 @@ export function servicesOf(around: Around, workspace: CopyWorkspace): Services {
     },
   };
   return Object.defineProperties(services, { ...gettersOf(parts), ...gettersOf(access) });
-}
-
-/** What the copy's workspaces share beside its database: its own sign-in client, and where failures are told. */
-interface CopyHas {
-  readonly own: OwnSignIn;
-  readonly reporter: ErrorReporter;
-}
-
-/**
- * The copy's workspaces over its database: its first settled at the start (`settle`), with the task copy an older copy
- * kept moved into its folder; the others opened as requests name them, the environment speaking for none of them.
- */
-export async function copyOver(given: Env, db: Kysely<Database>, { own, reporter }: CopyHas): Promise<CopyWorkspaces> {
-  const { store, workspace } = await settle(given, db);
-  const folders = new WorkspaceFolders(tasksRoot(given));
-  if (workspace !== null) folders.moveOldTasks(workspace.id);
-  const ground = { env: given, db, store, folders, accounts: accountsOver(given, own), reporter };
-  const belonging = new DbBelonging(db);
-  const deps = {
-    store,
-    belonging,
-    files: folders,
-    demo: STUDIO,
-    members: membersOf(db),
-    partsOf: (held: Workspace | null) => partsFor({ ...ground, isFirst: true }, held),
-    say: logLine.bind(null, 'info'),
-  };
-  const first = await CopyWorkspace.open(deps, workspace);
-  const besideParts = (held: Workspace | null): Promise<Parts> => partsFor({ ...ground, isFirst: false }, held);
-  const beside = { ...deps, partsOf: besideParts, isBeside: true };
-  const open = (opened: Workspace | null): Promise<CopyWorkspace> => CopyWorkspace.open(beside, opened);
-  const teamOf = teamOver(given, { own, reporter }, deps.members);
-  return new CopyWorkspaces(first, { store, belonging, visits: new DbVisits(db), open, teamOf });
 }

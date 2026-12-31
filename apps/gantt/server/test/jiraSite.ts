@@ -71,26 +71,36 @@ export class FakeJira {
   hidden: string | null = null;
   /** Whether a page of projects says that it is the last; else how many there are. */
   isSayingLast = true;
+  /** The site's address. */
+  site = 'https://acme.example';
   /** The status every request is answered with; null while the site answers. */
   refusing: number | null = null;
+  /** The status a task asked for whole is answered with; null while the site answers it. */
+  refusingTasks: number | null = null;
+  /** What each answer waits for; none waits unless a test says. */
+  answering: Promise<void> = Promise.resolve();
+  /** The minute it is where the tasks are pulled. */
+  minute = '2026-12-03T19:40';
   readonly asked: HttpRequest[] = [];
 
   /** What sends to this site. */
-  readonly send: Send = (request) => {
+  readonly send: Send = async (request) => {
     this.asked.push(request);
-    return Promise.resolve(this.refusing === null ? this.#answer(request) : answer('no', this.refusing));
+    await this.answering;
+    return this.refusing === null ? this.#answer(request) : answer('no', this.refusing);
   };
 
   /** The account over this site. */
   fakeAccount(): Atlassian {
-    const signedIn = { site: 'https://acme.example', email: makeEmail('pm'), token: 'token-1' };
+    const signedIn = { site: this.site, email: makeEmail('pm'), token: 'token-1' };
     return { ...signedIn, send: this.send, waiting: new RecordedWaits() };
   }
 
-  /** The mirror of these of its projects in the cache of this folder. */
-  mirror(folder: string, projects: TrackerProjects, shape: TrackerShape = USUAL_SHAPE): JiraMirror {
+  /** The mirror of these of its projects in this cache, or in the cache of this folder. */
+  mirror(folder: string | JiraCache, projects: TrackerProjects, shape: TrackerShape = USUAL_SHAPE): JiraMirror {
     const api = new JiraApi(this.fakeAccount(), projects, shape);
-    return new JiraMirror(api, new JiraCache(folder), () => '2026-12-03T19:40');
+    const cache = typeof folder === 'string' ? new JiraCache(folder) : folder;
+    return new JiraMirror(api, cache, () => this.minute);
   }
 
   /** The keys of the tasks fetched whole, sorted, from the request numbered `since` on. */
@@ -147,6 +157,7 @@ export class FakeJira {
 
   /** The task a path names, with the fields asked; 404 for one the site does not have. */
   #task(url: URL): HttpAnswer {
+    if (this.refusingTasks !== null) return answer('no', this.refusingTasks);
     const task = this.tasks.find(({ key }) => url.pathname.endsWith(`/issue/${key}`));
     if (task === undefined) return answer('No such issue', 404);
     const fields = this.#asked(task, (url.searchParams.get('fields') ?? '').split(','));

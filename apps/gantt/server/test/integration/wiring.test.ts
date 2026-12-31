@@ -18,7 +18,7 @@ import { DbAgentKeys } from '../../src/infrastructure/database/agentKeys.ts';
 import { hasAgentKey } from '../../src/interface/agentKey.ts';
 import { ConfluencePriorities } from '../../src/infrastructure/atlassian/confluence.ts';
 import { JiraMirror } from '../../src/infrastructure/atlassian/mirror.ts';
-import { NoCredentials } from '../../src/infrastructure/atlassian/cache.ts';
+import { NoCredentials } from '../../src/infrastructure/atlassian/cachedItems.ts';
 import { atlassian, timeOffCalendar } from '../../src/parts.ts';
 import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
 import { start } from '../../src/wiring.ts';
@@ -166,7 +166,7 @@ test('the agent-key command says a new key once, and only that key opens the cop
 test('Jira is mirrored only when the whole account is set', () => {
   const root = folder();
   const account = makeAccountEnv();
-  const copy = { folder: join(root, 'jira'), shape: USUAL_SHAPE };
+  const copy = { folder: join(root, 'jira'), lasting: null, shape: USUAL_SHAPE };
   const [without, none] = atlassian({ ...account, CACHE_DIR: root }, 'Europe/Kyiv', copy);
   const [mirrored, page] = atlassian({ ...account, CONFLUENCE_TOKEN: 't', CACHE_DIR: root }, 'Europe/Kyiv', copy);
   const [, ranked] = atlassian(
@@ -288,10 +288,8 @@ test('a pull from Jira is stamped with the minute in the team time zone', async 
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-03T18:15:00Z') });
   try {
     const site = { ATLASSIAN_SITE: 'https://93.184.216.34' };
-    const [mirror] = atlassian({ ...makeAccountEnv(), ...site, CONFLUENCE_TOKEN: 't' }, 'Europe/Kyiv', {
-      folder: folder(),
-      shape: USUAL_SHAPE,
-    });
+    const copy = { folder: folder(), lasting: null, shape: USUAL_SHAPE };
+    const [mirror] = atlassian({ ...makeAccountEnv(), ...site, CONFLUENCE_TOKEN: 't' }, 'Europe/Kyiv', copy);
     await mirror.pull();
     assert.equal(await mirror.pulledAt(), '2026-12-03T20:15');
   } finally {

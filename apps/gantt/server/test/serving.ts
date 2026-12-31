@@ -17,11 +17,12 @@ import { Sealer } from '../src/infrastructure/sealing.ts';
 import { CostsService } from '../src/application/costs.ts';
 import { PaymentsService, type Books } from '../src/application/money.ts';
 import type { Clock, ErrorReporter } from '../src/application/ports.ts';
-import { RateService } from '../src/application/rates.ts';
 import { PlanEventsService } from '../src/application/planEvents.ts';
+import { ratesToday, type PlanRates, type RateService } from '../src/application/rates.ts';
 import { PlanService } from '../src/application/refresh.ts';
 import { UpdateService } from '../src/application/updates.ts';
-import { JiraCache, NoCredentials } from '../src/infrastructure/atlassian/cache.ts';
+import { JiraCache } from '../src/infrastructure/atlassian/cache.ts';
+import { NoCredentials } from '../src/infrastructure/atlassian/cachedItems.ts';
 import { TomlTeamFile } from '../src/infrastructure/files.ts';
 import { serve } from '../src/interface/server.ts';
 import { makeApp } from '../src/interface/http.ts';
@@ -35,7 +36,8 @@ import { makeRecords } from './memoryRecords.ts';
 import { profilesOver } from './profiles.ts';
 import { MemoryTasks, tasksOver } from './memoryTasks.ts';
 import { MemoryProjects, namingOver } from './projects.ts';
-import { FakeNbu, FIXTURES, loadedPayments, MemoryRates, rawItems, type MemoryPayments } from './support.ts';
+import { ratesOver } from './rates.ts';
+import { FIXTURES, loadedPayments, rawItems, type MemoryPayments } from './support.ts';
 import { FakeReleases, RUNNING } from './updating.ts';
 import { accessOver, CountingSecrets, StoppedMoment } from './access.ts';
 import { backupOver, MemoryBackupLog, MemoryDataFiles } from './backingUp.ts';
@@ -77,6 +79,12 @@ function filledCache(root: string): JiraCache {
   return cache;
 }
 
+/** The official rates of the tests, for a day and as a plan is offered them. */
+function officialRates(reporter: ErrorReporter): [RateService, PlanRates] {
+  const official = ratesOver({ clock: CLOCK, reporter });
+  return [official, ratesToday(official, CLOCK, reporter)];
+}
+
 /** The use cases over the fixtures: Jira from a cache, no credentials, payments (the fixtures' unless given) and costs in memory. */
 export async function services(root: string, reporter: ErrorReporter, kept?: MemoryPayments): Promise<Services> {
   const cache = filledCache(root);
@@ -84,7 +92,8 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   const [payments, profiles] = [kept ?? (await loadedPayments()), profilesOver(records.profiles)];
   const { costs, decisions, timeOff, cards, notes, work } = records;
   const [team, ownTasks] = [new TomlTeamFile(`${FIXTURES}config.toml`), new MemoryTasks(work, projects)];
-  const own = { payments, costs, projects, decisions, timeOff, cards, profiles, work, ownTasks };
+  const [official, rates] = officialRates(reporter);
+  const own = { payments, costs, projects, decisions, timeOff, cards, profiles, work, ownTasks, rates };
   const plans = new PlanService({ tasks: new NoCredentials(cache), team, clock: CLOCK, ...own });
   const books: Books = { payments, plans, clock: CLOCK };
   const { copy: workspace } = await openKeptCopy();
@@ -99,7 +108,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     planEvents: new PlanEventsService({ plans, copy: workspace, clock: CLOCK, settings }),
     settings,
     money: new PaymentsService(books),
-    rates: new RateService(new FakeNbu(), new MemoryRates(), CLOCK),
+    rates: official,
     costs: new CostsService(costs, { ...books, team }),
     projects: namingOver(projects, { plans, clock: CLOCK }),
     tasks: tasksOver(ownTasks, { plans, clock: CLOCK }),

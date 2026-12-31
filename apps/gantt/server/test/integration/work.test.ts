@@ -30,7 +30,7 @@ import {
   statusCalled,
   typeCalled,
 } from '../work.ts';
-import { makeKey, makeWorkspaceDraft } from '../workspaces.ts';
+import { makeWorkspaceChanging, makeKey, makeWorkspaceDraft } from '../workspaces.ts';
 import { queriesOf, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
 
 /** Who changes the lists, and why. */
@@ -233,7 +233,7 @@ test('a workspace is made with the starting lists, and what it replaced stays aw
     await change(() => makeTypeAdded());
     for (const { id } of USUAL_WORK.statuses) await change((held) => makeStatusRemoved(statusCalled(held, id)));
     for (const word of ['story', 'task', 'bug']) await change((held) => makeTypeRemoved(typeCalled(held, word)));
-    await workspaces.keepChange({ ...first }, { ...WHY, summary: 'Renamed' });
+    await workspaces.change(first.id, makeWorkspaceChanging({}, { ...WHY, summary: 'Renamed' }));
     const beside = await workspaces.keepBeside(makeWorkspaceDraft(), 'beside');
     const { statuses, types } = await store.read();
     assert.deepEqual(

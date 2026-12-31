@@ -16,12 +16,14 @@ export type { ChangeFeed } from './changePorts.ts';
 export type { DecisionsStore, KeptDecisions } from './decisionPorts.ts';
 export type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from './paymentPorts.ts';
 export type { ProjectsStore, ProjectWriting } from './projectPorts.ts';
+export type { CopiedTask, PullDone, PullFound, PullKept } from './taskCopyPorts.ts';
+export type { ExchangeRates, RatesCache } from './ratePorts.ts';
 export type { CommentSaid, OwnTasksStore, TaskMaking } from './taskPorts.ts';
 export type { WorkChanging, WorkReason, WorkStore } from './workPorts.ts';
 export type { EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';
 export type { CopyClients, SignInTrials, TrialProvider } from './signInTrialPorts.ts';
 export type { InvitationsStore, SentInvitation } from './invitationPorts.ts';
-export type { CalendarTaken, TakenEventsStore, TimeOffCalendar, TimeOffStore } from './timeOffPorts.ts';
+export type { CalendarReadAt, CalendarTaken, TakenEventsStore, TimeOffCalendar, TimeOffStore } from './timeOffPorts.ts';
 export type { CardsStore, NotesStore, PeopleStores, PersonNote } from './peoplePorts.ts';
 export type { BuildFeed, ChannelStore, NightSwitchStore } from './updatePorts.ts';
 export type {
@@ -39,6 +41,16 @@ export type { RoleChange, RolesHeld, RolesStore } from './rolePorts.ts';
 export type { MembersStore, SeatChange, SeatsKept, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
 /** A pull refused because the workspace has no task source connected yet: a state to show, not a failure. */
 export class NotConnectedError extends Error {}
+/** A pull dropped because the workspace's settings read the tracker for something else by the time it ended. */
+export class ReadOtherwiseError extends Error {
+  /** The error's name, as reports show it. */
+  override readonly name = 'ReadOtherwiseError';
+
+  /** The refusal, in words for whoever asked for the pull. */
+  constructor() {
+    super('the tracker was connected otherwise while its tasks were read: read them again');
+  }
+}
 /** A read or a write that was not made because the database is away for a moment: restarting, or not up yet. */
 export class StoreAwayError extends Error {}
 
@@ -58,6 +70,10 @@ export interface TaskSource {
   pulledAt(): Promise<string>;
   /** How its pulls go, kept with the tasks; null when nothing can go stale: no source is set, or it is an invented one. */
   pullState(): Promise<PullState | null>;
+  /** The number of the last pull, by any server, that changed the tasks; absent where no other server pulls them. */
+  standing?(): Promise<number>;
+  /** Another server told of a change, which may be a pull: the next read makes sure. */
+  doubt?(): void;
 }
 
 /** The page that ranks the projects. */
@@ -116,20 +132,6 @@ export interface CostsStore {
    * @throws ConflictError when its log is no longer at the version the restore was opened on.
    */
   restore(opened: Opened, entry: LogEntry<CostAction>): Promise<StoredCost>;
-}
-
-/** The official exchange rates of the hryvnia. */
-export interface ExchangeRates {
-  /** Hryvnias per one unit on that day; null when the source has none; rejects when it cannot be reached. */
-  uah(day: string, currency: string): Promise<number | null>;
-}
-
-/** Official rates once fetched: an official rate of a past day never changes. */
-export interface RatesCache {
-  /** The rate kept, or null. */
-  get(day: string, currency: string): Promise<number | null>;
-  /** Keep a rate. */
-  put(day: string, currency: string, uah: number): Promise<void>;
 }
 
 /** Now, in the team's time zone. */

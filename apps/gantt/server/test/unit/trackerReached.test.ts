@@ -34,7 +34,9 @@ afterEach(() => {
 /** Why the tasks and the priorities of a tracker at this address were not read. */
 async function refusedAt(site: string): Promise<unknown[]> {
   const account = { site, email: makeEmail('me'), token: 'tok-1', projects: ['AC'] };
-  const places = { cache: new JiraCache(folder()), page: '42', shape: USUAL_SHAPE };
+  const connected = { site, projects: account.projects };
+  const own = { cache: new JiraCache(folder()), lasting: null, shape: USUAL_SHAPE };
+  const places = { ...own, connected, page: '42' };
   const [tasks, priorities] = trackerSources(account, places, 'UTC');
   assert.ok(priorities !== null);
   const told = await Promise.allSettled([tasks.pull(), priorities.read()]);

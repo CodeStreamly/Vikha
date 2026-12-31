@@ -11,7 +11,7 @@
 import type { ColumnType, Generated } from 'kysely';
 import type { AgentTables } from './agentTables.ts';
 import type { PlanTables } from './decisionTables.ts';
-import type { InvitationTables, LogColumns, SignInTables, UpdateTables } from './updateTables.ts';
+import type { InvitationTables, LogColumns, SignInTables, TrackerTables, UpdateTables } from './updateTables.ts';
 
 /** A numeric column: text read, a decimal text or a number written. */
 type Numeric = ColumnType<string, string | number, string | number>;
@@ -54,15 +54,18 @@ interface WorkspaceLogTable {
   created_at: Defaulted<string>;
 }
 
-/** The planning rates and when the payments were imported, one row. */
+/** The planning rates, whose each taken from a source is, and since when there are payments, one row. */
 interface FinanceTable {
   /** The workspace the row belongs to. */
   workspace_id: string;
   id: number;
   reporting: string;
   rates: Json;
+  /** Whose the rates taken from a source are, by currency; one a file gave has no entry. */
+  rate_sources: Json;
   paid_share: Numeric;
-  since: string;
+  /** Null while no payment was imported or added: the row then keeps the rates of other records alone. */
+  since: string | null;
 }
 
 /** The client payments. */
@@ -75,11 +78,23 @@ export interface PaymentsTable {
   title: string;
   epic: string | null;
   task: string | null;
-  amount: Numeric;
+  /** Null while nobody knows it: `amount_why` then says why, and `awaited_since` since when the client works it out. */
+  amount: ColumnType<string | null, string | number | null, string | number | null>;
   currency: string;
+  amount_why: string | null;
+  awaited_since: string | null;
   due_by_contract: string | null;
   terms_days: number;
   trigger: string;
+  /** What the payment in question depends on, who said so and when; all null while nobody doubts that it comes. */
+  question_on: string | null;
+  question_by: string | null;
+  question_at: string | null;
+  /** How the payment was taken out, why, by whom and when; all null for one that stands. */
+  out_kind: string | null;
+  out_comment: string | null;
+  out_by: string | null;
+  out_at: string | null;
 }
 
 /** The invoices of a payment, in order. */
@@ -114,7 +129,7 @@ interface PaymentLogTable extends LogColumns {
   removed: ColumnType<unknown, string | null | undefined, never>;
   /** On a step that added, restored or changed one receipt, the receipt as it became, as JSON; null on every other step. */
   added: ColumnType<unknown, string | null | undefined, never>;
-  /** On a step that changed the payment's terms, those before it as JSON; null on every other step. */
+  /** What a step changed of the payment itself, as it was before, as JSON; null on every other step. */
   terms_before: ColumnType<unknown, string | null | undefined, never>;
 }
 
@@ -154,12 +169,14 @@ interface NbuRatesTable {
   fetched_at: Defaulted<string>;
 }
 
-/** Procurements and referral fees. */
+/** Procurements, referral fees and the company's other costs. */
 export interface CostsTable {
   /** The workspace the row belongs to. */
   workspace_id: string;
   id: string;
   kind: string;
+  /** What another cost of the company (`overhead`) is for; null for every other kind. */
+  category: string | null;
   title: string;
   vendor: string;
   project: string | null;
@@ -210,7 +227,15 @@ interface CostTables {
 
 /** Every table: the workspace and the copy's mark, the shared settings, rates, updates, sign-in, money and agents. */
 export interface Database
-  extends PaymentTables, CostTables, PlanTables, AgentTables, UpdateTables, SignInTables, InvitationTables {
+  extends
+    PaymentTables,
+    CostTables,
+    PlanTables,
+    AgentTables,
+    TrackerTables,
+    UpdateTables,
+    SignInTables,
+    InvitationTables {
   settings: SettingsTable;
   workspaces: WorkspacesTable;
   workspace_log: WorkspaceLogTable;

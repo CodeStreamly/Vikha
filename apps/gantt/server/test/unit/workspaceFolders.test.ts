@@ -37,6 +37,15 @@ test("each workspace's task copy is a folder of its own, and an empty copy's is 
   );
 });
 
+test("the turns over a workspace's folder are one for whoever asks, and new once its task copy is removed", async () => {
+  const folders = new WorkspaceFolders(join(folder(), 'jira'));
+  const acme = folders.lineOf('acme');
+  const again = folders.lineOf('acme');
+  const other = folders.lineOf('quillbrook');
+  await folders.dropTasks('acme');
+  assert.deepEqual([again === acme, other === acme, folders.lineOf('acme') === acme], [true, false, false]);
+});
+
 test("the task copy an older copy kept at the root moves into its first workspace's folder, once", () => {
   const root = join(folder(), 'jira');
   plantTasks(root, '{"old":1}');

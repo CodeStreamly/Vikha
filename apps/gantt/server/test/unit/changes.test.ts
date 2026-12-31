@@ -60,11 +60,12 @@ test('a change of the workspace heard before this server holds it is read once i
   const [feed, over] = [new MemoryFeed(), await services(folder(), new KeptReports())];
   const { changes } = followedOver({ ...over, workspace: copy }, feed);
   const keeping = Promise.withResolvers<null>();
-  const keepChange = store.keepChange.bind(store);
-  store.keepChange = async (...change) => {
-    await keepChange(...change);
+  const change = store.change.bind(store);
+  store.change = async (...changing) => {
+    const after = await change(...changing);
     feed.tell('workspace-1');
     await keeping.promise;
+    return after;
   };
   const stop = new AbortController();
   const marks = changes.marks(OWNER, stop.signal);

@@ -10,8 +10,10 @@ import type { WorkspaceAutomation, WorkspaceChange, WorkspaceHolidays } from '@v
 import type { TeamToml } from '../src/domain/team.ts';
 import type { Fixed } from '../src/domain/settingsRunning.ts';
 import type { SettingsSaver } from '../src/domain/workspaceChange.ts';
-import type { WorkspaceDraft, WorkspaceSecrets, WorkspaceSettings } from '../src/domain/workspace.ts';
+import type { WorkspaceChanging, WorkspaceEntry } from '../src/application/workspacePorts.ts';
+import type { Workspace, WorkspaceDraft, WorkspaceSecrets, WorkspaceSettings } from '../src/domain/workspace.ts';
 import { OWNERS_RIGHTS } from '../src/domain/rights.ts';
+import { makeEmail } from './factories.ts';
 
 /** What Acme's workspace connects to: its tracker at acme.example, its time off calendar. */
 export function makeWorkspaceSettings(over: Partial<WorkspaceSettings> = {}): WorkspaceSettings {
@@ -27,6 +29,14 @@ export function makeWorkspaceSecrets(over: Partial<WorkspaceSecrets> = {}): Work
 /** Acme's workspace before it is kept. */
 export function makeWorkspaceDraft(over: Partial<WorkspaceDraft> = {}): WorkspaceDraft {
   return { name: 'Acme', settings: makeWorkspaceSettings(), secrets: makeWorkspaceSecrets(), ...over };
+}
+
+/** The change that keeps the workspace as its store has it but for these, with this line in its history (null: none). */
+export function makeWorkspaceChanging(
+  over: Partial<Workspace>,
+  entry: WorkspaceEntry | null = null,
+): WorkspaceChanging {
+  return (kept) => ({ workspace: { ...kept, ...over }, entry });
 }
 
 /** The environment that sets Acme's workspace today: its tracker, account, token, priorities page and calendar. */
@@ -49,6 +59,11 @@ export function makeTeamToml(over: Partial<TeamToml> = {}): TeamToml {
     person: [{ name: 'Dana', account: 'dev-1', week_hours: 30, aliases: [], away: [] }],
     ...over,
   };
+}
+
+/** Omar on a team as it is kept: twenty hours a week, by the address he signs in with. */
+export function makeTeammate(): NonNullable<TeamToml['person']>[number] {
+  return { name: 'Omar', account: 'dev-9', email: makeEmail('omar'), week_hours: 20, aliases: [], away: [] };
 }
 
 /** A 32-byte key, every byte the one given. */

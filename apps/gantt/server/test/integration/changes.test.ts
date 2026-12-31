@@ -5,14 +5,14 @@
  * a sync with the tracker tells it, a lost connection is opened again, and a server told to stop ends its streams.
  *
  * @remarks
- * What a write told is counted by telling another workspace after it, on the same channel: PostgreSQL hands the
- * notifications over in the order they were committed, so once that one is heard, the write's own have been.
+ * What a write told is counted until another workspace, told after it, is heard: PostgreSQL keeps their order.
  */
 import assert from 'node:assert/strict';
 import { Socket } from 'node:net';
 import { workspaceMember, type CostAction } from '@vikha/domain';
 import { sql, type Kysely } from 'kysely';
 import { test, vi } from 'vitest';
+import { startingFinance } from '../../src/domain/importing.ts';
 import { DbAgentConnections } from '../../src/infrastructure/database/agentConnections.ts';
 import { changing, DbChanges, listenerAt, tellChanged } from '../../src/infrastructure/database/changes.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
@@ -31,9 +31,10 @@ import { makeEmail, makeLogEntry, makeReceipt, makeStoredFee } from '../factorie
 import { folder, KeptReports, servedUntilStopped } from '../serving.ts';
 import { cookieHeader, cookiesSet } from '../signingIn.ts';
 import { FIXTURES, importedDoc } from '../support.ts';
-import { makeKey, makeTeamToml, makeWorkspaceDraft } from '../workspaces.ts';
+import { makeWorkspaceChanging, makeKey, makeTeamToml, makeWorkspaceDraft } from '../workspaces.ts';
 import { twoWorkspaces, withDatabase, withMigrated } from './databases.ts';
 import { heldBy, workspaceTables } from './quillbrook.ts';
+import { connectTrackers } from './trackedWorkspaces.ts';
 import {
   clientsConnected,
   decisionsMade,
@@ -45,15 +46,16 @@ import {
   type Write,
 } from './workspaceWrites.ts';
 
+vi.mock('../../src/infrastructure/http.ts', async (original) => (await import('./offline.ts')).offline(original));
+
 /**
  * The workspace tables no open page follows, by name: a write in them tells nothing.
  *
  * @remarks
- * The mark a page follows (`src/domain/seenMark.ts`) is read from none of them: a note on a person is its author's
- * alone, who is given their notes as the page opens (#12), and the day a person came in is as of the last read of their
- * list of workspaces (#388).
+ * The mark a page follows (`src/domain/seenMark.ts`) is read from none: a note on a person is its author's alone (#12),
+ * a tracker's tasks are told once the plan is drawn from them (#235), a visit with the list of workspaces (#388).
  */
-const SILENT = ['person_notes', 'workspace_visits'];
+const SILENT = ['person_notes', 'tracker_pulls', 'tracker_tasks', 'workspace_visits'];
 
 /** Every write the stores make of what a page shows of the workspace, in an order in which each one can be made. */
 function writesIn(db: Kysely<Database>, id: string): Write[] {
@@ -65,15 +67,16 @@ function writesIn(db: Kysely<Database>, id: string): Write[] {
     makeLogEntry(action, { comment: 'bank' });
   const received = makeLogEntry('receipt.add', { comment: 'bank' });
   const entry = { by: makeEmail(), comment: '', summary: 'Renamed' };
-  const renamed = { id, address: 'acme', ...makeWorkspaceDraft({ name: 'Acme Works' }) };
+  const renamed = makeWorkspaceDraft({ name: 'Acme Works' });
   return [
     ['owner', () => workspaces.keepOwner(id, makeEmail())],
     ['team', () => workspaces.keepTeam(id, makeTeamToml())],
-    ['caught up', () => workspaces.keepCaughtUp(id, '2026-12-03')],
-    ['workspace', () => workspaces.keepChange(renamed, entry)],
-    ['workspace moved', () => workspaces.keepChange({ ...renamed, address: 'acme-works' }, entry)],
+    ['workspace', () => workspaces.change(id, makeWorkspaceChanging(renamed, entry))],
+    ['workspace with no line', () => workspaces.change(id, makeWorkspaceChanging({ name: 'Acme' }))],
+    ['workspace moved', () => workspaces.change(id, makeWorkspaceChanging({ address: 'acme-works' }, entry))],
     ['member', () => new DbMembers(db, assert.fail).change(id, seatOf({ member, by: makeEmail('nadia'), note: '' }))],
     ['settings', () => settings.keep('{"motto": "Ship it"}', null)],
+    ['rates taken', () => payments.keepRates(startingFinance(null))],
     ['import', () => payments.load(importedDoc(), '2026-12-01T10:00')],
     ['receipts', () => payments.keepReceipts({ id: 'PL-1', seen: 0 }, [makeReceipt()], received)],
     ['cost', () => costs.keep(makeStoredFee(), step('cost.add'), 0)],
@@ -165,9 +168,11 @@ test('a write in a table no open page follows tells nothing, and each such table
   await withMigrated(async (db, url) => {
     await whileHearing(url, async (changes) => {
       const ids = await twoWorkspaces(db);
+      await connectTrackers(db);
       const [told, touched] = await made({ db, changes }, ids, untold(db, ids[0]));
       const none = [
         ['note on a person', 0],
+        ['tasks pulled', 0],
         ['visit', 0],
       ];
       assert.deepEqual([told, [...touched].sort()], [none, SILENT]);

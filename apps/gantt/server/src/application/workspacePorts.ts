@@ -4,7 +4,6 @@
 import type { Role, WorkspaceMember } from '@vikha/domain';
 import type { RoleWord } from '../domain/rolesTold.ts';
 import type { Newcomer } from '../domain/newcomers.ts';
-import type { TeamToml } from '../domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
 import type { RolesStore } from './rolePorts.ts';
 
@@ -14,6 +13,10 @@ export interface Workspaces {
   first(): Promise<Workspace | null>;
   /** The workspace with this id; null when there is none. */
   byId(id: string): Promise<Workspace | null>;
+  /** The same, with which of its keepings it is. */
+  asKept(id: string): Promise<KeptWorkspace | null>;
+  /** Which of its keepings the workspace with this id is at now; null when there is none. */
+  keepingOf(id: string): Promise<string | null>;
   /** Whether the copy has ever held a workspace, the deleted ones included. */
   hadOne(): Promise<boolean>;
   /** Whether the copy holds any workspace now. */
@@ -34,20 +37,39 @@ export interface Workspaces {
    * @throws AddressTakenError when another workspace has the address.
    */
   keepBeside(draft: WorkspaceDraft, address: string | null): Promise<Workspace>;
-  /** Keep this team in the workspace, in place of the one it holds. */
-  keepTeam(id: string, team: TeamToml): Promise<void>;
-  /** Keep the day a demo workspace was last caught up to, `YYYY-MM-DD`. */
-  keepCaughtUp(id: string, day: string): Promise<void>;
   /** Keep this email, lower case, as the workspace's owner when it has none: false when it has one already. */
   keepOwner(id: string, email: string): Promise<boolean>;
   /** Delete the workspace with this id and every row of its data for good, at once; the copy's mark stays. */
   wipe(id: string): Promise<void>;
   /**
-   * Keep the workspace's name, settings and tokens as they are in it, and the entry in its history, the example's rows
-   * it names deleted for good, in one transaction.
+   * Keep what the change makes of the workspace with this id as it is kept at that moment, whichever server kept it
+   * last, with its line in the history, the example's rows that line names deleted for good: all of it or nothing.
+   *
+   * @remarks
+   * Of two changes at once the second is made of what the first left. Nothing is written when the change makes null.
+   *
+   * @throws RefusedError when the workspace is kept no more; AddressTakenError when another has the address; what the
+   * change throws.
    */
-  keepChange(workspace: Workspace, entry: WorkspaceEntry): Promise<void>;
+  change(id: string, changing: WorkspaceChanging): Promise<WorkspaceAfter>;
 }
+
+/** A workspace as its store keeps it, and which of its keepings that is: every write of it, by any server, makes another. */
+export interface KeptWorkspace {
+  readonly workspace: Workspace;
+  /** Told apart from another, and nothing else: neither shown nor put in an order. */
+  readonly keeping: string;
+}
+
+/** A workspace after a change, and the keeping the change was made of: its own when nothing was written. */
+export interface WorkspaceAfter extends KeptWorkspace {
+  readonly over: string;
+}
+
+/** What a change makes of the workspace as kept: the one kept next with its line in the history (null: none); null: nothing. */
+export type WorkspaceChanging = (
+  kept: Workspace,
+) => { readonly workspace: Workspace; readonly entry: WorkspaceEntry | null } | null;
 
 /** A change to the workspace's settings as its history keeps it: who made it (their email), why, and what it changed. */
 export interface WorkspaceEntry {

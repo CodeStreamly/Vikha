@@ -179,7 +179,7 @@ test("the cache keeps a user's account type", () => {
     fields: { summary: 'x' },
     changelog: { histories: [{ created: '2026-12-01T10:00:00.000+0200', author: bot, items: [] }] },
   });
-  assert.deepEqual(cache.items()[0]?.changelog?.histories?.[0]?.author, bot);
+  assert.deepEqual(cache.item(cache.keys()[0] ?? '').changelog?.histories?.[0]?.author, bot);
 });
 
 test('a pull fetches only what changed', async () => {

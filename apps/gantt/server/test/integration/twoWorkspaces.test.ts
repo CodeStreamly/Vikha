@@ -3,18 +3,21 @@
 /**
  * Nothing of one workspace reaches a person of another (#244): Acme's copy, wired by its composition root over a real
  * PostgreSQL, serves its person and agent through every HTTP route and MCP tool while Quillbrook Studio sits in the
- * same database under the same ids; no answer holds anything of Quillbrook's, its rows
- * stay as they were, Acme's writes land in Acme and Acme's delete leaves Quillbrook whole.
+ * same database under the same ids; no answer holds anything of Quillbrook's, its rows stay as they were, Acme's writes
+ * land in Acme and Acme's delete leaves Quillbrook whole.
  *
  * @remarks
- * Every route the app registers and every tool an agent is offered is written out here, so a new one fails the test
- * until it is called too. The releases and the NBU are never asked: their sender refuses, as with no network; pg_dump
- * is the tests' own. The copy's environment names a sign-in server, so the routes of its own Google client answer 404.
+ * Every route the app registers and every tool an agent is offered is written out here, and every table of a workspace
+ * in `workspaceTables.ts`, so a new one fails the test until it is called, or filled, too. The releases and the
+ * exchange rates are never asked: their sender refuses, as with no network; pg_dump is the tests' own. The copy's environment names a
+ * sign-in server, so it keeps no Google client of its own and the routes that set one up answer 404.
  */
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 import { pgDump } from '../pgDumping.ts';
 import { crossed } from './crossing.ts';
+import { WORKSPACE_TABLES } from './workspaceTables.ts';
+
 vi.mock('../../src/infrastructure/http.ts', async (original) => (await import('./offline.ts')).offline(original));
 vi.stubEnv('PATH', `${pgDump().folder}:/usr/bin:/bin`);
 
@@ -73,6 +76,7 @@ const ROUTES = [
   'POST /api/invitations/accept',
   'POST /api/invitations/accept-open',
   'POST /api/invitations/read',
+  'POST /api/payments',
   'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}',
   'POST /api/people/:person/card',
   'POST /api/problems',
@@ -117,6 +121,7 @@ const ROUTES = [
 
 /** Every tool an agent is offered, by name. */
 const TOOL_NAMES = [
+  'add_payment',
   'add_status',
   'add_time_off',
   'add_type',
@@ -161,6 +166,7 @@ const TOOL_NAMES = [
   'say_money_not_come',
   'start_update',
   'switch_check',
+  'take_out_payment',
   'withdraw_time_off',
 ];
 
@@ -171,53 +177,6 @@ const TOOL_NAMES = [
  * A client is looked for in the whole copy by its id, since the workspace it registered in may be gone.
  */
 const NAMED_CLIENT = "GET /mcp/consent of Quillbrook's client";
-
-/** Every table that holds a workspace's rows. */
-const TABLES = [
-  'agent_clients',
-  'agent_codes',
-  'agent_grants',
-  'agent_key',
-  'agent_tokens',
-  'calendar_events',
-  'calendars',
-  'cost_log',
-  'cost_payments',
-  'costs',
-  'finance',
-  'invoices',
-  'item_marks',
-  'payment_log',
-  'payments',
-  'person_card_log',
-  'person_cards',
-  'person_notes',
-  'problem_checks',
-  'problem_dismissals',
-  'profiles',
-  'project_log',
-  'projects',
-  'receipts',
-  'settings',
-  'task_comments',
-  'task_keys',
-  'task_links',
-  'task_log',
-  'task_numbers',
-  'task_statuses',
-  'task_type_statuses',
-  'task_types',
-  'tasks',
-  'time_off',
-  'time_off_log',
-  'workspace_former_addresses',
-  'workspace_invitations',
-  'workspace_log',
-  'workspace_members',
-  'workspace_role_log',
-  'workspace_roles',
-  'workspace_visits',
-];
 
 /** The status of each answer Acme's person and agent got, by what was asked. */
 function makeAcmeStatuses(): Record<string, number> {
@@ -230,7 +189,7 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'GET /auth/start/:way{[a-z_]{1,32}}': 302, 'GET /auth/back': 302, 'GET /api/connections after': 200 },
     ...{ 'POST /api/who': 200, 'PUT /api/settings': 200, 'POST /api/payments/:id{[A-Za-z0-9._-]{1,64}}': 200 },
     ...{ 'POST /api/costs': 200, 'POST /api/refresh': 409, 'POST /api/errors': 202, 'POST /api/updates/check': 502 },
-    ...{ 'PUT /api/updates/channel': 422, 'PUT /api/updates/night': 422 },
+    ...{ 'PUT /api/updates/channel': 422, 'PUT /api/updates/night': 422, 'POST /api/payments': 200 },
     ...{ 'POST /api/projects': 200, 'POST /api/projects/:id{[a-z0-9]+}': 200 },
     ...{ 'GET /api/people/:person/picture': 404, 'PUT /api/profile': 200, 'POST /api/time-off': 200 },
     ...{ 'POST /api/people/:person/card': 200, 'PUT /api/notes': 200 },
@@ -276,7 +235,7 @@ test(
   "no answer to Acme's person or agent holds anything of Quillbrook's, planted in every workspace table, but its app's name",
   async () => {
     const run = await crossed();
-    assert.deepEqual([run.tables, run.emptyBefore], [TABLES, []]);
+    assert.deepEqual([run.tables, run.emptyBefore], [WORKSPACE_TABLES, []]);
     assert.deepEqual(run.leaks, [NAMED_CLIENT]);
   },
   RUN,

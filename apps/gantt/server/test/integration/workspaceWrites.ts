@@ -31,10 +31,12 @@ import { DbAgentKeys } from '../../src/infrastructure/database/agentKeys.ts';
 import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
 import { DbVisits } from '../../src/infrastructure/database/visits.ts';
+import { DbTaskCopies } from '../../src/infrastructure/database/taskCopies.ts';
 import { DbTasks } from '../../src/infrastructure/database/tasks.ts';
 import { DbWork } from '../../src/infrastructure/database/work.ts';
 import { makeSaid, makeTaskAdding, makeTaskChanging } from '../ownTasks.ts';
 import { changed, made } from './savedTasks.ts';
+import { TRACKED } from './trackedWorkspaces.ts';
 import { GIVING } from '../rights.ts';
 import { makeCodePlace } from '../access.ts';
 import { makeKeySet } from '../agentKeys.ts';
@@ -44,6 +46,8 @@ import { CALLBACK, makeEmail, makeIssuedCode, makeIssuedToken, makeLogEntry } fr
 import { digestOf, makeSentInvitation } from '../inviting.ts';
 import { makeHarbor, makeMade } from '../ownProjects.ts';
 import { makeKnown, makeProjectStep } from '../projects.ts';
+import { makePull } from '../memoryTaskCopies.ts';
+import { readAt } from '../calendars.ts';
 import { makeDeciding, makeKeptTimeOff, makeSentTimeOff } from '../timeOff.ts';
 import { makeMoving, makeStatusAdded, makeTypeAdded } from '../work.ts';
 
@@ -159,7 +163,7 @@ function timeOffKept(db: Kysely<Database>, id: string): Write[] {
   return [
     ['time off asked for', () => timeOff.add({ off: makeKeptTimeOff(), step })],
     ['time off approved', async () => timeOff.move({ id: (await timeOff.all())[0]?.id ?? '', seen: 1 }, approved)],
-    ['calendar taken in', () => new DbTakenEvents(db, scopeFor(id)).take('team-calendar', [event], AT)],
+    ['calendar taken in', () => new DbTakenEvents(db, scopeFor(id)).take('team-calendar', [event], readAt(AT))],
   ];
 }
 
@@ -183,6 +187,7 @@ export function untold(db: Kysely<Database>, id: string): Write[] {
   const scope = scopeFor(id);
   return [
     ['note on a person', () => new DbNotes(db, scope).keep(makeEmail(), 'dev-1', { text: 'Likes mornings', at: AT })],
+    ['tasks pulled', () => new DbTaskCopies(db, scope).keep(makePull(['ACME-1'], { readFor: TRACKED }))],
     ['visit', () => new DbVisits(db).keep(id, makeEmail(), '2026-12-07')],
   ];
 }

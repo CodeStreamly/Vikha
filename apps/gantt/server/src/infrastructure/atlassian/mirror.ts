@@ -9,10 +9,15 @@
  *
  * A chosen project the account may no longer see is not read: its items stay as they were, and the pull is told as one
  * that read a part. An item of a project no longer chosen goes, as a deleted one does. Where every project the account
- * may see is chosen, one it no longer sees is no longer chosen: its items go, and come back under the same ids.
+ * may see is chosen, one it no longer sees is no longer chosen: its items go, and come back under the same ids. Every
+ * item of a site read before goes ahead of the first of this one: two sites may call their items by the same keys.
  */
+import { projectsText } from '@vikha/domain';
 import type { PullState, TaskSource } from '../../application/ports.ts';
-import { CachedItems, type JiraCache } from './cache.ts';
+import { eachOf } from '../../common/eachOf.ts';
+import type { JiraCache } from './cache.ts';
+import { CachedItems } from './cachedItems.ts';
+import { isElsewhere as isOfAnother, type CacheState } from './cacheState.ts';
 import { failureOf } from './failure.ts';
 import type { JiraApi } from './jira.ts';
 import { isLeft, projectKeyOf, projectsTold } from './reading.ts';
@@ -27,15 +32,6 @@ const CACHE_SCHEMA = 3;
 /** The tracker's name as a workspace shows it to its people. */
 export const TRACKER_NAME = 'Jira';
 
-/** Run the work on every key, this many at a time. */
-async function eachOf(keys: readonly string[], workers: number, work: (key: string) => Promise<void>): Promise<void> {
-  let next = 0;
-  const worker = async (): Promise<void> => {
-    for (let key = keys[next++]; key !== undefined; key = keys[next++]) await work(key);
-  };
-  await Promise.all(Array.from({ length: Math.min(workers, keys.length) }, worker));
-}
-
 /** What the log says of a pull that did not find this many of the chosen projects: how many, by no name. */
 function partSaid(missed: number): string {
   return missed === 0 ? '' : ` in part, ${String(missed)} of the chosen projects not found`;
@@ -47,7 +43,7 @@ function partSaid(missed: number): string {
  * by the settings kept from it where no state is left.
  */
 interface Kept {
-  readonly state: ReturnType<JiraCache['state']>;
+  readonly state: CacheState;
   readonly before: SiteProjects | null;
   readonly isElsewhere: boolean;
   readonly isOfBefore: (key: string) => boolean;
@@ -60,7 +56,7 @@ export class JiraMirror extends CachedItems implements TaskSource {
 
   /** The mirror of this API in this cache; `minute` is now in the team's time zone. */
   constructor(api: JiraApi, cache: JiraCache, minute: () => string) {
-    super(cache, api.shape);
+    super(cache, api.shape, api.connected);
     this.#api = api;
     this.#minute = minute;
   }
@@ -83,7 +79,7 @@ export class JiraMirror extends CachedItems implements TaskSource {
 
   /** Fetch what changed since the last pull, forget what was removed, and say so on stderr. */
   async #fetch(): Promise<void> {
-    const { site, shape } = this.#api;
+    const { site, shape, connected } = this.#api;
     const { state, before, isElsewhere, isOfBefore } = this.#kept();
     const reading = await this.#api.reading(before);
     const index = await this.#api.index(reading);
@@ -92,10 +88,11 @@ export class JiraMirror extends CachedItems implements TaskSource {
     const isKnown = state.schema === CACHE_SCHEMA && state.fields === fields && !isElsewhere;
     const known = isKnown ? (state.updated ?? {}) : {};
     const changed = [...stamps].filter(([key, stamp]) => known[key] !== stamp).map(([key]) => key);
+    if (isElsewhere) this.cache.clear();
     await eachOf(changed, WORKERS, async (key) => {
       this.cache.save(await this.#api.item(key, reading.fields));
     });
-    const { left, removed } = this.#unnamed(stamps, (key) => !isElsewhere && isLeft(this.cache.item(key), reading));
+    const { left, removed } = this.#unnamed(stamps, (key) => isLeft(this.cache.item(key), reading));
     for (const key of removed) this.cache.drop(key);
     this.cache.writeState({
       asOf: this.#minute(),
@@ -105,6 +102,7 @@ export class JiraMirror extends CachedItems implements TaskSource {
       schema: CACHE_SCHEMA,
       fields,
       projects: projectsTold(reading, index, { site, shape, before, isOfBefore }),
+      chosen: projectsText(connected.projects),
       ...(reading.missing.length === 0 ? {} : { isPart: true }),
     });
     const counts = `${String(stamps.size)} items, ${String(changed.length)} fetched, ${String(removed.length)} removed`;
@@ -115,7 +113,7 @@ export class JiraMirror extends CachedItems implements TaskSource {
   #kept(): Kept {
     const { site, shape } = this.#api;
     const state = this.cache.state();
-    const isElsewhere = state.projects !== undefined && state.projects.site !== site;
+    const isElsewhere = isOfAnother(state, site);
     const isOld = !isElsewhere && state.projects?.ways === undefined;
     const read = state.updated === undefined ? null : new Set(Object.keys(state.updated).map(projectKeyOf));
     const isOfBefore = (key: string): boolean => isOld && (read?.has(key) ?? shape.way?.by === 'carried');

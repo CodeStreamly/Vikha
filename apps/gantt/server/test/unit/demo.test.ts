@@ -6,8 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { behindDay, DEMO_NAME, demoDraft, demoTeam, withTimeOff } from '../../src/domain/demo.ts';
-import { makeNewcomer, makeSeedTeam } from '../copying.ts';
+import { behindDay, DEMO_NAME, demoCaughtUp, demoDraft, demoTeam, withTimeOff } from '../../src/domain/demo.ts';
+import { makeKeptWorkspace, makeNewcomer, makeSeedTeam } from '../copying.ts';
 import { makeTeamToml, makeWorkspaceSettings } from '../workspaces.ts';
 
 test("a newcomer whose email is a seed person's, whatever its case, is that person: the team is the seed's", () => {
@@ -20,6 +20,12 @@ test("a newcomer takes the PM's seat: their name and email on the PM's id, the r
     makeSeedTeam().person?.[0],
     { name: 'Pat Lee', account: 'pm-1', email: 'lee@acme.example' },
   ]);
+});
+
+test("a newcomer called by their address takes the PM's seat under what stands before its @", () => {
+  const { email } = makeNewcomer();
+  const [, seat] = demoTeam(makeSeedTeam(), makeNewcomer({ name: email }), 'pm-1').person ?? [];
+  assert.equal(seat?.name, 'pat');
 });
 
 test('a newcomer into a seed with no such seat joins its team under their own name, email and id', () => {
@@ -105,4 +111,20 @@ test('a team with nobody in it stays with nobody, and a studio with nobody takes
       [{ name: 'Dana', account: 'dev-1', week_hours: 30, aliases: [], away: undefined }],
     ],
   );
+});
+
+test('a demo is caught up once: whoever comes second to the same day finds nothing to do', () => {
+  const demo = makeKeptWorkspace({ settings: makeWorkspaceSettings({ origin: 'demo', caughtUpTo: '2026-12-18' }) });
+  const first = demoCaughtUp(demo, makeTeamToml(), '2026-12-21');
+  assert.equal(first?.settings.caughtUpTo, '2026-12-21');
+  assert.equal(demoCaughtUp(first, makeTeamToml(), '2026-12-21'), null);
+});
+
+test('a demo kept with no team is caught up with nobody in it, the rest of it as it was', () => {
+  const settings = makeWorkspaceSettings({ origin: 'demo', caughtUpTo: '2026-12-18' });
+  const demo = makeKeptWorkspace({ name: 'Lumen Works', settings });
+  assert.deepEqual(demoCaughtUp(demo, makeTeamToml(), '2026-12-21'), {
+    ...demo,
+    settings: { ...settings, team: { person: [] }, caughtUpTo: '2026-12-21' },
+  });
 });

@@ -61,6 +61,7 @@ function isRefusedAt(c: Ctx, services: Services | null): boolean {
 function servedFrom(served: ServedWorkspaces): MiddlewareHandler<Bound> {
   return async (c, next) => {
     const person = c.get('signedIn');
+    if (person !== undefined) await served.first().workspace.heldAsKept();
     const isOwn = person !== undefined && !isOfFirst(c, served.first());
     const services = isOwn ? await served.forPerson(person.email, c.get('asked') ?? null) : served.first();
     if (person !== undefined && isRefusedAt(c, isOwn ? services : null)) return notMember(c);

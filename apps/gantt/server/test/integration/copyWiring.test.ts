@@ -6,14 +6,15 @@
  * at once, on a throwaway database.
  */
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
+import { isAddedHere } from '../../src/domain/addingPayment.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { STUDIO } from '../../src/infrastructure/demo/content.ts';
 import { WorkspaceFolders } from '../../src/infrastructure/workspaceFolders.ts';
 import { LOG } from '../../src/interface/log.ts';
-import { tasksRoot } from '../../src/parts.ts';
+import { tasksRoot } from '../../src/environment.ts';
 import { wire } from '../../src/wiring.ts';
 import { makeNewcomer } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
@@ -23,6 +24,8 @@ import { makeSignedIn } from '../signingIn.ts';
 import { join } from 'node:path';
 import { FIXTURES, rawItems } from '../support.ts';
 import { withDatabase } from './databases.ts';
+
+vi.mock('../../src/infrastructure/http.ts', async (original) => (await import('./offline.ts')).offline(original));
 
 /** The server wired over this database, its first workspace from the fixtures' team file; `more` its other settings. */
 function wiredOver(url: string, more: Record<string, string> = {}): ReturnType<typeof wire> {
@@ -95,10 +98,11 @@ function cacheNamed(folderOf: string): void {
   cache.writeState({ asOf: '2026-12-03T19:40', projects: { site: 'https://acme.example', names: {} } });
 }
 
-test('a workspace keeps the projects its tracker names once its plan is read; a copy with none only shows them', async () => {
+test('a workspace keeps the projects its tracker names once its plan is read; a copy with none shows nothing of a folder', async () => {
   await withDatabase(async (url) => {
     const root = folder();
-    const env = { TEAM_FILE: `${FIXTURES}config.toml`, CACHE_DIR: root, STATIC_DIR: root, DATABASE_URL: url };
+    const places = { CACHE_DIR: root, STATIC_DIR: root, DATABASE_URL: url };
+    const env = { ...places, TEAM_FILE: `${FIXTURES}config.toml`, ATLASSIAN_SITE: 'https://acme.example' };
     cacheNamed(tasksRoot(env));
     const { services, db } = await wire(env, new KeptReports());
     const held = services.workspace.held();
@@ -110,7 +114,7 @@ test('a workspace keeps the projects its tracker names once its plan is read; a 
     const empty = await names();
     await db.destroy();
     const sources = [{ id: 'https://acme.example 10001', name: 'Acme — Website' }];
-    assert.deepEqual([shown, kept, empty], [['Acme — Website'], [makeKnown({ sources })], ['Acme — Website']]);
+    assert.deepEqual([shown, kept, empty], [['Acme — Website'], [makeKnown({ sources })], []]);
   });
 }, 120_000);
 
@@ -129,7 +133,8 @@ async function demoMadeOver(url: string): Promise<{ readonly made: string; reado
   const { plan } = await services.plan.last();
   const filled = [
     [settings?.caughtUpTo, plan.items.some((item) => item.key === 'DEMO-101')],
-    (plan.payments ?? []).map((payment) => payment.id).toSorted(),
+    (plan.payments ?? []).flatMap(({ id }) => (isAddedHere(id) ? [] : [id])).toSorted(),
+    (plan.payments ?? []).flatMap(({ id, title }) => (isAddedHere(id) ? [title] : [])).toSorted(),
     (plan.payments ?? []).flatMap((payment) => payment.received).length,
     (plan.costs ?? [])
       .map((cost) => [cost.title, cost.from, cost.log.map((entry) => entry.action)])
@@ -147,6 +152,7 @@ test('the demo an empty copy makes is the invented studio up to its day, put in 
     assert.deepEqual(filled, [
       [made, true],
       studio.payments.payments.map((payment) => payment.id).toSorted(),
+      ['Changes asked for during the work', 'Support after the launch'],
       studio.receipts.length,
       studio.costs.map((cost) => [cost.title, cost.from, ['cost.add']]).toSorted(byDayThenTitle),
       [

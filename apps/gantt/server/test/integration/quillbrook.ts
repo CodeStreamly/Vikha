@@ -29,6 +29,7 @@ import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbAgentConnections } from '../../src/infrastructure/database/agentConnections.ts';
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
 import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
+import { DbTaskCopies } from '../../src/infrastructure/database/taskCopies.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
 import { startWork } from '../../src/infrastructure/database/startingWork.ts';
 import { DbWork } from '../../src/infrastructure/database/work.ts';
@@ -48,14 +49,17 @@ import {
   makeTokenAsk,
 } from '../factories.ts';
 import { seatOf } from '../memoryMembers.ts';
+import { makePull } from '../memoryTaskCopies.ts';
 import { makeCardFields, makeCardStep } from '../cards.ts';
 import { makeDecisionChange, makeDismissed } from '../decisions.ts';
 import { makeKnown } from '../projects.ts';
-import { importedDoc, paymentsDoc } from '../support.ts';
+import { importedDoc, paymentsDoc, rawItems } from '../support.ts';
+import { readAt } from '../calendars.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { makeMoving, makeStatusAdded, makeTypeAdded } from '../work.ts';
-import { makeKey, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
+import { makeWorkspaceChanging, makeKey, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
 import { quillbrookTasks } from './crossedTasks.ts';
+import { TRACKED } from './trackedWorkspaces.ts';
 import { PAIR } from './agentGrants.ts';
 import { makeRoleChange } from '../changingRoles.ts';
 import { DbRoles } from '../../src/infrastructure/database/keptRoles.ts';
@@ -99,10 +103,10 @@ async function quillbrookRow(db: Kysely<Database>): Promise<string> {
     db,
   );
   const id = rows[0]?.id ?? '';
-  const named = { id, name: 'Quillbrook Studio', address: 'quillbrook', settings: makeWorkspaceSettings() };
+  const named = { name: 'Quillbrook Studio', address: 'quillbrook', settings: makeWorkspaceSettings() };
   const entry = { by: makeEmail('zora'), comment: '', summary: 'Quillbrook moved' };
   const secrets = makeWorkspaceSecrets({ trackerToken: '' });
-  await new DbWorkspaces(db, new Sealer(makeKey())).keepChange({ ...named, secrets }, entry);
+  await new DbWorkspaces(db, new Sealer(makeKey())).change(id, makeWorkspaceChanging({ ...named, secrets }, entry));
   return id;
 }
 
@@ -138,7 +142,7 @@ async function quillbrookLeave(db: Kysely<Database>, scope: Scope): Promise<void
   const step = { ...change, at: '2026-12-03T14:05' };
   const { id } = await new DbTimeOff(db, scope).add({ off: makeKeptTimeOff({ note: 'Quillbrook trip' }), step });
   const taken = [{ event: 'event-1', person: 'dev-1', off: id }];
-  await new DbTakenEvents(db, scope).take('quillbrook-calendar', taken, '2026-12-03T14:05');
+  await new DbTakenEvents(db, scope).take('quillbrook-calendar', taken, readAt());
 }
 
 /** The card of Quillbrook's person under the id of the copy's Dana, and a note on them by the address Acme's Dana has. */
@@ -147,6 +151,14 @@ async function quillbrookCard(db: Kysely<Database>, scope: Scope): Promise<void>
   const card = { ...makeCardFields({ terms: 'Quillbrook terms' }), role: 'Quillbrook lead' };
   await new DbCards(db, scope).change({ id: 'dev-1', seen: 0 }, () => ({ card, step }));
   await new DbNotes(db, scope).keep(makeEmail(), 'dev-1', { text: 'Quillbrook note', at: '2026-12-03T14:05' });
+}
+
+/** The task pulled for Quillbrook from a site it has let go since, so that its plan shows none. */
+async function quillbrookPull(db: Kysely<Database>, scope: Scope): Promise<void> {
+  const [raw] = rawItems();
+  const state = JSON.stringify({ schema: 3, projects: { site: 'https://quillbrook.example', names: {} } });
+  const bodyOf = (key: string): string => JSON.stringify({ ...raw, key });
+  await new DbTaskCopies(db, scope).keep(makePull(['QUILL-1'], { readFor: TRACKED, state, bodyOf }));
 }
 
 /** What Quillbrook decided about the problems, under the ids of the copy's own project and task. */
@@ -211,7 +223,7 @@ async function quillbrookInvitation(db: Kysely<Database>, id: string): Promise<v
 /** What plants Quillbrook's own rows, in this order. */
 const PLANTING = [
   ...[quillbrookMoney, quillbrookProject, quillbrookDecisions],
-  ...[quillbrookLeave, quillbrookCard, quillbrookWork, quillbrookTasks],
+  ...[quillbrookLeave, quillbrookCard, quillbrookPull, quillbrookWork, quillbrookTasks],
 ];
 
 /** Plant Quillbrook beside the copy's workspace: a row in every workspace table, under the copy's ids. */

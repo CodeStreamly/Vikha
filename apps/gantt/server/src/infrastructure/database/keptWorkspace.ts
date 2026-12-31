@@ -47,7 +47,7 @@ function choiceBefore(project: string, fields: TrackerFields | undefined): Pick<
 }
 
 /** The tracker as kept. */
-const TRACKER = z
+export const TRACKER = z
   .object({
     site: z.string(),
     project: z.string().default(''),

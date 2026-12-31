@@ -6,55 +6,23 @@
  */
 import { sql, type RawBuilder, type Transaction } from 'kysely';
 import type { Workspaces } from '../../application/ports.ts';
-import type { WorkspaceEntry } from '../../application/workspacePorts.ts';
+import type { KeptWorkspace, WorkspaceAfter, WorkspaceChanging } from '../../application/workspacePorts.ts';
+import { NO_WORKSPACE, RefusedError } from '../../domain/recording.ts';
 import type { TeamToml } from '../../domain/team.ts';
-import type { Workspace, WorkspaceDraft, WorkspaceSecrets } from '../../domain/workspace.ts';
+import type { Workspace, WorkspaceDraft } from '../../domain/workspace.ts';
 import { AddressTakenError } from '../../domain/workspaceAddress.ts';
 import { endedWithoutWay } from './agentEnds.ts';
-import { changing } from './changes.ts';
+import { changing, tellChanged } from './changes.ts';
 import { deleteExample } from './exampleRows.ts';
-import { isNone, NO_SECRETS, SECRETS, SETTINGS, settingsText } from './keptWorkspace.ts';
-import { isWorkspaceId, overTables, scopeFor } from './queries.ts';
+import { settingsText } from './keptWorkspace.ts';
+import { isWorkspaceId, scopeFor, type Db } from './queries.ts';
 import type { Database } from './schema.ts';
+import { KEEPING, keptIn, sealedIn, WORKSPACE_COLUMNS, workspaceIn } from './sealedRow.ts';
 import { SealedStore } from './sealedStore.ts';
 import { addressTurn, isAddressFree, madeAddress, moveAddress, takeFormer } from './workspaceAddresses.ts';
 import { startWork } from './startingWork.ts';
 import { keepLine } from './workspaceLog.ts';
-import { holdToDelete } from './workspaceRow.ts';
-
-/**
- * Every table of a workspace's data but the workspaces themselves; the copy's own tables (the migrations, the NBU's
- * rates, the night updates, the queue's, the copy's mark) are not among them.
- */
-const WORKSPACE_TABLES = [
-  'tasks',
-  'project_log',
-  'projects',
-  'workspace_log',
-  'workspace_roles',
-  'workspace_role_log',
-  'cost_log',
-  'cost_payments',
-  'costs',
-  'payment_log',
-  'receipts',
-  'invoices',
-  'payments',
-  'finance',
-  'settings',
-  'agent_tokens',
-  'agent_codes',
-  'agent_grants',
-  'agent_clients',
-  'agent_key',
-  'workspace_members',
-] as const satisfies readonly (keyof Database)[];
-
-/** A row as read. */
-interface Row extends Pick<Workspace, 'id' | 'name' | 'address'> {
-  readonly settings: unknown;
-  readonly secrets: string | null;
-}
+import { wipeRows } from './workspaceWipe.ts';
 
 /** A key of a workspace's settings and its value. */
 type Setting = readonly [key: string, value: unknown];
@@ -73,20 +41,26 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     const row = await this.db
       .selectFrom('copy_marks')
       .innerJoin('workspaces', 'workspaces.id', 'copy_marks.first_workspace_id')
-      .select(['workspaces.id', 'name', 'address', 'settings', 'secrets'])
+      .select(WORKSPACE_COLUMNS)
       .executeTakeFirst();
-    return row === undefined ? null : this.#read(row);
+    return row === undefined ? null : workspaceIn(this.sealer, row);
   }
 
   /** The workspace with this id; null when there is none, or the id is not a workspace's at all. */
   async byId(id: string): Promise<Workspace | null> {
+    return (await this.asKept(id))?.workspace ?? null;
+  }
+
+  /** The same, with the keeping its row is at. */
+  asKept(id: string): Promise<KeptWorkspace | null> {
+    return this.#kept(this.db, id);
+  }
+
+  /** The keeping the workspace's row is at now, alone. */
+  async keepingOf(id: string): Promise<string | null> {
     if (!isWorkspaceId(id)) return null;
-    const row = await this.db
-      .selectFrom('workspaces')
-      .select(['id', 'name', 'address', 'settings', 'secrets'])
-      .where('id', '=', id)
-      .executeTakeFirst();
-    return row === undefined ? null : this.#read(row);
+    const row = this.db.selectFrom('workspaces').select(KEEPING.as('keeping')).where('id', '=', id);
+    return (await row.executeTakeFirst())?.keeping ?? null;
   }
 
   /** Whether the copy has ever held a workspace: its mark is kept. */
@@ -141,18 +115,9 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     return await this.#keepIn(id, ['owner', email.toLowerCase()], sql`NOT (settings ? 'owner')`);
   }
 
-  /**
-   * Delete the workspace and all its rows, and nothing else: in one statement, so the keys pointing at the workspace are
-   * checked once they are gone, and once whoever holds the workspace's row is done.
-   */
+  /** Delete the workspace and all its rows, and nothing else. */
   async wipe(id: string): Promise<void> {
-    const wipeRows = (table: keyof Database): RawBuilder<unknown> =>
-      sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${id}::uuid`;
-    const wiped = overTables(WORKSPACE_TABLES, wipeRows, sql`DELETE FROM workspaces WHERE id = ${id}::uuid`);
-    await this.#changing(id, async (trx) => {
-      await holdToDelete({ db: trx, scope: scopeFor(id) });
-      await wiped.execute(trx);
-    });
+    await this.#changing(id, (trx) => wipeRows(trx, id));
   }
 
   /**
@@ -165,29 +130,60 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     await this.#changing(id, (trx) => endedWithoutWay(trx, id, () => settingKept(['team', team], id).execute(trx)));
   }
 
-  /** Keep the day the demo was last caught up to. */
-  async keepCaughtUp(id: string, day: string): Promise<void> {
-    await this.#keepIn(id, ['caughtUpTo', day]);
+  /**
+   * Keep what the change makes of the workspace as its row has it, its tokens sealed, and the line in its history; the
+   * rows that line names go.
+   *
+   * @remarks
+   * The row is locked before it is read, and stays so until all of it is kept. In PostgreSQL's usual isolation, READ
+   * COMMITTED, a read that waited for another's write gives the row as that write left it (PostgreSQL 17, Transaction
+   * Isolation), so a change is never made of anything older.
+   *
+   * @throws RefusedError when there is no such workspace any more; AddressTakenError when it moves to an address
+   * another workspace has; what the change throws, with nothing written.
+   */
+  change(id: string, changing: WorkspaceChanging): Promise<WorkspaceAfter> {
+    return this.db.transaction().execute(async (trx) => {
+      const kept = await this.#kept(trx, id, true);
+      if (kept === null) throw new RefusedError(NO_WORKSPACE);
+      const changed = changing(kept.workspace);
+      if (changed === null) return { ...kept, over: kept.keeping };
+      const { workspace, entry } = changed;
+      const at = { db: trx, scope: scopeFor(id) };
+      const keeping = await this.#written(trx, workspace);
+      if (entry?.gone !== undefined) await deleteExample(at, entry.gone);
+      if (entry !== null) await keepLine(at, entry);
+      await tellChanged(at);
+      return { workspace, keeping, over: kept.keeping };
+    });
   }
 
-  /**
-   * Keep the workspace as it is in it, its tokens sealed, and the entry in its history; the rows it names go.
-   *
-   * @throws AddressTakenError when it moves to an address another workspace has.
-   */
-  async keepChange(workspace: Workspace, entry: WorkspaceEntry): Promise<void> {
-    const { id, name, address, settings, secrets } = workspace;
-    await this.#changing(id, async (trx) => {
-      await moveAddress(trx, id, address);
-      await trx
-        .updateTable('workspaces')
-        .set({ name, settings: settingsText(settings), secrets: this.#sealed(secrets), updated_at: sql`now()` })
-        .where('id', '=', id)
-        .executeTakeFirstOrThrow();
-      const at = { db: trx, scope: scopeFor(id) };
-      if (entry.gone !== undefined) await deleteExample(at, entry.gone);
-      await keepLine(at, entry);
-    });
+  /** The workspace as its row has it, the row locked until the transaction ends when asked; null when there is none. */
+  async #kept(db: Db, id: string, isLocked = false): Promise<KeptWorkspace | null> {
+    if (!isWorkspaceId(id)) return null;
+    const row = db
+      .selectFrom('workspaces')
+      .select([...WORKSPACE_COLUMNS, KEEPING.as('keeping')])
+      .where('id', '=', id);
+    const read = await (isLocked ? row.forUpdate() : row).executeTakeFirst();
+    return read === undefined ? null : keptIn(this.sealer, read);
+  }
+
+  /** Write the workspace over its row, moved to its address: the keeping the row is at then. */
+  async #written(trx: Transaction<Database>, { id, name, address, ...rest }: Workspace): Promise<string> {
+    await moveAddress(trx, id, address);
+    const { keeping } = await trx
+      .updateTable('workspaces')
+      .set({
+        name,
+        settings: settingsText(rest.settings),
+        secrets: sealedIn(this.sealer, rest.secrets),
+        updated_at: sql`now()`,
+      })
+      .where('id', '=', id)
+      .returning(KEEPING.as('keeping'))
+      .executeTakeFirstOrThrow();
+    return keeping;
   }
 
   /** Write in the workspace, told in the same transaction. */
@@ -198,11 +194,6 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
   /** Keep the value under this key of the workspace's settings, where `when` holds; whether it did. */
   async #keepIn(id: string, setting: Setting, when = sql`TRUE`): Promise<boolean> {
     return (await this.#changing(id, (trx) => settingKept(setting, id, when).execute(trx))).rows.length > 0;
-  }
-
-  /** The tokens sealed with the copy's key; null when none is set. */
-  #sealed(secrets: WorkspaceSecrets): string | null {
-    return isNone(secrets) ? null : this.sealer.seal(JSON.stringify(secrets));
   }
 
   /**
@@ -216,7 +207,7 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     const address = given ?? (await madeAddress(trx, name));
     const row = await trx
       .insertInto('workspaces')
-      .values({ name, address, settings: settingsText(settings), secrets: this.#sealed(secrets) })
+      .values({ name, address, settings: settingsText(settings), secrets: sealedIn(this.sealer, secrets) })
       .onConflict((on) => on.column('address').doNothing())
       .returning('id')
       .executeTakeFirst();
@@ -224,27 +215,5 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     await takeFormer(trx, address);
     await startWork({ db: trx, scope: scopeFor(row.id) });
     return { id: row.id, address, ...draft };
-  }
-
-  /**
-   * The workspace's tokens, opened.
-   *
-   * @throws Error naming the key file when the tokens were sealed with another key; the cause is the sealer's refusal.
-   */
-  #opened(sealed: string): string {
-    try {
-      return this.sealer.open(sealed);
-    } catch (error: unknown) {
-      throw new Error(
-        "the workspace's tokens were sealed with another key: put back the copy's key (VIKHA_KEY, or the file at VIKHA_KEY_FILE) it was made with",
-        { cause: error },
-      );
-    }
-  }
-
-  /** The workspace a row holds, its settings validated and its tokens opened. */
-  #read(row: Row): Workspace {
-    const secrets = row.secrets === null ? NO_SECRETS : SECRETS.parse(JSON.parse(this.#opened(row.secrets)));
-    return { id: row.id, name: row.name, address: row.address, settings: SETTINGS.parse(row.settings), secrets };
   }
 }

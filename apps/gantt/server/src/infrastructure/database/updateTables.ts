@@ -6,8 +6,8 @@
  *
  * @remarks
  * The copy's own, no workspace's: the last update started at night, the switch of the night updates and the update
- * channel chosen; its sign-in client, the accounts that signed in and their sessions. A workspace's: its projects and their history. `schema.ts` joins them into the
- * database.
+ * channel chosen; its sign-in client, the accounts that signed in and their sessions. A workspace's: its projects and their history,
+ * and the tasks pulled from its tracker. `schema.ts` joins them into the database.
  */
 import type { SignInAudience, TrialFailureKind } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
@@ -206,4 +206,32 @@ interface ProjectLogTable extends HistoryColumns {
 export interface ProjectTables {
   project_log: ProjectLogTable;
   projects: ProjectsTable;
+}
+
+/** The last pull of a workspace's tasks. */
+interface TrackerPullsTable extends ChangingColumns {
+  /** The number of the last pull that changed the tasks; 0 while none did. */
+  pull: Defaulted<number>;
+  /** What that pull left beside the tasks, in JSON; null while none did. */
+  state: string | null;
+  /** When the last pull that was done was, changed the tasks or not; empty before it. */
+  as_of: Defaulted<string>;
+  is_part: Defaulted<boolean>;
+  /** Why the pulls since failed; null when none did. */
+  failure: string | null;
+}
+
+/** A task as the tracker sent it. */
+interface TrackerTasksTable extends ChangingColumns {
+  task_key: string;
+  /** The number of the pull that brought it. */
+  pull: number;
+  /** Its JSON, packed by gzip. */
+  body: Buffer;
+}
+
+/** What is kept of the workspaces' trackers. */
+export interface TrackerTables {
+  tracker_pulls: TrackerPullsTable;
+  tracker_tasks: TrackerTasksTable;
 }

@@ -5,6 +5,7 @@
  */
 import type { z } from 'zod';
 import type { TrackerProjects } from '@vikha/domain';
+import type { TrackerRead } from '../../domain/trackerRead.ts';
 import { nonZero } from '../../domain/values.ts';
 import { CHANGELOG_PAGE, ITEM, parsed, SEARCH_PAGE, WORKLOG_PAGE } from '../parse.ts';
 import { missingOf, projectsOn } from './accounts.ts';
@@ -125,6 +126,11 @@ export class JiraApi {
   /** The site's address. */
   get site(): string {
     return this.#account.site;
+  }
+
+  /** The site and the projects chosen on it. */
+  get connected(): TrackerRead {
+    return { site: this.site, projects: this.#projects };
   }
 
   /**

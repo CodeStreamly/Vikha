@@ -114,6 +114,7 @@ async function admitted(c: Ctx, served: ServedWorkspaces): Promise<[AuthInfo, Ag
   const header = c.req.header('Authorization');
   try {
     if (header !== undefined && !/^Bearer \S+$/u.test(header)) throw new OAuthError(OAuthErrorCode.InvalidToken, WHY);
+    await served.first().workspace.heldAsKept();
     const verified = await verifyBearerToken(header ?? null, {
       verifier: verifierFor(c, served, resource),
       expectedResource: resource,

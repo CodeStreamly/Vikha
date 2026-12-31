@@ -10,8 +10,10 @@
  */
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { WorkspaceFiles } from '../application/ports.ts';
+import type { Moment, WorkspaceFiles } from '../application/ports.ts';
 import { isMissing } from './files.ts';
+import { FolderLine } from './folderLine.ts';
+import { SystemMoment } from './secrets.ts';
 
 /** What a task copy at the root holds, from before several projects: its items and its last pull's state (`atlassian/cache.ts`). */
 const TASK_FILES = ['items', 'state.json'] as const;
@@ -22,10 +24,20 @@ const NONE = 'none';
 /** The folder of every workspace's task copy, one folder per workspace id. */
 export class WorkspaceFolders implements WorkspaceFiles {
   readonly #root: string;
+  readonly #moment: Moment;
+  readonly #lines = new Map<string, FolderLine>();
 
-  /** The task copies under this folder. */
-  constructor(root: string) {
+  /** The task copies under this folder, how sure what stands in each is told by this clock. */
+  constructor(root: string, moment: Moment = new SystemMoment()) {
     this.#root = root;
+    this.#moment = moment;
+  }
+
+  /** The turns taken over the folder of the workspace with this id: the same for everyone who asks. */
+  lineOf(id: string): FolderLine {
+    const line = this.#lines.get(id) ?? new FolderLine(this.#moment);
+    this.#lines.set(id, line);
+    return line;
   }
 
   /** The folder of the task copy of the workspace with this id; for none, a folder no workspace has. */
@@ -35,6 +47,7 @@ export class WorkspaceFolders implements WorkspaceFiles {
 
   /** The task copy of the workspace with this id removed; removing one that is not there is no error. */
   dropTasks(id: string): Promise<void> {
+    this.#lines.delete(id);
     rmSync(this.tasksOf(id), { recursive: true, force: true });
     return Promise.resolve();
   }
