@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.25.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.24.1...vikha-v0.25.0) (2026-12-31)
+
+
+### Features
+
+* **#235:** the tasks pulled from a tracker are kept in the database and outlive the server's disk ([b52cd7b](https://github.com/CodeStreamly/Vikha/commit/b52cd7bab1e5b86c72cd6bc732ef7d9f3a185a4f)), closes [#235](https://github.com/CodeStreamly/Vikha/issues/235)
+* **#24:** the company's other costs are kept by category and shared out in the profit and loss ([b191716](https://github.com/CodeStreamly/Vikha/commit/b19171634cf7c5f67b95fc9b2008a0f5c1b98abd)), closes [#24](https://github.com/CodeStreamly/Vikha/issues/24)
+* **#564:** a payment is added on the page, kept while its amount is open, and taken out ([f990d4f](https://github.com/CodeStreamly/Vikha/commit/f990d4fe0e63266e72c2a4a86d494c2d9a216c48)), closes [#564](https://github.com/CodeStreamly/Vikha/issues/564)
+* **#791:** a payment may be in any currency the bank has a rate for ([66a290c](https://github.com/CodeStreamly/Vikha/commit/66a290c24a5906487b93f7e58cb09766978f4f7f)), closes [#791](https://github.com/CodeStreamly/Vikha/issues/791)
+
+
+### Bug Fixes
+
+* a change reads from the database only the records that changed ([8e96ebd](https://github.com/CodeStreamly/Vikha/commit/8e96ebddc38496073fceac4befae2a9f81c64024))
+* a person invited where no tracker is connected is on the team from their first visit ([57f1960](https://github.com/CodeStreamly/Vikha/commit/57f1960c63b3e1e2341a1dc5e787123e3f405aa2))
+* a server that starts waits for a database with no connection to spare ([0842b47](https://github.com/CodeStreamly/Vikha/commit/0842b471aa8f80d28bbeda7b1c844a1b2bb04183))
+* an agent's refresh with no tracker connected answers with the plan as it is kept ([4bd11aa](https://github.com/CodeStreamly/Vikha/commit/4bd11aa879c848c4234324647e5aa7033507705c))
+* an error a library tells in an object is logged by its words ([cc9a117](https://github.com/CodeStreamly/Vikha/commit/cc9a1173948ba0f087bd4fa49ab9e4e2df9f32c8))
+* an older reading of the team's calendar never takes the place of a newer one ([27f6d4f](https://github.com/CodeStreamly/Vikha/commit/27f6d4faa23b98e3017b29118aab4b6fe215b4b8))
+* what one server of a copy keeps is seen at once on every other ([dc3594a](https://github.com/CodeStreamly/Vikha/commit/dc3594a8aaec5335455b71010f72c8db89a55463))
+
 ## [0.24.1](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.24.0...vikha-v0.24.1) (2026-12-30)
 
 
