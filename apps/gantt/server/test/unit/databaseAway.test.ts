@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { PostgresCursor, PostgresPool, PostgresPoolClient, PostgresQueryResult } from 'kysely';
 import { StoreAwayError } from '../../src/application/ports.ts';
-import { IDLE_MS, tellingAway } from '../../src/infrastructure/database/away.ts';
+import { IDLE_MS, onceThere, tellingAway } from '../../src/infrastructure/database/away.ts';
 
 /** An error with this code, as PostgreSQL's answers and the system's own have one. */
 function coded(code: unknown, message = 'it failed'): Error {
@@ -87,6 +87,8 @@ test.each([
   ['the connection was closed under a write', coded('EPIPE')],
   ['its host is not there', coded('ENOTFOUND')],
   ['its host cannot be looked up now', coded('EAI_AGAIN')],
+  ['PostgreSQL has no connection to spare', coded('53300')],
+  ['its pooler has none', coded('XX000', '(EMAXCONNSESSION) max clients reached in session mode')],
   ['the connection ended', new Error('Connection terminated unexpectedly')],
   ['the connection had failed before', new Error('Client has encountered a connection error and is not queryable')],
 ])('a query fails as one of a database that is away when %s', async (_why, failure) => {
@@ -98,6 +100,7 @@ test.each([
 test.each([
   ['a refused value', coded('23505')],
   ['a refused value whose words are those of a lost connection', coded('23505', 'Connection terminated')],
+  ['an error of its own code', coded('XX000', 'cache lookup failed')],
   ['an error with no code', new Error('the last Connection terminated')],
   ['words that only begin so', new Error('it is not queryable by you')],
   ['a code that is no text', coded(57, 'odd')],
@@ -189,4 +192,31 @@ test('when every connection of the pool slept, each is closed before one is open
     [one.told.at(-1), two.told.at(-1), opened.told],
     [['release', true], ['release', true], [['release', false]]],
   );
+});
+
+/** What is asked fails with each of these in turn, then answers how often it was asked. */
+function failingWith(...failures: Error[]): () => Promise<number> {
+  let asked = 0;
+  return () => {
+    asked += 1;
+    const failure = failures.shift();
+    return failure === undefined ? Promise.resolve(asked) : Promise.reject(failure);
+  };
+}
+
+test('what a server asks of a database that is away is asked again until it answers', async () => {
+  const ask = failingWith(coded('53300'), new StoreAwayError('The database is away'), coded('ECONNREFUSED'));
+  assert.equal(await onceThere(ask, [0, 0, 0]), 4);
+});
+
+test('a database still away after the last wait is told by its own error', async () => {
+  const last = coded('57P03', 'the database system is starting up');
+  await assert.rejects(onceThere(failingWith(coded('53300'), last), [0]), last);
+});
+
+test('what the database refused is not asked again', async () => {
+  const refused = coded('42P01', 'relation does not exist');
+  const ask = failingWith(refused);
+  await assert.rejects(onceThere(ask, [0]), refused);
+  assert.equal(await ask(), 2);
 });
