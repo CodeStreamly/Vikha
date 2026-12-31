@@ -2,12 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Changes told through PostgreSQL's own notifications: every write of what a page shows tells its workspace's id in its
- * own transaction, and each server hears them on one connection of its own.
+ * own transaction, where the change gets its number too, and each server hears them on one connection of its own.
  *
  * @remarks
+ * A server that was not told, or not yet, reads the number: it is of every change kept, whoever heard of it. The row
+ * that holds it stays locked until the transaction ends (PostgreSQL 17, Explicit Locking), so a telling is the last
+ * write of its transaction: whoever waits for the row then waits for nobody who waits for them.
+ *
  * PostgreSQL delivers a notification only once its transaction commits, and never when it is rolled back. A connection
  * that listens is held for good, so it is not one of the pool's; behind a pooler it needs a session of its own. When it
- * is lost it is opened again, and then everyone who hears is called, since what was told meanwhile is lost with it.
+ * is lost it is opened again. Everyone who hears is called each time it is opened, the first time too, since what was
+ * told while nobody listened is lost.
  */
 import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
 import pg from 'pg';
@@ -30,14 +35,51 @@ interface Telling {
   readonly scope: RawBuilder<string>;
 }
 
+/**
+ * Give the next number to the change made in each workspace this query finds, and tell of it: in one statement.
+ *
+ * @remarks
+ * The rows are taken in the order of the workspaces' ids, so two transactions that tell of several never wait for each
+ * other. A workspace deleted in the transaction has no number any more, and is told of all the same.
+ */
+async function tellOf(db: Kysely<Database>, workspaces: RawBuilder<unknown>): Promise<void> {
+  await sql`WITH told AS (${workspaces}), numbered AS (
+      INSERT INTO workspace_changes (workspace_id, change_number)
+        SELECT id, 1 FROM workspaces WHERE id IN (SELECT told.id FROM told) ORDER BY id
+      ON CONFLICT (workspace_id)
+        DO UPDATE SET change_number = workspace_changes.change_number + 1, updated_at = now())
+    SELECT pg_notify(${CHANNEL}, told.id::text) FROM told`.execute(db);
+}
+
 /** Tell that something a page shows changed in the workspace; inside a transaction, once it commits. */
-export async function tellChanged({ db, scope }: Telling): Promise<void> {
-  await sql`SELECT pg_notify(${CHANNEL}, (${scope})::text)`.execute(db);
+export function tellChanged({ db, scope }: Telling): Promise<void> {
+  return tellOf(db, sql`SELECT ${scope} AS id`);
 }
 
 /** Tell that something a page shows changed in each of these workspaces, once this transaction commits. */
-export async function tellEach(db: Transaction<Database>, workspaces: readonly string[]): Promise<void> {
-  await sql`SELECT pg_notify(${CHANNEL}, id) FROM unnest(${[...workspaces]}::text[]) AS told(id)`.execute(db);
+export function tellEach(db: Transaction<Database>, workspaces: readonly string[]): Promise<void> {
+  return tellOf(db, sql`SELECT unnest(${[...workspaces]}::uuid[]) AS id`);
+}
+
+/**
+ * Tell that the workspace's tasks were pulled again, or why they were not.
+ *
+ * @remarks
+ * Nobody saved anything, so it is no change with a number: a pull that brought other tasks has one of its own
+ * (`taskCopies.ts`), and most bring none, which is no reason to draw the plan again.
+ */
+export async function tellPulled({ db, scope }: Telling): Promise<void> {
+  await sql`SELECT pg_notify(${CHANNEL}, (${scope})::text)`.execute(db);
+}
+
+/** The number of the last change made in the workspace; 0 while there was none. */
+export async function lastChange({ db, scope }: Telling): Promise<number> {
+  const row = await db
+    .selectFrom('workspace_changes')
+    .select(sql<number>`change_number::float8`.as('last'))
+    .where('workspace_id', '=', scope)
+    .executeTakeFirst();
+  return row?.last ?? 0;
 }
 
 /** Write what a page shows of the workspace in one transaction that also tells it changed; what the write answers. */
@@ -101,7 +143,8 @@ export class DbChanges implements ChangeFeed {
   }
 
   /**
-   * Listen from now on, over a connection opened again whenever it is lost.
+   * Listen from now on, over a connection opened again whenever it is lost, and call everyone who hears for what was
+   * told till then.
    *
    * @throws the database's error when it cannot be reached.
    */
@@ -123,6 +166,7 @@ export class DbChanges implements ChangeFeed {
     });
     this.#listener = listener;
     if (this.closing.aborted) await listener.end();
+    else for (const { heard } of this.#hearers) heard();
   }
 
   /** Whoever follows the changes stops, and a lost connection is not opened again: the server is about to close. */
@@ -137,21 +181,15 @@ export class DbChanges implements ChangeFeed {
     await this.#listener?.end();
   }
 
-  /** Open again in a while, and try again after that until it is; then everyone who hears is called. */
+  /** Open again in a while, and try again after that until it is. */
   #openLater(): void {
     this.#listener = null;
     if (this.closing.aborted) return;
     this.#again = setTimeout(() => {
-      this.#reopened().catch((error: unknown) => {
+      this.open().catch((error: unknown) => {
         this.#lost(new Error(`not opened again yet: ${String(error)}`));
         this.#openLater();
       });
     }, AGAIN_MS);
-  }
-
-  /** Listening again, everyone called for what was told meanwhile. */
-  async #reopened(): Promise<void> {
-    await this.open();
-    for (const { heard } of this.#hearers) heard();
   }
 }

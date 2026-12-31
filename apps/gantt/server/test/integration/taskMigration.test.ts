@@ -35,13 +35,19 @@ async function planted(db: Kysely<Database>, id: string): Promise<void> {
   await new DbPayments(db, scope).load(importedDoc(), '2026-12-01T10:00');
 }
 
+/** The rows of each table of the workspace but its number of changes, which starts over with its own migration. */
+async function keptBy(db: Kysely<Database>, id: string): Promise<Record<string, readonly unknown[]>> {
+  const held = Object.entries(await heldBy(db, id));
+  return Object.fromEntries(held.filter(([table]) => table !== 'workspace_changes'));
+}
+
 test('every row a workspace had before it is as it was after it, down and up again', async () => {
   await withWorkspace(async (db, _url, id) => {
     await planted(db, id);
-    const before = await heldBy(db, id);
+    const before = await keptBy(db, id);
     await rollBackThrough(db, TASKS);
     for (const file of [TASKS, ...newerThan(TASKS).toReversed()]) await runFile(db, join(MIGRATIONS, file));
-    assert.deepEqual(await heldBy(db, id), before);
+    assert.deepEqual(await keptBy(db, id), before);
     assert.equal(await made(new DbTasks(db, scopeFor(id))), 'ACME-1');
   });
 }, 120_000);

@@ -3,7 +3,7 @@
 /**
  * The tables of what people decided about the problems, each only ever added to, of what they are known by, of the
  * statuses and types a workspace's tasks have, and of the tasks kept in Vikha: each with its keys, its links, its
- * history and what was said on it.
+ * history and what was said on it; and of the number of the last change of all that.
  */
 import type { TaskPriority, WorkLevel, WorkMeaning } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
@@ -197,13 +197,20 @@ export interface TaskTables {
   task_comments: TaskCommentsTable;
 }
 
+/** The number of the last change made in a workspace. */
+interface WorkspaceChangesTable extends ChangingColumns {
+  /** A bigint, as text; 0 while no change was made. */
+  change_number: Generated<string>;
+}
+
 /**
  * The tables of the projects, the time off, the people's cards, what was decided about problems, what people are known
- * by, the tasks' statuses and types and the tasks kept in Vikha, by name.
+ * by, the tasks' statuses and types and the tasks kept in Vikha, and the number of their last change, by name.
  */
 export interface PlanTables extends ProjectTables, TimeOffTables, CardTables, WorkTables, TaskTables {
   problem_checks: ProblemChecksTable;
   problem_dismissals: ProblemDismissalsTable;
   item_marks: ItemMarksTable;
   profiles: ProfilesTable;
+  workspace_changes: WorkspaceChangesTable;
 }

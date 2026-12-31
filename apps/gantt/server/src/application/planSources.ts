@@ -32,6 +32,8 @@ export interface PlanSources extends RecordSources {
   /** The projects known by their source's ids; without it a project is its name. */
   readonly projects?: ProjectsStore | null;
   readonly taskUrlBase?: string;
+  /** The number of the last change saved in the workspace, by any server; absent where nothing else saves in it. */
+  readonly lastChange?: () => Promise<number>;
   /** Tells whoever follows the workspace that its tasks were pulled again. */
   readonly tell?: () => Promise<void>;
 }

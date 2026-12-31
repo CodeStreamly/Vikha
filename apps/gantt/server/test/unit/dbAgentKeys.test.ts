@@ -60,7 +60,7 @@ test('an act holds the workspace’s row first, then changes the key, then write
     const { keys, steps } = makeStore({ workspace: true, key: true });
     all.push([await act(keys, MARK), ...steps()]);
   }
-  const [held, line, told] = ['SELECT id FROM workspaces', 'insert into "workspace_log', 'SELECT pg_notify'];
+  const [held, line, told] = ['SELECT id FROM workspaces', 'insert into "workspace_log', 'WITH told'];
   assert.deepEqual(all, [
     [KEPT, held, 'INSERT INTO agent_key', line, told],
     [KEPT, held, 'UPDATE agent_key', line, told],
@@ -79,7 +79,7 @@ test.for(ACTS)(
   async ([, act]) => {
     const { keys, steps } = makeStore({ workspace: false, key: true });
     assert.equal(await act(keys, MARK), 'gone');
-    assert.deepEqual(steps(), ['SELECT id FROM workspaces', 'SELECT pg_notify']);
+    assert.deepEqual(steps(), ['SELECT id FROM workspaces', 'WITH told']);
   },
 );
 
