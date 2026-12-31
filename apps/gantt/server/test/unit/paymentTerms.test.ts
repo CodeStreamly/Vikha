@@ -7,8 +7,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
+import { startingFinance } from '../../src/domain/importing.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
-import { termsOf } from '../../src/domain/stored.ts';
+import { termsBefore, termsOf } from '../../src/domain/stored.ts';
+import { makeUnpaid } from '../openPayments.ts';
 import { makeNewTerms, paymentsService, receiptChange, termsChange, twoProjects } from '../moneyServices.ts';
 import { loadedPayments, storedPayment } from '../support.ts';
 import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
@@ -39,7 +41,9 @@ test('AC1: the next plan shows the payment by its new values', async () => {
 });
 
 test('AC1: a payment off the chart is put in its place, and one with no agreed date leaves the chart with its project', async () => {
-  const [money, plans] = paymentsService(await loadedPayments());
+  const store = await loadedPayments();
+  store.stored.set('PL-5', { ...storedPayment('PL-5'), received: [] });
+  const [money, plans] = paymentsService(store);
   const placed = await money.change(
     { ...FIRST, id: 'PL-3' },
     { terms: { project: 'acmewebsite', dueByContract: '2027-01-15' } },
@@ -85,7 +89,7 @@ test('AC4: a restore is a new line that can be restored too; the lines before it
   const log = (await store.get('PL-1'))?.log ?? [];
   assert.deepEqual([back.amount, again.amount, log[0]], [1000, 900, first]);
   assert.deepEqual(
-    log.map((step) => [step.action, step.before?.amount]),
+    log.map((step) => [step.action, termsBefore(step)?.amount]),
     [
       ['payment.edit', moneyOf(1000, 'EUR')],
       ['payment.restore', moneyOf(900, 'EUR')],
@@ -128,13 +132,14 @@ test('money received is recorded on a payment of a milestone whose date is not a
   assert.deepEqual([saved.dueByContract, saved.received], [null, []]);
 });
 
-test('on a plan without rates the payment changes in all but its currency', async () => {
+test('on a plan with no rates and none offered the payment is moved to no currency but the dollar', async () => {
   const store = await loadedPayments();
-  store.fin = null;
+  store.stored.set('PL-1', makeUnpaid());
+  store.fin = startingFinance('2026-12-01T10:00');
   const [money] = paymentsService(store);
-  assert.equal((await money.change(FIRST, { terms: { amount: 900 } }, termsChange())).amount, 900);
   await assert.rejects(
-    money.change({ ...FIRST, seen: 1 }, { terms: { currency: 'USD' } }, termsChange()),
-    new RefusedError('USD is not a currency the plan has a rate for'),
+    money.change(FIRST, { terms: { currency: 'PLN' } }, termsChange()),
+    new RefusedError('PLN is not a currency the plan has a rate for'),
   );
+  assert.equal((await money.change(FIRST, { terms: { currency: 'USD' } }, termsChange())).currency, 'USD');
 });

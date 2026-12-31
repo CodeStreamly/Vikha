@@ -96,9 +96,21 @@ function workOf({ plan, reached }: Held, team: WorkspaceView['team']): Workspace
   return { asOf, taskUrlBase, people, timeOff, projects, items, worklogs, ...(work === undefined ? {} : { work }) };
 }
 
+/**
+ * The planning rates as the file holds them, without whose they are and what is offered today; null while there is
+ * nothing to count by them: no payment the reader is sent, and no rate beyond the dollar's own.
+ */
+function ratesOf({ finance, payments = [], unplaced = [], paymentsAsOf }: GanttPlan): ExportedMoney['finance'] {
+  if (finance === undefined) return null;
+  const { reporting, rates, paidShare } = finance;
+  const hasPayments = paymentsAsOf !== undefined || payments.length + unplaced.length > 0;
+  return hasPayments || Object.keys(rates).length > 1 ? { reporting, rates, paidShare } : null;
+}
+
 /** The plan's money as the file holds it. */
-function moneyOf({ finance, payments = [], unplaced = [], costs = [] }: GanttPlan): ExportedMoney {
-  return { finance: finance ?? null, payments, unplaced, costs };
+function moneyOf(plan: GanttPlan): ExportedMoney {
+  const { payments = [], unplaced = [], costs = [] } = plan;
+  return { finance: ratesOf(plan), payments, unplaced, costs };
 }
 
 /** The settings that carry over to another workspace: nothing it signs in with. */
@@ -123,6 +135,7 @@ export function exported(from: Exporting, viewer: Viewer, project: string | null
       ? { plan: seen, reached: peopleReached(plan, viewer) }
       : ofProject(seen, project, taskPlacesOf(plan.items));
   const isWhole = project === null && rights.sees(null);
+  const isMoneySeen = rights.may('payments', 'see') || rights.may('costs', 'see');
   return {
     format: 'vikha-export',
     version: 1,
@@ -131,7 +144,7 @@ export function exported(from: Exporting, viewer: Viewer, project: string | null
     project,
     workspace: { name: view.name, timezone: view.timezone },
     plan: workOf(held, view.team),
-    money: rights.may('payments', 'see') || rights.may('costs', 'see') ? moneyOf(held.plan) : null,
+    money: isMoneySeen ? moneyOf(held.plan) : null,
     settings: isWhole && rights.may('settings', 'see') ? settingsOf(view) : null,
   };
 }

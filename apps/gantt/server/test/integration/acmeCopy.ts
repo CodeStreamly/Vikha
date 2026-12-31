@@ -19,7 +19,8 @@ import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
-import { DbRates, workspaceStores } from '../../src/infrastructure/database/stores.ts';
+import { DbRates } from '../../src/infrastructure/database/rates.ts';
+import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
 import { keyDigest } from '../../src/interface/agentKey.ts';
 import type { Bound } from '../../src/interface/answering.ts';
 import { makeApp } from '../../src/interface/http.ts';
@@ -31,6 +32,7 @@ import { CONSENT_HTML } from '../authorizing.ts';
 import { folder, KeptReports } from '../serving.ts';
 import { SERVER } from '../sharedCopy.ts';
 import { cookieHeader, cookiesSet } from '../signingIn.ts';
+import { makeDayRates } from '../rates.ts';
 import { FIXTURES, importedDoc, rawItems } from '../support.ts';
 import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
 import assert from 'node:assert/strict';
@@ -98,8 +100,7 @@ export async function seedAcme(db: Kysely<Database>, id: string): Promise<void> 
   await new DbPayments(db, scopeFor(id)).load(importedDoc(), '2026-12-01T10:00');
   await workspaceStores(db, scopeFor(id)).agentKeys.add(keyDigest(ACME_KEY), makeKeySet());
   const rates = new DbRates(db);
-  const days = ['2026-12-02', '2026-12-03'];
-  await Promise.all(days.flatMap((day) => [rates.put(day, 'EUR', 48.12), rates.put(day, 'USD', 41.5)]));
+  await Promise.all(['2026-12-02', '2026-12-03'].map((day) => rates.keep(day, makeDayRates(day))));
 }
 
 /** What Acme holds after the calls: the first payment's receipts, its procurements, its settings, its people and its projects. */

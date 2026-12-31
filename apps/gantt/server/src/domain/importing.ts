@@ -11,17 +11,19 @@
  * A receipt's rate is known only when the invoice is in the contract currency with both its amount and the dollars
  * received written: a paid invoice came in full, else the part the dollars cover at the invoice's own rate. Money
  * received in another currency than the contract's is counted at the planning rate and its `rate` is null, so the
- * chart asks for it. A rate from the file is `manual`: the bank's, not the official one.
+ * chart asks for it. A rate from the file is `manual`: the bank's, not the official one. A row under an id Vikha gives
+ * to a payment added in it is not imported: that payment is kept as a person wrote it.
  */
 import { moneyOf, roundHalfEven, type GanttItem, type GanttPlan, type GanttProject } from '@vikha/domain';
+import { isAddedHere } from './addingPayment.ts';
 import { byText } from './days.ts';
 import { projectNamed } from './projects.ts';
 import type { RawInvoice, RawPayment, RawPaymentsDoc } from './raw.ts';
 import { REPORTING } from './recording.ts';
 import { filled, nonZero } from './values.ts';
-import type { StoredInvoice, StoredPayment, StoredReceipt } from './stored.ts';
+import type { StoredFinance, StoredInvoice, StoredPayment, StoredReceipt } from './stored.ts';
 
-/** The share received that counts as paid, when the file does not say. */
+/** The share received that counts as paid, when no file says. */
 const PAID_SHARE = 0.95;
 
 /** The payments the file holds, the planning rates, the paid share, and what could not be read exactly. */
@@ -171,6 +173,17 @@ function isReferral(p: RawPayment): boolean {
   return [p.client ?? '', p.project ?? ''].some((name) => name.trim().toLowerCase().startsWith('referral'));
 }
 
+/** The money settings a workspace starts with, dollars alone; `since`: when its first payment is added, null for none. */
+export function startingFinance(since: string | null): StoredFinance {
+  return { reporting: REPORTING, rates: { [REPORTING]: 1 }, rateSources: {}, paidShare: PAID_SHARE, since };
+}
+
+/** Why a row of the file is not imported, in words; null when it is. */
+function whyLeftOut(p: RawPayment): string | null {
+  if (isReferral(p)) return 'a referral fee we pay, not a receivable';
+  return isAddedHere(p.id) ? 'an id Vikha gives only to a payment added in it' : null;
+}
+
 /** The book an import fills: the planning rates and the paid share of the file, or their defaults. */
 function emptyBook(doc: RawPaymentsDoc): Imported {
   const settings = doc.settings ?? {};
@@ -186,8 +199,9 @@ export function imported(doc: RawPaymentsDoc, { items, projects }: Pick<GanttPla
   const book = emptyBook(doc);
   for (const p of doc.payments ?? []) {
     if ((p.plan_status ?? '').toLowerCase() === 'cancelled') continue;
-    if (isReferral(p)) {
-      book.gaps.push(`${p.id}: a referral fee we pay, not a receivable; not imported`);
+    const why = whyLeftOut(p);
+    if (why !== null) {
+      book.gaps.push(`${p.id}: ${why}; not imported`);
       continue;
     }
     const project = projectId(p, byKey, projects);

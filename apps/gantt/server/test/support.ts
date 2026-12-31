@@ -9,35 +9,21 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import type { CostAction, GanttCost, LogEntry } from '@vikha/domain';
-import type {
-  Assignment,
-  Clock,
-  CostsStore,
-  ExchangeRates,
-  Opened,
-  PaymentStep,
-  PaymentsStore,
-  RatesCache,
-  TermsStep,
-} from '../src/application/ports.ts';
+import type { Clock, CostsStore, Opened } from '../src/application/ports.ts';
 import { unchangedSince } from '../src/domain/conflict.ts';
 import { imported, type Imported } from '../src/domain/importing.ts';
 import { buildPlan, type Sources } from '../src/domain/plan.ts';
 import type { RawPaymentsDoc } from '../src/domain/raw.ts';
 import type { SourcedTask } from '../src/domain/tasks.ts';
-import type {
-  StoredCost,
-  StoredFinance,
-  StoredPayment,
-  StoredReceipt,
-  StoredStep,
-  StoredTerms,
-} from '../src/domain/stored.ts';
+import type { StoredCost, StoredPayment } from '../src/domain/stored.ts';
 import type { Team } from '../src/domain/team.ts';
 import type { RawItem } from '../src/infrastructure/atlassian/raw.ts';
 import { taskOf } from '../src/infrastructure/atlassian/tasks.ts';
 import { TomlTeamFile } from '../src/infrastructure/files.ts';
 import { ITEM, parsed, PAYMENTS } from '../src/infrastructure/parse.ts';
+import { MemoryPayments, MemoryStore } from './memoryPayments.ts';
+
+export { MemoryPayments } from './memoryPayments.ts';
 
 /**
  * The repository's root, as git names it, for a test that reads a file outside the server (the page, the examples).
@@ -104,94 +90,11 @@ export function storedPayment(id: string, got: Imported = importedDoc()): Stored
   return found;
 }
 
-/** Things kept in memory by id: every one, or one. */
-class MemoryStore<Thing> {
-  readonly stored = new Map<string, Thing>();
-
-  /** Every one kept. */
-  all(): Promise<Thing[]> {
-    return Promise.resolve([...this.stored.values()]);
-  }
-
-  /** One kept, or null. */
-  get(id: string): Promise<Thing | null> {
-    return Promise.resolve(this.stored.get(id) ?? null);
-  }
-}
-
-/** What an assignment makes of the projects known. */
-type Naming = Parameters<PaymentsStore['keepAssigned']>[2];
-
-/** Payments in memory. */
-export class MemoryPayments extends MemoryStore<StoredPayment> implements PaymentsStore {
-  fin: StoredFinance | null = null;
-  /** Where an assignment remembers a name; nowhere unless set. */
-  names: ((naming: Naming) => Promise<void>) | null = null;
-
-  /** The finance settings kept. */
-  finance(): Promise<StoredFinance | null> {
-    return Promise.resolve(this.fin);
-  }
-
-  /** The receipts replaced and the entry logged, when nobody changed the payment since it was opened. */
-  async keepReceipts(opened: Opened, received: readonly StoredReceipt[], step: PaymentStep): Promise<StoredPayment> {
-    return this.#changed(opened, { received }, step);
-  }
-
-  /** The payment's own terms replaced and the entry logged with those before it, when nobody changed it since. */
-  async keepTerms(opened: Opened, terms: StoredTerms, step: TermsStep): Promise<StoredPayment> {
-    return this.#changed(opened, terms, step);
-  }
-
-  /** What was said of the payment's money logged, when nobody changed it since it was opened. */
-  async keepSaid(opened: Opened, step: StoredStep): Promise<StoredPayment> {
-    return this.#changed(opened, {}, step);
-  }
-
-  /** The project named and the terms replaced, when nobody changed the payment since; neither when either is refused. */
-  async keepAssigned(opened: Opened, { terms, step }: Assignment, naming: Naming): Promise<StoredPayment> {
-    unchangedSince(this.stored.get(opened.id)?.log ?? [], opened.seen, 'payment');
-    await this.names?.(naming);
-    return this.keepTerms(opened, terms, step);
-  }
-
-  /** The payments not held yet added, and the settings the first time. */
-  load(got: Imported, since: string): Promise<string[]> {
-    this.fin ??= { reporting: 'USD', rates: got.rates, paidShare: got.paidShare, since };
-    const added = got.payments.filter((p) => !this.stored.has(p.id));
-    for (const p of added) this.stored.set(p.id, p);
-    return Promise.resolve(added.map((p) => p.id));
-  }
-
-  /** The payment with these fields replaced and the step added to its log, refused when it changed since it was opened. */
-  #changed({ id, seen }: Opened, fields: Partial<StoredPayment>, step: StoredStep): StoredPayment {
-    const held = this.stored.get(id);
-    if (held === undefined) throw new RangeError(`no payment ${id}`);
-    unchangedSince(held.log, seen, 'payment');
-    const next = { ...held, ...fields, log: [...held.log, step] };
-    this.stored.set(id, next);
-    return next;
-  }
-}
-
 /** The fixtures' payments imported into memory on 1 Dec 2026. */
 export async function loadedPayments(): Promise<MemoryPayments> {
   const store = new MemoryPayments();
   await store.load(importedDoc(), '2026-12-01T10:00');
   return store;
-}
-
-/** The NBU: hryvnias per unit (USD 42, EUR 48.3) on any day; nothing for other currencies; down in 2025. */
-export class FakeNbu implements ExchangeRates {
-  readonly asked: string[] = [];
-
-  /** The rate, or an error for a day of 2025. */
-  uah(day: string, currency: string): Promise<number | null> {
-    this.asked.push(currency);
-    if (day.startsWith('2025')) return Promise.reject(new TypeError('NBU down'));
-    const rates: Record<string, number> = { USD: 42, EUR: 48.3 };
-    return Promise.resolve(rates[currency] ?? null);
-  }
 }
 
 /** Values kept in memory, each by two keys. */
@@ -209,9 +112,6 @@ export class MemoryPairs<Value> {
     return Promise.resolve();
   }
 }
-
-/** NBU rates kept in memory, by the day and the currency. */
-export class MemoryRates extends MemoryPairs<number> implements RatesCache {}
 
 /** Procurements in memory, each with its log. */
 export class MemoryCosts extends MemoryStore<StoredCost> implements CostsStore {

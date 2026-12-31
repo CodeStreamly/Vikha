@@ -13,9 +13,9 @@ import { test } from 'vitest';
 import { z } from 'zod';
 import { app, authorized, call, KEY, result, tool, TOOLS } from '../agent.ts';
 import { StoreAwayError } from '../../src/application/ports.ts';
-import { RateService } from '../../src/application/rates.ts';
+import type { DayRates } from '../../src/domain/planningRates.ts';
 import { KeptReports, PLAN } from '../serving.ts';
-import { FakeNbu, MemoryRates } from '../support.ts';
+import { MemoryRates, ratesOver } from '../rates.ts';
 
 /** A rates table that fails on every read, as a lost database does. */
 class BrokenRates extends MemoryRates {
@@ -28,7 +28,7 @@ class BrokenRates extends MemoryRates {
   }
 
   /** Fails. */
-  override get(): Promise<number | null> {
+  override whole(): Promise<DayRates | null> {
     return Promise.reject(this.#failure);
   }
 }
@@ -122,6 +122,8 @@ const LISTED = [
   ['change_payment', 'Change a payment', false, true, true, false],
   ['restore_payment', 'Put a payment back', false, true, true, false],
   ['say_money_not_come', 'Say that late money has not come', false, true, true, false],
+  ['add_payment', 'Add a payment', false, false, false, false],
+  ['take_out_payment', 'Take a payment out', false, true, true, false],
   ['record_cost', 'Record a procurement', false, false, false, false],
   ['change_cost', 'Change a procurement', false, true, true, false],
   ['remove_cost', 'Remove a procurement', false, true, true, false],
@@ -176,10 +178,7 @@ const OF_ACME = { type: 'text', text: '{"workspace":{"name":"Acme","address":"ac
 /** What an agent is told, and what is reported, when the rates it reads fail with this error. */
 async function readOver(failure: Error): Promise<[unknown, unknown[]]> {
   const reporter = new KeptReports();
-  const rates = new RateService(new FakeNbu(), new BrokenRates(failure), {
-    today: () => '2026-12-03',
-    minute: () => '',
-  });
+  const rates = ratesOver({ cache: new BrokenRates(failure) });
   const fetch = await app(undefined, { reporter, rates });
   const args = { date: '2026-12-01', currency: 'EUR' };
   const called = CALLED_ERROR.parse(await result(fetch, 'tools/call', { name: 'read_rate', arguments: args }));

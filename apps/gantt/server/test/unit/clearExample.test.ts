@@ -14,8 +14,10 @@ import { workspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
 import { TeamAccess } from '../../src/application/teamAccess.ts';
 import { exampleCleared } from '../../src/domain/example.ts';
+import { startingFinance } from '../../src/domain/importing.ts';
 import { makeKeptWorkspace, makeNewcomer, openCopy, openKeptCopy, type MemoryCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
+import { makeStoredRent } from '../otherCosts.ts';
 import { importedDoc, makeFee, storedPayment } from '../support.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
@@ -84,6 +86,20 @@ test('AC5: a payment, a procurement and a member a person added themselves stay 
     [await planOf(memory), members.map((member) => member.email), (await memory.payments.finance()) === null],
     [[0, ['OWN-1'], ['Our own fee']], ['omar@acme.example'], false],
   );
+});
+
+test('#791 AC2: the rate taken for a cost that stays is kept as it was, and those of the example go', async () => {
+  const memory = await withExample();
+  const { payments, costs } = memory;
+  const from = { name: 'National Bank of Ukraine', day: '2026-12-03' };
+  const rates = { USD: 1, PLN: 0.25, CZK: 0.04 };
+  await payments.keepRates({ ...startingFinance(null), rates, rateSources: { PLN: from, CZK: from } });
+  costs.stored.set('CO-900', makeStoredRent({ id: 'CO-900', amount: { minor: 150_000, currency: 'PLN' } }));
+  await memory.copy.clearExample(makeEmail('pat'));
+  assert.deepEqual(await payments.finance(), {
+    ...{ reporting: 'USD', paidShare: 0.95, since: null },
+    ...{ rates: { USD: 1, PLN: 0.25 }, rateSources: { PLN: from } },
+  });
 });
 
 test('AC5: a procurement of the example a person changed goes with it, and the history says so', async () => {

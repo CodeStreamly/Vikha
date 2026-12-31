@@ -16,6 +16,7 @@ import { MemoryTimeOff } from './timeOff.ts';
 import { MemoryTasks } from './memoryTasks.ts';
 import { MemoryWork } from './memoryWork.ts';
 import { withoutExample } from '../src/domain/changingWork.ts';
+import { withoutPayments } from '../src/domain/planningRates.ts';
 
 /** The people's part of the records: their time off, their cards and the notes on them. */
 interface MemoryPeople extends PeopleStores {
@@ -72,7 +73,11 @@ export function deleteExample(records: MemoryRecords, gone: ExampleRows): void {
   );
   for (const { id } of projects.known) own.delete(id);
   for (const [key, { task }] of ownTasks.kept) if (own.has(task.draft.project ?? '')) ownTasks.kept.delete(key);
-  for (const id of gone.payments) payments.stored.delete(id);
+  const entered = [...payments.stored.values()].filter(({ log }) =>
+    log.some((one) => one.action === 'payment.add' && one.by === by && new RegExp(reason, 'u').test(one.comment)),
+  );
+  for (const id of [...gone.payments, ...entered.map((payment) => payment.id)]) payments.stored.delete(id);
   for (const email of gone.members) profiles.kept.delete(email);
-  if (payments.stored.size === 0) payments.fin = null;
+  const used = new Set([...costs.stored.values(), ...costs.gone.values()].map(({ amount }) => amount.currency));
+  if (payments.stored.size === 0) payments.fin = payments.fin && withoutPayments(payments.fin, used);
 }

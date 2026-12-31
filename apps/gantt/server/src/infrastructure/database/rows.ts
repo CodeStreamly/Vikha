@@ -19,9 +19,6 @@ export function momentIn<T extends string | null>(column: string): RawBuilder<T>
   return sql<T>`to_char(${sql.ref(column)} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 }
 
-/** The planning rates as kept. */
-export const RATES = z.record(z.string(), z.number());
-
 /** A rate's source. */
 const SOURCE = z.enum(['nbu', 'manual']);
 

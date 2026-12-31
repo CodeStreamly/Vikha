@@ -193,7 +193,7 @@ test('NBU rate errors', async () => {
     answers.map(([status]) => status),
     [400, 400, 400, 502],
   );
-  assert.match(ERROR.parse(answers[3]?.[1]).error, /NBU did not answer/u);
+  assert.match(ERROR.parse(answers[3]?.[1]).error, /NBU rates did not come/u);
 });
 
 test('a fee is kept with its id and is in the next plan', async () => {
@@ -224,6 +224,6 @@ test('a cost that cannot be kept says why', async () => {
   assert.equal(refused[0], 422);
   assert.match(ERROR.parse(refused[1]).error, /PL-404/u);
   assert.equal(malformed[0], 400);
-  assert.match(ERROR.parse(malformed[1]).error, /not a procurement/u);
+  assert.match(ERROR.parse(malformed[1]).error, /^this kind of cost is not kept/u);
   assert.deepEqual([unknown[0], empty[0]], [404, 400]);
 });

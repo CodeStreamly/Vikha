@@ -14,7 +14,7 @@ paths:
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | domain         | pure inputs and outputs; a rule "for every X" gets a table of cases (`pytest.mark.parametrize`, a loop of `test()` over a table) |
 | application    | through the use case, with every port a typed fake                                                                               |
-| infrastructure | the adapter against a recorded response (`test/fixtures`) or a throwaway PostgreSQL; never the real Jira, Google or NBU          |
+| infrastructure | the adapter against a recorded response (`test/fixtures`) or a throwaway PostgreSQL; never the real Jira, Google or Frankfurter  |
 | interface      | HTTP in, JSON out, with the use cases faked                                                                                      |
 | architecture   | one file per invariant, red when the source breaks it                                                                            |
 

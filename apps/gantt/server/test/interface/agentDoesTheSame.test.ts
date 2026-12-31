@@ -21,11 +21,12 @@ type Shared = readonly (readonly [string, readonly string[]])[];
 /** The agent's actions, by the save of the page each stands for. */
 const BY_AGENT: Shared = [
   ['POST /api/costs', ['record_cost', 'change_cost', 'remove_cost', 'restore_cost']],
+  ['POST /api/payments', ['add_payment']],
   [
     'POST /api/payments/:id',
     [
       ...['record_receipt', 'change_receipt', 'remove_receipt', 'restore_receipt'],
-      ...['change_payment', 'restore_payment', 'say_money_not_come'],
+      ...['change_payment', 'take_out_payment', 'restore_payment', 'say_money_not_come'],
     ],
   ],
   ['POST /api/people/:person/card', ['change_person']],

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The Gantt's database on a real PostgreSQL: the migrations, the payments and the NBU's rates (the settings: `settings.test.ts`).
+ * The Gantt's database on a real PostgreSQL: the migrations and the payments (the settings: `settings.test.ts`, the rates:
+ * `ratesKept.test.ts`).
  */
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ import { StoreAwayError } from '../../src/application/ports.ts';
 import { connect, migrate, MIGRATIONS, waitFor } from '../../src/infrastructure/database/connection.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbAgentKeys } from '../../src/infrastructure/database/agentKeys.ts';
-import { DbNightLog, DbRates } from '../../src/infrastructure/database/stores.ts';
+import { DbNightLog } from '../../src/infrastructure/database/stores.ts';
 import { makeKeySet } from '../agentKeys.ts';
 import { makeInvoicedReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { importedDoc } from '../support.ts';
@@ -100,6 +101,7 @@ test('payments import once and read back as imported', async () => {
     assert.deepEqual(await store.finance(), {
       reporting: 'USD',
       rates: { USD: 1, EUR: 1.2 },
+      rateSources: {},
       paidShare: 0.95,
       since: '2026-12-01T10:00',
     });
@@ -189,16 +191,6 @@ test('only a restore may come without a comment', async () => {
     const insert = sql`INSERT INTO payment_log (payment_id, at, by_person, action, summary, comment, workspace_id)
       VALUES ('PL-1', '2026-12-03T14:05', 'dev-1', 'receipt.add', 's', '', (SELECT id FROM workspaces))`;
     await assert.rejects(insert.execute(db), /check constraint/);
-  });
-});
-
-test('NBU rates are kept once', async () => {
-  await withMigrated(async (db) => {
-    const rates = new DbRates(db);
-    assert.equal(await rates.get('2026-12-01', 'EUR'), null);
-    await rates.put('2026-12-01', 'EUR', 48.3);
-    await rates.put('2026-12-01', 'EUR', 99);
-    assert.equal(await rates.get('2026-12-01', 'EUR'), 48.3);
   });
 });
 

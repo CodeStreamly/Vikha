@@ -30,5 +30,5 @@ test('a bank that fails with no error of its own is told as not having answered'
   const { rates } = await services(folder(), new KeptReports());
   vi.spyOn(rates, 'usdPer').mockRejectedValue('down');
   const [status, body] = await rateOf(await app(undefined, { rates }), '?date=2026-12-01&currency=EUR');
-  assert.deepEqual([status, ERROR.parse(body).error], [502, 'the NBU did not answer: Error']);
+  assert.deepEqual([status, ERROR.parse(body).error], [502, 'the NBU rates did not come: Error']);
 });

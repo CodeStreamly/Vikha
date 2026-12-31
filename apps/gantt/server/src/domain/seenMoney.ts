@@ -5,7 +5,8 @@
  *
  * @remarks
  * Whether a project is paid is not a sum: each whose payments are closed says it in a word, or the page would call it
- * unpaid. A record of no project goes to who sees such records on every project. With neither kind open anywhere the
+ * unpaid. Of a payment a milestone's acceptance releases, who sees the acceptance alone is told the day (`payDays.ts`).
+ * A record of no project goes to who sees such records on every project. With neither kind open anywhere the
  * plan has no money in it at all: that is no empty list.
  *
  * A referral fee is a procurement of each payment it is paid for, so it goes only where the procurements of all their
@@ -23,7 +24,9 @@ import {
   type PaymentLogEntry,
   type ProjectsSeen,
 } from '@vikha/domain';
+import { payDaysSeen } from './payDays.ts';
 import { paymentsChanged } from './planDates.ts';
+import { financeSeen } from './planningRates.ts';
 import { without } from './recording.ts';
 import type { Rights } from './rights.ts';
 import { isEveryTaskWhole } from './seenItems.ts';
@@ -50,7 +53,7 @@ export function historyAmong(
 ): PaymentLogEntry[] {
   return log.map((line, at) => {
     if (!line.action.startsWith('payment.')) return line;
-    const next = log.slice(at + 1).find((later) => later.before !== undefined);
+    const next = log.slice(at + 1).find((later) => later.before?.project !== undefined);
     const named = [line.before?.project ?? project, next?.before?.project ?? project];
     return named.every((one) => isAmong(projects, one)) ? line : untold(line, 'Payment changed');
   });
@@ -151,9 +154,16 @@ function costsSeen(plan: GanttPlan, rights: Rights): GanttCost[] | undefined {
     .map((cost) => costAmong(cost, sight, told));
 }
 
+/** The projects with a payment that is not taken out, its day agreed or not. */
+function projectsBilled({ payments = [], unplaced = [] }: GanttPlan): ReadonlySet<string | undefined> {
+  const standing = [...payments, ...unplaced].filter(({ out = null }) => out === null);
+  return new Set(standing.map(({ project }) => project));
+}
+
 /** The plan's projects, each whose payments are closed saying whether any is there, its team without who only bills. */
-function projectsTold({ projects, payments, items }: GanttPlan, rights: Rights): GanttPlan['projects'] {
-  const billed = new Set(payments?.map(({ project }) => project));
+function projectsTold(plan: GanttPlan, rights: Rights): GanttPlan['projects'] {
+  const { projects, items } = plan;
+  const billed = projectsBilled(plan);
   const working = items.filter(({ invoice }) => invoice !== true);
   return projects.map((project) => {
     const { id, team } = project;
@@ -166,14 +176,18 @@ function projectsTold({ projects, payments, items }: GanttPlan, rights: Rights):
 
 /** The plan, its tasks those somebody sees already, with only the money of `whole` that is open to them. */
 export function withMoneySeen(plan: GanttPlan, whole: GanttPlan, rights: Rights): GanttPlan {
-  const { finance, ...rest } = without(withPaymentsSeen(plan, rights), ['costs']);
+  const { finance, ...rest } = without(withPaymentsSeen(plan, rights), ['costs', 'payDays']);
   const costs = costsSeen(whole, rights);
   const isMoneySeen = rights.may('payments', 'see') || rights.may('costs', 'see');
-  return {
+  const sent = {
     ...rest,
-    projects: projectsTold(whole, rights).filter(({ id }) => rights.sees(id)),
+    ...payDaysSeen(whole, new Set(plan.items.map(({ key }) => key)), rights),
     ...(costs && { costs }),
-    ...(isMoneySeen && finance && { finance }),
+  };
+  return {
+    ...sent,
+    projects: projectsTold(whole, rights).filter(({ id }) => rights.sees(id)),
+    ...(isMoneySeen && finance && { finance: financeSeen(finance, sent) }),
   };
 }
 

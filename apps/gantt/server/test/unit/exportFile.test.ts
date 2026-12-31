@@ -17,6 +17,7 @@ import { withCard } from '../../src/domain/keepingCards.ts';
 import { makeCardStep, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
 import { makeLogEntry } from '../factories.ts';
 import { makeDayAway, makeMilestone, makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
+import { makeOut, makeQuestion } from '../openPayments.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { makeChangeMade, makeOwnTask, makeTold, makeWholeDraft } from '../ownTasks.ts';
 import { makeLumenWork, makeWorkStatus } from '../work.ts';
@@ -48,14 +49,22 @@ function makeKeptItems(): GanttPlan['items'] {
   return sourcedOwn({ tasks: [told, makeTold(makeOwnTask('ACME-2'))], work: lists }).map(({ item }) => item);
 }
 
-/** A plan whose people, task, payment, procurement and time off have every field one may have. */
+/** A fee paid for a payment, recorded by an agent past a closed month, and the company's rent. */
+function makeFullCosts(): NonNullable<GanttPlan['costs']> {
+  const log = [makeLogEntry('cost.add' as const, { agent: 'Agent', closed: true })];
+  return [
+    makePlanCost({ kind: 'fee', payments: ['P-1'], rate: null, rateSource: 'manual', log }),
+    makePlanCost({ id: 'C-2', kind: 'overhead', category: 'rent', project: null }),
+  ];
+}
+
+/** A plan whose people, task, payment, costs and time off have every field one may have. */
 function makeFullPlan(): GanttPlan {
   const moved = { field: 'due', from: null, to: '2026-12-10', by: 'pm-1', at: '2026-12-01' } as const;
   const receipt = { date: '2026-12-02', amount: 400, invoice: 'A-1', rate: 1.1, rateSource: 'nbu' } as const;
   const logged = { ...receipt, currency: 'EUR' };
   const asked = { ...makeTimeOffChange('timeOff.ask', { agent: 'Agent' }), at: '2026-12-01T10:00' };
   const fromCalendar = TIME_OFF_LINE_KINDS.map((kind) => ({ ...asked, kind }));
-  const bought = makeLogEntry('cost.add' as const, { agent: 'Agent', closed: true });
   return makeTwoProjectPlan({
     people: makeCarded(),
     work: makeLumenWork(),
@@ -86,7 +95,7 @@ function makeFullPlan(): GanttPlan {
         ],
       }),
     ],
-    costs: [makePlanCost({ kind: 'fee', payments: ['P-1'], rate: null, rateSource: 'manual', log: [bought] })],
+    costs: makeFullCosts(),
   });
 }
 
@@ -102,6 +111,37 @@ function fileOf(plan: GanttPlan): WorkspaceExport {
 test('AC1: the file read back is the file written, every field of every record in it', () => {
   const file = fileOf(makeFullPlan());
   assert.deepEqual(exportRead(JSON.stringify(file)), file);
+});
+
+/** The full plan with a payment nobody agreed the amount of, in question, and one off the chart taken out, each with its history. */
+function makeOpenPlan(): GanttPlan {
+  const [question, said] = [makeQuestion(), { out: makeOut() }];
+  const open = { amount: null, amountWhy: 'client', awaitedSince: '2026-11-20', question } as const;
+  const settled = { amount: 5, amountWhy: null, awaitedSince: null, question: null };
+  const terms = { project: 'site', title: 'Old', currency: 'EUR', dueByContract: null, termsDays: 0 };
+  const log = [
+    makeLogEntry('payment.add', { comment: '' }),
+    { ...makeLogEntry('payment.edit'), before: { ...terms, ...settled, step: 1 } },
+    { ...makeLogEntry('payment.edit', { comment: '' }), before: { question } },
+    makeLogEntry('payment.out'),
+    { ...makeLogEntry('payment.back', { comment: '' }), before: { ...said, step: 4 } },
+  ];
+  const off = {
+    ...{ id: 'P-9', label: '', title: 'Later' },
+    ...{ currency: 'EUR', dueByContract: null, received: [] },
+  };
+  return {
+    ...makeFullPlan(),
+    payments: [makePlanPayment({ ...open, log })],
+    unplaced: [{ ...off, ...open, ...said, project: 'site', reason: 'noDate', log }],
+  };
+}
+
+test('#564: a payment with no amount, in question or taken out, and its history, is read back as it was written', () => {
+  const file = fileOf(makeOpenPlan());
+  const read = exportRead(JSON.stringify(file)).money;
+  assert.deepEqual([read?.payments, read?.unplaced], [file.money?.payments, file.money?.unplaced]);
+  assert.deepEqual([read?.payments.length, read?.unplaced.length], [1, 1]);
 });
 
 test('#427: a line of time off keeps what the calendar did in it, one without it reads back without it, and another kind is refused', () => {

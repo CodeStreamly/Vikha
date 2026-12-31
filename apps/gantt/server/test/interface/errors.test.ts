@@ -138,7 +138,7 @@ test('a refresh with no tracker is a 409 that reports nothing, while a failing N
   ]);
   assert.deepEqual([refresh[0], nbu[0]], [409, 502]);
   assert.match(ERROR.parse(refresh[1]).error, /^No tracker account/u);
-  assert.equal(ERROR.parse(nbu[1]).error, 'the NBU did not answer: TypeError');
+  assert.equal(ERROR.parse(nbu[1]).error, 'the NBU rates did not come: TypeError');
   assert.deepEqual(
     reporter.reports.map(([error]) => (error instanceof Error ? error.name : '')),
     ['TypeError'],

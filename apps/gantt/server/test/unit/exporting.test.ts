@@ -154,6 +154,25 @@ test('AC1: a workspace no payment was ever brought into has empty money, not mon
   assert.deepEqual(moneyIn(fileOf(makeRights(), 'site', plan)), [[], [], []]);
 });
 
+test('#791: a file holds the rates with neither whose they are nor what is offered, and none before there is money', () => {
+  const [from, own] = [
+    { name: 'Bank', day: '2026-12-03' },
+    { reporting: 'USD', paidShare: 0.95 },
+  ];
+  const offering = { ...own, rates: { USD: 1 }, offered: { PLN: 0.25 }, offeredFrom: { PLN: from } };
+  const taken = { ...own, rates: { USD: 1, EUR: 1.15 }, rateSources: { EUR: from }, offered: { PLN: 0.25 } };
+  const paid = makeTwoProjectPlan({ finance: offering });
+  const costsAlone = makeTwoProjectPlan({ finance: taken, payments: [], unplaced: [] });
+  delete costsAlone.paymentsAsOf;
+  const undated = { ...costsAlone, payments: paid.payments ?? [], finance: offering };
+  const emptied = { ...paid, payments: [], unplaced: [] };
+  const held = [paid, undated, emptied, costsAlone, { ...costsAlone, finance: offering }].map(
+    (plan) => fileOf(makeRights(), null, { ...plan, costs: [makePlanCost({ currency: 'EUR' })] }).money?.finance,
+  );
+  const dollars = { ...own, rates: { USD: 1 } };
+  assert.deepEqual(held, [dollars, dollars, dollars, { ...own, rates: { USD: 1, EUR: 1.15 } }, null]);
+});
+
 test('AC1: the settings carry how the tracker is read, never its account, its token, the calendar or an address', () => {
   assert.deepEqual(fileOf(makeRights()).settings, {
     tracker: {

@@ -111,14 +111,14 @@ test("every milestone and invoice task a payment names is one of the tracker's t
   assert.deepEqual([missing, epics.length], [[], named.length / 2]);
 });
 
-test('the studio pays monthly and yearly tools, contractors once, and one referral fee for the payment it brought', () => {
+test('the studio pays monthly and yearly tools, its rent and accounting, contractors once, and one referral fee for the payment it brought', () => {
   const { costs, payments } = madeOn(TODAY);
   const kinds = [...new Set(costs.map((cost) => `${cost.kind} ${cost.billing}`))].toSorted();
   const fees = costs.filter((cost) => cost.kind === 'fee');
   const ids = new Set(payments.payments.map((payment) => payment.id));
   assert.deepEqual(
     [kinds, fees.length, fees.flatMap((fee) => fee.payments ?? []).filter((id) => ids.has(id)).length],
-    [['contractor once', 'fee once', 'tool month', 'tool year'], 1, 1],
+    [['contractor once', 'fee once', 'overhead month', 'tool month', 'tool year'], 1, 1],
   );
 });
 

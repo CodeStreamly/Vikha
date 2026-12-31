@@ -21,6 +21,7 @@ import type { PersonCard, PersonSet } from './personCard.ts';
 import type { PlanSync } from './planSync.ts';
 import type { KeptTask, TaskChange } from './task.ts';
 import type { TimeOffEntry } from './timeOff.ts';
+import type { OpenTerms, PayDay, PaymentOut } from './unsettled.ts';
 import type { PlannedWork } from './work.ts';
 
 export type { IsoDate };
@@ -106,8 +107,11 @@ export type TermsAction = 'payment.edit' | 'payment.assign' | 'payment.restore';
 /** What is said of money whose day has passed: that it has not come, and that said taken back. */
 export type DebtAction = 'payment.notCome' | 'payment.unsaid';
 
+/** What adds a payment, takes one out and puts it back. */
+export type StandingAction = 'payment.add' | 'payment.out' | 'payment.back';
+
 /** Every action of a payment's history. */
-export type PaymentAction = ReceiptAction | TermsAction | DebtAction;
+export type PaymentAction = ReceiptAction | TermsAction | DebtAction | StandingAction;
 
 /** The change a receipt form sends. */
 export type ReceiptChange = Change<ReceiptAction>;
@@ -118,11 +122,14 @@ export type TermsChange = Change<TermsAction>;
 /** The change that says of a payment whether its money is known not to have come. */
 export type DebtChange = Change<DebtAction>;
 
-/** The terms of a payment a person may change; no day by contract: not agreed. */
-export interface PaymentTerms {
+/** The change that adds a payment, takes it out or puts it back. */
+export type StandingChange = Change<StandingAction>;
+
+/** The terms of a payment a person may change; no day by contract: not agreed; no amount: `amountWhy` says why. */
+export interface PaymentTerms extends OpenTerms {
   project: string;
   title: string;
-  amount: number;
+  amount: number | null;
   currency: string;
   dueByContract: IsoDate | null;
   termsDays: number;
@@ -133,9 +140,19 @@ export interface LoggedReceipt extends GanttReceipt {
   currency: string;
 }
 
-/** A line of a payment's history; one that changed its terms carries those before it and its place in the history. */
+/**
+ * What a line of a payment's history changed, as it was before: every term, the question alone where the line answered
+ * it, or how the payment was taken out where the line put it back; and the line's place in the history.
+ */
+export interface PaymentBefore extends Partial<PaymentTerms> {
+  out?: PaymentOut;
+  /** Absent on a line that answered the question alone. */
+  step?: number;
+}
+
+/** A line of a payment's history, with what it changed of the payment itself as it was before. */
 export interface PaymentLogEntry extends LogEntry<PaymentAction> {
-  before?: PaymentTerms & { step: number };
+  before?: PaymentBefore;
   /** On a line that changed one receipt, the receipt as it was and as it became, null where there was none. */
   receipt?: { before: LoggedReceipt | null; after: LoggedReceipt | null };
 }
@@ -150,14 +167,33 @@ export interface GanttPayment extends PaymentTerms {
   trigger?: 'before' | 'after';
   /** Who said, and on which day, that the money had not come; absent until somebody does. */
   notCome?: { date: IsoDate; by: string };
+  /** Taken out; absent while it is not. */
+  out?: PaymentOut | null;
   log?: PaymentLogEntry[];
 }
 
-/** The reporting currency, the planning rates to it and the share received that counts as paid. */
+/** Whose a rate is, by the name a person knows them by, and the day it is of. */
+export interface RateOrigin {
+  name: string;
+  day: IsoDate;
+}
+
+/**
+ * The reporting currency, the planning rates to it and the share received that counts as paid.
+ *
+ * @remarks
+ * Every rate is what one unit of its currency is worth in the reporting one.
+ */
 export interface GanttFinance {
   reporting: string;
   rates: Record<string, number>;
   paidShare: number;
+  /** Whose each rate taken from a source is; a rate the company gave itself has no entry. */
+  rateSources?: Record<string, RateOrigin>;
+  /** Today's rates of the currencies `rates` has none for: the first record in one is kept at it. */
+  offered?: Record<string, number>;
+  /** Whose each of those is. */
+  offeredFrom?: Record<string, RateOrigin>;
 }
 
 /** Hours logged on tasks, one entry per worklog. */
@@ -169,16 +205,17 @@ export interface Worklog {
 }
 
 /** A receivable the chart cannot place: no project of the plan, or no date at all (`project` then names its own). */
-export interface UnplacedPayment {
+export interface UnplacedPayment extends OpenTerms {
   id: string;
   project?: string;
   label: string;
   title: string;
-  amount: number;
+  amount: number | null;
   currency: string;
   dueByContract: IsoDate | null;
   received: GanttReceipt[];
   reason: 'noProject' | 'noDate';
+  out?: PaymentOut | null;
   log?: PaymentLogEntry[];
 }
 
@@ -198,6 +235,8 @@ export interface GanttPlan extends PlannedWork {
   paymentsAsOf?: string;
   payments?: GanttPayment[];
   unplaced?: UnplacedPayment[];
+  /** The payments told by their day alone, to one who sees a milestone's acceptance and not the payments. */
+  payDays?: PayDay[];
   finance?: GanttFinance;
   costs?: GanttCost[];
   /** The projects' charters; absent while Vikha keeps none. */

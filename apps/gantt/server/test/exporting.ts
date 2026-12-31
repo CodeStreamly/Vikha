@@ -77,6 +77,7 @@ export function makeTwoProjectPlan(over: Partial<GanttPlan> = {}): GanttPlan {
       makeUnplaced({ id: 'P-8', project: 'site', reason: 'noDate', log: [makeMovedFrom('app')] }),
       makeUnplaced({ id: 'P-9', project: 'app', reason: 'noDate' }),
     ],
+    paymentsAsOf: '2026-12-03T14:05',
     finance: { reporting: 'USD', rates: { USD: 1, EUR: 1.1 }, paidShare: 0.95 },
     costs: [
       makePlanCost(),

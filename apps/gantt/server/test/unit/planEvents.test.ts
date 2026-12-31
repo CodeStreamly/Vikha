@@ -10,6 +10,7 @@ import { test } from 'vitest';
 import { loadRulesOf, type GanttPayment } from '@vikha/domain';
 import { planEvents } from '../../src/domain/planEvents.ts';
 import { makeLogEntry } from '../factories.ts';
+import { makeOut, makeQuestion } from '../openPayments.ts';
 import { makeEmptyPlan, makeMilestone, makeMove, makePlanCost, makePlanPayment, makeReading } from '../planning.ts';
 
 test('a move of a milestone’s due day is an event on the day it was made; a start move or one with no day is none', () => {
@@ -117,6 +118,15 @@ test('a payment of which the share that counts as paid has come is not told as d
     due.map((event) => [event.id, event.data['owed']]),
     [['payment.due:P-2:2026-12-01', 51]],
   );
+});
+
+test('#564: a payment with no amount, in question or taken out never comes due', () => {
+  const payments = [
+    makePlanPayment({ id: 'P-1', amount: null, amountWhy: 'notAgreed' }),
+    makePlanPayment({ id: 'P-2', question: makeQuestion() }),
+    makePlanPayment({ id: 'P-3', out: makeOut() }),
+  ];
+  assert.deepEqual(planEvents(makeEmptyPlan({ payments }), 'payment.due', makeReading()), []);
 });
 
 test('a milestone’s payment comes due on the day it is expected, its terms after the invoice or the milestone', () => {

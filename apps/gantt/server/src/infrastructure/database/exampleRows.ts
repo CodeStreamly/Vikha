@@ -3,6 +3,7 @@
 /** The rows of the example a workspace started from, deleted for good inside the transaction that keeps it without. */
 import { sql } from 'kysely';
 import type { ExampleRows } from '../../application/workspacePorts.ts';
+import { endFinance } from './finance.ts';
 import { holdProjects } from './projects.ts';
 import type { In } from './queries.ts';
 import { dropExampleWork } from './work.ts';
@@ -25,10 +26,24 @@ async function deleteProjects({ db, scope }: In, reason: string): Promise<void> 
 }
 
 /**
+ * Delete the example's payments, those the studio names and those added on the page for this reason, with what was paid
+ * for them; and once no payment is left the planning rates, but those a procurement that stays was counted at.
+ */
+async function deletePayments({ db, scope }: In, { payments, recorded }: ExampleRows): Promise<void> {
+  const theirs = sql`SELECT unnest(${[...payments]}::text[]) UNION SELECT payment_id FROM payment_log
+    WHERE workspace_id = ${scope} AND action = 'payment.add' AND by_person = ${recorded.by}
+    AND comment ~ ${recorded.reason}`;
+  await sql`DELETE FROM cost_payments WHERE workspace_id = ${scope} AND payment_id IN (${theirs})`.execute(db);
+  await sql`DELETE FROM payments WHERE workspace_id = ${scope} AND id IN (${theirs})`.execute(db);
+  await endFinance({ db, scope });
+}
+
+/**
  * Delete the example's rows of the workspace: its procurements, deleted ones too, with their history; its payments
  * with all they hold; what it decided about its problems; the time off its people asked for; the cards first filled in
  * with it; the projects made with it and every task in them, with the links that name one; the statuses and types it added that nobody changed since; its members, with what
- * they chose to be known by; and the planning rates once no payment is left.
+ * they chose to be known by; and once no payment is left the planning rates, but those a person's own procurements are
+ * counted at.
  *
  * @remarks
  * The count of the workspace's keys stays, so none an example's task had is ever given again.
@@ -42,17 +57,12 @@ async function deleteProjects({ db, scope }: In, reason: string): Promise<void> 
  */
 export async function deleteExample({ db, scope }: In, gone: ExampleRows): Promise<void> {
   const { by, reason } = gone.recorded;
-  const [payments, members] = [[...gone.payments], [...gone.members]];
+  const members = [...gone.members];
   const added = sql`SELECT cost_id FROM cost_log WHERE workspace_id = ${scope} AND action = 'cost.add'
     AND by_person = ${by} AND comment ~ ${reason}`;
   await sql`DELETE FROM costs WHERE workspace_id = ${scope} AND id IN (${added})`.execute(db);
   await sql`DELETE FROM cost_log WHERE workspace_id = ${scope} AND cost_id IN (${added})`.execute(db);
-  await sql`DELETE FROM cost_payments WHERE workspace_id = ${scope} AND payment_id = ANY(${payments}::text[])`.execute(
-    db,
-  );
-  await sql`DELETE FROM payments WHERE workspace_id = ${scope} AND id = ANY(${payments}::text[])`.execute(db);
-  await sql`DELETE FROM finance WHERE workspace_id = ${scope}
-    AND NOT EXISTS (SELECT 1 FROM payments WHERE workspace_id = ${scope})`.execute(db);
+  await deletePayments({ db, scope }, gone);
   for (const table of ['problem_checks', 'problem_dismissals', 'item_marks'] as const) {
     await sql`DELETE FROM ${sql.table(table)} WHERE workspace_id = ${scope} AND by_person = ${by}
       AND comment ~ ${reason}`.execute(db);

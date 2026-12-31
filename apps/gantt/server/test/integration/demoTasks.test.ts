@@ -7,11 +7,13 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import type { GanttItem, GanttPlan } from '@vikha/domain';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { wire } from '../../src/wiring.ts';
 import { makeNewcomer } from '../copying.ts';
 import { folder, KeptReports } from '../serving.ts';
 import { withDatabase } from './databases.ts';
+
+vi.mock('../../src/infrastructure/http.ts', async (original) => (await import('./offline.ts')).offline(original));
 
 /** The tasks of the studio's website on this plan. */
 function siteOf({ items, projects }: GanttPlan): GanttItem[] {

@@ -60,8 +60,8 @@ interface ExportedPlan extends PlannedWork {
 
 /** The money: the payments with what was received, those off the chart, the procurements and the planning rates. */
 export interface ExportedMoney {
-  /** The planning rates; null before any payment was brought in. */
-  finance: GanttFinance | null;
+  /** The planning rates; null while the file holds no payment and there is no rate beyond the dollar's own. */
+  finance: Pick<GanttFinance, 'reporting' | 'rates' | 'paidShare'> | null;
   payments: GanttPayment[];
   unplaced: UnplacedPayment[];
   costs: GanttCost[];

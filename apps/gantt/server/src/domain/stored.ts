@@ -8,20 +8,25 @@
  * whole minor units. A receipt's rate (dollars per unit) is a ratio, not money, and stays a number. Turning stored
  * into wire and back happens here only.
  */
-import {
-  major,
-  moneyOf,
-  type CostAction,
-  type GanttCost,
-  type GanttInvoice,
-  type GanttReceipt,
-  type LogEntry,
-  type Money,
-  type PaymentAction,
-  type PaymentLogEntry,
-  type PaymentTerms,
-  type RateSource,
+import { major, moneyOf } from '@vikha/domain';
+import type {
+  CostAction,
+  GanttCost,
+  GanttInvoice,
+  GanttReceipt,
+  LogEntry,
+  Money,
+  OpenTerms,
+  PaymentAction,
+  PaymentBefore,
+  PaymentLogEntry,
+  PaymentOut,
+  PaymentQuestion,
+  PaymentTerms,
+  RateOrigin,
+  RateSource,
 } from '@vikha/domain';
+import { amountShown, type StoredAmount } from './storedAmount.ts';
 
 /** Money received on a payment, in its contract currency. */
 export interface StoredReceipt {
@@ -41,10 +46,16 @@ export interface StoredInvoice {
 }
 
 /** The terms of a payment a person may change; `project` null while no project of the plan matched. */
-export interface StoredTerms extends Omit<PaymentTerms, 'project' | 'amount' | 'currency'> {
+export interface StoredTerms extends Omit<PaymentTerms, 'project' | 'amount' | 'currency' | keyof OpenTerms> {
   readonly project: string | null;
-  readonly amount: Money;
+  readonly amount: StoredAmount;
+  /** Absent while it is in no question whether the payment comes. */
+  readonly question?: Readonly<PaymentQuestion>;
 }
+
+/** What a line of the log changed, as it was before: the terms, the question it answered, or the taking out it undid. */
+export type StoredBefore =
+  StoredTerms | { readonly question: Readonly<PaymentQuestion> } | { readonly out: Readonly<PaymentOut> };
 
 /** The one receipt a step changed: as it was and as it became, null where there was none. */
 export interface ChangedReceipt {
@@ -52,9 +63,9 @@ export interface ChangedReceipt {
   readonly after: StoredReceipt | null;
 }
 
-/** A line of a payment's log; `before`: the terms it had, on a line that changed them; `receipt`: the one it changed. */
+/** A line of a payment's log; `before`: what it had, on a line that changed the payment itself; `receipt`: the one it changed. */
 export interface StoredStep extends LogEntry<PaymentAction> {
-  readonly before?: StoredTerms;
+  readonly before?: StoredBefore;
   readonly receipt?: ChangedReceipt;
 }
 
@@ -73,15 +84,25 @@ export interface StoredPayment extends Readonly<StoredTerms> {
   readonly trigger: 'before' | 'after';
   readonly invoices: readonly StoredInvoice[];
   readonly received: readonly StoredReceipt[];
+  /** Absent while the payment is not taken out. */
+  readonly out?: Readonly<PaymentOut>;
   readonly log: readonly StoredStep[];
 }
 
-/** The planning rates and when the payments were imported, `2026-12-03T22:40`. */
+/** A payment not kept yet, its log the one line that adds it: our database gives it its id. */
+export interface NewPayment extends Omit<StoredPayment, 'id' | 'log'> {
+  readonly log: readonly [StoredStep];
+}
+
+/** The planning rates, whose each taken from a source is, and since when there are payments. */
 export interface StoredFinance {
   readonly reporting: string;
   readonly rates: Readonly<Record<string, number>>;
+  /** Whose the rates taken from a source are; one a file or a person gave has no entry. */
+  readonly rateSources: Readonly<Record<string, RateOrigin>>;
   readonly paidShare: number;
-  readonly since: string;
+  /** When the first payment was imported or added, `2026-12-03T22:40`; null while there was none. */
+  readonly since: string | null;
 }
 
 /** A procurement or a referral fee in our database; `id` null before the server gives it one. */
@@ -91,8 +112,13 @@ export interface StoredCost extends Omit<GanttCost, 'amount' | 'currency' | 'log
 }
 
 /** The terms of a payment alone. */
-export function termsOf({ project, title, amount, dueByContract, termsDays }: StoredTerms): StoredTerms {
-  return { project, title, amount, dueByContract, termsDays };
+export function termsOf({ project, title, amount, dueByContract, termsDays, question }: StoredTerms): StoredTerms {
+  return { project, title, amount, dueByContract, termsDays, ...(question === undefined ? {} : { question }) };
+}
+
+/** The terms a line of a log keeps; none on one that changed none of them, or only answered the question. */
+export function termsBefore({ before }: Pick<StoredStep, 'before'>): StoredTerms | null {
+  return before !== undefined && 'title' in before ? before : null;
 }
 
 /** What the projects and the tasks a record is kept under are called by now. */
@@ -103,9 +129,10 @@ export interface CalledNow {
 
 /** The payment, and the terms its log keeps, of the projects these ids stand for now, and of the tasks by their keys now. */
 export function paymentMoved(payment: StoredPayment, { project: now, key }: CalledNow): StoredPayment {
-  const log = payment.log.map((step) =>
-    step.before === undefined ? step : { ...step, before: { ...step.before, project: now(step.before.project) } },
-  );
+  const log = payment.log.map((step) => {
+    const before = termsBefore(step);
+    return before === null ? step : { ...step, before: { ...before, project: now(before.project) } };
+  });
   const { epic, task } = payment;
   const paidFor = { epic: epic === null ? null : key(epic), task: task === null ? null : key(task) };
   return { ...payment, ...paidFor, project: now(payment.project), log };
@@ -116,8 +143,28 @@ export function paymentMoved(payment: StoredPayment, { project: now, key }: Call
  * change of its terms too, as its log is read by them, and these of the procurements.
  */
 export function idsKeptUnder(payments: readonly StoredPayment[], bought: readonly string[]): ReadonlySet<string> {
-  const terms = payments.flatMap(({ project, log }) => [{ project }, ...log.flatMap(({ before }) => before ?? [])]);
+  const terms = payments.flatMap(({ project, log }) => [
+    { project },
+    ...log.flatMap((step) => termsBefore(step) ?? []),
+  ]);
   return new Set([...terms.flatMap(({ project }) => project ?? []), ...bought]);
+}
+
+/**
+ * What a line changed as the chart reads it, at its place in the log; nothing for one from when the payment had no
+ * project.
+ *
+ * @remarks
+ * Terms say each of what may be left open, null for settled: the chart tells what a line changed by laying the later
+ * lines' values over the payment, so one left out would read as what the payment says now. A line that only answered
+ * the question holds the question alone, which is how the page knows it.
+ */
+function beforeShown(before: StoredBefore, step: number): PaymentBefore | null {
+  if ('out' in before) return { ...before, step };
+  if (!('title' in before)) return before;
+  const { amount, project, question = null, ...rest } = before;
+  if (project === null) return null;
+  return { ...rest, project, amountWhy: null, awaitedSince: null, ...amountShown(amount), question, step };
 }
 
 /**
@@ -130,9 +177,8 @@ export function idsKeptUnder(payments: readonly StoredPayment[], bought: readonl
  */
 export function stepShown({ before, receipt, ...entry }: StoredStep, step: number): PaymentLogEntry {
   const line = receipt === undefined ? entry : { ...entry, receipt: changeShown(receipt) };
-  if (before === undefined || before.project === null) return line;
-  const { amount, project, ...rest } = before;
-  return { ...line, before: { ...rest, project, amount: major(amount), currency: amount.currency, step } };
+  const was = before === undefined ? null : beforeShown(before, step);
+  return was === null ? line : { ...line, before: was };
 }
 
 /** The receipt a line changed as the chart reads it, each side in the currency it was in. */

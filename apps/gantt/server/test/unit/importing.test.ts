@@ -6,7 +6,9 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { addedId } from '../../src/domain/addingPayment.ts';
 import { imported } from '../../src/domain/importing.ts';
+import { makeUnique } from '../openPayments.ts';
 import { makeMilestone } from '../planning.ts';
 import { importedDoc } from '../support.ts';
 
@@ -98,4 +100,13 @@ test('dollars received on a dollar payment with no invoice amount are kept as re
 
 test('a file with no payments imports none and says nothing is missing', () => {
   assert.deepEqual(importedDoc({}), { payments: [], rates: { USD: 1 }, paidShare: 0.95, gaps: [] });
+});
+
+test('#564: a row under an id Vikha gives to a payment added in it is not imported, and it is said', () => {
+  const id = addedId(makeUnique());
+  const got = importedDoc({ payments: [{ id }, { id: 'PL-9' }] });
+  assert.deepEqual(
+    [got.payments.map((payment) => payment.id), got.gaps[0]],
+    [['PL-9'], `${id}: an id Vikha gives only to a payment added in it; not imported`],
+  );
 });

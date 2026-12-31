@@ -11,6 +11,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
+import { financeSeen } from '../../src/domain/planningRates.ts';
+import type { Built } from '../../src/domain/seen.ts';
 import { app, CALLED, result, tool, type Fetch } from '../agent.ts';
 import { callWith, readCall } from '../authorizing.ts';
 import { makeAgentCost } from '../factories.ts';
@@ -140,6 +142,11 @@ function asSent(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value));
 }
 
+/** The whole plan as its reader is sent it: a rate offered only for a currency that has none. */
+function asRead({ plan, notes }: Built): unknown {
+  return asSent({ plan: { ...plan, finance: plan.finance && financeSeen(plan.finance, plan) }, notes });
+}
+
 /** What `refresh_plan` answers when it is sent this, over a tracker that brings the same tasks again; and the plan. */
 async function refreshedWith(sent: Record<string, unknown>) {
   const { plan } = await services(folder(), new KeptReports());
@@ -154,7 +161,7 @@ const PROBLEMS_READ = z.object({ problems: z.array(z.object({ id: z.string() }))
 test('a refresh that names no answer gives the plan and its problems, as one asked for the plan', async () => {
   const [unnamed, named] = [await refreshedWith({}), await refreshedWith({ answer: 'plan' })];
   const { problems, ...answer } = z.looseObject({ problems: z.unknown() }).parse(unnamed.answer);
-  assert.deepEqual([answer, named.answer], [asSent(unnamed.built), unnamed.answer]);
+  assert.deepEqual([answer, named.answer], [asRead(unnamed.built), unnamed.answer]);
   assert.deepEqual(
     PROBLEMS_READ.parse({ problems }).problems.map(({ id }) => id),
     FIXTURE_PROBLEMS,

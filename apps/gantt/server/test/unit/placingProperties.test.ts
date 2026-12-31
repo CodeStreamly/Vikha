@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
-import { money } from '@vikha/domain';
+import { money, type Money } from '@vikha/domain';
 import { place } from '../../src/domain/placing.ts';
 import { buildPlan } from '../../src/domain/plan.ts';
 import type { StoredPayment } from '../../src/domain/stored.ts';
@@ -15,7 +15,10 @@ import { sources, storedPayment } from '../support.ts';
 /** The fixtures' plan, built once per property run. */
 const plan = buildPlan(sources());
 
-/** The fixtures' first payment with its project, date, milestone and amount drawn at random. */
+/** A payment with an agreed amount. */
+type AgreedPayment = StoredPayment & { readonly amount: Money };
+
+/** The fixtures' first payment, nothing received on it, with its project, date, milestone and amount drawn at random. */
 const payments = fc
   .record({
     project: fc.constantFrom('acmewebsite', 'unknown', null),
@@ -23,15 +26,16 @@ const payments = fc
     epic: fc.constantFrom('AC-2', 'AC-404', null),
     minor: fc.oneof(fc.constantFrom(-1, 0, 1), fc.integer({ min: -(10 ** 12), max: 10 ** 12 })),
   })
-  .map(({ minor, ...drawn }): StoredPayment => ({
+  .map(({ minor, ...drawn }): AgreedPayment => ({
     ...storedPayment('PL-1'),
+    received: [],
     ...drawn,
     amount: money(minor, 'EUR'),
   }));
 
 /** Where a payment went: drawn, not on the chart, or left out. */
 function where(p: StoredPayment): string {
-  const got = place([p], { reporting: 'USD', rates: { EUR: 1.2 }, paidShare: 1, since: '2026-12-01T10:00' }, plan);
+  const got = place([p], plan);
   return [
     got.payments.length > 0 ? 'drawn' : '',
     got.unplaced.length > 0 ? 'unplaced' : '',
@@ -42,7 +46,7 @@ function where(p: StoredPayment): string {
 }
 
 /** Where the rule says a payment goes. */
-function expected(p: StoredPayment): string {
+function expected(p: AgreedPayment): string {
   if (p.amount.minor <= 0) return 'left out';
   const isExpected = p.dueByContract !== null || p.epic === 'AC-2';
   return p.project === 'acmewebsite' && isExpected ? 'drawn' : 'unplaced';
@@ -56,9 +60,9 @@ test.prop([payments])(
 );
 
 test.prop([payments])('a drawn payment keeps its amount to the cent', (p) => {
-  const got = place([p], { reporting: 'USD', rates: {}, paidShare: 1, since: '2026-12-01T10:00' }, plan);
+  const got = place([p], plan);
   assert.deepEqual(
-    got.payments.map((shownPayment) => Math.round(shownPayment.amount * 100)),
+    got.payments.map(({ amount }) => Math.round((amount ?? 0) * 100)),
     expected(p) === 'drawn' ? [p.amount.minor] : [],
   );
 });

@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The small stores in the database: the shared settings, the last night update, the switch of the night updates, the
- * copy's update channel and the NBU's rates once fetched.
+ * The small stores in the database: the shared settings, the last night update, the switch of the night updates and the
+ * copy's update channel.
  */
 import type { NightRun } from '@vikha/domain';
 import { sql, type Kysely } from 'kysely';
-import type { ChannelStore, NightLog, NightSwitchStore, RatesCache, SettingsStore } from '../../application/ports.ts';
+import type { ChannelStore, NightLog, NightSwitchStore, SettingsStore } from '../../application/ports.ts';
 import type { ChosenChannel } from '../../application/updatePorts.ts';
 import type { Channel } from '../../domain/channels.ts';
 import { settingsUnchanged, type KeptSettings } from '../../domain/conflict.ts';
@@ -131,29 +131,6 @@ export class DbChannel extends DbStore implements ChannelStore {
       .onConflict((c) => c.column('id').doUpdateSet({ channel, chosen_by: by, updated_at: sql`now()` }))
       .returning(['channel', 'chosen_by as by', CHOSEN_AT])
       .executeTakeFirstOrThrow();
-  }
-}
-
-/** The NBU's rates in the database. */
-export class DbRates extends DbStore implements RatesCache {
-  /** The rate kept, or null. */
-  async get(day: string, currency: string): Promise<number | null> {
-    const row = await this.db
-      .selectFrom('nbu_rates')
-      .select('uah_per_unit')
-      .where('day', '=', day)
-      .where('currency', '=', currency)
-      .executeTakeFirst();
-    return row === undefined ? null : Number(row.uah_per_unit);
-  }
-
-  /** Keep a rate; one kept already stays. */
-  async put(day: string, currency: string, uah: number): Promise<void> {
-    await this.db
-      .insertInto('nbu_rates')
-      .values({ day, currency, uah_per_unit: uah })
-      .onConflict((c) => c.columns(['day', 'currency']).doNothing())
-      .execute();
   }
 }
 

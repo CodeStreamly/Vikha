@@ -13,6 +13,7 @@
  * @security everyone in the workspace - what is left out is never lost or set by a save: it stays as it was kept
  */
 import { canonical, type GanttPerson, type Settings, type SettingValue, type WorkspaceAutomation } from '@vikha/domain';
+import { entriesWhere } from './entries.ts';
 import type { Rights } from './rights.ts';
 import { isLoadSeen } from './seenHours.ts';
 import { refuseUnlessAllSeen } from './wholeWorkspace.ts';
@@ -52,7 +53,7 @@ function isById(value: SettingValue): value is Settings {
 function entriesOf(value: SettingValue, isKept: (id: string) => boolean): SettingValue {
   if (Array.isArray(value)) return value.filter((id) => typeof id === 'string' && isKept(id));
   if (!isById(value)) return value;
-  return Object.fromEntries(Object.entries(value).filter(([id]) => isKept(id)));
+  return entriesWhere(value, isKept);
 }
 
 /** The settings with only the entries this keeps, by whose each is. */

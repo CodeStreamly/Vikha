@@ -20,6 +20,7 @@ const TAKES = [
   ['GET /api/workspace/calendar', ['settings.change'], 'edit the settings'],
   ['DELETE /api/workspace/calendar', ['settings.change'], 'edit the settings'],
   ['GET /api/rates', ['payments.see', 'costs.see', 'contracts.see'], 'view the money'],
+  ['POST /api/payments', ['payments.create'], 'edit the money'],
   ['POST /api/payments/ACME-1', ['payments.create', 'payments.change', 'payments.delete'], 'edit the money'],
   ['POST /api/costs', ['costs.create', 'costs.change', 'costs.delete'], 'edit the money'],
   ['POST /api/updates', ['settings.change'], 'edit the settings'],

@@ -1,15 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The money use cases: the one-time import, recording money received, procurements and fees, and the NBU rate of a
- * day, with a fake for every port.
+ * The money use cases: the one-time import, recording money received, procurements and fees, with a fake for every
+ * port.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { CostAction, CostChange } from '@vikha/domain';
 import { CostsService } from '../../src/application/costs.ts';
 import { NotFoundError } from '../../src/application/money.ts';
-import { RateService } from '../../src/application/rates.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import { ConflictError } from '../../src/domain/conflict.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
@@ -18,13 +17,11 @@ import { receiptShown } from '../../src/domain/stored.ts';
 import {
   CLOCK,
   teamFile,
-  FakeNbu,
   importedDoc,
   loadedPayments,
   makeFee,
   MemoryCosts,
   MemoryPayments,
-  MemoryRates,
   paymentsDoc,
   storedPayment,
 } from '../support.ts';
@@ -107,22 +104,6 @@ test.each(['PL-404', 'PL-3'])('only payments on the chart can be saved: %s', asy
   const [money] = paymentsService(await loadedPayments());
   const change = { action: 'receipt.delete', by: 'dev-1', comment: 'c', summary: 's' } as const;
   await assert.rejects(money.save({ id, seen: 0, rights: OWNERS_RIGHTS }, [], change), new NotFoundError(id));
-});
-
-test('a rate is asked of the NBU once', async () => {
-  const nbu = new FakeNbu();
-  const rates = new RateService(nbu, new MemoryRates(), CLOCK);
-  assert.equal(await rates.usdPer('2026-12-01', 'EUR'), 1.15);
-  assert.equal(await rates.usdPer('2026-12-01', 'EUR'), 1.15);
-  assert.deepEqual(nbu.asked, ['EUR', 'USD']);
-});
-
-test('dollars, unknown currencies, the NBU down and the future', async () => {
-  const rates = new RateService(new FakeNbu(), new MemoryRates(), CLOCK);
-  assert.equal(await rates.usdPer('2026-12-01', 'USD'), 1);
-  assert.equal(await rates.usdPer('2026-12-01', 'USDT'), null);
-  await assert.rejects(rates.usdPer('2025-12-01', 'EUR'), /NBU down/);
-  await assert.rejects(rates.usdPer('2026-12-04', 'EUR'), new RefusedError('no rate for a day after today'));
 });
 
 test('a fee is added with an id and its log, and shown in the next plan', async () => {

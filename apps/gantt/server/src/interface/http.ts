@@ -6,7 +6,7 @@
  *
  * @remarks
  * Errors: what the caller can fix (a malformed body, a refused change, nothing there, a foreign host) is a 4xx with
- * `{"error": "<readable>"}`; Jira or the NBU failing is a 502 with a readable message, reported; a database that is
+ * `{"error": "<readable>"}`; Jira or the source of the rates failing is a 502 with a readable message, reported; a database that is
  * away for a moment is a 503 that says to try again, reported; anything else is reported and answered 500
  * `{"error": ..., "code": "<request id>"}`. No body holds a stack trace; none is a 200 with an error inside. The plan
  * holds the PM's money: it is served on this machine only.
@@ -30,6 +30,7 @@ import { mcpRoutes } from './mcp.ts';
 import { cardRoutes } from './cards.ts';
 import { decisionRoutes } from './decisions.ts';
 import { moneyRoutes } from './money.ts';
+import { paymentRoutes } from './paymentRoutes.ts';
 import { oauthRoutes } from './oauth.ts';
 import { openInvitationRoutes } from './openInvitations.ts';
 import { profileRoutes } from './profiles.ts';
@@ -129,7 +130,7 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   switcherRoutes(app, services, served);
   agentKeyRoutes(app, served);
   const reads = [rightsRoutes, memberRoutes, invitationRoutes, matchRoutes, planRoutes, changeRoutes, exportRoutes];
-  const own = [decisionRoutes, timeOffRoutes, cardRoutes, profileRoutes];
+  const own = [paymentRoutes, decisionRoutes, timeOffRoutes, cardRoutes, profileRoutes];
   const routes = [...reads, moneyRoutes, ...own, updateRoutes, backupRoutes, signInSetupRoutes, signInTrialRoutes];
   routes.forEach((add) => {
     add(app, services);

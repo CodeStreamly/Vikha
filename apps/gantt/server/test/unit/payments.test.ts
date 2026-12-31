@@ -6,7 +6,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { moneyOf } from '@vikha/domain';
-import type { Imported } from '../../src/domain/importing.ts';
 import { place, shown, type Attached } from '../../src/domain/placing.ts';
 import { buildPlan } from '../../src/domain/plan.ts';
 import type { RawPayment, RawPaymentsDoc } from '../../src/domain/raw.ts';
@@ -14,10 +13,9 @@ import type { StoredPayment } from '../../src/domain/stored.ts';
 import { parsed, PAYMENTS } from '../../src/infrastructure/parse.ts';
 import { importedDoc, paymentsDoc, sources, storedPayment } from '../support.ts';
 
-/** The payments placed on the fixtures' plan, with the settings `got` was imported with. */
-function attach(payments: readonly StoredPayment[], got: Imported): Attached {
-  const finance = { reporting: 'USD', rates: got.rates, paidShare: got.paidShare, since: '2026-12-01T10:00' };
-  return place(payments, finance, buildPlan(sources()));
+/** The payments placed on the fixtures' plan. */
+function attach(payments: readonly StoredPayment[]): Attached {
+  return place(payments, buildPlan(sources()));
 }
 
 /** The fixtures' payments file with one row changed. */
@@ -56,7 +54,7 @@ test('an invoice is drawn by its number, which a receipt names it by; one with n
   const [invoice] = storedPayment('PL-1', got).invoices;
   assert.ok(invoice);
   const invoices = ['A-1', '', 'A-1', 'A-2'].map((number) => ({ ...invoice, number }));
-  const [drawn] = attach([{ ...storedPayment('PL-1', got), invoices }], got).payments;
+  const [drawn] = attach([{ ...storedPayment('PL-1', got), invoices }]).payments;
   const told = { date: '2026-12-01', amount: 1000 };
   assert.deepEqual(drawn?.invoices, [
     { id: 'A-1', number: 'A-1', ...told },
@@ -89,12 +87,12 @@ test('an unmatched payment is kept without a project and not shown', () => {
   const got = importedDoc();
   assert.deepEqual([storedPayment('PL-3', got).project, storedPayment('PL-3', got).label], [null, 'Unknown']);
   assert.ok(got.gaps.includes('PL-3: no project of the plan matches «Unknown»; kept without a project'));
-  assert.ok(!attach(got.payments, got).payments.some((p) => p.id === 'PL-3'));
+  assert.ok(!attach(got.payments).payments.some((p) => p.id === 'PL-3'));
 });
 
 test('placing drops what Jira does not have and says so', () => {
   const got = importedDoc();
-  const attached = attach(got.payments, got);
+  const attached = attach(got.payments);
   const p5 = attached.payments.find((p) => p.id === 'PL-5');
   assert.deepEqual([p5?.epic, p5?.dueByContract, p5?.log], [null, '2026-03-05', undefined]);
   assert.ok(attached.gaps.includes('PL-5: AC-999 is not among the tasks'));
@@ -111,12 +109,11 @@ test('placing drops what Jira does not have and says so', () => {
       reason: 'noProject',
     },
   ]);
-  assert.deepEqual(attached.finance, { reporting: 'USD', rates: { USD: 1, EUR: 1.2 }, paidShare: 0.95 });
 });
 
 test('money in the reporting currency needs no rate', () => {
   const got = importedDoc();
-  const p5 = attach(got.payments, got).payments.find((p) => p.id === 'PL-5');
+  const p5 = attach(got.payments).payments.find((p) => p.id === 'PL-5');
   assert.deepEqual(p5?.received, [{ date: '2026-03-20', amount: 100 }]);
 });
 
@@ -130,7 +127,7 @@ test('a payment with no date at all is kept and listed apart', () => {
   const got = importedDoc(docWith(4, (row) => ({ ...row, invoices: [] })));
   assert.equal(storedPayment('PL-5', got).dueByContract, null);
   assert.ok(got.gaps.includes('PL-5: no date by contract; no invoice date either; kept without a date'));
-  const attached = attach(got.payments, got);
+  const attached = attach(got.payments);
   assert.ok(!attached.payments.some((p) => p.id === 'PL-5'));
   assert.deepEqual(
     attached.unplaced.map((u) => [u.id, u.reason]),
@@ -144,7 +141,7 @@ test('a payment with no date at all is kept and listed apart', () => {
 
 test('a payment whose project left the plan is listed apart without naming it', () => {
   const got = importedDoc();
-  const [listed] = attach([{ ...storedPayment('PL-1', got), project: 'dropped' }], got).unplaced;
+  const [listed] = attach([{ ...storedPayment('PL-1', got), project: 'dropped' }]).unplaced;
   assert.deepEqual([listed?.reason, listed?.project, listed?.log], ['noProject', undefined, undefined]);
 });
 
@@ -173,7 +170,7 @@ test('a monthly fee is due by its contract date, not by the milestone', () => {
 test.each([0, -5])('a payment of %d is not a receivable', (minor) => {
   const got = importedDoc();
   const zero = { ...storedPayment('PL-5', got), amount: { minor, currency: 'USD' }, received: [] };
-  const attached = attach([zero], got);
+  const attached = attach([zero]);
   assert.deepEqual([attached.payments, attached.unplaced], [[], []]);
   assert.deepEqual(attached.gaps, ['PL-5: nothing to receive (amount 0 or less); not shown']);
 });
@@ -182,7 +179,7 @@ test('a payment of nothing does not hide the payments after it', () => {
   const got = importedDoc();
   const zero = { ...storedPayment('PL-5', got), id: 'PL-0', amount: moneyOf(0, 'USD'), received: [] };
   assert.deepEqual(
-    attach([zero, storedPayment('PL-5', got)], got).payments.map((p) => p.id),
+    attach([zero, storedPayment('PL-5', got)]).payments.map((p) => p.id),
     ['PL-5'],
   );
 });

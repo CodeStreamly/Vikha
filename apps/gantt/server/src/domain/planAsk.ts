@@ -20,7 +20,7 @@ import {
 } from '@vikha/domain';
 import { PAYMENTS_NOTE } from './placing.ts';
 import { projectNamed } from './projects.ts';
-import { RefusedError } from './recording.ts';
+import { RefusedError, without } from './recording.ts';
 import type { Built } from './seen.ts';
 import { itemCalled } from './taskSaid.ts';
 
@@ -102,6 +102,16 @@ function notesOf(notes: readonly string[], plan: GanttPlan): string[] {
   });
 }
 
+/** Whether some tasks are asked for: by the task itself, its status or its due day, not by whose or what it is of. */
+function isOfTasks({ task, statuses, dueBefore, overdue }: PlanFilter): boolean {
+  return overdue === true || [task, statuses, dueBefore].some((asked) => asked !== undefined);
+}
+
+/** The plan without the rates offered for the currencies not used yet, a long list nobody asking for tasks needs. */
+function withoutOffered({ finance, ...rest }: GanttPlan): GanttPlan {
+  return finance === undefined ? rest : { ...rest, finance: without(finance, ['offered', 'offeredFrom']) };
+}
+
 /**
  * The plan with only what this person of it (null: nobody on it) asks for on this day, its problems, and what was
  * left out; the hours on a task it does not hold are found by where the task stands.
@@ -117,6 +127,7 @@ export function builtAsked(
     throw new RefusedError(`The period ends before it starts: ${ask.from} to ${ask.to}`);
   }
   const { applied, unknown } = understood(built.plan, ask, at.me);
-  const { plan, leftOut } = filterPlan(built.plan, applied, at);
+  const { plan: kept, leftOut } = filterPlan(built.plan, applied, at);
+  const plan = isOfTasks(applied) ? withoutOffered(kept) : kept;
   return { plan, notes: notesOf(built.notes, plan), filter: { applied, leftOut, unknown } };
 }

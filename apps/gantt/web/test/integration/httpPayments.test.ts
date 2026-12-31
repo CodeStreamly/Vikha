@@ -32,12 +32,13 @@ void test('save posts the receipts, the length of the log the payment was opened
 /** The payment's own terms changed, as its window sends them. */
 const edited: PaymentChange = { action: 'payment.edit', by: 'dev-1', comment: 'annex 2', summary: 's' };
 
-void test('AC1: a change of the payment posts its six terms, over the version it was opened at, and not its receipts', async () => {
+void test('AC1: a change of the payment posts its terms with what is left open of them, over the version it was opened at, and not its receipts', async () => {
   const s = fakeServer(200, { payment });
   const opened = makePayment({ log: [makePaymentLogEntry()] });
   await httpPayments(s.fetchFn).save(opened, edited);
   assert.deepEqual(s.calls, [
     `POST /api/payments/${opened.id} {"payment":{"project":"p1","title":"Launch","amount":${String(opened.amount)},` +
+      '"amountWhy":null,"awaitedSince":null,"question":null,' +
       `"currency":"EUR","dueByContract":"${String(opened.dueByContract)}","termsDays":10},"seen":1,` +
       '"change":{"action":"payment.edit","by":"dev-1","comment":"annex 2","summary":"s"}}',
   ]);
@@ -129,7 +130,7 @@ void test('the rate of a day: a number, or null when the NBU has none', async ()
   assert.deepEqual(s.calls, ['GET /api/rates?date=2026-12-01&currency=EUR']);
   assert.equal(await httpPayments(fakeServer(200, { rate: null }).fetchFn).rate('2026-12-01', 'USDT'), null);
   await assert.rejects(
-    httpPayments(fakeServer(502, { error: 'the NBU did not answer' }).fetchFn).rate('2026-12-01', 'EUR'),
+    httpPayments(fakeServer(502, { error: 'the NBU rates did not come' }).fetchFn).rate('2026-12-01', 'EUR'),
     /NBU/,
   );
 });
