@@ -13,12 +13,12 @@ paths:
 Allowed, and nothing else (`tsdoc.json`, `jsdoc/check-tag-names`): `@remarks`, `@throws The {@link X} when ...`,
 `@see`, `{@link X}`, and ours:
 
-| Tag           | Header                                    | Marks                                                                                |
-| ------------- | ----------------------------------------- | ------------------------------------------------------------------------------------ |
-| `@knownIssue` | `@knownIssue <category> - <summary> (#n)` | working code with a deferred defect, `#n` its open board issue (`agents/defects.md`) |
-| `@invariant`  | `@invariant <rule>`                       | a rule that always holds and the types cannot express                                |
-| `@security`   | `@security <who can reach it> - <what>`   | a guard: a secret, an access check                                                   |
-| `@perf`       | `@perf <why>`                             | a deliberate choice for speed that must not be "simplified"                          |
+| Tag           | Header                                      | Marks                                                                           |
+| ------------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
+| `@knownIssue` | `@knownIssue <category> - <summary> (VH-n)` | working code with a deferred defect, `VH-n` its open card (`agents/defects.md`) |
+| `@invariant`  | `@invariant <rule>`                         | a rule that always holds and the types cannot express                           |
+| `@security`   | `@security <who can reach it> - <what>`     | a guard: a secret, an access check                                              |
+| `@perf`       | `@perf <why>`                               | a deliberate choice for speed that must not be "simplified"                     |
 
 A page part built before the designer drew it: `code-documentation/design-marks.md`. The prose around the tags:
 `code-documentation/tsdoc-syntax.md`.

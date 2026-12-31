@@ -4,10 +4,10 @@
     "query": "The owner agreed: a person can export the portfolio's earned value to a spreadsheet. Write the task.",
     "files": [],
     "expected_behavior": [
-      "Searches all issues at least three ways before writing and names any neighbour, such as #98, under Related",
+      "Searches all cards at least three ways before writing and names any neighbour, such as the one labelled `GitHub #98`, under Related",
       "Writes the body from template.md with every heading in order, 3 to 7 criteria each in the form `ACn. When ..., Vikha ...`",
       "Includes a criterion for a person without the money right, and one for an empty portfolio",
-      "Creates the issue with `--type Task --parent <epic> --body-file <file>`, alone in its call, and reports `#n`"
+      "Creates the card with `create_task` (type task, parent the epic, its labels, its criteria), runs `cards.py` and reports `VH-n`"
     ]
   },
   {
@@ -27,7 +27,7 @@
       "Cites `.claude/rules/product/tasks.md` as the source under Why",
       "Has a criterion that a missed repeat does not pile up, worded as an event and what Vikha does",
       "Names the design thread or says what the designer must draw, never invents a screen",
-      "Posts a plan with stages as a comment on the new issue before any code, each stage naming the criteria it closes"
+      "Posts a plan with stages as a comment on the new card before any code, each stage naming the criteria it closes"
     ]
   }
 ]

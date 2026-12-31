@@ -8,7 +8,7 @@ pairs, what runs on GitHub and the hooks. Contributors start with `CONTRIBUTING.
 Quality is held by checks that run, never by a list kept by hand. What a check refuses, and every number it holds, is
 said once, where it is held: a check of ours in its docstring or header (`scripts/checks/`), a tool in its
 configuration, the rule in `.claude/rules/`. `bash scripts/quality.sh --list` names the stages, and the command behind
-a name is its line in `scripts/quality.sh`. A check that does not exist yet is a task on the board (label `guard`),
+a name is its line in `scripts/quality.sh`. A check that does not exist yet is a card (label `guard`),
 never a line here.
 
 - **Tests.** Every package's tests run in tiers and in a random order, above a coverage floor for each file; the lines
@@ -22,7 +22,7 @@ never a line here.
 - **Architecture.** The layers point inward, with no cycle, no dead code, no copied code and small files and functions
   (`.claude/rules/architecture/`, `scripts/checks/size.py`).
 - **Errors.** None is dropped, and a telemetry vendor is named only in its adapter (`.claude/rules/errors.md`).
-- **The repository.** One catalog of versions, English only, no hidden characters, every known issue on the board, the
+- **The repository.** One catalog of versions, English only, no hidden characters, every known issue an open card, the
   rules as a graph of small files, the hooks' table, the docs site, the licence lines, the open core without `ee/`,
   development on invented data, how light a copy is: each is a check in `scripts/checks/` named for it.
 - **What ships.** The production image starts and answers, and the newest backup restores, both in Docker

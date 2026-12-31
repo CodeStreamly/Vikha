@@ -10,5 +10,5 @@ so `bash scripts/quality.sh` cannot record a green run there. Such a session the
   the Mac gates its branch and pushes it to `main`; what the gate finds is fixed on the branch;
 - keeps its thread current, and resolves it only once its pull requests are merged;
 - asks the owner on the thread's decision card where `AskUserQuestion` is missing;
-- leaves the board's moves to the main session on the Mac, and names in the pull request each guard file it changed
+- leaves the cards' moves to the main session on the Mac, and names in the pull request each guard file it changed
   (`scripts/checks/`, `.githooks/`, `scripts/quality.sh`).

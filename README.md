@@ -88,8 +88,7 @@ Versions follow SemVer, one version for the server and the page, `0.x` until the
 
 ## Roadmap
 
-The tasks, their stages and their state are on the [project board](https://github.com/orgs/CodeStreamly/projects/1);
-where Vikha is going is told in [`Docs/Direction.md`](Docs/Direction.md).
+The tasks are kept in Vikha itself, in the hosted copy of the people who make it; where Vikha is going is told in [`Docs/Direction.md`](Docs/Direction.md).
 
 ## Plugins
 

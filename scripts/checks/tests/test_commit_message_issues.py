@@ -50,8 +50,8 @@ def test_a_commit_that_names_its_issue_or_needs_none_passes(message: str) -> Non
 def test_a_feature_commit_without_its_issue_is_refused_with_the_shape_to_write(message: str) -> None:
     reason = cm.verdict(message, "")
     assert reason is not None
-    assert "`Refs #<n>`" in reason
-    assert "`Closes #<n>`" in reason
+    assert "`Refs VH-<n>`" in reason
+    assert "`Closes VH-<n>`" in reason
 
 
 def test_a_pull_request_title_needs_no_issue_footer() -> None:

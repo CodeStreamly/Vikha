@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 import product_pages
+from card_refs import UNJUDGED, Known, known_cards
 from parsing import Json, Unparsed, firsts, parse_json
 from repo import ROOT, report
 
@@ -83,8 +84,10 @@ def page_problems(page: str, root: Path) -> tuple[list[str], int]:
     return problems, len(imported)
 
 
-def main(root: Path = ROOT) -> int:
-    """The stage."""
+def check(root: Path, cards: Known) -> int:
+    """The stage, over the site in `root`, by the cards given."""
+    if cards is None:
+        print(UNJUDGED)
     config = parse_json((root / CONFIG).read_text(encoding="utf-8"))
     if isinstance(config, Unparsed):
         return report([f"{CONFIG}: {config.reason}"], "the docs site's config does not parse")
@@ -93,9 +96,9 @@ def main(root: Path = ROOT) -> int:
         found, count = page_problems(page, root)
         problems += found
         imports += count
-    problems += product_pages.problems(root, named, roots(config))
+    problems += product_pages.problems(root, product_pages.Menu(named, roots(config)), cards)
     return report(problems, f"{len(named)} pages and {imports} imported file{'s' * (imports != 1)} build as MDX")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(check(ROOT, known_cards(ROOT)))

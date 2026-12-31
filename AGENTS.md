@@ -22,10 +22,10 @@ them, never re-ask them; read the whole folder before a product question), `work
 Procedures of several steps are skills, one folder each in `.claude/skills/`: a skill's `SKILL.md` opens with what
 it does and when to use it.
 
-Work comes from the GitHub board (CodeStreamly project 1): each task is an issue, its id the issue number
+Work comes from Vikha itself, the hosted copy's project VH: each task is a card, its id the key `VH-<n>`
 (`.claude/rules/workflow/tasks.md`). What is begun is finished first (`.claude/rules/workflow/finish-before-starting.md`);
 on the owner's Mac, what is begun and where it lies: `.claude/state/handover/START-HERE.md`, read before any work.
 
-**Where the truth is:** the code, the design system (`apps/gantt/design-system/`, from the designer) and the task
-board on GitHub. Vikha has no tracker of its own: the Jira it reads is the users' data, never a record of this
+**Where the truth is:** the code, the design system (`apps/gantt/design-system/`, from the designer) and the cards
+in Vikha; GitHub keeps outside people's reports. The Jira Vikha reads is the users' data, never a record of this
 project's work. The code runs ahead of the docs; when they disagree, the code is what is, and the doc is fixed.

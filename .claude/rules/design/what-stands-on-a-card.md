@@ -17,6 +17,8 @@ repository points here.
   Backlog: when its turn comes, Dev moves it to Elicited with the order to the design, or to To Do when no screen shows it.
   The owner's own "do it now", said in either window, is that order too: the session that heard it moves the card and tells
   the other.
+- **What one is not sure about is a card too**, in Backlog: its title is the question, and its description says what would
+  settle it.
 - **A defect goes to To Do when it is to be mended now, and to Backlog when it can wait**; its description says what a person
   loses meanwhile. A security hole never waits (`agents/defects.md`).
 - **A drawn card becomes To Do** with the version that carries it whole, after the owner's yes to that version, its comment

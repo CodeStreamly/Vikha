@@ -15,7 +15,7 @@ from gitrepo import new_repo, run_git
 from repo import ROOT
 
 GOOD = "feat(VK-16): the server answers its version"
-LINKED = f"{GOOD}\n\nRefs #52"  # a feat commit names its board issue (test_commit_message_issues.py)
+LINKED = f"{GOOD}\n\nRefs #52"  # a feat commit names its card or issue (test_commit_message_issues.py)
 
 
 @pytest.mark.parametrize(
@@ -44,8 +44,8 @@ def test_a_conventional_message_passes(message: str) -> None:
         ("# only a comment", "the message is empty"),
         ("VK-3: board page", "the first line `VK-3: board page` is not `<type>(<scope>): <subject>`"),
         ("feature(VK-3): board", "`feature` is not a type; use one of feat, fix,"),
-        ("feat(Board Page): board", "the scope `Board Page` is neither a task's issue (#52) nor one lowercase word"),
-        ("feat(#5x): board", "the scope `#5x` is neither a task's issue (#52) nor one lowercase word"),
+        ("feat(Board Page): board", "the scope `Board Page` is neither a task's card (VH-52) nor one lowercase word"),
+        ("feat(#5x): board", "the scope `#5x` is neither a task's card (VH-52) nor one lowercase word"),
         ("feat(VK-3): ", "the subject is empty"),
         ("feat(VK-3): Board page", "the subject starts with a capital letter"),
         ("feat(VK-3): board page.", "the subject ends with a full stop"),

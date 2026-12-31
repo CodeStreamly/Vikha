@@ -18,4 +18,4 @@ paths:
 - `interface/` (server) and `presentation/` (page): a handler is named by its route or tool, never by a rule; an MCP
   tool name is the use case in `snake_case` (`refresh_plan`); a component keeps the design system's name.
 - A migration: `<UTC YYYYMMDDHHmmss>_snake_what_it_does.sql`, made by `supabase migration new` (`database/`).
-- A task: an issue titled in plain words; its copy is `<number> <title>.md`, written by `tasks_pull.py` (`workflow/`).
+- A task: a card titled in plain words, by what a person gets (`workflow/tasks.md`).

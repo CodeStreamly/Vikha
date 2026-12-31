@@ -34,4 +34,4 @@ Locally for development
 
 ### Related issues
 
-<`Related: #<m> (<why>)` per neighbour, or `Regression of #<m>.`; `None found` after the search.>
+<`Related: VH-<m> (<why>)` per neighbour, or `Regression of VH-<m>.`; `None found` after the search.>

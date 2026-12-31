@@ -16,11 +16,12 @@ Please give us a reasonable time to release a fix before you disclose anything p
 
 Every vulnerability, reported to us or found by us, goes the same way:
 
-1. It is kept in a private draft security advisory, seen only by the maintainers (and by you, when you reported it).
-   The public issue that tracks it names that advisory and nothing more, and the code carries no comment about it.
+1. It is kept where only the maintainers see it; one you reported stays in its private advisory, which you see too.
+   Nothing public says that it is there until the fix is released: no issue is opened for it, and the code carries no
+   comment about it.
 2. It is fixed before other work, with a test that fails on it.
-3. The fix is released; then the advisory is published, with a CVE where it applies and credit to whoever reported
-   it, and the public issue gets its full description.
+3. The fix is released; then the advisory is published with its full description, a CVE where it applies and credit to
+   whoever reported it.
 
 ## Supported versions
 

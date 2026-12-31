@@ -1,31 +1,24 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Every known-issue mark names its open issue: a mark with none, a closed one, one the board lacks or a hole is found."""
+"""Every known-issue mark names its open card: a mark with none, a finished one, one there is not or a hole is found."""
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
+import card_refs
 import known_issues
 import pytest
 import repo
+from card_fakes import make_cards
+from parsing import Unparsed
 
 TSDOC = "/**\n * Adds.\n *\n * @knownIssue scope - the window offers an overhead the server does not keep\n * yet{tail}\n */\n"
 PYTHON = '"""A check.\n\n@knownIssue A function the project defines reads as a read{tail}\n"""\n'
 COMMENT = "x = 1\n# @knownIssue: an escaped backquote is judged too{tail}\n# and refused\ny = 2\n"
-CLOSED_ISSUE = "#11 is closed: fix the code and drop the mark, or name the open issue"
-HOLE = "security: a hole is told only in its private advisory, never in the code (agents/defects.md)"
-
-
-def copy_with(root: Path, tasks: dict[str, list[int]]) -> Path:
-    """A task copy under `root`: one file per issue in its status's folder."""
-    for status, numbers in tasks.items():
-        folder = root / "Docs/Tasks" / status
-        folder.mkdir(parents=True, exist_ok=True)
-        for number in numbers:
-            (folder / f"{number} A task.md").write_text("---\n---\n", encoding="utf-8")
-    return root / "Docs/Tasks"
+FINISHED = "is finished: fix the code and drop the mark, or name the open card"
+UNNAMED = "names no card: write the open card it waits on, (VH-<n>)"
+HOLE = "security: a hole is told only on its card, never in the code (agents/defects.md)"
 
 
 @pytest.mark.parametrize(
@@ -50,38 +43,39 @@ def test_a_mark_ends_at_the_next_tag() -> None:
     assert known_issues.marks(text) == [(2, "design - drawn by the page (#269)")]
 
 
-def test_the_task_copy_gives_each_issue_its_folder(tmp_path: Path) -> None:
-    copy = copy_with(tmp_path, {"Backlog": [24], "In Progress": [303], "Done": [11]})
-    assert known_issues.copy_states(copy) == {24: "Backlog", 303: "In Progress", 11: "Done"}
-
-
-def test_no_task_copy_gives_nothing(tmp_path: Path) -> None:
-    assert known_issues.copy_states(tmp_path / "Docs/Tasks") is None
+@pytest.mark.parametrize(
+    ("mark", "expected"),
+    [
+        ("scope - kept for later (VH-24)", None),
+        ("design - built by VH-26 once drawn", None),
+        ("scope - kept for later (#240)", None),
+        ("scope - kept for later", UNNAMED),
+        ("scope - kept for later (VH-12)", f"VH-12 {FINISHED}"),
+        ("scope - kept for later (#130)", f"#130 {FINISHED}"),
+        ("scope - kept for later (VH-999)", f"VH-999 is not among the cards: {card_refs.RUN}"),
+        ("scope - kept for later (#999)", "#999 has no card: name the card itself"),
+        ("scope - two (VH-24, VH-11)", f"VH-11 {FINISHED}"),
+        ("security - a grant reads the whole workspace (VH-24)", HOLE),
+        (": Security - told anyway (VH-24)", HOLE),
+        ("securityless - a word that only starts so (VH-24)", None),
+    ],
+)
+def test_a_mark_needs_an_open_card_and_no_hole(mark: str, expected: str | None) -> None:
+    assert known_issues.problem(mark, make_cards()) == expected
 
 
 @pytest.mark.parametrize(
     ("mark", "expected"),
-    [
-        ("scope - kept for later (#24)", None),
-        ("design - built by #269 once drawn", None),
-        ("scope - kept for later", "names no issue: write the open issue it waits on, (#n)"),
-        ("scope - kept for later (#11)", CLOSED_ISSUE),
-        ("scope - kept for later (#999)", "#999 is not on the board: name an open issue"),
-        ("scope - two (#24, #11)", CLOSED_ISSUE),
-        ("security - a grant reads the whole workspace (#24)", HOLE),
-        (": Security - told anyway (#24)", HOLE),
-        ("securityless - a word that only starts so (#24)", None),
-    ],
+    [("scope - later (VH-999, #7)", None), ("scope - later", UNNAMED), ("security - told (VH-24)", HOLE)],
 )
-def test_a_mark_needs_an_open_issue_and_no_hole(mark: str, expected: str | None) -> None:
-    states = {24: "Backlog", 269: "Blocked", 11: "Done"}
-    assert known_issues.problem(mark, states) == expected
+def test_where_the_cards_are_not_known_a_mark_is_judged_by_its_shape(mark: str, expected: str | None) -> None:
+    assert known_issues.problem(mark, None) == expected
 
 
-def test_a_file_reports_each_mark_without_an_open_issue_by_line(tmp_path: Path) -> None:
-    (tmp_path / "a.ts").write_text(TSDOC.format(tail="") + TSDOC.format(tail=" (#24)"), encoding="utf-8")
-    found = known_issues.findings(tmp_path / "a.ts", tmp_path, {24: "Backlog"})
-    assert found == ["a.ts:4: @knownIssue names no issue: write the open issue it waits on, (#n)"]
+def test_a_file_reports_each_mark_without_an_open_card_by_line(tmp_path: Path) -> None:
+    (tmp_path / "a.ts").write_text(TSDOC.format(tail="") + TSDOC.format(tail=" (VH-24)"), encoding="utf-8")
+    found = known_issues.findings(tmp_path / "a.ts", tmp_path, make_cards())
+    assert found == [f"a.ts:4: @knownIssue {UNNAMED}"]
 
 
 def test_only_code_files_outside_the_design_drop_are_read(tmp_path: Path) -> None:
@@ -91,63 +85,29 @@ def test_only_code_files_outside_the_design_drop_are_read(tmp_path: Path) -> Non
     (drop / "index.d.ts").write_text(TSDOC.format(tail=""), encoding="utf-8")
     (tmp_path / "notes.md").write_text(TSDOC.format(tail=""), encoding="utf-8")
     (tmp_path / "b.py").write_bytes(b"\xff\xfe\x00")
-    found = [known_issues.findings(tmp_path / name, tmp_path, {}) for name in ("notes.md", "b.py")]
-    assert [*found, known_issues.findings(drop / "index.d.ts", tmp_path, {})] == [[], [], []]
+    found = [known_issues.findings(tmp_path / name, tmp_path, None) for name in ("notes.md", "b.py")]
+    assert [*found, known_issues.findings(drop / "index.d.ts", tmp_path, None)] == [[], [], []]
 
 
-def test_without_the_copy_github_gives_the_states(monkeypatch: pytest.MonkeyPatch) -> None:
-    answer = '[{"number": 24, "state": "OPEN"}, {"number": 11, "state": "CLOSED"}, "noise", {"number": "7"}]'
-
-    def gh(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-        assert command[:3] == ["gh", "issue", "list"]
-        return subprocess.CompletedProcess(command, 0, stdout=answer, stderr="")
-
-    monkeypatch.setattr(subprocess, "run", gh)
-    assert known_issues.github_states() == {24: "open", 11: "Done"}
-
-
-@pytest.mark.parametrize(("code", "stdout"), [(1, ""), (0, '{"not": "a list"}')])
-def test_github_failing_gives_nothing(monkeypatch: pytest.MonkeyPatch, code: int, stdout: str) -> None:
-    def gh(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-        return subprocess.CompletedProcess(command, code, stdout=stdout, stderr="no token")
-
-    monkeypatch.setattr(subprocess, "run", gh)
-    assert known_issues.github_states() is None
-
-
-def no_copy(_: Path) -> dict[int, str] | None:
-    """A task copy that is absent."""
-    return None
-
-
-def empty_copy(_: Path) -> dict[int, str] | None:
-    """A task copy that holds no issue."""
-    return {}
-
-
-def no_github() -> dict[int, str] | None:
-    """GitHub that cannot be asked."""
-    return None
-
-
-def one_finding(path: Path, _root: Path, _states: dict[int, str]) -> list[str]:
+def one_finding(path: Path, _root: Path, _cards: card_refs.Cards | None) -> list[str]:
     """A finding on every file."""
     return [f"{path.name}:1: bad"]
 
 
-def test_the_check_fails_when_no_states_can_be_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(known_issues, "copy_states", no_copy)
-    monkeypatch.setattr(known_issues, "github_states", no_github)
-    assert known_issues.check() == 1
+def test_the_check_fails_with_the_reason_the_cards_cannot_be_read(capsys: pytest.CaptureFixture[str]) -> None:
+    assert known_issues.check(Unparsed("no cards")) == 1
+    assert capsys.readouterr() == ("", "no cards\n")
 
 
-def test_the_whole_tree_has_every_mark_on_an_open_issue(capsys: pytest.CaptureFixture[str]) -> None:
-    assert known_issues.check() == 0
-    assert "known-issue marks without an open issue" in capsys.readouterr().out
+def test_the_whole_tree_has_a_card_on_every_mark(capsys: pytest.CaptureFixture[str]) -> None:
+    assert known_issues.check(None) == 0
+    unjudged, summary = capsys.readouterr().out.splitlines()
+    assert unjudged == card_refs.UNJUDGED
+    assert summary.endswith(" files, 0 known-issue marks without an open card")
 
 
-def test_a_finding_fails_the_scan(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(known_issues, "copy_states", empty_copy)
+def test_a_finding_fails_the_scan(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr(repo, "repository_files", lambda: [repo.ROOT / "scripts/checks/shell_quotes.py"] * 60)
     monkeypatch.setattr(known_issues, "findings", one_finding)
-    assert known_issues.check() == 1
+    assert known_issues.check(make_cards()) == 1
+    assert capsys.readouterr().out == "60 files, 60 known-issue marks without an open card\n"

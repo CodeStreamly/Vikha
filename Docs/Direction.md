@@ -4,9 +4,8 @@ Vikha runs a project, it does not only keep its tasks: it brings order into the 
 is about to go wrong and what it moves, down to the payment, and offers the ways out. A person decides. That comes first,
 and the rest serves it: [the decision](https://github.com/CodeStreamly/Vikha/blob/main/.claude/rules/product/foresight.md).
 
-Much of it is not built yet: what works today is told [area by area](Product.md), and what is being done, in which order,
-is on the [project board](https://github.com/orgs/CodeStreamly/projects/1). Each line below leads to the decision it
-comes from.
+Much of it is not built yet: what works today, and what does not yet, is told [area by area](Product.md). Each line below
+leads to the decision it comes from.
 
 - **Everything of a project in one place, tied together**: tasks, meetings, decisions, risks, people, time off, contracts
   and payments, each saying where it came from and what rests on it.
