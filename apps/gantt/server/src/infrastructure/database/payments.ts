@@ -1,136 +1,79 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The payments store in the database: the planning rates, the payments with their invoices, receipts and log.
+ * The payments store in the database: the payments with their invoices, receipts and log, and the money settings they
+ * are read with (`finance.ts`).
+ *
+ * @security whoever may save a payment - its words and values reach the database only as bound parameters, each write
+ * names the workspace, and the id of a payment added is made here
  */
-import { decimal, moneyFromDecimal, type DebtAction, type LogEntry } from '@vikha/domain';
-import { sql, type Selectable, type Transaction } from 'kysely';
-import { z } from 'zod';
+import { randomUUID } from 'node:crypto';
+import type { DebtAction, LogEntry, PaymentOut } from '@vikha/domain';
+import { sql, type Transaction } from 'kysely';
 import type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from '../../application/ports.ts';
+import { addedId, isAddedHere } from '../../domain/addingPayment.ts';
 import type { ChangedProject } from '../../domain/changingProjects.ts';
 import type { Imported } from '../../domain/importing.ts';
+import { withFile } from '../../domain/planningRates.ts';
 import type { KnownProject } from '../../domain/projects.ts';
 import { REPORTING } from '../../domain/recording.ts';
-import type { StoredFinance, StoredPayment, StoredReceipt, StoredStep, StoredTerms } from '../../domain/stored.ts';
+import type { StandingStep } from '../../domain/standing.ts';
+import type {
+  NewPayment,
+  StoredFinance,
+  StoredPayment,
+  StoredReceipt,
+  StoredStep,
+  StoredTerms,
+} from '../../domain/stored.ts';
 import { changing } from './changes.ts';
-import { minuteOf } from './connection.ts';
-import { ACTIONS, stepOf, termsColumns, writeStep } from './paymentLog.ts';
+import { addRates, financeKept, replaceFinance, startFinance } from './finance.ts';
+import { HeldRecords } from './heldRecords.ts';
+import { OwnerStore } from './ownerStore.ts';
+import { outColumns, questionColumns, termsColumns } from './paymentColumns.ts';
+import { ACTIONS, writeStep } from './paymentLog.ts';
+import { insertPayments, insertReceipts, paymentsOf } from './paymentRows.ts';
 import { writeNaming } from './projects.ts';
-import { ownedRows, OwnerStore, ownersWithLog, withinWorkspace, type Db, type In, type Scope } from './queries.ts';
-import { RATES, receiptOf, receiptRow } from './rows.ts';
-import type { Database, InvoicesTable, PaymentsTable, ReceiptsTable } from './schema.ts';
-
-/** When a payment is due. */
-const TRIGGER = z.enum(['before', 'after']);
-
-/** The invoices and the receipts of payments. */
-interface Parts {
-  readonly invoices: Selectable<InvoicesTable>[];
-  readonly receipts: Selectable<ReceiptsTable>[];
-}
-
-/** The invoices and receipts of every payment, or of the one with this id, in order. */
-async function partsOf(at: In, id: string | null): Promise<Parts> {
-  const invoices = await ownedRows<Selectable<InvoicesTable>>(at, { owner: 'payment', table: 'invoices' }, id);
-  const receipts = await ownedRows<Selectable<ReceiptsTable>>(at, { owner: 'payment', table: 'receipts' }, id);
-  return { invoices, receipts };
-}
-
-/** What names a payment: its id, project, label, title, epic and task. */
-type Heading = Pick<StoredPayment, 'id' | 'project' | 'label' | 'title' | 'epic' | 'task'>;
-
-/** A payment's heading, from a row or a stored payment alike. */
-function headingOf(p: Heading): Heading {
-  return { id: p.id, project: p.project, label: p.label, title: p.title, epic: p.epic, task: p.task };
-}
-
-/** The payments, by the day the contract sets. */
-const PAYMENTS = { owner: 'payment', table: 'payments', order: 'due_by_contract' } as const;
-
-/** Every payment, or the one with this id, with all it holds. */
-async function paymentsOf(at: In, id: string | null): Promise<StoredPayment[]> {
-  const { invoices, receipts } = await partsOf(at, id);
-  const [payments, log] = await ownersWithLog<Selectable<PaymentsTable>>(at, PAYMENTS, id);
-  return payments.map((p) => ({
-    ...headingOf(p),
-    amount: moneyFromDecimal(p.amount, p.currency),
-    dueByContract: p.due_by_contract,
-    termsDays: p.terms_days,
-    trigger: TRIGGER.parse(p.trigger),
-    invoices: invoices
-      .filter((i) => i.payment_id === p.id)
-      .map((i) => ({ number: i.number, date: i.day, amount: moneyFromDecimal(i.amount, p.currency) })),
-    received: receipts.filter((r) => r.payment_id === p.id).map((r) => receiptOf(r, p.currency)),
-    log: log.filter((e) => e.owner === p.id).map(stepOf),
-  }));
-}
-
-/** Write the receipts of the payments, each payment's in order, in one statement. */
-async function insertReceipts(
-  [trx, scope]: [Transaction<Database>, Scope],
-  payments: readonly Pick<StoredPayment, 'id' | 'received'>[],
-): Promise<void> {
-  const rows = payments.flatMap((p) => p.received.map((r, n) => ({ ...receiptRow(p.id, n, r), workspace_id: scope })));
-  if (rows.length === 0) return;
-  await trx.insertInto('receipts').values(rows).execute();
-}
-
-/**
- * Write new payments with their invoices and receipts: one statement per table, however many payments.
- *
- * @perf A statement per payment would make an import of a hundred payments three hundred queries.
- */
-async function insertPayments(
-  [trx, scope]: [Transaction<Database>, Scope],
-  added: readonly StoredPayment[],
-): Promise<void> {
-  if (added.length === 0) return;
-  const payments = added.map((p) => ({
-    ...headingOf(p),
-    ...termsColumns(p),
-    trigger: p.trigger,
-    workspace_id: scope,
-  }));
-  await trx.insertInto('payments').values(payments).execute();
-  const invoices = added.flatMap((p) =>
-    p.invoices.map((i, n) => ({
-      payment_id: p.id,
-      position: n,
-      number: i.number,
-      day: i.date,
-      amount: decimal(i.amount),
-      workspace_id: scope,
-    })),
-  );
-  if (invoices.length > 0) await trx.insertInto('invoices').values(invoices).execute();
-  await insertReceipts([trx, scope], added);
-}
+import { withinWorkspace, type Db } from './queries.ts';
+import type { Database } from './schema.ts';
 
 /** The payments store in the database. */
 export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsStore {
   /** Payments own their invoices, receipts and log. */
   protected readonly owner = { key: 'payment', noun: 'payment', actions: ACTIONS } as const;
 
-  /** The planning rates and when the payments were imported; null before the import. */
-  async finance(): Promise<StoredFinance | null> {
-    const row = await this.db
-      .selectFrom('finance')
-      .selectAll()
-      .where('id', '=', 1)
-      .where('workspace_id', '=', this.scope)
-      .executeTakeFirst();
-    if (row === undefined) return null;
-    return {
-      reporting: row.reporting,
-      rates: RATES.parse(row.rates),
-      paidShare: Number(row.paid_share),
-      since: minuteOf(row.since),
-    };
+  /** The payments held, each with all it owns. */
+  protected readonly held = new HeldRecords<StoredPayment>({
+    own: 'payments',
+    owned: [
+      ['invoices', 'payment_id'],
+      ['receipts', 'payment_id'],
+      ['payment_log', 'payment_id'],
+    ],
+  });
+
+  /** The planning rates and since when there are payments; null before either. */
+  finance(): Promise<StoredFinance | null> {
+    return financeKept(this.in());
   }
 
-  /** Every payment, or the one with this id. */
-  protected read(db: Db, id: string | null): Promise<StoredPayment[]> {
-    return paymentsOf(this.in(db), id);
+  /**
+   * Keep these rates beside those the workspace has, which stay, and tell that they changed; the settings then.
+   *
+   * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
+   */
+  keepRates(taken: StoredFinance): Promise<StoredFinance> {
+    return withinWorkspace(changing(this.in(), (trx) => addRates(this.in(trx), taken)));
+  }
+
+  /** The payments with these ids. */
+  protected read(db: Db, ids: readonly string[]): Promise<StoredPayment[]> {
+    return paymentsOf(this.in(db), ids);
+  }
+
+  /** Payments are listed by the day the contract sets. */
+  protected dayOf(payment: StoredPayment): string | null {
+    return payment.dueByContract;
   }
 
   /** Replace the payment's receipts and log the change, in one transaction, when nobody changed it since it was opened. */
@@ -165,11 +108,41 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
     return this.#changing(opened, (trx) => this.#stepped(trx, opened.id, step));
   }
 
+  /** Keep how the payment is taken out, or that it stands again, with the line of its log, when nobody changed it since. */
+  keepOut(opened: Opened, out: PaymentOut | null, step: StandingStep): Promise<StoredPayment> {
+    return this.#changing(opened, async (trx) => {
+      await trx
+        .updateTable('payments')
+        .set(outColumns(out))
+        .where('id', '=', opened.id)
+        .where('workspace_id', '=', this.scope)
+        .execute();
+      return this.#stepped(trx, opened.id, step);
+    });
+  }
+
+  /**
+   * Keep a payment added by hand under an id of its own with the first line of its log, and these money settings when
+   * the workspace has none, or since when it has payments when it had none, in one transaction.
+   *
+   * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
+   */
+  add(payment: NewPayment, starting: StoredFinance): Promise<StoredPayment> {
+    const added = { ...payment, id: addedId(randomUUID()) };
+    return withinWorkspace(
+      changing(this.in(), async (trx) => {
+        await startFinance(this.in(trx), starting);
+        await insertPayments([trx, this.scope], [added]);
+        return this.#stepped(trx, added.id, added.log[0]);
+      }),
+    );
+  }
+
   /** Inside the transaction, the payment with these terms and the line of its log. */
   async #withTerms(trx: Transaction<Database>, id: string, { terms, step }: Assignment): Promise<StoredPayment> {
     await trx
       .updateTable('payments')
-      .set(termsColumns(terms))
+      .set({ ...termsColumns(terms), ...questionColumns(terms.question) })
       .where('id', '=', id)
       .where('workspace_id', '=', this.scope)
       .execute();
@@ -203,7 +176,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
   }
 
   /**
-   * Add the payments not held yet and, the first time, the planning rates; returns the ids added.
+   * Add the payments not held yet and the settings of the first file; returns the ids added.
    *
    * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
    */
@@ -211,28 +184,20 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
     return withinWorkspace(this.#loaded(imported, since));
   }
 
-  /** Add the payments not held yet and, the first time, the planning rates, in one transaction; the ids added. */
-  #loaded(imported: Imported, since: string): Promise<string[]> {
+  /** Add the payments not held yet and the settings of the first file, in one transaction; the ids added. */
+  #loaded({ payments, rates, paidShare }: Imported, since: string): Promise<string[]> {
     return changing(this.in(), async (trx) => {
       await sql`LOCK TABLE finance, payments IN EXCLUSIVE MODE`.execute(trx);
-      const ids = await sql<{ id: string }>`SELECT id FROM payments
+      const { rows } = await sql<{ id: string }>`SELECT id FROM payments
         WHERE workspace_id = ${this.scope}`.execute(trx);
-      const held = new Set(ids.rows.map((r) => r.id));
-      await trx
-        .insertInto('finance')
-        .values({
-          id: 1,
-          reporting: REPORTING,
-          rates: JSON.stringify(imported.rates),
-          paid_share: imported.paidShare,
-          since,
-          workspace_id: this.scope,
-        })
-        .onConflict((c) => c.columns(['workspace_id', 'id']).doNothing())
-        .execute();
-      const added = imported.payments.filter((p) => !held.has(p.id));
+      const held = new Set(rows.map(({ id }) => id));
+      const isFirstFile = rows.every(({ id }) => isAddedHere(id));
+      const at = this.in(trx);
+      const [given, kept] = [{ reporting: REPORTING, rates, rateSources: {}, paidShare, since }, await financeKept(at)];
+      await (isFirstFile ? replaceFinance(at, withFile(given, kept)) : startFinance(at, given));
+      const added = payments.filter(({ id }) => !held.has(id));
       await insertPayments([trx, this.scope], added);
-      return added.map((p) => p.id);
+      return added.map(({ id }) => id);
     });
   }
 }

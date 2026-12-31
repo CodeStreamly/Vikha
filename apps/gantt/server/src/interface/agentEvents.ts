@@ -83,7 +83,9 @@ const EVENTS: readonly { name: PlanEventName; description: string; payload: z.Zo
   },
   {
     name: 'procurement.added',
-    description: 'A procurement (a tool, a contractor, a fee) was added. Needs the money right.',
+    description:
+      'A procurement (a tool, a contractor, a fee) or another cost of the company (an overhead) was added. Needs the ' +
+      'money right.',
     payload: z.object({
       ...{ procurement: TEXT, kind: z.string(), title: z.string(), vendor: z.string(), project: TEXT },
       ...{ amount: z.number(), currency: z.string(), billing: z.string() },
@@ -179,11 +181,22 @@ async function checked(
 }
 
 /**
+ * How long a push stream waits between two looks at what happened, in milliseconds.
+ *
+ * @perf Each look reads the credential, the person behind it and the number of the last change from the database; the
+ * SDK's own five seconds made one agent left connected read as much in a month as a team at work.
+ */
+const LOOK_EVERY_MS = 30_000;
+
+/**
  * The plan's events, offered to every server of the process: by poll and by push, each subscription keyed by the
  * credential that holds it; what the SDK cannot answer with (an event it drops) goes to `onerror`.
  */
 export function planEventsExtension(served: ServedWorkspaces, onerror: (error: Error) => void): EventsExtension {
-  const events = new EventsExtension({ getPrincipal: (ctx) => principalIn(ctx.http?.authInfo), onerror });
+  const events = new EventsExtension({
+    ...{ getPrincipal: (ctx) => principalIn(ctx.http?.authInfo), onerror },
+    checkIntervalMs: LOOK_EVERY_MS,
+  });
   for (const { name, description, payload } of EVENTS) {
     events.registerEvent(name, {
       description,

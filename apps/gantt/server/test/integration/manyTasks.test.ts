@@ -5,36 +5,23 @@
  * on tasks as they are kept at that moment, on a real PostgreSQL (#28).
  */
 import assert from 'node:assert/strict';
-import { sql, type Kysely } from 'kysely';
+import { sql } from 'kysely';
 import pg from 'pg';
 import { test, vi } from 'vitest';
 import { z } from 'zod';
 import { USUAL_WORK } from '@vikha/domain';
 import { workChanged } from '../../src/domain/changingWork.ts';
 import { TaskUnseenError } from '../../src/domain/taskRefusals.ts';
-import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbTasks } from '../../src/infrastructure/database/tasks.ts';
 import { DbWork } from '../../src/infrastructure/database/work.ts';
 import { makeEmail } from '../factories.ts';
 import { makeSaid, makeTaskAdding, makeTaskChanging, NOW } from '../ownTasks.ts';
 import { makeMoving, makeStatusRemoved, statusCalled } from '../work.ts';
 import { COPY_WORKSPACE, withMigrated, withWorkspace } from './databases.ts';
-import { changed, harborIn, made, waitsFor } from './savedTasks.ts';
+import { changed, harborIn, made, multiplied, waitsFor } from './savedTasks.ts';
 
 /** More tasks than the 65,535 parameters of one statement can name whole. */
 const MANY = 2500;
-
-/** As many more tasks as the first one as make this many, each blocking one of the tracker's. */
-async function multiplied(db: Kysely<Database>, many: number): Promise<void> {
-  await sql`WITH more AS (INSERT INTO tasks (workspace_id, project, task_type_id, task_status_id, title, made_by, made_at,
-      changed_at) SELECT workspace_id, project, task_type_id, task_status_id, title, made_by, made_at, changed_at
-      FROM tasks, generate_series(2, ${many}::int) RETURNING workspace_id, id),
-    keyed AS (INSERT INTO task_keys (workspace_id, task_id, task_key, is_present)
-      SELECT workspace_id, id, 'ACME-' || (row_number() OVER () + 1), true FROM more)
-    INSERT INTO task_links (workspace_id, task_id, blocks_key, position) SELECT workspace_id, id, 'AC-1', 0 FROM more`.execute(
-    db,
-  );
-}
 
 /** How many parameters the longest statement had while the call ran. */
 async function mostNamed(call: () => Promise<unknown>): Promise<number> {

@@ -115,6 +115,6 @@ test('one decision of each kind and twenty are read in the same number of querie
       }
       return queriesOf(db, (counting) => new DbDecisions(counting, COPY_WORKSPACE).all());
     };
-    assert.deepEqual([await run(0, 1), await run(1, 20)], [3, 3]);
+    assert.deepEqual([await run(0, 1), await run(1, 20)], [5, 5]);
   });
 });

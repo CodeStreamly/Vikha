@@ -16,8 +16,8 @@ interface Asked {
   readonly values: readonly unknown[];
 }
 
-/** The rows a statement is answered with, by its text. */
-type Script = (text: string) => UnknownRow[];
+/** The rows a statement is answered with, by its text and its values. */
+type Script = (text: string, values: readonly unknown[]) => UnknownRow[];
 
 /** A database answering by this script, and each statement it was asked, in order. */
 export function scriptedDatabase(script: Script): { readonly db: Kysely<Database>; readonly asked: Asked[] } {
@@ -27,7 +27,10 @@ export function scriptedDatabase(script: Script): { readonly db: Kysely<Database
   });
   const answering: KyselyPlugin = {
     transformQuery: ({ node }) => node,
-    transformResult: () => Promise.resolve({ rows: script(asked.at(-1)?.text ?? '') }),
+    transformResult: () => {
+      const { text = '', values = [] } = asked.at(-1) ?? {};
+      return Promise.resolve({ rows: script(text, values) });
+    },
   };
   return { db: db.withPlugin(answering), asked };
 }

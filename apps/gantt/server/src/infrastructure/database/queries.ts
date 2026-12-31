@@ -1,18 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/**
- * What the money stores share: the rows a payment or a procurement owns, in order, and its log.
- *
- * @remarks
- * A payment owns its invoices, receipts and log; a procurement its client payments and log. Each owned table has
- * the owner's id in one column and the row's place in `position`, so one query reads any of them.
- */
-import { decimal, type LogEntry, type Money } from '@vikha/domain';
+/** What every store shares: the workspace its queries name, how a write in none is refused, and a store's own base. */
+import { decimal, type Money } from '@vikha/domain';
 import { sql, type Kysely, type RawBuilder, type Transaction } from 'kysely';
 import type { Opened } from '../../application/ports.ts';
-import { unchangedSince } from '../../domain/conflict.ts';
 import { NO_WORKSPACE, RefusedError } from '../../domain/recording.ts';
-import { authoredOf, authoredRow, type LogRow } from './rows.ts';
 import type { Database } from './schema.ts';
 
 /** A query over the database or a transaction. */
@@ -24,9 +16,6 @@ export function idsBy(
 ): (trx: Transaction<Database>, found: RawBuilder<unknown>) => Promise<string[]> {
   return async (trx, found) => (await made(found).execute(trx)).rows.map(({ id }) => id);
 }
-
-/** Who owns rows: a payment or a procurement. */
-type Owner = 'payment' | 'cost';
 
 /**
  * The workspace a store reads and writes in: every query names it, so no row of another workspace is read or changed.
@@ -52,21 +41,17 @@ export function scopeFor(id: string | null): Scope {
   return sql<string>`${id}::uuid`;
 }
 
-/** Whether the database refused a row for naming no workspace: `workspace_id` is required on every workspace table. */
+/** Whether the database refused a row for naming no workspace, or one that is gone: every workspace table names its own. */
 function namesNoWorkspace(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    'code' in error &&
-    error.code === '23502' &&
-    'column' in error &&
-    error.column === 'workspace_id'
-  );
+  if (!(error instanceof Error && 'code' in error)) return false;
+  if (error.code === '23502') return 'column' in error && error.column === 'workspace_id';
+  return error.code === '23503' && 'constraint' in error && String(error.constraint).endsWith('_workspace_id_fkey');
 }
 
 /**
- * What the write answers, refused with a readable reason when it named no workspace, as in a copy that holds none.
+ * What the write answers, refused with a readable reason when it named no workspace, as in a copy that holds none, or one deleted meanwhile.
  *
- * @throws RefusedError saying so, when the database refused a row with no workspace; any other error as it came.
+ * @throws RefusedError saying so, when the database refused a row with no workspace or a gone one; any other error as it came.
  */
 export async function withinWorkspace<T>(write: Promise<T>): Promise<T> {
   try {
@@ -77,64 +62,25 @@ export async function withinWorkspace<T>(write: Promise<T>): Promise<T> {
   }
 }
 
-/** Only this workspace's rows of the owner, and only the owner's with this id when one is given. */
-function whereOwner(owner: Owner, id: string | null, scope: Scope): ReturnType<typeof sql> {
-  const one = id === null ? sql`TRUE` : sql`${sql.ref(`${owner}_id`)} = ${id}`;
-  return sql`workspace_id = ${scope} AND ${one}`;
-}
-
-/** A table of rows an owner holds, and the owner. */
-interface Owned {
-  readonly owner: Owner;
-  readonly table: keyof Database;
-}
-
 /** A query in a workspace: the database or a transaction, and the workspace. */
 export interface In {
   readonly db: Db;
   readonly scope: Scope;
 }
 
-/** The rows of one owned table an owner holds (every owner's when the id is null), by owner and position. */
-export async function ownedRows<Row>({ db, scope }: In, { owner, table }: Owned, id: string | null): Promise<Row[]> {
-  const key = sql.ref(`${owner}_id`);
-  const result = await sql<Row>`SELECT * FROM ${sql.table(table)} WHERE ${whereOwner(owner, id, scope)}
-    ORDER BY ${key}, position`.execute(db);
-  return result.rows;
-}
-
-/** The owners' table, the column it is read in order of, and who they are. */
-interface Owners {
-  readonly owner: Owner;
-  readonly table: 'payments' | 'costs';
-  readonly order: string;
-  /** For a table that keeps deleted rows: whether to read the deleted ones, or the others. */
-  readonly deleted?: boolean;
-}
-
-/** The owners themselves (every one, or the one with this id) in their table's order and then by id, and their log. */
-export async function ownersWithLog<Row>(at: In, of: Owners, id: string | null): Promise<[Row[], LogRow[]]> {
-  const only = id === null ? sql`TRUE` : sql`id = ${id}`;
-  const kept = of.deleted === undefined ? sql`TRUE` : sql`deleted = ${of.deleted}`;
-  const query = sql<Row>`SELECT * FROM ${sql.table(of.table)} WHERE workspace_id = ${at.scope} AND ${only}
-    AND ${kept} ORDER BY ${sql.ref(of.order)}, id`;
-  const rows = (await query.execute(at.db)).rows;
-  return [rows, await logOf(at, of.owner, id)];
-}
-
-/** What a line of a payment's log keeps beside its words; a procurement's keeps nothing. */
-const BESIDE = ['terms_before', 'removed', 'added'] as const;
-
-/** The log of every payment or procurement, or of the one with this id, in order. */
-export async function logOf({ db, scope }: In, owner: Owner, id: string | null): Promise<LogRow[]> {
-  const key = sql.ref(`${owner}_id`);
-  const beside = BESIDE.map((column) =>
-    owner === 'payment' ? sql.ref(column) : sql`NULL::jsonb AS ${sql.ref(column)}`,
+/**
+ * Hold the record a save opened until its transaction ends: another save of it waits, and then sees what this one wrote.
+ *
+ * @remarks
+ * The locks are PostgreSQL's transaction-level advisory locks, so a new record is held too, which has no row to lock yet:
+ * on the kind and the id, then on the kind, the workspace and the id. The servers of 0.24.1, which run beside this one
+ * while it takes their place, take the first for a payment and a procurement and the second for a person's card.
+ */
+export async function heldForSave({ db, scope }: In, kind: string, { id }: Pick<Opened, 'id'>): Promise<void> {
+  const [older, own] = [sql`${id}`, sql`(${scope})::text || ${id}`].map(
+    (held) => sql`pg_advisory_xact_lock(hashtext(${kind}), hashtext(${held}))`,
   );
-  const result =
-    await sql<LogRow>`SELECT ${key} AS owner, at, by_person, agent, action, summary, comment, ${sql.join(beside)}
-    FROM ${sql.table(`${owner}_log`)} WHERE ${whereOwner(owner, id, scope)} ORDER BY ${key}, at, id`.execute(db);
-  return result.rows;
+  await sql`SELECT ${older}, ${own}`.execute(db);
 }
 
 /** An amount's columns: the decimal and its currency. */
@@ -181,68 +127,4 @@ export function overTables(
 ): RawBuilder<unknown> {
   const parts = tables.map((table) => sql`${sql.id(`over_${table}`)} AS (${part(table)})`);
   return sql`WITH ${sql.join(parts)} ${last}`;
-}
-
-/** Write one entry of an owner's log. */
-export async function writeLog<A extends string>(
-  { db, scope }: In,
-  owner: Owner,
-  [id, entry]: [string, LogEntry<A>],
-): Promise<void> {
-  const row = authoredRow(entry);
-  await sql`INSERT INTO ${sql.table(`${owner}_log`)} (${sql.ref(`${owner}_id`)}, at, by_person, agent, action, summary, comment, workspace_id)
-    VALUES (${id}, ${row.at}, ${row.by_person}, ${row.agent}, ${row.action}, ${row.summary}, ${row.comment}, ${scope})`.execute(
-    db,
-  );
-}
-
-/** A store of things each kept with the rows it owns: every one, or one by its id. */
-export abstract class OwnerStore<Thing> extends WorkspaceStore {
-  /** Whose rows the store keeps, the word its errors name one by, and the actions of its log. */
-  protected abstract readonly owner: {
-    readonly key: Owner;
-    readonly noun: string;
-    readonly actions: readonly [string, ...string[]];
-  };
-
-  /** Every one kept (the id null), or the one with this id. */
-  protected abstract read(db: Db, id: string | null): Promise<Thing[]>;
-
-  /**
-   * Hold the one being saved until the transaction ends, then refuse the save when its log grew since it was opened.
-   *
-   * @remarks
-   * The lock is PostgreSQL's transaction-level advisory lock on the owner and the id, so it holds a new one too, which
-   * has no row to lock yet; two saves of one record take turns and the second sees the first's entry.
-   *
-   * @throws ConflictError naming what changed since.
-   */
-  protected async unchanged(trx: Transaction<Database>, { id, seen }: Opened): Promise<void> {
-    await sql`SELECT pg_advisory_xact_lock(hashtext(${this.owner.key}), hashtext(${id}))`.execute(trx);
-    const log = (await logOf(this.in(trx), this.owner.key, id)).map((e) => authoredOf(e, this.owner.actions));
-    unchangedSince(log, seen, this.owner.noun);
-  }
-
-  /** Log the change inside the transaction and read the one changed back. */
-  protected async logged<A extends string>(trx: Transaction<Database>, id: string, entry: LogEntry<A>): Promise<Thing> {
-    await writeLog(this.in(trx), this.owner.key, [id, entry]);
-    return this.kept(trx, id);
-  }
-
-  /** The one just changed inside the transaction, read back. */
-  protected async kept(trx: Transaction<Database>, id: string): Promise<Thing> {
-    const [kept] = await this.read(trx, id);
-    if (kept === undefined) throw new RangeError(`no ${this.owner.noun} ${id}`);
-    return kept;
-  }
-
-  /** Every one kept. */
-  all(): Promise<Thing[]> {
-    return this.read(this.db, null);
-  }
-
-  /** The one with this id, or null. */
-  async get(id: string): Promise<Thing | null> {
-    return (await this.read(this.db, id))[0] ?? null;
-  }
 }

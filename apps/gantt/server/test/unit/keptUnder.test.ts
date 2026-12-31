@@ -8,8 +8,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { PlanService } from '../../src/application/refresh.ts';
 import { idsBefore } from '../../src/domain/projectNames.ts';
-import { idsKeptUnder } from '../../src/domain/stored.ts';
+import { idsKeptUnder, termsOf } from '../../src/domain/stored.ts';
+import { makeLogEntry } from '../factories.ts';
 import { makePlanSources } from '../moneyServices.ts';
+import { makeQuestion } from '../openPayments.ts';
 import { makeKnown } from '../projects.ts';
 import { loadedPayments, storedPayment } from '../support.ts';
 
@@ -22,6 +24,14 @@ test('the ids are those of the payments and of the procurements, each once', () 
   assert.deepEqual([...idsKeptUnder(payments, ['lumenworks', 'acmewebsite'])], ['acmewebsite', 'lumenworks']);
 });
 
+test('the project a payment was moved from is among them, and a line that changed no terms brings none', () => {
+  const payment = storedPayment('PL-1');
+  const moved = { ...makeLogEntry('payment.edit'), before: { ...termsOf(payment), project: 'lumenworks' } };
+  const answered = { ...makeLogEntry('payment.edit'), before: { question: makeQuestion() } };
+  const log = [makeLogEntry('payment.add'), moved, answered];
+  assert.deepEqual([...idsKeptUnder([{ ...payment, log }], [])], ['acmewebsite', 'lumenworks']);
+});
+
 test('a former name with no Latin letter or digit reads as no id', () => {
   const formerNames = [
     { name: '—', until: '2026-11-01' },
@@ -32,5 +42,5 @@ test('a former name with no Latin letter or digit reads as no id', () => {
 
 test('with no procurements kept, a change is told the ids of the payments alone', async () => {
   const plans = new PlanService(makePlanSources(await loadedPayments()));
-  assert.deepEqual(await plans.rebuiltAfter((keptUnder) => Promise.resolve([...keptUnder])), ['acmewebsite']);
+  assert.deepEqual(await plans.rebuiltAfterNaming((keptUnder) => Promise.resolve([...keptUnder])), ['acmewebsite']);
 });

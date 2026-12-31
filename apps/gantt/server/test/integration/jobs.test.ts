@@ -6,14 +6,20 @@
  * kept in UTC.
  */
 import assert from 'node:assert/strict';
+import { sql, type Kysely } from 'kysely';
 import type { PgBoss } from 'pg-boss';
 import { test } from 'vitest';
-import { PgBossJobs, startQueues } from '../../src/infrastructure/database/jobs.ts';
+import { connect } from '../../src/infrastructure/database/connection.ts';
+import { PgBossJobs, Queues, startQueues, type QueuePolicy } from '../../src/infrastructure/database/jobs.ts';
+import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { KeptReports } from '../serving.ts';
 import { withDatabase, withMigrated } from './databases.ts';
 
 /** Retry once a second, three times (pg-boss's own default is two), and look for work twice a second. */
-const QUICK = { limit: 3, delaySeconds: 1, maxDelaySeconds: 1, pollSeconds: 0.5 };
+const makeQuick = (): QueuePolicy => ({
+  ...{ limit: 3, delaySeconds: 1, maxDelaySeconds: 1 },
+  ...{ pollSeconds: 0.5, endedPollSeconds: 0.5 },
+});
 
 /** Run `body` over queues started on a migrated database, stopped afterwards. */
 function withQueues(body: (jobs: PgBossJobs, boss: PgBoss, reporter: KeptReports) => Promise<void>): Promise<void> {
@@ -21,11 +27,18 @@ function withQueues(body: (jobs: PgBossJobs, boss: PgBoss, reporter: KeptReports
     const reporter = new KeptReports();
     const boss = await startQueues(url, null, reporter);
     try {
-      await body(new PgBossJobs(boss, QUICK), boss, reporter);
+      await body(new PgBossJobs(boss, makeQuick()), boss, reporter);
     } finally {
       await boss.stop({ graceful: false });
     }
   });
+}
+
+/** How many connections the queues hold to this database: pg-boss names each `pgboss`, with its own id or without. */
+async function openQueues(db: Kysely<Database>): Promise<number> {
+  const { rows } = await sql<{ open: number }>`SELECT count(*)::int AS open FROM pg_stat_activity
+    WHERE datname = current_database() AND application_name LIKE 'pgboss%'`.execute(db);
+  return rows[0]?.open ?? 0;
 }
 
 /** A promise and the function that settles it. */
@@ -96,9 +109,40 @@ test('a schedule is kept with its cron in UTC, and dropped again', async () => {
   });
 });
 
+test('the queues start with the first job, listed nowhere, and are the same for the next; stopped, they keep no connection', async () => {
+  await withMigrated(async (db, url) => {
+    const queues = new Queues(() => startQueues(url, null, new KeptReports()));
+    const before = await openQueues(db);
+    const done = waiting<string>();
+    const run = (): Promise<void> => {
+      done.settle('worked');
+      return Promise.resolve();
+    };
+    await (await queues.jobs()).work('tasks-sync', run, () => Promise.resolve());
+    await (await queues.jobs()).now('tasks-sync');
+    const worked = await done.promise;
+    const started = await openQueues(db);
+    const { rows: listed } = await sql`SELECT id FROM instance`.execute(db);
+    await queues.stop();
+    assert.deepEqual([before, worked, started > 0, listed, await openQueues(db)], [0, 'worked', true, [], 0]);
+  });
+});
+
 test('the queues never start on a database whose queues migration is missing', async () => {
   await withDatabase(async (url) => {
     await assert.rejects(startQueues(url, null, new KeptReports()));
+  });
+});
+
+test('queues that do not start keep no connection', async () => {
+  await withDatabase(async (url) => {
+    const db = connect(url);
+    try {
+      await assert.rejects(startQueues(url, null, new KeptReports()));
+      assert.equal(await openQueues(db), 0);
+    } finally {
+      await db.destroy();
+    }
   });
 });
 

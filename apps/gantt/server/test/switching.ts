@@ -37,7 +37,7 @@ export function makeMembership(over: Partial<Membership> = {}): Membership {
 }
 
 /** A new workspace as a person asks for it: Studio, empty, at an address made from its name. */
-export function makeAsked(over: Partial<AskedWorkspace> = {}): AskedWorkspace {
+export function makeAskedWorkspace(over: Partial<AskedWorkspace> = {}): AskedWorkspace {
   return { name: 'Studio', address: null, start: 'empty', ...over };
 }
 

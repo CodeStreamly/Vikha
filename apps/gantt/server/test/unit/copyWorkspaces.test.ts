@@ -17,7 +17,7 @@ import { makeKeptWorkspace, makeNewcomer, openCopy, openKeptCopy } from '../copy
 import { MemoryMembers } from '../memoryMembers.ts';
 import { makeOpening, MemoryWorkspaces } from '../memoryWorkspaces.ts';
 import { demoMadeFor, openNamedCopy } from '../naming.ts';
-import { makeAsked } from '../switching.ts';
+import { makeAskedWorkspace } from '../switching.ts';
 
 /** Quillbrook, kept beside the copy's first, owned by Nadia, with the fixtures' team (Dana on it, by her email). */
 function makeQuillbrook(): Workspace {
@@ -193,7 +193,10 @@ test("AC1: a person's place in a workspace is read from its own team: active mem
 
 test('AC4: «Add» keeps an empty workspace beside the others, its maker the owner, on opening it too', async () => {
   const { workspaces, store } = await makeCopy();
-  const made = await workspaces.make(makeNewcomer({ email: makeEmail('Omar') }), makeAsked({ name: '  Studio ' }));
+  const made = await workspaces.make(
+    makeNewcomer({ email: makeEmail('Omar') }),
+    makeAskedWorkspace({ name: '  Studio ' }),
+  );
   assert.deepEqual(
     [
       made,
@@ -212,16 +215,16 @@ test('AC4: «Add» with a name that is not one keeps nothing, refused, in a copy
   const { workspaces, store } = await makeCopy();
   const empty = await openNamedCopy();
   const refusal = { name: 'RefusedError', message: "A workspace's name is 1 to 200 characters" };
-  await assert.rejects(workspaces.make(makeNewcomer(), makeAsked({ name: '   ' })), refusal);
-  await assert.rejects(workspaces.make(makeNewcomer(), makeAsked({ name: 'x'.repeat(201) })), refusal);
-  await assert.rejects(empty.workspaces.make(makeNewcomer(), makeAsked({ name: '   ' })), refusal);
+  await assert.rejects(workspaces.make(makeNewcomer(), makeAskedWorkspace({ name: '   ' })), refusal);
+  await assert.rejects(workspaces.make(makeNewcomer(), makeAskedWorkspace({ name: 'x'.repeat(201) })), refusal);
+  await assert.rejects(empty.workspaces.make(makeNewcomer(), makeAskedWorkspace({ name: '   ' })), refusal);
   assert.deepEqual([store.beside, empty.first.store.kept, empty.first.store.beside], [[], null, []]);
 });
 
 test('a demo that was not made is no workspace of its maker’s: it is said, and none is kept', async () => {
   const { workspaces, store } = await makeCopy();
   vi.spyOn(CopyWorkspace.prototype, 'welcome').mockResolvedValueOnce(false);
-  const making = workspaces.make(makeNewcomer(), makeAsked({ start: 'example' }));
+  const making = workspaces.make(makeNewcomer(), makeAskedWorkspace({ start: 'example' }));
   await assert.rejects(making, { message: 'A demo was made and is not held' });
   assert.deepEqual(store.beside, []);
 });
@@ -265,8 +268,8 @@ test('once every workspace was deleted the next one made is the first of the cop
 
 test('AC4: «Add» in a copy whose first was deleted makes one for a person of one beside it, and of none', async () => {
   const { store, reopened } = await openWithoutFirst();
-  await reopened.make(makeNewcomer({ email: makeEmail('omar') }), makeAsked());
-  await reopened.make(makeNewcomer({ email: makeEmail('zora') }), makeAsked({ name: 'Zora' }));
+  await reopened.make(makeNewcomer({ email: makeEmail('omar') }), makeAskedWorkspace());
+  await reopened.make(makeNewcomer({ email: makeEmail('zora') }), makeAskedWorkspace({ name: 'Zora' }));
   assert.deepEqual(
     store.beside.map(({ name, settings }) => [name, settings.owner]),
     [
@@ -287,5 +290,5 @@ test('a first workspace somebody else made meanwhile stays theirs, and none is m
   const store = new MemoryWorkspaces();
   const { workspaces, first } = await openNamedCopy(store);
   store.keepFirst = () => Promise.resolve(null);
-  assert.deepEqual([await workspaces.makeFirst(makeNewcomer(), makeAsked()), first.copy.held()], [null, null]);
+  assert.deepEqual([await workspaces.makeFirst(makeNewcomer(), makeAskedWorkspace()), first.copy.held()], [null, null]);
 });

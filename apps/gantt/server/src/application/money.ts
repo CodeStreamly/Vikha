@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Money: the one-time import of the payments file, recording money received, and changing a payment's own terms.
+ * Money: the one-time import of the payments file, recording money received, changing a payment's own terms, and adding
+ * a payment, taking it out and putting it back (`standingPayments.ts`).
  *
  * @remarks
  * Recording keeps the receipts and the log entry in one transaction, then puts the saved payment into the last plan,
@@ -13,13 +14,14 @@ import type {
   GanttPayment,
   GanttPlan,
   GanttReceipt,
+  OutKind,
   ReceiptChange,
-  RoleAct,
+  StandingChange,
   TermsChange,
 } from '@vikha/domain';
+import type { PaymentSent } from '../domain/addingPayment.ts';
 import { pickedOut, remembered } from '../domain/changingProjects.ts';
 import { changedTerms, type TermsAsked } from '../domain/changingTerms.ts';
-import { unchangedSince } from '../domain/conflict.ts';
 import { checkSaid } from '../domain/debts.ts';
 import { imported } from '../domain/importing.ts';
 import { mayName, NamingRefusedError, NOT_REMEMBERED } from '../domain/naming.ts';
@@ -27,31 +29,22 @@ import { knownWith } from '../domain/projects.ts';
 import { shown, whyUnplaced } from '../domain/placing.ts';
 import { logged, record, RefusedError } from '../domain/recording.ts';
 import { actsOnReceipts, receiptChanged, receiptsUnchanged, restoredReceipts } from '../domain/restoring.ts';
-import { LackingRightError, OF_PAYMENTS } from '../domain/needs.ts';
-import type { Rights } from '../domain/rights.ts';
-import { withItemsSeen } from '../domain/seenItems.ts';
-import { paymentAmong } from '../domain/seenMoney.ts';
-import { paymentMoved, termsOf, type StoredPayment, type StoredReceipt } from '../domain/stored.ts';
-import type { Assignment, Clock, Opened, PaymentStep, PaymentsFile, PaymentsStore } from './ports.ts';
-import type { PlanService } from './refresh.ts';
+import { refuseNoAmount, refuseWhileOut } from '../domain/standing.ts';
+import type { StoredPayment, StoredReceipt } from '../domain/stored.ts';
+import {
+  answered,
+  calledNow,
+  checkingIn,
+  heldPayment,
+  NotFoundError,
+  refuseUnlessMay,
+  type Books,
+  type OpenedAmong,
+} from './openedPayments.ts';
+import type { Assignment, Opened, PaymentsFile, PaymentStep } from './ports.ts';
+import { addPayment, putBackPayment, takeOutPayment, type PaymentAsked } from './standingPayments.ts';
 
-/** No such payment or procurement, or one the plan does not show. */
-export class NotFoundError extends Error {
-  /** The error's name, as reports show it. */
-  override readonly name = 'NotFoundError';
-}
-
-/** What recording money needs: the payments in our database, the plan they are drawn on, and the clock. */
-export interface Books {
-  readonly payments: PaymentsStore;
-  readonly plans: PlanService;
-  readonly clock: Clock;
-}
-
-/** A record as its person opened it, and their rights: one of a project where they do not see it is not found for them. */
-export interface OpenedAmong extends Opened {
-  readonly rights: Rights;
-}
+export { NotFoundError, type Books, type OpenedAmong } from './openedPayments.ts';
 
 /** Importing the payments file and recording money received. */
 export class PaymentsService {
@@ -88,25 +81,22 @@ export class PaymentsService {
     const { payments, plans, clock } = this.#books;
     const { id } = opened;
     const { plan } = await plans.last();
-    const stored = this.#now(await payments.get(id));
+    const stored = calledNow(this.#books, await payments.get(id));
     const reached = plan.projects.filter((p) => opened.rights.may('payments', 'see', p.id));
     const projects = new Set(reached.map((p) => p.id));
     const byKey = new Map(plan.items.map((item) => [item.key, item]));
-    if (stored === null || whyUnplaced(stored, projects, byKey) !== null) throw new NotFoundError(id);
+    if (stored === null || whyUnplaced(stored, projects, byKey) === 'noProject') throw new NotFoundError(id);
     refuseUnlessMay(opened.rights, stored.project, actsOnReceipts(change.action));
     receiptsUnchanged(stored.log, opened.seen, change.action);
+    refuseWhileOut(stored);
+    refuseNoAmount(stored);
     const people = new Set(plan.people.map((p) => p.id));
     const sent = record(stored, received, { change, people, today: clock.today() });
     refuseUnlessMay(opened.rights, stored.project, actsOnReceipts(change.action, stored.received, sent));
     const kept = keeping(stored, { opened, received: sent, step: logged(change, clock.minute()) });
     const saved = await payments.keepReceipts(kept.opened, kept.received, kept.step);
     await plans.reloadPayments();
-    return answered(this.#now(saved), plan, opened.rights);
-  }
-
-  /** The payment of the project it is of now, and of the task by the key it has now, when either is called anew. */
-  #now<Kept extends StoredPayment | null>(payment: Kept): Kept | StoredPayment {
-    return payment === null ? payment : paymentMoved(payment, this.#books.plans.calledNow());
+    return answered(this.#books, saved, { plan, rights: opened.rights });
   }
 
   /**
@@ -121,27 +111,28 @@ export class PaymentsService {
    * (its message goes to the form).
    */
   async change(opened: OpenedAmong, asked: TermsAsked, change: Omit<TermsChange, 'summary'>): Promise<GanttPayment> {
-    const { plan } = await this.#books.plans.last();
-    const stored = await this.#held(opened);
     const { payments, plans, clock } = this.#books;
-    const reached = plan.projects.filter((p) => opened.rights.may('payments', 'see', p.id));
-    const { terms, summary } = changedTerms(stored, asked, {
-      change,
-      people: new Set(plan.people.map((p) => p.id)),
-      projects: new Map(reached.map((p) => [p.id, p.name])),
-      currencies: new Set(Object.keys(plan.finance?.rates ?? {})),
-    });
-    refuseUnlessMay(opened.rights, terms.project);
-    const entry = logged({ ...change, summary }, clock.minute());
-    const assignment = { terms, step: { ...entry, before: termsOf(stored) } };
+    const { stored, plan } = await this.#standing(opened);
+    const { rights } = opened;
+    const { terms, before, summary } = changedTerms(stored, asked, { ...checkingIn({ plan, rights }, clock), change });
+    refuseUnlessMay(rights, terms.project);
+    const assignment = { terms, step: { ...logged({ ...change, summary }, clock.minute()), before } };
     if ('terms' in asked && asked.remember === true) {
-      if (!mayName(opened.rights, terms.project)) throw new NamingRefusedError(NOT_REMEMBERED);
+      if (!mayName(rights, terms.project)) throw new NamingRefusedError(NOT_REMEMBERED);
       const saved = await this.#assigned(opened, assignment, stored.label);
-      return answered(this.#now(saved), plan, opened.rights);
+      return answered(this.#books, saved, { plan, rights });
     }
     const saved = await payments.keepTerms(opened, terms, assignment.step);
     await plans.reloadPayments();
-    return answered(this.#now(saved), plan, opened.rights);
+    return answered(this.#books, saved, { plan, rights });
+  }
+
+  /** The payment to change and the plan it is on, refused while it is taken out. */
+  async #standing(opened: OpenedAmong): Promise<{ readonly stored: StoredPayment; readonly plan: GanttPlan }> {
+    const { plan } = await this.#books.plans.last();
+    const stored = await heldPayment(this.#books, opened);
+    refuseWhileOut(stored);
+    return { stored, plan };
   }
 
   /**
@@ -152,22 +143,27 @@ export class PaymentsService {
    */
   async say(opened: OpenedAmong, change: DebtChange): Promise<GanttPayment> {
     const { payments, plans, clock } = this.#books;
-    const { plan } = await plans.last();
-    const stored = await this.#held(opened);
+    const { stored, plan } = await this.#standing(opened);
     const byKey = new Map(plan.items.map((item) => [item.key, item]));
     checkSaid(shown(stored, byKey), change, { ...plan, today: clock.today() });
     const saved = await payments.keepSaid(opened, logged(change, clock.minute()));
     await plans.reloadPayments();
-    return answered(this.#now(saved), plan, opened.rights);
+    return answered(this.#books, saved, { plan, rights: opened.rights });
   }
 
-  /** The payment to change, of a project where its person may, as it was when they opened it. */
-  async #held(opened: OpenedAmong): Promise<StoredPayment> {
-    const stored = this.#now(await this.#books.payments.get(opened.id));
-    if (stored === null || !opened.rights.may('payments', 'see', stored.project)) throw new NotFoundError(opened.id);
-    refuseUnlessMay(opened.rights, stored.project);
-    unchangedSince(stored.log, opened.seen, 'payment');
-    return stored;
+  /** Add a payment, as `addPayment` says. */
+  add(sent: PaymentSent, asked: PaymentAsked): Promise<GanttPayment> {
+    return addPayment(this.#books, sent, asked);
+  }
+
+  /** Take the payment out for a reason, as `takeOutPayment` says. */
+  takeOut(opened: OpenedAmong, kind: OutKind, change: Omit<StandingChange, 'summary'>): Promise<GanttPayment> {
+    return takeOutPayment(this.#books, opened, { kind, change });
+  }
+
+  /** Put the payment back as it was, as `putBackPayment` says. */
+  putBack(opened: OpenedAmong, change: Omit<StandingChange, 'summary'>): Promise<GanttPayment> {
+    return putBackPayment(this.#books, opened, change);
   }
 
   /** The payment assigned, and this name kept among those its project had, the plan drawn again with both. */
@@ -177,31 +173,12 @@ export class PaymentsService {
     const { terms, step } = assignment;
     const people = new Set(plan.people.map((p) => p.id));
     const by = { by: step.by, people, rights: opened.rights, today: clock.today(), at: step.at };
-    return plans.rebuiltAfter((keptUnder) =>
+    return plans.rebuiltAfterNaming((keptUnder) =>
       payments.keepAssigned(opened, assignment, (known) =>
         remembered(pickedOut(knownWith(known, plan.projects), terms.project), name, { ...by, keptUnder }),
       ),
     );
   }
-}
-
-/**
- * Refuses somebody who may not do all of this with the payments of the project.
- *
- * @throws LackingRightError when they may not.
- */
-function refuseUnlessMay(rights: Rights, project: string | null, acts: readonly RoleAct[] = ['change']): void {
-  const isOpen = acts.every((act) => rights.may('payments', act, project));
-  if (!isOpen) throw new LackingRightError(OF_PAYMENTS.changed);
-}
-
-/** The saved payment as this plan shows it to one with these rights. */
-function answered(saved: StoredPayment, plan: GanttPlan, rights: Rights): GanttPayment {
-  return paymentAmong(
-    shown(saved, new Map(plan.items.map((item) => [item.key, item]))),
-    rights.projects('payments', 'see'),
-    new Set(withItemsSeen(plan, rights).items.map(({ key }) => key)),
-  );
 }
 
 /** What a payment's save keeps: over which version, the receipts, and the step its log gets. */

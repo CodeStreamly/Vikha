@@ -12,13 +12,15 @@ import { existsSync } from 'node:fs';
 import type { Kysely } from 'kysely';
 import {
   accountOf,
+  browseBase,
+  connectedIn,
   copyEnv,
-  DEFAULT_PLACES,
   envFor,
   envWith,
   fixedBy,
   shapeFor,
   teamFor,
+  trackerOf,
   value,
   type Env,
 } from './environment.ts';
@@ -36,47 +38,42 @@ import type {
 } from './application/ports.ts';
 import { ProfilesService } from './application/profiles.ts';
 import { ProjectsService } from './application/projectChanges.ts';
+import { ratesToday, type RateService } from './application/rates.ts';
 import { PlanService } from './application/refresh.ts';
 import type { Parts } from './application/copyParts.ts';
 import { keptCalendar } from './domain/connectedCalendar.ts';
 import { originOf, type Workspace } from './domain/workspace.ts';
-import { JiraCache } from './infrastructure/atlassian/cache.ts';
-import type { TrackerShape } from './infrastructure/atlassian/shape.ts';
 import type { Fixed } from './domain/settingsRunning.ts';
+import { JiraCache } from './infrastructure/atlassian/cache.ts';
+import type { Lasting } from './infrastructure/atlassian/lasting.ts';
+import type { TrackerShape } from './infrastructure/atlassian/shape.ts';
+import { trackerSources } from './infrastructure/atlassian/sources.ts';
+import { DbTaskCopies } from './infrastructure/database/taskCopies.ts';
 import { DemoTracker } from './infrastructure/demo/tracker.ts';
-import { TRACKER_NAME } from './infrastructure/atlassian/mirror.ts';
-import { trackerSources, type TrackerAccount } from './infrastructure/atlassian/sources.ts';
 import { GoogleCalendar } from './infrastructure/calendar/google.ts';
 import { IcsCalendar } from './infrastructure/calendar/ics.ts';
 import { GoogleToken, savedConsent } from './infrastructure/calendar/token.ts';
-import { tellChanged } from './infrastructure/database/changes.ts';
-import { DbCosts } from './infrastructure/database/costs.ts';
-import { DbDecisions } from './infrastructure/database/decisions.ts';
-import { DbPayments } from './infrastructure/database/payments.ts';
+import { lastChange, tellPulled } from './infrastructure/database/changes.ts';
+import type { HeldStores } from './infrastructure/database/heldStores.ts';
 import { DbProfiles } from './infrastructure/database/profiles.ts';
 import { DbProjects } from './infrastructure/database/projects.ts';
 import { DbCards } from './infrastructure/database/personCards.ts';
 import { DbNotes } from './infrastructure/database/personNotes.ts';
 import { DbTakenEvents } from './infrastructure/database/takenEvents.ts';
-import { DbTimeOff } from './infrastructure/database/timeOff.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
-import { DbWork } from './infrastructure/database/work.ts';
-import { DbTasks } from './infrastructure/database/tasks.ts';
 import { DbTeam } from './infrastructure/database/team.ts';
 import type { DbWorkspaces } from './infrastructure/database/workspaces.ts';
 import type { WorkspaceFolders } from './infrastructure/workspaceFolders.ts';
+import type { FiledTeam } from './infrastructure/fileFirstTeam.ts';
 import { SystemClock } from './infrastructure/files.ts';
+import { SystemMoment } from './infrastructure/secrets.ts';
 import { keysOver, ownOf, ownTasksOver } from './application/workspaceRecords.ts';
 
-/** The folder under which each workspace keeps its task copy: `CACHE_DIR`/jira. */
-export function tasksRoot(env: Env): string {
-  return `${value(env, 'CACHE_DIR', DEFAULT_PLACES.data)}/jira`;
-}
-
-/** Where a workspace's task copy is kept, and the shape of its tracker's items. */
+/** Where a workspace's task copy is kept, what makes it last (null: nothing), and the shape of its tracker's items. */
 interface TaskCopy {
   readonly folder: string;
+  readonly lasting: Lasting | null;
   readonly shape: TrackerShape;
 }
 
@@ -84,7 +81,44 @@ interface TaskCopy {
 export function atlassian(env: Env, zone: string, copy: TaskCopy): readonly [TaskSource, Priorities | null] {
   const cache = new JiraCache(copy.folder);
   const page = value(env, 'PRIORITIES_PAGE_ID');
-  return trackerSources(accountOf(env), { cache, page, shape: copy.shape }, zone);
+  return trackerSources(accountOf(env), { ...copy, cache, page, connected: connectedIn(env) }, zone);
+}
+
+/** The workspace whose tasks are asked for (null: an empty copy), and its environment. */
+interface TasksOf {
+  readonly workspace: Workspace | null;
+  readonly env: Env;
+}
+
+/** The copy's database, its workspaces' folders of tasks, and where a failure apart from any request is told. */
+interface TasksGround {
+  readonly db: Kysely<Database>;
+  readonly folders: WorkspaceFolders;
+  readonly reporter: ErrorReporter;
+}
+
+/**
+ * Where the workspace's tasks and priorities come from: a demo's invented tracker, laid out for the day it is read on;
+ * else Jira over the environment's account, or its task copy alone.
+ */
+function taskSources(
+  { env, workspace }: TasksOf,
+  { folders, db, reporter }: TasksGround,
+  zone: string,
+): readonly [TaskSource, Priorities | null] {
+  if (workspace === null || originOf(workspace.settings) !== 'demo') {
+    const lasting = workspace && {
+      ...{ copies: new DbTaskCopies(db, scopeFor(workspace.id)), line: folders.lineOf(workspace.id) },
+      ...{ readFor: workspace.settings.tracker, reporter },
+    };
+    return atlassian(env, zone, {
+      folder: folders.tasksOf(workspace?.id ?? null),
+      lasting,
+      shape: shapeFor(workspace),
+    });
+  }
+  const tracker = new DemoTracker(new SystemClock(zone));
+  return [tracker, tracker];
 }
 
 /** Where the PM's consent to read the calendars is kept. */
@@ -114,50 +148,23 @@ export function timeOffCalendar(env: Env, zone: string, consent: string | null):
   return ics === '' ? null : new IcsCalendar(ics, zone);
 }
 
-/** Where a task opens in the tracker: its site's `/browse/` address, empty while no account of one is connected. */
-export function browseBase(account: TrackerAccount | null): string {
-  return account === null ? '' : `${account.site}/browse/`;
-}
-
-/**
- * Where the workspace's tasks and priorities come from: a demo's invented tracker, laid out for the day it is read on;
- * else Jira over the environment's account, or its task copy alone.
- */
-function taskSources(env: Env, held: Held, zone: string): readonly [TaskSource, Priorities | null] {
-  const { workspace, folder } = held;
-  if (workspace === null || originOf(workspace.settings) !== 'demo') {
-    return atlassian(env, zone, { folder, shape: shapeFor(workspace) });
-  }
-  const tracker = new DemoTracker(new SystemClock(zone));
-  return [tracker, tracker];
-}
-
-/** The name of the tracker the tasks are pulled from: Jira's when a project of it is read or the demo stands in for it; null for none. */
-export function trackerOf(env: Env, tasks: TaskSource): string | null {
-  const isRead = (accountOf(env)?.projects.length ?? 0) > 0;
-  return isRead || tasks instanceof DemoTracker ? TRACKER_NAME : null;
-}
-
 /**
  * The copy's environment, its database, its workspaces' store, their task copies and the accounts let in to their
- * calendars with the copy's client as it is now, and where what fails apart from any request is told: what every
- * workspace's parts are built over; and whether the environment may speak for the workspace, which only the copy's
- * first may.
+ * calendars with the copy's client as it is now, the official rates, where what fails apart from any request is told,
+ * and the team file as this server last kept it: what every workspace's parts are built over; and whether the
+ * environment may speak for the workspace, which only the copy's first may.
  */
 interface Ground {
   readonly env: Env;
   readonly db: Kysely<Database>;
   readonly store: DbWorkspaces;
+  readonly storesOf: (workspace: string | null) => HeldStores;
   readonly folders: WorkspaceFolders;
   readonly accounts: () => CalendarAccounts | null;
+  readonly rates: Pick<RateService, 'offered' | 'ofDay'>;
   readonly reporter: ErrorReporter;
+  readonly filed: FiledTeam;
   readonly isFirst: boolean;
-}
-
-/** A workspace (none: an empty copy) and the folder of its task copy. */
-interface Held {
-  readonly workspace: Workspace | null;
-  readonly folder: string;
 }
 
 /** What the workspace runs with: itself, its environment, its team, and the settings the environment sets for it. */
@@ -172,10 +179,10 @@ interface RunWith {
  * What the workspace runs with: the copy's first as the environment and the team file set it, when drafted from them;
  * any other only as it keeps itself, so the copy's tracker account and team file never reach a workspace beside it.
  */
-function runWith({ env: given, db, store, isFirst }: Ground, workspace: Workspace | null): RunWith {
+function runWith({ env: given, db, store, filed, isFirst }: Ground, workspace: Workspace | null): RunWith {
   if (isFirst || workspace === null) {
     const env = envFor(given, workspace);
-    return { workspace, env, team: teamFor(env, { store, workspace }, db), fixed: fixedBy(given, workspace) };
+    return { workspace, env, team: teamFor(env, { store, workspace, filed }, db), fixed: fixedBy(given, workspace) };
   }
   return { workspace, env: envWith(copyEnv(given), workspace), team: new DbTeam(db, workspace.id), fixed: {} };
 }
@@ -198,7 +205,7 @@ function calendarOf(
   const kept = fixed.calendar === undefined ? keptCalendar(workspace) : null;
   const calendar =
     kept === null ? timeOffCalendar(env, zone, calendarConsent(env, isFirst)) : connectedCalendar(kept, accounts, zone);
-  return calendar === null ? null : { calendar, taken, timeOff, reporter };
+  return calendar === null ? null : { calendar, taken, timeOff, moment: new SystemMoment(), reporter };
 }
 
 /** The parts of this workspace (none: an empty copy), over the copy's environment and database. */
@@ -207,34 +214,28 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const { env, team, fixed } = run;
   const zone = (await team.read()).timezone;
   const clock = new SystemClock(zone);
-  const folder = ground.folders.tasksOf(workspace?.id ?? null);
-  const [tasks, ranking] = taskSources(env, { workspace, folder }, zone);
   const scope = scopeFor(workspace?.id ?? null);
-  const payments = new DbPayments(ground.db, scope);
-  const [known, ownTasks] = [new DbProjects(ground.db, scope), new DbTasks(ground.db, scope)];
-  const decisions = new DbDecisions(ground.db, scope);
-  const [timeOff, cards] = [new DbTimeOff(ground.db, scope), new DbCards(ground.db, scope)];
-  const [taken, work] = [new DbTakenEvents(ground.db, scope), new DbWork(ground.db, scope)];
+  const [tasks, ranking] = taskSources(run, ground, zone);
+  const { ownTasks, work, payments, costs: spent, timeOff, decisions } = ground.storesOf(workspace?.id ?? null);
+  const [known, cards] = [new DbProjects(ground.db, scope), new DbCards(ground.db, scope)];
+  const taken = new DbTakenEvents(ground.db, scope);
   const settings = workspace?.settings ?? {};
   const profiles = new ProfilesService({ store: new DbProfiles(ground.db, scope), team, settings });
   const plans = new PlanService({
-    tasks,
-    team,
-    payments,
-    clock,
+    ...{ tasks, team, payments, clock },
     priorities: ranking && { page: ranking, reporter: ground.reporter },
     calendar: calendarOf(ground, run, { taken, timeOff, zone }),
-    costs: new DbCosts(ground.db, scope),
+    costs: spent,
+    rates: ratesToday(ground.rates, clock, ground.reporter),
     ...{ decisions, timeOff, cards, profiles },
     ...ownOf(workspace, { projects: known, work, ownTasks }),
     taskUrlBase: browseBase(accountOf(env)),
-    tell: () => tellChanged({ db: ground.db, scope }),
+    lastChange: () => lastChange({ db: ground.db, scope }),
+    tell: () => tellPulled({ db: ground.db, scope }),
   });
   const books = { payments, plans, clock };
-  const [money, costs] = [
-    new PaymentsService(books),
-    new CostsService(new DbCosts(ground.db, scope), { ...books, team }),
-  ];
+  const money = new PaymentsService(books);
+  const costs = new CostsService(spent, { ...books, team });
   const projects = new ProjectsService({ store: known, plans, clock, keys: keysOver({ workspace, tasks }) });
   const calendars = { accounts: () => (fixed.calendar === undefined ? ground.accounts() : null), taken };
   const notes = new DbNotes(ground.db, scope);

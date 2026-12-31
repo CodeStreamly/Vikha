@@ -8,7 +8,7 @@ import type { CardsStore, Opened } from '../../application/ports.ts';
 import { unchangedSince } from '../../domain/conflict.ts';
 import type { CardStep, ChangedCard, KeptCard } from '../../domain/keepingCards.ts';
 import { changing } from './changes.ts';
-import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
+import { heldForSave, withinWorkspace, WorkspaceStore, type In } from './queries.ts';
 import { authoredOf, authoredRow, linesBy } from './rows.ts';
 import type { Database } from './schema.ts';
 
@@ -75,16 +75,9 @@ async function cards(at: In, person: string | null = null): Promise<KeptCard[]> 
   return kept.map((row) => cardOf(row, byPerson.get(row.person) ?? []));
 }
 
-/**
- * This person's card, null while they have none, held until the transaction ends.
- *
- * @remarks
- * Two changes of one card take turns on a transaction-level advisory lock on the workspace and the person, which holds
- * a first change too: it has no row to lock yet.
- */
+/** This person's card, null while they have none, held until the transaction ends. */
 async function heldInTurn(at: In, person: string): Promise<KeptCard | null> {
-  const place = sql`(${at.scope})::text || ${person}`;
-  await sql`SELECT pg_advisory_xact_lock(hashtext('person_cards'), hashtext(${place}))`.execute(at.db);
+  await heldForSave(at, 'person_cards', { id: person });
   return (await cards(at, person))[0] ?? null;
 }
 

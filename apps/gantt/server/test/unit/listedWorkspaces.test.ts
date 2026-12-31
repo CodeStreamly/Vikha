@@ -17,7 +17,7 @@ import { makeKeptWorkspace, makeNewcomer } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { MemoryWorkspaces } from '../memoryWorkspaces.ts';
 import { openNamedCopy } from '../naming.ts';
-import { makeAsked } from '../switching.ts';
+import { makeAskedWorkspace } from '../switching.ts';
 
 /** The copy's workspaces with Studio made by Pat, Omar in it and Zora invited; Studio's id; and the days kept. */
 async function openWithStudio(): Promise<{
@@ -26,7 +26,7 @@ async function openWithStudio(): Promise<{
   readonly days: ReadonlyMap<string, string>;
 }> {
   const { workspaces, first, visits } = await openNamedCopy(new MemoryWorkspaces(makeKeptWorkspace()));
-  const { id } = await workspaces.make(makeNewcomer(), makeAsked());
+  const { id } = await workspaces.make(makeNewcomer(), makeAskedWorkspace());
   const by = makeEmail('pat');
   const omar = workspaceMember({ email: makeEmail('omar'), person: null, role: 'manager' });
   const zora = workspaceMember({ email: makeEmail('zora'), person: null, role: 'member', state: 'invited' });

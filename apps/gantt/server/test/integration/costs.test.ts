@@ -10,7 +10,8 @@ import { test } from 'vitest';
 import { moneyOf, type CostAction, type LogEntry } from '@vikha/domain';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
-import { logOf, scopeFor } from '../../src/infrastructure/database/queries.ts';
+import { logOf } from '../../src/infrastructure/database/ownerStore.ts';
+import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { makeLogEntry, makeStoredFee, makeStoredTool } from '../factories.ts';
 import { importedDoc } from '../support.ts';
 import { COPY_WORKSPACE, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
@@ -114,6 +115,6 @@ class LoggingCosts extends DbCosts {
 test('a change logged for a procurement that is not there is refused and leaves no log', async () => {
   await withWorkspace(async (db) => {
     await assert.rejects(new LoggingCosts(db, COPY_WORKSPACE).logAlone('CO-404', ADDED), /no procurement CO-404/);
-    assert.deepEqual(await logOf({ db, scope: COPY_WORKSPACE }, 'cost', 'CO-404'), []);
+    assert.deepEqual(await logOf({ db, scope: COPY_WORKSPACE }, 'cost', ['CO-404']), []);
   });
 });

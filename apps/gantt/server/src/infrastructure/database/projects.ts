@@ -14,13 +14,13 @@ import type { Opened, ProjectsStore, ProjectWriting } from '../../application/po
 import type { PickedBeside, ProjectPicking } from '../../application/projectPorts.ts';
 import type { ChangedProject } from '../../domain/changingProjects.ts';
 import { unchangedSince } from '../../domain/conflict.ts';
-import { projectKey, startsHeld, type StartHeld } from '../../domain/projectKeys.ts';
+import { projectKey, type StartHeld } from '../../domain/projectKeys.ts';
 import type { KnownProject, ProjectStep } from '../../domain/projects.ts';
 import { changing } from './changes.ts';
 import { openedToMaker } from './makerAccess.ts';
 import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
 import { authoredOf, authoredRow } from './rows.ts';
-import { holdTasks, numberBy, tasksNumbered } from './taskNumbers.ts';
+import { holdTasks, numberBy, startsTaken, tasksNumbered } from './taskNumbers.ts';
 import { readToo, trackerHeld } from './trackerRead.ts';
 
 /** The names a project had, as kept. */
@@ -139,14 +139,12 @@ async function writeChanged(
 /** Write the project as `write` makes it of those kept, and number its tasks by the key it newly has, if it has one. */
 async function writeKeyed(at: In, kept: readonly KnownProject[], write: ProjectWriting): Promise<KnownProject> {
   await holdTasks(at);
-  const tasks = await tasksNumbered(at);
-  const changed = write(kept, startsHeld(tasks));
+  const changed = write(kept, await startsTaken(at));
   const { project } = changed;
   const written = await writeChanged(at, kept, changed);
   const [before, key] = [kept.find(({ id }) => id === project.id), projectKey(project)];
   if (key === null || (before !== undefined && projectKey(before) === key)) return written;
-  const own = tasks.filter((task) => task.project === project.id);
-  await numberBy(at, key, own);
+  await numberBy(at, key, await tasksNumbered(at, project.id));
   return written;
 }
 

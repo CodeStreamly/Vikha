@@ -25,7 +25,15 @@ import { AcmeBrowser, acmeHeld, seedAcme, wiredCopy, type Called, type WiredCopy
 import { toolCalls } from './acmeTools.ts';
 import { keepTasks } from './crossedTasks.ts';
 import { withMigrated } from './databases.ts';
-import { emptyIn, heldBy, namesOf, plantQuillbrook, QUILLBROOK_MARKS, workspaceTables } from './quillbrook.ts';
+import {
+  emptyIn,
+  heldBy,
+  namesOf,
+  plantQuillbrook,
+  QUILLBROOK_MARKS,
+  workspaceTables,
+  type Planted,
+} from './quillbrook.ts';
 
 /** What one run gave: the routes and tools offered and called, every answer's status, and the rows before and after. */
 interface Crossing {
@@ -69,13 +77,8 @@ function workspaceNames(db: Kysely<Database>): Promise<string[]> {
 /** Why Acme's owner is said to be Dana of the plan. */
 const MATCHED = { by: makeEmail(), comment: '', summary: 'Dana is dev-1' };
 
-/** Plant Quillbrook beside the wired copy, make every call as Acme, and gather what came of it. */
-async function crossing(db: Kysely<Database>, copy: WiredCopy): Promise<Crossing> {
-  const acme = copy.services.workspace.held()?.id ?? '';
-  await seedAcme(db, acme);
-  const quillbrook = await plantQuillbrook(db);
-  const before = await heldBy(db, quillbrook.id);
-  const browser = new AcmeBrowser(copy.app);
+/** Every call of Acme's person and agent but the last, which deletes Acme; the tools the agent was offered. */
+export async function everyCall(browser: AcmeBrowser, copy: WiredCopy, quillbrook: Planted): Promise<string[]> {
   await readEverything(browser);
   await writeEverything(browser);
   await copy.services.workspace.edit((held) => withMatch(held, held.settings.owner ?? '', 'dev-1'), MATCHED);
@@ -84,7 +87,18 @@ async function crossing(db: Kysely<Database>, copy: WiredCopy): Promise<Crossing
   await connectEverything(browser, quillbrook);
   await manageConnections(browser, quillbrook);
   const tools = await callEveryTool(browser);
-  await manageAgentKey(browser, acme, quillbrook.id);
+  await manageAgentKey(browser, copy.services.workspace.held()?.id ?? '', quillbrook.id);
+  return tools;
+}
+
+/** Plant Quillbrook beside the wired copy, make every call as Acme, and gather what came of it. */
+async function crossing(db: Kysely<Database>, copy: WiredCopy): Promise<Crossing> {
+  const acme = copy.services.workspace.held()?.id ?? '';
+  await seedAcme(db, acme);
+  const quillbrook = await plantQuillbrook(db);
+  const before = await heldBy(db, quillbrook.id);
+  const browser = new AcmeBrowser(copy.app);
+  const tools = await everyCall(browser, copy, quillbrook);
   const held = await acmeHeld(db, acme);
   await leaveForGood(browser);
   return {
@@ -101,14 +115,19 @@ async function crossing(db: Kysely<Database>, copy: WiredCopy): Promise<Crossing
   };
 }
 
-/** One run over a throwaway database, the copy's own connections closed after it. */
-export function crossed(): Promise<Crossing> {
+/** Run the body over the copy wired on a throwaway database, the copy's own connections closed after it. */
+export function withCopy<T>(body: (db: Kysely<Database>, copy: WiredCopy) => Promise<T>): Promise<T> {
   return withMigrated(async (db, url) => {
     const copy = await wiredCopy(url);
     try {
-      return await crossing(db, copy);
+      return await body(db, copy);
     } finally {
       await copy.db.destroy();
     }
   });
+}
+
+/** One run over a throwaway database. */
+export function crossed(): Promise<Crossing> {
+  return withCopy(crossing);
 }

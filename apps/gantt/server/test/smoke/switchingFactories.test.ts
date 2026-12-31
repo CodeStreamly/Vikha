@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { enteredWith } from '../../src/application/switcher.ts';
 import { makeSignedIn } from '../signingIn.ts';
-import { makeAsked, makeEntered, makeHeldSignIn, makeKeptSignIn, makeMembership } from '../switching.ts';
+import { makeAskedWorkspace, makeEntered, makeHeldSignIn, makeKeptSignIn, makeMembership } from '../switching.ts';
 
 test('a workspace entered is Acme, and a membership is Dana owning it', () => {
   assert.deepEqual(
@@ -50,7 +50,7 @@ test('a kept sign-in is the name Dana with Acme, fresh on every call, and the sw
 
 test('a workspace asked for is Studio, empty, with no address chosen, and an override changes only its field', () => {
   assert.deepEqual(
-    [makeAsked(), makeAsked({ start: 'example' })],
+    [makeAskedWorkspace(), makeAskedWorkspace({ start: 'example' })],
     [
       { name: 'Studio', address: null, start: 'empty' },
       { name: 'Studio', address: null, start: 'example' },

@@ -13,12 +13,18 @@
 import assert from 'node:assert/strict';
 import type { EventSubscription } from '@modelcontextprotocol/client/ext/events';
 import type { WorkspaceMember } from '@vikha/domain';
-import { test } from 'vitest';
+import { afterEach, beforeEach, test, vi } from 'vitest';
 import { tool } from '../agent.ts';
 import { eventsClient } from '../asking.ts';
 import { makeAgentReceipt } from '../factories.ts';
-import { endOf, firstOf, startNow } from '../following.ts';
+import { endByNextLook, firstOf, skipWaits, startNow } from '../following.ts';
 import { danasClient, type DanasClient } from '../grantPeople.ts';
+
+beforeEach(skipWaits);
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 /** Dana's client, kept as `dana` says, resuming the receipts from before the owner records one. */
 async function resumedAfterReceipt(
@@ -32,24 +38,20 @@ async function resumedAfterReceipt(
   return { client, resumed };
 }
 
-test(
-  'a client allowed by a person with the money right hears the receipt the owner records',
-  { timeout: 20_000 },
-  async () => {
-    const { resumed } = await resumedAfterReceipt({ role: 'finance' });
-    const [heard] = await firstOf(resumed);
-    assert.deepEqual(
-      [heard.eventId, heard.data['agent'], heard.data['summary']],
-      ['payment.received:PL-1:0', 'Agent', 'received 100 EUR on 2026-12-02'],
-    );
-  },
-);
+test('a client allowed by a person with the money right hears the receipt the owner records', async () => {
+  const { resumed } = await resumedAfterReceipt({ role: 'finance' });
+  const [heard] = await firstOf(resumed);
+  assert.deepEqual(
+    [heard.eventId, heard.data['agent'], heard.data['summary']],
+    ['payment.received:PL-1:0', 'Agent', 'received 100 EUR on 2026-12-02'],
+  );
+});
 
-test('a client allowed by a member without the money right hears no receipt', { timeout: 20_000 }, async () => {
+test('a client allowed by a member without the money right hears no receipt', async () => {
   const { client, resumed } = await resumedAfterReceipt(undefined);
   await client.store.revokeGrant('client-2');
   assert.equal(
-    String(await endOf(resumed)),
+    String(await endByNextLook(resumed)),
     'ProtocolError: This client may no longer follow the plan: its grant was revoked, its token expired, or the ' +
       'person who allowed it left',
   );

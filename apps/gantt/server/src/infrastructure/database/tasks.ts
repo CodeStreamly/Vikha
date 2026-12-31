@@ -8,11 +8,11 @@
  * Two saves of one workspace's tasks take turns on a lock of its tasks, so a task is checked against what the save
  * before it kept: nobody is put under a task that is going elsewhere. Each also shares the lock of the workspace's
  * lists, so no status or type goes while a task is being put into it; a change of the lists moves the tasks itself, in
- * its own transaction. Every table is read with one query, however many tasks there are.
+ * its own transaction. Every table is read with one query, however many tasks there are, and only of the tasks that
+ * differ from what this server holds of them (`heldRecords.ts`).
  */
 import { randomUUID } from 'node:crypto';
-import type { ItemComment, TaskChange } from '@vikha/domain';
-import { sql, type Selectable, type Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import type { CommentSaid, OwnTasksStore, TaskMaking } from '../../application/ports.ts';
 import { threadOf } from '../../domain/commentThreads.ts';
 import type { OwnTask, OwnTasks, TasksHeld, TasksWritten } from '../../domain/ownTasks.ts';
@@ -21,13 +21,14 @@ import { NO_WORKSPACE, RefusedError } from '../../domain/recording.ts';
 import type { KeysBeside } from '../../domain/taskNumbers.ts';
 import { TaskUnseenError } from '../../domain/taskRefusals.ts';
 import { changing } from './changes.ts';
-import type { TaskTables } from './decisionTables.ts';
-import { WorkspaceStore, type In } from './queries.ts';
-import { heldUnder, inPortions, linesBy } from './rows.ts';
+import { minuteOf } from './connection.ts';
+import type { In } from './queries.ts';
+import { heldUnder, inPortions } from './rows.ts';
 import type { Database } from './schema.ts';
 import { holdTasks, keyedAnew, keyTaken } from './taskNumbers.ts';
-import { changedColumns, changeOf, commentOf, lineRow, rowOf } from './taskRows.ts';
+import { changedColumns, lineRow, rowOf } from './taskRows.ts';
 import { tasksHeld } from './tasksHeld.ts';
+import { TasksHeldStore, type TasksRead } from './tasksRead.ts';
 import { workHeld, type WorkHeld } from './workHeld.ts';
 import { holdWorkspace } from './workspaceRow.ts';
 
@@ -94,25 +95,16 @@ async function madeBefore({ db, scope }: In, asked: string): Promise<string | un
   return row?.task_key;
 }
 
-/** Every row of the workspace in this table of what was said and changed, oldest first. */
-async function inOrder<Table extends 'task_log' | 'task_comments'>(
-  { db, scope }: In,
-  table: Table,
-): Promise<Selectable<TaskTables[Table]>[]> {
-  const { rows } = await sql<Selectable<TaskTables[Table]>>`SELECT * FROM ${sql.table(table)}
-    WHERE workspace_id = ${scope} ORDER BY place`.execute(db);
-  return rows;
-}
-
 /** What a save starts from, everyone else's saves of the workspace's tasks waiting until its transaction ends. */
 interface Turn {
   readonly at: In;
   readonly held: TasksHeld;
   readonly rows: Omit<Over, 'asked'>;
+  readonly read: TasksRead;
 }
 
 /** The tasks of one workspace that are kept in Vikha. */
-export class DbTasks extends WorkspaceStore implements OwnTasksStore {
+export class DbTasks extends TasksHeldStore implements OwnTasksStore {
   /** Every task with its history and its comments, and the lists they stand in, read at one moment. */
   all(): Promise<OwnTasks> {
     return this.db
@@ -121,12 +113,10 @@ export class DbTasks extends WorkspaceStore implements OwnTasksStore {
       .execute(async (trx) => {
         const at = this.in(trx);
         const work = await workHeld(at);
-        const { tasks, ids, changed } = await tasksHeld(at, work);
-        const [history, comments] = [await this.#lines(at), await this.#comments(at)];
+        const { tasks, ids, read } = await tasksHeld(at, work, this.held);
         const told = tasks.map((task) => {
-          const id = heldUnder(ids, task.key);
-          const said = { history: history.get(id) ?? [], comments: comments.get(id) ?? [] };
-          return { ...task, ...said, changedAt: heldUnder(changed, id) };
+          const { history, comments, row } = heldUnder(read, heldUnder(ids, task.key));
+          return { ...task, history, comments, changedAt: minuteOf(row.changed_at) };
         });
         return { tasks: told, work: work.work };
       });
@@ -176,11 +166,10 @@ export class DbTasks extends WorkspaceStore implements OwnTasksStore {
    * @throws TaskUnseenError when the workspace is no more; what `find` throws, nothing kept.
    */
   say({ key, find, text, by, at, to, agent }: CommentSaid): Promise<string> {
-    return this.#inTurn(async ({ at: into, held, rows }) => {
-      const { db, scope } = into;
+    return this.#inTurn(async ({ at: { db, scope }, held, rows, read }) => {
       const task = find(held);
       const id = heldUnder(rows.ids, task.key);
-      const thread = threadOf((await this.#comments(into)).get(id) ?? [], to);
+      const thread = threadOf(heldUnder(read, id).comments, to);
       await db
         .insertInto('task_comments')
         .values({
@@ -207,7 +196,7 @@ export class DbTasks extends WorkspaceStore implements OwnTasksStore {
       await sql`SELECT pg_advisory_xact_lock_shared(hashtext('work'), hashtext((${at.scope})::text))`.execute(trx);
       await holdTasks(at);
       const work = await workHeld(at);
-      const { tasks, ids } = await tasksHeld(at, work);
+      const { tasks, ids, read } = await tasksHeld(at, work, this.held);
       const own = await trx
         .selectFrom('projects')
         .select(['project', 'code'])
@@ -216,17 +205,7 @@ export class DbTasks extends WorkspaceStore implements OwnTasksStore {
         .execute();
       const projects = new Map(own.map(({ project, code }) => [project, code !== null && isKey(code) ? code : null]));
       const held = { tasks, work: work.work, projects };
-      return save({ at, held, rows: { ids, work } });
+      return save({ at, held, rows: { ids, work }, read });
     });
-  }
-
-  /** Every line of the tasks' histories, oldest first, by the id of the task's row. */
-  async #lines(at: In): Promise<ReadonlyMap<string, TaskChange[]>> {
-    return linesBy(await inOrder(at, 'task_log'), (row) => row.task_id, changeOf);
-  }
-
-  /** Every comment on the tasks, oldest first, by the id of the task's row. */
-  async #comments(at: In): Promise<ReadonlyMap<string, ItemComment[]>> {
-    return linesBy(await inOrder(at, 'task_comments'), (row) => row.task_id, commentOf);
   }
 }

@@ -22,7 +22,7 @@ import { makeKeySet } from '../agentKeys.ts';
 import { CALLED } from '../agent.ts';
 import { callWith, posted, toCopy } from '../authorizing.ts';
 import { folder, KeptReports } from '../serving.ts';
-import { makeAsked } from '../switching.ts';
+import { makeAskedWorkspace } from '../switching.ts';
 import { makeTaskAdding } from '../ownTasks.ts';
 import { pgDump } from '../pgDumping.ts';
 import {
@@ -52,7 +52,7 @@ async function inNewCompany(body: (browser: AcmeBrowser) => Promise<void>): Prom
     const browser = new AcmeBrowser(makeApp(services, { static: root, hosts: new Set() }, served));
     try {
       await browser.send('POST /api/who', posted('/api/who', { name: 'Dana' }));
-      await browser.send('POST /api/workspaces', posted('/api/workspaces', makeAsked({ name: 'Acme' })));
+      await browser.send('POST /api/workspaces', posted('/api/workspaces', makeAskedWorkspace({ name: 'Acme' })));
       const { id } = await db.selectFrom('workspaces').select('id').executeTakeFirstOrThrow();
       await workspaceStores(db, scopeFor(id)).agentKeys.add(keyDigest(ACME_KEY), makeKeySet());
       await body(browser);

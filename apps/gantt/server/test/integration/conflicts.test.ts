@@ -19,7 +19,7 @@ import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbSettings } from '../../src/infrastructure/database/stores.ts';
 import { makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
 import { importedDoc } from '../support.ts';
-import { COPY_WORKSPACE, withDatabase, withWorkspace } from './databases.ts';
+import { COPY_WORKSPACE, startedBeside, withDatabase, withWorkspace } from './databases.ts';
 
 /** The migration that gives the settings a version. */
 const SETTINGS_VERSION = '20261217111157_settings_version.sql';
@@ -116,6 +116,28 @@ test('two edits of a procurement from the same version, both past their read bef
     assert.deepEqual(
       [(await outcomes.both).filter((o) => o === 'kept').length, (await store.get(tool.id ?? ''))?.log.length],
       [1, 2],
+    );
+  });
+});
+
+test('a save of a procurement or a payment waits for one a server of 0.24.1 makes at once, by the lock that one takes', async () => {
+  const entry = makeLogEntry('receipt.add', { comment: 'bank' });
+  await withTool(async (db, store, tool, edited) => {
+    const payments = new DbPayments(db, COPY_WORKSPACE);
+    await payments.load(importedDoc(), '2026-12-01T10:00');
+    const waits = async (kind: string, id: string, save: () => Promise<unknown>): Promise<boolean> => {
+      const held = sql`SELECT pg_advisory_xact_lock(hashtext(${kind}), hashtext(${id}))`;
+      const { done, hasWaited } = await startedBeside(db, (trx) => held.execute(trx), save);
+      await done;
+      return hasWaited;
+    };
+    const paid = (): Promise<unknown> => payments.keepReceipts({ id: 'PL-1', seen: 0 }, [makeReceipt()], entry);
+    assert.deepEqual(
+      [
+        await waits('cost', tool.id ?? '', () => store.keep({ ...tool, seats: 3 }, edited, 1)),
+        await waits('payment', 'PL-1', paid),
+      ],
+      [true, true],
     );
   });
 });

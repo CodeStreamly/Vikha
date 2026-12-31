@@ -24,7 +24,8 @@
  * - `TEAM_FILE`: config.toml (people, norms, time zone), /team/config.toml by default; moved into the workspace on
  *   the first start, read from there after that.
  * - `PAYMENTS_FILE`: the PM's payments file (/finance/payments.json), read only by `import-payments`.
- * - `CACHE_DIR`: the Jira cache (/data). `STATIC_DIR`: the built page. `PORT`: 8080.
+ * - `CACHE_DIR`: the folder the tracker's tasks are read from (/data); one that does not last is filled again from the
+ *   database. `STATIC_DIR`: the built page. `PORT`: 8080.
  * - `ALLOWED_HOSTS`: host names answered besides 127.0.0.1 and localhost, comma-separated; the first public one is the
  *   copy's main address. `*.` before one of them (`vikha.local,*.vikha.local`) opens each workspace at its own
  *   address under it (`domain/copyHosts.ts`), where every such name reaches this copy.
@@ -69,18 +70,20 @@ import { UpdateService } from './application/updates.ts';
 import type { CopyWorkspace } from './application/workspace.ts';
 import type { Build } from './domain/channels.ts';
 import { DbAgentWorkspaces } from './infrastructure/database/agentWorkspaces.ts';
+import { onceThere } from './infrastructure/database/away.ts';
 import { DbChanges, listenerAt } from './infrastructure/database/changes.ts';
 import { PgDumpFiles } from './infrastructure/dataFiles.ts';
 import { DbBackups } from './infrastructure/database/backups.ts';
 import { connect, databaseAt, migrate } from './infrastructure/database/connection.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbWorkspaceAddresses } from './infrastructure/database/workspaceAddresses.ts';
-import { DbChannel, DbNightLog, DbNightSwitch, DbRates } from './infrastructure/database/stores.ts';
+import { DbRates } from './infrastructure/database/rates.ts';
+import { DbChannel, DbNightLog, DbNightSwitch } from './infrastructure/database/stores.ts';
 import { hostsOf, lockOf, ownSignIn, signInSetupFor, signUpOf } from './copySignIn.ts';
-import { copyOver, namedOver, servicesOf, type CopyWide } from './served.ts';
-import { ServedCopy } from './servedCopy.ts';
+import { namedOver, servicesOf, type CopyWide } from './served.ts';
+import { copyOver, ServedCopy } from './servedCopy.ts';
 import { foundUp, JsonPaymentsFile } from './infrastructure/files.ts';
-import { NbuApi } from './infrastructure/nbu.ts';
+import { FrankfurterRates } from './infrastructure/frankfurter.ts';
 import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
 import { repeat } from './infrastructure/repeat.ts';
 import { CachedBuilds } from './infrastructure/imageBuilds.ts';
@@ -92,7 +95,7 @@ import { serve } from './interface/server.ts';
 import type { Services } from './interface/services.ts';
 import { startFollowing } from './application/background.ts';
 import { CalendarConnecting } from './application/calendarConnecting.ts';
-import { PgBossJobs, startQueues } from './infrastructure/database/jobs.ts';
+import { Queues, startQueues } from './infrastructure/database/jobs.ts';
 import { channelBy, nightSwitchBy, runningBuild } from './updateEnvironment.ts';
 import { servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
 
@@ -123,7 +126,7 @@ function passwordOf(env: Env): string | null {
 /** The database, its password read from the secret's file when one is given, migrated. */
 async function database(env: Env): Promise<Kysely<Database>> {
   const db = connect(value(env, 'DATABASE_URL'), passwordOf(env));
-  const applied = await migrate(db);
+  const applied = await onceThere(() => migrate(db));
   logLine('info', `Database migrations applied: ${applied.join(', ') || 'none'}`);
   return db;
 }
@@ -163,20 +166,26 @@ function updatesFor(env: Env, copy: Build, around: Around): UpdateService {
   return new UpdateService(running, feed, { ...button, times: new KeptReleaseTimes(registry, zoned) });
 }
 
+/** The official rates over the clock of the copy's first workspace, read only once somebody asks for a rate. */
+function ratesOver(db: Kysely<Database>, reporter: ErrorReporter, first: () => CopyWorkspace): RateService {
+  const clock = { today: () => heldClock(first()).today() };
+  const around = { clock, moment: new SystemMoment(), reporter };
+  return new RateService({ source: new FrankfurterRates(), cache: new DbRates(db), ...around });
+}
+
 /**
- * What the copy shares across its workspaces: the version, its sign-in's setup, the rates and updates over its first
- * workspace's clock.
+ * What the copy shares across its workspaces: the version, its sign-in's setup, the rates, and the updates over its
+ * first workspace's clock.
  */
 function copyWide(
   env: Env,
   db: Kysely<Database>,
-  around: Pick<Services, 'reporter' | 'workspace' | 'signInSetup'>,
+  around: Pick<Services, 'reporter' | 'workspace' | 'signInSetup' | 'rates'>,
 ): CopyWide {
-  const { reporter, workspace, signInSetup } = around;
+  const { reporter, workspace, signInSetup, rates } = around;
   const copy = runningBuild(env, { versionFile: VERSION_FILE, started: new Date() });
   const clock = heldClock(workspace);
   const stores = { log: new DbNightLog(db), channels: new DbChannel(db), switches: new DbNightSwitch(db) };
-  const rates = new RateService(new NbuApi(), new DbRates(db), clock);
   const updates = updatesFor(env, copy, { ...stores, clock, zoned: following(workspace), reporter });
   const { version, build } = copy;
   const own = { names: sealerOf(env), moment: new SystemMoment(), ...signUpOf(env) };
@@ -196,11 +205,12 @@ export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> 
   if (value(given, 'DATABASE_URL') === '') throw new Error('DATABASE_URL is not set');
   const db = await database(given);
   const own = await ownSignIn(given, db, reporter);
-  const workspaces = await copyOver(given, db, { own, reporter });
-  const signInSetup = signInSetupFor(given, db, { own, reporter });
-  const wide = copyWide(given, db, { reporter, workspace: workspaces.first(), signInSetup });
-  const named = namedOver(db, workspaces);
+  const rates = ratesOver(db, reporter, () => workspaces.first());
   const changes = new DbChanges(() => listenerAt(value(given, 'DATABASE_URL'), passwordOf(given)));
+  const workspaces = await copyOver(given, db, { own, rates, feed: changes, reporter });
+  const signInSetup = signInSetupFor(given, db, { own, reporter });
+  const wide = copyWide(given, db, { reporter, workspace: workspaces.first(), signInSetup, rates });
+  const named = namedOver(db, workspaces);
   const connecting = new CalendarConnecting({ secrets: new NodeSecrets(), moment: new SystemMoment(), reporter });
   const around = { env: given, db, wide, named, feed: changes, own, connecting };
   const make = (workspace: CopyWorkspace): Services => servicesOf(around, workspace);
@@ -225,13 +235,13 @@ export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> 
  */
 export async function start(env: Env, reporter: ErrorReporter): Promise<Serving> {
   const { services, served, db, changes } = await wire(env, reporter);
-  await changes.open();
-  const boss = await startQueues(value(env, 'DATABASE_URL'), passwordOf(env), reporter);
-  await startFollowing(services.workspace, { jobs: new PgBossJobs(boss), reporter });
+  await onceThere(() => changes.open());
+  const queues = new Queues(() => onceThere(() => startQueues(value(env, 'DATABASE_URL'), passwordOf(env), reporter)));
+  await startFollowing(services.workspace, { jobs: queues.jobs, reporter });
   const site = { static: value(env, 'STATIC_DIR', PAGE), hosts: new Set(hostsOf(env)), lock: lockOf(env) };
   logLine('info', `A login and a password before the whole copy: ${site.lock === null ? 'none' : 'asked'}`);
   const server = await serve(served, site, portOf(env));
-  const steps = [() => changes.close(), () => boss.stop(), () => db.destroy()];
+  const steps = [() => changes.close(), () => queues.stop(), () => db.destroy()];
   const ending = (): void => {
     changes.end();
   };

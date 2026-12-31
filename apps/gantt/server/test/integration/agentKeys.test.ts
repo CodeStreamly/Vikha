@@ -32,6 +32,7 @@ import {
   withMigrated,
   withWorkspace,
 } from './databases.ts';
+import { assertNoWayBack, makeAgain } from './goingBack.ts';
 import { untilWaiting } from './waiting.ts';
 
 vi.mock('../../src/infrastructure/http.ts', async (original) => (await import('./offline.ts')).offline(original));
@@ -240,9 +241,9 @@ test('the migration keeps a key from before, and its way back stops while a key 
     const keys = new DbAgentKeys(db, COPY_WORKSPACE);
     const before = [await keys.digest(), (await keys.kept())?.by];
     await rollBack(db, ISSUED_BY);
-    await runFile(db, join(MIGRATIONS, ISSUED_BY));
+    await makeAgain(db, ISSUED_BY);
     await keys.replace(NEXT, makeSet('Dana'), await markIn(keys));
-    await assert.rejects(rollBack(db, ISSUED_BY), { message: 'agent_key keeps who issued a key; it would be lost' });
+    await assertNoWayBack(db, ISSUED_BY, 'agent_key keeps who issued a key; it would be lost');
     assert.deepEqual([before, await keys.digest()], [[FIRST, null], NEXT]);
   });
 }, 60_000);

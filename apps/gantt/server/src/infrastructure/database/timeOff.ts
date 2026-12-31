@@ -8,12 +8,14 @@ import {
   type TimeOffAction,
   type TimeOffLineKind,
 } from '@vikha/domain';
-import { sql, type Insertable, type Selectable } from 'kysely';
+import { sql, type Insertable, type RawBuilder, type Selectable } from 'kysely';
 import type { Opened, TimeOffStore } from '../../application/ports.ts';
 import { ConflictError, unchangedSince } from '../../domain/conflict.ts';
+import { byKeys } from '../../domain/days.ts';
 import type { MovedTimeOff, TimeOffStep } from '../../domain/keepingTimeOff.ts';
 import { without } from '../../domain/recording.ts';
 import { changing } from './changes.ts';
+import { HeldRecords } from './heldRecords.ts';
 import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
 import { authoredOf, authoredRow, linesBy } from './rows.ts';
 import type { Database } from './schema.ts';
@@ -41,18 +43,31 @@ function lineWith(entry: LogEntry<TimeOffAction>, kind: TimeOffLineKind | null):
   return kind === null ? entry : { ...entry, kind };
 }
 
-/** The histories of the workspace's time off (of the one with this id when it is given), each in order, by its id. */
-async function logs({ db, scope }: In, id: string | null = null): Promise<ReadonlyMap<string, Log>> {
+/** Only the rows of the time off with these ids, named by this column. */
+const ofThese = (column: 'id' | 'time_off_id', ids: readonly string[]): RawBuilder<boolean> =>
+  sql<boolean>`${sql.ref(column)} = ANY(${[...ids]}::uuid[])`;
+
+/** The columns of a line of a history that are read. */
+const OF_LINE = ['time_off_id', 'at', 'by_person', 'agent', 'action', 'summary', 'comment', 'kind'] as const;
+
+/** The histories of the time off with these ids, each in order, by its id. */
+async function logs({ db, scope }: In, ids: readonly string[]): Promise<ReadonlyMap<string, Log>> {
   const rows = await db
     .selectFrom('time_off_log')
-    .select(['time_off_id', 'at', 'by_person', 'agent', 'action', 'summary', 'comment', 'kind'])
+    .select(OF_LINE)
     .where('workspace_id', '=', scope)
-    .$if(id !== null, (query) => query.where('time_off_id', '=', id))
-    .orderBy('time_off_id')
+    .where(ofThese('time_off_id', ids))
     .orderBy('position')
     .execute();
   const lineOf = (row: (typeof rows)[number]): Log[number] => lineWith(authoredOf(row, TIME_OFF_ACTIONS), row.kind);
   return linesBy(rows, (row) => row.time_off_id, lineOf);
+}
+
+/** The time off with these ids as it is kept now, each with its history, by its id. */
+async function keptWith(at: In, ids: readonly string[]): Promise<ReadonlyMap<string, KeptTimeOff>> {
+  const rows = at.db.selectFrom('time_off').selectAll().where('workspace_id', '=', at.scope).where(ofThese('id', ids));
+  const [kept, byId] = await Promise.all([rows.execute(), logs(at, ids)]);
+  return new Map(kept.map((row) => [row.id, timeOffOf(row, byId.get(row.id) ?? [])]));
 }
 
 /** Where a step goes: the time off's id and the place in its history. */
@@ -78,19 +93,14 @@ async function writeStep({ db, scope }: In, place: Place, step: TimeOffStep): Pr
 
 /** The time off of one workspace. */
 export class DbTimeOff extends WorkspaceStore implements TimeOffStore {
-  /** All of it, whatever it came to, by its first day and person. */
+  /** The time off this server holds, each with its history. */
+  readonly #held = new HeldRecords<KeptTimeOff>({ own: 'time_off', owned: [['time_off_log', 'time_off_id']] });
+
+  /** All of it, whatever it came to, by its first day and person; only what differs from what is held is read. */
   async all(): Promise<readonly KeptTimeOff[]> {
     const at = this.in();
-    const rows = at.db
-      .selectFrom('time_off')
-      .selectAll()
-      .where('workspace_id', '=', at.scope)
-      .orderBy('first_day')
-      .orderBy('person')
-      .orderBy('id')
-      .execute();
-    const [kept, byId] = await Promise.all([rows, logs(at)]);
-    return kept.map((row) => timeOffOf(row, byId.get(row.id) ?? []));
+    const kept = await this.#held.now(at, (ids) => keptWith(at, ids));
+    return [...kept.values()].sort(byKeys(({ from, person, id }) => [from, person, id]));
   }
 
   /**
@@ -122,7 +132,7 @@ export class DbTimeOff extends WorkspaceStore implements TimeOffStore {
       const own = trx.selectFrom('time_off').selectAll().where('id', '=', id).where('workspace_id', '=', at.scope);
       const row = await own.forUpdate().executeTakeFirst();
       if (row === undefined) throw new ConflictError('This time off is kept no more. Reload the page.');
-      const log = [...(await logs(at, id)).values()].flat();
+      const log = [...(await logs(at, [id])).values()].flat();
       unchangedSince(log, seen, 'time off');
       const moved = move(timeOffOf(row, log));
       const written = trx

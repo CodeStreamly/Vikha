@@ -1,27 +1,25 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What our database keeps of a plan put into it: the payments, the procurements, what was decided about its problems,
- * the time off kept in Vikha, its people's cards, what they chose to be known by, the public holidays and its tasks'
+ * What our database keeps of a plan put into it: its money (`planMoney.ts`), what was decided about its problems, the
+ * time off kept in Vikha, its people's cards, what they chose to be known by, the public holidays and its tasks'
  * statuses and types.
  */
 import { USUAL_WORK, type GanttPlan, type WorkspaceHolidays } from '@vikha/domain';
 import { byKeys } from '../domain/days.ts';
-import { PAYMENTS_NOTE, place } from '../domain/placing.ts';
 import { holidayLists } from '../domain/publicHolidays.ts';
 import { withProfiles } from '../domain/profile.ts';
 import { withCard } from '../domain/keepingCards.ts';
 import type { Built } from '../domain/seen.ts';
 import { keysNow, marksNow, problemKeptNow } from '../domain/keysNow.ts';
-import { costShown, paymentMoved, type CalledNow } from '../domain/stored.ts';
+import type { CalledNow } from '../domain/stored.ts';
 import type { DecisionsStore } from './decisionPorts.ts';
-import type { CardsStore, CostsStore, PaymentsStore, TimeOffStore, WorkStore } from './ports.ts';
+import { moneyIn, type MoneySources } from './planMoney.ts';
+import type { CardsStore, TimeOffStore, WorkStore } from './ports.ts';
 import type { ProfilesService } from './profiles.ts';
 
 /** Where the records are read. */
-export interface RecordSources {
-  readonly payments: PaymentsStore;
-  readonly costs?: CostsStore | null;
+export interface RecordSources extends MoneySources {
   /** What was decided about the problems; without it every problem found is listed. */
   readonly decisions?: DecisionsStore | null;
   /** The time off kept in Vikha; without it only the days the team's list marks away are known. */
@@ -34,6 +32,11 @@ export interface RecordSources {
   readonly holidays?: WorkspaceHolidays | null;
   /** The statuses and types of the workspace's tasks; without it, in a copy that holds none, those one starts with. */
   readonly work?: WorkStore | null;
+}
+
+/** A plan with its records, and whether every rate it counts by is kept (`planMoney.ts`). */
+export interface Recorded extends Built {
+  readonly hasKeptRates: boolean;
 }
 
 /** The project of the plan a record kept under this one is of now. */
@@ -79,8 +82,7 @@ async function timeOffNow({ timeOff: store }: RecordSources, built: GanttPlan): 
  * The built plan with the records as they are kept now, in place of those it held, and the notes about its payments; its
  * people are to be as the tracker and the team name them, since a choice taken back leaves nothing to undo it by.
  */
-export async function withRecords(built: GanttPlan, sources: RecordSources, now: ProjectNow): Promise<Built> {
-  const { costs: store, payments } = sources;
+export async function withRecords(built: GanttPlan, sources: RecordSources, now: ProjectNow): Promise<Recorded> {
   const called = { project: now, key: keysNow(built.items) };
   const people = await peopleKnown(sources, built);
   const timeOff = await timeOffNow(sources, built);
@@ -92,16 +94,6 @@ export async function withRecords(built: GanttPlan, sources: RecordSources, now:
   delete plan.finance;
   delete plan.paymentsAsOf;
   if (sources.holidays) plan.holidays = { ...sources.holidays, lists: holidayLists(plan.today) };
-  if (store) plan.costs = (await store.all()).map((cost) => costShown({ ...cost, project: now(cost.project) }));
-  const finance = await payments.finance();
-  if (finance === null) return { plan, notes: [`${PAYMENTS_NOTE}none imported yet; the chart shows no payments`] };
-  const stored = (await payments.all()).map((payment) => paymentMoved(payment, called));
-  const got = place(stored, finance, plan);
-  const told = new Set([...got.payments, ...got.unplaced].map(({ id }) => id));
-  const logs = stored.flatMap(({ id, log }) => (told.has(id) ? log : []));
-  const stamps = [finance.since, ...logs.map(({ at }) => at)];
-  const asOf = stamps.toSorted().reduceRight((latest) => latest);
-  const withPayments: GanttPlan = { ...plan, payments: got.payments, finance: got.finance, paymentsAsOf: asOf };
-  if (got.unplaced.length > 0) withPayments.unplaced = got.unplaced;
-  return { plan: withPayments, notes: got.gaps.map((gap) => `${PAYMENTS_NOTE}${gap}`) };
+  const { money, notes, hasKeptRates } = await moneyIn(plan, sources, called);
+  return { plan: { ...plan, ...money }, notes, hasKeptRates };
 }

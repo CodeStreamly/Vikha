@@ -18,13 +18,13 @@ import { makeEmail } from '../factories.ts';
 import { MemoryWorkspaces } from '../memoryWorkspaces.ts';
 import { openNamedCopy } from '../naming.ts';
 import { makeSignedIn } from '../signingIn.ts';
-import { makeAsked, makeHeldSignIn } from '../switching.ts';
+import { makeAskedWorkspace, makeHeldSignIn } from '../switching.ts';
 
 /** The copy with Acme and Studio, Studio's id, and where the copy keeps them. */
 async function openWithStudio() {
   const store = new MemoryWorkspaces(makeKeptWorkspace());
   const { workspaces, first } = await openNamedCopy(store);
-  const { id: studio } = await workspaces.make(makeNewcomer(), makeAsked());
+  const { id: studio } = await workspaces.make(makeNewcomer(), makeAskedWorkspace());
   const omar = workspaceMember({ email: makeEmail('omar'), person: null, role: 'manager' });
   await first.members.keep(studio, { member: omar, by: makeEmail('pat'), note: '' });
   return { workspaces, store, studio };
@@ -50,7 +50,7 @@ test('the last workspace is no longer the last once another is made beside it', 
   const copy = await openWithStudio();
   await copy.store.wipe('workspace-1');
   const alone = await saidTo('pat', copy, copy.studio);
-  await copy.workspaces.make(makeNewcomer(), makeAsked({ name: 'Lumen Works' }));
+  await copy.workspaces.make(makeNewcomer(), makeAskedWorkspace({ name: 'Lumen Works' }));
   assert.deepEqual([alone, (await saidTo('pat', copy, copy.studio))[0]], [[true], false]);
 });
 

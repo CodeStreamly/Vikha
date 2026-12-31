@@ -17,7 +17,7 @@ import { makeEmail } from '../factories.ts';
 import { MemoryWorkspaces } from '../memoryWorkspaces.ts';
 import { openNamedCopy, type NamedMemoryCopy } from '../naming.ts';
 import { makeAnswer, makeProof, makeSignedIn, MemoryIdentities, unheard } from '../signingIn.ts';
-import { makeAsked } from '../switching.ts';
+import { makeAskedWorkspace } from '../switching.ts';
 
 /** Every workspace the copy holds, its first one first: the name, the address, the owner and what it started from. */
 function heldIn({ first }: NamedMemoryCopy): unknown[] {
@@ -86,8 +86,8 @@ test('AC1: the first person into an empty copy on a server is let in, and nothin
 test('AC1: an empty copy’s first workspace is made at the last step, by the name and the address asked for', async () => {
   const [empty, example] = [await openNamedCopy(), await openNamedCopy()];
   const asked = { name: 'Lumen Works', address: 'lumen' };
-  await empty.workspaces.make(makeNewcomer(), makeAsked(asked));
-  await example.workspaces.make(makeNewcomer(), makeAsked({ ...asked, start: 'example' }));
+  await empty.workspaces.make(makeNewcomer(), makeAskedWorkspace(asked));
+  await example.workspaces.make(makeNewcomer(), makeAskedWorkspace({ ...asked, start: 'example' }));
   assert.deepEqual(
     [heldIn(empty), empty.workspaces.first().held()?.name, heldIn(example), example.workspaces.first().held()?.name],
     [
@@ -104,8 +104,8 @@ test('AC1: the copy’s first is made for one person only: another who asks for 
   const { workspaces } = named;
   const [pat, omar] = [makeNewcomer(), makeNewcomer({ id: 'person-8', email: makeEmail('omar') })];
   const made = await Promise.all([
-    workspaces.makeFirst(pat, makeAsked()),
-    workspaces.makeFirst(omar, makeAsked({ name: 'Lumen Works', start: 'example' })),
+    workspaces.makeFirst(pat, makeAskedWorkspace()),
+    workspaces.makeFirst(omar, makeAskedWorkspace({ name: 'Lumen Works', start: 'example' })),
   ]);
   assert.deepEqual(
     [made.map((one) => one?.name ?? null), heldIn(named)],
@@ -115,10 +115,10 @@ test('AC1: the copy’s first is made for one person only: another who asks for 
 
 test('AC1: a copy that holds a workspace beside its deleted first has no first left to make', async () => {
   const named = await openNamedCopy();
-  await named.workspaces.make(makeNewcomer(), makeAsked());
-  await named.workspaces.make(makeNewcomer(), makeAsked({ name: 'Lumen Works' }));
+  await named.workspaces.make(makeNewcomer(), makeAskedWorkspace());
+  await named.workspaces.make(makeNewcomer(), makeAskedWorkspace({ name: 'Lumen Works' }));
   await named.first.copy.remove({ by: { email: makeEmail('pat') }, name: 'Studio' });
   const [before, isNone] = [named.first.copy.parts(), await named.workspaces.holdsNone()];
-  const made = await named.workspaces.makeFirst(makeNewcomer(), makeAsked({ name: 'Quillbrook' }));
+  const made = await named.workspaces.makeFirst(makeNewcomer(), makeAskedWorkspace({ name: 'Quillbrook' }));
   assert.deepEqual([isNone, made, named.first.copy.parts() === before], [false, null, true]);
 });

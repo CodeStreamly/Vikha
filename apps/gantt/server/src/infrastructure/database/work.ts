@@ -19,9 +19,11 @@ import type { ChangeMade } from '../../domain/taskLines.ts';
 import { TasksLeftError } from '../../domain/taskRefusals.ts';
 import { filled } from '../../domain/values.ts';
 import { changing } from './changes.ts';
-import { WorkspaceStore, type In } from './queries.ts';
+import type { HeldRecords } from './heldRecords.ts';
+import type { In } from './queries.ts';
 import { writeTasks } from './tasks.ts';
 import { tasksHeld } from './tasksHeld.ts';
+import { TasksHeldStore, type TaskRead } from './tasksRead.ts';
 import { workHeld, workHeldInTurn, type WorkHeld } from './workHeld.ts';
 import { keepLine } from './workspaceLog.ts';
 import { holdWorkspace } from './workspaceRow.ts';
@@ -166,6 +168,8 @@ interface Moving {
   readonly after: WorkLists;
   readonly to: string | null;
   readonly made: ChangeMade;
+  /** The tasks as this server holds them. */
+  readonly held: HeldRecords<TaskRead>;
 }
 
 /** Whether tasks may have to move, or to close or open: an entry is gone, or a status means something else. */
@@ -176,9 +180,9 @@ function isMoving(before: WorkLists, after: WorkLists): boolean {
 }
 
 /** Move the tasks a change of the lists moves, before the entry they stood in goes. */
-async function moveTasks(at: In, before: WorkHeld, { after, to, made }: Moving): Promise<void> {
+async function moveTasks(at: In, before: WorkHeld, { after, to, made, held }: Moving): Promise<void> {
   if (!isMoving(before.work, after)) return;
-  const { tasks, ids } = await tasksHeld(at, before);
+  const { tasks, ids } = await tasksHeld(at, before, held);
   const left = leftWithout(tasks, after).length;
   if (left > 0 && to === null) throw new TasksLeftError(left);
   const moved = movedTasks(tasks, { before: before.work, after, to }, made);
@@ -204,8 +208,8 @@ export async function dropExampleWork(at: In): Promise<void> {
   await drop(at, ['task_statuses', 'id'], lost(rows.statuses, left.statuses));
 }
 
-/** The statuses and types of one workspace's tasks. */
-export class DbWork extends WorkspaceStore implements WorkStore {
+/** The statuses and types of one workspace's tasks, a change of which may move the tasks. */
+export class DbWork extends TasksHeldStore implements WorkStore {
   /** The lists as they are kept now. */
   async read(): Promise<WorkLists> {
     return (await workHeld(this.in())).work;
@@ -224,7 +228,8 @@ export class DbWork extends WorkspaceStore implements WorkStore {
       const before = await workHeldInTurn(at);
       const { summary, to = null, ...made } = change(before.work, randomUUID());
       if (summary === null) return before.work;
-      await moveTasks(at, before, { after: made.work, to, made: { ...moving, comment: filled(why.comment) } });
+      const mover = { ...moving, comment: filled(why.comment) };
+      await moveTasks(at, before, { after: made.work, to, made: mover, held: this.held });
       await write(at, before, { ...made, isExample });
       await keepLine(at, { ...why, summary });
       return (await workHeld(at)).work;

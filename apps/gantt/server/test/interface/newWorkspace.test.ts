@@ -15,7 +15,7 @@ import { makeApp } from '../../src/interface/http.ts';
 import { oneWorkspace } from '../../src/interface/requestWorkspace.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { browserOn } from '../switcherApp.ts';
-import { browsing, makeAsked, MemorySwitcherWorkspaces, type Browser } from '../switching.ts';
+import { browsing, makeAskedWorkspace, MemorySwitcherWorkspaces, type Browser } from '../switching.ts';
 
 /** What asking whether this address is free answers. */
 async function askedAbout(browser: Browser, query: string): Promise<readonly [number, unknown]> {
@@ -60,7 +60,7 @@ test('AC6: asking about no address is 400, and nobody entered is 401 whatever th
 
 test('AC6: a workspace is made with the name, the address and the start asked for, and opened', async () => {
   const { browser, workspaces } = await olaMaking();
-  const body = makeAsked({ address: 'our-studio', start: 'example' });
+  const body = makeAskedWorkspace({ address: 'our-studio', start: 'example' });
   const [status, answer, cookies] = await browser({ method: 'POST', path: '/api/workspaces', body });
   assert.deepEqual(
     [status, answer, cookies.includes('vikha_workspace'), workspaces.made],
@@ -86,7 +86,11 @@ test('AC6: an address taken since it was asked about is 409 naming the field, an
   const { browser, workspaces } = await olaMaking();
   workspaces.raced = 'studio';
   const asked = await askedAbout(browser, '?address=studio');
-  const refused = await browser({ method: 'POST', path: '/api/workspaces', body: makeAsked({ address: 'studio' }) });
+  const refused = await browser({
+    method: 'POST',
+    path: '/api/workspaces',
+    body: makeAskedWorkspace({ address: 'studio' }),
+  });
   assert.deepEqual(
     [asked, refused],
     [
@@ -99,6 +103,10 @@ test('AC6: an address taken since it was asked about is 409 naming the field, an
 test('a start that is neither the example nor empty, or a field nobody knows, is 400 and makes nothing', async () => {
   const { browser, workspaces } = await olaMaking();
   const [start] = await browser({ method: 'POST', path: '/api/workspaces', body: { name: 'Studio', start: 'copy' } });
-  const [extra] = await browser({ method: 'POST', path: '/api/workspaces', body: { ...makeAsked(), owner: 'Omar' } });
+  const [extra] = await browser({
+    method: 'POST',
+    path: '/api/workspaces',
+    body: { ...makeAskedWorkspace(), owner: 'Omar' },
+  });
   assert.deepEqual([start, extra, workspaces.made], [400, 400, []]);
 });

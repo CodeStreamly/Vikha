@@ -15,7 +15,7 @@ import { makeEmail } from '../factories.ts';
 import { makeSignedIn } from '../signingIn.ts';
 import { makeIcon } from '../workspaces.ts';
 import {
-  makeAsked,
+  makeAskedWorkspace,
   makeEntered,
   makeHeldSignIn,
   makeKeptSignIn,
@@ -179,7 +179,7 @@ test('AC5: a workspace entered with a sign-in whose person left it is not entere
 
 test('AC4: «Add» makes a workspace owned by the person as they asked for it', async () => {
   const copy = makeCopy();
-  const asked = makeAsked({ address: 'studio', start: 'example' });
+  const asked = makeAskedWorkspace({ address: 'studio', start: 'example' });
   const made = await new WorkspaceSwitcher(copy).add(makeSignedIn(), asked);
   assert.deepEqual(
     [made, copy.made],

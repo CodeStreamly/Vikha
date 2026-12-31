@@ -10,7 +10,7 @@
  */
 import { sql } from 'kysely';
 import { goneElsewhere, type TasksHeld, type TasksWritten } from '../../domain/ownTasks.ts';
-import type { TaskKeys } from '../../domain/projectKeys.ts';
+import type { StartHeld, TaskKeys } from '../../domain/projectKeys.ts';
 import {
   counterFor,
   counterOf,
@@ -59,15 +59,28 @@ async function callBy({ db, scope }: In, called: readonly (readonly [string, str
     ON CONFLICT (workspace_id, task_key) DO UPDATE SET is_present = true`.execute(db);
 }
 
-/** Every task of the workspace by the keys it has and had, in the order they were made. */
-export async function tasksNumbered({ db, scope }: In): Promise<TaskNumbered[]> {
-  const { rows } = await sql<TaskNumbered>`SELECT tasks.id, tasks.project, present.task_key AS key,
+/**
+ * What the keys of the workspace's tasks start with, those they had before too, each start of a project once.
+ *
+ * @perf the database tells the starts apart: a project is changed without its tasks being read
+ */
+export async function startsTaken({ db, scope }: In): Promise<StartHeld[]> {
+  const { rows } =
+    await sql<StartHeld>`SELECT DISTINCT regexp_replace(task_keys.task_key, '-[^-]*$', '') AS start, tasks.project
+    FROM task_keys JOIN tasks ON tasks.workspace_id = task_keys.workspace_id AND tasks.id = task_keys.task_id
+    WHERE task_keys.workspace_id = ${scope} ORDER BY start, tasks.project`.execute(db);
+  return rows;
+}
+
+/** Every task of the project by the keys it has and had, in the order they were made. */
+export async function tasksNumbered({ db, scope }: In, project: string): Promise<TaskNumbered[]> {
+  const read = sql<TaskNumbered>`SELECT tasks.id, tasks.project, present.task_key AS key,
       ARRAY(SELECT former.task_key FROM task_keys AS former WHERE former.workspace_id = tasks.workspace_id
         AND former.task_id = tasks.id AND NOT former.is_present ORDER BY former.created_at, former.task_key) AS "formerKeys"
     FROM tasks JOIN task_keys AS present ON present.workspace_id = tasks.workspace_id AND present.task_id = tasks.id
       AND present.is_present
-    WHERE tasks.workspace_id = ${scope} ORDER BY tasks.created_at, tasks.id`.execute(db);
-  return rows;
+    WHERE tasks.workspace_id = ${scope} AND tasks.project = ${project} ORDER BY tasks.created_at, tasks.id`;
+  return (await read.execute(db)).rows;
 }
 
 /** Number these tasks of one project under this key from now on, and the next ones made in it. */

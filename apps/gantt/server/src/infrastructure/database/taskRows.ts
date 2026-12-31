@@ -20,7 +20,7 @@ import { heldUnder } from './rows.ts';
 import type { WorkHeld } from './workHeld.ts';
 
 /** A task's row, but for what only the database reads. */
-type TaskRow = Omit<Selectable<TaskTables['tasks']>, 'workspace_id' | 'created_at' | 'updated_at'>;
+export type TaskRow = Omit<Selectable<TaskTables['tasks']>, 'workspace_id' | 'asked_as' | 'created_at' | 'updated_at'>;
 
 /** The keys of tasks by the ids of their rows, those of each task's former ones, and the keys each blocks. */
 export interface KeysHeld {

@@ -7,7 +7,7 @@
  * reported.
  */
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { afterEach, test, vi } from 'vitest';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { planEventsExtension } from '../../src/interface/agentEvents.ts';
 import { agentServer } from '../../src/interface/agentTools.ts';
@@ -15,12 +15,16 @@ import { oneWorkspace } from '../../src/interface/requestWorkspace.ts';
 import { app, makeCaller, tool } from '../agent.ts';
 import { openKeptCopy } from '../copying.ts';
 import { eventsClient } from '../asking.ts';
-import { firstOf, startNow } from '../following.ts';
+import { firstOf, skipWaits, startNow } from '../following.ts';
 import { makeAgentCost, makeAgentReceipt } from '../factories.ts';
 import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
 import { PlanEventsService } from '../../src/application/planEvents.ts';
 import { MemorySettings } from '../memorySettings.ts';
 import { folder, KeptReports, services } from '../serving.ts';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 test('the events an agent may follow are listed with their delivery by poll and push, no webhook', async () => {
   const events = await eventsClient(await app());
@@ -67,16 +71,21 @@ test('a receipt another agent records is told by poll once, from the cursor of t
   );
 });
 
-test('a procurement another agent adds while a push stream is open is pushed to it', { timeout: 20_000 }, async () => {
+test('a procurement another agent adds while a push stream is open is pushed to it within half a minute, not sooner', async () => {
+  skipWaits();
   const fetch = await app();
   const events = await eventsClient(fetch);
   const pushed = await events.subscribe({ name: 'procurement.added', delivery: 'push' });
   await tool(fetch, 'record_cost', makeAgentCost());
-  const mode = pushed.deliveryMode;
-  const [told] = await firstOf(pushed);
+  const [mode, heard] = [pushed.deliveryMode, vi.fn<() => void>()];
+  const first = firstOf(pushed).then(([event]) => (heard(), event));
+  await vi.advanceTimersByTimeAsync(29_000);
+  const early = heard.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(1_000);
+  const told = await first;
   assert.deepEqual(
-    [mode, told.name, told.data['title'], told.data['by']],
-    ['push', 'procurement.added', 'Design seats', 'dev-1'],
+    [mode, early, told.name, told.data['title'], told.data['by']],
+    ['push', 0, 'procurement.added', 'Design seats', 'dev-1'],
   );
 });
 

@@ -8,7 +8,7 @@
  * database it is given (`queriesOf`), unchanged.
  */
 import assert from 'node:assert/strict';
-import { workspaceMember, type CostAction, type LogEntry, type WorkspaceMember } from '@vikha/domain';
+import { moneyOf, workspaceMember, type CostAction, type LogEntry, type WorkspaceMember } from '@vikha/domain';
 import { sql } from 'kysely';
 import { test } from 'vitest';
 import type { IssuedToken } from '../../src/domain/access.ts';
@@ -41,7 +41,7 @@ function makePayments(from: number, to: number): ReturnType<typeof importedDoc> 
   const first = storedPayment('PL-1', imported);
   const template = {
     ...first,
-    invoices: [{ number: 'A-1', date: '2026-12-01', amount: first.amount }],
+    invoices: [{ number: 'A-1', date: '2026-12-01', amount: moneyOf(1000, 'EUR') }],
     received: [makeReceipt()],
   };
   const ids = Array.from({ length: to - from + 1 }, (_, n) => `PL-${String(from + n)}`);
@@ -81,7 +81,7 @@ test('AC2: the payments are read in the same number of queries for one payment a
     const one = await queriesOf(db, (counting) => new DbPayments(counting, COPY_WORKSPACE).all());
     await store.load(makePayments(1, 20), '2026-12-01T10:00');
     const twenty = await queriesOf(db, (counting) => new DbPayments(counting, COPY_WORKSPACE).all());
-    assert.deepEqual([one, twenty], [4, 4]);
+    assert.deepEqual([one, twenty], [5, 5]);
   });
 });
 
@@ -100,7 +100,7 @@ test('AC2: the procurements, their ids and their projects are read in the same n
     await keep(1);
     const one = await read();
     for (let n = 2; n <= 20; n += 1) await keep(n);
-    assert.deepEqual([one, await read()], [5, 5]);
+    assert.deepEqual([one, await read()], [6, 6]);
   });
 });
 
@@ -153,7 +153,7 @@ test('AC3: importing one payment and importing twenty take the same number of qu
       queriesOf(db, (counting) =>
         new DbPayments(counting, COPY_WORKSPACE).load(makePayments(from, to), '2026-12-01T10:00'),
       );
-    assert.deepEqual([await load(1, 1), await load(2, 21)], [7, 7]);
+    assert.deepEqual([await load(1, 1), await load(2, 21)], [8, 8]);
     assert.equal((await new DbPayments(db, COPY_WORKSPACE).all()).length, 21);
   });
 });

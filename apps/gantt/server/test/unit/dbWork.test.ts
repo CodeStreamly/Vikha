@@ -66,7 +66,7 @@ function makeStore(held = makeHeld(), { isKept = true, isExample = false } = {})
 async function written(ask: WorkAsked, { store, asked } = makeStore()): Promise<unknown[]> {
   await store.change((held) => workChanged(held, ask, 'own-new'), { by: 'pat', comment: 'why', moving: makeMoving() });
   return asked
-    .filter(({ text }) => text.includes('task_') && !/^select/iu.test(text))
+    .filter(({ text }) => text.includes('task_') && !/^(?:select|with kept)/iu.test(text))
     .map(({ text, values }) => [/^\w+ \w+ "\w+"/u.exec(text)?.[0], values.filter((value) => value !== ACME)]);
 }
 
@@ -90,7 +90,7 @@ test('a change waits its turn, is made to what is held, and is told in the histo
     'insert into "task_statuses"',
     'insert into "workspace_log"',
     'SELECT (SELECT',
-    'SELECT pg_notify($1,',
+    'WITH told',
   ]);
   assert.deepEqual(
     [asked[1]?.values, asked[4]?.values],
@@ -203,7 +203,7 @@ test('a save that changes nothing writes no row and no line, and answers the lis
   assert.deepEqual(answered, await makeStore().store.read());
   assert.deepEqual(steps(), [
     ...['SELECT id', "SELECT pg_advisory_xact_lock(hashtext('work'),", 'SELECT (SELECT'],
-    'SELECT pg_notify($1,',
+    'WITH told',
   ]);
 });
 
@@ -231,11 +231,10 @@ test('what the example added is taken off the lists in turn, its types first, an
   await dropExampleWork(there.at);
   await dropExampleWork(away.at);
   const read = ["SELECT pg_advisory_xact_lock(hashtext('work'),", 'SELECT (SELECT'];
-  const tasks = ['select "task_id",', 'select "task_id",', 'select *'];
   const gone = ['DELETE FROM "task_types"', 'DELETE FROM "task_statuses"'];
-  assert.deepEqual([there.steps(), away.steps()], [[...read, ...tasks, ...gone], read]);
+  assert.deepEqual([there.steps(), away.steps()], [[...read, 'WITH kept', ...gone], read]);
   assert.deepEqual(
-    there.asked.slice(5).map(({ values }) => values),
+    there.asked.slice(3).map(({ values }) => values),
     [
       [ACME, ['own-type']],
       [ACME, ['own-status']],

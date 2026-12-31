@@ -21,8 +21,9 @@ import { openCopy, openKeptCopy } from '../copying.ts';
 import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
+import { makeSignedInApp } from '../signedIn.ts';
 import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
-import { browsing, makeAsked, makeMembership, type Answer, type Browser } from '../switching.ts';
+import { browsing, makeAskedWorkspace, makeMembership, type Answer, type Browser } from '../switching.ts';
 
 /** The switcher's one row: Acme, under Ola's name, hers, open, two people in it and no day kept. */
 function makeAcmeRow(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
@@ -137,8 +138,21 @@ test('AC1: a person not in the team of the one workspace, or in a copy that hold
 test('AC4: the one workspace is not made by the switcher either, while the copy holds none', async () => {
   const { copy } = await openCopy();
   const { switcher } = oneWorkspace({ ...(await services(folder(), new KeptReports())), workspace: copy });
-  await assert.rejects(switcher.addFirst(makeSignedIn(), makeAsked()), {
+  await assert.rejects(switcher.addFirst(makeSignedIn(), makeAskedWorkspace()), {
     name: 'RefusedError',
     message: 'This copy serves one workspace',
   });
+});
+
+test('the word of the database is waited for by who signed in; where nobody signs in the plan opens without it', async () => {
+  const gone = (): Promise<never> => Promise.reject(new Error('The database is gone'));
+  const root = folder();
+  const open = await services(root, new KeptReports());
+  open.workspace.heldAsKept = gone;
+  const { app, memory } = await makeSignedInApp(makeEmail('nadia'));
+  memory.copy.heldAsKept = gone;
+  const anybody = browsing(makeApp(open, { static: root, hosts: new Set() }));
+  const dana = browsing(app, { vikha_access: 'access-1' });
+  const [[unasked], [asked]] = [await anybody({ path: '/api/plan' }), await dana({ path: '/api/plan' })];
+  assert.deepEqual([unasked, asked], [200, 500]);
 });

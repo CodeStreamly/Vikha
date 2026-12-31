@@ -173,7 +173,7 @@ test('one time off and twenty are read in the same number of queries', async () 
       for (let more = 0; more < count; more += 1) await store.add(makeBegun());
       return queriesOf(db, (counting) => new DbTimeOff(counting, COPY_WORKSPACE).all());
     };
-    assert.deepEqual([await run(1), await run(19)], [2, 2]);
+    assert.deepEqual([await run(1), await run(19)], [3, 3]);
   });
 });
 

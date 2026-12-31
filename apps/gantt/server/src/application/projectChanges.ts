@@ -67,7 +67,7 @@ export class ProjectsService {
     const people = new Set(plan.people.map(({ id }) => id));
     const drawn = startsDrawn(plan, await this.#books.keys());
     const at = { change, people, rights: opened.rights, today: clock.today(), at: clock.minute() };
-    const saved = await plans.rebuiltAfter((keptUnder) =>
+    const saved = await plans.rebuiltAfterNaming((keptUnder) =>
       store.change(opened, (known, ours) =>
         changedProject(pickedOut(knownWith(known, plan.projects), opened.id), asked, {
           ...{ ...at, keptUnder },
@@ -123,7 +123,7 @@ export class ProjectsService {
     save: (store: ProjectsStore, keptUnder: ReadonlySet<string>) => Promise<KnownProject>,
   ): Promise<ProjectShown> {
     const { store, plans } = this.#books;
-    return projectShown(await plans.rebuiltAfter((keptUnder) => save(store, keptUnder)));
+    return projectShown(await plans.rebuiltAfterNaming((keptUnder) => save(store, keptUnder)));
   }
 
   /** The plan a project is made beside, and what it is made with whatever is behind it. */

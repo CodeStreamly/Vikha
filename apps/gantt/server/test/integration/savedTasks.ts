@@ -45,6 +45,25 @@ export async function harborIn(db: Kysely<Database>, scope: Scope = COPY_WORKSPA
   return new DbTasks(db, scope);
 }
 
+/** As many more tasks as the first one as make this many, each blocking one of the tracker's. */
+export async function multiplied(db: Kysely<Database>, many: number): Promise<void> {
+  await sql`WITH more AS (INSERT INTO tasks (workspace_id, project, task_type_id, task_status_id, title, made_by, made_at,
+      changed_at) SELECT workspace_id, project, task_type_id, task_status_id, title, made_by, made_at, changed_at
+      FROM tasks, generate_series(2, ${many}::int) RETURNING workspace_id, id),
+    keyed AS (INSERT INTO task_keys (workspace_id, task_id, task_key, is_present)
+      SELECT workspace_id, id, 'ACME-' || (row_number() OVER () + 1), true FROM more)
+    INSERT INTO task_links (workspace_id, task_id, blocks_key, position) SELECT workspace_id, id, 'AC-1', 0 FROM more`.execute(
+    db,
+  );
+}
+
+/** Every task described, in words as a save keeps them, and with a comment of a few lines. */
+export async function described(db: Kysely<Database>): Promise<void> {
+  await sql`UPDATE tasks SET description = rtrim(repeat('What is done. ', 100))`.execute(db);
+  await sql`INSERT INTO task_comments (workspace_id, task_id, said, by_person, at)
+    SELECT workspace_id, id, repeat('Said of it. ', 70), 'pm-1', made_at FROM tasks`.execute(db);
+}
+
 /** Whether the save waits while another transaction holds this lock of the workspace; it is over when this answers. */
 export async function waitsFor(db: Kysely<Database>, lock: string, save: () => Promise<unknown>): Promise<boolean> {
   const held = sql`SELECT pg_advisory_xact_lock(hashtext(${lock}), hashtext((${COPY_WORKSPACE})::text))`;

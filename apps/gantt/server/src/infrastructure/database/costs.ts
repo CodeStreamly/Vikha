@@ -1,30 +1,22 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The procurements store in the database: procurements and referral fees, the client payments a fee was paid for,
- * and the log.
+ * The procurements store in the database: procurements, referral fees with the client payments each was paid for, the
+ * company's other costs with their category, and the log.
  *
  * @remarks
  * A deleted procurement keeps its row, marked deleted, so «Undo» can bring it back and its id is never given twice;
  * only the rows not deleted are read as the procurements.
  */
-import { moneyFromDecimal, type CostAction, type LogEntry } from '@vikha/domain';
+import { COST_CATEGORIES, COST_KINDS, moneyFromDecimal, type CostAction, type LogEntry } from '@vikha/domain';
 import { sql, type Selectable, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { CostsStore, Opened } from '../../application/ports.ts';
 import type { StoredCost } from '../../domain/stored.ts';
 import { changing } from './changes.ts';
-import {
-  logOf,
-  moneyColumns,
-  ownedRows,
-  OwnerStore,
-  ownersWithLog,
-  withinWorkspace,
-  writeLog,
-  type Db,
-  type In,
-} from './queries.ts';
+import { HeldRecords } from './heldRecords.ts';
+import { logOf, ownedRows, OwnerStore, ownersWithLog, writeLog } from './ownerStore.ts';
+import { moneyColumns, withinWorkspace, type Db, type In } from './queries.ts';
 import { authoredOf, sourceOf } from './rows.ts';
 import type { CostPaymentsTable, CostsTable, Database } from './schema.ts';
 
@@ -32,7 +24,10 @@ import type { CostPaymentsTable, CostsTable, Database } from './schema.ts';
 const ACTIONS = ['cost.add', 'cost.edit', 'cost.delete', 'cost.restore'] as const;
 
 /** What a procurement is. */
-const KIND = z.enum(['tool', 'contractor', 'other', 'fee']);
+const KIND = z.enum(COST_KINDS);
+
+/** What another cost of the company is for. */
+const CATEGORY = z.enum(COST_CATEGORIES);
 
 /** How often it is paid. */
 const BILLING = z.enum(['month', 'year', 'once']);
@@ -55,13 +50,14 @@ function costOf(c: Selectable<CostsTable>, payments: string[], log: LogEntry<Cos
     note: c.note,
     log,
     ...(kind === 'fee' ? { payments } : {}),
+    ...(c.category === null ? {} : { category: CATEGORY.parse(c.category) }),
     ...(c.rate === null ? {} : { rate: Number(c.rate) }),
     ...sourceOf(c.rate_source),
   };
 }
 
-/** The procurements, by the day they start. */
-const COSTS = { owner: 'cost', table: 'costs', order: 'from_day' } as const;
+/** The procurements. */
+const COSTS = { owner: 'cost', table: 'costs' } as const;
 
 /** The procurements deleted. */
 const DELETED = { ...COSTS, deleted: true } as const;
@@ -72,10 +68,10 @@ const LIVE = { ...COSTS, deleted: false } as const;
 /** The client payments a fee was paid for. */
 const LINKS = { owner: 'cost', table: 'cost_payments' } as const;
 
-/** Every procurement, or the one with this id, deleted or not as `of` says, with its payments and log. */
-async function costsOf(at: In, of: typeof LIVE | typeof DELETED, id: string | null): Promise<StoredCost[]> {
-  const [costs, log] = await ownersWithLog<Selectable<CostsTable>>(at, of, id);
-  const links = await ownedRows<Selectable<CostPaymentsTable>>(at, LINKS, id);
+/** The procurements with these ids, deleted or not as `of` says, each with its payments and log. */
+async function costsOf(at: In, of: typeof LIVE | typeof DELETED, ids: readonly string[]): Promise<StoredCost[]> {
+  const [costs, log] = await ownersWithLog<Selectable<CostsTable>>(at, of, ids);
+  const links = await ownedRows<Selectable<CostPaymentsTable>>(at, LINKS, ids);
   return costs.map((c) =>
     costOf(
       c,
@@ -89,6 +85,7 @@ async function costsOf(at: In, of: typeof LIVE | typeof DELETED, id: string | nu
 function costColumns(cost: StoredCost): Omit<Selectable<CostsTable>, 'id' | 'deleted' | 'workspace_id'> {
   return {
     kind: cost.kind,
+    category: cost.category ?? null,
     title: cost.title,
     vendor: cost.vendor,
     project: cost.project,
@@ -128,14 +125,28 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
   /** Procurements own their client payments and log. */
   protected readonly owner = { key: 'cost', noun: 'procurement', actions: ACTIONS } as const;
 
-  /** Every procurement, or the one with this id. */
-  protected read(db: Db, id: string | null): Promise<StoredCost[]> {
-    return costsOf(this.in(db), LIVE, id);
+  /** The procurements held, each with all it owns; one deleted is held as none. */
+  protected readonly held = new HeldRecords<StoredCost>({
+    own: 'costs',
+    owned: [
+      ['cost_payments', 'cost_id'],
+      ['cost_log', 'cost_id'],
+    ],
+  });
+
+  /** The procurements with these ids. */
+  protected read(db: Db, ids: readonly string[]): Promise<StoredCost[]> {
+    return costsOf(this.in(db), LIVE, ids);
+  }
+
+  /** Procurements are listed by the day they start. */
+  protected dayOf(cost: StoredCost): string {
+    return cost.from;
   }
 
   /** The procurement as it was deleted, with its log; null when none with this id is deleted. */
   async deleted(id: string): Promise<StoredCost | null> {
-    return (await costsOf(this.in(), DELETED, id))[0] ?? null;
+    return (await costsOf(this.in(), DELETED, [id]))[0] ?? null;
   }
 
   /** Every id ever given in the workspace, deleted ones included. */
@@ -184,7 +195,7 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
       if (!(await this.#mark(trx, id, true))) throw new RangeError(`no procurement ${id}`);
       await writeLog(this.in(trx), 'cost', [id, entry]);
     });
-    return (await logOf(this.in(), 'cost', id)).map((e) => authoredOf(e, ACTIONS));
+    return (await logOf(this.in(), 'cost', [id])).map((e) => authoredOf(e, ACTIONS));
   }
 
   /** Bring the deleted procurement back and log the change, in one transaction, when its log is still as opened. */

@@ -14,7 +14,7 @@ import type { BackgroundJobs, ErrorReporter, JobName } from '../../application/p
 import { databaseAt } from './connection.ts';
 
 /** How a queue tries a failed job again, and how often its worker looks for work. */
-interface QueuePolicy {
+export interface QueuePolicy {
   /** Retries after the first try; the job is given up on when they are spent. */
   readonly limit: number;
   /** The first wait before a retry, doubled (with some jitter) for each one after it. */
@@ -23,10 +23,32 @@ interface QueuePolicy {
   readonly maxDelaySeconds: number;
   /** How often an idle worker asks for a job. */
   readonly pollSeconds: number;
+  /** How often it asks for a job given up on, which is only reported. */
+  readonly endedPollSeconds: number;
 }
 
-/** Five retries, a minute after the first failure and at most an hour apart; idle workers ask every five seconds. */
-const QUEUE_POLICY: QueuePolicy = { limit: 5, delaySeconds: 60, maxDelaySeconds: 3600, pollSeconds: 5 };
+/**
+ * Five retries, a minute after the first failure and at most an hour apart; idle workers ask every five seconds, and
+ * every five minutes for the jobs given up on.
+ */
+const QUEUE_POLICY: QueuePolicy = {
+  ...{ limit: 5, delaySeconds: 60, maxDelaySeconds: 3600 },
+  ...{ pollSeconds: 5, endedPollSeconds: 300 },
+};
+
+/**
+ * How often pg-boss looks after its queues.
+ *
+ * @remarks
+ * Its own defaults, from five seconds to a minute, read a hosted database day and night for work Vikha never gives it:
+ * one job is sent every fifteen minutes, and no job waits for another (`flow`). Nor is a server written into its list
+ * of those that run (`registerInstance`), which nobody reads: a hosted one starts and ends many times a day.
+ */
+const UPKEEP = {
+  registerInstance: false,
+  ...{ flowIntervalSeconds: 3600, queueCacheIntervalSeconds: 600 },
+  ...{ superviseIntervalSeconds: 300, monitorIntervalSeconds: 300 },
+};
 
 /** An output that says why: the message of the error a run failed with. */
 const SAID = z.object({ message: z.string() });
@@ -59,7 +81,7 @@ export class PgBossJobs implements BackgroundJobs {
   /** Make the job's queue and its queue of jobs given up on, and work both. */
   async work(name: JobName, run: () => Promise<void>, gaveUp: (reason: string) => Promise<void>): Promise<void> {
     const ended = `${name}.given-up`;
-    const { limit, delaySeconds, maxDelaySeconds, pollSeconds } = this.#policy;
+    const { limit, delaySeconds, maxDelaySeconds, pollSeconds, endedPollSeconds } = this.#policy;
     const retries = { retryLimit: limit, retryDelay: delaySeconds, retryBackoff: true, retryDelayMax: maxDelaySeconds };
     await this.#boss.createQueue(ended);
     await this.#boss.createQueue(name, { ...retries, deadLetter: ended });
@@ -67,7 +89,7 @@ export class PgBossJobs implements BackgroundJobs {
     await this.#boss.work(name, { pollingIntervalSeconds: pollSeconds }, async () => {
       await run();
     });
-    await this.#boss.work(ended, { pollingIntervalSeconds: pollSeconds, includeMetadata: true }, async (jobs) => {
+    await this.#boss.work(ended, { pollingIntervalSeconds: endedPollSeconds, includeMetadata: true }, async (jobs) => {
       for (const job of jobs) await gaveUp(reasonOf(job.sourceOutput));
     });
   }
@@ -89,16 +111,55 @@ export class PgBossJobs implements BackgroundJobs {
 }
 
 /**
- * Start pg-boss on the database at this URL, never changing its schema; its own errors go to the reporter.
+ * Start pg-boss on the database at this URL, never changing its schema; its own errors go to the reporter, and one that
+ * does not start keeps no connection.
  *
  * @throws The pg-boss error when its schema is missing or older than this release needs.
  */
 export async function startQueues(url: string, password: string | null, reporter: ErrorReporter): Promise<PgBoss> {
   const connectionString = databaseAt(url, password);
-  const boss = new PgBoss({ connectionString, schema: 'public', migrate: false, max: 2 });
+  const boss = new PgBoss({ connectionString, schema: 'public', migrate: false, max: 2, ...UPKEEP });
   boss.on('error', (error) => {
     reporter.report(error, { source: 'jobs' });
   });
-  await boss.start();
-  return boss;
+  try {
+    return await boss.start();
+  } catch (error: unknown) {
+    await boss.stop();
+    throw error;
+  }
+}
+
+/**
+ * The queues of a copy: started when its first job is to be worked, once, and stopped with the server.
+ *
+ * @remarks
+ * Those still starting when the server stops are stopped once they started, else they would keep their connections and
+ * ask the database for work with nobody left to stop them.
+ */
+export class Queues {
+  readonly #start: () => Promise<PgBoss>;
+  #starting: Promise<PgBoss> | null = null;
+
+  /** Queues this starts, as `startQueues` does. */
+  constructor(start: () => Promise<PgBoss>) {
+    this.#start = start;
+  }
+
+  /** The jobs on the queues, started now unless they were; those that did not start are started again when asked. */
+  readonly jobs = async (): Promise<BackgroundJobs> => {
+    this.#starting ??= this.#start();
+    try {
+      return new PgBossJobs(await this.#starting);
+    } catch (error: unknown) {
+      this.#starting = null;
+      throw error;
+    }
+  };
+
+  /** Stop the queues once the job under way ends; nothing when they were never started or did not start. */
+  async stop(): Promise<void> {
+    const [started] = await Promise.allSettled([this.#starting]);
+    if (started.status === 'fulfilled') await started.value?.stop();
+  }
 }

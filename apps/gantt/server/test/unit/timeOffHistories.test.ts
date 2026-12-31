@@ -27,15 +27,24 @@ function makeTimeOffRow(): Record<string, unknown> {
   };
 }
 
-/** A database whose histories were read before this row was added, and its time off after. */
+/**
+ * A database whose histories were read before this row was added, and its time off after; asked what differs from what is
+ * held, it names each row.
+ */
 function openMidway(...found: readonly Record<string, unknown>[]): Kysely<Database> {
-  const histories = new WeakSet<QueryId>();
+  const answers = new WeakMap<QueryId, Record<string, unknown>[]>();
   const answering: KyselyPlugin = {
     transformQuery: ({ node, queryId }) => {
-      if (JSON.stringify(node).includes('time_off_log')) histories.add(queryId);
+      const asked = JSON.stringify(node);
+      if (asked.includes('string_agg'))
+        answers.set(
+          queryId,
+          found.map(({ id }) => ({ id, version: 'v1' })),
+        );
+      else if (asked.includes('time_off_log')) answers.set(queryId, []);
       return node;
     },
-    transformResult: ({ queryId }) => Promise.resolve({ rows: histories.has(queryId) ? [] : [...found] }),
+    transformResult: ({ queryId }) => Promise.resolve({ rows: answers.get(queryId) ?? [...found] }),
   };
   return openDatabase(() => undefined).withPlugin(answering);
 }
