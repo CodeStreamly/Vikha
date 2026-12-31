@@ -15,9 +15,15 @@ export function errorName(error: unknown): string {
   return error instanceof Error ? error.constructor.name : 'Error';
 }
 
+/** The words of what is no error: the message a library put into an object of its own, else the whole of it as text. */
+function toldText(told: unknown): string {
+  if (typeof told !== 'object' || told === null) return String(told);
+  return 'message' in told && typeof told.message === 'string' ? told.message : JSON.stringify(told);
+}
+
 /** The message of anything thrown, as text, with that of what caused it. */
 export function errorText(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
+  if (!(error instanceof Error)) return toldText(error);
   return error.cause === undefined ? error.message : `${error.message}, caused by: ${errorText(error.cause)}`;
 }
 

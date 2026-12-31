@@ -60,6 +60,14 @@ test('a value thrown that is not an error has no frames and is named Error', () 
   assert.deepEqual([line['frames'], line['error'], line['message'], line['request_id']], [[], 'Error', 'plain', '']);
 });
 
+test('what is told as an error in an object of its own is said by its words, any other object as JSON', () => {
+  const said = [{ message: 'no connection is free', code: 'XX000' }, { code: 'XX000' }, { message: 7 }, null];
+  assert.deepEqual(
+    said.map((told) => lineOf(told, {})['message']),
+    ['no connection is free', '{"code":"XX000"}', '{"message":7}', 'null'],
+  );
+});
+
 test('the endpoint decides whether spans are sent', async () => {
   const reporters = [
     reporterFrom({}),
