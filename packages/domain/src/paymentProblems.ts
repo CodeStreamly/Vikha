@@ -8,13 +8,15 @@
  * The design system's `GanttPay.warnings`. Its «accepted and not invoiced» needs the client's acceptance, which no plan
  * holds yet. The `source` a problem of money names is the source of payments the workspace trusts, and `upTo` the day
  * that source reaches: both null while the payments are Vikha's own. The two of the invoice task are asked only of a
- * plan whose tasks open in a tracker.
+ * plan whose tasks open in a tracker. A payment with no amount, in question or taken out asks for none of them but the
+ * rate of the money that came.
  */
 import { dayNumber } from './days.ts';
 import { expectedDue, isPaid, lateSince, receivedOf } from './paymentDue.ts';
 import type { GanttFinance, GanttPayment, IsoDate } from './plan.ts';
 import type { PlanFacts } from './planFacts.ts';
 import type { Problem, ProblemRule } from './problem.ts';
+import { isExpected } from './unsettled.ts';
 
 /** This payment's problem by this rule, told with these args. */
 function told({ id, task, project }: GanttPayment, rule: ProblemRule, args: Problem['args']): Problem {
@@ -38,7 +40,7 @@ function stateOfLate({ notCome }: GanttPayment, day: IsoDate, came: number): key
 }
 
 /** `payPartly`, `payOverdue` or `payUnconfirmed`: its day has passed and the money, or some of it, is still out. */
-function payLate(payment: GanttPayment, { plan }: PlanFacts): Problem[] {
+function payLate(payment: GanttPayment & { readonly amount: number }, { plan }: PlanFacts): Problem[] {
   const day = lateSince(plan, payment);
   if (day === null) return [];
   const { amount: total, currency } = payment;
@@ -89,8 +91,8 @@ export function paymentProblems(facts: PlanFacts): Problem[] {
   if (finance === undefined) return [];
   const unpaid = hasInvoiceTasks(facts) ? [payLate, invoiceDate, noInvoiceTask] : [payLate];
   return payments.flatMap((payment) => {
-    const isOut = !isPaid(payment, finance);
-    const ofUnpaid = isOut ? unpaid.flatMap((rule) => rule(payment, facts)) : [];
+    const isAsked = isExpected(payment) && !isPaid(payment, finance);
+    const ofUnpaid = isAsked ? unpaid.flatMap((rule) => rule(payment, facts)) : [];
     return [...ofUnpaid, ...noRate(payment, finance)];
   });
 }

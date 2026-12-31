@@ -25,6 +25,7 @@ import type {
 } from '../src/plan.ts';
 import type { DateChange } from '../src/task.ts';
 import type { TimeOffEntry } from '../src/timeOff.ts';
+import type { PayDay, PaymentOut } from '../src/unsettled.ts';
 
 /** A plan of Thursday 3 Dec 2026 with nobody and nothing in it. */
 export function makePlan(over: Partial<GanttPlan> = {}): GanttPlan {
@@ -106,13 +107,34 @@ export function makeFinance(over: Partial<GanttFinance> = {}): GanttFinance {
   return { reporting: 'EUR', rates: {}, paidShare: 0.95, ...over };
 }
 
+/** What a payment of a milestone and what one who does not see the payments is told of it have alike. */
+const BY_MILESTONE = {
+  ...{ id: 'P-1', project: 'site', title: 'Milestone 1', epic: 'AC-9', task: null, currency: 'EUR' },
+  ...{ dueByContract: '2026-12-15', termsDays: 10 },
+} as const;
+
 /** A payment of a milestone: 1,000 EUR by contract on 15 Dec 2026, 10 days after the invoice, none sent. */
 export function makePayment(over: Partial<GanttPayment> = {}): GanttPayment {
-  return {
-    ...{ id: 'P-1', project: 'site', title: 'Milestone 1', epic: 'AC-9', task: null, amount: 1000, currency: 'EUR' },
-    ...{ dueByContract: '2026-12-15', termsDays: 10, invoices: [], received: [] },
-    ...over,
-  };
+  return { ...BY_MILESTONE, amount: 1000, invoices: [], received: [], ...over };
+}
+
+/** A payment taken out by Dana on 2 Dec 2026: it will not come. */
+export function makeTakenOut(over: Partial<PaymentOut> = {}): PaymentOut {
+  return { kind: 'wontCome', comment: 'the client stopped the work', by: 'dana', at: '2026-12-02T10:00', ...over };
+}
+
+/** What makes a payment no agreed money, each on its own: two reasons for no amount, a question, and taken out. */
+export const UNSETTLED = [
+  { amount: null, amountWhy: 'notAgreed' },
+  { amount: null, amountWhy: 'client', awaitedSince: '2026-11-20' },
+  { question: { on: 'the board decides', by: 'dana', at: '2026-12-01T10:00' } },
+  { out: makeTakenOut({ kind: 'mistake' }) },
+] as const satisfies readonly Partial<GanttPayment>[];
+
+/** The site's payment by a milestone's acceptance, as one who does not see the payments is told of it. */
+export function makePayDay(over: Partial<PayDay> = {}): PayDay {
+  const untold = { amount: 0, closed: true, amountWhy: null, awaitedSince: null, question: null } as const;
+  return { ...BY_MILESTONE, ...untold, trigger: 'after', invoices: [], received: [], ...over };
 }
 
 /** A design tool of the site at 50 USD a month from 1 Dec 2026, without end, owned by nobody. */

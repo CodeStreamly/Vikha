@@ -27,6 +27,7 @@ function ask(
       ['lumenworks', 'Lumen Works'],
     ]),
     currencies: new Set(['USD', 'EUR']),
+    ...{ today: '2026-12-03', at: '2026-12-03T14:05', paidShare: 0.95 },
   });
 }
 
@@ -43,6 +44,7 @@ test('AC2: the history says what changed from what to what, both projects by nam
     ...{ dueByContract: null, termsDays: 14 },
   };
   assert.deepEqual(ask({ terms }, free), {
+    before: termsOf(free),
     terms: {
       ...{ project: 'lumenworks', title: 'Launch, part 1', amount: moneyOf(1200.5, 'USD') },
       ...{ dueByContract: null, termsDays: 14 },
@@ -181,6 +183,7 @@ test('AC4: a line that changed the payment is shown with the values before it an
         before: {
           ...{ project: 'acmewebsite', title: 'Launch payment', amount: 800.5, currency: 'EUR' },
           ...{ dueByContract: '2026-12-28', termsDays: 10, step: 1 },
+          ...{ amountWhy: null, awaitedSince: null, question: null },
         },
       },
     ],

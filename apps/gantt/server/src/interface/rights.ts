@@ -64,6 +64,7 @@ const NEEDS: readonly Closed[] = [
   { method: 'POST', path: /^\/api\/workspace\/(tracker|work)$/, need: OF_SETTINGS.changed },
   { method: '*', path: /^\/api\/workspace\/calendar$/, need: OF_SETTINGS.changed },
   { method: 'GET', path: /^\/api\/rates$/, need: MONEY_SEEN },
+  { method: 'POST', path: /^\/api\/payments$/, need: OF_PAYMENTS.added },
   { method: 'POST', path: /^\/api\/payments\//, need: OF_PAYMENTS.saved },
   { method: 'POST', path: /^\/api\/costs$/, need: OF_COSTS.saved },
   { method: 'POST', path: /^\/api\/tasks$/, need: OF_TASKS.added },

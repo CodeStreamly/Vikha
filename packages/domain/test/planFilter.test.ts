@@ -14,7 +14,7 @@ import type { GanttCost } from '../src/cost.ts';
 import type { GanttItem } from '../src/plan.ts';
 import { filterPlan, isFiltering, type PlanFilter } from '../src/planFilter.ts';
 import { taskPlacesOf } from '../src/taskPlaces.ts';
-import { makeCost, makePayment, makePlan, makeUnplaced, makeWork } from './plans.ts';
+import { makeCost, makePayDay, makePayment, makePlan, makeUnplaced, makeWork } from './plans.ts';
 
 /** The day the filters are asked. */
 const TODAY = '2026-12-03';
@@ -134,6 +134,24 @@ test('a payment with no agreed day is of its own project, and one of no project 
   const kept = (projects: string[]): string[] | undefined =>
     filterPlan(makePlan({ unplaced }), { projects }, ASKED).plan.unplaced?.map(({ id }) => id);
   assert.deepEqual([kept(['site']), kept(['app'])], [['P-1'], []]);
+});
+
+test('a payment told only by its day is kept by its project, with that project, and by the day it is expected', () => {
+  const projects = [{ id: 'site', name: 'Site', priority: 1, team: [] }];
+  const plan = makePlan({ projects, payDays: [makePayDay()] });
+  const kept = (filter: PlanFilter): unknown[] => {
+    const { plan: left, leftOut } = filterPlan(plan, filter, ASKED);
+    return [left.payDays?.map(({ id }) => id), left.projects.map(({ id }) => id), leftOut.payDays];
+  };
+  assert.deepEqual(
+    [kept({ from: '2026-12-15', to: '2026-12-15' }), kept({ from: '2026-12-16' }), kept({ projects: ['app'] })],
+    [
+      [['P-1'], ['site'], 0],
+      [[], [], 1],
+      [[], [], 1],
+    ],
+  );
+  assert.equal('payDays' in filterPlan(makePlan(), { projects: ['app'] }, ASKED).plan, false);
 });
 
 test('a receivable the chart could not place is in a period by its contract and receipts', () => {

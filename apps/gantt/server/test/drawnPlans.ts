@@ -7,17 +7,27 @@
  * @remarks
  * Each text and key says whose it is and which right gives it, as `whose:kind`, so a test reads from what a person was
  * sent what each word of it takes. `whose` is a project, a person, `none` (no project) or `gone` (a task no plan
- * holds). The kinds: `work` takes the project; `money` the project and its money; `naming` the project and the right to
+ * holds). The kinds: `work` takes the project; `money` the project and its money; `day`, which names a payment, the
+ * project and its payments or its milestones' acceptance; `naming` the project and the right to
  * see or change what projects are called; `decided` the project and being inside the team; `card`, `agreement` and
  * `away` are a person's.
  */
 import { fc } from '@fast-check/vitest';
-import type { GanttCost, GanttItem, GanttPayment, GanttPerson, GanttPlan, TimeOffEntry } from '@vikha/domain';
+import type {
+  GanttCost,
+  GanttItem,
+  GanttPayment,
+  GanttPerson,
+  GanttPlan,
+  PaymentQuestion,
+  TimeOffEntry,
+} from '@vikha/domain';
 import { historyStartOf } from '../src/domain/planDates.ts';
 import { makeAgreement } from './cards.ts';
 import { makeCheckDecision } from './decisions.ts';
 import { PROJECTS } from './drawnAccess.ts';
 import { makeLogEntry } from './factories.ts';
+import { makeQuestion } from './openPayments.ts';
 import { makeDayAway, makeEmptyPlan, makeMilestone, makePlanCost, makePlanPayment } from './planning.ts';
 
 /** The people of every drawn plan. */
@@ -60,12 +70,18 @@ function drawnItem(own: string): fc.Arbitrary<GanttItem> {
     });
 }
 
-/** The payment of this project, any task its own, after any moves from project to project. */
+/** That a payment of this project depends on something, said by anyone. */
+function drawnQuestion(of: string): fc.Arbitrary<PaymentQuestion> {
+  return person.map((by) => makeQuestion({ on: `${of}:money`, by }));
+}
+
+/** The payment of this project, any task its own, in question or not, after any moves from project to project. */
 function drawnPayment(of: string): fc.Arbitrary<GanttPayment> {
-  const own = `${of}:money`;
+  const own = `${of}:day`;
+  const asked = fc.option(drawnQuestion(of));
   return fc
-    .record({ epic: key, task: key, from: fc.array(project, { maxLength: 3 }), by: person })
-    .map(({ epic, task, from, by }) => {
+    .record({ epic: key, task: key, from: fc.array(project, { maxLength: 3 }), by: person, question: asked })
+    .map(({ epic, task, from, by, question }) => {
       const log = from.map((was, step) => {
         const summary = `Moved from ${was}:money to ${from[step + 1] ?? of}:money`;
         const before = { ...makePlanPayment({ project: was, title: `${was}:money` }), step };
@@ -73,7 +89,7 @@ function drawnPayment(of: string): fc.Arbitrary<GanttPayment> {
         const terms = { project: was, title, amount, currency, dueByContract, termsDays, step };
         return { ...makeLogEntry('payment.edit' as const, { by, summary, comment: summary }), before: terms };
       });
-      return makePlanPayment({ id: own, title: own, project: of, epic, task, log });
+      return makePlanPayment({ id: own, title: own, project: of, epic, task, question, log });
     });
 }
 
@@ -85,7 +101,7 @@ function drawnCost(of: string): fc.Arbitrary<GanttCost> {
       const own = `${of}:money`;
       const named = { id: own, title: own, vendor: own, note: own, project: of === 'none' ? null : of };
       const log = [makeLogEntry('cost.edit' as const, { by, summary: `Moved from ${was}:money`, comment: own })];
-      return makePlanCost({ ...named, kind: 'fee', owner, payments: paid.map((id) => `${id}:money`), log });
+      return makePlanCost({ ...named, kind: 'fee', owner, payments: paid.map((id) => `${id}:day`), log });
     });
 }
 

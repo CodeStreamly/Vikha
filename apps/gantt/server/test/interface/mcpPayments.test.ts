@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { moneyOf } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { AGREED_BY_DEV, answeredIn, app, appAfter, asked, type Fetch } from '../agent.ts';
+import { AGREED_BY_DEV, answeredIn, app, appAfter, asked, TOLD_LOG, type Fetch } from '../agent.ts';
 import { makeAgentReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { danasClient } from '../grantPeople.ts';
 import { renamingCopy, type Renaming } from '../projects.ts';
@@ -28,7 +28,7 @@ const PAYMENT = z.object({
     ...{ title: z.string(), amount: z.number(), termsDays: z.number(), dueByContract: z.string().nullable() },
     received: z.array(z.record(z.string(), z.unknown())),
     notCome: z.unknown().optional(),
-    log: z.array(z.object({ action: z.string(), agent: z.string(), summary: z.string(), comment: z.string() })),
+    log: TOLD_LOG,
   }),
 });
 

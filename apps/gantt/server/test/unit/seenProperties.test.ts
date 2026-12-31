@@ -71,6 +71,10 @@ function isGivenOfProject(plan: GanttPlan, one: Ticked, [whose, kind]: readonly 
   const isNamingTold =
     (['see', 'change'] as const).some((act) => isAllowed(plan, one, ['settings', act])) ||
     isAllowed(plan, one, ['plan', 'change'], whose);
+  if (kind === 'day')
+    return (
+      isSeen && (isAllowed(plan, one, ['payments', 'see'], whose) || isAllowed(plan, one, ['acceptance', 'see'], whose))
+    );
   const given: Readonly<Record<string, boolean>> = {
     work: isSeen,
     money: isOpen(plan, one, 'payments', whose) || isOpen(plan, one, 'costs', whose),
@@ -153,8 +157,12 @@ function isOpenPerson(plan: GanttPlan, one: Ticked, id: string): boolean {
   });
 }
 
-/** What stands in place of what is not told: a history line's words, and the marks that say less is told. */
-const UNTOLD = ['', 'Payment changed', 'Procurement changed', 'Card changed', 'money', 'paid', 'nameOnly'];
+/** The names of what a payment's day alone is told in, to one who is not sent the payment. */
+const DAY_ALONE = ['payDays', 'trigger', 'after', 'closed', 'amountWhy', 'awaitedSince'];
+
+/** What stands in place of what is not told: a history line's words, the marks that say less is told, a day alone. */
+const MARKS = ['money', 'paid', 'nameOnly', ...DAY_ALONE];
+const UNTOLD = ['', 'Payment changed', 'Procurement changed', 'Card changed', ...MARKS];
 
 /** What the viewer is sent of the plan, but for the days counted from what they see. */
 function sent(plan: GanttPlan, viewer: Viewer): Partial<GanttPlan> {

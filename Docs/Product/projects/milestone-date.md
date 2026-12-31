@@ -23,7 +23,7 @@ You see the day each milestone is due, whether the work under it fits that day, 
   at the «Change log», which lists every moved day and who moved it.
 - **Its payment.** Money due after the milestone and not invoiced yet is counted from this day and, once the milestone
   is done, from the day it was closed: [When money is expected](../money/expected.md).
-- **Who may.** Whoever sees the chart sees this, in the projects open to them; the payment only those who see money.
+- **Who may.** Whoever sees the chart sees this, in the projects open to them; what is paid, only those who see money.
   «Lives without a date» is for those who may change the chart.
 - **With an agent.** `read_plan` gives the day, its history and the problems; `change_task` moves the day of one kept in
   Vikha; `mark_task` says that a milestone needs no day. One that listens is told when a day moves (`milestone.moved`)

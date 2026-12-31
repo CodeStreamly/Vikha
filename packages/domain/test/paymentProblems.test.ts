@@ -9,7 +9,7 @@ import { paymentProblems } from '../src/paymentProblems.ts';
 import type { GanttItem, GanttPayment, GanttPlan } from '../src/plan.ts';
 import { factsOf } from '../src/planFacts.ts';
 import type { Problem } from '../src/problem.ts';
-import { makeFinance, makePayment, makePlan, makeWork } from './plans.ts';
+import { makeFinance, makePayment, makePlan, makeWork, UNSETTLED } from './plans.ts';
 
 /** The problems of this payment, on a plan of these tasks, kept in a tracker. */
 function problemsOfOne(over: Partial<GanttPayment>, items: GanttItem[] = [], plan: Partial<GanttPlan> = {}): Problem[] {
@@ -146,6 +146,21 @@ test('a plan of no tracker asks nothing of a task that invoices a payment, and s
     ],
     [[], [], [makeLate('payUnconfirmed')]],
   );
+});
+
+test.each(UNSETTLED)('AC2 AC4 AC6: a payment that is no agreed money asks for nothing: %j', (over) => {
+  const found = [
+    problemsOfOne({ dueByContract: '2026-12-01', ...over }),
+    problemsOfOne({ task: 'AC-7', ...over }, [makeInvoiceTask()]),
+    problemsOfOne(over, [makeLaunch()]),
+  ];
+  assert.deepEqual(found, [[], [], []]);
+});
+
+test('money that came on a payment in question still asks for its rate', () => {
+  const question = { on: 'the board decides', by: 'dana', at: '2026-12-01T10:00' };
+  const received = [{ date: '2026-12-01', amount: 100, rate: null }];
+  assert.deepEqual(rulesOf(problemsOfOne({ currency: 'USD', received, question })), ['noRate']);
 });
 
 test('AC3: money that came in another currency with no rate is noRate, once for each receipt', () => {

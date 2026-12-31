@@ -2,14 +2,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What the tests of a store of records ask alike of any of them: what two workspaces hold once one is deleted, and which
- * of the database's own rules refuses a record.
+ * of the database's own rules refuses a record; and the store of payments with the fixtures' payments file in it.
  */
 import assert from 'node:assert/strict';
 import type { Kysely } from 'kysely';
+import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
+import { importedDoc } from '../support.ts';
 import { makeKey } from '../workspaces.ts';
+import { COPY_WORKSPACE } from './databases.ts';
+
+/** The payments of the copy's workspace, the fixtures' payments file loaded on 1 Dec 2026 at 10:00. */
+export async function paymentsLoaded(db: Kysely<Database>): Promise<DbPayments> {
+  const store = new DbPayments(db, COPY_WORKSPACE);
+  await store.load(importedDoc(), '2026-12-01T10:00');
+  return store;
+}
 
 /** The records one workspace keeps of a kind. */
 interface Kept<T> {

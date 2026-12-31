@@ -13,6 +13,7 @@ import { test } from 'vitest';
 import type { TimeOffSent } from '../../src/domain/keepingTimeOff.ts';
 import { makeAgentCost, makeAgentReceipt, makeLogEntry } from '../factories.ts';
 import { receiptChange, termsChange } from '../moneyServices.ts';
+import { makePaymentSent, standingChange } from '../openPayments.ts';
 import { answeredByRight, KEPT_RECEIPT, WAITING_ID } from '../oneRight.ts';
 import { makePlanCost } from '../planning.ts';
 import { FIRST_ID, makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
@@ -62,6 +63,40 @@ test('the terms of a payment are changed by the right to change payments', async
     tool: ['change_payment', { payment: 'PL-1', amount: 900 }],
   });
   assert.deepEqual(answers, [DONE, NO_MONEY]);
+});
+
+test('#564 AC7: a payment is added by the right to create payments', async () => {
+  const payment = makePaymentSent();
+  const answers = await answeredByRight(['payments.create'], {
+    page: ['/api/payments', { payment, change: { ...standingChange('payment.add'), summary: '' } }],
+    tool: ['add_payment', { ...payment }],
+  });
+  assert.deepEqual(answers, [DONE, NO_MONEY]);
+});
+
+test('#564 AC6: a payment is taken out, and put back, by the right to change payments', async () => {
+  const [out, back] = [standingChange('payment.out'), standingChange('payment.back')];
+  const kind = 'mistake';
+  const [taken, returned] = [
+    await answeredByRight(['payments.change'], {
+      page: ['/api/payments/PL-1', { payment: { out: { kind } }, seen: 0, change: { ...out, summary: '' } }],
+      tool: ['take_out_payment', { payment: 'PL-1', kind }],
+    }),
+    await answeredByRight(['payments.change'], {
+      page: ['/api/payments/PL-1', { seen: 0, change: { ...back, summary: '' } }],
+      tool: ['restore_payment', { payment: 'PL-1' }],
+    }),
+  ];
+  const isPaid =
+    'Money was received on this payment: it is not taken out. Delete the money first if it was entered by mistake.';
+  const isThere = 'The payment is not taken out: there is nothing to put back.';
+  assert.deepEqual(
+    [taken, returned],
+    [
+      [[[422, isPaid], isPaid], NO_MONEY],
+      [[[422, isThere], isThere], NO_MONEY],
+    ],
+  );
 });
 
 test('money that came is taken off by the right to delete payments', async () => {

@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The demo workspace filled and caught up through the use cases the page and an agent call: its payments imported,
- * the money received recorded, its procurements added, its problems decided about, its time off asked for, its
- * people's cards filled in, its own project made with the tasks kept in it, a status and a type of its own added, its members' access set by the
- * owner, the photos of its people put in.
+ * The demo workspace filled and caught up through the use cases the page and an agent call: its payments imported, the
+ * money received recorded, those not settled yet and its procurements added, its problems decided about, its time off
+ * asked for, its people's cards filled in, its own project made with the tasks kept in it, a status and a type of its
+ * own added, its members' access set by the owner, the photos of its people put in.
  *
  * @remarks
- * The tasks of its clients' projects need no step: the demo's task source is the invented tracker, which lays the studio out for each day it is
- * read on. Each step records who did it, as any change does, so the demo's history reads as a studio's would; nothing
- * already put in is changed or deleted, a later day only adds.
+ * The tasks of its clients' projects need no step: the demo's task source is the invented tracker, which lays the
+ * studio out for each day it is read on. Each step records who did it, as any change does, so the demo's history reads
+ * as a studio's would; nothing already put in is changed or deleted, a later day only adds.
  */
 import { workspaceMember, type GanttReceipt, type WorkspaceMember } from '@vikha/domain';
 import { OWNERS_RIGHTS } from '../domain/rights.ts';
@@ -23,6 +23,7 @@ import type { TeamAccess } from './teamAccess.ts';
 import type { ProfilesService } from './profiles.ts';
 import { decideDemo } from './demoDecisions.ts';
 import { cardDemo } from './demoCards.ts';
+import { payDemo } from './demoPayments.ts';
 import { projectDemo } from './demoProjects.ts';
 import { taskDemo } from './demoTasks.ts';
 import { demoSources, type DemoStepParts } from './demoSources.ts';
@@ -218,16 +219,17 @@ async function widenMembers(catching: DemoCatching, admitting: DemoAdmitting): P
 }
 
 /**
- * The demo's life up to the day it was made, what it decided about its problems, the time off its people asked for,
- * their cards, the project it keeps in Vikha alone with its tasks, the status and the type of its own, then its members and the photos of
- * its people, each through its use case; whom the studio names with the owner's email is left out, since the owner is
- * already in and their photo is theirs to choose.
+ * The demo's life up to the day it was made, its payments not settled yet, what it decided about its problems, the time
+ * off its people asked for, their cards, the project it keeps in Vikha alone with its tasks, the status and the type of
+ * its own, then its members and the photos of its people, each through its use case; whom the studio names with the
+ * owner's email is left out, since the owner is already in and their photo is theirs to choose.
  */
 export async function fillDemo(filling: DemoFilling): Promise<void> {
   const { parts, content, team, owner, made } = filling;
   await catchUpDemo({ parts, content, span: { after: null, upTo: made } }, { team, owner });
   const sources = demoSources(parts);
-  for (const fill of [decideDemo, askDemo, cardDemo, projectDemo, taskDemo]) await fill(sources, content, SET_UP);
+  for (const fill of [payDemo, decideDemo, askDemo, cardDemo, projectDemo, taskDemo])
+    await fill(sources, content, SET_UP);
   const moving = { by: null, at: parts.clock.minute() };
   const changer = { rights: OWNERS_RIGHTS, by: owner, comment: SET_UP, isExample: true, moving } as const;
   for (const added of content.work) await changeWork({ work: parts.work, plan: parts.plans }, added, changer);

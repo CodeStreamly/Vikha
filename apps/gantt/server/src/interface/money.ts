@@ -1,17 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The routes that write: the settings, money received, a payment's terms, procurements and fees, a project made and what one is called, NBU rates, and the page's reports.
+ * The routes that write: the settings, procurements and fees, a project made and what one is called, NBU rates, and the page's reports.
  */
 import type { Hono } from 'hono';
 import { isDay } from '../domain/days.ts';
-import { NotFoundError, type PaymentsService } from '../application/money.ts';
+import { NotFoundError } from '../application/money.ts';
 import { NotConnectedError } from '../application/ports.ts';
 import { projectAdd, projectSave } from './projectBodies.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
 import { NotAllowedError } from '../domain/members.ts';
-import { NamingRefusedError, NOT_REMEMBERED } from '../domain/naming.ts';
+import { NamingRefusedError } from '../domain/naming.ts';
 import { LackingRightError } from '../domain/needs.ts';
 import { TrackerProjectTakenError } from '../domain/pickedProjects.ts';
 import { RefusedError } from '../domain/recording.ts';
@@ -19,8 +19,8 @@ import { RoleBeyondError } from '../domain/roleRefusals.ts';
 import { OutOfReachError } from '../domain/seen.ts';
 import { NotTheirsError } from '../domain/taskRights.ts';
 import { failed, json, withBody, type Ctx, type Bound } from './answering.ts';
-import { costSave, firstLine, invalid, isMalformed, MAX_BODY, MAX_REPORT, pageReport, settingsSave } from './bodies.ts';
-import { paymentSave } from './paymentBodies.ts';
+import { firstLine, isMalformed, malformed, MAX_BODY, MAX_REPORT, pageReport, settingsSave } from './bodies.ts';
+import { costSave, UnreadableCostError } from './costBodies.ts';
 import { refusedWith } from './refusedWith.ts';
 import type { Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
@@ -32,7 +32,7 @@ import { askerIn, makerIn, namingRightsIn, rightsIn } from './rights.ts';
 /** A currency code. */
 const CURRENCY = /^[A-Z]{3,5}$/u;
 
-/** What a save is of: its answer's key, what a malformed body is not, and what a missing one is. */
+/** What a save is of: its answer's key, what a malformed body is not (none when the save says it itself), and what a missing one is. */
 interface Saving {
   readonly name:
     | 'payment'
@@ -47,7 +47,7 @@ interface Saving {
     | 'work'
     | 'task'
     | 'role';
-  readonly what: string;
+  readonly what?: string;
   /** What is not there when it is not found: what is saved, unless said. */
   readonly missing?: string;
 }
@@ -59,6 +59,7 @@ export async function saved(c: Ctx, saving: Saving, save: (text: string) => Prom
 
 /** The refusals a save answers with their message, each with its status. */
 const REFUSALS = [
+  [UnreadableCostError, 400],
   [TrackerProjectTakenError, 409],
   [NotConnectedError, 409],
   [RefusedError, 422],
@@ -77,7 +78,8 @@ async function savedAnswer(c: Ctx, saving: Saving, save: () => Promise<unknown>)
   try {
     return json(c, 200, { [saving.name]: await save() });
   } catch (error: unknown) {
-    if (isMalformed(error)) return json(c, 400, { error: invalid(saving.what, error) });
+    const wrong = malformed(saving.what, error);
+    if (wrong !== null) return json(c, 400, { error: wrong });
     const status = REFUSALS.find(([kind]) => error instanceof kind)?.[1];
     if (status !== undefined && error instanceof Error)
       return json(c, status, { error: error.message, ...refusedWith(error) });
@@ -125,7 +127,7 @@ async function rate(c: Ctx, services: Services): Promise<Response> {
     return await refusing(c, async () => ({ rate: await services.rates.usdPer(day, currency) }), refused);
   } catch (error: unknown) {
     const name = error instanceof Error ? error.name : 'Error';
-    return failed(c, services, { error, status: 502, message: `the NBU did not answer: ${name}` });
+    return failed(c, services, { error, status: 502, message: `the NBU rates did not come: ${name}` });
   }
 }
 
@@ -180,24 +182,9 @@ export async function authored<C extends { readonly by: string }>(c: Ctx, servic
   return { ...change, by: await authorOf(services.workspace, person?.email ?? null, change.by) };
 }
 
-/** A payment's receipts, its new terms or what is said of its money kept, recorded by the person the request comes from. */
-function savedPayment(c: Ctx, services: Services, id: string): Promise<Response> {
-  const saving = { name: 'payment', what: 'receipt or payment change' } as const;
-  return saved(c, saving, async (text) => {
-    const sent = paymentSave(text);
-    const opened = { id, seen: sent.seen, rights: rightsIn(c) };
-    const money: PaymentsService = services.money;
-    if ('said' in sent) return money.say(opened, await authored(c, services, sent.said));
-    if ('asked' in sent && 'terms' in sent.asked && sent.asked.remember === true) namingRightsIn(c, NOT_REMEMBERED);
-    return 'asked' in sent
-      ? money.change(opened, sent.asked, await authored(c, services, sent.change))
-      : money.save(opened, sent.received, await authored(c, services, sent.change));
-  });
-}
-
 /** A procurement kept, recorded by the person the request comes from. */
 async function savedCost(c: Ctx, services: Services): Promise<Response> {
-  const saving = { name: 'cost', what: 'procurement', missing: 'procurement' } as const;
+  const saving = { name: 'cost', missing: 'procurement' } as const;
   return saved(c, saving, async (text) => {
     const [cost, change] = costSave(text);
     const recorded = await authored(c, services, change);
@@ -228,9 +215,8 @@ function madeProject(c: Ctx, services: Services): Promise<Response> {
   });
 }
 
-/** The records a person keeps: a payment's receipts and terms, the procurements, the projects and what they are called. */
+/** The records a person keeps besides the payments (`paymentRoutes.ts`): the procurements, the projects and what they are called. */
 function recordRoutes(app: Hono<Bound>): void {
-  app.post('/api/payments/:id{[A-Za-z0-9._-]{1,64}}', (c) => savedPayment(c, servicesIn(c), c.req.param('id')));
   app.post('/api/projects/:id{[a-z0-9]+}', (c) => savedProject(c, servicesIn(c), c.req.param('id')));
   app.post('/api/projects', (c) => madeProject(c, servicesIn(c)));
   app.post('/api/costs', (c) => savedCost(c, servicesIn(c)));

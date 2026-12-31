@@ -13,6 +13,7 @@ import { test } from 'vitest';
 import { makeDecisionChange } from '../decisions.ts';
 import { makeLogEntry } from '../factories.ts';
 import { receiptChange, termsChange } from '../moneyServices.ts';
+import { makePaymentSent, standingChange } from '../openPayments.ts';
 import { answeredWithin, KEPT_RECEIPT, type Work } from '../oneRight.ts';
 import { makeTaskAdding, makeTaskChanging } from '../ownTasks.ts';
 import { makePlanCost } from '../planning.ts';
@@ -119,6 +120,28 @@ test('a hidden payment is changed, and its money taken off, as one there is not'
   assert.deepEqual(
     [await bothAnswers('harbor', ['PL-1', 'PL-9'], terms), await bothAnswers('harbor', ['PL-1', 'PL-9'], receipt)],
     [untold, untold],
+  );
+});
+
+test('#564: a hidden payment is taken out, and one is added to a hidden project, as to those there are not', async () => {
+  const out: Asked = (id) => ({
+    page: [
+      `/api/payments/${id}`,
+      { payment: { out: { kind: 'mistake' } }, seen: 0, change: { ...standingChange('payment.out'), summary: '' } },
+    ],
+    tool: ['take_out_payment', { payment: id, kind: 'mistake' }],
+  });
+  const add: Asked = (project) => {
+    const payment = makePaymentSent({ project });
+    return {
+      page: ['/api/payments', { payment, change: { ...standingChange('payment.add'), summary: '' } }],
+      tool: ['add_payment', { ...payment }],
+    };
+  };
+  const noProject = [[422, 'the plan has no such project'], 'the plan has no such project'];
+  assert.deepEqual(
+    [await bothAnswers('harbor', ['PL-1', 'PL-9'], out), await bothAnswers('harbor', ['acmewebsite', 'nowhere'], add)],
+    [twice('no payment ID on the chart', 'No payment «ID» among those that may be seen'), [noProject, noProject]],
   );
 });
 

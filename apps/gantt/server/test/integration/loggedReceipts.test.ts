@@ -7,13 +7,13 @@
 import assert from 'node:assert/strict';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
-import { DbPayments } from '../../src/infrastructure/database/payments.ts';
+import type { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import type { ChangedReceipt } from '../../src/domain/stored.ts';
 import { makeInvoicedReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
-import { importedDoc } from '../support.ts';
 import { COPY_WORKSPACE, rollBackThrough, withWorkspace } from './databases.ts';
 import { assertNoWayBack, makeAgain } from './goingBack.ts';
+import { paymentsLoaded } from './stores.ts';
 
 /** The migration that keeps the receipt on its line. */
 const MIGRATION = '20261223101625_logged_receipts.sql';
@@ -27,13 +27,6 @@ function makeKeptReceipt(): Record<string, unknown> {
 function makeKeptTerms(): Record<string, unknown> {
   const named = { project: 'app', title: 'Launch', due_by_contract: null, terms_days: 14 };
   return { ...named, amount: '1000.00', currency: 'EUR' };
-}
-
-/** The payments of the fixtures, imported. */
-async function loaded(db: Kysely<Database>): Promise<DbPayments> {
-  const store = new DbPayments(db, COPY_WORKSPACE);
-  await store.load(importedDoc(), '2026-12-01T10:00');
-  return store;
 }
 
 /** What each line of the first payment's history keeps of its receipt. */
@@ -54,7 +47,7 @@ async function writeOldDelete(db: Kysely<Database>, minute: number, isRestored: 
 
 test('#458: each step keeps the receipt it changed as it was and as it became, and it is read back', async () => {
   await withWorkspace(async (db) => {
-    const store = await loaded(db);
+    const store = await paymentsLoaded(db);
     const [one, other] = [makeReceipt(), makeInvoicedReceipt()];
     const added = { before: null, after: one };
     const edited = { before: one, after: other };
@@ -72,7 +65,7 @@ test('#458: each step keeps the receipt it changed as it was and as it became, a
 
 test('#458: a delete kept before and its «Undo» tell the receipt, in the currency the payment was in then', async () => {
   await withWorkspace(async (db) => {
-    const store = await loaded(db);
+    const store = await paymentsLoaded(db);
     await rollBackThrough(db, MIGRATION);
     await writeOldDelete(db, 5, true);
     await writeOldDelete(db, 10, false);
@@ -89,7 +82,7 @@ test('#458: a delete kept before and its «Undo» tell the receipt, in the curre
 
 test('#458: the way back keeps what a delete removed, and stops while a step keeps a receipt added or changed', async () => {
   await withWorkspace(async (db) => {
-    const store = await loaded(db);
+    const store = await paymentsLoaded(db);
     await store.keepReceipts({ id: 'PL-1', seen: 0 }, [], {
       ...makeLogEntry('receipt.delete', { comment: 'twice' }),
       receipt: { before: makeInvoicedReceipt(), after: null },

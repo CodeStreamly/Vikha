@@ -22,6 +22,7 @@ const RULED: ReadonlySet<string> = new Set<keyof GanttPlan>([
   'paymentsAsOf',
   'payments',
   'unplaced',
+  'payDays',
   'finance',
   'costs',
   'checks',

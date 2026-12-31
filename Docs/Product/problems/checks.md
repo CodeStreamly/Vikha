@@ -9,7 +9,7 @@ What you can do about one: [Deciding on a problem](deciding.md). An agent reads 
 
 - **A payment**, once the day it is [expected](../money/expected.md) by its contract or invoice has passed. «Payment
   not confirmed»: nothing came. «Payment overdue»: somebody said, on that day or later, that it has not come. «Payment
-  came in part».
+  came in part». One with no amount, in question or taken out is none of these.
 - **Its papers.** With a tracker, «No invoice task» and «Invoice due date off the contract»: the task and the money
   differ in the day. «No rate for the payment day»: money came in another currency than the reports, with no
   [rate](../money/rates.md).

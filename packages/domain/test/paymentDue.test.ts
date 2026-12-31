@@ -7,9 +7,10 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { expectedDue, lateSince } from '../src/paymentDue.ts';
+import { expectedDue, isPaid, lateSince } from '../src/paymentDue.ts';
 import type { GanttInvoice, GanttPayment } from '../src/plan.ts';
-import { makeFinance, makePayment, makePlan, makeWork } from './plans.ts';
+import { isExpected } from '../src/unsettled.ts';
+import { makeFinance, makePayment, makePlan, makeTakenOut, makeWork, UNSETTLED } from './plans.ts';
 
 /** The payment's milestone, due 11 Dec 2026, open. */
 const milestone = (): ReturnType<typeof makeWork> => makeWork({ key: 'AC-9', type: 'epic' });
@@ -68,4 +69,33 @@ test('money is late since its day once that passed and it is still out; paid, du
     cases.map((over) => lateSince(plan, makePayment(over))),
     ['2026-12-02', null, null, null, '2026-12-02', null, null],
   );
+});
+
+test('AC2 AC4 AC6: money with no amount, in question or taken out is never late, whatever its day', () => {
+  const plan = makePlan({ finance: makeFinance() });
+  const past = { epic: null, dueByContract: '2026-12-02' };
+  assert.deepEqual(
+    [{}, ...UNSETTLED].map((over) => lateSince(plan, makePayment({ ...past, ...over }))),
+    ['2026-12-02', null, null, null, null],
+  );
+});
+
+test('AC2 AC4 AC6: a payment is money to expect while it has its amount, is in no question and is not taken out', () => {
+  const settled = { amountWhy: null, awaitedSince: null, question: null, out: null };
+  assert.deepEqual(
+    [{}, settled, ...UNSETTLED].map((over) => isExpected(makePayment(over))),
+    [true, true, false, false, false, false],
+  );
+});
+
+test('AC2: a payment with no amount is never paid, whatever came', () => {
+  const received = [{ date: '2026-12-01', amount: 1000, rate: 1 }];
+  assert.deepEqual(
+    [{ received }, { received, amount: null }].map((over) => isPaid(makePayment(over), makeFinance())),
+    [true, false],
+  );
+});
+
+test('a payment taken out still has the day it is expected', () => {
+  assert.equal(expectedDue([], makePayment({ out: makeTakenOut() })).day, '2026-12-15');
 });

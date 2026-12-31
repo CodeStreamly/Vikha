@@ -14,6 +14,7 @@ import { makeEmail } from '../factories.ts';
 import { makeInvitee } from '../inviting.ts';
 import { TOOLS } from '../agent.ts';
 import { makeDecisionChange } from '../decisions.ts';
+import { makePaymentSent, standingChange } from '../openPayments.ts';
 import { makeProjectChange } from '../projects.ts';
 import { callWith, posted, toCopy, toolsWith } from '../authorizing.ts';
 import { SAVE } from '../signInTrials.ts';
@@ -163,13 +164,15 @@ export async function readEverything(browser: AcmeBrowser): Promise<void> {
 }
 
 /**
- * Write as the page does: settings, receipts on the first payment, a fee, a project's name, her own name, her leave,
+ * Write as the page does: settings, receipts on the first payment, a payment added, a fee, a project's name, her own name, her leave,
  * her card and a note, a refresh, a report, updates, the copy's sign-in, a person, a match, the workspace, a new one.
  */
 export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   const motto = { settings: { motto: 'Acme motto' }, version: null };
   await browser.send('PUT /api/settings', sent('PUT', '/api/settings', motto));
   await browser.send(PAYMENT, posted('/api/payments/PL-1', makeAcmeReceipts()));
+  const added = { payment: makePaymentSent(), change: { ...standingChange('payment.add'), summary: '' } };
+  await browser.send('POST /api/payments', posted('/api/payments', added));
   const fee = { action: 'cost.add', by: 'dev-1', comment: 'Payments 2026', summary: 'Added 300 USD' };
   await browser.send('POST /api/costs', posted('/api/costs', { cost: makeFee(), change: fee }));
   await browser.send('POST /api/projects/:id{[a-z0-9]+}', posted('/api/projects/acmewebsite', makeAcmeRename()));

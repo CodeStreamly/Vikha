@@ -30,6 +30,7 @@ import type { GanttCost } from './cost.ts';
 import type { GanttItem, GanttPayment, GanttPerson, GanttPlan, IsoDate, TaskStatus, UnplacedPayment } from './plan.ts';
 import { itemByKey } from './planFacts.ts';
 import type { TaskPlaces } from './taskPlaces.ts';
+import type { PayDay } from './unsettled.ts';
 
 /** What to keep of a plan: projects and people by id, a task by key; a filter left out, or `overdue` false, keeps all. */
 export interface PlanFilter {
@@ -49,6 +50,7 @@ export interface LeftOut {
   readonly items: number;
   readonly payments?: number;
   readonly unplaced?: number;
+  readonly payDays?: number;
   readonly costs?: number;
   /** Of the problems found in the whole plan (`keptProblems`). */
   readonly problems?: number;
@@ -120,8 +122,8 @@ function ofItem(item: GanttItem): Facts {
   return { project: item.project, person: item.assignee, days: itemDays(item), item };
 }
 
-/** What a filter asks a payment, its milestone found among these tasks. */
-function ofPayment(payment: GanttPayment, items: readonly GanttItem[]): Facts {
+/** What a filter asks a payment, or one told by its day alone, its milestone found among these tasks. */
+function ofPayment(payment: GanttPayment | PayDay, items: readonly GanttItem[]): Facts {
   const days = eachDay([expectedDue(items, payment).day, ...payment.received.map(({ date }) => date)]);
   return { project: payment.project, person: null, days, item: null };
 }
@@ -157,6 +159,7 @@ function recordsKept(plan: GanttPlan, isKept: (facts: Facts) => boolean, places:
   const keys = new Set(items.map(({ key }) => key));
   const kept: GanttPlan = { ...plan, items, worklogs: hoursKept(plan, isKept, places) };
   if (plan.payments) kept.payments = plan.payments.filter((payment) => isKept(ofPayment(payment, plan.items)));
+  if (plan.payDays) kept.payDays = plan.payDays.filter((payment) => isKept(ofPayment(payment, plan.items)));
   if (plan.unplaced) kept.unplaced = plan.unplaced.filter((payment) => isKept(ofUnplaced(payment)));
   if (plan.costs) kept.costs = plan.costs.filter((cost) => isKept(ofCost(cost)));
   if (plan.marks) kept.marks = Object.fromEntries(Object.entries(plan.marks).filter(([key]) => keys.has(key)));
@@ -187,7 +190,8 @@ function asAuthor(person: GanttPerson): GanttPerson {
 
 /** The kept records with the projects, their decisions, the people and the days away that describe them. */
 function described(plan: GanttPlan, filter: PlanFilter): GanttPlan {
-  const records = [...plan.items, ...(plan.payments ?? []), ...(plan.costs ?? [])];
+  const paid = [...(plan.payments ?? []), ...(plan.payDays ?? [])];
+  const records = [...plan.items, ...paid, ...(plan.costs ?? [])];
   const holding = new Set(records.map(({ project }) => project));
   const isAsked = (asked: readonly string[] | undefined, id: string): boolean => asked?.includes(id) === true;
   const projects = plan.projects.filter(({ id }) => isAsked(filter.projects, id) || holding.has(id));
@@ -205,11 +209,12 @@ function described(plan: GanttPlan, filter: PlanFilter): GanttPlan {
 
 /** How many records are gone from each part the plan holds. */
 function leftOutOf(plan: GanttPlan, kept: GanttPlan): LeftOut {
-  const gone = (part: 'payments' | 'unplaced' | 'costs'): Partial<LeftOut> => {
+  const gone = (part: 'payments' | 'unplaced' | 'payDays' | 'costs'): Partial<LeftOut> => {
     const [held, left] = [plan[part], kept[part]];
     return held === undefined || left === undefined ? {} : { [part]: held.length - left.length };
   };
-  return { items: plan.items.length - kept.items.length, ...gone('payments'), ...gone('unplaced'), ...gone('costs') };
+  const money = { ...gone('payments'), ...gone('unplaced'), ...gone('payDays'), ...gone('costs') };
+  return { items: plan.items.length - kept.items.length, ...money };
 }
 
 /** Whether the filter asks for anything less than the whole plan. */

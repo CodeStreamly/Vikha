@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The log of a payment in the database: its lines, the receipt a step changed and the terms before a change.
+ * The log of a payment in the database: its lines, the receipt a step changed and what it changed of the payment.
  *
  * @remarks
  * What a line keeps beside its words is JSON under the names of the columns it was in; an amount is a decimal string.
  */
-import { moneyFromDecimal } from '@vikha/domain';
 import { z } from 'zod';
-import type { StoredReceipt, StoredStep, StoredTerms } from '../../domain/stored.ts';
-import { moneyColumns, type In } from './queries.ts';
+import type { StoredBefore, StoredReceipt, StoredStep } from '../../domain/stored.ts';
+import { OUT_KIND, termsColumns, termsIn, WHY } from './paymentColumns.ts';
+import type { In } from './queries.ts';
 import { authoredOf, authoredRow, receiptColumns, receiptOf, type LogRow } from './rows.ts';
 
 /** The actions of a payment's log. */
@@ -23,6 +23,9 @@ export const ACTIONS = [
   'payment.restore',
   'payment.notCome',
   'payment.unsaid',
+  'payment.add',
+  'payment.out',
+  'payment.back',
 ] as const;
 
 /** A receipt as a log step keeps it: the receipts row's columns but the payment and the place, and its currency. */
@@ -36,25 +39,42 @@ const RECEIPT = z.object({
   rate_asked: z.boolean(),
 });
 
-/** The terms before a change, as its log step keeps them: the payments row's own columns. */
-const BEFORE = z.object({
+/** A question as a log step keeps it. */
+const QUESTION = z.object({ on: z.string(), by: z.string(), at: z.string() });
+
+/** The terms before a change, as its log step keeps them: the payments row's own columns, the question whole. */
+const TERMS = z.object({
   project: z.string().nullable(),
   title: z.string(),
-  amount: z.string(),
+  amount: z.string().nullable(),
   currency: z.string(),
+  amount_why: WHY.nullable().default(null),
+  awaited_since: z.string().nullable().default(null),
   due_by_contract: z.string().nullable(),
   terms_days: z.number(),
+  question: QUESTION.exactOptional(),
 });
 
-/** The columns a payment's terms are kept in. */
-export function termsColumns(terms: StoredTerms): z.infer<typeof BEFORE> {
-  return {
-    project: terms.project,
-    title: terms.title,
-    ...moneyColumns(terms.amount),
-    due_by_contract: terms.dueByContract,
-    terms_days: terms.termsDays,
-  };
+/** What a log step keeps of the payment before it: its terms, the question the step ended, or the taking out it undid. */
+const BEFORE = z.union([
+  TERMS,
+  z.object({ question: QUESTION }),
+  z.object({ out: z.object({ kind: OUT_KIND, comment: z.string(), by: z.string(), at: z.string() }) }),
+]);
+
+/** What a log step keeps of the payment before it, as JSON; null for none. */
+function beforeKept(before: StoredBefore | undefined): string | null {
+  if (before === undefined) return null;
+  if (!('title' in before)) return JSON.stringify(before);
+  return JSON.stringify({ ...termsColumns(before), question: before.question });
+}
+
+/** What a log step kept of the payment before it. */
+function beforeIn(kept: unknown): StoredBefore {
+  const before = BEFORE.parse(kept);
+  if (!('title' in before)) return before;
+  const { question } = before;
+  return { ...termsIn(before), ...(question === undefined ? {} : { question }) };
 }
 
 /** A receipt as a log step keeps it; null for none. */
@@ -70,18 +90,15 @@ function receiptIn(kept: unknown): StoredReceipt | null {
   return receiptOf(columns, currency);
 }
 
-/** A line of a payment's log, with the receipt it changed and the terms before it when it changed them. */
+/** A line of a payment's log, with the receipt it changed and what it changed of the payment as it was before. */
 export function stepOf(row: LogRow): StoredStep {
   const receipt = { before: receiptIn(row.removed), after: receiptIn(row.added) };
   const isOfReceipt = receipt.before !== null || receipt.after !== null;
   const entry = { ...authoredOf(row, ACTIONS), ...(isOfReceipt ? { receipt } : {}) };
-  if (row.terms_before === null) return entry;
-  const { amount, currency, due_by_contract, terms_days, ...named } = BEFORE.parse(row.terms_before);
-  const before = { ...named, dueByContract: due_by_contract, termsDays: terms_days };
-  return { ...entry, before: { ...before, amount: moneyFromDecimal(amount, currency) } };
+  return row.terms_before === null ? entry : { ...entry, before: beforeIn(row.terms_before) };
 }
 
-/** Write a line of the payment's log, with the receipt it changed and the terms before it when it changed them. */
+/** Write a line of the payment's log, with the receipt it changed and what it changed of the payment as it was before. */
 export async function writeStep(
   { db, scope }: In,
   id: string,
@@ -92,7 +109,7 @@ export async function writeStep(
     .values({
       ...authoredRow(entry),
       payment_id: id,
-      terms_before: before === undefined ? null : JSON.stringify(termsColumns(before)),
+      terms_before: beforeKept(before),
       removed: receiptKept(receipt?.before),
       added: receiptKept(receipt?.after),
       workspace_id: scope,

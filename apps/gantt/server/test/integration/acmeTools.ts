@@ -5,6 +5,7 @@
  * them): each aims at the ids both workspaces hold.
  */
 import { makeAgentCost, makeAgentReceipt } from '../factories.ts';
+import { makePaymentSent } from '../openPayments.ts';
 import { FIRST_ID } from '../timeOff.ts';
 
 /** A tool's name and what it is called with. */
@@ -68,6 +69,8 @@ function moneyCalls(): ToolCall[] {
     ['change_payment', { payment, title: 'Kick-off', ...why }],
     ['restore_payment', { payment, step: 0, ...why }],
     ['say_money_not_come', { payment, ...why }],
+    ['add_payment', { ...makePaymentSent(), ...why }],
+    ['take_out_payment', { payment: 'PL-3', kind: 'wontCome', ...why }],
     ['record_cost', { ...makeAgentCost() }],
     ['change_cost', { cost, note: 'Agreed', ...why }],
     ['remove_cost', { cost, ...why }],

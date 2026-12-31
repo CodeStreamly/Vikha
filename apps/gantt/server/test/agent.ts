@@ -133,6 +133,11 @@ export function asked(url: Fetch, name: string, args: Readonly<Record<string, un
   return tool(url, name, { ...args, ...AGREED_BY_DEV });
 }
 
+/** A history in an answer, of each line what was done, by which agent, in words and why. */
+export const TOLD_LOG = z.array(
+  z.object({ action: z.string(), agent: z.string(), summary: z.string(), comment: z.string() }),
+);
+
 /** The record a tool that saves answers with, in this shape. */
 export async function answeredIn<T>(shape: z.ZodType<T>, ...sent: Parameters<typeof asked>): Promise<T> {
   return shape.parse(JSON.parse(await asked(...sent)));

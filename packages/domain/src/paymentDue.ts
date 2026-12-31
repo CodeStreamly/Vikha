@@ -13,6 +13,7 @@
 import { addDays } from './days.ts';
 import type { GanttFinance, GanttInvoice, GanttItem, GanttPayment, GanttPlan, IsoDate } from './plan.ts';
 import { isLater } from './problem.ts';
+import { isExpected } from './unsettled.ts';
 
 /** What a payment's expected day is counted from: its contract, its first invoice, or a forecast from its milestone. */
 export type DueBasis = 'contract' | 'invoice' | 'forecast';
@@ -62,9 +63,12 @@ export function receivedOf({ received }: Pick<GanttPayment, 'received'>): number
   return received.reduce((sum, receipt) => sum + receipt.amount, 0);
 }
 
-/** Whether enough of the payment came to count as paid. */
-export function isPaid(payment: GanttPayment, { paidShare }: GanttFinance): boolean {
-  return receivedOf(payment) / payment.amount >= paidShare;
+/** Whether enough of the payment came to count as paid; one with no amount never is. */
+export function isPaid(
+  payment: Pick<GanttPayment, 'amount' | 'received'>,
+  { paidShare }: Pick<GanttFinance, 'paidShare'>,
+): boolean {
+  return payment.amount !== null && receivedOf(payment) / payment.amount >= paidShare;
 }
 
 /**
@@ -72,10 +76,11 @@ export function isPaid(payment: GanttPayment, { paidShare }: GanttFinance): bool
  *
  * @remarks
  * A forecast from its milestone is never late: the day that passed is the milestone's, no debt. Nor is a payment of
- * which the share that counts as paid has come, or one of a plan that holds no money settings.
+ * which the share that counts as paid has come, one that is no money to expect (`isExpected`), or one of a plan that
+ * holds no money settings.
  */
 export function lateSince({ items, today, finance }: GanttPlan, payment: GanttPayment): IsoDate | null {
   const { day, basis } = expectedDue(items, payment);
   if (finance === undefined || basis === 'forecast' || !isLater(today, day)) return null;
-  return isPaid(payment, finance) ? null : day;
+  return isExpected(payment) && !isPaid(payment, finance) ? day : null;
 }

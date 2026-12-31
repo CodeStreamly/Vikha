@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The invented studio a demo is filled with, as the use cases ask for it; `ports.ts` hands it on. */
 import type { GanttCost, GanttReceipt, NewTask, ProblemRule, WorkAdding } from '@vikha/domain';
+import type { PaymentSent } from '../domain/addingPayment.ts';
 import type { CardSent } from '../domain/keepingCards.ts';
 import type { TimeOffSent } from '../domain/keepingTimeOff.ts';
 import type { ProjectAsked } from '../domain/makingProjects.ts';
@@ -93,4 +94,6 @@ export interface DemoContent {
   readonly photos: readonly { readonly email: string; readonly picture: Picture }[];
   /** The tasks of the projects it keeps in Vikha alone as that day has them, each after the ones it names. */
   tasks(day: string): readonly DemoTaskAsked[];
+  /** The payments it has not settled as that day has them, each of a project by its name. */
+  unsettled(day: string): readonly PaymentSent[];
 }

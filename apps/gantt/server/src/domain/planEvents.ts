@@ -8,12 +8,13 @@
  * Nothing is stored for them: each event is read again from the plan every time, with an id that stays the same for
  * as long as the fact it tells holds, so whoever follows the plan can tell a new event from one it already heard. A
  * milestone is an epic of the plan. A payment comes due on the day it is expected, as the page counts it
- * (`expectedDue`), while money is still owed on it; a milestone is late from the day after its due day while it is
+ * (`expectedDue`), while money is still owed on it: never one with no amount, in question or taken out. A milestone is late from the day after its due day while it is
  * overdue by the page's rule (`overdueSince`: not done, canceled or ongoing). A person over capacity in a week, by the
  * load rule the page draws with (`overCapacity`), is told on the day it is found, once for each person and week.
  */
 import {
   expectedDue,
+  isExpected,
   itemByKey,
   isPaid,
   major,
@@ -128,18 +129,17 @@ function paymentsReceived(plan: GanttPlan): PlanEvent[] {
 }
 
 /** What is still owed on a payment, in major units of its currency. */
-function owedOn(payment: GanttPayment): number {
-  const { currency } = payment;
-  const received = payment.received.reduce((sum, receipt) => sum + moneyOf(receipt.amount, currency).minor, 0);
-  return major(money(moneyOf(payment.amount, currency).minor - received, currency));
+function owedOn({ amount, currency, received }: GanttPayment & { readonly amount: number }): number {
+  const came = received.reduce((sum, receipt) => sum + moneyOf(receipt.amount, currency).minor, 0);
+  return major(money(moneyOf(amount, currency).minor - came, currency));
 }
 
 /**
- * Each payment with money still owed on it, on the day it is expected (told once that day has come); one of which the
+ * Each payment to expect with money still owed on it, on the day it is expected (told once that day has come); one of which the
  * share that counts as paid has come is owed nothing, and one forecast from a milestone with no day is not due on any.
  */
 function paymentsDue(plan: GanttPlan): PlanEvent[] {
-  return eventsFrom(plan.payments ?? [], (payment) => {
+  return eventsFrom((plan.payments ?? []).filter(isExpected), (payment) => {
     const { id: paymentId, title, project, amount, currency, dueByContract: byContract } = payment;
     const { day: due, basis } = expectedDue(plan.items, payment);
     const owed = owedOn(payment);

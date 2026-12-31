@@ -85,10 +85,11 @@ interface Recording {
 
 /**
  * The changes that ask no reason, since their summary says it all: the «Undo» of a delete, money not come, a check
- * switched, a problem taken back, a mark on a task, a person's card, a project made, and time off, whose decline has a reason of its own.
+ * switched, a problem taken back, a mark on a task, a person's card, a project made, a payment added or put back, and
+ * time off, whose decline has a reason of its own.
  */
 const SELF_TOLD: ReadonlySet<string> = new Set([
-  ...['receipt.restore', 'cost.restore', 'project.add'],
+  ...['receipt.restore', 'cost.restore', 'project.add', 'payment.add', 'payment.back'],
   ...['payment.notCome', 'payment.unsaid'],
   ...['check.off', 'check.on', 'check.keep', 'problem.return', 'item.mark', 'person.edit'],
   ...TIME_OFF_ACTIONS,
@@ -97,10 +98,14 @@ const SELF_TOLD: ReadonlySet<string> = new Set([
 /** What is wrong with a change made by somebody the plan does not name. */
 export const NOT_ON_PLAN = 'who enters it is not a person of the plan';
 
-/** What is wrong with who makes a change or with why; null when nothing is. */
-export function reasonProblem(change: Omit<Change<string>, 'summary'>, people: ReadonlySet<string>): string | null {
+/** What is wrong with who makes a change or with why, unless it tells that itself; null when nothing is. */
+export function reasonProblem(
+  change: Omit<Change<string>, 'summary'>,
+  people: ReadonlySet<string>,
+  isSelfTold = SELF_TOLD.has(change.action),
+): string | null {
   if (!people.has(change.by)) return NOT_ON_PLAN;
-  const isReasonMissing = change.comment.trim() === '' && !SELF_TOLD.has(change.action);
+  const isReasonMissing = change.comment.trim() === '' && !isSelfTold;
   return isReasonMissing || change.comment.length > MAX_COMMENT
     ? 'a comment is required (up to 2000 characters)'
     : null;

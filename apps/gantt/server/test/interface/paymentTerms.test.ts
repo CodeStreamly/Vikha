@@ -36,6 +36,7 @@ test('AC1, AC2: the changed payment is answered with its line, by the one signed
           before: {
             ...{ project: 'acmewebsite', title: 'Launch payment', amount: 1000, currency: 'EUR' },
             ...{ dueByContract: '2026-12-28', termsDays: 10, step: 0 },
+            ...{ amountWhy: null, awaitedSince: null, question: null },
           },
         },
       ],
