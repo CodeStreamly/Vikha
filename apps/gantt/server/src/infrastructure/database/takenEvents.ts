@@ -5,8 +5,8 @@
  * for each person it is of, naming the time off it became.
  */
 import { randomUUID } from 'node:crypto';
-import { sql, type Transaction } from 'kysely';
-import type { CalendarTaken, TakenEventsStore } from '../../application/ports.ts';
+import { sql, type RawBuilder, type SqlBool, type Transaction } from 'kysely';
+import type { CalendarReadAt, CalendarTaken, TakenEventsStore } from '../../application/ports.ts';
 import type { MovedTimeOff } from '../../domain/keepingTimeOff.ts';
 import type { LinkedEvent, TakenEvent, TakenIn } from '../../domain/takingIn.ts';
 import { tellChanged } from './changes.ts';
@@ -33,19 +33,26 @@ function placed({ event, person, off }: TakenIn): Placed {
     : { event, person, id: randomUUID(), begun: off };
 }
 
+/** The moment this many seconds since the epoch, as the database keeps it. */
+function momentAt(seconds: number): RawBuilder<string> {
+  return sql<string>`to_timestamp(${seconds})`;
+}
+
 /** The events of one workspace's calendars. */
 export class DbTakenEvents extends WorkspaceStore implements TakenEventsStore {
   /** What was taken in from the calendar of this key; null when it was never read. */
   async taken(calendar: string): Promise<CalendarTaken | null> {
     const { db, scope } = this.in();
-    const own = db.selectFrom('calendars').select(['id', 'read_at']).where('workspace_id', '=', scope);
+    const moment = sql<number | null>`extract(epoch from read_moment)::float8`.as('moment');
+    const own = db.selectFrom('calendars').select(['id', 'read_at', moment]).where('workspace_id', '=', scope);
     const read = await own.where('calendar_key', '=', calendar).executeTakeFirst();
     if (read === undefined) return null;
-    return { at: read.read_at === null ? null : minuteOf(read.read_at), events: await this.#events(db, read.id) };
+    const at = read.read_at === null ? null : minuteOf(read.read_at);
+    return { at, moment: read.moment, events: await this.#events(db, read.id) };
   }
 
   /**
-   * Keep that the calendar was read at this minute and what was taken in from it then.
+   * Keep that the calendar was read then and what was taken in from it; nothing when a later reading was kept already.
    *
    * @remarks
    * Two servers that read one calendar at once take turns on its row, and the second leaves out what the first took in.
@@ -53,10 +60,11 @@ export class DbTakenEvents extends WorkspaceStore implements TakenEventsStore {
    *
    * @throws RefusedError in a copy that holds no workspace.
    */
-  take(calendar: string, found: readonly TakenIn[], at: string): Promise<void> {
+  take(calendar: string, found: readonly TakenIn[], when: CalendarReadAt): Promise<void> {
     const { db, scope } = this.in();
     const kept = db.transaction().execute(async (trx) => {
-      const id = await this.#read(trx, calendar, at);
+      const id = await this.#read(trx, calendar, when);
+      if (id === null) return;
       const known = new Set((await this.#events(trx, id)).map(keyOf));
       const fresh = found.filter((one) => !known.has(keyOf(one)));
       if (fresh.length === 0) return;
@@ -66,17 +74,23 @@ export class DbTakenEvents extends WorkspaceStore implements TakenEventsStore {
     return withinWorkspace(kept);
   }
 
-  /** Keep that the calendar was read at this minute; the id of its row, held until the transaction ends. */
-  async #read(trx: Transaction<Database>, calendar: string, at: string): Promise<string> {
-    const { id } = await trx
+  /**
+   * Keep that the calendar was read then; the id of its row, held until the transaction ends, or null when a later
+   * reading was kept already.
+   */
+  async #read(trx: Transaction<Database>, calendar: string, { at, moment }: CalendarReadAt): Promise<string | null> {
+    const read = { read_at: at, read_moment: momentAt(moment) };
+    const isNewer = sql<SqlBool>`calendars.read_moment is null or calendars.read_moment <= ${momentAt(moment)}`;
+    const row = await trx
       .insertInto('calendars')
-      .values({ calendar_key: calendar, workspace_id: this.scope, read_at: at })
-      .onConflict((held) =>
-        held.columns(['workspace_id', 'calendar_key']).doUpdateSet({ read_at: at, updated_at: sql`now()` }),
-      )
+      .values({ calendar_key: calendar, workspace_id: this.scope, ...read })
+      .onConflict((held) => {
+        const again = held.columns(['workspace_id', 'calendar_key']).doUpdateSet({ ...read, updated_at: sql`now()` });
+        return again.where(isNewer);
+      })
       .returning('id')
-      .executeTakeFirstOrThrow();
-    return id;
+      .executeTakeFirst();
+    return row?.id ?? null;
   }
 
   /** The events taken in from the calendar with this id. */

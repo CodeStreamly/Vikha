@@ -9,11 +9,18 @@
  * 2026. The defaults are pinned by `test/smoke/calendarFactories.test.ts`.
  */
 import type { CalendarSources } from '../src/application/calendarReading.ts';
-import type { CalendarTaken, ErrorReporter, TakenEventsStore, TimeOffCalendar } from '../src/application/ports.ts';
+import type {
+  CalendarReadAt,
+  CalendarTaken,
+  ErrorReporter,
+  TakenEventsStore,
+  TimeOffCalendar,
+} from '../src/application/ports.ts';
 import type { AwayEvent, EventChange } from '../src/domain/shownTimeOff.ts';
 import type { Reading, TakenIn } from '../src/domain/takingIn.ts';
 import type { Team } from '../src/domain/team.ts';
 import type { TimeOff } from '../src/domain/timeOff.ts';
+import { StoppedMoment } from './access.ts';
 import { makeEmail, makeMember } from './factories.ts';
 import { MemoryTimeOff } from './timeOff.ts';
 
@@ -34,6 +41,11 @@ export function makeReading(over: Partial<Reading> = {}): Reading {
     norm: weekHours,
   }));
   return { team, people, kept: [], before: [], at: '2026-12-03T14:05', ...over };
+}
+
+/** A calendar read at this minute, and at this moment: that of the minute in UTC unless given. */
+export function readAt(at = '2026-12-03T14:05', moment = Date.parse(`${at}Z`) / 1000): CalendarReadAt {
+  return { at, moment };
 }
 
 /** The team's calendar, holding these events. */
@@ -99,13 +111,14 @@ export class MemoryTakenEvents implements TakenEventsStore {
     return Promise.resolve(this.read.get(calendar) ?? null);
   }
 
-  /** Keep what was taken in, and the time off that begins with it. */
-  async take(calendar: string, found: readonly TakenIn[], at: string): Promise<void> {
+  /** Keep what was taken in, and the time off that begins with it, unless a later reading was kept. */
+  async take(calendar: string, found: readonly TakenIn[], { at, moment }: CalendarReadAt): Promise<void> {
+    if (moment < (this.read.get(calendar)?.moment ?? 0)) return;
     const events = [...(this.read.get(calendar)?.events ?? [])];
     for (const { event, person, off } of found) {
       events.push({ event, person, off: typeof off === 'string' ? off : (await this.#timeOff.add(off)).id });
     }
-    this.read.set(calendar, { at, events });
+    this.read.set(calendar, { at, moment, events });
   }
 }
 
@@ -118,5 +131,6 @@ const UNEXPECTED: ErrorReporter = {
 
 /** A workspace's calendar, never read, with the time off kept in memory; nothing is expected to fail apart from a reading. */
 export function makeCalendarSources(calendar: TimeOffCalendar, timeOff = new MemoryTimeOff()): CalendarSources {
-  return { calendar, taken: new MemoryTakenEvents(timeOff), timeOff, reporter: UNEXPECTED };
+  const taken = new MemoryTakenEvents(timeOff);
+  return { calendar, taken, timeOff, moment: new StoppedMoment(), reporter: UNEXPECTED };
 }

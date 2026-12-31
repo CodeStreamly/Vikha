@@ -9,7 +9,7 @@ import { test } from 'vitest';
 import { begunBy, readCalendar, takeIn, type CalendarSources } from '../../src/application/calendarReading.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import type { TimeOff } from '../../src/domain/timeOff.ts';
-import { makeCalendar, makeCalendarSources, makeReading, MemoryTakenEvents } from '../calendars.ts';
+import { makeCalendar, makeCalendarSources, makeReading, MemoryTakenEvents, readAt } from '../calendars.ts';
 import { makeTimeOff } from '../factories.ts';
 import { makePlanSources } from '../moneyServices.ts';
 import { CLOCK, MemoryPayments } from '../support.ts';
@@ -19,12 +19,12 @@ import { makeKeptTimeOff, makeTimeOffChange, MemoryTimeOff } from '../timeOff.ts
 async function taking(
   from: CalendarSources,
   events: readonly TimeOff[] | null,
-  { pulledAt = '2026-12-03T13:00', hasTracker = true, at = '2026-12-03T14:05' } = {},
+  { pulledAt = '2026-12-03T13:00', hasTracker = true, when = readAt() } = {},
 ): Promise<void> {
   const { team, people } = makeReading();
   const state = hasTracker ? { source: 'Board', failure: null } : null;
   const pulls = { pulledAt: () => Promise.resolve(pulledAt), pullState: () => Promise.resolve(state) };
-  await takeIn(from, { events, notes: [], at }, { team, people, tasks: pulls });
+  await takeIn(from, { events, notes: [], ...when }, { team, people, tasks: pulls });
 }
 
 /** Where each time off kept stands, by its note. */
@@ -50,10 +50,7 @@ test('AC4: a calendar that held nothing when it was first read was read all the 
   await taking(from, []);
   const read = await from.taken.taken('team-calendar');
   await taking(from, [LATER]);
-  assert.deepEqual(
-    [unread, read, await standing(from)],
-    [null, { at: '2026-12-03T14:05', events: [] }, ['Pat away: asked']],
-  );
+  assert.deepEqual([unread, read, await standing(from)], [null, { ...readAt(), events: [] }, ['Pat away: asked']]);
 });
 
 test('AC4: nothing is taken in before the first pull, unless there is no tracker to pull from', async () => {
@@ -75,12 +72,12 @@ test('AC6: another calendar in place of the first leaves what came from it, and 
 test('AC5: a calendar that does not answer is told in a note', async () => {
   const away = { ...makeCalendar(), events: () => Promise.reject(new Error('its address did not answer')) };
   const notes = ['Time off calendar not read: its address did not answer'];
-  const at = '2026-12-03T14:05';
+  const when = readAt();
   assert.deepEqual(
-    [await readCalendar(away, at), await readCalendar(makeCalendar(FIRST), at)],
+    [await readCalendar(away, when), await readCalendar(makeCalendar(FIRST), when)],
     [
-      { events: null, notes, at },
-      { events: [FIRST], notes: [], at },
+      { events: null, notes, ...when },
+      { events: [FIRST], notes: [], ...when },
     ],
   );
 });
@@ -207,14 +204,46 @@ test('AC2: a request asked for in Vikha does not follow the event of the same da
 test('AC2: a calendar not read, or read before the last reading taken in, moves and withdraws nothing', async () => {
   const from = await requested();
   await taking(from, null);
-  await taking(from, [], { at: '2026-12-03T14:04' });
+  await taking(from, [], { when: readAt('2026-12-03T14:04') });
   assert.deepEqual(await told(from), ['pm-1 2026-12-07 asked cameFromCalendar']);
+});
+
+test('a reading older than the last one taken in brings nothing in, and the last stays the last', async () => {
+  const from = await requested();
+  const newer = readAt('2026-12-03T14:07');
+  await taking(from, [], { when: newer });
+  const since = makeTimeOff({ id: 'danas', summary: 'Dana away', first: '2026-12-10', last: '2026-12-11' });
+  await taking(from, [PATS, since], { when: readAt('2026-12-03T14:06') });
+  const last = await from.taken.taken('team-calendar');
+  assert.deepEqual(await told(from), ['pm-1 2026-12-07 withdrawn cameFromCalendar deletedInCalendar']);
+  assert.equal(last?.at, newer.at);
+});
+
+test('of two readings in one minute the older brings nothing in', async () => {
+  const from = await requested();
+  const { at, moment } = readAt();
+  await taking(from, [{ ...PATS, first: '2026-12-08' }], { when: { at, moment: moment + 40 } });
+  await taking(from, [PATS], { when: { at, moment: moment + 10 } });
+  assert.deepEqual(await told(from), ['pm-1 2026-12-08 asked cameFromCalendar movedInCalendar']);
+});
+
+test('a reading made later is taken in, though the team’s clock shows an earlier minute once its zone was changed', async () => {
+  const from = makeCalendarSources(makeCalendar());
+  const [inKyiv, inNewYork] = [readAt('2026-12-03T18:00'), readAt('2026-12-03T11:05', 1_796_321_100)];
+  await taking(from, [], { when: inKyiv });
+  await taking(from, [LATER], { when: inNewYork });
+  const last = await from.taken.taken('team-calendar');
+  assert.deepEqual([await standing(from), last?.at], [['Pat away: asked'], '2026-12-03T11:05']);
 });
 
 test('AC2: a request follows its event also when the minute of the last reading was not kept', async () => {
   const timeOff = new MemoryTimeOff(makeKeptTimeOff({ id: 'waits', source: 'calendar' }));
   const taken = new MemoryTakenEvents(timeOff);
-  taken.read.set('team-calendar', { at: null, events: [{ event: 'gone', person: 'dev-1', off: 'waits' }] });
+  taken.read.set('team-calendar', {
+    at: null,
+    moment: null,
+    events: [{ event: 'gone', person: 'dev-1', off: 'waits' }],
+  });
   const from = { ...makeCalendarSources(makeCalendar(), timeOff), taken };
   await taking(from, []);
   assert.deepEqual(await told(from), ['dev-1 2026-12-07 withdrawn deletedInCalendar']);

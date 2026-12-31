@@ -14,6 +14,7 @@ import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
+import { readAt } from '../calendars.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import {
   COPY_WORKSPACE,
@@ -44,8 +45,8 @@ function makeTaken(event: string, over: Partial<TakenIn> = {}): TakenIn {
   return { event, person: 'dev-1', off: { off: makeKeptTimeOff({ source: 'calendar' }), step }, ...over };
 }
 
-/** The minute the calendar was read at. */
-const AT = '2026-12-03T14:05';
+/** When the calendar was read. */
+const AT = readAt();
 
 /** The names of the events taken in from the calendar; null when it was never read. */
 async function namesOf(store: DbTakenEvents, key = KEY): Promise<string[] | null> {
@@ -62,9 +63,9 @@ test('AC2 AC4: a calendar was never read until it is, then what was taken in is 
       off: makeKeptTimeOff({ from: '2026-12-01' }),
       step: { ...makeTimeOffChange('timeOff.ask'), at: '2026-12-03T14:05' },
     });
-    await store.take(KEY, [makeTaken('a'), makeTaken('b', { off: id })], '2026-12-03T14:20');
+    await store.take(KEY, [makeTaken('a'), makeTaken('b', { off: id })], readAt('2026-12-03T14:20'));
     const { at, events = [] } = (await store.taken(KEY)) ?? {};
-    assert.deepEqual([before, empty, await store.taken('another')], [null, { at: AT, events: [] }, null]);
+    assert.deepEqual([before, empty, await store.taken('another')], [null, { ...AT, events: [] }, null]);
     assert.deepEqual(
       [at, events.map(({ event }) => event), events.find(({ event }) => event === 'b')],
       ['2026-12-03T14:20', ['a', 'b'], { event: 'b', person: 'dev-1', off: id }],
@@ -91,18 +92,28 @@ test('AC2: of two servers that read one calendar at once, the second leaves out 
   });
 });
 
-test('a calendar read before the minute was kept has none, and gets it at its next reading', async () => {
+test('of two readings of one calendar the older, kept second, brings nothing in and leaves the later as it was', async () => {
+  await withWorkspace(async (db) => {
+    const store = new DbTakenEvents(db, COPY_WORKSPACE);
+    const later = readAt('2026-12-03T14:05', AT.moment + 30);
+    await store.take(KEY, [], later);
+    await store.take(KEY, [makeTaken('a')], AT);
+    const kept = await new DbTimeOff(db, COPY_WORKSPACE).all();
+    assert.deepEqual([await store.taken(KEY), kept], [{ ...later, events: [] }, []]);
+  });
+});
+
+test('a calendar read before the minute was kept has neither it nor the moment, and gets them at its next reading', async () => {
   await withWorkspace(async (db) => {
     const store = new DbTakenEvents(db, COPY_WORKSPACE);
     await store.take(KEY, [makeTaken('a')], AT);
     for (const file of [...newerThan(READ_AT), READ_AT]) await rollBack(db, file);
     for (const file of [READ_AT, ...newerThan(READ_AT).reverse()]) await runFile(db, join(MIGRATIONS, file));
-    const [before] = [await store.taken(KEY)];
-    await store.take(KEY, [], '2026-12-03T14:20');
-    assert.deepEqual(
-      [before?.at, before?.events.length, (await store.taken(KEY))?.at, await namesOf(store)],
-      [null, 1, '2026-12-03T14:20', ['a']],
-    );
+    const [before, next] = [await store.taken(KEY), readAt('2026-12-03T14:20')];
+    await store.take(KEY, [], next);
+    const after = await store.taken(KEY);
+    assert.deepEqual([before?.at, before?.moment, before?.events.length], [null, null, 1]);
+    assert.deepEqual([after?.at, after?.moment, await namesOf(store)], [next.at, next.moment, ['a']]);
   });
 }, 120_000);
 

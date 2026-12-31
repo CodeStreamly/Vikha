@@ -15,7 +15,7 @@ import { CalendarExchange } from '../../src/application/calendarExchange.ts';
 import type { ErrorReporter, TimeOffCalendar } from '../../src/application/ports.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import type { EventChange } from '../../src/domain/shownTimeOff.ts';
-import { makeCalendar, makeCalendarSources, makeReading, MemoryCalendar } from '../calendars.ts';
+import { makeCalendar, makeCalendarSources, makeReading, MemoryCalendar, readAt } from '../calendars.ts';
 import { makeLogEntry, makeTimeOff } from '../factories.ts';
 import { makePlanSources } from '../moneyServices.ts';
 import { KeptReports } from '../serving.ts';
@@ -48,7 +48,7 @@ async function exchanging(
   }: { kept?: KeptTimeOff[]; isRead?: boolean; reporter?: ErrorReporter } = {},
 ): Promise<CalendarExchange> {
   const from = makeCalendarSources(calendar, new MemoryTimeOff(...kept));
-  if (isRead) await from.taken.take(calendar.key, [], '2026-12-02T18:00');
+  if (isRead) await from.taken.take(calendar.key, [], readAt('2026-12-02T18:00'));
   return new CalendarExchange(reporter === undefined ? from : { ...from, reporter }, CLOCK);
 }
 
@@ -172,7 +172,7 @@ test('a failure of Vikha’s own while writing is told, and stops nobody', async
   const from = makeCalendarSources(new MemoryCalendar());
   const timeOff = new MemoryTimeOff();
   timeOff.all = () => Promise.reject(new Error('the database is away'));
-  await from.taken.take('team-calendar', [], NOW);
+  await from.taken.take('team-calendar', [], readAt(NOW));
   await new CalendarExchange({ ...from, timeOff, reporter }, CLOCK).write([]);
   assert.deepEqual(
     reporter.reports.map(([error]) => String(error)),
@@ -204,7 +204,7 @@ test('AC2: a request that follows its event writes nothing into the calendar, mo
   const theirs = makeTimeOff({ id: 'theirs', first: '2026-12-07', last: '2026-12-09' });
   const [calendar, timeOff] = [new MemoryCalendar(), new MemoryTimeOff()];
   const from = makeCalendarSources(calendar, timeOff);
-  await from.taken.take(calendar.key, [], '2026-12-02T18:00');
+  await from.taken.take(calendar.key, [], readAt('2026-12-02T18:00'));
   const plans = new PlanService({ ...makePlanSources(new MemoryPayments()), timeOff, calendar: from });
   const states: string[] = [];
   const last = { ...theirs, last: '2026-12-10' };

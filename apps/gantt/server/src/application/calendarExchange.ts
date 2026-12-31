@@ -65,7 +65,8 @@ export class CalendarExchange {
 
   /** Read the calendar, how that went kept. */
   async #read(): Promise<CalendarRead> {
-    const read = await readCalendar(this.#from.calendar, this.#clock.minute());
+    const { calendar, moment } = this.#from;
+    const read = await readCalendar(calendar, { at: this.#clock.minute(), moment: moment.seconds() });
     this.#state = read.events === null ? await this.#down() : this.#standing(this.#state?.unwritten ?? 0);
     return read;
   }

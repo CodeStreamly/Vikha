@@ -38,6 +38,8 @@ interface CalendarsTable extends ChangingColumns {
   calendar_key: string;
   /** When it last answered, in the team's time; null when that was before it was kept. */
   read_at: string | null;
+  /** The moment of that reading; null when that was before it was kept. */
+  read_moment: string | null;
 }
 
 /** One event of a calendar taken in for a person, and the time off it became. */

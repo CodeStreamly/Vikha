@@ -40,10 +40,20 @@ export interface TimeOffCalendar {
   readonly change?: (change: EventChange) => Promise<boolean>;
 }
 
+/** When a calendar was read. */
+export interface CalendarReadAt {
+  /** The minute on the team's clock, `2026-12-03T14:05`, as people are told it. */
+  readonly at: string;
+  /** The second since the epoch, whole: which of two readings is the older, since the team's clock may be put back. */
+  readonly moment: number;
+}
+
 /** What a workspace took in from a calendar so far. */
 export interface CalendarTaken {
   /** When the calendar last answered, `2026-12-03T14:05` in the team's time; null when that was not kept. */
   readonly at: string | null;
+  /** The second of that reading since the epoch; null when it was not kept. */
+  readonly moment: number | null;
   readonly events: readonly LinkedEvent[];
 }
 
@@ -52,8 +62,8 @@ export interface TakenEventsStore {
   /** What was taken in from the calendar of this key; null when it was never read. */
   taken(calendar: string): Promise<CalendarTaken | null>;
   /**
-   * Keep that the calendar of this key was read at this minute and what was taken in from it then, each time off that
-   * begins with the first line of its history: all of it or nothing.
+   * Keep that the calendar of this key was read then and what was taken in from it, each time off that begins with the
+   * first line of its history: all of it or nothing, and nothing when a later reading was kept already.
    */
-  take(calendar: string, found: readonly TakenIn[], at: string): Promise<void>;
+  take(calendar: string, found: readonly TakenIn[], when: CalendarReadAt): Promise<void>;
 }

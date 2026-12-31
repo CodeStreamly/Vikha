@@ -10,6 +10,7 @@ import {
   makeReading,
   MemoryCalendar,
   MemoryTakenEvents,
+  readAt,
 } from '../calendars.ts';
 import { makeTimeOff } from '../factories.ts';
 import { FIRST_ID, makeKeptTimeOff, makeTimeOffChange, MemoryTimeOff } from '../timeOff.ts';
@@ -48,15 +49,15 @@ test('the store in memory adds the time off that begins with an event, and only 
     { event: 'a', person: 'dev-1' },
     { event: 'b', person: 'dev-1' },
   ];
-  await store.take('team-calendar', [{ ...first, off: begun }], '2026-12-03T14:05');
-  await store.take('team-calendar', [{ ...second, off: 'kept-already' }], '2026-12-03T14:20');
+  await store.take('team-calendar', [{ ...first, off: begun }], readAt('2026-12-03T14:05'));
+  await store.take('team-calendar', [{ ...second, off: 'kept-already' }], readAt('2026-12-03T14:20'));
   const events = [
     { ...first, off: FIRST_ID },
     { ...second, off: 'kept-already' },
   ];
   assert.deepEqual(
     [(await timeOff.all()).length, await store.taken('team-calendar')],
-    [1, { at: '2026-12-03T14:20', events }],
+    [1, { ...readAt('2026-12-03T14:20'), events }],
   );
 });
 
