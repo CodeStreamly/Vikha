@@ -9,6 +9,9 @@ product of CodeStreamly, open source under AGPL-3.0 (`Docs/Going-public.md`).
 
 What Vikha does and does not do yet, area by area, is told from `Docs/Product.md` down: open the one page you need.
 
+How projects are run is not invented here: what Vikha does by itself, warns about or shows first follows the established
+practice of project management, read before it is proposed (`.claude/rules/product/established-practice.md`).
+
 Every rule is one short Markdown file in a folder of `.claude/rules/` (their graph: `Docs/Rules-graph.md`). Claude Code loads them by itself, those with
 `paths:` in their front matter only when matching files are touched; another agent reads them by hand before any
 work, in this order: `agents/` (how an agent works here), `product/` (decisions the owner already made: build towards
@@ -20,7 +23,8 @@ Procedures of several steps are skills, one folder each in `.claude/skills/`: a 
 it does and when to use it.
 
 Work comes from the GitHub board (CodeStreamly project 1): each task is an issue, its id the issue number
-(`.claude/rules/workflow/tasks.md`).
+(`.claude/rules/workflow/tasks.md`). What is begun is finished first (`.claude/rules/workflow/finish-before-starting.md`);
+on the owner's Mac, what is begun and where it lies: `.claude/state/handover/START-HERE.md`, read before any work.
 
 **Where the truth is:** the code, the design system (`apps/gantt/design-system/`, from the designer) and the task
 board on GitHub. Vikha has no tracker of its own: the Jira it reads is the users' data, never a record of this
