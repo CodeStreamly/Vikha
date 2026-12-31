@@ -40,13 +40,13 @@ in a spreadsheet, and joins them by hand every week. Vikha joins them for you:
 
 [//]: # 'footprint-start'
 
-Measured on release **0.24.1** (2026-12-30) on a GitHub-hosted `ubuntu-24.04` runner (4 CPUs, AMD EPYC 9V45 96-Core Processor, 16 GiB, Ubuntu 24.04.5 LTS, x86_64), on a new copy with the demo workspace open. The image takes **317 MB** unpacked.
+Measured on release **0.25.0** (2026-12-31) on a GitHub-hosted `ubuntu-24.04` runner (4 CPUs, Intel(R) Xeon(R) 6975P-C, 15 GiB, Ubuntu 24.04.5 LTS, x86_64), on a new copy with the demo workspace open. The image takes **318 MB** unpacked.
 
 | At rest            | Memory  | CPU, of one core |
 | ------------------ | ------- | ---------------- |
-| The server         | 112 MiB | 0.4 %            |
+| The server         | 115 MiB | 0.2 %            |
 | The database       | 44 MiB  | 0.9 %            |
-| The other services | 104 MiB | 0.6 %            |
+| The other services | 103 MiB | 0.6 %            |
 
 [//]: # 'footprint-end'
 
