@@ -7,4 +7,4 @@
   guard asks him and names each target. A `.git` folder, the repository or a folder that holds it, a delete that takes
   a guard, an owner's file or a `.env`, and a target the guard cannot read are refused even with a yes. The usual way
   is still a move into `_to_delete/`, which he empties by hand.
-- Writing to Jira unless the workspace's «both ways» setting is on and the use case is a board move.
+- Writing to Jira unless the workspace's «both ways» setting is on and the task's card says what is written.

@@ -2,7 +2,7 @@
 
 Never copied, redrawn or restated elsewhere:
 
-- a product decision (how Vikha works, for longer than one task) in `.claude/rules/product/`, our Confluence;
+- a product decision (how Vikha works, for longer than one task) in `.claude/rules/product/`; Design reads it there;
 - what a person can do in Vikha in `Docs/Product/`;
 - a technical decision in the task that brings it (`agents/technical-decisions.md`);
 - the work to do in its task on the board: a link to the decision it builds and the criteria its tests check, never

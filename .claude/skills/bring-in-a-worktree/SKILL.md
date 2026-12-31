@@ -15,7 +15,18 @@ On the owner's Mac, the main session hands each task to the `worker` subagent (`
    outside facts the work needs (`agents/context7.md`), and that its report follows `.claude/agents/worker.md`. A
    helper that only reads gets `model: sonnet`, `effort: medium` and a task that says to change nothing
    (`agents/parallel-work.md`). A worker runs at medium effort, raised for one task only when its result shows the
-   need.
+   need. A helper sees nothing of this session, so the brief also says:
+   - the goal, and what is seen when it is done: the criteria, the test that fails today;
+   - the files to start from and what was already found out, so that it is not looked for again;
+   - what comes back: a short report, long output left in a file.
+
+   One task a helper, small enough to end whole with its tests and its page in `Docs/Product/`. **A mend found later goes
+   to a fresh helper** with a short brief: one that worked long reads all of its context again when it is woken.
+   Several run at once only when none needs another's result. A **workflow** (ultracode) is for what one helper cannot
+   hold: a search through the whole code, the same change in many files, findings to be cross-checked; under ten agents,
+   on a small part first. The **reviewer** gets the change and the criteria, only reads, and looks for wrong behaviour,
+   never for style: asked for remarks in general, it always finds some.
+
 3. **In its worktree** an agent changes files and checks them with the stages' own commands, and never commits,
    pushes, merges or touches another branch: the gate runs only in the main copy
    (`scripts/checks/sandbox_exit_guard.py`), and so does the app. The tie between the work and the issue is the

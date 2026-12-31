@@ -3,9 +3,9 @@
 - A task is an issue on the GitHub board (CodeStreamly project 1), created there only; its id is the issue number, its
   status the board's Status column. No work starts without one, apart from a defect fixed on the spot
   (`agents/defects.md`) and a small change to the checks or the docs (a `fix`, `chore` or `docs` commit).
-- A feature that changes a screen starts on the board's Design view and is Dev's only once the design session sets it
-  to Todo, its design version out, unless the owner says to build it first (`code-documentation/design-marks.md`). A
-  defect or a technical task starts in Todo.
+- A feature that changes a screen starts on the board's Design view and is Dev's once the design session sets it to Todo,
+  unless the owner says to build it first (`code-documentation/design-marks.md`). A defect or a technical task starts in
+  Todo.
 - It is started, closed, blocked and paused by the skill `move-a-task`; its copy to read is `Docs/Tasks/`
   (`workflow/task-copy.md`), pulled before picking a task.
 - Every task is a sub-issue of one epic (type Epic, titled `Epic: <area>`); a task that fits no epic gets a new epic.

@@ -26,5 +26,7 @@ paths:
 - **Each person connects their own agent**, as in Slack: their Claude, ChatGPT or another, through the account they have
   in that company, and it may do no more than they may. Everybody but a client of the company finds the address, sees
   their own agents and ends them, with no right to the settings; who edits the settings sees and ends everybody's.
+- **What a person's agent records is saved at once**, except money, pay, rights and removals: those wait for that
+  person's yes in Vikha (VH-472, `product/vikha-does-it-itself.md`).
 - Time tracking from the agent's work: `plugins/vikha-time` (#15).
 - The same MCP server is offered as a Claude connector, a ChatGPT plugin and through a Claude Code plugin.

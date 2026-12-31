@@ -35,6 +35,6 @@ paths:
 - **A copy on its own machine opens at `vikha.local` only until it has a company:** the first screen offers Google, its
   set-up led through there, or a name (#764); then the company and its address, never skipped. From then on
   `vikha.local` shows no page and leads to the company opened last (#766), agents answered there as before.
-- **Who you are in the tracker:** nobody is added to a local copy, so there is no list to pick oneself from; when a
-  connector brings its people (Jira today), the person who entered says which of them they are, skippable and
-  changeable. A match, not a sign-in: it proves nothing and lets no one in (#274).
+- **Nobody is asked who they are in the tracker:** it names the owner of its key itself (VH-751), and everybody else is
+  known by the account the team's list gives them (VH-531). A match, not a sign-in: it lets no one in. Until VH-751 is
+  built the person who entered says it, skippable and changeable.

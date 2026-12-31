@@ -8,8 +8,7 @@ so `bash scripts/quality.sh` cannot record a green run there. Such a session the
   the repository checks' tests) and says in its report which stages it could not run;
 - opens one pull request per stage (`workflow/staged-pull-requests.md`) and does not merge it: the main session on
   the Mac gates its branch and pushes it to `main`; what the gate finds is fixed on the branch;
-- keeps its thread current: the checklist shows the true state of each step, every result and blocker is posted
-  when it happens, and the thread is resolved only once its pull requests are merged;
+- keeps its thread current, and resolves it only once its pull requests are merged;
 - asks the owner on the thread's decision card where `AskUserQuestion` is missing;
 - leaves the board's moves to the main session on the Mac, and names in the pull request each guard file it changed
   (`scripts/checks/`, `.githooks/`, `scripts/quality.sh`).

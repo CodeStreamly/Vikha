@@ -32,8 +32,8 @@ paths:
   new workspace without leaving the address or signing out, owned by the account the person chooses (#767).
 - **A role is any name and the rights ticked in it**, by kind of data and by how far each reaches; the name opens
   nothing. The ready roles are a set to start from (#440). Two developers may see different things.
-- **What belongs to the whole workspace** (a check, an automation, a problem of no single project, its own settings) is
-  changed only by a person who sees every project; one limited to some changes those projects' settings only.
+- **What is set for the whole workspace** (its own settings, a check or an automation of all of it) is changed only by a
+  person who sees every project; one limited to some changes those projects' own (`product/a-project-sets-its-own.md`).
 - **A workspace has several managers, each with their own projects**: a manager renames only the projects opened to
   them, the owner any (#129). One who sees only some projects gives theirs no name that reads as the id of another
   project, or as one payments or procurements are kept under.

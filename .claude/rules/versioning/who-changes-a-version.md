@@ -34,6 +34,6 @@ paths:
   variable `RELEASE_APP_CLIENT_ID`, its key in the secret `RELEASE_APP_PRIVATE_KEY`; `.github/workflows/release.yml`),
   so the release pull request's checks run with no person's approval (#363). Checks that wait for approval there mean
   the app's variable or key is gone: the owner makes a new key on the app's Credentials page.
-- **One release per batch, not per task.** `main` is the staging line: each task lands there after its green run and
-  no copy sees it; the release pull request gathers them. The agent merges it once the batch of tasks the owner named
-  is done (or he asks for a release), and does not wait on GitHub's checks between tasks.
+- **A release is one task or two** (`workflow/finish-before-starting.md`): the agent merges it the day they are on `main`
+  and green, and does not wait on GitHub's checks between tasks. One that changes the database goes at most once a day,
+  since the owner saves the hosted copy's data by hand before it (`agents/installed-copy.md`).
