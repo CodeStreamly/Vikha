@@ -11,8 +11,14 @@
  */
 import type { LeftOut, TaskStatus } from '@vikha/domain';
 import { z } from 'zod';
-import { leftToAct, planSources, readPlan, refreshPlan, refreshSummary } from '../application/planReading.ts';
-import { NotConnectedError } from '../application/ports.ts';
+import {
+  leftToAct,
+  planSources,
+  readPlan,
+  refreshingAnyway,
+  refreshPlan,
+  refreshSummary,
+} from '../application/planReading.ts';
 import { OF_COSTS, OF_PAYMENTS } from '../domain/needs.ts';
 import type { Narrowed, PlanAsk } from '../domain/planAsk.ts';
 import { RefusedError } from '../domain/recording.ts';
@@ -79,17 +85,16 @@ function partsRead(parts: Partial<Record<keyof LeftOut, unknown>>, filter: Narro
   return { ...parts, filter: { ...filter, leftOut: Object.fromEntries(leftOut) } };
 }
 
-/** The plan pulled again; a failed pull is reported and told as the page's Refresh tells it, a missing tracker only told. */
+/** The plan pulled again, or as it is kept where no tracker is connected; a failed pull is reported and told as the page's. */
 async function refreshed(
   services: Services,
   { answer }: z.infer<typeof REFRESH_ASK>,
   caller: Caller,
 ): Promise<unknown> {
-  const [sources, asker] = [planSources(services), askerOf(caller)];
+  const [sources, asker] = [refreshingAnyway(planSources(services)), askerOf(caller)];
   try {
     return answer === 'summary' ? await refreshSummary(sources, asker) : leftToAct(await refreshPlan(sources, asker));
   } catch (error) {
-    if (error instanceof NotConnectedError) throw new RefusedError(error.message);
     services.reporter.report(error, { source: 'mcp' });
     throw new RefusedError(`The refresh failed: ${firstLine(error)}`);
   }
@@ -119,8 +124,9 @@ export const READINGS: readonly Registering[] = [
   tool({
     ...{ name: 'read_payments', title: 'Read the payments and their receipts', hints: READS, need: OF_PAYMENTS.seen },
     description:
-      'Every payment with the money received on it, and those the chart could not place. One project’s: projects. ' +
-      'Those expected or paid in a period: from and to.',
+      'Every payment with the money received on it, and those the chart could not place. With no amount, amountWhy ' +
+      'says why; question, what one that may not come depends on; out, how one was taken out: none of these is agreed ' +
+      'money. One project’s: projects. Those expected or paid in a period: from and to.',
     input: z.object(PLACED),
     run: async (services, ask, caller) => {
       const { plan, filter } = await planFor(services, ask, caller);
@@ -130,7 +136,8 @@ export const READINGS: readonly Registering[] = [
   tool({
     ...{ name: 'read_costs', title: 'Read the procurements', hints: READS, need: OF_COSTS.seen, input: COSTS_ASK },
     description:
-      'Every procurement: tools, contractors and fees, with their log. One project’s: projects. Those somebody owns: ' +
+      'Every procurement: tools, contractors and fees, and the company’s other costs (kind overhead) by their category, ' +
+      'with their log. One project’s: projects; a cost of no project is the whole company’s. Those somebody owns: ' +
       'people. Those paid for in a period: from and to.',
     run: async (services, ask, caller) => {
       const { plan, filter } = await planFor(services, ask, caller);
@@ -143,7 +150,8 @@ export const READINGS: readonly Registering[] = [
 export const REFRESH: Registering = tool({
   ...{ name: 'refresh_plan', title: 'Pull the tasks again and rebuild the plan', input: REFRESH_ASK },
   description:
-    'Reads the task tracker again, as the page’s Refresh does. answer: summary says in short when the tasks were ' +
+    'Reads the task tracker again, as the page’s Refresh does; with none connected there is nothing to read, and the ' +
+    'answer is the plan as it is kept. answer: summary says in short when the tasks were ' +
     'read, how many there are, how many were added, changed or removed since the last read, how many problems are ' +
     'left to act on (problemCount) and what could not be read or placed (notes); read_plan then gives what of the plan you ' +
     'need. answer: plan gives the whole plan, which is long. Name the one you want: without it the answer is the ' +

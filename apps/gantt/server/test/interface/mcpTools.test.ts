@@ -156,20 +156,24 @@ test('an update the person confirms is still refused on a copy updated by comman
   ]);
 });
 
-test('a refresh with no tracker connected says why, as the page’s Refresh does, and reports nothing', async () => {
+test('with no tracker connected an agent’s refresh answers with the plan as it is kept, and reports nothing', async () => {
   const reporter = new KeptReports();
   const fetch = await app(undefined, { reporter });
-  const called = CALLED.extend({ isError: z.boolean() }).parse(
-    await result(fetch, 'tools/call', { name: 'refresh_plan', arguments: {} }),
+  const [plan, brought] = [await tool(fetch, 'refresh_plan'), await tool(fetch, 'refresh_plan', { answer: 'summary' })];
+  const kept: unknown = JSON.parse(await tool(fetch, 'read_plan'));
+  assert.deepEqual(
+    [JSON.parse(plan), z.object({ sinceLastRead: z.unknown() }).parse(JSON.parse(brought)), reporter.reports],
+    [kept, { sinceLastRead: { added: 0, changed: 0, removed: 0 } }, []],
   );
+});
+
+test('with no tracker connected the page’s Refresh is still told that there is none', async () => {
+  const fetch = await app();
   const page = await fetch(
     new Request('http://127.0.0.1/api/refresh', { method: 'POST', headers: { Host: '127.0.0.1' } }),
   );
-  const told = z.object({ error: z.string() }).parse(await page.json()).error;
-  assert.deepEqual(
-    [called.isError, called.content[0]?.text, page.status, reporter.reports.length],
-    [true, told, 409, 0],
-  );
+  const { reason } = z.object({ reason: z.string() }).parse(await page.json());
+  assert.deepEqual([page.status, reason], [409, 'not-connected']);
 });
 
 test('a refresh the tracker cannot answer is refused with the reason and reported', async () => {

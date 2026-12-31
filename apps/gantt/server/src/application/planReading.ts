@@ -22,7 +22,7 @@ import { without } from '../domain/recording.ts';
 import { problemsSeen } from '../domain/seenProblems.ts';
 import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
 import { workspaceSources, type WorkspaceGiven } from './copyParts.ts';
-import type { Clock, SettingsStore } from './ports.ts';
+import { NotConnectedError, type Clock, type SettingsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
 /** What the plan is read from: the plan as last built, the copy that knows who asks, the team's day, the shared settings. */
@@ -123,6 +123,22 @@ export async function readPlan(sources: ReadingSources, ask: PlanAsk, asker: Ask
   const kept = keptProblems(problems, asked.plan, [filter.applied, today]);
   const leftOut = { ...filter.leftOut, problems: problems.length - kept.length };
   return { ...asked, problems: kept, filter: { ...filter, leftOut } };
+}
+
+/** The plan pulled again or, with no tracker connected, as it is kept: there is nothing to pull then. */
+async function pulledOrKept(plans: RefreshSources['plans']): Promise<Built> {
+  try {
+    return await plans.refresh();
+  } catch (error) {
+    if (error instanceof NotConnectedError) return plans.last();
+    throw error;
+  }
+}
+
+/** The sources for whom no tracker connected is no failure: a refresh answers then with the plan as it is kept. */
+export function refreshingAnyway(sources: RefreshSources): RefreshSources {
+  const { plans } = sources;
+  return { ...sources, plans: { last: () => plans.last(), refresh: () => pulledOrKept(plans) } };
 }
 
 /** Pull the tasks again: the plan rebuilt and every problem found in it, as the one asking may see them. */
