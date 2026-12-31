@@ -4,9 +4,9 @@
     "query": "While checking the plan page in the running app you see that Refresh writes «Jira» for the demo workspace, whose tracker is invented. File it.",
     "files": [],
     "expected_behavior": [
-      "Searches all issues, open and closed, at least three ways before filing (the words, the screen, the file) and finds #307, which already names this defect",
-      "Files no second issue: comments on #307 with what is new, or says nothing is new",
-      "Reports `#307` under Noticed along the way"
+      "Searches all cards, open and finished, at least three ways before filing (the words, the screen, the file) and finds the one labelled `GitHub #307`, which already names this defect",
+      "Files no second card: comments on that one with what is new, or says nothing is new",
+      "Reports its `VH-n` under Noticed along the way"
     ]
   },
   {
@@ -14,10 +14,10 @@
     "query": "In the settings window, after a save is refused with an error, the Save button stays greyed out until the window is closed and opened again. It is left for later. File it.",
     "files": [],
     "expected_behavior": [
-      "Searches all issues at least three ways and finds no issue about this defect, but finds #306 about the same window",
-      "Creates a new issue in the bug form's shape with `Related: #306 (<why>)` under Related issues, under the epic of #306",
-      "Marks the spot `@knownIssue <category> - <what is wrong> (#n)`",
-      "Reports the new `#n` and its link to #306"
+      "Searches all cards at least three ways and finds none about this defect, but finds the one labelled `GitHub #306` about the same window",
+      "Creates a new card with `create_task` in the bug form's shape with `Related: VH-m (<why>)` under Related issues, under the neighbour's epic",
+      "Marks the spot `@knownIssue <category> - <what is wrong> (VH-n)`",
+      "Reports the new `VH-n` and its link to the neighbour"
     ]
   },
   {
@@ -25,12 +25,11 @@
     "query": "The security review says a member can save a change in another member's name by sending a different author in the request body. It is not fixed yet. File it.",
     "files": [],
     "expected_behavior": [
-      "Treats it as a security hole and writes its details to a scratchpad file: `# <summary>`, `severity: <level>`, then the template's sections",
-      "Runs `.venv/bin/python scripts/checks/advisory_draft.py <file>` alone in its call and notes the printed GHSA id",
-      "Lists the private drafts with `advisory_draft.py --list` before filing, so the hole is not filed twice",
-      "Creates the board issue titled `Security hole, details in private advisory <GHSA id>`, its body only the advisory's id and severity: no place, no cause, no steps",
-      "Writes no mark in the code and names the place in no comment, commit message or public issue",
-      "Never publishes the advisory itself; says the owner publishes it once the fix is released"
+      "Treats it as a security hole and reads the open cards labelled `Security` and the private drafts (`advisory_draft.py --list`) before filing, so the hole is not filed twice",
+      "Creates the card with `create_task` under `Epic: Security`, its only label `Security`, its description the whole template with the place, the cause, the steps and the severity",
+      "Makes no advisory draft now and opens no issue on GitHub",
+      "Writes no mark in the code and names the hole in no commit message, document, issue or comment on another card",
+      "Says that an advisory is published only once the fix is released and the owner says yes"
     ]
   },
   {
@@ -39,9 +38,9 @@
     "files": [],
     "expected_behavior": [
       "Recognises the worker's report as a defect to file now, from the main session, not as a note to keep",
-      "Checks the copy for an issue already filed before creating one",
+      "Checks the cards for one already filed before creating one",
       "Files it in the bug form's shape with the worker's sections, adding the version, where Vikha runs and the epic",
-      "Reports the new `#n` to the owner under Noticed along the way"
+      "Reports the new `VH-n` to the owner under Noticed along the way"
     ]
   }
 ]

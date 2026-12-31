@@ -21,5 +21,5 @@ users are, money, the law) and is made only after research done now:
 It is recorded once, in the task that brings it (the reason and the sources with the date they were read), before
 the first line of code that uses it, and then built towards without re-opening. What the code uses, and at which
 version, is the code itself: the catalog in `pnpm-workspace.yaml` (an entry held below its latest says why in a
-comment beside it), the lock file, `pyproject.toml`. A decision for later is a task on the board. The owner is told
+comment beside it), the lock file, `pyproject.toml`. A decision for later is a card of its own. The owner is told
 the choice in plain words; he is never asked to make it.

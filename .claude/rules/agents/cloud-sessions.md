@@ -11,5 +11,5 @@ so `bash scripts/quality.sh` cannot record a green run there. Such a session the
 - keeps its thread current: the checklist shows the true state of each step, every result and blocker is posted
   when it happens, and the thread is resolved only once its pull requests are merged;
 - asks the owner on the thread's decision card where `AskUserQuestion` is missing;
-- leaves the board's moves to the main session on the Mac, and names in the pull request each guard file it changed
+- leaves the cards' moves to the main session on the Mac, and names in the pull request each guard file it changed
   (`scripts/checks/`, `.githooks/`, `scripts/quality.sh`).

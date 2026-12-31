@@ -1,10 +1,10 @@
 # One task, one agent, one copy of the repository
 
 - The copy is a worktree on the Mac (the `worker` subagent, brought in by the skill `bring-in-a-worktree`) or a cloud
-  session. Independent tasks run at the same time; a task that needs another waits on it through the issue's
-  `blocked by` (the skill `move-a-task`), never by an agent watching another.
+  session. Independent tasks run at the same time; a task that needs another waits on it through its card's
+  blockers (the skill `move-a-task`), never by an agent watching another.
 - The main session shares work out unasked: at a session's start, when a task goes to the gate and when a worker ends,
-  the board's tasks that wait on nobody go to workers, up to three at once. The gate, the commits, the board and the
+  the cards that wait on nobody go to workers, up to three at once. The gate, the commits, the cards and the
   owner stay with it; its report says who works on what, or why nobody does.
 - The stages of one big task run in parallel once the contract between them is in as code (the skill
   `create-business-requirements`, step 7); never one agent per layer of the same app.

@@ -20,6 +20,6 @@
 
 # Compact instructions
 
-Keep the open items of the task list with their issue numbers, the files changed and not committed, the last gate's
+Keep the open items of the task list with their cards' keys, the files changed and not committed, the last gate's
 result (green, or the red stages), the running background commands and agents, and every decision of the owner in
 his own words, never retold.

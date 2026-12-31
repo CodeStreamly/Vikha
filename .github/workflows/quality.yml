@@ -18,8 +18,6 @@ on:
 
 permissions:
   contents: read
-  # known-issues and docs-site read each issue's state here, where the task copy (Docs/Tasks/) is absent.
-  issues: read
 
 concurrency:
   group: quality-${{ github.ref }}

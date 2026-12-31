@@ -15,4 +15,4 @@ paths:
   (its default cooldown), and a younger one stops the install (`minimumReleaseAgeStrict`) instead of being exempted.
 - Every entry sits at its newest release; one held below says what holds it in a comment
   beside its catalog entry. A major
-  moves on its own, as a task on the board.
+  moves on its own, as a card of its own.

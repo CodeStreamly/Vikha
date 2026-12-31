@@ -1,17 +1,17 @@
-# Every task is one issue on the GitHub board
+# Every task is one card in Vikha
 
-- A task is an issue on the GitHub board (CodeStreamly project 1), created there only; its id is the issue number, its
-  status the board's Status column. No work starts without one, apart from a defect fixed on the spot
+- A task is a card of project VH in the hosted Vikha, made there only; its id is its key `VH-<n>` (`#<n>`: an issue on
+  GitHub, on a card its label `GitHub #<n>`). No work starts without one, apart from a defect fixed on the spot
   (`agents/defects.md`) and a small change to the checks or the docs (a `fix`, `chore` or `docs` commit).
-- A feature that changes a screen starts on the board's Design view and is Dev's only once the design session sets it
-  to Todo, its design version out, unless the owner says to build it first (`code-documentation/design-marks.md`). A
-  defect or a technical task starts in Todo.
-- It is started, closed, blocked and paused by the skill `move-a-task`; its copy to read is `Docs/Tasks/`
-  (`workflow/task-copy.md`), pulled before picking a task.
-- Every task is a sub-issue of one epic (type Epic, titled `Epic: <area>`); a task that fits no epic gets a new epic.
+- A feature that changes a screen starts in Elicited and is Dev's only once the design session sets it
+  to To Do, its design version out, unless the owner says to build it first (`code-documentation/design-marks.md`). A
+  defect or a technical task starts in To Do.
+- It is picked, moved and commented on by the skill `move-a-task`: what is asked, answered or decided about a task
+  stands on its card. The checks read `Docs/Tasks/cards.json` (`workflow/task-copy.md`).
+- Every task is a child of one epic (type `epic`, titled `Epic: <area>`); a task that fits no epic gets a new epic.
 - A new task is cut only from an agreed decision or a design record; anything else is a question to the owner.
-- A feature is written by the skill `create-business-requirements`, a defect by `create-bug-report`: no issue is
+- A feature is written by the skill `create-business-requirements`, a defect by `create-bug-report`: no card is
   written by hand. Each criterion is checked by a test that carries its number (`test('AC2: ...')`), written first.
 - The order: first a security hole (`agents/defects.md`), then the tasks that guard the work itself (hooks, gates, the
-  rules agents follow), then infrastructure, then product. Within a group, the lowest-numbered task in Todo whose
+  rules agents follow), then infrastructure, then product. Within a group, the lowest-numbered card in To Do whose
   blockers are done, unless the owner names one.

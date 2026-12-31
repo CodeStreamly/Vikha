@@ -3,26 +3,22 @@
 """Commit messages: Conventional Commits with the task as scope, and `!` on a change a self-hoster must act on.
 
 The shape (`.claude/rules/workflow/`, `.claude/rules/versioning/`), its parts each after an empty line:
-`<type>(<scope>)!: <subject>`, the body, then the footers `Refs #<n>` and
+`<type>(<scope>)!: <subject>`, the body, then the footers `Refs VH-<n>` and
 `BREAKING CHANGE: <what someone who hosts Vikha must do>`.
 
-`type` is one of TYPES; `scope` is optional, the task's issue (`#52`) or one lowercase word; `!` and the footer mark a
-breaking change. A feat or perf commit, or a `fix(#52)`, names its board issue in a footer (`issue_footer.py`); a pull
-request's title needs none. The subject starts in lower case and ends without a full stop; the first line is at most 100
-characters. Merges, reverts and fixups git writes itself pass as they are.
+`type` is one of TYPES; `scope` is optional, the task's card (`VH-52`), an issue (`#52`) or one lowercase word; `!` and
+the footer mark a breaking change. A feat or perf commit, or a `fix(VH-52)`, names its card in a footer
+(`issue_footer.py`); a range and a title are held to the shape alone. The subject starts in lower case, no full stop;
+the first line has at most 100 characters. What git writes itself (a merge, a revert, a fixup) passes. Standard library
+only: git's hook and GitHub Actions run it on the system's python3.
 
 A change is breaking when the diff adds a name to an `.env.example`, adds a migration line that drops, renames or
 changes the type of something, or removes an HTTP route or an MCP tool (a route string or a `registerTool` name that
 the diff removes and does not add back). Such a change needs the `!` or the footer; any breaking one its upgrade file.
 
-    python scripts/checks/commit_message.py hook            Claude Code's PreToolUse hook on `git commit`: the
-                                                            message from the command, the diff of the working tree
-    python scripts/checks/commit_message.py msg <file>      git's commit-msg hook (.githooks/commit-msg): the
-                                                            message file, the staged diff
-    python scripts/checks/commit_message.py range <a> <b>   every commit in a..b with its own diff (GitHub Actions)
-    python scripts/checks/commit_message.py title <text>    a pull request's title (GitHub Actions)
-
-Standard library only: git's hook and GitHub Actions run it on the system's python3.
+    commit_message.py hook            Claude Code's PreToolUse hook on `git commit`: the diff of the working tree
+    commit_message.py msg <file>      git's commit-msg hook (.githooks/commit-msg): the staged diff
+    commit_message.py range <a> <b> | title <text>    on GitHub: every commit in a..b; a pull request's title
 """
 
 from __future__ import annotations
@@ -33,22 +29,22 @@ import sys
 from pathlib import Path
 
 from breaking import UPGRADE_HINT, adds_upgrade_file, breaking_reasons
+from card_refs import Known, known_cards
 from closed_issues import range_shas
 from commit_gate import ROOT, UNCHAINED_HINT, actions_in, bash_call, git, unchained, worktree_tree
 from git_calls import unquoted
-from issue_footer import issue_problems
+from issue_footer import BREAKING, issue_problems
 from parsing import deny, group, shell_words, stdin_text
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
 
 TYPES: tuple[str, ...] = ("feat", "fix", "perf", "refactor", "docs", "test", "build", "ci", "chore", "style", "revert")
 HEADER = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^()]*)\))?(?P<bang>!)?:(?P<subject>(?: .*)?)$")
-SCOPE = re.compile(r"^(?:#\d+|VK-\d+|[a-z][a-z0-9-]*)$")  # VK-<n>: a task's id while tasks lived in files
+SCOPE = re.compile(r"^(?:(?:#|VH-|VK-)\d+|[a-z][a-z0-9-]*)$")  # VK-<n>: a task's id while tasks lived in files
 GIT_WROTE = ("Merge ", 'Revert "', "fixup! ", "squash! ", "amend! ")
-FOOTER = re.compile(r"^BREAKING[ -]CHANGE: \S", re.MULTILINE)
 MAX_HEADER = 100
 SCISSORS = "# ------------------------ >8 ------------------------"
-EXAMPLE = "feat(#52): the tasks come from the board"
+EXAMPLE = "feat(VH-52): the tasks come from Vikha"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 SHORT_M = re.compile(r"-[a-zA-Z]*m")  # -m, or short flags ending in it: -am
@@ -100,7 +96,7 @@ def header_problems(match: re.Match[str]) -> list[str]:
         found.append(f"`{kind}` is not a type; use one of {', '.join(TYPES)}")
     scope = group(match, "scope")
     if scope and not SCOPE.match(scope):
-        found.append(f"the scope `{scope}` is neither a task's issue (#52) nor one lowercase word")
+        found.append(f"the scope `{scope}` is neither a task's card (VH-52) nor one lowercase word")
     subject = group(match, "subject")[1:]
     if not subject.strip():
         found.append("the subject is empty")
@@ -115,12 +111,12 @@ def marked_breaking(message: str) -> bool:
     """Does the message say it is breaking: `!` before the colon, or a `BREAKING CHANGE:` footer."""
     lines = lines_of(message)
     match = HEADER.match(lines[0]) if lines else None
-    return bool(match and match.group("bang")) or bool(FOOTER.search("\n".join(lines)))
+    return bool(match and match.group("bang")) or bool(BREAKING.search("\n".join(lines)))
 
 
-def verdict(message: str, diff: str | None, *, needs_issue: bool = True) -> str | None:
+def verdict(message: str, diff: str | None, cards: Known = None) -> str | None:
     """Everything wrong with the message for this diff (None: no diff to judge), with what to write; None if none."""
-    found = problems(message) + (issue_problems(lines_of(message)) if needs_issue else [])
+    found = problems(message) + issue_problems(lines_of(message), cards)
     reasons, marked = breaking_reasons(diff or ""), marked_breaking(message)
     if diff is not None and (reasons or marked) and not adds_upgrade_file(diff):
         found.append(UPGRADE_HINT)
@@ -129,13 +125,18 @@ def verdict(message: str, diff: str | None, *, needs_issue: bool = True) -> str 
             "this change is breaking (" + "; ".join(reasons) + "): write `<type>(<scope>)!: <subject>` and add a "
             "footer line `BREAKING CHANGE: <what someone who hosts Vikha must do>`"
         )
+    return told(found)
+
+
+def told(found: list[str]) -> str | None:
+    """What is wrong as one answer, with the shape to write; None when nothing is."""
     if not found:
         return None
     return (
         "commit message: "
         + "; ".join(found)
         + f". Write `<type>(<scope>): <subject>`, for example `{EXAMPLE}` (types: {', '.join(TYPES)}; the scope is "
-        "the task's issue). See .claude/rules/versioning/."
+        "the task's card). See .claude/rules/versioning/."
     )
 
 
@@ -193,7 +194,7 @@ def hook(payload: str, root: Path = ROOT) -> str | None:
     if call is None or "commit" not in actions_in(*call, root):
         return None
     message = message_in(call[0])
-    reason = None if message is None else verdict(message, worktree_diff(root))
+    reason = None if message is None else verdict(message, worktree_diff(root), known_cards(root))
     return reason + UNCHAINED_HINT if reason and unchained(call[0]) else reason
 
 
@@ -201,7 +202,7 @@ def commit_msg(message_file: Path, repo: Path) -> int:
     """git's commit-msg hook: the message file against the staged diff."""
     message = message_file.read_text(encoding="utf-8")
     diff = git(repo, "diff", "--cached", "--no-color", "--no-ext-diff", "-U0")
-    return fail_on(verdict(message, diff))
+    return fail_on(verdict(message, diff, known_cards(repo)))
 
 
 def commit_range(base: str, head: str, repo: Path) -> int:
@@ -223,10 +224,9 @@ def commit_range(base: str, head: str, repo: Path) -> int:
 
 def fail_on(reason: str | None) -> int:
     """Print the reason on stderr; exit 1 when there is one."""
-    if reason is None:
-        return 0
-    print(reason, file=sys.stderr)
-    return 1
+    if reason is not None:
+        print(reason, file=sys.stderr)
+    return int(reason is not None)
 
 
 def main(argv: list[str]) -> int:
@@ -240,7 +240,7 @@ def main(argv: list[str]) -> int:
         case ["range", base, head]:
             return commit_range(base, head, Path.cwd())
         case ["title", text]:
-            return fail_on(verdict(text, None, needs_issue=False))
+            return fail_on(told(problems(text)))
         case _:
             print(__doc__, file=sys.stderr)
             return 2

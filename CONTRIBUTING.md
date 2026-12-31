@@ -14,11 +14,10 @@ Running the app itself: [`README.md`](README.md) → Quick start and [`apps/gant
 
 ## Picking work
 
-Work comes from the issues on the project board (CodeStreamly project 1); `Docs/Tasks/` (`.claude/rules/workflow/tasks.md`)
-holds a read-only copy of it that git does not keep. Take the lowest-numbered issue in `Backlog/` whose
-`needs` are all in `Done/`, unless one is agreed with you. A task is cut only from an agreed product decision or a
-design record: if what you want to build has no issue, open a feature request first. A task changes only on GitHub;
-the copy is pulled again with `.venv/bin/python scripts/checks/tasks_pull.py`.
+CodeStreamly plans its own work in Vikha itself, as cards with a key `VH-<n>` that only the team sees
+(`.claude/rules/workflow/tasks.md`). From outside the way in is an issue on GitHub: take one that is open and say there
+that you do, or open a feature request first when what you want to build has none, since a task is cut only from an
+agreed product decision or a design record.
 
 ## The rules that always hold
 
@@ -49,6 +48,9 @@ chore: newer Prettier
 Types: `feat` (a new capability; a minor release), `fix` and `perf` (a patch release), `refactor`, `test`, `docs`,
 `build`, `ci`, `chore`, `style`, `revert` (no release). The subject starts in lower case and has no full stop; the
 first line is at most 100 characters; a body, if any, after an empty line.
+
+A `feat` or `perf` commit, and a `fix` with a number in its scope, ends with a footer line that names its issue:
+`Refs #19`. The team's own commits name their card there, `VH-<n>`: you need none, and never make one up.
 
 **Breaking changes.** A change is breaking when someone who hosts Vikha must do something by hand to upgrade: a new
 required setting, a manual migration step, a migration that drops, renames or changes a type, a removed or changed

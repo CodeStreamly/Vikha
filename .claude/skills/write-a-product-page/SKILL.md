@@ -20,7 +20,7 @@ One page answers one question, in the words of the person who asks it. It goes i
    - New: a line where it belongs. A page of its own when it answers a question of its own, or when the page would grow
      past what the check allows: then a question moves out whole, no fact is cut to fit.
    - Reached by no screen and no tool, or drawn and not kept: not described. Only its line under «Not yet» stays,
-     reworded when a part of it is done, gone when all it says is done, though its issue is open. Offered and then
+     reworded when a part of it is done, gone when all it says is done, though its card is open. Offered and then
      refused: that line says so.
 4. **Read the truth**: the code and its tests, the decision in `.claude/rules/product/`, the agent's tool. That a thing
    is drawn in the bundle does not mean it works: see in `web/src/presentation/` (`savingProps.ts`, `ganttPage.ts`) that
@@ -29,7 +29,7 @@ One page answers one question, in the words of the person who asks it. It goes i
    says «always». A worker, who does not start the app, lists in the report what to look at.
 5. **Write in this order**: what a person gets; how it works, with one example in figures where there is a sum or a day;
    who may do it; with an agent; `## Not yet` (in a hub `## Not built yet`: what the whole area lacks), each line with
-   an open issue in its first row; the links to the code. `Docs/Product/money/expected.md` is one done well. No plans,
+   an open card in its first row; the links to the code. `Docs/Product/money/expected.md` is one done well. No plans,
    no reasons, no announcement of a version; every «it» has something clear to stand for.
 6. **Where Vikha does otherwise than the page would have to say**, that is a defect (`agents/defects.md`), never
    smoothed over in the text: the page says what holds today; a worker lists the defect in the report.

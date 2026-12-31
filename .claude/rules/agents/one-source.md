@@ -5,7 +5,7 @@ Never copied, redrawn or restated elsewhere:
 - a product decision (how Vikha works, for longer than one task) in `.claude/rules/product/`, our Confluence;
 - what a person can do in Vikha in `Docs/Product/`;
 - a technical decision in the task that brings it (`agents/technical-decisions.md`);
-- the work to do in its task on the board: a link to the decision it builds and the criteria its tests check, never
+- the work to do on its card in Vikha: a link to the decision it builds and the criteria its tests check, never
   the decision told again; its stage plan says how it is built;
 - a version in its catalog, any other rule in `.claude/rules/`;
 - what the code is and does in the code and its TSDoc: no document, rule or skill retells a folder's layout, a list of

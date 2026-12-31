@@ -8,9 +8,10 @@ import json
 from pathlib import Path
 
 import docs_site
-import known_issues
 import pytest
+from card_fakes import make_cards
 from parsing import Json
+from repo import ROOT
 
 CLEAN = "# Page\n\nText.\n\n```html\n<!-- inside code is fine -->\n```\n"
 SKIP = "is a file Mintlify never publishes (as a page, an import or a symlink): link to it on GitHub"
@@ -29,7 +30,7 @@ def test_clean_pages_and_their_imports_pass(tmp_path: Path, capsys: pytest.Captu
     nested: Json = {"group": "Inner", "pages": ["Docs/Stack"]}
     files = {"start.md": CLEAN, "Docs/Stack.mdx": "import Note from '/Docs/note.md';\n", "Docs/note.md": CLEAN}
     root = make_root(tmp_path, ["start", nested], files)
-    assert docs_site.main(root) == 0
+    assert docs_site.check(root, make_cards()) == 0
     assert capsys.readouterr().out == "2 pages and 1 imported file build as MDX\n"
 
 
@@ -42,7 +43,7 @@ def test_an_html_comment_in_a_page_or_an_imported_file_fails(
         "Docs/note.md": "<!-- start -->\n",
     }
     root = make_root(tmp_path, ["start", "Docs/Quality"], files)
-    assert docs_site.main(root) == 1
+    assert docs_site.check(root, make_cards()) == 1
     assert capsys.readouterr().err.splitlines() == [
         "start.md:1: an HTML comment, which MDX cannot parse: write [//]: # 'text'",
         "Docs/note.md:1: an HTML comment, which MDX cannot parse: write [//]: # 'text'",
@@ -53,7 +54,7 @@ def test_a_missing_page_and_a_file_mintlify_skips_fail(tmp_path: Path, capsys: p
     files = {"CONTRIBUTING.md": CLEAN, "deploy/README.md": CLEAN, "index.mdx": "import Readme from '/README.md';\n"}
     root = make_root(tmp_path, ["gone", "CONTRIBUTING", "deploy/README", "index", "linked"], files)
     (root / "linked.md").symlink_to("deploy/README.md")
-    assert docs_site.main(root) == 1
+    assert docs_site.check(root, make_cards()) == 1
     assert capsys.readouterr().err.splitlines() == [
         "docs.json: page gone has no gone.mdx or gone.md",
         f"CONTRIBUTING.md {SKIP}",
@@ -65,15 +66,9 @@ def test_a_missing_page_and_a_file_mintlify_skips_fail(tmp_path: Path, capsys: p
 
 def test_a_docs_json_that_does_not_parse_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     (tmp_path / "docs.json").write_text("{")
-    assert docs_site.main(tmp_path) == 1
+    assert docs_site.check(tmp_path, make_cards()) == 1
     assert capsys.readouterr().err.startswith("docs.json: not JSON")
 
 
-def every_issue_open(_root: Path) -> dict[int, str]:
-    """No board in a test: the stage itself reads the issues' states."""
-    return dict.fromkeys(range(1, 100_000), "Backlog")
-
-
-def test_the_repository_site_builds(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(known_issues, "board_states", every_issue_open)
-    assert docs_site.main() == 0
+def test_the_repository_site_builds() -> None:
+    assert docs_site.check(ROOT, None) == 0  # no card is read in a test: the stage itself reads them

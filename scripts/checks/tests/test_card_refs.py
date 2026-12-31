@@ -15,7 +15,7 @@ from parsing import Json, Unparsed
 
 OPEN: Json = {"key": "VH-52", "status": "Paused", "isOpen": True, "labels": ["product", "GitHub #235"]}
 DONE: Json = {"key": "VH-7", "status": "Released", "isOpen": False, "labels": []}
-BOTH: Json = [OPEN, DONE]
+BOTH: Json = {"asOf": "2026-12-31T13:40:00+00:00", "cards": [OPEN, DONE]}
 TEXT = json.dumps(BOTH)
 
 
@@ -36,9 +36,13 @@ def test_an_issue_is_found_by_its_label_and_never_by_a_card_of_the_same_number()
         "{",
         "{}",
         "[]",
-        "[1]",
-        '[{"key": 1}]',
-        '[{"key": "VH-1", "status": "Done", "isOpen": false, "labels": null}]',
+        '{"cards": {}}',
+        '{"cards": []}',
+        '{"cards": [1]}',
+        '{"cards": [{"key": 1}]}',
+        '{"cards": [{"key": "VH-1", "status": "Done", "labels": []}]}',
+        '{"cards": [{"key": "VH-1", "status": "Done", "isOpen": false, "labels": null}]}',
+        '{"cards": [{"key": "VH-1", "status": "Done", "isOpen": false, "labels": []}, "noise"]}',
     ],
 )
 def test_a_file_that_is_no_list_of_cards_says_what_to_run(text: str) -> None:

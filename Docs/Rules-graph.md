@@ -170,6 +170,7 @@ flowchart LR
   design_when_the_design_lacks_something --> agents_defects
   design_when_the_design_lacks_something --> code_documentation_design_marks
   design_when_the_design_lacks_something --> design_take_every_new_version
+  naming_by_layer --> workflow_tasks
   naming_identifiers --> naming_by_layer
   naming_identifiers --> naming_what_holds_each_line
   naming_scope --> database_naming

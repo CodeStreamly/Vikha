@@ -51,9 +51,17 @@ class Cards:
         return self.by_issue.get(ref) if ref.startswith("#") else self.by_key.get(ref)
 
 
+type Known = Cards | Unparsed | None  # the cards, why they cannot be read, or none here: only the shape is checked
+
+
 def refs(text: str) -> list[str]:
     """Each `VH-<n>` and `#<n>` of the text as written, in order."""
     return firsts(REF, text)
+
+
+def unknown(ref: str) -> str:
+    """What to say of a reference no card answers to."""
+    return f"{ref} has no card: name the card itself" if ref.startswith("#") else f"{ref} is not among the cards: {RUN}"
 
 
 def card_of(value: Json) -> Card | None:
@@ -73,15 +81,16 @@ def read(text: str) -> Cards | Unparsed:
     document = parse_json(text)
     if isinstance(document, Unparsed):
         return Unparsed(f"{FILE} is {document.reason}: {RUN}")
-    found = [card_of(value) for value in document] if isinstance(document, list) else []
+    lines = document.get("cards") if isinstance(document, dict) else None
+    found = [card_of(value) for value in lines] if isinstance(lines, list) else []
     cards = [card for card in found if card is not None]
     if not cards or len(cards) != len(found):
-        return Unparsed(f"{FILE} is not a list of cards: {RUN}")
+        return Unparsed(f"{FILE} holds no list of cards: {RUN}")
     by_issue = {issue: card for card in cards for label in card.labels for issue in firsts(ISSUE_LABEL, label)}
     return Cards({card.key: card for card in cards}, by_issue)
 
 
-def known_cards(root: Path) -> Cards | Unparsed | None:
+def known_cards(root: Path) -> Known:
     """The cards this copy judges by, why they cannot be read, or None where only the shape is checked."""
     if not git(root, "config", "--local", "--get", SITE):
         return None

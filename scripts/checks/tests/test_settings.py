@@ -132,6 +132,7 @@ def test_the_permissions_deny_the_approvals_and_ask_before_every_guard() -> None
     permissions = TypeAdapter(Guarded).validate_json((ROOT / ".claude/settings.json").read_bytes())["permissions"]
     rules = {f"Edit({glob if glob.startswith('**') else '/' + glob})" for glob in GUARDS}
     copy = {f"Edit(/Docs/Tasks/{folder}/**)" for folder in ("Backlog", "In Progress", "Done")}  # tasks_pull.py's
+    copy.add("Edit(/Docs/Tasks/cards.json)")  # cards.py's
     assert set(permissions["deny"]) == {f"Edit(/{APPROVALS})", *copy}  # Edit(path) covers Write and NotebookEdit too
     # the owner's own choice: under scripts/checks only a module that runs outside the sandbox asks him, by a rule of
     # its own (the test below); no rule covers the whole folder (the sandbox still keeps Bash out of it)

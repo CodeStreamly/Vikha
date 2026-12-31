@@ -1,6 +1,6 @@
 ---
 name: worker
-description: Does one Vikha task (a board issue) in its own git worktree - code and tests, checked with the stages' own commands, handed back uncommitted for the main session's gate. Use it for every task handed off from the main session, so parallel tasks never share a working copy.
+description: Does one Vikha task (a card, VH-n) in its own git worktree - code and tests, checked with the stages' own commands, handed back uncommitted for the main session's gate. Use it for every task handed off from the main session, so parallel tasks never share a working copy.
 isolation: worktree
 model: opus
 effort: medium
@@ -16,7 +16,7 @@ worktree is ready: `scripts/worktree_create.sh` ran `bash scripts/setup.sh` in i
 - Git: read only. Never commit, push, merge, rebase, switch branch or touch another worktree. `bash scripts/quality.sh`
   runs only in the main copy (`scripts/checks/sandbox_exit_guard.py` refuses it in a worktree, where an agent could
   write the gate's own code), so the main session takes your changes, runs the gate and commits them with the task's
-  board issue in the footer (`.claude/rules/workflow/commit-messages.md`).
+  card in the footer (`.claude/rules/workflow/commit-messages.md`).
 - Check your work with the stages' own commands inside the sandbox: the tests, `eslint`, `prettier --check`, `tsc`,
   the repository checks' tests, whichever cover the files you changed. Run light, since the main session's full run may
   go beside yours: single test files with two test workers, never a whole suite or Stryker. The two at once overload
@@ -29,7 +29,7 @@ worktree is ready: `scripts/worktree_create.sh` ran `bash scripts/setup.sh` in i
 - Never start the app or `docker compose`: the app on port 63200 runs from the main copy only. Tests use their own
   throwaway databases (`TEST_DATABASE_URL`); never the live one.
 - Never record the guard manifest: the main session reviews guard changes and records them after the merge.
-- A defect you see that is not your task's: you cannot reach GitHub, so hand it back in the bug form's shape
+- A defect you see that is not your task's: you make and change no card, so hand it back in the bug form's shape
   (`.claude/skills/create-bug-report/template.md`), and say when it is a security hole; the main session fixes or
   files it (`.claude/rules/agents/defects.md`). A security hole gets no mark and no comment in the code.
 - Make the smallest change that does the task whole. A change outside it that would help is proposed in your report,

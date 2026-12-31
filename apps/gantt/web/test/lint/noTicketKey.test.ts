@@ -29,6 +29,26 @@ void test('passes a range, a lower-case word with a number, and a key in a strin
   assert.deepEqual(findings('no-ticket-key', code), []);
 });
 
+void test('passes the card a known issue names at the end of its words, on whichever line', () => {
+  const code =
+    '/**\n * Adds.\n *\n * @knownIssue scope - not kept yet (VH-24): refused\n * @knownIssue design - drawn\n * later (VH-7)\n */\nconst a = 1;\n';
+  assert.deepEqual(findings('no-ticket-key', code), []);
+});
+
+void test('reports a card named beside the mark, in the words of another tag, bare, or of another project', () => {
+  const comments = [
+    '/** Adds (VH-24). */',
+    '/**\n * Adds (VH-24).\n *\n * @knownIssue scope - not kept yet (VH-7)\n */',
+    '/**\n * @knownIssue scope - not kept yet (VH-7)\n * @perf cached (VH-24)\n */',
+    '/** @knownIssue scope - not kept since VH-24 (VH-7) */',
+    '/** @knownIssue scope - not kept yet (AB-24) */',
+  ];
+  assert.deepEqual(
+    comments.map((comment) => findings('no-ticket-key', `${comment}\nconst a = 1;\n`)),
+    comments.map(() => ['1:key']),
+  );
+});
+
 void test('the report names the key it found', () => {
   assert.deepEqual(
     texts('no-ticket-key', '/** Fixed in VK-12. */\nconst a = 1;\n').map((text) => text.slice(0, 22)),

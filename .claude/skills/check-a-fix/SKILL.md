@@ -20,16 +20,16 @@ that makes the reported case work and breaks the one next to it is not a fix.
 2. **The test first (confirmation).** A test at the lowest level that can see the defect (domain, then application,
    then interface, then the page: `architecture/tests.md`) fails on the old code, then passes on the fix. It stays as
    the regression test, named for the behaviour, not the bug number.
-3. **The way back (state transitions).** Every state the fix touches is entered and left again: collapse and expand,
+3. **The same mistake elsewhere (error guessing), before the fix.** Search for the same pattern near it and in other
+   places: each one found gets its own failing test, then all are fixed together; one left for later becomes a task.
+4. **The way back (state transitions).** Every state the fix touches is entered and left again: collapse and expand,
    open and close, add and remove, sign in and out, a setting on and off. The control that leads out of a state stays
    visible and works in that state. A rule with states gets a table test of its transitions, including the ones that
    must be refused.
-4. **The neighbours (regression).** Each place from step 1 still does what it did: its existing tests, and on the
+5. **The neighbours (regression).** Each place from step 1 still does what it did: its existing tests, and on the
    page the controls beside the changed one keep their place, size and action.
-5. **The edges (boundary values, equivalence classes).** Empty, one, many; the first and last day, a month's end, a
+6. **The edges (boundary values, equivalence classes).** Empty, one, many; the first and last day, a month's end, a
    leap day, time zones; zero, a negative amount, the largest one; the longest name; a person without the right; the
    narrowest and widest screen, both themes and languages.
-6. **The same mistake elsewhere (error guessing).** Search for the same pattern in other places; each hit is fixed in
-   this change or becomes a task.
 7. **Seen where it shows.** A fix that shows on the page is checked in the running app (Done means, 1): the fixed case
    and the way back, with a screenshot of each.

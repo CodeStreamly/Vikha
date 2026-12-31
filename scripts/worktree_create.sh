@@ -4,9 +4,9 @@
 # Claude Code's WorktreeCreate hook (.claude/settings.json): a new worktree that is ready to work in.
 #
 # Claude Code calls it for the `worker` subagent (`isolation: worktree`), the only way work gets a worktree: the main
-# session hands each task to a worker and gives it the board issue number in the brief. The hook gets only the name
-# Claude Code generated, no issue, so it refuses nothing: the tie between the work and its issue is the commit footer
-# (every feat, fix or perf commit says `Refs #<n>`, the last one `Closes #<n>`), held by
+# session hands each task to a worker and gives it the card's key in the brief. The hook gets only the name
+# Claude Code generated, no key, so it refuses nothing: the tie between the work and its card is the commit footer
+# (every feat or perf commit, and a fix of a card, says `Refs VH-<n>`, the last one `Closes VH-<n>`), held by
 # scripts/checks/commit_message.py. A name is never reused before its branch is merged: Claude Code overwrites the
 # branch worktree-<name> without checking. The hook replaces Claude Code's own `git worktree add`, so it makes the
 # worktree the same way (.claude/worktrees/<name>, branch

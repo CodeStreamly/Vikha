@@ -1,6 +1,6 @@
 # Three bug reports done well
 
-Two plain defects, filed whole in public, and a security hole, filed privately first.
+Two plain defects, filed whole, and a security hole, filed privately first. The keys they name are invented.
 
 - [A wrong result seen in a live check](#a-wrong-result-seen-in-a-live-check)
 - [A wrong result a test found](#a-wrong-result-a-test-found)
@@ -46,7 +46,7 @@ a live check
 
 ### Related issues
 
-Related: #268 (what Refresh says for a workspace with no tracker)
+Related: VH-1268 (what Refresh says for a workspace with no tracker)
 
 ## A wrong result a test found
 
@@ -90,35 +90,53 @@ a test
 
 ### Related issues
 
-Related: #316 (who may move the calendar)
+Related: VH-1316 (who may move the calendar)
 
 ## A security hole not fixed yet (an invented one)
 
-The file given to `advisory_draft.py`, private until the owner publishes it:
+The card, title `A receipt's file is served to anyone who has its address`, under `Epic: Security`, label `Security`
+alone, description:
 
-```text
-# A receipt's file is served to anyone who has its address
-severity: high
+```markdown
+### Version
 
-Version: `main` at 1a2b3c4.
+`main` at 1a2b3c4
+
+### What happened
 
 `GET /api/receipts/<id>/file` answers without asking who calls, so a person of another workspace, or nobody signed
 in, who learns the address reads the receipt.
 
-Steps to reproduce:
+### What should happen
+
+The file is served only to a person who may see its payment (`.claude/rules/security/`).
+
+### Steps to reproduce
 
 1. Sign in to workspace Acme and copy a receipt file's address.
 2. Sign out, or sign in to workspace Lumen Works, and open the address.
 3. The file is served.
 
-What should happen: the file is served only to a person who may see its payment (`.claude/rules/security/`).
+### Where Vikha runs
+
+Locally for development
+
+### Where in Vikha
+
+`GET /api/receipts/<id>/file`
+
+### Severity
+
+critical: anyone from outside
+
+### How it was found
+
+the security review
+
+### Related issues
+
+None found
 ```
 
-The board's issue, public, title `Security hole, details in private advisory GHSA-xxxx-xxxx-xxxx`, body:
-
-```markdown
-Details are in a private security advisory, GHSA-xxxx-xxxx-xxxx (severity high), until the fix is released
-(`SECURITY.md`).
-```
-
-The code: no mark. The hole is fixed next; once the fix is released the issue gets the advisory's text.
+The code: no mark. The hole is fixed next, and nothing outside Vikha tells of it before its release; then the owner is
+asked whether to publish an advisory.
