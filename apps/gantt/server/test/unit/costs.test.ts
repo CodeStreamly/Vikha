@@ -68,6 +68,7 @@ test.each([
   [makeTool({ seats: 0 }), 'seats: a whole number, 1 or more'],
   [makeTool({ payments: ['PL-1'] }), 'only a fee names the client payments it was paid for'],
   [makeFee({ currency: 'EUR', rate: 0 }), 'the rate must be above zero'],
+  [makeFee({ currency: 'EUR', rate: 1e12, rateSource: 'manual' }), 'the rate must be above zero'],
   [makeFee({ currency: 'EUR', rate: 1.1 }), 'the rate needs its source (nbu or manual)'],
   [makeFee({ note: 'x'.repeat(2001) }), 'the note is up to 2000 characters'],
 ] satisfies [GanttCost, string][])('what cannot be kept says why: %#', (cost, reason) => {
@@ -77,6 +78,11 @@ test.each([
 test('a fee in another currency with its rate is kept', () => {
   const kept = checked(makeFee({ currency: 'EUR', rate: 1.08, rateSource: 'nbu' }), makeChange(), KNOWN);
   assert.deepEqual([kept.rate, kept.rateSource], [1.08, 'nbu']);
+});
+
+test('a tool of one seat that costs nothing is kept', () => {
+  const kept = checked(makeTool({ seats: 1, amount: 0 }), makeChange(), KNOWN);
+  assert.deepEqual([kept.seats, kept.amount], [1, 0]);
 });
 
 test('a tool with seats, an end and a project and an owner of the plan is kept', () => {

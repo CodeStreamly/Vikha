@@ -82,6 +82,12 @@ test('AC7: a manager does not reach a payment under a name nobody has when only 
   assert.deepEqual(await kept(copy), [0, []]);
 });
 
+test('AC7: who may name no project is refused a name to remember before the payment is looked for', async () => {
+  const { save } = await assigning('finance');
+  const [asked, [unnamed]] = [await save({}, 'PL-404'), await save({ remember: false }, 'PL-404')];
+  assert.deepEqual([asked, unnamed], [NOT_NAMER, 404]);
+});
+
 test('a manager of some projects is refused a name to remember that payments are kept under, the payment as it was', async () => {
   const answered = async (access: MemberAccess): Promise<unknown[]> => {
     const { copy, save } = await assigning('manager', access);
