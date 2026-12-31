@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A person coming into a workspace (#388): by a sign-in or a name that opens it, by a switch, by making or joining it,
- * and by its address opened for the first time; and its page opened by its owner.
+ * and by its address opened for the first time; and its page opened by one of its people.
  *
  * @remarks
- * The day is kept, so the list of their workspaces says when they last signed in there; its owner is on its team.
+ * The day is kept, so the list of their workspaces says when they last signed in there; whoever works in a
+ * workspace is on its team.
  */
-import { placeOwner } from '../application/placingOwner.ts';
+import { placeOnTeam } from '../application/placingOnTeam.ts';
 import type { SignedIn } from '../application/signInPorts.ts';
 import type { Entered } from '../application/workspacePorts.ts';
 import type { Services, ServedWorkspaces } from './services.ts';
@@ -32,15 +33,15 @@ export async function cameInto(
 }
 
 /**
- * This person opened the page of the workspace served: its owner, off its team, is on it from then on.
+ * This person opened the page of the workspace served: its owner or a member, off its team, is on it from then on.
  *
  * @remarks
  * A place not kept is reported and keeps nobody out.
  */
-export async function onTeam({ workspace, reporter }: Services, person: SignedIn): Promise<void> {
+export async function onTeam({ workspace, team, reporter }: Services, person: SignedIn): Promise<void> {
   try {
-    await placeOwner(workspace, person);
+    await placeOnTeam({ workspace, team }, person);
   } catch (error: unknown) {
-    reporter.report(error, { action: 'put the owner on the team' });
+    reporter.report(error, { action: 'put a person on the team' });
   }
 }

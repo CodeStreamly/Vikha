@@ -160,7 +160,7 @@ async function accountIn(
 
 /**
  * The person as the page is told, in the workspace the request is served from: their role and their own rights there;
- * the photo of the account they came with is their teammates' to see from now on, and its owner is on its team.
+ * the photo of the account they came with is their teammates' to see from now on, and whoever works there is on its team.
  */
 async function viewerIn(found: Found, served: ServedWorkspaces): Promise<unknown> {
   const services = await served.forPerson(found.person.email, found.asked);

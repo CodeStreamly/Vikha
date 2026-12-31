@@ -8,9 +8,6 @@
  * The chart names a person by the tracker person they matched, else by the team's records (`domain/trackerMatch.ts`).
  * The copy's owner holds every right, so an owner the plan does not name records under the person they choose; anyone
  * else the plan does not name records under nobody, which recording refuses.
- *
- * @knownIssue defect - somebody invited into a workspace with no tracker is on nobody's team, so what they may change
- * is offered to them and then refused (#497)
  */
 import type { Rights } from '../domain/rights.ts';
 import type { Viewer } from '../domain/seen.ts';

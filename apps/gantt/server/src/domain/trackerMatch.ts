@@ -35,6 +35,11 @@ export function personOnChart(settings: Matched, team: Team, email: string): str
   return said(settings, email) ?? placeOf(team, settings, email);
 }
 
+/** Whether the person said they are nobody of the tracker's people. */
+export function isNobodyThere(settings: Matched, email: string): boolean {
+  return said(settings, email) === null;
+}
+
 /** Whether the person is still to be asked: they never said, and the team names them nowhere. */
 export function isUnmatched(settings: Matched, team: Team, email: string): boolean {
   return said(settings, email) === undefined && placeOf(team, settings, email) === null;

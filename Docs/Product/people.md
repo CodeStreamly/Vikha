@@ -29,4 +29,4 @@ More: [How the load of a week is worked out](people/load.md) ·
 - A free person proposed for a role a project needs (#533)
 - A calendar given by its address: the field is there, and Vikha never reads it (#467)
 - «Add time off» without the people it cannot be saved for (#711)
-- A company owner who is also in the tracker shown once: today they may stand on the chart twice (#545)
+- A person who is on the team here and in the tracker shown once: today they may stand on the chart twice (#545)

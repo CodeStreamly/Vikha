@@ -32,7 +32,6 @@ Vikha sends nobody a message: the request and its answer are seen on the page.
 ## Not yet
 
 - Being told in Vikha of what waits for you or was answered (#486), and on your phone while Vikha is closed (#723)
-- A person invited into a company with no tracker: the button is there, and the request is refused (#497)
 - A warning that the days off make a task and its payment late, with who could take the task (#809)
 
 Where the truth is: [asking and deciding](https://github.com/CodeStreamly/Vikha/blob/main/apps/gantt/server/src/domain/keepingTimeOff.ts),

@@ -7,10 +7,13 @@
  *
  * @remarks
  * The copy holds one of these for each (`copyWorkspaces.ts`). One change at a time: two who ask at once make one.
+ *
+ * @invariant A change is made of the workspace as its store has it at that moment, never of the one held: another server
+ * may have changed it since (`heldWorkspace.ts`).
  */
-import { DEMO_NAME, demoDraft, withTimeOff } from '../domain/demo.ts';
+import { DEMO_NAME, demoDraft } from '../domain/demo.ts';
 import { exampleCleared } from '../domain/example.ts';
-import { Catching, catchUpDemo, demoBehind, demoProblems, fillDemo, undoneIfFailed, type Made } from './demo.ts';
+import { undoneIfFailed, type Made } from './demo.ts';
 import { exampleLeaving } from './example.ts';
 import { TeamAccess } from './teamAccess.ts';
 import type { Team } from '../domain/team.ts';
@@ -20,84 +23,79 @@ import { nameAsStored } from '../domain/ownersAccount.ts';
 import { deletable, roleIn, type Deleter, type Workspace } from '../domain/workspace.ts';
 import type { WorkspaceDraft, WorkspaceRole } from '../domain/workspace.ts';
 import type { SentChange } from '../domain/projectSent.ts';
-import type { EditIfNeeded } from '../domain/ownersPlace.ts';
+import type { EditIfNeeded } from '../domain/teamPlace.ts';
 import { settingsSaved, type SettingsSaver } from '../domain/workspaceChange.ts';
 import type { CopyDeps, Parts, Watcher } from './copyParts.ts';
 import type { EntryDoor } from './entry.ts';
-import type { AskedName, WorkspaceEntry } from './workspacePorts.ts';
+import { HeldDemo } from './heldDemo.ts';
+import { HeldWorkspace } from './heldWorkspace.ts';
+import type { AskedName, WorkspaceChanging, WorkspaceEntry } from './workspacePorts.ts';
 import { Serial } from '@vikha/domain';
 
 /** The copy's workspace, its parts, and what changes it. */
 export class CopyWorkspace implements EntryDoor {
   readonly #deps: CopyDeps;
-  readonly #watchers: Watcher[] = [];
-  #workspace: Workspace | null;
-  #parts: Parts;
-  readonly #line = new Serial();
-  /** The runs putting a demo in now: the plan read meanwhile is not caught up again. */
-  readonly #catching = new Catching();
+  readonly #held: HeldWorkspace;
+  readonly #line: Serial;
+  readonly #demo: HeldDemo;
 
-  /** Over these dependencies, holding this workspace and its parts, their plan catching a demo up before each read. */
-  private constructor(deps: CopyDeps, workspace: Workspace | null, parts: Parts) {
+  /** Over these dependencies and what is held in this line, its plan catching a demo up before each read. */
+  private constructor(deps: CopyDeps, held: HeldWorkspace, line: Serial) {
     this.#deps = deps;
-    this.#workspace = workspace;
-    this.#parts = parts;
-    parts.plans.openWith(() => this.caughtUp());
+    this.#held = held;
+    this.#line = line;
+    this.#demo = new HeldDemo({ held, line, demo: deps.demo, team: new TeamAccess(this, deps.members) });
+    held.openWith(() => this.caughtUp());
   }
 
-  /** The copy holding this workspace (none: null), its parts made. */
+  /** The copy holding this workspace (none: null) as its store has it, its parts made. */
   static async open(deps: CopyDeps, workspace: Workspace | null): Promise<CopyWorkspace> {
-    return new CopyWorkspace(deps, workspace, await deps.partsOf(workspace));
+    const line = new Serial();
+    return new CopyWorkspace(deps, await HeldWorkspace.open(deps, line, workspace?.id ?? null), line);
   }
 
   /** A demo read on a later day than it was caught up to gets the studio's days between; anything else stays as it is. */
-  async caughtUp(): Promise<void> {
-    const upTo = this.#parts.clock.today();
-    if (this.#catching.isOn() || demoBehind(this.#workspace, upTo) === null) return;
-    await this.#catching.run(() => this.#line.run(() => this.#caughtUpTo(upTo)));
-  }
-
-  /** The held demo, if still behind (the line may have deleted it), caught up: its books, time off, the day kept. */
-  async #caughtUpTo(upTo: string): Promise<void> {
-    const behind = demoBehind(this.#workspace, upTo);
-    if (behind === null) return;
-    const { workspace, after } = behind;
-    const { store, demo } = this.#deps;
-    const admitting = { team: new TeamAccess(this, this.#deps.members), owner: workspace.settings.owner };
-    await catchUpDemo({ parts: this.#parts, content: demo, span: { after, upTo } }, admitting);
-    const team = withTimeOff(workspace.settings.team ?? {}, demo.team(upTo));
-    await store.keepTeam(workspace.id, team);
-    await store.keepCaughtUp(workspace.id, upTo);
-    this.#workspace = { ...workspace, settings: { ...workspace.settings, team, caughtUpTo: upTo } };
-    await this.#parts.plans.refresh();
+  caughtUp(): Promise<void> {
+    return this.#demo.caughtUp();
   }
 
   /** The parts of the workspace held now. */
   parts(): Parts {
-    return this.#parts;
+    return this.#held.parts();
   }
 
   /** Hear the parts each time they are made again, from now on. */
   watch(watcher: Watcher): void {
-    this.#watchers.push(watcher);
+    this.#held.watch(watcher);
   }
 
   /** The workspace held now; null when the copy holds none. */
   held(): Workspace | null {
-    return this.#workspace;
+    return this.#held.workspace();
+  }
+
+  /**
+   * Resolves once the workspace is held as its store had it less than five seconds ago, for a request to be judged and
+   * answered by: one another server deleted meanwhile is held no more.
+   *
+   * @throws what the store fails with: the request is refused, never answered by a workspace that may have changed.
+   */
+  heldAsKept(): Promise<void> {
+    return this.#held.asKept();
   }
 
   /** The workspace held now as its store has it at this moment; null when there is none. */
   async stored(): Promise<Workspace | null> {
-    return this.#workspace === null ? null : this.#deps.store.byId(this.#workspace.id);
+    const held = this.held();
+    return held === null ? null : this.#deps.store.byId(held.id);
   }
 
   /** The workspace held, with the name another process, the command, gave back to its owner taken from the store. */
   async nameRead(): Promise<Workspace | null> {
-    const held = this.#workspace;
+    const held = this.held();
     const stored = await this.stored();
-    if (held !== null && this.#workspace === held) this.#workspace = nameAsStored(held, stored);
-    return this.#workspace;
+    if (held !== null) this.#held.reread(held, nameAsStored(held, stored));
+    return this.held();
   }
 
   /** Resolves once a change being kept now, if any, is held with its parts made again. */
@@ -107,7 +105,7 @@ export class CopyWorkspace implements EntryDoor {
 
   /** Whether the copy holds no workspace. */
   isEmpty(): boolean {
-    return this.#workspace === null;
+    return this.held() === null;
   }
 
   /** The team people are admitted by: nobody in an empty copy. */
@@ -117,18 +115,17 @@ export class CopyWorkspace implements EntryDoor {
 
   /** The person's role in the workspace. */
   roleOf(email: string): WorkspaceRole {
-    return this.#workspace === null ? 'member' : roleIn(this.#workspace.settings, email);
+    const held = this.held();
+    return held === null ? 'member' : roleIn(held.settings, email);
   }
 
   /** A member came in: the first where there is no owner becomes it, unless another server named one: it is read. */
   enter(email: string): Promise<void> {
     return this.#line.run(async () => {
-      const workspace = this.#workspace;
+      const workspace = this.held();
       if (workspace === null || workspace.settings.owner !== undefined) return;
-      const isKept = await this.#deps.store.keepOwner(workspace.id, email);
-      this.#workspace = isKept
-        ? { ...workspace, settings: { ...workspace.settings, owner: email.toLowerCase() } }
-        : await this.#deps.store.byId(workspace.id);
+      await this.#deps.store.keepOwner(workspace.id, email);
+      await this.#held.hold(workspace.id);
     });
   }
 
@@ -142,37 +139,28 @@ export class CopyWorkspace implements EntryDoor {
   welcome(newcomer: Newcomer, asked: AskedName = { name: DEMO_NAME, address: null }): Promise<boolean> {
     const { demo } = this.#deps;
     return this.#made(asked.address, () => {
-      const made = this.#parts.clock.today();
+      const made = this.parts().clock.today();
       const draft = demoDraft(demo.team(made), newcomer, { name: asked.name, made, seat: demo.seat });
-      return { draft, hold: (kept) => this.#filled(kept, { made, owner: newcomer.email }) };
+      return { draft, hold: (kept) => this.#demo.fill(kept.id, { made, owner: newcomer.email }) };
     });
   }
 
   /** An empty copy's first workspace kept as this draft at this address, and held; false when the copy holds one. */
   start(draft: WorkspaceDraft, address: string | null): Promise<boolean> {
-    return this.#made(address, () => ({ draft, hold: (kept) => this.#become(kept) }));
+    return this.#made(address, () => ({ draft, hold: (kept) => this.#held.hold(kept.id) }));
   }
 
   /** What is made, told at its turn, kept where no workspace is held, then held, undone when that fails; false when one is. */
   #made(address: string | null, asMade: () => Made): Promise<boolean> {
     return this.#line.run(async () => {
-      if (this.#workspace !== null) return false;
+      if (this.held() !== null) return false;
       const { store, isBeside } = this.#deps;
       const { draft, hold } = asMade();
       const kept = await (isBeside === true ? store.keepBeside(draft, address) : store.keepFirst(draft, address));
       await (kept === null
-        ? this.#become(await store.first())
+        ? this.#held.hold((await store.first())?.id ?? null)
         : undoneIfFailed(hold(kept), () => this.#undone(kept.id)));
       return kept !== null;
-    });
-  }
-
-  /** The kept demo held once its owner chose where problems go, then filled. */
-  async #filled(kept: Workspace, by: { readonly made: string; readonly owner: string }): Promise<void> {
-    const { demo, members } = this.#deps;
-    await this.#catching.run(async () => {
-      await this.#edited(kept, ...demoProblems(by.owner));
-      await fillDemo({ parts: this.parts(), content: demo, team: new TeamAccess(this, members), ...by });
     });
   }
 
@@ -180,7 +168,7 @@ export class CopyWorkspace implements EntryDoor {
   async #undone(id: string): Promise<void> {
     await this.#deps.store.wipe(id);
     await this.#deps.files.dropTasks(id);
-    await this.#become(null);
+    await this.#held.hold(null);
   }
 
   /**
@@ -190,7 +178,7 @@ export class CopyWorkspace implements EntryDoor {
    */
   remove(asked: { readonly by: Deleter; readonly name: string }): Promise<boolean> {
     return this.#line.run(async () => {
-      const workspace = this.#workspace;
+      const workspace = await this.stored();
       if (workspace === null) throw new RefusedError('This copy holds no workspace');
       deletable(workspace, asked);
       const isLast = await this.#deps.store.isOnly(workspace.id);
@@ -204,7 +192,7 @@ export class CopyWorkspace implements EntryDoor {
   keptBeside<T>(write: () => Promise<T>): Promise<T> {
     return this.#line.run(async () => {
       const kept = await write();
-      await this.#become(await this.stored());
+      await this.#held.hold(this.held()?.id ?? null);
       return kept;
     });
   }
@@ -215,36 +203,33 @@ export class CopyWorkspace implements EntryDoor {
   }
 
   /**
-   * Keep what the edit makes of the workspace held, logged, and hold it, its parts made again; nothing when it makes null.
+   * Keep what the edit makes of the workspace as its store has it, logged, and hold it, its parts made again; nothing
+   * when it makes null.
    *
    * @throws RefusedError when there is no workspace; AddressTakenError when another has the address; what the edit throws.
    */
   edit(edit: EditIfNeeded, entry: WorkspaceEntry): Promise<Workspace> {
-    return this.#line.run(async () => this.#edited(await this.nameRead(), edit, entry));
+    return this.#changed((kept) => {
+      const next = edit(kept, this.parts().fixed);
+      return next && { workspace: next, entry };
+    });
   }
 
   /** Delete the example the workspace started from, for good, as {@link exampleCleared} lets: the workspace after it. */
-  async clearExample(by: string): Promise<Workspace> {
-    const leaving = { by, today: this.#parts.clock.today(), caughtUpTo: this.#workspace?.settings.caughtUpTo };
-    return this.edit(exampleCleared(by), exampleLeaving(this.#deps.demo, leaving));
+  clearExample(by: string): Promise<Workspace> {
+    return this.#changed((kept) => {
+      const { clock, fixed } = this.parts();
+      const leaving = { by, today: clock.today(), caughtUpTo: kept.settings.caughtUpTo };
+      return { workspace: exampleCleared(by)(kept, fixed), entry: exampleLeaving(this.#deps.demo, leaving) };
+    });
   }
 
-  /** The edit of this workspace kept and held, unless it answers null, for a run already in the line. */
-  async #edited(held: Workspace | null, edit: EditIfNeeded, entry: WorkspaceEntry): Promise<Workspace> {
-    if (held === null) throw new RefusedError('This copy holds no workspace');
-    const next = edit(held, this.#parts.fixed);
-    if (next === null) return held;
-    await this.#deps.store.keepChange(next, entry);
-    await this.#become(next);
-    return next;
-  }
-
-  /** Hold this workspace: its parts made again, and every watcher told. */
-  async #become(workspace: Workspace | null): Promise<void> {
-    this.#workspace = workspace;
-    const parts = await this.#deps.partsOf(workspace);
-    parts.plans.openWith(() => this.caughtUp());
-    this.#parts = parts;
-    for (const watcher of this.#watchers) await watcher(parts);
+  /** The change of the workspace held kept and held, in its turn. */
+  #changed(changing: WorkspaceChanging): Promise<Workspace> {
+    return this.#line.run(async () => {
+      const held = this.held();
+      if (held === null) throw new RefusedError('This copy holds no workspace');
+      return this.#held.change(held.id, changing);
+    });
   }
 }

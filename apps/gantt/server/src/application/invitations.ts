@@ -21,6 +21,7 @@ import {
   type Invitee,
   type WaitingInvitation,
 } from '../domain/invitation.ts';
+import { calledBy } from '../domain/newcomers.ts';
 import { RefusedError } from '../domain/recording.ts';
 import type { InvitationsStore, Moment, SeatsKept, Secrets } from './ports.ts';
 import type { Entrance, NotSignedIn, SignedIn } from './signInPorts.ts';
@@ -95,7 +96,7 @@ export class InvitationService {
     const seat = { email: invitee.email.toLowerCase(), by: asker.email.toLowerCase() };
     const change = { ...seat, note: 'Invited by a link', judge };
     const digest = secrets.digest(token);
-    const sent = { digest, name: invitee.name, byName: asker.name, expiresAt, change };
+    const sent = { digest, name: invitee.name, byName: calledBy(asker), expiresAt, change };
     const member = await store.send(held.id, sent);
     return { member, address: held.address, token, expiresAt };
   }

@@ -154,20 +154,13 @@ export async function enteredOwning(named: NamedMemoryCopy, name: string): Promi
   return kept;
 }
 
-/** The copy's workspaces as a server over these services serves them, each with its plan, money, team and entry. */
+/** The copy's workspaces as a server over these services serves them, each with its own parts, team and entry. */
 export function servedOver(base: Services, named: NamedMemoryCopy): ServedWorkspaces {
   const servicesOf = (held: CopyWorkspace): Services => {
-    const { plans, money, costs, projects } = held.parts();
-    return {
-      ...base,
-      workspace: held,
-      team: named.teamOf(held),
-      entry: named.entryIn(held),
-      plan: plans,
-      money,
-      costs,
-      projects,
-    };
+    const { plans: plan, money, costs, projects, tasks, work, decisions, ...theirs } = held.parts();
+    const { profiles, timeOff, cards, notes } = theirs;
+    const parts = { ...{ plan, money, costs, projects, tasks, work, decisions }, profiles, timeOff, cards, notes };
+    return { ...base, ...parts, workspace: held, team: named.teamOf(held), entry: named.entryIn(held) };
   };
   const { store } = named.first;
   const oldest = async (): Promise<CopyWorkspace | null> => {

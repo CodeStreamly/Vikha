@@ -44,6 +44,15 @@ test('AC1: the invitation is kept by its digest alone, with who invited whom, fo
   );
 });
 
+test('AC1: an invitation from somebody called by their address says what stands before its @', async () => {
+  const { invitations, store } = await makeInviting();
+  await invitations.invite(makeSignedIn({ name: makeSignedIn().email }), makeInvitee());
+  assert.deepEqual(
+    store.held.map(({ sent }) => sent.byName),
+    ['dana'],
+  );
+});
+
 test('AC2: opening shows the role as set now and uses nothing up', async () => {
   const { invitations, team } = await makeInvited();
   const omar = workspaceMember({ email: makeEmail('omar'), person: null, role: 'finance', state: 'invited' });

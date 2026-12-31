@@ -129,11 +129,11 @@ test('#497: the owner of a workspace made with nobody on its team is on it once 
 
 test('#497: an owner who could not be put on the team opens the page all the same, and it is reported', async () => {
   const copy = await teamlessCopy();
-  copy.named.first.store.keepChange = () => Promise.reject(new Error('The database is gone'));
+  copy.named.first.store.change = () => Promise.reject(new Error('The database is gone'));
   const { status } = await sessionAt(copy, LUMEN);
   assert.deepEqual(
     [status, copy.reports.map(([error, context]) => [String(error), context['action']])],
-    [200, [['Error: The database is gone', 'put the owner on the team']]],
+    [200, [['Error: The database is gone', 'put a person on the team']]],
   );
 });
 

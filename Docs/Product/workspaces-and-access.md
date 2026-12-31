@@ -12,7 +12,8 @@ browser at all.
   counts as a problem.
 - **Inviting people.** Once Google is set up, you give one or several e-mail addresses and get a link for each, to send
   yourself. It works for seven days, and can be made anew or withdrawn. The person joins with the Google account of
-  that address.
+  that address and, where no tracker is connected, is on the team from the first time they open the company; a client is
+  not.
 - **Roles.** A person has one role and the projects it is for. A role is a name with rights ticked in it; the company
   changes the ready ones and adds its own: [What does a role give?](workspaces-and-access/roles.md)
 - **Money is apart.** From the start the owner, project managers, sponsors and finance see it; what people are paid, only
