@@ -12,7 +12,7 @@ a name is its line in `scripts/quality.sh`. A check that does not exist yet is a
 never a line here.
 
 - **Tests.** Every package's tests run in tiers and in a random order, above a coverage floor for each file; the lines
-  a change touches are mutated, and a test that asserts nothing or cannot fail is refused
+  a change touches are mutated in a run of their own, and a test that asserts nothing or cannot fail is refused
   (`.claude/rules/architecture/tests.md`, `.claude/rules/tests/`).
 - **Types.** The compilers run strict, with no `any` and no ignore comment, in the TypeScript and in the checks'
   Python (`.claude/rules/types/`).

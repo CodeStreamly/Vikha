@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Mutate what a change touches: every line it adds or edits since `origin/main`, and every new file.
 
-The full mutation run takes minutes and runs only with `--mutation`; this one runs on every gate, so a change to logic
-meets its tests at once. For each Stryker config named, it takes the package's changed lines that the config's
-`mutate` globs cover (`git diff -U0 --merge-base origin/main`, the working tree against the commit it left main at, so
-a line main changed since is not counted, and the untracked files git would add), runs Stryker on those ranges only
+A run of its own, by the names of its stages (`<package>:mutation-changed`), never part of the gate, and made before a
+push, while the change still differs from `origin/main`.
+
+For each Stryker config named, it takes the package's changed lines that the config's `mutate` globs cover
+(`git diff -U0 --merge-base origin/main`, the working tree against the commit it left main at, so a line main changed
+since is not counted, and the untracked files git would add), runs Stryker on those ranges only
 (`--mutate file:start-end`, incremental, so an unchanged mutant is not run twice; not with the `command` test runner,
 which reports no tests, so Stryker could not see a test change and would keep an old survivor), and reads the config's
 JSON report: a mutant that survived, or that no test runs, fails the check, named with its file, line, column, mutator
@@ -32,7 +34,7 @@ from strict_mutation import strict_files, under_floor
 
 BASE = "origin/main"
 WHOLE = "--whole"
-# a third of the processors: the gate runs this for three packages at once, and Stryker's own default, all of them but
+# a third of the processors: one run takes three packages at once, and Stryker's own default, all of them but
 # one for each run (its docs' `concurrency`), leaves nothing to whoever works on the machine
 WORKERS = "33%"
 FAILED = frozenset({"Survived", "NoCoverage"})

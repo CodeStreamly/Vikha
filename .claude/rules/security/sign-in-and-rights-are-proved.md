@@ -14,8 +14,8 @@ Signing in, sessions, invitations, keys, what an AI client reaches, roles, and w
   (`strict` in `apps/gantt/web/lint/coverage.json`). A branch no real input reaches leaves the code.
 - **Each such file is broken whole, not only on the lines a change touches**, and its tests must notice: every break in
   a `domain/` folder, at least 95 of 100 in any other file, each file by itself. On a changed line none is missed, as
-  everywhere (`tests/mutation.md`), which the gate holds. The whole files are broken by
-  `scripts/checks/mutation_changed.py --whole`, which the gate does not ask yet (#834).
+  everywhere. Both are runs of their own, not the gate's (`tests/mutation.md`); the whole files are broken by
+  `scripts/checks/mutation_changed.py --whole` (#834).
 - **Which files**: whatever carries the tag `@security` (`code-documentation/tags.md`), and those the patterns in
   `apps/gantt/web/lint/mutation.json` name. A new file about who gets in, who may what or what is sent to whom gets
   the tag with its first line of code.

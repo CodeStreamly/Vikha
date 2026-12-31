@@ -12,5 +12,5 @@ A full run takes minutes, so it is run once per commit, on a tree that is alread
 - **Just before the full run**, the fast stages of the packages touched, by name, for instance
   `bash scripts/quality.sh format:prettier server:lint server:typecheck fallow:dupes` (`--list` names them): what
   they catch never costs a second full run.
-- **During the full run the tree is not touched**: a file changed under it fails a stage (Stryker reads the lines it
-  was given) and the run is not recorded.
+- **During the full run the tree is not touched**: a file changed under it can fail a stage, and the run is not
+  recorded.

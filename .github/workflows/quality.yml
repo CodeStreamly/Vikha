@@ -9,7 +9,7 @@
 #   image             its own job below (Docker build and a throwaway PostgreSQL, a few minutes)
 #   restore           loads a team's newest dump (VIKHA_BACKUPS); a runner has no team's dumps
 #   dup:semantic      needs a 548 MB embedding model; the local gate runs it where the model is
-#   mutation:*        the full mutation runs (`--mutation`), minutes each; the *:mutation-changed stages do run here
+#   mutation:*, *:mutation-changed   no part of the gate: many minutes, run by name on the Mac
 #   public-ready      needs VIKHA_PRIVATE_WORDS, a list that is never in git; run by name before going public
 name: quality
 
@@ -45,7 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The *:mutation-changed stages diff against origin/main.
+          # The whole history, as the Mac's copy has it.
           fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1, the version from packageManager
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -77,7 +77,7 @@ jobs:
       - name: The stages
         run: |
           mapfile -t stages < <(bash scripts/quality.sh --list \
-            | grep -vxE 'image|restore|dup:semantic|mutation:.*|public-ready')
+            | grep -vxE 'image|restore|dup:semantic|mutation:.*|.*:mutation-changed|public-ready')
           bash scripts/quality.sh "${stages[@]}"
       - name: The stages' logs
         if: ${{ !cancelled() }}

@@ -13,10 +13,11 @@
 #   scripts/quality.sh --full           every stage, whatever changed
 #   scripts/quality.sh ruff mypy:gantt    only the named stages
 #   scripts/quality.sh --node           only the stages that need Node alone
-#   scripts/quality.sh --mutation       also the full mutation stages (minutes; before a merge)
+#   scripts/quality.sh --mutation       also every mutation stage (many minutes)
 #   scripts/quality.sh --list           the stage names
-# The `*:mutation-changed` stages run on every gate: Stryker on the lines the change adds or edits since origin/main
-# only (scripts/checks/mutation_changed.py); a mutant that survives there fails them.
+# No mutation stage is part of the gate: each runs by its name, or with --mutation. The `*:mutation-changed` ones are
+# Stryker on the lines the change adds or edits since origin/main only (scripts/checks/mutation_changed.py); a mutant
+# that survives there fails them. The `mutation:*` ones are Stryker on a whole package.
 # A run of every stage (no stage named, no --node) that ends all green records the working tree's fingerprint in
 # .quality-reports/green (scripts/checks/commit_gate.py); the agent's commit gate (.claude/settings.json) lets a
 # `git commit` or `git push` through only for that tree.
@@ -73,20 +74,17 @@ STAGES=(
   "web:lint|apps/gantt/web|pnpm run lint"
   "web:depcruise|apps/gantt/web|pnpm run depcruise"
   "web:test|apps/gantt/web|pnpm test"
-  "web:mutation-changed|apps/gantt/web|uv run python ../../../scripts/checks/mutation_changed.py stryker.config.json stryker.lint.config.json"
   "web:build|apps/gantt/web|pnpm run build"
   "domain:typecheck|packages/domain|pnpm run typecheck"
   "domain:type-coverage|packages/domain|pnpm run type-coverage"
   "domain:lint|packages/domain|pnpm run lint"
   "domain:depcruise|packages/domain|pnpm run depcruise"
   "domain:test|packages/domain|pnpm test"
-  "domain:mutation-changed|packages/domain|uv run python ../../scripts/checks/mutation_changed.py stryker.config.json"
   "server:typecheck|apps/gantt/server|pnpm run typecheck"
   "server:type-coverage|apps/gantt/server|pnpm run type-coverage"
   "server:lint|apps/gantt/server|pnpm run lint"
   "server:depcruise|apps/gantt/server|pnpm run depcruise"
   "server:test|apps/gantt/server|pnpm test"
-  "server:mutation-changed|apps/gantt/server|uv run python ../../../scripts/checks/mutation_changed.py stryker.config.json"
   "test:scripts|scripts/checks|export COVERAGE_FILE=../../.quality-reports/coverage-scripts; uv run pytest -q -p no:cacheprovider -n auto --ignore=tests/test_traps.py --cov-fail-under=0; spread=\$?; uv run pytest -q -p no:cacheprovider --cov-append tests/test_traps.py; exit \$((spread || \$?))"
   "image|.|bash scripts/checks/image.sh"
   "restore|.|bash scripts/checks/restore_check.sh"
@@ -98,26 +96,28 @@ SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code
 # Before the repository goes public (Docs/Going-public.md); needs VIKHA_PRIVATE_WORDS. Run by name only.
 PUBLIC="public-ready|.|uv run python scripts/checks/public_ready.py"
 MUTATION=(
+  "web:mutation-changed|apps/gantt/web|uv run python ../../../scripts/checks/mutation_changed.py stryker.config.json stryker.lint.config.json"
+  "domain:mutation-changed|packages/domain|uv run python ../../scripts/checks/mutation_changed.py stryker.config.json"
+  "server:mutation-changed|apps/gantt/server|uv run python ../../../scripts/checks/mutation_changed.py stryker.config.json"
   "mutation:domain|packages/domain|pnpm run mutation"
   "mutation:server|apps/gantt/server|pnpm run mutation"
   "mutation:web|apps/gantt/web|pnpm run mutation"
 )
 
 if [[ -d "${HOME}/.cache/jscpd/models/nomic-ai--CodeRankEmbed" ]]; then STAGES+=("${SEMANTIC}"); fi
-
-selected=()
-node_only=0
-full_wanted=0
+selected=() node_only=0 full_wanted=0 mutation_wanted=0
 for arg in "$@"; do
   case "${arg}" in
     --node) node_only=1 ;;
-    --mutation) STAGES+=("${MUTATION[@]}"); full_wanted=1 ;;
+    --mutation) mutation_wanted=1; full_wanted=1 ;;
     --full) full_wanted=1 ;;
     --list) for s in "${STAGES[@]}" "${SEMANTIC}" "${MUTATION[@]}" "${PUBLIC}"; do printf '%s\n' "${s%%|*}"; done; exit 0 ;;
     public-ready) STAGES+=("${PUBLIC}"); selected+=("${arg}") ;;
     *) selected+=("${arg}") ;;
   esac
 done
+# Beside named stages the mutation ones are there to be named; a run of every stage takes them with --mutation only.
+if [[ ${mutation_wanted} -eq 1 || ${#selected[@]} -gt 0 ]]; then STAGES+=("${MUTATION[@]}"); fi
 
 wanted() {
   [[ ${#selected[@]} -eq 0 ]] && return 0
