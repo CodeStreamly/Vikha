@@ -78,7 +78,7 @@ Design loads this skill as a plugin of this repository and files with it, with V
 - **A record** (something saved and shown by role): the two tables of `.claude/rules/design/who-does-what.md` go
   into a comment on the card once it is drawn, not into the description.
 - **A card In Progress** is Dev's: what it lacks goes into a comment, its description is not edited; only an owner's
-  decision changes its criterion at once (the skill `move-a-task`, "What is said of a card").
+  decision changes its criterion at once (`.claude/rules/design/what-stands-on-a-card.md`).
 - **Status**: Backlog when filed, Elicited once ordered, Design Definition while it is drawn, Validation once the drawing is merged and the
   owner can open it, then as `move-a-task` says. A technical task of the product starts in Backlog.
 - **After filing**: every part that draws the card names it (VH-n) in its doc comment, and the design's pull request
