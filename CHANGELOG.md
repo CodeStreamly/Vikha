@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.25.1](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.25.0...vikha-v0.25.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **VH-839:** a refresh reads the team's calendar in a workspace that reads no tracker ([65a60e0](https://github.com/CodeStreamly/Vikha/commit/65a60e00a245fb6f2979c4116acf526b41387798))
+* **VH-840:** every server of a workspace draws the projects in the order its page ranks them ([b59eb1e](https://github.com/CodeStreamly/Vikha/commit/b59eb1e83dd9ecf8956249a8bc03076bef044ea8))
+* **VH-841:** a save beside a delete of the workspace or of its example is kept, not failed ([c4315e0](https://github.com/CodeStreamly/Vikha/commit/c4315e0002b03f5a10f6c4e399dd010a441360a1))
+* **VH-902:** a save and an answer go by the rights asked again after a wait ([1a42b19](https://github.com/CodeStreamly/Vikha/commit/1a42b1982f69dd89fe255cb1fc850025e3f925db))
+
 ## [0.25.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.24.1...vikha-v0.25.0) (2026-12-31)
 
 
