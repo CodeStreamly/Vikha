@@ -78,7 +78,11 @@ function dumped({ address, env }: Told, path: string, { command, longest, signal
   });
 }
 
-/** The bytes of an open file, which is closed once they are read or left. */
+/**
+ * The bytes of an open file, which is closed once they are read or left.
+ *
+ * @knownIssue performance - a piece that cannot be read, or a reader who stops taking them, leaves the file open (VH-969)
+ */
 function contentOf(file: FileHandle): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({
     pull: async (controller) => {
