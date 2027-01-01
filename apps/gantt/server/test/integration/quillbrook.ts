@@ -23,6 +23,7 @@ import { DbCards } from '../../src/infrastructure/database/personCards.ts';
 import { DbNotes } from '../../src/infrastructure/database/personNotes.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbProfiles } from '../../src/infrastructure/database/profiles.ts';
+import { DbProjectRankings } from '../../src/infrastructure/database/projectRankings.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor, type Scope } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
@@ -159,6 +160,7 @@ async function quillbrookPull(db: Kysely<Database>, scope: Scope): Promise<void>
   const state = JSON.stringify({ schema: 3, projects: { site: 'https://quillbrook.example', names: {} } });
   const bodyOf = (key: string): string => JSON.stringify({ ...raw, key });
   await new DbTaskCopies(db, scope).keep(makePull(['QUILL-1'], { readFor: TRACKED, state, bodyOf }));
+  await new DbProjectRankings(db, scope, 'quillbrook-page').keep({ 'Quillbrook site': 7 }, 1);
 }
 
 /** What Quillbrook decided about the problems, under the ids of the copy's own project and task. */

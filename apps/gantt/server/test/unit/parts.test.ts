@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { UnknownRow } from 'kysely';
 import { test } from 'vitest';
 import type { TrackerSettings, Workspace } from '../../src/domain/workspace.ts';
 import { accountOf, browseBase, trackerOf, type Env } from '../../src/environment.ts';
@@ -18,7 +19,7 @@ import { heldStoresOver } from '../../src/infrastructure/database/heldStores.ts'
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { WorkspaceFolders } from '../../src/infrastructure/workspaceFolders.ts';
-import { atlassian, calendarConsent, partsFor, timeOffCalendar, tokenFile } from '../../src/parts.ts';
+import { atlassian, partsFor, timeOffCalendar } from '../../src/parts.ts';
 import { makeEmail } from '../factories.ts';
 import { makeConnected, MemoryAccounts } from '../connecting.ts';
 import { makeKeptWorkspace } from '../copying.ts';
@@ -153,13 +154,6 @@ test('AC1: a plan of the workspace is offered the official rates', async () => {
   assert.deepEqual([finance?.rates, finance?.offered], [{ USD: 1 }, { EUR: 1.15, PLN: 0.25, UAH: 0.0238095238 }]);
 });
 
-test("the calendar's consent is kept in the secrets folder unless the environment names another file", () => {
-  assert.deepEqual(
-    [tokenFile({}), tokenFile({ GOOGLE_CALENDAR_TOKEN_FILE: '/kept/token.json' })],
-    ['/secrets/google-calendar-token.json', '/kept/token.json'],
-  );
-});
-
 test('consent saved with no calendar named reads the iCal address, and a calendar named without consent reads none', () => {
   const token = join(folder(), 'token.json');
   writeFileSync(token, '{}');
@@ -168,13 +162,29 @@ test('consent saved with no calendar named reads the iCal address, and a calenda
   assert.deepEqual([ics instanceof IcsCalendar, none], [true, null]);
 });
 
-test("only the copy's first workspace reads a calendar through the copy's consent; one beside it reads none with it", () => {
+test('a calendar named with a consent saved is read by it, and by no consent when none is given', () => {
   const token = join(folder(), 'token.json');
   writeFileSync(token, '{"refresh_token": "r", "client_id": "c", "client_secret": "s", "type": "authorized_user"}');
-  const env = { GOOGLE_CALENDAR_TOKEN_FILE: token, TIME_OFF_CALENDAR_ID: makeEmail('omar') };
-  const first = timeOffCalendar(env, 'Europe/Kyiv', calendarConsent(env, true));
-  const beside = timeOffCalendar(env, 'Europe/Kyiv', calendarConsent(env, false));
-  assert.deepEqual([first instanceof GoogleCalendar, beside], [true, null]);
+  const env = { TIME_OFF_CALENDAR_ID: makeEmail('omar') };
+  const [read, unread] = [timeOffCalendar(env, 'Europe/Kyiv', token), timeOffCalendar(env, 'Europe/Kyiv', null)];
+  assert.deepEqual([read instanceof GoogleCalendar, unread], [true, null]);
+});
+
+/** The parts of a workspace somebody made, the copy's first now, over a consent nobody can read and these rows of the mark. */
+function partsOfMade(marks: UnknownRow[]): ReturnType<typeof partsFor> {
+  const token = join(folder(), 'token.json');
+  writeFileSync(token, '{}');
+  const settings = makeWorkspaceSettings({ origin: 'made', team: makeTeamToml() });
+  const { db } = scriptedDatabase((text) => {
+    if (text.includes('copy_marks')) return marks;
+    return text.includes('from "workspaces"') ? [{ version: '(0,1) 700', team: settings.team }] : NO_LISTS;
+  });
+  return partsFor(makeGround(db, { GOOGLE_CALENDAR_TOKEN_FILE: token }), makeKeptWorkspace({ settings }));
+}
+
+test("a made workspace opens the copy's consent when it is the first the copy ever held, and not when one was before it", async () => {
+  await assert.rejects(partsOfMade([{ id: 'workspace-1' }]), { message: /refresh_token/u });
+  await assert.doesNotReject(partsOfMade([]));
 });
 
 test("a task opens at its site's browse address once the tracker's account is set, and nowhere before, a site named or not", () => {

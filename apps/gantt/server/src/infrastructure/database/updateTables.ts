@@ -230,8 +230,19 @@ interface TrackerTasksTable extends ChangingColumns {
   body: Buffer;
 }
 
+/** What the page that ranks a workspace's projects said when it was last read. */
+interface ProjectRankingsTable extends ChangingColumns {
+  /** The page's address. */
+  page: string;
+  /** Project name to priority, as JSON with its keys in order. */
+  ranking: string;
+  /** The moment the page was read. */
+  read_moment: string;
+}
+
 /** What is kept of the workspaces' trackers. */
 export interface TrackerTables {
+  project_rankings: ProjectRankingsTable;
   tracker_pulls: TrackerPullsTable;
   tracker_tasks: TrackerTasksTable;
 }

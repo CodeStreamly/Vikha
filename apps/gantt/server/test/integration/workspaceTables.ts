@@ -24,6 +24,7 @@ export const WORKSPACE_TABLES = [
   'problem_dismissals',
   'profiles',
   'project_log',
+  'project_rankings',
   'projects',
   'receipts',
   'settings',

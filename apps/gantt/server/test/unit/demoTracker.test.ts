@@ -129,7 +129,7 @@ test("the tracker pulls nothing, answers the day's work, says it was read now an
   await tracker.pull();
   const ranks = Object.values(await tracker.read());
   assert.deepEqual(
-    [await tracker.tasks(), await tracker.pulledAt(), ranks.slice(0, 3), ranks.at(-1)],
-    [workOn(TODAY), '2026-12-18T09:30', [10, 8, 6], 1],
+    [await tracker.tasks(), await tracker.pulledAt(), ranks.slice(0, 3), ranks.at(-1), tracker.address],
+    [workOn(TODAY), '2026-12-18T09:30', [10, 8, 6], 1, 'demo'],
   );
 });

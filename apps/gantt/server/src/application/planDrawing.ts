@@ -12,7 +12,6 @@ import type { OwnTasks } from '../domain/ownTasks.ts';
 import { PAYMENTS_NOTE } from '../domain/placing.ts';
 import { buildPlan } from '../domain/plan.ts';
 import { knownWith, projectNow, type KnownProject } from '../domain/projects.ts';
-import { prioritiesNote } from '../domain/pullFailure.ts';
 import type { Built } from '../domain/seen.ts';
 import type { DayRates } from '../domain/planningRates.ts';
 import { lastChanged, sourcedOwn } from '../domain/sourcedOwn.ts';
@@ -22,6 +21,7 @@ import { CalendarExchange } from './calendarExchange.ts';
 import { NOT_READ, takeIn, type CalendarRead, type PlanRead } from './calendarReading.ts';
 import { withRecords, type Recorded } from './planRecords.ts';
 import type { PlanSources } from './planSources.ts';
+import { rankingKept, pullRanking } from './projectRanking.ts';
 import { projectsLearned } from './projects.ts';
 
 /** No task kept in Vikha. */
@@ -59,7 +59,6 @@ function drawnUpTo(standing: Standing, { hasKeptRates }: Recorded): Standing {
 /** The plan drawn over these sources, one drawing at a time. */
 export class PlanDrawing {
   readonly #src: PlanSources;
-  #priorities: Record<string, number> = {};
   #known: readonly KnownProject[] = [];
   /** The exchange with the team's calendar; null without one. */
   readonly calendar: CalendarExchange | null;
@@ -80,7 +79,7 @@ export class PlanDrawing {
     const notes: string[] = [];
     if (pull) {
       await this.#src.tasks.pull();
-      await this.#readPriorities(notes);
+      await pullRanking(this.#src.priorities, notes);
     }
     const away = (await this.calendar?.read()) ?? NOT_READ;
     const drawn = await this.anew({ ...away, notes: [...notes, ...away.notes] });
@@ -136,7 +135,7 @@ export class PlanDrawing {
       tasks,
       known: this.#known,
       team,
-      priorities: this.#priorities,
+      priorities: await rankingKept(this.#src.priorities),
       today: clock.today(),
       asOf: filled(await source.pulledAt()) ?? lastChanged(own),
       taskUrlBase: this.#src.taskUrlBase ?? '',
@@ -154,18 +153,6 @@ export class PlanDrawing {
     const attached = await this.#attach({ ...built.plan, people: built.named });
     const standing = drawnUpTo({ ...built.standing, rates }, attached);
     return { ...built, standing, plan: attached.plan, notes: [...notes, ...attached.notes] };
-  }
-
-  /** The priorities read again, or a note why not; what their page answered goes to the error report alone. */
-  async #readPriorities(notes: string[]): Promise<void> {
-    const { priorities } = this.#src;
-    if (priorities === null || priorities === undefined) return;
-    try {
-      this.#priorities = await priorities.page.read();
-    } catch (error) {
-      priorities.reporter.report(error, { action: 'read the priorities' });
-      notes.push(prioritiesNote(error));
-    }
   }
 
   /** Take in what the calendar held when it was read, for these people of the plan; nothing without a calendar. */

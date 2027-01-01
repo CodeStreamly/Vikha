@@ -70,12 +70,15 @@ export function parsePriorities(storage: string): Record<string, number> {
 /** The page that ranks the projects. */
 export class ConfluencePriorities implements Priorities {
   readonly #account: Atlassian;
-  readonly #page: string;
+  readonly #path: string;
+  /** The page on its site. */
+  readonly address: string;
 
   /** The page with this id, read with this account. */
   constructor(account: Atlassian, page: string) {
     this.#account = account;
-    this.#page = page;
+    this.#path = `/wiki/api/v2/pages/${page}`;
+    this.address = `${account.site}${this.#path}`;
   }
 
   /**
@@ -93,8 +96,7 @@ export class ConfluencePriorities implements Priorities {
 
   /** The page asked for and its table read. */
   async #ranked(): Promise<Record<string, number>> {
-    const path = `/wiki/api/v2/pages/${this.#page}`;
-    const read = { path, params: { 'body-format': 'storage' }, what: 'Confluence priorities' };
+    const read = { path: this.#path, params: { 'body-format': 'storage' }, what: 'Confluence priorities' };
     const page = parsed(PAGE, await readText(this.#account, read));
     return parsePriorities(page.body?.storage?.value ?? '');
   }

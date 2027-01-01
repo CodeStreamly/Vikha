@@ -10,6 +10,7 @@
  */
 import { existsSync } from 'node:fs';
 import type { Kysely } from 'kysely';
+import { calendarConsent } from './copySignIn.ts';
 import {
   accountOf,
   browseBase,
@@ -56,6 +57,7 @@ import { GoogleToken, savedConsent } from './infrastructure/calendar/token.ts';
 import { lastChange, tellPulled } from './infrastructure/database/changes.ts';
 import type { HeldStores } from './infrastructure/database/heldStores.ts';
 import { DbProfiles } from './infrastructure/database/profiles.ts';
+import { DbProjectRankings } from './infrastructure/database/projectRankings.ts';
 import { DbProjects } from './infrastructure/database/projects.ts';
 import { DbCards } from './infrastructure/database/personCards.ts';
 import { DbNotes } from './infrastructure/database/personNotes.ts';
@@ -121,20 +123,6 @@ function taskSources(
   return [tracker, tracker];
 }
 
-/** Where the PM's consent to read the calendars is kept. */
-export function tokenFile(env: Env): string {
-  return value(env, 'GOOGLE_CALENDAR_TOKEN_FILE', '/secrets/google-calendar-token.json');
-}
-
-/**
- * The consent a workspace may read its calendar with: the copy's, kept in its token file, for the copy's first only.
- *
- * @security A workspace beside the copy's first never reads a calendar through the consent the copy's PM gave.
- */
-export function calendarConsent(env: Env, isFirst: boolean): string | null {
-  return isFirst ? tokenFile(env) : null;
-}
-
 /**
  * The API when the workspace may use a consent that was given, else the iCal address, else none.
  *
@@ -177,7 +165,9 @@ interface RunWith {
 
 /**
  * What the workspace runs with: the copy's first as the environment and the team file set it, when drafted from them;
- * any other only as it keeps itself, so the copy's tracker account and team file never reach a workspace beside it.
+ * any other only as it keeps itself.
+ *
+ * @security the copy's tracker account and team file - neither reaches a workspace beside the copy's first
  */
 function runWith({ env: given, db, store, filed, isFirst }: Ground, workspace: Workspace | null): RunWith {
   if (isFirst || workspace === null) {
@@ -196,16 +186,18 @@ interface CalendarPlace extends Pick<CalendarSources, 'taken' | 'timeOff'> {
  * The workspace's calendar with what is taken in from it: the one an account connected, unless the environment sets
  * another; none without either, and in a copy that holds no workspace.
  */
-function calendarOf(
-  { isFirst, accounts, reporter }: Ground,
+async function calendarOf(
+  ground: Ground,
   { env, fixed, workspace }: RunWith,
   { taken, timeOff, zone }: CalendarPlace,
-): CalendarSources | null {
+): Promise<CalendarSources | null> {
   if (workspace === null) return null;
   const kept = fixed.calendar === undefined ? keptCalendar(workspace) : null;
   const calendar =
-    kept === null ? timeOffCalendar(env, zone, calendarConsent(env, isFirst)) : connectedCalendar(kept, accounts, zone);
-  return calendar === null ? null : { calendar, taken, timeOff, moment: new SystemMoment(), reporter };
+    kept === null
+      ? timeOffCalendar(env, zone, await calendarConsent(ground, workspace))
+      : connectedCalendar(kept, ground.accounts, zone);
+  return calendar === null ? null : { calendar, taken, timeOff, moment: new SystemMoment(), reporter: ground.reporter };
 }
 
 /** The parts of this workspace (none: an empty copy), over the copy's environment and database. */
@@ -223,8 +215,11 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
   const profiles = new ProfilesService({ store: new DbProfiles(ground.db, scope), team, settings });
   const plans = new PlanService({
     ...{ tasks, team, payments, clock },
-    priorities: ranking && { page: ranking, reporter: ground.reporter },
-    calendar: calendarOf(ground, run, { taken, timeOff, zone }),
+    priorities: ranking && {
+      ...{ page: ranking, moment: new SystemMoment(), reporter: ground.reporter },
+      kept: new DbProjectRankings(ground.db, scope, ranking.address),
+    },
+    calendar: await calendarOf(ground, run, { taken, timeOff, zone }),
     costs: spent,
     rates: ratesToday(ground.rates, clock, ground.reporter),
     ...{ decisions, timeOff, cards, profiles },

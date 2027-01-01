@@ -78,6 +78,8 @@ export interface TaskSource {
 
 /** The page that ranks the projects. */
 export interface Priorities {
+  /** Which page it is, by its address. */
+  readonly address: string;
   /**
    * Project name to priority, 10 first.
    *

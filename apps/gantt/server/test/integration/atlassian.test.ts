@@ -16,7 +16,7 @@ import { JiraMirror } from '../../src/infrastructure/atlassian/mirror.ts';
 import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
 import { headersOf, type Atlassian } from '../../src/infrastructure/atlassian/site.ts';
 import type { HttpAnswer, HttpRequest } from '../../src/infrastructure/http.ts';
-import { answer } from '../http.ts';
+import { answer, RecordedWaits } from '../http.ts';
 import { BY_FIELD, makeOneProjectAccount } from '../jiraSite.ts';
 
 /** Jira as a function of each request; the requests are kept. */
@@ -257,7 +257,8 @@ test('the priorities are read from the page', async () => {
     ['https://x/wiki/api/v2/pages/42?body-format=storage'],
   );
   const empty = new FakeSite(() => answer({}));
-  assert.deepEqual(await new ConfluencePriorities(empty.fakeAccount(), '42').read(), {});
+  const page = new ConfluencePriorities(empty.fakeAccount(), '42');
+  assert.deepEqual([await page.read(), page.address], [{}, 'https://x/wiki/api/v2/pages/42']);
 });
 
 test('the priorities not read are told by the kind of the failure, with what was answered as its cause', async () => {
@@ -280,4 +281,11 @@ test('the session signs in and asks for JSON', () => {
     Authorization: 'Basic bWVAYWNtZS5leGFtcGxlOnRva2Vu',
     Accept: 'application/json',
   });
+});
+
+test('the priorities asked for again are named by what they are, not by their page', async () => {
+  const waiting = new RecordedWaits();
+  const site = new FakeSite((_request, { asked }) => (asked.length === 1 ? answer('', 503) : answer({})));
+  await new ConfluencePriorities({ ...site.fakeAccount(), waiting }, '42').read();
+  assert.deepEqual(waiting.said, ['Confluence priorities: HTTP 503, trying again in 10s']);
 });

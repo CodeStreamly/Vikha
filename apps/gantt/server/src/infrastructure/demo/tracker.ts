@@ -25,6 +25,8 @@ interface TrackerClock {
 /** The invented tracker of the demo studio. */
 export class DemoTracker implements TaskSource, Priorities {
   readonly #clock: TrackerClock;
+  /** The studio's one invented page. */
+  readonly address = 'demo';
 
   /** The tracker read by this clock. */
   constructor(clock: TrackerClock) {
