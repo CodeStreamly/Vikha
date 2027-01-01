@@ -24,10 +24,10 @@ A change is breaking when **someone who hosts Vikha must do something by hand** 
   `drop not null`, which only lets a column be empty);
 - a removed or changed HTTP endpoint or MCP tool, or a changed answer an outside client reads.
 
-Mark it: `feat(#52)!: ...` and a footer that says what the self-hoster must do:
+Mark it: `feat(VH-52)!: ...` and a footer that says what the self-hoster must do:
 
 ```
-feat(#52)!: sign-in with Google
+feat(VH-52)!: sign-in with Google
 
 BREAKING CHANGE: set SUPABASE_AUTH_GOOGLE_CLIENT_ID before upgrading.
 ```
