@@ -131,7 +131,7 @@ class Guarded(TypedDict):
 def test_the_permissions_deny_the_approvals_and_ask_before_every_guard() -> None:
     permissions = TypeAdapter(Guarded).validate_json((ROOT / ".claude/settings.json").read_bytes())["permissions"]
     rules = {f"Edit({glob if glob.startswith('**') else '/' + glob})" for glob in GUARDS}
-    copy = {f"Edit(/Docs/Tasks/{folder}/**)" for folder in ("Backlog", "In Progress", "Done")}  # tasks_pull.py's
+    copy = {f"Edit(/Docs/Tasks/{folder}/**)" for folder in ("Backlog", "In Progress", "Done")}  # the former board's
     copy.add("Edit(/Docs/Tasks/cards.json)")  # cards.py's
     assert set(permissions["deny"]) == {f"Edit(/{APPROVALS})", *copy}  # Edit(path) covers Write and NotebookEdit too
     # the owner's own choice: under scripts/checks only a module that runs outside the sandbox asks him, by a rule of
@@ -155,7 +155,7 @@ class Sandboxed(TypedDict):
 
 def test_the_owner_is_asked_before_an_edit_of_every_module_that_runs_outside_the_sandbox() -> None:
     found = unsandboxed(ROOT / ".claude/settings.json", ROOT / ".claude/settings.local.json")
-    assert "tasks_pull" in found.scripts
+    assert "cards" in found.scripts
     modules = modules_run(ROOT / "scripts/checks", found.scripts)
     unasked = [name for name in modules if f"Edit(/scripts/checks/{name}.py)" not in found.ask]
     assert unasked == [], f"no Edit rule in permissions.ask: {', '.join(unasked)}"

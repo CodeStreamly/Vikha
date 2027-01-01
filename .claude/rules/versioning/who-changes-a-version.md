@@ -27,9 +27,10 @@ paths:
   release's workflow and removes the night branches it made needless; nothing merges it on a schedule.
 - That command first starts the workflow `footprint` on the release's branch when this release's numbers (how light a
   copy is, for the README) are not on it, or are with no green measure behind them, or joins the measure already going.
-  It merges only after a green measure of the numbers' own commit or of the one under it. A push to `main` meanwhile
-  drops the numbers: the command is run again. The workflow is started by hand only on another branch, to see its
-  numbers.
+  It merges only after a green run on the numbers' own commit or on the one under it: the measure, and beside it a copy
+  of the last Stable taken to this version, which must lose no record (`scripts/checks/from_stable.sh`). A push to
+  `main` meanwhile drops the numbers: the command is run again. By hand it is started only on another branch.
+- It stops before all that while a newer Node of its line mends security (`architecture/dependencies.md`).
 - release-please works as the GitHub App «Vikha releases» (installed on this repository only; its client ID in the
   variable `RELEASE_APP_CLIENT_ID`, its key in the secret `RELEASE_APP_PRIVATE_KEY`; `.github/workflows/release.yml`),
   so the release pull request's checks run with no person's approval (#363). Checks that wait for approval there mean

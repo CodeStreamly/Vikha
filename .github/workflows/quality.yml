@@ -48,7 +48,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1, the version from packageManager
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: .node-version
           cache: pnpm
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -75,7 +75,7 @@ jobs:
       - name: The stages
         run: |
           mapfile -t stages < <(bash scripts/quality.sh --list \
-            | grep -vxE 'image|restore|dup:semantic|mutation:.*|.*:mutation-changed|public-ready')
+            | grep -vxE 'image|restore|dup:semantic|mutation:.*|.*:mutation-changed|public-ready|from-stable')
           bash scripts/quality.sh "${stages[@]}"
       - name: The stages' logs
         if: ${{ !cancelled() }}
@@ -93,6 +93,10 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
+      # quality.sh starts on no Node but the one .node-version names.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
       # quality.sh runs its report and records on the base Python under .venv.
       - name: The Python under .venv
         run: uv sync

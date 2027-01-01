@@ -6,10 +6,14 @@ from __future__ import annotations
 
 import os
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from nights import Evening, machine_in
+from turn_queue import Queue, kept
+
+RUNS_AND_WAITS = ((1, "runs"), (2, "waits"))
 
 
 def pytest_configure() -> None:
@@ -28,6 +32,25 @@ def machine_of_an_evening(
     """The main copy, an agent's worktree and their origin, for the tests of what the night branches hold."""
     made = machine_in(tmp_path, monkeypatch)
     return Evening(made.root, made.place, made.origin, capsys)
+
+
+@pytest.fixture(name="queue")
+def empty_queue(tmp_path: Path) -> Iterator[Queue]:
+    """An empty queue of heavy runs; at the end the holder is let go and what still runs is stopped."""
+    made = Queue(tmp_path)
+    yield made
+    made.end()
+
+
+@pytest.fixture(name="awaited")
+def a_long_run_that_waits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The queue of a mutation run that has the turn, with another long run that waits for it."""
+    monkeypatch.setenv("HEAVY_TURN", str(tmp_path / "heavy.turn"))
+    tickets = tmp_path / "heavy.turn.d"
+    files = [kept(tickets / f"00000{at}", f"app: a run, {state} since 10:00".encode()) for at, state in RUNS_AND_WAITS]
+    yield
+    for file in files:
+        os.close(file)
 
 
 @pytest.fixture(autouse=True)

@@ -1,80 +1,39 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""One heavy run of the gate at a time on this machine, and the turn is free again however its holder ends."""
+"""One heavy run of the gate at a time on this machine, by a ticket of the queue's program or, where it cannot run, by
+the queue's file alone; the turn is free again however its holder ends."""
 
 from __future__ import annotations
 
-import os
-import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-
-TURN = Path(__file__).resolve().parents[1] / "turn.sh"
-# A run that says it goes, then goes on until its input is closed.
-RUN = f""". {TURN}
-is_somebody_here() {{ [[ "${{HERE:-}}" == yes ]]; }}
-take_turn "$0" "$@"
-echo "runs, ${{VIKHA_GATE_JOBS:-4}} stages at a time"
-read -r _
-exit 3
-"""
-GOES = "runs, 4 stages at a time"
+from gate_starts import GOES, Gate, ended, said, until_said
 
 
-def started(folder: Path, *stages: str, **settings: str) -> subprocess.Popen[str]:
-    """A run of these stages in the queue of this folder."""
-    script = folder / "run.sh"
-    script.write_text(RUN, encoding="utf-8")
-    kept = {name: value for name, value in os.environ.items() if not name.startswith("VIKHA_")}
-    return subprocess.Popen(
-        ["/bin/bash", str(script), *stages],
-        env={**kept, "VIKHA_TURN": str(folder / "queue/heavy.turn"), **settings},
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
+@pytest.fixture(name="gate", params=[True, False], ids=["by ticket", "by the file alone"])
+def gate_with_or_without_the_program(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Gate]:
+    """The gate on a machine that has the queue's program, and on one that has not."""
+    has_program: bool = request.param
+    made = Gate(tmp_path, has_program)
+    yield made
+    made.end()
 
 
-def said(run: subprocess.Popen[str]) -> str:
-    """The next line this run says."""
-    assert run.stdout is not None
-    return run.stdout.readline().strip()
+@pytest.fixture(name="alone")
+def gate_without_the_program(tmp_path: Path) -> Iterator[Gate]:
+    """The gate on a machine without the queue's program."""
+    made = Gate(tmp_path, has_program=False)
+    yield made
+    made.end()
 
 
-def going(folder: Path) -> subprocess.Popen[str]:
-    """A whole run in the queue of this folder that has the turn."""
-    run = started(folder)
-    assert said(run) == GOES
-    return run
-
-
-def ended(*runs: subprocess.Popen[str]) -> None:
-    """Let these runs end, one after the other."""
-    for run in runs:
-        run.communicate(timeout=20)
-
-
-def test_a_heavy_run_waits_for_the_one_that_goes_and_says_whose_it_is_however_long_its_path(tmp_path: Path) -> None:
-    folder = tmp_path / "deeper" / ("a" * 90) / ("b" * 90)
-    folder.mkdir(parents=True)
-    first = going(folder)
-    second = started(folder, "server:test")
-    waiting = said(second)
-    assert waiting.startswith(f"Another heavy run goes on this machine ({folder}/run.sh since ")
-    ended(first)
-    assert said(second) == GOES
-    ended(second)
-
-
-def test_the_turn_of_a_run_that_was_killed_is_free(tmp_path: Path) -> None:
-    first = going(tmp_path)
-    second = started(tmp_path, "image")
-    assert "waiting for its end" in said(second)
+def test_the_turn_of_a_run_that_was_killed_is_free(gate: Gate) -> None:
+    first = gate.going()
+    second = gate.waiting("image")
     first.kill()
-    assert said(second) == GOES
-    ended(second, first)
+    assert until_said(second, GOES) == GOES
 
 
 @pytest.mark.parametrize(
@@ -82,66 +41,89 @@ def test_the_turn_of_a_run_that_was_killed_is_free(tmp_path: Path) -> None:
     [(["ruff"], {}), (["server:lint", "web:test"], {}), (["--list"], {}), ([], {"VIKHA_TURN_TAKEN": "before"})],
 )
 def test_a_light_run_and_one_started_by_the_run_that_has_the_turn_wait_for_nobody(
-    tmp_path: Path, stages: list[str], settings: dict[str, str]
+    gate: Gate, stages: list[str], settings: dict[str, str]
 ) -> None:
-    first = going(tmp_path)
-    second = started(tmp_path, *stages, **settings)
-    assert said(second) == GOES
-    ended(second, first)
+    gate.going()
+    assert said(gate.start(*stages, **settings)) == GOES
 
 
-@pytest.mark.parametrize("stages", [["--full"], ["--mutation"], ["--node"], ["ruff", "server:mutation-changed"]])
-def test_a_run_with_a_heavy_stage_waits(tmp_path: Path, stages: list[str]) -> None:
-    first = going(tmp_path)
-    heavy = started(tmp_path, *stages)
-    assert "waiting for its end" in said(heavy)
-    ended(first, heavy)
+def test_ac5_a_check_started_inside_a_turn_taken_by_another_command_does_not_wait_for_itself(gate: Gate) -> None:
+    """AC5 of VH-904."""
+    gate.going()
+    assert said(gate.start("server:test", HEAVY_TURN_HELD="1")) == GOES
 
 
 @pytest.mark.parametrize(
-    ("settings", "stages"), [({"HERE": "yes"}, 2), ({"HERE": "no"}, 4), ({"HERE": "yes", "VIKHA_GATE_JOBS": "6"}, 6)]
+    "stages", [["--full"], ["--mutation"], ["--node"], ["ruff", "server:mutation-changed"], ["from-stable"]]
 )
-def test_fewer_stages_go_at_a_time_while_somebody_works_here(
-    tmp_path: Path, settings: dict[str, str], stages: int
-) -> None:
-    run = started(tmp_path, **settings)
-    assert said(run) == f"runs, {stages} stages at a time"
+def test_a_run_with_a_heavy_stage_waits(gate: Gate, stages: list[str]) -> None:
+    first = gate.going()
+    heavy = gate.waiting(*stages)
+    ended(first)
+    assert until_said(heavy, GOES) == GOES
+
+
+@pytest.mark.parametrize(
+    ("settings", "stages"),
+    [
+        ({"HERE": "yes"}, 2),
+        ({"HERE": "yes", "HEAVY_TURN_HELD": "1"}, 2),
+        ({"HERE": "no"}, 4),
+        ({"HERE": "yes", "VIKHA_GATE_JOBS": "6"}, 6),
+    ],
+)
+def test_fewer_stages_go_at_a_time_while_somebody_works_here(gate: Gate, settings: dict[str, str], stages: int) -> None:
+    assert until_said(gate.start(**settings), "runs, ") == f"runs, {stages} stages at a time"
+
+
+def test_a_light_lane_of_before_is_no_way_past_the_queue(gate: Gate) -> None:
+    first = gate.going()
+    heavy = gate.start("image", VIKHA_TURN=str(gate.queue.with_name("light-a.turn")))
+    until_said(heavy, "aiting for ")
+    ended(first)
+    assert until_said(heavy, GOES) == GOES
+
+
+def test_the_exit_of_the_run_is_its_own(gate: Gate) -> None:
+    run = gate.start()
     ended(run)
+    assert run.wait(20) == 3
 
 
-def test_the_exit_of_the_run_is_its_own(tmp_path: Path) -> None:
-    run = started(tmp_path)
-    ended(run)
-    assert run.wait(timeout=20) == 3
-
-
-def test_a_queue_that_cannot_be_written_stops_no_run(tmp_path: Path) -> None:
-    run = started(tmp_path, VIKHA_TURN="/dev/null/heavy.turn")
-    assert said(run) == "No turn is taken: /dev/null/heavy.turn cannot be written."
-    assert said(run) == GOES
-    ended(run)
+def test_a_queue_that_cannot_be_written_stops_no_run(gate: Gate) -> None:
+    run = gate.start(VIKHA_TURN="/dev/null/heavy.turn")
+    assert ("/dev/null" in until_said(run, "No turn is taken: "), said(run)) == (True, GOES)
 
 
 @pytest.mark.parametrize("link", ["symbolic", "hard"])
-def test_a_queue_that_is_another_file_under_its_name_is_neither_read_nor_written(tmp_path: Path, link: str) -> None:
+def test_a_queue_that_is_another_file_under_its_name_is_neither_read_nor_written(
+    gate: Gate, tmp_path: Path, link: str
+) -> None:
     kept = tmp_path / "kept.txt"
     kept.write_text("a line of its own\n", encoding="utf-8")
-    queue = tmp_path / "queue/heavy.turn"
-    queue.parent.mkdir()
+    gate.queue.parent.mkdir()
     if link == "symbolic":
-        queue.symlink_to(kept)
+        gate.queue.symlink_to(kept)
     else:
-        queue.hardlink_to(kept)
-    run = started(tmp_path)
-    assert said(run) == f"No turn is taken: {queue} is not a file of its own."
-    assert said(run) == GOES
-    ended(run)
-    assert kept.read_text(encoding="utf-8") == "a line of its own\n"
+        gate.queue.hardlink_to(kept)
+    run = gate.start()
+    until_said(run, "No turn is taken")
+    assert (said(run), kept.read_text(encoding="utf-8")) == (GOES, "a line of its own\n")
 
 
-def test_whose_turn_it_is_is_told_as_one_short_plain_line(tmp_path: Path) -> None:
-    first = going(tmp_path)
-    (tmp_path / "queue/heavy.turn").write_text("a\x1b[2Jb" + "c" * 900 + "\nmore\n", encoding="utf-8")
-    second = started(tmp_path, "image")
-    assert said(second) == f"Another heavy run goes on this machine (a[2Jb{'c' * 594}); waiting for its end..."
-    ended(first, second)
+def test_ac4_where_the_program_is_not_the_run_says_so_and_waits_by_the_file(alone: Gate) -> None:
+    """AC4 of VH-904."""
+    alone.going()
+    second = alone.start("server:test")
+    told = [said(second), said(second)]
+    assert (told[0], told[1].startswith(f"Another heavy run goes on this machine ({alone.folder}/run.sh since ")) == (
+        "No ticket is taken: the queue's program (turns.py) cannot run here. This run waits by the file alone.",
+        True,
+    )
+
+
+def test_whose_turn_it_is_is_told_as_one_short_plain_line(alone: Gate) -> None:
+    alone.going()
+    alone.queue.write_text("a\x1b[2Jb" + "c" * 900 + "\nmore\n", encoding="utf-8")
+    told = until_said(alone.start("image"), "Another heavy run")
+    assert told == f"Another heavy run goes on this machine (a[2Jb{'c' * 594}); waiting for its end..."

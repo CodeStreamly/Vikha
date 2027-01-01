@@ -21,7 +21,6 @@ from __future__ import annotations
 import re
 from collections import deque
 from dataclasses import dataclass, field, replace
-from itertools import pairwise
 from pathlib import Path
 
 from guarded import expanded
@@ -205,12 +204,6 @@ def split(line: str, reader: Reader) -> list[Command]:
     for index, word in enumerate(words):
         reader.take(word, words[index + 1] if index + 1 < len(words) else "")
     return [command for command in reader.found if command.words or command.redirects or command.fed]
-
-
-def option_values(words: list[str], names: frozenset[str]) -> list[str]:
-    """The values given to the named options, as `-o value` or `--name=value`."""
-    found = [value for option, value in pairwise(words) if option in names]
-    return found + [word.split("=", 1)[1] for word in words if word.split("=", 1)[0] in names and "=" in word]
 
 
 def moved(command: Command, folders: list[Path]) -> list[Path]:

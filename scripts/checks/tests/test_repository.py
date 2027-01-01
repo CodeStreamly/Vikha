@@ -8,15 +8,17 @@ import hashlib
 import re
 import subprocess
 
+from card_refs import FILE
 from parsing import firsts, group, parse_json
 from repo import ROOT, repository_files
-from tasks_pull import FOLDERS, TASKS
 
 DS = ROOT / "apps/gantt/design-system"
 # keys of the PM's payments file and of money records: none of them may sit in a tracked file
 MONEY_KEYS = re.compile(r'"(received_usd|amount_usd|paid_when_received_share|rates_to_usd)"\s*:\s*[\d{]')
 # invented on purpose: the tests' fixtures, and the example of a copy's payments file (Acme, Lumen Works)
 INVENTED = ("apps/gantt/server/test/fixtures/", "deploy/examples/payments.json")
+# the folders of the former board's copy, beside the cards' file
+FORMER_BOARD = ("Design", "Backlog", "In Progress", "Blocked", "Paused", "Done")
 TEXT = (".json", ".js", ".ts", ".py", ".md", ".toml", ".csv", ".txt")
 
 
@@ -25,16 +27,12 @@ def tracked() -> list[str]:
     return [path.relative_to(ROOT).as_posix() for path in repository_files() if path.is_file()]
 
 
-def test_no_copy_of_a_task_is_tracked_in_any_folder_of_the_board() -> None:
-    copies = [f for f in tracked() if f.startswith(f"{TASKS}/")]
+def test_nothing_kept_of_the_tasks_is_tracked() -> None:
+    kept = [FILE, *(f"Docs/Tasks/{folder}/0 A task.md" for folder in FORMER_BOARD)]
     ignored = subprocess.run(
-        ["git", "check-ignore", "--no-index", *(f"{TASKS}/{name}/0 A task.md" for name in FOLDERS)],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
+        ["git", "check-ignore", "--no-index", *kept], cwd=ROOT, capture_output=True, text=True, check=False
     ).stdout.splitlines()
-    assert (copies, len(ignored)) == ([], len(FOLDERS))
+    assert ([f for f in tracked() if f.startswith("Docs/Tasks/")], ignored) == ([], kept)
 
 
 def test_no_payments_file_is_tracked() -> None:

@@ -11,13 +11,13 @@
 #
 #   scripts/quality.sh                  every stage (the documents' stages alone when only documents changed)
 #   scripts/quality.sh --full           every stage, whatever changed
-#   scripts/quality.sh ruff mypy:gantt    only the named stages
+#   scripts/quality.sh ruff mypy:scripts  only the named stages
 #   scripts/quality.sh --node           only the stages that need Node alone
 #   scripts/quality.sh --mutation       also every mutation stage (many minutes)
 #   scripts/quality.sh --list           the stage names
 # No mutation stage is part of the gate: each runs by its name, or with --mutation. The `*:mutation-changed` ones are
 # Stryker on the lines the change adds or edits since origin/main only (scripts/checks/mutation_changed.py); a mutant
-# that survives there fails them. The `mutation:*` ones are Stryker on a whole package.
+# that survives there fails them; alone, they let a long run that waits go between two. `mutation:*`: a whole package.
 # A run of every stage (no stage named, no --node) that ends all green records the working tree's fingerprint in
 # .quality-reports/green (scripts/checks/commit_gate.py); the agent's commit gate (.claude/settings.json) lets a
 # `git commit` or `git push` through only for that tree.
@@ -29,6 +29,7 @@
 # `image` builds the production image and runs it against a throwaway PostgreSQL until /health answers (Docker).
 # `restore` loads the newest dump of VIKHA_BACKUPS into a throwaway PostgreSQL and counts its tables
 # (scripts/checks/restore_check.sh; Docker); it skips, saying why, where no dump folder is set or Docker is down.
+# `from-stable`, by its name only, takes a copy of the last Stable to this version (from_stable.sh; Docker, minutes).
 #
 # The server's database tests need a PostgreSQL: TEST_DATABASE_URL if set, else the local Supabase stack's
 # (`supabase start --workdir apps/gantt`). Without either, server:test fails rather than skip them.
@@ -37,14 +38,13 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOGS="${ROOT}/.quality-reports"
 cd "${ROOT}" || exit 2
-. scripts/checks/turn.sh && take_turn "${ROOT}/scripts/quality.sh" "$@" # one heavy run at a time on this machine
+. scripts/checks/turn.sh && use_named_node "$@" && take_turn "${ROOT}/scripts/quality.sh" "$@" # the one Node named, one heavy run at a time
 # name|folder|command - the folder is relative to the root.
 STAGES=(
   "catalog|.|uv run python scripts/checks/catalog.py"
   "unicode|.|uv run python scripts/checks/unicode.py"
   "english|.|uv run python scripts/checks/english.py"
   "known-issues|.|uv run python scripts/checks/known_issues.py"
-  "named-tasks|.|uv run python scripts/checks/named_tasks.py"
   "rules|.|uv run python scripts/checks/rules_graph.py"
   "assertions|.|uv run python scripts/checks/assertions.py"
   "size|.|uv run python scripts/checks/size.py"
@@ -90,11 +90,11 @@ STAGES=(
   "restore|.|bash scripts/checks/restore_check.sh"
 )
 # The stages that read text: what a change of documents only can turn red (scripts/checks/docs_run.py).
-DOCS=(catalog unicode english known-issues named-tasks rules assertions size swallowed content dev-env vendor-names hooks
+DOCS=(catalog unicode english known-issues rules assertions size swallowed content dev-env vendor-names hooks
   docs-site open-core licence-headers footprint format:prettier test:scripts)
 SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json && uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:semantic && exit \${files}"
-# Before the repository goes public (Docs/Going-public.md); needs VIKHA_PRIVATE_WORDS. Run by name only.
-PUBLIC="public-ready|.|uv run python scripts/checks/public_ready.py"
+# Run by name only: before the repository goes public (Docs/Going-public.md; needs VIKHA_PRIVATE_WORDS), and a release.
+NAMED=("public-ready|.|uv run python scripts/checks/public_ready.py" "from-stable|.|bash scripts/checks/from_stable.sh")
 MUTATION=(
   "web:mutation-changed|apps/gantt/web|uv run python ../../../scripts/checks/mutation_changed.py stryker.config.json stryker.lint.config.json"
   "domain:mutation-changed|packages/domain|uv run python ../../scripts/checks/mutation_changed.py stryker.config.json"
@@ -111,13 +111,13 @@ for arg in "$@"; do
     --node) node_only=1 ;;
     --mutation) mutation_wanted=1; full_wanted=1 ;;
     --full) full_wanted=1 ;;
-    --list) for s in "${STAGES[@]}" "${SEMANTIC}" "${MUTATION[@]}" "${PUBLIC}"; do printf '%s\n' "${s%%|*}"; done; exit 0 ;;
-    public-ready) STAGES+=("${PUBLIC}"); selected+=("${arg}") ;;
+    --list) for s in "${STAGES[@]}" "${SEMANTIC}" "${MUTATION[@]}" "${NAMED[@]}"; do printf '%s\n' "${s%%|*}"; done; exit 0 ;;
     *) selected+=("${arg}") ;;
   esac
 done
 # Beside named stages the mutation ones are there to be named; a run of every stage takes them with --mutation only.
 if [[ ${mutation_wanted} -eq 1 || ${#selected[@]} -gt 0 ]]; then STAGES+=("${MUTATION[@]}"); fi
+if [[ ${#selected[@]} -gt 0 ]]; then STAGES+=("${NAMED[@]}"); fi
 
 wanted() {
   [[ ${#selected[@]} -eq 0 ]] && return 0
@@ -162,13 +162,11 @@ if command -v sandbox-exec > /dev/null; then
 fi
 # When every file changed since the last full green run is a document (scripts/checks/docs_run.py), only the
 # stages that read text run (DOCS), and a green end records the tree as one; --full runs every stage anyway.
-documents=""
+documents="" full_run=0 start_tree=""
 [[ ${#selected[@]} -eq 0 && ${node_only} -eq 0 && ${full_wanted} -eq 0 ]] && documents=$(trusted scripts/checks/docs_run.py changed)
 if [[ -n "${documents}" ]]; then selected=("${DOCS[@]}"); fi
 # A recorded run: the tree it checks, taken before the first stage; recorded as green at the end only if unchanged.
-full_run=0
 [[ (${#selected[@]} -eq 0 || -n "${documents}") && ${node_only} -eq 0 ]] && full_run=1
-start_tree=""
 if [[ ${full_run} -eq 1 ]]; then
   green_file="${LOGS}/green"
   : > "${green_file}"  # a run that does not end green leaves no green tree behind
@@ -190,7 +188,7 @@ report start
 # Docker stages copy the whole checkout. Each stage is a child of this shell, which takes its exit with `wait`: no
 # stage can write the verdict of another. The report gets the stages in their order, each once it has ended.
 JOBS="${VIKHA_GATE_JOBS:-4}"
-ALONE=" test:scripts image restore "
+ALONE=" test:scripts image restore from-stable "
 together=() apart=()
 for stage in ${run[@]+"${run[@]}"}; do
   if [[ "${ALONE}" == *" ${stage%%|*} "* ]]; then apart+=("${stage}"); else together+=("${stage}"); fi
@@ -216,7 +214,7 @@ refill() {
     next=$((next + 1)) count=$((count + 1))
   done
 }
-failed=0
+failed=0 again=""
 for i in "${!run[@]}"; do
   IFS='|' read -r name folder command <<< "${run[${i}]}"
   following="${run[$((i + 1))]:-}"
@@ -227,13 +225,15 @@ for i in "${!run[@]}"; do
   else
     start=$(date +%s)
     launch "${run[${i}]}"
-    code=$? now=$(date +%s)
-    seconds=$((now - start))
+    code=$? seconds=$(($(date +%s) - start))
   fi
+  # A mutation stage that stopped between its pieces: no verdict yet, and the run goes on at its next turn (turn.sh).
+  if [[ "${code}" == "${HEAVY_TURN_AGAIN:-}" ]]; then again="${code}" && continue; fi
   [[ ${code} -ne 0 ]] && failed=$((failed + 1))
   report stage "${name}" "${code}" "${seconds}" "${following%%|*}" \
     || printf '  ! %s: exit %s; the report failed to show it (log: %s)\n' "${name}" "${code}" "${log}"
 done
+if [[ -n "${again}" ]]; then printf 'The run is not over: the turn goes to whoever waits, and it goes on at the next one.\n'; exit "${again}"; fi
 # The closing gets what this loop counted, so a stage the report lost cannot read as green.
 [[ ${#run[@]} -gt 0 ]] && report finish "${#run[@]}" "${failed}"
 if [[ ${#selected[@]} -gt 0 && ${#run[@]} -eq 0 ]]; then

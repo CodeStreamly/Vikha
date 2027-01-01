@@ -13,39 +13,22 @@ from pathlib import Path
 
 import mutation_changed as guard
 import pytest
-from gitrepo import new_repo, run_git, write_file
+import stryker_run
+from gitrepo import run_git, write_file
+from mutation_pieces import Pace
 from parsing import parse_json
 from programs import held_inside
+from stryker_run import Mutant, Report, Said
+from stryker_stand_in import CONFIG, make_location, make_package
 
 
-def make_result(*mutants: tuple[str, int, str]) -> guard.Report:
+def make_result(*mutants: tuple[str, int, str]) -> Report:
     """A Stryker report of src/money.ts with these mutants, each from column 7: status, line and mutator."""
-    found: list[guard.Mutant] = [
-        {
-            "status": status,
-            "mutatorName": mutator,
-            "replacement": "{\n  }",
-            "location": {"start": {"line": line, "column": 7}},
-        }
+    found: list[Mutant] = [
+        {"status": status, "mutatorName": mutator, "replacement": "{\n  }", "location": make_location(line)}
         for status, line, mutator in mutants
     ]
     return {"files": {"src/money.ts": {"mutants": found}}}
-
-
-def make_package(tmp_path: Path, runner: str = "vitest") -> Path:
-    """A package on main with src/money.ts and a Stryker config for `runner`, cloned so `origin/main` exists."""
-    origin = new_repo(tmp_path / "origin")
-    write_file(origin, "src/money.ts", "export const a = 1;\n")
-    config = {
-        "testRunner": runner,
-        "mutate": ["src/**/*.ts"],
-        "jsonReporter": {"fileName": "reports/mutation/mutation.json"},
-    }
-    write_file(origin, "stryker.config.json", json.dumps(config))
-    run_git(origin, "add", "--all")
-    run_git(origin, "commit", "-q", "-m", "package")
-    run_git(tmp_path, "clone", "-q", str(origin), "copy")
-    return tmp_path / "copy"
 
 
 def test_a_change_with_nothing_to_mutate_passes_without_running_stryker(
@@ -54,38 +37,38 @@ def test_a_change_with_nothing_to_mutate_passes_without_running_stryker(
     package = make_package(tmp_path)
     monkeypatch.chdir(package)
     calls: list[list[str]] = []
-    monkeypatch.setattr(guard, "stryker", calls.append)
+    monkeypatch.setattr(stryker_run, "stryker", calls.append)
     assert (guard.main(["stryker.config.json"]), calls) == (0, [])
 
 
-def reporting(package: Path, monkeypatch: pytest.MonkeyPatch, report: guard.Report) -> list[list[str]]:
+def reporting(package: Path, monkeypatch: pytest.MonkeyPatch, report: Report) -> list[list[str]]:
     """Stand in the package with a Stryker that writes this report; the calls it gets, as they come."""
     monkeypatch.chdir(package)
     calls: list[list[str]] = []
 
-    def stryker(args: list[str]) -> int:
+    def stryker(args: list[str]) -> Said:
         calls.append(args)
         write_file(package, "reports/mutation/mutation.json", json.dumps(report))
-        return 0
+        return Said(0, 1)
 
-    monkeypatch.setattr(guard, "stryker", stryker)
+    monkeypatch.setattr(stryker_run, "stryker", stryker)
     return calls
 
 
 def run_on_change(
     package: Path, monkeypatch: pytest.MonkeyPatch, *mutants: tuple[str, int, str]
-) -> tuple[list[str], list[list[str]]]:
+) -> tuple[list[str] | None, list[list[str]]]:
     """What the check finds when src/money.ts gains a second line and Stryker reports these mutants, and its calls."""
     write_file(package, "src/money.ts", "export const a = 1;\nexport const b = a + 1;\n")
     calls = reporting(package, monkeypatch, make_result(*mutants))
-    return guard.check(Path("stryker.config.json")), calls
+    return guard.check(Path(CONFIG), Pace()), calls
 
 
 def test_a_survivor_on_a_changed_line_fails_and_stryker_mutates_only_that_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     package = make_package(tmp_path)
-    kept = ("Survived", 1, "StringLiteral")  # left in the incremental report by an earlier run, out of this change
+    kept = ("Survived", 1, "StringLiteral")  # out of this change
     assert run_on_change(package, monkeypatch, ("Survived", 2, "Arithmetic"), kept) == (
         ["src/money.ts:2:7 Arithmetic Survived, replaced by { }"],
         [
@@ -97,10 +80,9 @@ def test_a_survivor_on_a_changed_line_fails_and_stryker_mutates_only_that_line(
                 "--reporters",
                 "progress,json",
                 "--concurrency",
-                "33%",
-                "--incremental",
-                "--incrementalFile",
-                "reports/mutation/stryker-changed-stryker.config.json",
+                "6",
+                "--timeoutMS",
+                "60000",
             ]
         ],
     )
@@ -124,7 +106,10 @@ def test_what_an_earlier_run_failed_on_is_tried_again_and_the_rest_of_its_report
     package = make_package(tmp_path)
     earlier = "reports/mutation/stryker-changed-stryker.config.json"
     write_file(package, earlier, json.dumps(make_kept("NoCoverage", "Killed", "Survived", "Ignored")))
-    run_on_change(package, monkeypatch)
+    write_file(package, "src/money.ts", "export const a = 1;\nexport const b = a + 1;\n")
+    calls = reporting(package, monkeypatch, make_result())
+    guard.main(["--whole", CONFIG])
+    assert calls[0][-3:] == ["--incremental", "--incrementalFile", earlier]
     assert parse_json((package / earlier).read_text()) == make_kept("Killed", "Ignored")
 
 
@@ -161,7 +146,7 @@ ONLY_THE_SECOND_LINE = (["src/money.ts:2:7 Arithmetic Survived, replaced by { }"
 
 def named_and_mutated(
     package: Path, monkeypatch: pytest.MonkeyPatch, *earlier: tuple[str, int, str]
-) -> tuple[list[str], list[str]]:
+) -> tuple[list[str] | None, list[str]]:
     """What the check names and the ranges it mutates, with a survivor on the second line beside the earlier ones."""
     found, calls = run_on_change(package, monkeypatch, *earlier, ("Survived", 2, "Arithmetic"))
     return found, [call[2] for call in calls]
@@ -187,18 +172,6 @@ def test_a_line_committed_but_not_yet_on_main_is_still_this_change_s(
     assert named_and_mutated(package, monkeypatch) == ONLY_THE_SECOND_LINE
 
 
-def test_a_command_runner_runs_every_changed_mutant_again_since_it_cannot_tell_which_tests_changed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    package = make_package(tmp_path, runner="command")
-    failed, [args] = run_on_change(package, monkeypatch)
-    assert (failed, args[:3], "--incremental" in args) == (
-        [],
-        ["stryker.config.json", "--mutate", "src/money.ts:2-2"],
-        False,
-    )
-
-
 @pytest.mark.parametrize("setting", [("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true")])
 def test_a_person_s_diff_prefixes_do_not_hide_a_changed_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, setting: tuple[str, str]
@@ -209,22 +182,32 @@ def test_a_person_s_diff_prefixes_do_not_hide_a_changed_line(
     assert (found, [call[2] for call in calls]) == ([], ["src/money.ts:2-2"])
 
 
-def test_a_run_that_fails_without_a_report_fails_rather_than_passing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def silent(monkeypatch: pytest.MonkeyPatch, said: Said) -> None:
+    """A Stryker that writes no report and ends so."""
+
+    def stryker(_args: list[str]) -> Said:
+        return said
+
+    monkeypatch.setattr(stryker_run, "stryker", stryker)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        (Said(1, 0), ["stryker.config.json: Stryker wrote no report and ended with 1"]),
+        (Said(0, 2), ["stryker.config.json: no test runs any of the 2 mutants"]),
+        (Said(0, 0), []),
+    ],
+)
+def test_a_whole_run_without_a_report_passes_only_where_there_was_no_mutant_to_make(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: tuple[Said, list[str]]
 ) -> None:
+    said, found = case
     package = make_package(tmp_path)
     write_file(package, "src/fresh.ts", "export const c = 3;\n")
     monkeypatch.chdir(package)
-
-    def broken(_args: list[str]) -> int:
-        """Stryker that stops with an error before writing its report."""
-        return 1
-
-    monkeypatch.setattr(guard, "stryker", broken)
-    assert guard.main(["stryker.config.json"]) == 1
-    assert guard.check(Path("stryker.config.json")) == [
-        "stryker.config.json: Stryker wrote no report at reports/mutation/mutation.json"
-    ]
+    silent(monkeypatch, said)
+    assert guard.check(Path(CONFIG), Pace(), is_whole=True) == found
 
 
 def test_a_report_written_while_the_clock_reads_ahead_of_the_file_system_is_still_this_run_s(
@@ -244,13 +227,8 @@ def test_a_report_an_earlier_run_left_is_not_read_when_this_run_writes_none(
     earlier = make_result(("Survived", 2, "Arithmetic"))
     write_file(package, "reports/mutation/mutation.json", json.dumps(earlier))
     monkeypatch.chdir(package)
-
-    def silent(_args: list[str]) -> int:
-        """Stryker that ends well and writes no report."""
-        return 0
-
-    monkeypatch.setattr(guard, "stryker", silent)
-    assert guard.check(Path("stryker.config.json")) == []
+    silent(monkeypatch, Said(0, 0))
+    assert guard.check(Path(CONFIG), Pace()) == []
 
 
 def test_a_change_of_types_only_has_no_mutant_and_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -259,13 +237,13 @@ def test_a_change_of_types_only_has_no_mutant_and_passes(tmp_path: Path, monkeyp
     monkeypatch.chdir(package)
     calls: list[list[str]] = []
 
-    def empty(args: list[str]) -> int:
+    def empty(args: list[str]) -> Said:
         """Stryker that finds no mutant, runs no test and, told --allowEmpty, ends well with no report."""
         calls.append(args)
-        return 0
+        return Said(0, 0)
 
-    monkeypatch.setattr(guard, "stryker", empty)
-    assert (guard.check(Path("stryker.config.json")), "--allowEmpty" in calls[0]) == ([], True)
+    monkeypatch.setattr(stryker_run, "stryker", empty)
+    assert (guard.check(Path(CONFIG), Pace()), "--allowEmpty" in calls[0]) == ([], True)
 
 
 def test_the_changed_lines_are_read_without_looking_into_another_repository_the_package_holds(

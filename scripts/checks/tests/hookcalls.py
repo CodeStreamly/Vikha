@@ -44,11 +44,6 @@ def reason_of(answer: str | None) -> str:
     return str(output["permissionDecisionReason"])
 
 
-def context_of(answer: str | None) -> str:
-    """The additional context of a hook's answer; fails the test when there is none."""
-    return str(output_of(answer)["additionalContext"])
-
-
 @contextmanager
 def page_file(code: str, folder: str = "test") -> Iterator[Path]:
     """A TypeScript file in a folder of the page for the length of the block (ESLint's type-aware rules need a

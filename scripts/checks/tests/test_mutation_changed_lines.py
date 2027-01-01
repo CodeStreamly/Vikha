@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import mutation_changed as guard
 import pytest
+from stryker_run import Mutant, Report
+from stryker_stand_in import make_location
 from test_mutation_changed import make_result
 
 DIFF = """diff --git a/src/money.ts b/src/money.ts
@@ -73,15 +75,8 @@ def test_a_survivor_and_a_mutant_no_test_runs_are_named_and_killed_ones_are_not(
 
 
 def test_a_mutant_whose_report_gives_no_replacement_is_still_named() -> None:
-    result: guard.Report = {
-        "files": {
-            "src/money.ts": {
-                "mutants": [
-                    {"status": "Survived", "mutatorName": "Block", "location": {"start": {"line": 3, "column": 1}}}
-                ]
-            }
-        }
-    }
+    mutant: Mutant = {"status": "Survived", "mutatorName": "Block", "location": make_location(3, 1)}
+    result: Report = {"files": {"src/money.ts": {"mutants": [mutant]}}}
     assert guard.survivors(result, ["src/money.ts:3-3"]) == ["src/money.ts:3:1 Block Survived"]
 
 

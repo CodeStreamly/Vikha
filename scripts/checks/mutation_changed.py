@@ -7,13 +7,16 @@ push, while the change still differs from `origin/main`.
 
 For each Stryker config named, it takes the package's changed lines that the config's `mutate` globs cover
 (`git diff -U0 --merge-base origin/main`, the working tree against the commit it left main at, so a line main changed
-since is not counted, and the untracked files git would add), runs Stryker on those ranges only
-(`--mutate file:start-end`, incremental, so an unchanged mutant is not run twice; not with the `command` test runner,
-which reports no tests, so Stryker could not see a test change and would keep an old survivor), and reads the config's
-JSON report: a mutant that survived, or that no test runs, fails the check, named with its file, line, column, mutator
-and replacement. Stryker's own list of mutants is not printed: an incremental report holds every earlier run's too,
-so it named lines the change never touched. A change with nothing to mutate passes at once. With `--whole` the files
-about sign-in and rights are mutated whole beside it, each held to a floor of its own (`strict_mutation.py`).
+since is not counted, and the untracked files git would add), and runs Stryker on those ranges only, piece by piece
+(`mutation_pieces.py`): a mutant that survived every test, or that no test runs, fails the check, named with its file,
+line, column, mutator and replacement. A change with nothing to mutate passes at once. Started at a turn it may ask for
+again, it ends between two pieces with the code of HEAVY_TURN_AGAIN, and the next start goes on from there.
+
+With `--whole` the files about sign-in and rights are mutated whole beside it, each held to a floor of its own
+(`strict_mutation.py`). That is one long run, and it keeps its turn to the end: incremental, so an unchanged mutant is
+not run twice; not with the `command` test runner, which reports no tests, so Stryker could not see a test change and
+would keep an old survivor. An incremental report holds every earlier run's mutants too, so only those on the lines
+asked for are read, and Stryker's own list of them is not printed.
 
     uv run python ../../../scripts/checks/mutation_changed.py stryker.config.json    (from the package's folder)
 """
@@ -24,63 +27,27 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import NotRequired, TypedDict
+from typing import NamedTuple
 
 from jscpd_files import glob_regex
+from mutation_pieces import PATIENCE, Pace, Work, in_pieces
+from mutation_tests import Suite, WholeSuite
 from parsing import groups
-from pydantic import ConfigDict, TypeAdapter, with_config
 from repo import report
 from strict_mutation import strict_files, under_floor
+from stryker_run import CAUGHT, CONFIG, FAILED, REPORT, Config, Report, in_scope, named, ran, unreported
 
 BASE = "origin/main"
 WHOLE = "--whole"
-# a third of the processors: one run takes three packages at once, and Stryker's own default, all of them but
-# one for each run (its docs' `concurrency`), leaves nothing to whoever works on the machine
-WORKERS = "33%"
-FAILED = frozenset({"Survived", "NoCoverage"})
-CAUGHT = frozenset({"Killed", "Timeout"})
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
 
 
-class JsonReporter(TypedDict):
-    fileName: str
+class Scope(NamedTuple):
+    """What a change touches: Stryker's `--mutate` entries, the strict files to mutate whole, and every file's name."""
 
-
-class Config(TypedDict):
-    testRunner: str
     mutate: list[str]
-    jsonReporter: JsonReporter
-
-
-class Position(TypedDict):
-    line: int
-    column: int
-
-
-class Location(TypedDict):
-    start: Position
-
-
-class Mutant(TypedDict):
-    status: str
-    mutatorName: str
-    replacement: NotRequired[str]
-    location: Location
-
-
-class FileResult(TypedDict):
-    mutants: list[Mutant]
-
-
-# Stryker writes more at every level than is read here, and a report written back holds all of it: the types inside
-# take this configuration too (pydantic's docs, Configuration propagation, read 2026-12-26)
-@with_config(ConfigDict(extra="allow"))
-class Report(TypedDict):
-    files: dict[str, FileResult]
-
-
-CONFIG = TypeAdapter(Config)
-REPORT = TypeAdapter(Report)
+    strict: list[str]
+    touched: list[str]
 
 
 def changed_ranges(diff: str) -> dict[str, list[tuple[int, int]]]:
@@ -106,24 +73,6 @@ def targets(ranges: dict[str, list[tuple[int, int]]], new_files: list[str], glob
     spans = [f"{file}:{first}-{last}" for file, pairs in sorted(ranges.items()) for first, last in pairs]
     whole = [file for file in sorted(new_files) if file not in ranges]
     return [t for t in spans + whole if covered(t.split(":")[0], globs)]
-
-
-def in_scope(file: str, line: int, mutate: list[str]) -> bool:
-    """Whether Stryker's `--mutate` entries take this line: a whole file, or a `file:first-last` range holding it."""
-    for target in mutate:
-        name, _, span = target.partition(":")
-        first, _, last = span.partition("-")
-        if name == file and (not span or int(first) <= line <= int(last)):
-            return True
-    return False
-
-
-def named(file: str, mutant: Mutant) -> str:
-    """A mutant as `<file>:<line>:<column> <mutator> <status>, replaced by <code>`, the code on one line."""
-    start = mutant["location"]["start"]
-    code = " ".join(mutant.get("replacement", "").split())
-    said = f"{file}:{start['line']}:{start['column']} {mutant['mutatorName']} {mutant['status']}"
-    return f"{said}, replaced by {code}" if code else said
 
 
 def survivors(result: Report, mutate: list[str]) -> list[str]:
@@ -157,17 +106,6 @@ def git(*args: str) -> str:
     return done.stdout
 
 
-def stryker(args: list[str]) -> int:
-    """Run Stryker with these arguments and give its exit code; its verdict on mutants is read from its report."""
-    done = subprocess.run(["pnpm", "exec", "stryker", "run", *args], check=False)  # noqa: S603, S607 - pnpm from PATH
-    return done.returncode
-
-
-def written(file: Path) -> int | None:
-    """When the file was last written, in nanoseconds; None when there is none."""
-    return file.stat().st_mtime_ns if file.is_file() else None
-
-
 def try_again(incremental: Path) -> None:
     """Take each mutant an earlier run failed on out of the incremental report, so that this run tries it anew.
 
@@ -183,8 +121,15 @@ def try_again(incremental: Path) -> None:
     incremental.write_bytes(REPORT.dump_json(kept))
 
 
-def scope(config: Config) -> tuple[list[str], list[str]]:
-    """The changed ranges and new files a config covers, and the strict files to mutate whole beside them."""
+def listed(*where: str) -> list[str]:
+    """The files git tracks or would add there, by their names from the package's folder."""
+    return [
+        f for f in git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *where).split("\0") if f
+    ]
+
+
+def scope(config: Config) -> Scope:
+    """What of the package this change touches, as a config covers it."""
     # --default-prefix: a person's diff.noprefix or diff.mnemonicPrefix would hide every `+++ b/` name otherwise
     # --merge-base: once main moves on, a plain diff against it counts the lines this copy still has the old way
     against = ["--relative", "--merge-base", BASE, "--", "."]
@@ -192,52 +137,58 @@ def scope(config: Config) -> tuple[list[str], list[str]]:
     new_files = [f for f in git("ls-files", "--others", "--exclude-standard", "--", ".").splitlines() if f]
     named = git("diff", "--ignore-submodules=all", "--name-only", "--no-renames", *against)
     touched = [*named.splitlines(), *new_files]
-    sources = git("ls-files", "--cached", "--others", "--exclude-standard", "--", "src").splitlines()
     strict = strict_files(
-        [f for f in sources if covered(f, config["mutate"]) and Path(f).is_file()],
+        [f for f in listed("src") if covered(f, config["mutate"]) and Path(f).is_file()],
         [f for f in touched if f.startswith(("src/", "test/"))],
         keeps_results=config["testRunner"] != "command",
     )
-    return targets(ranges, new_files, config["mutate"]), strict
+    return Scope(targets(ranges, new_files, config["mutate"]), strict, touched)
 
 
-def check(config_path: Path, *, is_whole: bool = False) -> list[str]:
-    """What fails under one Stryker config: a mutant no test kills on a changed line, a strict file, or no report."""
+def at_once(config_path: Path, touches: Scope) -> list[str]:
+    """What fails when the strict files are mutated whole beside the changed lines, all in one run."""
     config = CONFIG.validate_json(config_path.read_text())
-    mutate, held = scope(config)
-    strict = held if is_whole else []
-    whole = [*strict, *(t for t in mutate if t.split(":")[0] not in strict)]
-    if not whole:
-        print(f"{config_path.name}: nothing to mutate")
-        return []
-    # --allowEmpty: a change of types only (a union widened) leaves no mutant and so no test to run; Stryker then ends
-    # well and writes no report, which is no failure. Any other run that writes no report fails.
-    # --reporters: the config's clear-text would print the unkilled mutants of every earlier run beside this one's
-    run = [config_path.name, "--mutate", ",".join(whole), "--allowEmpty", "--reporters", "progress,json"]
-    run += ["--concurrency", WORKERS]
+    whole = [*touches.strict, *(t for t in touches.mutate if t.split(":")[0] not in touches.strict)]
+    more: list[str] = []
     if config["testRunner"] != "command":  # the command runner names no tests, so a changed test would go unseen
         incremental = f"reports/mutation/stryker-changed-{config_path.stem}.json"  # beside the reports git ignores
         try_again(Path(incremental))
-        run += ["--incremental", "--incrementalFile", incremental]
-    result = Path(config["jsonReporter"]["fileName"])
-    # the report's own stamp before and after, never the clock: a file system stamps a file a tick behind the clock,
-    # so a report written at once after the clock was read can look older than the run that wrote it
-    before = written(result)
-    code = stryker(run)
-    if written(result) in (None, before):
-        if code == 0:
-            print(f"{config_path.name}: no mutant in what is mutated")
-            return []
-        return [f"{config_path.name}: Stryker wrote no report at {result}"]
-    read = REPORT.validate_json(result.read_text())
-    changed = survivors(read, mutate)
-    return changed + [line for line in below(read, strict) if line not in changed]
+        more = ["--incremental", "--incrementalFile", incremental]
+    done = ran(config_path, whole, [*PATIENCE, *more])
+    if done.report is None:
+        return unreported(config_path.name, done)
+    changed = survivors(done.report, touches.mutate)
+    return changed + [line for line in below(done.report, touches.strict) if line not in changed]
+
+
+def check(config_path: Path, pace: Pace, *, is_whole: bool = False) -> list[str] | None:
+    """What fails under one Stryker config: a mutant no test kills on a changed line, a strict file, or no report.
+    Nothing at all when the run lets its turn go with more to do."""
+    config = CONFIG.validate_json(config_path.read_text())
+    touches = scope(config)
+    if not touches.mutate and not (is_whole and touches.strict):
+        print(f"{config_path.name}: nothing to mutate")
+        return []
+    if is_whole:
+        return at_once(config_path, touches)
+    tests = WholeSuite(listed(":/")) if config["testRunner"] == "command" else Suite(listed("."))
+    mutate: dict[str, list[str]] = {}
+    for target in touches.mutate:
+        mutate.setdefault(target.split(":")[0], []).append(target)
+    return in_pieces(Work(config_path, mutate, tests, [f for f in touches.touched if f in tests.digests]), pace)
 
 
 def main(args: list[str]) -> int:
-    """Check each Stryker config named; exit 1 when a mutant survives on a changed line or a strict file is too low."""
-    configs = [Path(name) for name in args if name != WHOLE]
-    found = [line for config in configs for line in check(config, is_whole=WHOLE in args)]
+    """Check each Stryker config named; exit 1 when a mutant survives on a changed line or a strict file is too low,
+    and with the code of HEAVY_TURN_AGAIN when there is more to do at another turn."""
+    pace = Pace()
+    found: list[str] = []
+    for config in [Path(name) for name in args if name != WHOLE]:
+        failed = check(config, pace, is_whole=WHOLE in args)
+        if failed is None:
+            print("mutation on changed lines: the turn goes to whoever waits; what is done is kept")
+            return pace.code
+        found += failed
     return report(found, f"mutation on changed lines: {len(found)} failed (survived, run by no test, or no report)")
 
 

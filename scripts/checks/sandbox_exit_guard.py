@@ -3,7 +3,7 @@
 """A command that runs outside Claude Code's sandbox runs only from the repository's own root.
 
 `.claude/settings.json` → `sandbox.excludedCommands` lists the exact commands that leave the sandbox:
-`bash scripts/quality.sh`, `.venv/bin/python scripts/checks/tasks_pull.py`, `docker compose -f apps/gantt/...` and the
+`bash scripts/quality.sh`, `.venv/bin/python scripts/checks/cards.py`, `docker compose -f apps/gantt/...` and the
 rest. Their paths are relative, so typed in another folder (one the agent filled with a `scripts/quality.sh` of its
 own) they would run that folder's code without the sandbox. This PreToolUse hook on Bash refuses such a command
 unless the folder it runs in is the root of this repository's main copy, whose files the sandbox protects. A command

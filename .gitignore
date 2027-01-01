@@ -38,7 +38,7 @@ Docs/Sources/
 # Development's own folders: secrets, dumps, team, finance (scripts/seed.sh); a team's copy lives outside the repository
 apps/gantt/.workspace/
 
-# The copy of the task board (scripts/checks/tasks_pull.py): the tasks live on GitHub, so git keeps none of them
+# The tasks live in Vikha: what the checks know of them (scripts/checks/cards.py) and the former board's copy stay here
 Docs/Tasks/
 
 # The local code graph (graphify update .): rebuilt from the code, never committed
