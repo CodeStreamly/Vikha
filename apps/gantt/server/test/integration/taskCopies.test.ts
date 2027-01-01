@@ -42,9 +42,9 @@ async function takenAfter(store: DbTaskCopies, pull: number): Promise<PullFound 
   return { ...last, tasks };
 }
 
-/** The keys of the tasks brought after this pull. */
+/** The keys of the tasks brought after this pull, sorted: they come as they are unpacked, several at once. */
 async function broughtAfter(store: DbTaskCopies, pull: number): Promise<string[]> {
-  return (await takenAfter(store, pull)).tasks.map(({ key }) => key);
+  return (await takenAfter(store, pull)).tasks.map(({ key }) => key).toSorted();
 }
 
 /** The store of the only workspace. */
