@@ -28,7 +28,8 @@ worktree is ready: `scripts/worktree_create.sh` ran `bash scripts/setup.sh` in i
   every worker shares them, and one restores another's file over its own.
 - Never start the app or `docker compose`: the app on port 63200 runs from the main copy only. Tests use their own
   throwaway databases (`TEST_DATABASE_URL`); never the live one.
-- Never record the guard manifest: the main session reviews guard changes and records them after the merge.
+- Name in your report each guard file you changed (`scripts/checks/guarded.py` → `GUARDS`): the main session
+  reviews it and brings it in apart from the rest (the skill `bring-in-a-worktree`, step 4).
 - A defect you see that is not your task's: you make and change no card, so hand it back in the bug form's shape
   (`.claude/skills/create-bug-report/template.md`), and say when it is a security hole; the main session fixes or
   files it (`.claude/rules/agents/defects.md`). A security hole gets no mark and no comment in the code.
