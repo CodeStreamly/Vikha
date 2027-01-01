@@ -1,14 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
 """The dev-env stage reads `export` lines, follows links out of the invented workspace (VK-63 point 6), and lets
-a worktree use the main copy's workspace."""
+a worktree use the main copy's workspace; the command reads the copy it stands in."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import dev_env
+import pytest
 from dev_env import main_copy, outside
-from gitrepo import new_repo, run_git
+from gitrepo import new_repo, run_git, write_file
 
 GANTT = Path("/work/vikha/apps/gantt")
 TAIL = "is outside apps/gantt/.workspace"
@@ -58,3 +60,22 @@ def test_the_main_copy_of_a_worktree_is_found(tmp_path: Path) -> None:
     main = new_repo(tmp_path / "main")
     run_git(main, "worktree", "add", "-q", str(tmp_path / "w1"))
     assert (main_copy(tmp_path / "w1"), main_copy(main), main_copy(tmp_path)) == (main, None, None)
+
+
+def test_the_command_judges_a_worktree_s_file_by_both_copies_and_a_copy_with_none_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main, work = new_repo(tmp_path / "main"), tmp_path / "w1"
+    run_git(main, "worktree", "add", "-q", str(work))
+    monkeypatch.setattr(dev_env, "ROOT", work)
+    assert dev_env.main() == 0
+    away = tmp_path / "acme"
+    env = f"VIKHA_BACKUPS={main}/apps/gantt/.workspace/backups\nVIKHA_TEAM={away}\n"
+    write_file(work, "apps/gantt/.env", env)
+    assert dev_env.main() == 1
+    said = capsys.readouterr()
+    assert said.err == f"apps/gantt/.env: VIKHA_TEAM={away} {TAIL}\n"
+    assert said.out.splitlines() == [
+        "no apps/gantt/.env: nothing to check",
+        "apps/gantt/.env: 1 folders outside the invented workspace",
+    ]

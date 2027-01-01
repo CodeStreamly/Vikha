@@ -17,8 +17,9 @@ import re
 import sys
 from pathlib import Path
 
+from mutation_log import went_wrong
 from parsing import decode
-from stage_counts import counts
+from stage_counts import Counts, counts, mutants
 
 COLOR = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 COUNT = re.compile(
@@ -44,20 +45,33 @@ def lines_of(log: Path) -> list[str]:
     return [line.rstrip()[:WIDTH] for line in COLOR.sub("", text).splitlines() if line.strip()]
 
 
+def is_mutation(log: Path) -> bool:
+    """Is it the log of a mutation stage (`web:mutation-changed`, `mutation:web`)?"""
+    return "mutation" in log.name
+
+
+def counted(log: Path) -> Counts | None:
+    """What the stage found and how much it checked; None for a log no reader knows."""
+    text = "\n".join(lines_of(log))
+    return mutants(text) if is_mutation(log) else counts(text)
+
+
 def summary(log: Path) -> str:
     """The stage's counts in the words every stage shares (`0 failed · 978 tests checked`); for a log no reader
     knows, its last line that counts something, trimmed; "" when none does."""
-    lines = lines_of(log)
-    known = counts("\n".join(lines))
+    known = counted(log)
     if known is not None:
         return known.text()
-    counted = [line.strip() for line in lines if COUNT.search(line)]
-    return counted[-1][:90] if counted else ""
+    counting = [line.strip() for line in lines_of(log) if COUNT.search(line)]
+    return counting[-1][:90] if counting else ""
 
 
 def excerpt(log: Path, most: int) -> list[str]:
-    """The first lines that name an error, or the log's first lines when none does."""
+    """The first lines that name an error, or the log's first lines when none does; of a mutation stage what it says
+    went wrong (`mutation_log.py`), or its last lines when it says nothing."""
     lines = lines_of(log)
+    if is_mutation(log):
+        return (went_wrong("\n".join(lines)) or lines[-most:])[:most]
     errors = [line for line in lines if ERROR.search(line)]
     return (errors or lines)[:most]
 

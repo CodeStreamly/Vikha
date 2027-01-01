@@ -33,11 +33,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-import git_calls
-from git_calls import FALLBACK, HERE, OPAQUE, VERB, Places, args_blanked, calls, searched_text_blanked
+from git_calls import FALLBACK, HERE, OPAQUE, VERB, Places, args_blanked, calls, quoted_verbs, searched_text_blanked
 from git_copies import CopyError, copy_of, holder, refuse_another_repository
 from guarded import folder_of
-from heredocs import messages_blanked
+from heredocs import messages_blanked, printed_blanked
 from parsing import deny, group, parse_json, stdin_text
 
 LEVEL = "deny"  # hook_map.py: deny refuses, ask asks the person, nudge tells the agent
@@ -135,7 +134,7 @@ def unchecked(repo: Path, action: str, root: Path | None) -> str | None:
 def actions(command: str) -> list[tuple[str, Places]]:
     """Each `git commit` / `git push` in a command, with the folders it may run in (`git_calls.py`)."""
     command = messages_blanked(command)
-    blanked = searched_text_blanked(command)
+    blanked = searched_text_blanked(printed_blanked(command))
     kept = [i for i, char in enumerate(blanked) if char not in "'\""]  # read once more without quotes: `'git' commit`
     plain, text = "".join(blanked[i] for i in kept), args_blanked(command)  # text: where each cd leaves a call
     found = calls(blanked, text, list(range(len(blanked))))
@@ -143,7 +142,7 @@ def actions(command: str) -> list[tuple[str, Places]]:
     last = max((verb.end() for verb in re.finditer(VERB, blanked)), default=0)  # past it nothing can match: linear
     both = {m.start(2): (group(m, 2), (HERE,)) for m in OPAQUE.finditer(blanked, 0, last)} | found | read
     # Where the two readings differ, only OPAQUE saw the call, or it stands in quotes, it counts as one in here.
-    inside, stored = git_calls.quoted_verbs(blanked)  # a verb in the commit's first plain message is no call
+    inside, stored = quoted_verbs(blanked)  # a verb in the commit's first plain message is no call
     sure = {at for at in found if found[at] == read.get(at)} - inside
     return [found[at] if at in sure else (both[at][0], (HERE,)) for at in sorted(both) if at not in stored]
 

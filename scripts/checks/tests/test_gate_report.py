@@ -154,6 +154,17 @@ def test_a_failed_stage_carries_its_counts_log_rerun_and_findings(logs: Path) ->
     }
 
 
+def test_a_red_mutation_stage_reports_the_mutant_that_lived_not_the_failure_of_a_caught_one(logs: Path) -> None:
+    lives = "src/money.ts:4:7 Arithmetic Survived, replaced by { }"
+    counted = "stryker.config.json: on the changed lines 8 Killed, 1 Survived, 2 Timeout"
+    verdict = "mutation on changed lines: 1 failed (survived, run by no test, or no report)"
+    caught = "AssertionError: expected 41 to be 42\n      Tests  3 failed | 2 passed (5)"
+    write(logs, "web:mutation-changed", f"{caught}\n{lives}\n{counted}\n{verdict}")
+    found = gate_report.result(Stage("web:mutation-changed", 1, 2))
+    assert [found[name] for name in ("found", "problem", "checked", "unit")] == [1, "not caught", 11, "mutants"]
+    assert found["findings"] == [gate_report.finding(lives)]
+
+
 def test_a_failed_stage_without_counts_or_log_still_says_how_to_run_it(logs: Path) -> None:
     assert gate_report.result(Stage("image", 1, 9)) == {
         "stage": "image",

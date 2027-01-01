@@ -103,7 +103,7 @@ def test_a_run_whose_files_changed_meanwhile_records_nothing(tmp_path: Path) -> 
         ("cd /a && cd /b && git push", [("push", "/b")]),
         ("git status && git log", []),
         ("git log --grep commit", []),  # `commit` as a search word after a subcommand: no commit
-        ("echo git commit", [("commit", None)]),  # words, not a commit: the hook errs on the side of looking
+        ("echo git commit", []),  # words, not a commit (test_commit_gate_printed.py)
         ("legit commit", []),
         ("git commit-tree HEAD^{tree}", []),
         ("grep -F -e 'Bash(git commit:*)' settings.json", []),  # a quoted pattern a reader only searches for
@@ -119,7 +119,8 @@ def test_a_run_whose_files_changed_meanwhile_records_nothing(tmp_path: Path) -> 
         ("echo \"; grep \"; 'git' commit -m x", [("commit", HERE)]),  # a separator inside quotes fakes a head
         ("'git' commit -m x", [("commit", HERE)]),  # a quoted program name still runs
         ('"git" push', [("push", HERE)]),
-        ("grep 'a|b' 'git commit' f", [("commit", HERE)]),  # a quote holding a separator: nothing is blanked
+        ("grep 'a|b' 'git commit' f", []),  # a separator inside a pattern is text too
+        ("jq 'a|b' 'git commit' f | sh", [("commit", HERE)]),  # and with a shell after it nothing is blanked
     ],
 )
 def test_the_commands_the_hook_looks_at(command: str, found: list[tuple[str, str | None]]) -> None:

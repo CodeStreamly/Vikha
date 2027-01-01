@@ -27,8 +27,7 @@ from pathlib import Path
 from commit_gate import git
 from parsing import Json, group
 from repo import ROOT
-from stage_counts import counts
-from stage_report import excerpt, lines_of, summary
+from stage_report import counted, excerpt, summary
 
 LOGS = ROOT / ".quality-reports"
 RUN = LOGS / "run.tsv"
@@ -154,7 +153,7 @@ def finding(line: str) -> dict[str, Json]:
 
 def result(stage: Stage) -> dict[str, Json]:
     """A failed stage as an agent reads it."""
-    known = counts("\n".join(lines_of(stage.log)))
+    known = counted(stage.log)
     return {
         "stage": stage.name,
         "exit": stage.code,
