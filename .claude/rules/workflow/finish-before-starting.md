@@ -9,4 +9,4 @@
   is the next one.
 - **While a check runs**, the main session's time goes to what is on the way.
 - **One independent review a task**, where it touches rights, money or the database.
-- **From 80 % of the week's limit on** no new helper starts: the rest is kept for the urgent.
+- **The week's limit slows nothing down.** Only at 98 % the work stops in good order, everything saved.
