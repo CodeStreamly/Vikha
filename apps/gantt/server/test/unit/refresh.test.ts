@@ -19,6 +19,7 @@ import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { Team } from '../../src/domain/team.ts';
 import { makeCalendar, makeCalendarSources } from '../calendars.ts';
 import { makeLogEntry, makeMember, makeTimeOff } from '../factories.ts';
+import { makeRanking } from '../memoryRanking.ts';
 import { MemoryTasks } from '../memoryTasks.ts';
 import { KeptReports } from '../serving.ts';
 import { makeHarbor } from '../ownProjects.ts';
@@ -86,8 +87,7 @@ test('the last plan is built from the cache without pulling', async () => {
 
 test('a refresh pulls and reads the priorities', async () => {
   const source = new FakeTasks(sourcedTasks());
-  const page = { read: () => Promise.resolve({ 'Acme — Website': 9 }) };
-  const priorities = { page, reporter: new KeptReports() };
+  const priorities = makeRanking(() => Promise.resolve({ 'Acme — Website': 9 }), new KeptReports());
   const built = await new PlanService({ ...planSources(source), priorities }).refresh();
   assert.deepEqual([source.pulls, built.plan.projects[0]?.priority], [1, 9]);
 });
@@ -125,7 +125,7 @@ test('other sources failing cost only themselves', async () => {
   const reporter = new KeptReports();
   const sources = {
     ...planSources(new FakeTasks(sourcedTasks())),
-    priorities: { page: { read: down }, reporter },
+    priorities: makeRanking(down, reporter),
     calendar: makeCalendarSources({ ...makeCalendar(), events: down }),
   };
   const built = await new PlanService(sources).refresh();
@@ -143,10 +143,9 @@ test('why the priorities were not read is said by its kind; what their page answ
   const reporter = new KeptReports();
   const cause = new Error('Kim is locked out of acme.example');
   const unread = new PrioritiesUnreadError('access', { cause });
-  const page = { read: () => Promise.reject(unread) };
   const service = new PlanService({
     ...planSources(new FakeTasks(sourcedTasks())),
-    priorities: { page, reporter },
+    priorities: makeRanking(() => Promise.reject(unread), reporter),
   });
   const [note] = (await service.refresh()).notes;
   assert.equal(note, 'Priorities not read: the tracker account may not read their page');
@@ -206,7 +205,7 @@ test('a saved receipt reaches the last plan without a pull, and the notes are no
 
 test('reloading the payments keeps what the other sources noted', async () => {
   const sources = planSources(new FakeTasks(sourcedTasks()), await loadedPayments());
-  const service = new PlanService({ ...sources, priorities: { page: { read: down }, reporter: new KeptReports() } });
+  const service = new PlanService({ ...sources, priorities: makeRanking(down, new KeptReports()) });
   await service.refresh();
   await service.reloadPayments();
   const { notes } = await service.last();
