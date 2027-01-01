@@ -19,7 +19,9 @@ writes it; where it starts: `design/what-stands-on-a-card.md`.
   sessions on the card, before the drawing (`design/ordered-drawn-built.md`). What nobody knows yet is a research card: its
   question, and what it ends with.
 - **Small**: one design version and one release of the product, with 3 to 7 criteria. A bigger one is an epic, its stages
-  each useful alone.
+  each useful alone. A change expected over 150 files, the design's own not counted, or half an hour of mutation is cut
+  before its writing begins: by card, then the server's half that shows nothing, then the page's; the database changes of
+  one feature stay in one stage.
 - **Testable**: one test for each criterion, which fails without it, on the side that `design/who-does-what.md` names.
 
 **Each criterion (SMART)**

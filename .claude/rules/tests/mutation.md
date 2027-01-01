@@ -14,12 +14,15 @@ paths:
   restore the line (copy the file first into `_to_delete/` of the same working copy, never into a shared temporary
   folder, and write the copy back; never `git checkout` a file with other changes).
 - **The lines a change touches are mutated in a run of their own, never in the gate**, before the push, while
-  `origin/main` is still what the change is compared with: the stages `web:mutation-changed`,
+  `origin/main` is still what the change is compared with, and before the gate: it starts when the change is handed over,
+  beside the review, and is repeated for the lines changed since: the stages `web:mutation-changed`,
   `domain:mutation-changed` and `server:mutation-changed` of `scripts/quality.sh`, by name
   (`scripts/checks/mutation_changed.py`). Stryker goes over what the change adds or edits since `origin/main` and every
-  new file, incremental where the test runner names its tests (Vitest; the page's `command` runner runs every changed
-  mutant again, since Stryker cannot see a changed test there); one surviving mutant, or one no test runs, fails that
-  run, named with its file and line.
+  new file, piece by piece: the tests the change touches first, then all the others on what still lives. One mutant
+  that survives every test, or that none runs, fails that run, named with its file and line.
+- **Started again after a stop or a red end, such a run does only what is not done**: a source file that changed, and
+  what a changed test had caught (on the page, whose runner names no tests, any change does all of it anew). Started
+  with no other stage beside it, it lets another long run that waits go between its pieces.
 - **A file about sign-in or rights is mutated whole** by the same script with `--whole`, and held to a floor of its own
   (`security/sign-in-and-rights-are-proved.md`).
 - The full mutation stages (`bash scripts/quality.sh --mutation`) run when a task changes logic: rules, money, dates,

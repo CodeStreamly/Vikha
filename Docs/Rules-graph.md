@@ -112,6 +112,7 @@ flowchart LR
     security_sign_in_and_rights_are_proved["sign-in-and-rights-are-proved"]
     security_sign_in_ends["sign-in-ends"]
     security_the_page["the-page"]
+    security_what_a_refusal_tells["what-a-refusal-tells"]
   end
   subgraph dir_tests ["tests"]
     tests_by_layer["by-layer"]
@@ -181,6 +182,7 @@ flowchart LR
   design_when_the_design_lacks_something --> agents_defects
   design_when_the_design_lacks_something --> code_documentation_design_marks
   design_when_the_design_lacks_something --> design_take_every_new_version
+  design_when_the_design_lacks_something --> security_what_a_refusal_tells
   naming_by_layer --> workflow_tasks
   naming_identifiers --> naming_by_layer
   naming_identifiers --> naming_what_holds_each_line
@@ -205,6 +207,7 @@ flowchart LR
   security_account_in_none --> security_sign_in_ends
   security_every_endpoint --> product_copy_administrators
   security_every_endpoint --> security_account_in_none
+  security_every_endpoint --> security_what_a_refusal_tells
   security_scope --> product_later_not_now
   security_scope --> security_sessions
   security_sessions --> security_account_in_none
@@ -213,6 +216,9 @@ flowchart LR
   security_sign_in_and_rights_are_proved --> code_documentation_tags
   security_sign_in_and_rights_are_proved --> tests_mutation
   security_sign_in_ends --> security_account_in_none
+  security_what_a_refusal_tells --> design_when_the_design_lacks_something
+  security_what_a_refusal_tells --> security_invitations
+  security_what_a_refusal_tells --> security_sign_in_and_rights_are_proved
   tests_coverage --> security_sign_in_and_rights_are_proved
   tests_coverage --> tests_every_assertion_can_fail
   tests_coverage --> tests_mutation
@@ -230,6 +236,7 @@ flowchart LR
   versioning_what_is_a_major_change --> versioning_compatibility
   versioning_what_is_a_major_change --> versioning_upgrade_files
   versioning_who_changes_a_version --> agents_installed_copy
+  versioning_who_changes_a_version --> architecture_dependencies
   versioning_who_changes_a_version --> workflow_finish_before_starting
   workflow_a_good_card --> design_ordered_drawn_built
   workflow_a_good_card --> design_what_stands_on_a_card
@@ -245,6 +252,7 @@ flowchart LR
   workflow_github_runs_only_short_work --> agents_gate
   workflow_github_runs_only_short_work --> versioning_who_changes_a_version
   workflow_session_task_list --> workflow_tasks
+  workflow_staged_pull_requests --> workflow_a_good_card
   workflow_tasks --> agents_defects
   workflow_tasks --> design_what_stands_on_a_card
   workflow_tasks --> workflow_a_good_card
