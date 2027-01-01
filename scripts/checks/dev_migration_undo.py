@@ -31,8 +31,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from dev_env import settings
+from program_run import TIMEOUT
 from repo import ROOT
-from tasks_board import TIMEOUT
 
 CONTAINER = "supabase_db_vikha-dev"
 VERSION = re.compile(r"\d{14}_[a-z0-9_]+")

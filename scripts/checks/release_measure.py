@@ -17,8 +17,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from parsing import Json, Unparsed
+from program_run import Runner
 from release_pull import AGAIN, Merged, Release, shown_release
-from tasks_board import Runner
 from workflow_runs import GaveUp, Pace, Read, Run, ended, listed
 
 WORKFLOW = "footprint.yml"

@@ -10,7 +10,7 @@ import subprocess
 
 import pytest
 import release_merge
-from tasks_board import Runner
+from program_run import Runner
 
 BRANCH = "release-please--branches--main"
 NUMBERS = "chore: the README shows how light the release is"  # the subject of the commit the measure makes

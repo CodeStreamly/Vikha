@@ -34,7 +34,7 @@ from night_push import HELD, called, changed_files, listed, name_of
 from night_scan import NIGHT, PUBLIC, failure, masked
 from night_taken import DROPPED, Branch, Taken, changes, paths
 from parsing import Unparsed, parse_json
-from tasks_board import Runner
+from program_run import Runner
 
 KEEP = "refs/keep"
 MOVED = "it moved on GitHub meanwhile"

@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from parsing import Json, Unparsed, parse_json
-from tasks_board import Runner
+from program_run import Runner
 from workflow_runs import GaveUp, Pace, Read, Run, ended, newest
 
 RUNS = ("--workflow", "release", "--branch", "main")

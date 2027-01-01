@@ -17,6 +17,10 @@ be some seconds behind the one that took a change.
 Then the free cards are told in the order of work (`.claude/rules/workflow/tasks.md`): in To Do, no epic, every blocker
 finished; a security hole first, then `guard`, `infrastructure`, `product`, the lowest number first. A card in Blocked
 whose blockers are all finished is told apart. A blocker the file does not hold is not finished.
+
+Last come the cards that cannot be taken as they are written, in the same order, each with what it lacks: of the cards
+in To Do or In Progress, no epic and no security hole, each one with no epic, no kind among its labels (`guard`,
+`infrastructure`, `product`) or no acceptance criteria. It is only told: a card is mended in Vikha by whoever takes it.
 """
 
 from __future__ import annotations
@@ -35,14 +39,15 @@ from card_site import Item, Site
 from guarded import main_copy
 from night_push import without_callers_git
 from parsing import Json, Unparsed
+from program_run import command
 from repo import ROOT
-from task_shape import HOLE
-from tasks_board import command
 
 USAGE = "usage: .venv/bin/python scripts/checks/cards.py (no arguments)"
 FINISHED = frozenset({"Done", "Canceled"})  # what the chart draws a finished status as, whatever its own name
 ORDER = ("guard", "infrastructure", "product")
+TAKEN = frozenset({"To Do", "In Progress"})  # the statuses whose cards are to be whole
 SECURITY = "Security"  # the label of a security hole's card
+HOLE = "Security hole, details in private advisory"  # how the title of one brought from GitHub begins
 UNTOLD = "a security hole, told on its card alone"  # in place of its title, which would get into a report
 
 
@@ -125,8 +130,25 @@ def free(items: list[Item]) -> list[str]:
     return [*told, *(["blocked, though every blocker is finished: can be taken now", *past] if past else [])]
 
 
+def lacks(item: Item) -> str:
+    """What the card lacks to be taken as it is written; empty when it is whole."""
+    parts = {
+        "no epic": item.get("parent"),
+        "no kind among its labels": set(ORDER).intersection(item.get("labels") or []),
+        "no acceptance criteria": item.get("criteria"),
+    }
+    return ", ".join(missing for missing, held in parts.items() if not held)
+
+
+def unfit(items: list[Item]) -> list[str]:
+    """The cards that cannot be taken as they are written, as told to the session; nothing when there is none."""
+    due = [item for item in sorted(items, key=rank) if status(item) in TAKEN and item["type"] != "epic"]
+    told = [f"  {item['key']} {missing}" for item in due if not is_hole(item) and (missing := lacks(item))]
+    return ["cannot be taken as they are written:", *told] if told else []
+
+
 def pull(root: Path, site: Site, as_of: str) -> int:
-    """Read the cards, write the file as of this moment, tell what is free."""
+    """Read the cards, write the file as of this moment, tell what is free and what cannot be taken as it is written."""
     found = card_site.items(site)
     if isinstance(found, Unparsed):
         print(f"{found.reason}: {FILE} is as it was", file=sys.stderr)
@@ -136,7 +158,7 @@ def pull(root: Path, site: Site, as_of: str) -> int:
         print(fault, file=sys.stderr)
         return 1
     still = sum(item["status"] not in FINISHED for item in found)
-    print("\n".join([f"{len(found)} cards, {still} open, in {FILE}", *free(found)]))
+    print("\n".join([f"{len(found)} cards, {still} open, in {FILE}", *free(found), *unfit(found)]))
     return 0
 
 

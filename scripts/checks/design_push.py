@@ -33,7 +33,7 @@ from pathlib import Path
 
 from design_pull import KEPT, clone_path, git, refusal
 from parsing import Json, Unparsed, parse_json
-from tasks_board import TIMEOUT
+from program_run import TIMEOUT
 
 REPOSITORY = "CodeStreamly/Vikha-design"
 TOPIC = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")

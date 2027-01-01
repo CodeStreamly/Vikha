@@ -5,8 +5,11 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
+
+from repo import ROOT
 
 LISTED = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, check=True, text=True)
 # The GIT_* variables that name a repository, its files or its config, as git itself lists them.
@@ -43,3 +46,16 @@ def new_repo(where: Path) -> Path:
     run_git(where, "add", "--all")
     run_git(where, "commit", "-q", "-m", "first")
     return where.resolve()
+
+
+def left_out(_folder: str, names: list[str]) -> list[str]:
+    """What of the scripts the repository below does without."""
+    return [name for name in names if name in {"tests", "__pycache__"}]
+
+
+def repo_with_our_scripts(where: Path) -> Path:
+    """A repository that holds the scripts of this one, without their tests, and runs them on its Python."""
+    made = new_repo(where)
+    shutil.copytree(ROOT / "scripts", made / "scripts", ignore=left_out)
+    (made / ".venv").symlink_to(ROOT / ".venv")
+    return made

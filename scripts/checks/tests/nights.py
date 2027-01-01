@@ -20,8 +20,8 @@ import night_push
 import night_tidy
 import pytest
 from gitrepo import run_git, write_file
+from program_run import Runner
 from repo import ROOT
-from tasks_board import Runner
 from worktrees import NAME, make_copies
 
 DAY = "2026-12-24"

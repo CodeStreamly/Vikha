@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from parsing import Json, Unparsed, parse_json
-from tasks_board import Runner
+from program_run import Runner
 
 FIELDS = "databaseId,headSha,status,conclusion,url,startedAt"
 

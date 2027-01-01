@@ -14,7 +14,7 @@ import pytest
 from gitrepo import run_git, write_file
 from night_taken import Branch
 from nights import DAY, ONE_STAYS, Machine, gone, landed, machine_in, no_pulls, stays, tidied
-from tasks_board import Runner
+from program_run import Runner
 
 PULLS = ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,headRefName"]
 SILENT = "ssh: no route to the host\n\nfatal: Could not read from remote repository.\n"

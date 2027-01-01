@@ -129,8 +129,8 @@ def test_nothing_is_written_through_a_link(link: str, tmp_path: Path, capsys: py
 
 
 def labelled(key: str, *labels: str, **fields: Json) -> dict[str, Json]:
-    """A card to be taken, with its labels."""
-    return {**make_item(key), "labels": list(labels), **fields}
+    """A card to be taken, whole but for what its labels or a field leave out."""
+    return {**make_item(key), "parent": "VH-100", "criteria": ["When asked"], "labels": list(labels), **fields}
 
 
 def test_the_free_cards_are_told_in_the_order_of_work(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -156,6 +156,8 @@ def test_the_free_cards_are_told_in_the_order_of_work(tmp_path: Path, capsys: py
         "  VH-5 Task VH-5",
         "  VH-2 Task VH-2",
         "  VH-1 Task VH-1",
+        "cannot be taken as they are written:",
+        "  VH-1 no kind among its labels",
     ]
 
 
@@ -169,9 +171,9 @@ def test_a_card_waits_for_every_blocker_and_a_blocked_one_past_them_is_told(
     ]
     blocked = make_item("VH-9", "Blocked")
     items: list[Json] = [
-        {**make_item("VH-4"), "blockedBy": ["VH-1", "VH-2", "VH-3"]},
-        {**make_item("VH-5"), "blockedBy": ["VH-1", "VH-4"]},
-        {**make_item("VH-6"), "blockedBy": ["VH-404"]},
+        labelled("VH-4", "guard", blockedBy=["VH-1", "VH-2", "VH-3"]),
+        labelled("VH-5", "guard", blockedBy=["VH-1", "VH-4"]),
+        labelled("VH-6", "guard", blockedBy=["VH-404"]),
         {**blocked, "key": "VH-7", "title": "Past its blockers", "blockedBy": ["VH-1"]},
         {**blocked, "key": "VH-8", "title": "Still waits", "blockedBy": ["VH-1", "VH-4"]},
         blocked,
@@ -188,6 +190,58 @@ def test_a_card_waits_for_every_blocker_and_a_blocked_one_past_them_is_told(
 def test_with_nothing_free_it_says_so(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert pull(make_copy(tmp_path / "repo"), make_item("VH-1", "Done")) == 0
     assert capsys.readouterr().out.splitlines() == ["1 cards, 0 open, in Docs/Tasks/cards.json", "no card is free"]
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ({"parent": None}, "no epic"),
+        ({"labels": ["GitHub #7", "design"]}, "no kind among its labels"),
+        ({"criteria": []}, "no acceptance criteria"),
+        (
+            {"parent": None, "labels": None, "criteria": None},
+            "no epic, no kind among its labels, no acceptance criteria",
+        ),
+    ],
+)
+def test_a_card_that_cannot_be_taken_as_it_is_written_is_told_with_what_it_lacks(
+    case: tuple[dict[str, Json], str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    left_out, lacks = case
+    begun: dict[str, Json] = {**labelled("VH-9", "guard"), "status": "In Progress", **left_out}
+    assert pull(make_copy(tmp_path / "repo"), begun) == 0
+    assert capsys.readouterr().out.splitlines()[2:] == ["cannot be taken as they are written:", f"  VH-9 {lacks}"]
+
+
+def test_the_cards_that_cannot_be_taken_are_told_in_the_order_of_work(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    begun = labelled("VH-3", "product", status="In Progress", criteria=None)
+    waiting: list[Json] = [labelled("VH-2"), labelled("VH-20", "guard", parent=None, blockedBy=["VH-2"])]
+    assert pull(make_copy(tmp_path / "repo"), *waiting, begun) == 0
+    assert capsys.readouterr().out.splitlines()[3:] == [
+        "cannot be taken as they are written:",
+        "  VH-20 no epic",
+        "  VH-3 no acceptance criteria",
+        "  VH-2 no kind among its labels",
+    ]
+
+
+def test_only_a_card_whose_turn_has_come_is_held_to_be_whole(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    drawn = (("Backlog", "To Do"), ("Elicited", "To Do"), ("Paused", "In Progress"), ("In Review", "In Review"))
+    others: list[Json] = [make_item(f"VH-{n}", status, name) for n, (name, status) in enumerate(drawn, 1)]
+    epic: Json = {**make_item("VH-5"), "type": "epic"}
+    holes: list[Json] = [{**make_item("VH-6"), "labels": ["Security"]}, {**make_item("VH-7"), "title": cards.HOLE}]
+    assert pull(make_copy(tmp_path / "repo"), *others, epic, *holes, labelled("VH-8", "guard")) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "8 cards, 8 open, in Docs/Tasks/cards.json",
+        "free, in the order of work:",
+        "  VH-6 a security hole, told on its card alone",
+        "  VH-7 a security hole, told on its card alone",
+        "  VH-8 Task VH-8",
+    ]
 
 
 def test_the_command_takes_no_word(capsys: pytest.CaptureFixture[str]) -> None:

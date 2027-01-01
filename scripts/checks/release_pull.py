@@ -16,8 +16,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from parsing import Json, Unparsed, parse_json
+from program_run import Runner
 from release_workflow import merge_commit
-from tasks_board import Runner
 from workflow_runs import Pace
 
 BRANCH = "release-please--branches--main"

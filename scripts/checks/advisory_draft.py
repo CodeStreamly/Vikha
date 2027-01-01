@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Security hole: file it as a private draft repository security advisory, or list the drafts that wait on a fix.
 
-Vikha's repository is public, so a hole not fixed yet is never told in public (`SECURITY.md`): its details go into a
-draft advisory, private to the repository's administrators, and the board's issue names only that advisory. This
-creates a draft or lists the drafts and nothing else: it cannot publish, edit, close or delete an advisory, and it
-fails when GitHub answers with anything but a draft. The owner publishes it once the fix is released. Runs outside
+Vikha's repository is public, so a hole not fixed yet is never told in public (`SECURITY.md`): its card in Vikha holds
+it, and the advisory about it starts as a draft, private to the repository's administrators. This creates a draft or
+lists the drafts and nothing else: it cannot publish, edit, close or delete an advisory, and it fails when GitHub
+answers with anything but a draft. The owner publishes it once the fix is released. Runs outside
 Claude Code's sandbox (`.claude/settings.json` → `sandbox.excludedCommands`), in these exact forms, from the
 repository's root:
 

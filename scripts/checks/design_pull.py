@@ -23,7 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tasks_board import TIMEOUT
+from program_run import TIMEOUT
 
 ORIGINS = frozenset(
     {

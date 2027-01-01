@@ -34,8 +34,8 @@ import sys
 from pathlib import Path
 
 from git_copies import Copy, CopyError, copy_of
+from program_run import TIMEOUT
 from repo import ROOT
-from tasks_board import TIMEOUT
 
 WORKTREES = Path(".claude/worktrees")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*")

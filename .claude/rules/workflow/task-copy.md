@@ -2,8 +2,6 @@
 paths:
   - 'Docs/Tasks/**'
   - 'scripts/checks/card*.py'
-  - 'scripts/checks/tasks_*.py'
-  - 'scripts/checks/board_*.py'
 ---
 
 # Docs/Tasks/cards.json is what the checks know of the cards
@@ -23,5 +21,4 @@ paths:
     `security add-generic-password -U -a "$USER" -s vikha-site-agent-key -w` (it asks for the key).
 - The address is named in no tracked file, test or message.
 - A card's roadmap stage is one of its labels.
-- The folders beside the file and `tasks_pull.py` are the copy of the former board on GitHub: nothing reads them for
-  work.
+- The folders beside the file are the copy of the former board on GitHub: nothing reads them for work.
