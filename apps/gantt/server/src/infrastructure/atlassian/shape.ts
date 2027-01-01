@@ -76,7 +76,12 @@ const MEANS: Readonly<Record<TaskStatus, WorkMeaning>> = {
   Canceled: 'canceled',
 };
 
-/** The chart's status and category of the status the item stands in. */
+/**
+ * The chart's status and category of the status the item stands in.
+ *
+ * @knownIssue defect - a status the company matched as finished is counted as open while the site's own category of it
+ * is not the finished one (VH-970)
+ */
 export function statusNow(
   { statusName, category }: Basics,
   { statuses }: TrackerShape,
