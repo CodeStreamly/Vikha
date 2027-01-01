@@ -8,7 +8,14 @@
   "plugins": ["@stryker-mutator/typescript-checker"],
   "checkers": ["typescript"],
   "tsconfigFile": "tsconfig.json",
-  "mutate": ["lint/**/*.ts", "!lint/config.ts", "!lint/docs.ts", "!lint/plugin.ts", "!lint/coverageCheck.ts"],
+  "mutate": [
+    "lint/**/*.ts",
+    "!lint/config.ts",
+    "!lint/docs.ts",
+    "!lint/plugin.ts",
+    "!lint/coverageCheck.ts",
+    "!lint/reachingTests.ts"
+  ],
   "ignoreStatic": true,
   "reporters": ["clear-text", "progress", "json"],
   "jsonReporter": {
