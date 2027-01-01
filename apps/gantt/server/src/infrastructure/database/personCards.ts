@@ -7,10 +7,10 @@ import { z } from 'zod';
 import type { CardsStore, Opened } from '../../application/ports.ts';
 import { unchangedSince } from '../../domain/conflict.ts';
 import type { CardStep, ChangedCard, KeptCard } from '../../domain/keepingCards.ts';
-import { changing } from './changes.ts';
-import { heldForSave, withinWorkspace, WorkspaceStore, type In } from './queries.ts';
+import { heldForSave, WorkspaceStore, type In } from './queries.ts';
 import { authoredOf, authoredRow, linesBy } from './rows.ts';
 import type { Database } from './schema.ts';
+import { changingKept } from './workspaceRow.ts';
 
 /** The working weeks as a card keeps them. */
 const WEEKS = z.array(z.object({ from: z.iso.date(), hours: z.array(z.number()) }));
@@ -66,19 +66,28 @@ async function logs({ db, scope }: In, asked: RawBuilder<SqlBool>): Promise<Read
   return linesBy(rows, (row) => row.person, stepOf);
 }
 
-/** The workspace's cards (this person's alone when one is given), by the person, each with its history. */
+/**
+ * The workspace's cards (this person's alone when one is given), by the person, each with its history, which is read
+ * first (`ownersWithLog`).
+ */
 async function cards(at: In, person: string | null = null): Promise<KeptCard[]> {
   const asked = person === null ? sql<SqlBool>`true` : sql<SqlBool>`person = ${person}`;
   const all = at.db.selectFrom('person_cards').where('workspace_id', '=', at.scope);
-  const rows = all.where(asked).selectAll().orderBy('person').execute();
-  const [kept, byPerson] = await Promise.all([rows, logs(at, asked)]);
+  const byPerson = await logs(at, asked);
+  const kept = await all.where(asked).selectAll().orderBy('person').execute();
   return kept.map((row) => cardOf(row, byPerson.get(row.person) ?? []));
 }
 
-/** This person's card, null while they have none, held until the transaction ends. */
-async function heldInTurn(at: In, person: string): Promise<KeptCard | null> {
-  await heldForSave(at, 'person_cards', { id: person });
-  return (await cards(at, person))[0] ?? null;
+/**
+ * This person's card as the window had it, null while they have none, held until the transaction ends.
+ *
+ * @throws ConflictError when its history grew since it was opened.
+ */
+async function heldInTurn(at: In, { id, seen }: Opened): Promise<KeptCard | null> {
+  await heldForSave(at, 'person_cards', { id });
+  const held = (await cards(at, id))[0] ?? null;
+  unchangedSince(held?.log ?? [], seen, 'card');
+  return held;
 }
 
 /** Write the card changed, and the line at the end of its history. */
@@ -115,16 +124,13 @@ export class DbCards extends WorkspaceStore implements CardsStore {
    *
    * @throws ConflictError when its history grew since it was opened; RefusedError in a copy that holds no workspace.
    */
-  change({ id, seen }: Opened, change: (held: KeptCard | null) => ChangedCard): Promise<KeptCard> {
-    const written = changing(this.in(), async (trx) => {
-      const at = this.in(trx);
-      const held = await heldInTurn(at, id);
+  change(opened: Opened, change: (held: KeptCard | null) => ChangedCard): Promise<KeptCard> {
+    return changingKept(this.in(), async (trx) => {
+      const held = await heldInTurn(this.in(trx), opened);
       const log = held?.log ?? [];
-      unchangedSince(log, seen, 'card');
       const changed = change(held);
-      await write(at, id, { changed, position: log.length });
-      return { ...changed.card, person: id, log: [...log, changed.step] };
+      await write(this.in(trx), opened.id, { changed, position: log.length });
+      return { ...changed.card, person: opened.id, log: [...log, changed.step] };
     });
-    return withinWorkspace(written);
   }
 }

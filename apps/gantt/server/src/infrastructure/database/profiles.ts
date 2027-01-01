@@ -5,9 +5,9 @@ import { createHash } from 'node:crypto';
 import { sql, type Selectable } from 'kysely';
 import type { KeptChange, ProfilesStore } from '../../application/profilePorts.ts';
 import type { KeptPicture, Picture, Profile } from '../../domain/profile.ts';
-import { changing } from './changes.ts';
 import type { ProfilesTable } from './decisionTables.ts';
-import { withinWorkspace, WorkspaceStore } from './queries.ts';
+import { WorkspaceStore } from './queries.ts';
+import { changingKept } from './workspaceRow.ts';
 
 /** How much of a photo's SHA-256 its version is, in hex digits. */
 const VERSION_LENGTH = 16;
@@ -79,16 +79,12 @@ export class DbProfiles extends WorkspaceStore implements ProfilesStore {
   async keep(email: string, change: KeptChange): Promise<void> {
     const changed = changedColumns(change);
     const row = { workspace_id: this.scope, email, ...changed };
-    await withinWorkspace(
-      changing(this.in(), (trx) =>
-        trx
-          .insertInto('profiles')
-          .values(row)
-          .onConflict((on) =>
-            on.constraint('profiles_pkey').doUpdateSet({ ...changed, updated_at: sql<string>`now()` }),
-          )
-          .execute(),
-      ),
+    await changingKept(this.in(), (trx) =>
+      trx
+        .insertInto('profiles')
+        .values(row)
+        .onConflict((on) => on.constraint('profiles_pkey').doUpdateSet({ ...changed, updated_at: sql<string>`now()` }))
+        .execute(),
     );
   }
 }

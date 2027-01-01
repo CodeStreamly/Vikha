@@ -24,6 +24,7 @@ import { DbInvitations } from '../../src/infrastructure/database/invitations.ts'
 import { DbCards } from '../../src/infrastructure/database/personCards.ts';
 import { DbNotes } from '../../src/infrastructure/database/personNotes.ts';
 import { DbProfiles } from '../../src/infrastructure/database/profiles.ts';
+import { DbProjectRankings } from '../../src/infrastructure/database/projectRankings.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
@@ -57,7 +58,7 @@ export type Write = readonly [string, () => Promise<unknown>];
 /** The minute the calendar was read and the note was written at. */
 const AT = '2026-12-03T14:05';
 
-/** The decisions about the workspace's problems, and a mark on a task. */
+/** The decisions about the workspace's problems, a mark on a task, and what the page that ranks the projects said. */
 export function decisionsMade(db: Kysely<Database>, id: string): Write[] {
   const decisions = new DbDecisions(db, scopeFor(id));
   const reason = { comment: 'agreed with the client' };
@@ -68,6 +69,7 @@ export function decisionsMade(db: Kysely<Database>, id: string): Write[] {
     ['check switched off', () => decisions.keepCheck(off)],
     ['problem dismissed', () => decisions.keepProblem(dismissed)],
     ['task marked', () => decisions.keepMark(marked)],
+    ['priorities read', () => new DbProjectRankings(db, scopeFor(id), 'ranks').keep({ Harbor: 10 }, 1)],
   ];
 }
 

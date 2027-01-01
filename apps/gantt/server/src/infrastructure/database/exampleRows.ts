@@ -28,11 +28,16 @@ async function deleteProjects({ db, scope }: In, reason: string): Promise<void> 
 /**
  * Delete the example's payments, those the studio names and those added on the page for this reason, with what was paid
  * for them; and once no payment is left the planning rates, but those a procurement that stays was counted at.
+ *
+ * @remarks
+ * The rates' table is taken before the payments', as a file of payments takes them (`DbPayments.load`): it holds both
+ * whole, another workspace's too, so in the other order each could wait for the other (PostgreSQL 17, LOCK).
  */
 async function deletePayments({ db, scope }: In, { payments, recorded }: ExampleRows): Promise<void> {
   const theirs = sql`SELECT unnest(${[...payments]}::text[]) UNION SELECT payment_id FROM payment_log
     WHERE workspace_id = ${scope} AND action = 'payment.add' AND by_person = ${recorded.by}
     AND comment ~ ${recorded.reason}`;
+  await sql`LOCK TABLE finance IN ROW EXCLUSIVE MODE`.execute(db);
   await sql`DELETE FROM cost_payments WHERE workspace_id = ${scope} AND payment_id IN (${theirs})`.execute(db);
   await sql`DELETE FROM payments WHERE workspace_id = ${scope} AND id IN (${theirs})`.execute(db);
   await endFinance({ db, scope });

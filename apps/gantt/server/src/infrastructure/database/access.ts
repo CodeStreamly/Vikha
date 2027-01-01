@@ -13,7 +13,8 @@ import type { AgentClient, Connection, Grant, GrantPerson } from '../../domain/a
 import { codesDropped, endedOf } from './agentEnds.ts';
 import { isUuid, personOf } from './agentTables.ts';
 import { changing } from './changes.ts';
-import { withinWorkspace, WorkspaceStore } from './queries.ts';
+import { WorkspaceStore } from './queries.ts';
+import { holdKept } from './workspaceRow.ts';
 
 /** How many clients nobody let in yet a workspace keeps: whoever registers one more takes the place of the oldest. */
 const MOST_WAITING = 1000;
@@ -52,7 +53,10 @@ export class DbAgentAccess extends WorkspaceStore implements AgentAccessStore {
       INSERT INTO agent_clients (id, name, redirect_uris, workspace_id)
       VALUES (${client.id}::uuid, ${client.name}, ${[...client.redirectUris]}::text[], ${this.scope})
       ON CONFLICT (workspace_id, id) DO NOTHING`;
-    await withinWorkspace(kept.execute(this.db));
+    await this.db.transaction().execute(async (trx) => {
+      await holdKept(this.in(trx));
+      await kept.execute(trx);
+    });
   }
 
   /** End the live grant with every token of it, and what a code of its person that waits would give here; false for none. */

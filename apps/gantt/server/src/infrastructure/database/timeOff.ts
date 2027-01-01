@@ -14,11 +14,11 @@ import { ConflictError, unchangedSince } from '../../domain/conflict.ts';
 import { byKeys } from '../../domain/days.ts';
 import type { MovedTimeOff, TimeOffStep } from '../../domain/keepingTimeOff.ts';
 import { without } from '../../domain/recording.ts';
-import { changing } from './changes.ts';
 import { HeldRecords } from './heldRecords.ts';
-import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
+import { WorkspaceStore, type In } from './queries.ts';
 import { authoredOf, authoredRow, linesBy } from './rows.ts';
 import type { Database } from './schema.ts';
+import { changingKept } from './workspaceRow.ts';
 
 /** One time off's history. */
 type Log = KeptTimeOff['log'];
@@ -63,10 +63,11 @@ async function logs({ db, scope }: In, ids: readonly string[]): Promise<Readonly
   return linesBy(rows, (row) => row.time_off_id, lineOf);
 }
 
-/** The time off with these ids as it is kept now, each with its history, by its id. */
+/** The time off with these ids as it is kept now, by its id, each with its history, which is read first (`ownersWithLog`). */
 async function keptWith(at: In, ids: readonly string[]): Promise<ReadonlyMap<string, KeptTimeOff>> {
+  const byId = await logs(at, ids);
   const rows = at.db.selectFrom('time_off').selectAll().where('workspace_id', '=', at.scope).where(ofThese('id', ids));
-  const [kept, byId] = await Promise.all([rows.execute(), logs(at, ids)]);
+  const kept = await rows.execute();
   return new Map(kept.map((row) => [row.id, timeOffOf(row, byId.get(row.id) ?? [])]));
 }
 
@@ -109,7 +110,7 @@ export class DbTimeOff extends WorkspaceStore implements TimeOffStore {
    * @throws RefusedError in a copy that holds no workspace.
    */
   add(begun: MovedTimeOff): Promise<KeptTimeOff> {
-    const added = changing(this.in(), async (trx) => {
+    return changingKept(this.in(), async (trx) => {
       const row = await trx
         .insertInto('time_off')
         .values({ ...timeOffRow(begun), workspace_id: this.scope })
@@ -118,7 +119,6 @@ export class DbTimeOff extends WorkspaceStore implements TimeOffStore {
       const line = await writeStep(this.in(trx), { time_off_id: row.id, position: 0 }, begun.step);
       return timeOffOf(row, [line]);
     });
-    return withinWorkspace(added);
   }
 
   /**
@@ -127,7 +127,7 @@ export class DbTimeOff extends WorkspaceStore implements TimeOffStore {
    * @throws ConflictError when its history grew since it was opened, or it went with the example meanwhile.
    */
   move({ id, seen }: Opened, move: (held: KeptTimeOff) => MovedTimeOff): Promise<KeptTimeOff> {
-    return changing(this.in(), async (trx) => {
+    return changingKept(this.in(), async (trx) => {
       const at = this.in(trx);
       const own = trx.selectFrom('time_off').selectAll().where('id', '=', id).where('workspace_id', '=', at.scope);
       const row = await own.forUpdate().executeTakeFirst();

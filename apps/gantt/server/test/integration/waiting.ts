@@ -27,3 +27,14 @@ export async function untilWaiting(trx: Kysely<Database>, count = 1): Promise<vo
     assert.equal(await waitingFor(trx), count);
   }, 5_000);
 }
+
+/** Wait until `count` statements of this database wait on a lock, asking again after each answer. */
+export async function waitingOnLocks(db: Kysely<Database>, count: number): Promise<void> {
+  const asked = sql<{ waiting: number }>`SELECT count(*)::int AS waiting FROM pg_locks l
+    JOIN pg_stat_activity a USING (pid) WHERE NOT l.granted AND a.datname = current_database()`;
+  for (let tries = 0; tries < 10_000; tries += 1) {
+    const { rows } = await asked.execute(db);
+    if ((rows[0]?.waiting ?? 0) >= count) return;
+  }
+  throw new Error(`fewer than ${String(count)} statements ever waited on a lock`);
+}

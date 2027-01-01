@@ -67,12 +67,12 @@ test('whether a procurement changed is asked of its payments and its history too
 });
 
 test('a card being saved is held as a card, so nothing else saved under the same id waits for it', async () => {
-  const { db, asked } = scriptedDatabase(() => []);
+  const { db, asked } = scriptedDatabase((text) => (text.includes('FROM workspaces') ? [{ id: 'acme' }] : []));
   const refused = new Error('nothing to keep');
   const saving = new DbCards(db, ACME).change({ id: 'dev-1', seen: 0 }, () => {
     throw refused;
   });
   await assert.rejects(saving, refused);
-  const [first] = asked;
-  assert.deepEqual(first?.values, ['person_cards', 'dev-1', 'person_cards', 'acme', 'dev-1']);
+  const [workspace, card] = asked.map(({ values }) => values);
+  assert.deepEqual([workspace, card], [['acme'], ['person_cards', 'dev-1', 'person_cards', 'acme', 'dev-1']]);
 });

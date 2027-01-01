@@ -20,6 +20,7 @@ import { DbSettings } from '../../src/infrastructure/database/stores.ts';
 import { makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
 import { importedDoc } from '../support.ts';
 import { COPY_WORKSPACE, startedBeside, withDatabase, withWorkspace } from './databases.ts';
+import { waitingOnLocks } from './waiting.ts';
 
 /** The migration that gives the settings a version. */
 const SETTINGS_VERSION = '20261217111157_settings_version.sql';
@@ -93,17 +94,6 @@ test('a procurement edited or deleted on an old version is refused, and a new on
     );
   });
 });
-
-/** Wait until `count` statements of this database wait on a lock, asking again after each answer. */
-async function waitingOnLocks(db: Kysely<Database>, count: number): Promise<void> {
-  const asked = sql<{ waiting: number }>`SELECT count(*)::int AS waiting FROM pg_locks l
-    JOIN pg_stat_activity a USING (pid) WHERE NOT l.granted AND a.datname = current_database()`;
-  for (let tries = 0; tries < 10_000; tries += 1) {
-    const { rows } = await asked.execute(db);
-    if ((rows[0]?.waiting ?? 0) >= count) return;
-  }
-  throw new Error(`fewer than ${String(count)} statements ever waited on a lock`);
-}
 
 test('two edits of a procurement from the same version, both past their read before either writes: one is kept', async () => {
   await withTool(async (db, store, tool, edited) => {

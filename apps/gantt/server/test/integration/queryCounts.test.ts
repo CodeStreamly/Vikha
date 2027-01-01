@@ -153,7 +153,7 @@ test('AC3: importing one payment and importing twenty take the same number of qu
       queriesOf(db, (counting) =>
         new DbPayments(counting, COPY_WORKSPACE).load(makePayments(from, to), '2026-12-01T10:00'),
       );
-    assert.deepEqual([await load(1, 1), await load(2, 21)], [8, 8]);
+    assert.deepEqual([await load(1, 1), await load(2, 21)], [9, 9]);
     assert.equal((await new DbPayments(db, COPY_WORKSPACE).all()).length, 21);
   });
 });
@@ -170,7 +170,7 @@ test('AC3: saving one receipt of a payment and saving twenty take the same numbe
           step,
         ),
       );
-    assert.deepEqual([await save(0, 1), await save(1, 20)], [11, 11]);
+    assert.deepEqual([await save(0, 1), await save(1, 20)], [12, 12]);
   });
 });
 
@@ -200,7 +200,7 @@ test('AC2: deleting a procurement with one step in its log and with twenty takes
       await store.remove({ id: 'CO-002', seen: seen + 1 }, entry('cost.delete'));
     }
     await store.restore({ id: 'CO-002', seen: 20 }, entry('cost.restore'));
-    assert.deepEqual([one, await remove(21)], [6, 6]);
+    assert.deepEqual([one, await remove(21)], [7, 7]);
   });
 });
 
@@ -234,7 +234,7 @@ test('a project is changed in the same number of queries beside one and beside t
       const opened = { id: changed.project.id, seen: 0 };
       return queriesOf(db, (counting) => new DbProjects(counting, COPY_WORKSPACE).change(opened, () => changed));
     };
-    assert.deepEqual([await run(1), await run(20)], [8, 8]);
+    assert.deepEqual([await run(1), await run(20)], [9, 9]);
   });
 });
 
@@ -262,7 +262,7 @@ test('the projects are read and kept in the same number of queries for one and f
         await store.keep(() => Array.from({ length: count }, (_, n) => makeKnown({ id: `site${String(n)}` })));
         await store.all();
       });
-    assert.deepEqual([await run(1), await run(20)], [7, 7]);
+    assert.deepEqual([await run(1), await run(20)], [8, 8]);
   });
 });
 

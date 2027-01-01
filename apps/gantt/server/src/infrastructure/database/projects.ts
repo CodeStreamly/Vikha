@@ -18,10 +18,11 @@ import { projectKey, type StartHeld } from '../../domain/projectKeys.ts';
 import type { KnownProject, ProjectStep } from '../../domain/projects.ts';
 import { changing } from './changes.ts';
 import { openedToMaker } from './makerAccess.ts';
-import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
+import { WorkspaceStore, type In } from './queries.ts';
 import { authoredOf, authoredRow } from './rows.ts';
 import { holdTasks, numberBy, startsTaken, tasksNumbered } from './taskNumbers.ts';
 import { readToo, trackerHeld } from './trackerRead.ts';
+import { changingKept, holdWorkspace } from './workspaceRow.ts';
 
 /** The names a project had, as kept. */
 const FORMER = z.array(z.object({ name: z.string(), until: z.iso.date().nullable() }));
@@ -60,8 +61,9 @@ async function lines({ db, scope }: In): Promise<(readonly [string, ProjectStep]
   });
 }
 
-/** The workspace's projects, in the order they were made, each with its history. */
+/** The workspace's projects, in the order they were made, each with its history, which is read first (`ownersWithLog`). */
 async function known(at: In): Promise<KnownProject[]> {
+  const steps = await lines(at);
   const rows = await at.db
     .selectFrom('projects')
     .select(['project as id', 'name', 'sources', 'former_names as formerNames', 'code', 'first_day', 'deadline'])
@@ -69,7 +71,6 @@ async function known(at: In): Promise<KnownProject[]> {
     .orderBy('created_at')
     .orderBy('project')
     .execute();
-  const steps = await lines(at);
   return rows.map(({ code, first_day: start, deadline, ...row }) => {
     const log = steps.flatMap(([project, step]) => (project === row.id ? [step] : []));
     const own = start === null ? {} : { own: { start, deadline } };
@@ -175,10 +176,12 @@ export class DbProjects extends WorkspaceStore implements ProjectsStore {
   /** Keep what `learn` makes of those kept, the changed ones in one statement; returns them all. */
   keep(learn: (kept: readonly KnownProject[]) => readonly KnownProject[]): Promise<readonly KnownProject[]> {
     return changing(this.in(), async (trx) => {
-      const kept = await heldInTurn(this.in(trx));
+      const at = this.in(trx);
+      await holdWorkspace(at);
+      const kept = await heldInTurn(at);
       const learned = learn(kept);
       await writeProjects(
-        this.in(trx),
+        at,
         learned.filter((project) => !kept.includes(project)),
       );
       return learned;
@@ -194,12 +197,11 @@ export class DbProjects extends WorkspaceStore implements ProjectsStore {
     { id, seen }: Opened,
     change: (known: readonly KnownProject[], starts: readonly StartHeld[]) => ChangedProject,
   ): Promise<KnownProject> {
-    const written = changing(this.in(), async (trx) => {
+    return changingKept(this.in(), async (trx) => {
       const kept = await heldInTurn(this.in(trx));
       unchangedSince(kept.find((project) => project.id === id)?.log ?? [], seen, 'project');
       return writeKeyed(this.in(trx), kept, change);
     });
-    return withinWorkspace(written);
   }
 
   /**
@@ -211,7 +213,7 @@ export class DbProjects extends WorkspaceStore implements ProjectsStore {
     make: (known: readonly KnownProject[], starts: readonly StartHeld[]) => ChangedProject,
     maker: string | null,
   ): Promise<KnownProject> {
-    return withinWorkspace(changing(this.in(), (trx) => writeMade(this.in(trx), make, maker)));
+    return changingKept(this.in(), (trx) => writeMade(this.in(trx), make, maker));
   }
 
   /**

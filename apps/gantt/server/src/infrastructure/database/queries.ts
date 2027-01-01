@@ -21,8 +21,8 @@ export function idsBy(
  * The workspace a store reads and writes in: every query names it, so no row of another workspace is read or changed.
  *
  * @remarks
- * In a copy that holds no workspace it is null: a read finds nothing and a write is refused (`withinWorkspace`), since
- * every row names its workspace.
+ * In a copy that holds no workspace it is null: a read finds nothing and a write is refused (`changingKept`, or
+ * `withinWorkspace` where the workspace is not held first), since every row names its workspace.
  *
  * @security every store's query - its rows are only those of this workspace
  */

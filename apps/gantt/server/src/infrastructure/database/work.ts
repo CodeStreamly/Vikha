@@ -13,12 +13,10 @@ import { canonical, type WorkLists, type WorkStatus, type WorkType } from '@vikh
 import { sql } from 'kysely';
 import type { WorkChanging, WorkReason, WorkStore } from '../../application/ports.ts';
 import { withoutExample, type WorkChanged } from '../../domain/changingWork.ts';
-import { NO_WORKSPACE, RefusedError } from '../../domain/recording.ts';
 import { movedTasks, leftWithout } from '../../domain/movedTasks.ts';
 import type { ChangeMade } from '../../domain/taskLines.ts';
 import { TasksLeftError } from '../../domain/taskRefusals.ts';
 import { filled } from '../../domain/values.ts';
-import { changing } from './changes.ts';
 import type { HeldRecords } from './heldRecords.ts';
 import type { In } from './queries.ts';
 import { writeTasks } from './tasks.ts';
@@ -26,7 +24,7 @@ import { tasksHeld } from './tasksHeld.ts';
 import { TasksHeldStore, type TaskRead } from './tasksRead.ts';
 import { workHeld, workHeldInTurn, type WorkHeld } from './workHeld.ts';
 import { keepLine } from './workspaceLog.ts';
-import { holdWorkspace } from './workspaceRow.ts';
+import { changingKept } from './workspaceRow.ts';
 
 /** The entries that are not in the list after. */
 function lost<Entry extends { readonly id: string }>(
@@ -222,13 +220,12 @@ export class DbWork extends TasksHeldStore implements WorkStore {
    * @throws RefusedError in a copy that holds no workspace; what the change throws, nothing kept.
    */
   change(change: WorkChanging, { isExample = false, moving, ...why }: WorkReason): Promise<WorkLists> {
-    return changing(this.in(), async (trx) => {
+    return changingKept(this.in(), async (trx) => {
       const at = this.in(trx);
-      if (!(await holdWorkspace(at))) throw new RefusedError(NO_WORKSPACE);
+      const mover = { ...moving, comment: filled(why.comment) };
       const before = await workHeldInTurn(at);
       const { summary, to = null, ...made } = change(before.work, randomUUID());
       if (summary === null) return before.work;
-      const mover = { ...moving, comment: filled(why.comment) };
       await moveTasks(at, before, { after: made.work, to, made: mover, held: this.held });
       await write(at, before, { ...made, isExample });
       await keepLine(at, { ...why, summary });

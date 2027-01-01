@@ -9,8 +9,12 @@ import { holdToDelete } from './workspaceRow.ts';
 /**
  * Every table of a workspace's data but the workspaces themselves; the copy's own tables (the migrations, the NBU's
  * rates, the night updates, the queue's, the copy's mark) are not among them.
+ *
+ * @remarks
+ * The money settings come before the payments, as a file of payments takes the two tables (`DbPayments.load`).
  */
 const WORKSPACE_TABLES = [
+  'finance',
   'tasks',
   'project_log',
   'projects',
@@ -24,7 +28,6 @@ const WORKSPACE_TABLES = [
   'receipts',
   'invoices',
   'payments',
-  'finance',
   'settings',
   'agent_tokens',
   'agent_codes',

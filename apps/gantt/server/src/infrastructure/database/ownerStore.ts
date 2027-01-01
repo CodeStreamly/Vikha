@@ -51,13 +51,20 @@ interface Owners {
   readonly deleted?: boolean;
 }
 
-/** The owners with these ids, and their log. */
+/**
+ * The owners with these ids, and their log.
+ *
+ * @remarks
+ * The log is read first: a change kept between the two readings then shows on the owner with a log that lacks it, and a
+ * save opened on that is refused. Read the other way round, the owner as it was would pass for the one changed, and the
+ * save would undo the change.
+ */
 export async function ownersWithLog<Row>(at: In, of: Owners, ids: readonly string[]): Promise<[Row[], LogRow[]]> {
   const kept = of.deleted === undefined ? sql`TRUE` : sql`deleted = ${of.deleted}`;
   const query = sql<Row>`SELECT * FROM ${sql.table(of.table)} WHERE workspace_id = ${at.scope}
     AND id = ANY(${ids}::text[]) AND ${kept}`;
-  const rows = (await query.execute(at.db)).rows;
-  return [rows, await logOf(at, of.owner, ids)];
+  const log = await logOf(at, of.owner, ids);
+  return [(await query.execute(at.db)).rows, log];
 }
 
 /** What a line of a payment's log keeps beside its words; a procurement's keeps nothing. */

@@ -41,10 +41,10 @@ function headingOf(p: Heading): Heading {
 /** The payments. */
 const PAYMENTS = { owner: 'payment', table: 'payments' } as const;
 
-/** The payments with these ids, each with all it holds. */
+/** The payments with these ids, each with all it holds: its log is read before the rest (`ownersWithLog`). */
 export async function paymentsOf(at: In, ids: readonly string[]): Promise<StoredPayment[]> {
-  const { invoices, receipts } = await partsOf(at, ids);
   const [payments, log] = await ownersWithLog<Selectable<PaymentsTable>>(at, PAYMENTS, ids);
+  const { invoices, receipts } = await partsOf(at, ids);
   return payments.map((p) => ({
     ...headingOf(p),
     ...{ ...termsIn(p), ...questionIn(p), ...outIn(p) },

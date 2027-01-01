@@ -11,9 +11,10 @@ import type { MovedTimeOff } from '../../domain/keepingTimeOff.ts';
 import type { LinkedEvent, TakenEvent, TakenIn } from '../../domain/takingIn.ts';
 import { tellChanged } from './changes.ts';
 import { minuteOf } from './connection.ts';
-import { withinWorkspace, WorkspaceStore, type Db } from './queries.ts';
+import { WorkspaceStore, type Db } from './queries.ts';
 import type { Database } from './schema.ts';
 import { stepRow, timeOffRow } from './timeOff.ts';
+import { holdKept } from './workspaceRow.ts';
 
 /** The key an event and its person are known by. */
 function keyOf({ event, person }: TakenEvent): string {
@@ -38,17 +39,38 @@ function momentAt(seconds: number): RawBuilder<string> {
   return sql<string>`to_timestamp(${seconds})`;
 }
 
+/** A calendar's row beside an event taken in from it; each is null when nothing was. */
+type EventBeside = { readonly [Key in keyof LinkedEvent]: LinkedEvent[Key] | null };
+
+/** The event beside the calendar in this row, in a list of its own; an empty one when there is none. */
+function linkedEvent({ event, person, off }: EventBeside): LinkedEvent[] {
+  return event === null || person === null || off === null ? [] : [{ event, person, off }];
+}
+
 /** The events of one workspace's calendars. */
 export class DbTakenEvents extends WorkspaceStore implements TakenEventsStore {
-  /** What was taken in from the calendar of this key; null when it was never read. */
+  /**
+   * What was taken in from the calendar of this key; null when it was never read.
+   *
+   * @remarks
+   * One statement, so the events are those of that reading: a later one, taken in by another server, is in both or in
+   * neither (PostgreSQL 17, Read Committed).
+   */
   async taken(calendar: string): Promise<CalendarTaken | null> {
-    const { db, scope } = this.in();
-    const moment = sql<number | null>`extract(epoch from read_moment)::float8`.as('moment');
-    const own = db.selectFrom('calendars').select(['id', 'read_at', moment]).where('workspace_id', '=', scope);
-    const read = await own.where('calendar_key', '=', calendar).executeTakeFirst();
+    const rows = await this.db
+      .selectFrom('calendars')
+      .leftJoin('calendar_events as taken', (on) =>
+        on.onRef('taken.calendar_id', '=', 'calendars.id').on('taken.workspace_id', '=', this.scope),
+      )
+      .select(['read_at', 'taken.event', 'taken.person', 'taken.time_off_id as off'])
+      .select(sql<number | null>`extract(epoch from read_moment)::float8`.as('moment'))
+      .where('calendars.workspace_id', '=', this.scope)
+      .where('calendar_key', '=', calendar)
+      .execute();
+    const [read] = rows;
     if (read === undefined) return null;
     const at = read.read_at === null ? null : minuteOf(read.read_at);
-    return { at, moment: read.moment, events: await this.#events(db, read.id) };
+    return { at, moment: read.moment, events: rows.flatMap(linkedEvent) };
   }
 
   /**
@@ -62,7 +84,8 @@ export class DbTakenEvents extends WorkspaceStore implements TakenEventsStore {
    */
   take(calendar: string, found: readonly TakenIn[], when: CalendarReadAt): Promise<void> {
     const { db, scope } = this.in();
-    const kept = db.transaction().execute(async (trx) => {
+    return db.transaction().execute(async (trx) => {
+      await holdKept({ db: trx, scope });
       const id = await this.#read(trx, calendar, when);
       if (id === null) return;
       const known = new Set((await this.#events(trx, id)).map(keyOf));
@@ -71,7 +94,6 @@ export class DbTakenEvents extends WorkspaceStore implements TakenEventsStore {
       await this.#write(trx, id, fresh.map(placed));
       await tellChanged({ db: trx, scope });
     });
-    return withinWorkspace(kept);
   }
 
   /**

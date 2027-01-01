@@ -28,8 +28,8 @@ function makeTimeOffRow(): Record<string, unknown> {
 }
 
 /**
- * A database whose histories were read before this row was added, and its time off after; asked what differs from what is
- * held, it names each row.
+ * A database that keeps the workspace, whose histories were read before this row was added, and its time off after; asked
+ * what differs from what is held, it names each row.
  */
 function openMidway(...found: readonly Record<string, unknown>[]): Kysely<Database> {
   const answers = new WeakMap<QueryId, Record<string, unknown>[]>();
@@ -42,6 +42,7 @@ function openMidway(...found: readonly Record<string, unknown>[]): Kysely<Databa
           found.map(({ id }) => ({ id, version: 'v1' })),
         );
       else if (asked.includes('time_off_log')) answers.set(queryId, []);
+      else if (asked.includes('FROM workspaces')) answers.set(queryId, [{ id: 'workspace-1' }]);
       return node;
     },
     transformResult: ({ queryId }) => Promise.resolve({ rows: answers.get(queryId) ?? [...found] }),

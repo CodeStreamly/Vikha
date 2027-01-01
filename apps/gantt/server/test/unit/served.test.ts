@@ -13,6 +13,7 @@ import { makeAuthorizationAsk, makeRegistration, RESOURCE } from '../factories.t
 import { serveEmpty } from '../servingEmpty.ts';
 import { takeIntoUse } from '../signInClients.ts';
 import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { RefusedError } from '../../src/domain/recording.ts';
 
 /** Whether the plan, money, procurements, projects, decisions and profiles served are these parts themselves. */
 function areThose(served: Services, parts: Parts): boolean[] {
@@ -40,11 +41,11 @@ test('the plan, the books and the records served are those of the workspace held
   assert.deepEqual([before, areThose(served, memory.copy.parts()), served.plan === empty.plans], [ALL, ALL, false]);
 });
 
-test('an AI client is registered in, and the clients listed of, the workspace held now; a token is the whole copy’s', async () => {
+test('an AI client asks to be registered in, and the clients are listed of, the workspace held now; a token is the whole copy’s', async () => {
   const { memory, served, read } = await serveEmpty();
   const readFor = async (): Promise<unknown[]> => {
     read.length = 0;
-    await served.access.register(makeRegistration());
+    await assert.rejects(served.access.register(makeRegistration()), RefusedError);
     await served.tokens.stillGood('digest-1');
     await served.connections.list();
     return [...read];

@@ -13,11 +13,11 @@ import {
   type ProblemDecided,
 } from '../../domain/deciding.ts';
 import type { MarkSaid } from '../../domain/keysNow.ts';
-import { changing } from './changes.ts';
 import { HeldRecords } from './heldRecords.ts';
-import { withinWorkspace, WorkspaceStore, type In } from './queries.ts';
+import { WorkspaceStore, type In } from './queries.ts';
 import { entryOf, entryRow } from './rows.ts';
 import type { Database } from './schema.ts';
+import { changingKept } from './workspaceRow.ts';
 
 /** The actions of a check's history. */
 const CHECK_ACTIONS = ['check.off', 'check.on', 'check.keep'] as const;
@@ -131,10 +131,8 @@ export class DbDecisions extends WorkspaceStore implements DecisionsStore {
 
   /** Add the row to its table, telling whoever follows the workspace. */
   #adding<T extends DecisionTable>(table: T, row: InsertObject<Database, T>): Promise<void> {
-    return withinWorkspace(
-      changing(this.in(), async (trx) => {
-        await trx.insertInto(table).values(row).execute();
-      }),
-    );
+    return changingKept(this.in(), async (trx) => {
+      await trx.insertInto(table).values(row).execute();
+    });
   }
 }
