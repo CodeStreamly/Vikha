@@ -28,5 +28,8 @@ paths:
   their own agents and ends them, with no right to the settings; who edits the settings sees and ends everybody's.
 - **What a person's agent records is saved at once**, except money, pay, rights and removals: those wait for that
   person's yes in Vikha (VH-472, `product/vikha-does-it-itself.md`).
+- **On a task an agent does stand both**, the agent and the person who answers for it; a project may set the agent alone
+  (`product/a-project-sets-its-own.md`). Such a doer is no user, is not invited and is not counted as one; a person who is
+  not found yet stands on a task the same way (VH-911, VH-927).
 - Time tracking from the agent's work: `plugins/vikha-time` (#15).
 - The same MCP server is offered as a Claude connector, a ChatGPT plugin and through a Claude Code plugin.

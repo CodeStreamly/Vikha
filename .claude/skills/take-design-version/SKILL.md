@@ -14,16 +14,17 @@ description: Bring a new version of the Vikha design system into apps/gantt/desi
    tag, its commit and each sha256 into `VERSION.json`. A release file it says `VERSION.json` does not take is a new
    file of the version: add it to `files` and run it again.
 3. Do each version's «For Dev»: new props, callbacks, renamed globals. Run `bash scripts/quality.sh`.
-4. The version's «Tasks» says one of three of every open card it touches (`#<n>` there is the card labelled
-   `GitHub #<n>`). At its release the design session says the same on the card, in a comment that names the version's tag
+4. The version's «Tasks» says one of four of every open card it touches (`#<n>`, in the entries up to v2026.12.31.2, is
+   the card labelled `GitHub #<n>`). At its release the design session says the same on the card, in a comment that names the version's tag
    and the part the version carries, and moves the card once nothing of the design is left on it:
    - `VH-<n>: <what Dev does>`: ours now, in To Do;
    - `VH-<n> done: <what holds>`: whole with this version, in To Do as well, since a person has it only once Vikha's
      own release carries it. Check it in the code, name it in the footers of the commit that takes the version
      (`Closes VH-<n>`), then Done and Released (`move-a-task`). A card of the design repository alone (its checks, its
      tools) goes from the design session straight to Released;
-   - `VH-<n> drawing: <what is left>`: a part of the card, or something for one already In Progress. Its status is not
-     touched.
+   - `VH-<n> part: <what of it is here>`: a part of the card, or something for one already In Progress. There is
+     something to take; its status is not touched;
+   - `VH-<n> drawing: <what is still to be drawn>`: stays with the design, nothing to take.
 
    A line that is wrong is answered in that comment's thread.
 

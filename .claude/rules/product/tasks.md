@@ -11,8 +11,8 @@ paths:
 
 # Product decision: tasks
 
-- Sources are **connectors**: Jira first (read-only by default; «both ways» is a workspace setting), others later.
-  A team may also keep its tasks in Vikha itself, or mix both, and leave a tracker step by step.
+- **Vikha takes a tracker's place**: what a team does there, it does in Vikha. A tracker read beside it is a **connector**
+  (Jira first, others later; read-only until the workspace says «both ways») for the move alone, which is to be short.
 - **Each project says where its tasks are kept**, when it is made: in Vikha, or together with a tracker, which is read
   first; a change written back to it comes once tasks kept in Vikha work. A workspace is never asked for all (#729).
 - **Each project kept in Vikha has a short key of its own**, chosen when it is made (`VH`), and its tasks are numbered by
