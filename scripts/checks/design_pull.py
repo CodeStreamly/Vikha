@@ -36,9 +36,10 @@ ORIGINS = frozenset(
 SAFE = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "-c", "protocol.ext.allow=never"]
 # What the clone's own config may hold; any other key (core.sshCommand, credential.*, url.*, include.*...) is refused.
 # core.hooksPath is the design repository's own setup, and `SAFE` overrides it, so no hook of the clone runs here.
+# vikha.person is the person its agent signs changes in Vikha as: a word git itself never reads.
 PLAIN = re.compile(
     r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|hookspath)"
-    r"|remote\.origin\.(url|fetch)|branch\..+\.(remote|merge)"
+    r"|remote\.origin\.(url|fetch)|branch\..+\.(remote|merge)|vikha\.person"
 )
 # The environment git gets: the user's home, path and locale, and the SSH agent; never a GIT_* variable of the caller.
 KEPT = ("HOME", "PATH", "USER", "LANG", "LC_ALL", "TMPDIR", "SSH_AUTH_SOCK")

@@ -145,13 +145,16 @@ def test_the_clone_s_hooks_never_run_outside_the_sandbox(tmp_path: Path) -> None
     assert not ran.exists()
 
 
-def test_a_clone_that_names_a_hooks_folder_is_fetched_and_its_hooks_still_never_run(tmp_path: Path) -> None:
+@pytest.mark.parametrize("named", [("core.hooksPath", ".githooks"), ("vikha.person", "pm-1")])
+def test_a_clone_that_names_its_hooks_folder_or_its_person_is_fetched_and_runs_no_hook(
+    tmp_path: Path, named: tuple[str, str]
+) -> None:
     origin, clone = origin_and_clone(tmp_path)
     head = push_commit(origin, "main", "with the design's own hooks")
     ran = tmp_path / "hook-ran"
     for name in ("post-merge", "reference-transaction"):
         write_file(clone, f".githooks/{name}", f"#!/bin/sh\ntouch {ran}\n").chmod(0o755)
-    run_git(clone, "config", "core.hooksPath", ".githooks")
+    run_git(clone, "config", *named)
     assert design_pull.pull(clone) == 0
     assert not ran.exists()
     assert run_git(clone, "rev-parse", "HEAD") == head
