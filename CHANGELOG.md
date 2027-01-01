@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.25.1...vikha-v0.26.0) (2027-01-01)
+
+
+### Features
+
+* **VH-37:** a company keeps its own priorities, and removing one never loses a task's place ([1dbff57](https://github.com/CodeStreamly/Vikha/commit/1dbff574b709117db0f941f4f867efa26421fbd1))
+
 ## [0.25.1](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.25.0...vikha-v0.25.1) (2027-01-01)
 
 
