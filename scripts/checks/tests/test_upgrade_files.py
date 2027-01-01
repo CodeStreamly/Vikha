@@ -71,6 +71,12 @@ def test_a_valid_file_reads_every_field() -> None:
     )
 
 
+def test_the_answers_a_release_changes_on_purpose_are_read() -> None:
+    upgrade = uf.read_upgrade(json.dumps(make_release(answers=["/api/plan plan.payments.label"])))
+    assert isinstance(upgrade, uf.Upgrade)
+    assert upgrade.answers == ("/api/plan plan.payments.label",)
+
+
 @pytest.mark.parametrize(
     ("changes", "expected"),
     [
@@ -84,6 +90,7 @@ def test_a_valid_file_reads_every_field() -> None:
         ({"replace": []}, "`replace` is not an object"),
         ({"rollback": [""]}, "a line of `rollback` is not a text"),
         ({"summary": ""}, "`summary` is not a text"),
+        ({"answers": "/api/plan"}, "`answers` is not a list"),
     ],
 )
 def test_a_wrong_field_is_named(changes: dict[str, Json], expected: str) -> None:

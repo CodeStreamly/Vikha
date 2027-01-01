@@ -14,7 +14,7 @@ from pathlib import Path
 
 import copy_state
 import pytest
-from copy_state import Answer, Browser, CopyError
+from copy_state import Answer, Browser, CopyError, HttpDoor
 from parsing import Json, parse_json
 from repo import ROOT
 
@@ -183,3 +183,51 @@ def test_a_copy_that_does_not_answer_is_said_and_fails(capsys: pytest.CaptureFix
 def test_a_call_with_no_command_shows_how_it_is_run(capsys: pytest.CaptureFixture[str]) -> None:
     assert copy_state.main([]) == 2
     assert "copy_state.py read http://127.0.0.1:<port>" in capsys.readouterr().err
+
+
+@dataclass
+class Wire:
+    """An HTTP connection that answers a picture's bytes and a cookie, and keeps what it was asked; a server's answer too."""
+
+    asked: list[tuple[object, ...]]
+    status: int = 200
+
+    @property
+    def headers(self) -> Wire:
+        """The answer's headers."""
+        return self
+
+    def get_all(self, name: str) -> list[str] | None:
+        """The lines of this header."""
+        return ["who=Nadia; Path=/"] if name == "Set-Cookie" else None
+
+    def request(self, *asked: object) -> None:
+        """A request, kept."""
+        self.asked.append(asked)
+
+    def getresponse(self) -> Wire:
+        """The answer."""
+        return self
+
+    def read(self) -> bytes:
+        """The answer's body."""
+        return b"\x89PNG"
+
+    def close(self) -> None:
+        """Nothing was open."""
+
+
+def test_a_request_carries_the_door_s_headers_and_an_answer_that_is_no_text_is_spelt_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    wire = Wire([])
+
+    def connected(_address: str, timeout: float) -> Wire:
+        assert timeout > 0
+        return wire
+
+    monkeypatch.setattr(copy_state, "HTTPConnection", connected)
+    door = HttpDoor("127.0.0.1:1", {"Content-Type": "text/plain", "Authorization": "Bearer acme"})
+    assert door.ask("POST /mcp", "Nadia", "a=1") == Answer(200, "\\x89PNG", ("who=Nadia; Path=/",))
+    headers = {"Content-Type": "text/plain", "Cookie": "a=1", "Authorization": "Bearer acme"}
+    assert wire.asked == [("POST", "/mcp", b"Nadia", headers)]

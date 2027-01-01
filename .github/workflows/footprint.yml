@@ -6,6 +6,10 @@
 # grew by too much since the last release fails this run and the stage `footprint`, with the old and the new value
 # (scripts/checks/footprint.py says how much, and how a growth that is meant is accepted).
 #
+# Beside it, on the same tree, a copy of the last Stable filled with invented records goes to the release and must lose
+# none of them (scripts/checks/from_stable.sh). Red there holds the release like a red measure: the release command
+# merges only after a whole green run.
+#
 # No event starts it: a run takes ten minutes, and release-please makes its branch again at every push to main, which
 # drops the commit made here. On any other branch it is started by hand (Actions → footprint → Run workflow) and only
 # prints the numbers.
@@ -46,6 +50,20 @@ jobs:
           numbers="$(bash scripts/checks/footprint.sh)"
           echo "${numbers}" | tee -a "${GITHUB_STEP_SUMMARY}"
           echo "numbers=${numbers}" >> "${GITHUB_OUTPUT}"
+
+  # Runs the branch's own code, so it holds no token that can write.
+  from-stable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the release tags, the newest of which is the last Stable
+          persist-credentials: false
+      - name: A copy of the last Stable goes to this version and loses nothing
+        run: bash scripts/checks/from_stable.sh
 
   record:
     needs: measure

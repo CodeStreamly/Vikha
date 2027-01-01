@@ -19,11 +19,11 @@ paths:
 What a copy must do for a breaking release is written once, for agents and for `deploy/upgrade.sh`, in
 `deploy/upgrades/<the version it ships in>.json`; the footer only names it. The shape is
 `scripts/checks/upgrade_files.py`, its checks `scripts/checks/upgrade_check.py` (run in the release workflow); in
-short: `version`, `breaking`, `min_from` (the
-oldest version that may upgrade to it at once, or `null`), `stop` (every copy installs it on its way), `summary`,
-`steps` (each `id`, `runs` `sql` or `shell`, `what`, `applies_if`, `do`, `verify`, `undo`), `replace` (the bundle's
-files and the updater), `post_checks` and `rollback`. JSON, not YAML: no YAML parser is in the checks' catalog or on
-a copy's machine.
+short: `version`, `breaking`, `min_from` (the oldest version that may upgrade to it at once, or `null`), `stop` (every
+copy installs it on its way), `summary`, `steps` (each `id`, `runs` `sql` or `shell`, `what`, `applies_if`, `do`,
+`verify`, `undo`), `replace` (the bundle's files and the updater), `post_checks` and `rollback`; `answers` only when the
+release changes on purpose what Vikha answers about a record already kept: the places `scripts/checks/from_stable.sh`
+lets differ. JSON, not YAML: no YAML parser is in the checks' catalog or on a copy's machine.
 
 - **Never assume the previous version.** A step is chosen by the copy's version (the plan,
   `apps/gantt/server/src/interface/upgradePlan.ts`) and then runs only where its `applies_if` holds on the copy, so a

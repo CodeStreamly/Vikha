@@ -1,0 +1,663 @@
+{
+  "databases": {
+    "empty": [],
+    "one": [
+      {
+        "call": "POST /api/who",
+        "body": {
+          "name": "Nadia"
+        }
+      },
+      {
+        "call": "POST /api/workspaces",
+        "body": {
+          "name": "Lumen Works",
+          "start": "empty"
+        }
+      },
+      {
+        "call": "POST /api/workspaces",
+        "body": {
+          "name": "Acme",
+          "start": "empty"
+        },
+        "keep": {
+          "workspace": "workspace.id"
+        }
+      },
+      {
+        "call": "GET /api/workspace",
+        "keep": {
+          "me": "workspace.team.0.id"
+        }
+      },
+      {
+        "call": "PUT /api/workspace",
+        "body": {
+          "workspace": {
+            "name": "Acme",
+            "logo": null,
+            "address": "acme-studio",
+            "tracker": {
+              "site": "https://tracker.invalid",
+              "email": "nadia@acme.example",
+              "projects": ["ACME"],
+              "prioritiesPage": "",
+              "fields": null,
+              "statuses": null
+            },
+            "token": "an invented token",
+            "calendar": "",
+            "teamCalendar": null,
+            "timezone": "Europe/Lisbon",
+            "holidays": {
+              "country": "PL",
+              "off": ["2027-01-06"],
+              "own": [
+                {
+                  "date": "2027-01-02",
+                  "name": "Bridge day"
+                }
+              ]
+            },
+            "ai": null,
+            "automations": [],
+            "problems": {
+              "to": "github"
+            }
+          },
+          "why": {
+            "comment": "The studio moved",
+            "summary": "A new address"
+          }
+        },
+        "shows": "Bridge day"
+      },
+      {
+        "call": "PUT /api/profile",
+        "body": {
+          "person": "{me}",
+          "name": "Nadia Rivers",
+          "picture": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        },
+        "shows": "Nadia Rivers"
+      },
+      {
+        "call": "PUT /api/settings",
+        "body": {
+          "settings": {
+            "motto": "Ship on Fridays"
+          },
+          "version": null
+        },
+        "shows": "Ship on Fridays"
+      },
+      {
+        "call": "POST /api/workspace/work",
+        "body": {
+          "change": {
+            "action": "work.add",
+            "list": "statuses",
+            "entry": {
+              "name": "Testing",
+              "means": "review"
+            }
+          },
+          "comment": ""
+        },
+        "shows": "Testing"
+      },
+      {
+        "call": "POST /api/workspace/work",
+        "body": {
+          "change": {
+            "action": "work.add",
+            "list": "types",
+            "entry": {
+              "name": "Research",
+              "level": "task",
+              "statuses": ["todo", "progress", "done"]
+            }
+          },
+          "comment": ""
+        },
+        "shows": "Research"
+      },
+      {
+        "call": "POST /api/workspace/work",
+        "body": {
+          "change": {
+            "action": "priority.add",
+            "entry": {
+              "name": "Someday",
+              "color": "blue",
+              "note": "When nothing else waits"
+            }
+          },
+          "comment": ""
+        },
+        "keep": {
+          "someday": "work.priorities.-1.id"
+        },
+        "shows": "When nothing else waits"
+      },
+      {
+        "call": "POST /api/projects",
+        "body": {
+          "project": {
+            "name": "Harbor",
+            "code": "HARB",
+            "formerNames": [
+              {
+                "name": "Old pier"
+              }
+            ],
+            "start": "2026-11-02",
+            "deadline": "2027-02-26"
+          },
+          "change": {
+            "action": "project.add",
+            "by": "{me}",
+            "comment": "Agreed with the client",
+            "summary": "Added Harbor"
+          }
+        },
+        "shows": "Old pier"
+      },
+      {
+        "call": "POST /api/projects/harbor",
+        "body": {
+          "project": {
+            "priorities": {
+              "ids": ["high", "normal"],
+              "first": "normal",
+              "notes": {
+                "high": "The harbour stands still"
+              }
+            }
+          },
+          "seen": null,
+          "moves": [
+            {
+              "from": "low",
+              "to": "normal",
+              "n": 0
+            },
+            {
+              "from": "{someday}",
+              "to": "normal",
+              "n": 0
+            }
+          ],
+          "change": {
+            "action": "priority.give",
+            "by": "{me}",
+            "comment": "Agreed with the client",
+            "summary": "Two priorities"
+          }
+        },
+        "shows": "The harbour stands still"
+      },
+      {
+        "call": "POST /api/tasks",
+        "body": {
+          "task": {
+            "title": "The pier opens",
+            "project": "harbor",
+            "kind": "epic",
+            "state": "progress",
+            "due": "2027-02-19"
+          },
+          "comment": null
+        },
+        "shows": "The pier opens"
+      },
+      {
+        "call": "POST /api/tasks",
+        "body": {
+          "task": {
+            "title": "Pay by card",
+            "project": "harbor",
+            "kind": "task",
+            "state": "blocked",
+            "blockedNote": "No contract yet",
+            "priority": "high",
+            "labels": ["Launch"],
+            "assignee": "{me}",
+            "owner": "{me}",
+            "parent": "HARB-1",
+            "components": ["till"],
+            "estimate": 12,
+            "remaining": 5,
+            "start": "2026-11-09",
+            "due": "2026-11-20",
+            "notBefore": "2026-11-05",
+            "notAfter": "2026-11-27",
+            "repo": "acme/harbor",
+            "criteria": ["A card is charged"],
+            "description": "Both cards",
+            "agents": false,
+            "ai": true
+          },
+          "comment": "Asked for by the client"
+        },
+        "shows": "A card is charged"
+      },
+      {
+        "call": "POST /api/tasks",
+        "body": {
+          "task": {
+            "title": "Sign the contract",
+            "project": "harbor",
+            "kind": "task",
+            "state": "todo",
+            "parent": "HARB-1",
+            "blocks": ["HARB-2"]
+          },
+          "comment": null
+        },
+        "shows": "Sign the contract"
+      },
+      {
+        "call": "POST /api/tasks/HARB-3",
+        "body": {
+          "was": {
+            "title": "Sign the contract"
+          },
+          "task": {
+            "title": "Sign the bank's contract"
+          },
+          "comment": "The bank's own"
+        },
+        "shows": "The bank's own"
+      },
+      {
+        "call": "POST /api/tasks/HARB-2/comments",
+        "body": {
+          "text": "The bank answers on Monday"
+        },
+        "shows": "The bank answers on Monday"
+      },
+      {
+        "call": "POST /api/problems/checks",
+        "body": {
+          "check": {
+            "rule": "noEstimate",
+            "project": "harbor"
+          },
+          "change": {
+            "action": "check.off",
+            "by": "{me}",
+            "comment": "Estimates come later",
+            "summary": "Turned a check off"
+          }
+        },
+        "shows": "Estimates come later"
+      },
+      {
+        "call": "POST /api/problems",
+        "body": {
+          "problem": {
+            "id": "overdue:HARB-2"
+          },
+          "change": {
+            "action": "problem.dismiss",
+            "by": "{me}",
+            "comment": "The client knows it is late",
+            "summary": "Dismissed a problem"
+          }
+        },
+        "shows": "The client knows it is late"
+      },
+      {
+        "call": "POST /api/problems/marks",
+        "body": {
+          "mark": {
+            "key": "HARB-2",
+            "mark": "shared",
+            "on": true
+          },
+          "change": {
+            "action": "item.mark",
+            "by": "{me}",
+            "comment": "Done by the whole team",
+            "summary": "Marked a task"
+          }
+        },
+        "shows": "\"HARB-2\": {\"shared\": true}"
+      },
+      {
+        "call": "POST /api/payments",
+        "body": {
+          "payment": {
+            "project": "harbor",
+            "title": "The first half",
+            "amount": 1200.5,
+            "currency": "USD",
+            "dueByContract": "2026-12-01"
+          },
+          "change": {
+            "action": "payment.add",
+            "by": "{me}",
+            "comment": "Agreed with the client",
+            "summary": "Added a payment"
+          }
+        },
+        "keep": {
+          "payment": "payment.id"
+        },
+        "shows": "The first half"
+      },
+      {
+        "call": "POST /api/payments/{payment}",
+        "body": {
+          "payment": {
+            "received": [
+              {
+                "date": "2026-12-02",
+                "amount": 700.25
+              }
+            ]
+          },
+          "seen": 1,
+          "change": {
+            "action": "receipt.add",
+            "by": "{me}",
+            "comment": "From the bank statement",
+            "summary": "Received 700.25 USD"
+          }
+        },
+        "shows": "700.25"
+      },
+      {
+        "call": "POST /api/costs",
+        "body": {
+          "cost": {
+            "id": null,
+            "vendor": "Canvasly",
+            "project": null,
+            "to": null,
+            "seats": 2,
+            "owner": null,
+            "note": "",
+            "log": [],
+            "currency": "USD",
+            "kind": "tool",
+            "title": "Design tool",
+            "amount": 15,
+            "billing": "month",
+            "from": "2026-12-01"
+          },
+          "change": {
+            "action": "cost.add",
+            "by": "{me}",
+            "comment": "The designers draw in it",
+            "summary": "Added a tool"
+          }
+        },
+        "shows": "The designers draw in it"
+      },
+      {
+        "call": "POST /api/costs",
+        "body": {
+          "cost": {
+            "id": null,
+            "vendor": "",
+            "project": null,
+            "to": null,
+            "seats": null,
+            "owner": null,
+            "note": "",
+            "log": [],
+            "currency": "USD",
+            "kind": "fee",
+            "title": "Referral fee",
+            "payments": ["{payment}"],
+            "amount": 300,
+            "billing": "once",
+            "from": "2026-12-03"
+          },
+          "change": {
+            "action": "cost.add",
+            "by": "{me}",
+            "comment": "For the harbour",
+            "summary": "Added a fee"
+          }
+        },
+        "shows": "Referral fee"
+      },
+      {
+        "call": "POST /api/people/{me}/card",
+        "body": {
+          "card": {
+            "role": "Head of studio",
+            "email": "nadia@acme.example",
+            "chat": "@nadia",
+            "tz": "Europe/Kyiv"
+          },
+          "seen": 0,
+          "change": {
+            "action": "person.edit",
+            "by": "{me}",
+            "comment": "She moved",
+            "summary": "Changed a card"
+          }
+        },
+        "shows": "Head of studio"
+      },
+      {
+        "call": "PUT /api/notes",
+        "body": {
+          "person": "{me}",
+          "text": "Ask about the spring"
+        },
+        "shows": "Ask about the spring"
+      },
+      {
+        "call": "POST /api/time-off",
+        "body": {
+          "id": null,
+          "seen": 0,
+          "off": {
+            "person": "{me}",
+            "from": "2026-12-07",
+            "to": "2026-12-09",
+            "hours": null,
+            "kind": "leave",
+            "note": "A trip north",
+            "reason": ""
+          },
+          "change": {
+            "action": "timeOff.ask",
+            "by": "{me}",
+            "comment": "",
+            "summary": "Asked for days off"
+          }
+        },
+        "shows": "A trip north"
+      },
+      {
+        "call": "POST /api/workspace/roles",
+        "body": {
+          "role": {
+            "from": "member",
+            "name": "Acme analyst",
+            "can": {
+              "plan": {
+                "do": ["see"],
+                "whose": "projects"
+              }
+            }
+          },
+          "change": {
+            "action": "role.add",
+            "comment": "",
+            "summary": "Added a role"
+          }
+        },
+        "shows": "Acme analyst"
+      },
+      {
+        "call": "PUT /api/members",
+        "body": {
+          "member": {
+            "email": "dana@acme.example",
+            "person": null,
+            "role": "member",
+            "access": {},
+            "state": "invited"
+          },
+          "note": "Invited"
+        },
+        "shows": "dana@acme.example"
+      },
+      {
+        "call": "POST /api/invitations",
+        "body": {
+          "name": "Omar Reed",
+          "email": "omar@acme.example",
+          "given": {
+            "role": "member",
+            "access": {}
+          }
+        },
+        "shows": "omar@acme.example"
+      },
+      {
+        "call": "POST /api/workspaces/{workspace}/agent-key",
+        "keep": {
+          "key": "key"
+        }
+      },
+      {
+        "call": "POST /mcp/register",
+        "body": {
+          "client_name": "Acme Agent",
+          "redirect_uris": ["http://localhost:4100/callback"]
+        },
+        "keep": {
+          "client": "client_id"
+        }
+      },
+      {
+        "call": "POST /mcp/consent",
+        "body": {
+          "request": "response_type=code&client_id={client}&redirect_uri=http%3A%2F%2Flocalhost%3A4100%2Fcallback&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&state=state-1&resource={origin}/mcp",
+          "answer": "allow",
+          "rights": "propose",
+          "workspace": "{workspace}"
+        },
+        "keep": {
+          "code": "redirect.?code"
+        }
+      },
+      {
+        "call": "POST /mcp/token",
+        "body": {
+          "grant_type": "authorization_code",
+          "client_id": "{client}",
+          "code": "{code}",
+          "redirect_uri": "http://localhost:4100/callback",
+          "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+          "resource": "{origin}/mcp"
+        },
+        "form": true,
+        "keep": {
+          "token": "access_token"
+        },
+        "shows": "Acme Agent"
+      },
+      {
+        "call": "PUT /api/backup",
+        "body": {
+          "at": "2026-12-03T18:15:00.000Z"
+        },
+        "shows": "2026-12-03T18:15"
+      }
+    ],
+    "demo": [
+      {
+        "call": "POST /api/who",
+        "body": {
+          "name": "Nadia"
+        }
+      },
+      {
+        "call": "POST /api/workspaces",
+        "body": {
+          "name": "Quillbrook Studio",
+          "start": "example"
+        },
+        "shows": "Quillbrook Studio"
+      },
+      {
+        "call": "GET /api/workspace",
+        "keep": {
+          "me": "workspace.team.0.id"
+        }
+      }
+    ]
+  },
+  "reads": {
+    "copy": ["/api/session", "/api/workspaces"],
+    "workspace": [
+      "/api/session",
+      "/api/plan",
+      "/api/workspace",
+      "/api/settings",
+      "/api/notes",
+      "/api/members",
+      "/api/invitations",
+      "/api/connections",
+      "/api/backup",
+      "/api/workspaces/{workspace}/agent-key",
+      "/api/people/{me}/picture"
+    ],
+    "agents": {
+      "key": "an agent with the workspace's key",
+      "token": "an AI client let in"
+    }
+  },
+  "ordered": ["/api/plan plan.work.statuses", "/api/plan plan.work.types", "/api/plan plan.work.priorities"],
+  "differs": {
+    "/api/plan plan.today": "the day it is",
+    "/api/plan plan.asOf": "when the tracker was last read",
+    "/api/plan plan.sync": "how the last read of the tracker went",
+    "/api/plan plan.historyStart": "counted from the day it is",
+    "/api/plan plan.worklogs": "hours are a tracker's, and the demo studio's are drawn by the code",
+    "/api/plan plan.finance.offered": "the day's official rates",
+    "/api/plan plan.finance.offeredFrom": "whose the day's official rates are",
+    "/api/session error": "words for whoever did not enter, the version's own",
+    "/api/workspaces error": "words for whoever did not enter, the version's own",
+    "/api/people/{me}/picture error": "words where no picture is, the version's own",
+    "/api/workspaces workspaces.lastIn": "when the check itself last opened it",
+    "/api/connections clients.lastUsedAt": "the check's own agent calls"
+  },
+  "empty": {
+    "calendars": "a calendar's answers, which only its service gives",
+    "calendar_events": "a calendar's answers, which only its service gives",
+    "tracker_pulls": "a tracker's answers, which only its service gives",
+    "tracker_tasks": "a tracker's answers, which only its service gives",
+    "project_rankings": "read from a page outside Vikha",
+    "invoices": "come with a file of payments",
+    "night_updates": "written when a copy updates itself at night",
+    "nbu_rates": "the official rates, read from outside",
+    "copy_sign_in": "sign-in set up on the page, and the check sets it by the environment",
+    "sign_in_accounts": "kept when a person signs in through a service outside",
+    "sign_in_sessions": "kept when a person signs in through a service outside",
+    "sign_in_trials": "kept when a person signs in through a service outside",
+    "night_switches": "chosen only on a copy that has the updater",
+    "update_channels": "chosen only on a copy that has the updater",
+    "bam": "the queue of background work, no record of a person's",
+    "instance": "the queue of background work, no record of a person's",
+    "job": "the queue of background work, no record of a person's",
+    "job_common": "the queue of background work, no record of a person's",
+    "job_dependency": "the queue of background work, no record of a person's",
+    "queue": "the queue of background work, no record of a person's",
+    "queue_stats": "the queue of background work, no record of a person's",
+    "schedule": "the queue of background work, no record of a person's",
+    "subscription": "the queue of background work, no record of a person's",
+    "version": "the queue of background work, no record of a person's",
+    "warning": "the queue of background work, no record of a person's"
+  }
+}

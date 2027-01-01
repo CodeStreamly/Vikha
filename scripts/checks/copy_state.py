@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from http.client import HTTPConnection
 from pathlib import Path
@@ -57,18 +58,19 @@ class Door(Protocol):
 
 @dataclass(frozen=True)
 class HttpDoor:
-    """A copy on this machine, over plain HTTP."""
+    """A copy on this machine, over plain HTTP, each request with these headers over the usual ones."""
 
     address: str
+    headers: Mapping[str, str] = field(default_factory=dict)
 
     def ask(self, call: str, body: str, cookie: str) -> Answer:
-        """The answer to one request, on a connection of its own."""
+        """The answer to one request, on a connection of its own; bytes that are no text, a picture's, are spelt out."""
         method, path = call.split(" ", 1)
         connection = HTTPConnection(self.address, timeout=SECONDS)
-        headers = {"Content-Type": "application/json", "Cookie": cookie}
+        headers = {"Content-Type": "application/json", "Cookie": cookie, **self.headers}
         connection.request(method, path, body.encode() or None, headers)
         answer = connection.getresponse()
-        text = answer.read().decode()
+        text = answer.read().decode(errors="backslashreplace")
         connection.close()
         return Answer(answer.status, text, tuple(answer.headers.get_all("Set-Cookie") or ()))
 
@@ -80,13 +82,22 @@ class Browser:
     door: Door
     cookies: dict[str, str] = field(default_factory=dict)
 
-    def ask(self, call: str, sent: Json = None) -> dict[str, Json]:
-        """The JSON object answered; a CopyError for a refusal or for anything else."""
+    def answer(self, call: str, body: str = "") -> Answer:
+        """Whatever is answered to a request with this body, its cookies kept."""
         cookie = "; ".join(f"{name}={value}" for name, value in self.cookies.items())
-        answer = self.door.ask(call, "" if sent is None else json.dumps(sent), cookie)
+        answer = self.door.ask(call, body, cookie)
         for line in answer.cookies:
             name, _, value = line.split(";", 1)[0].partition("=")
             self.cookies[name] = value
+        return answer
+
+    def ask(self, call: str, sent: Json = None) -> dict[str, Json]:
+        """The JSON object answered; a CopyError for a refusal or for anything else."""
+        return self.taken(call, "" if sent is None else json.dumps(sent))
+
+    def taken(self, call: str, text: str) -> dict[str, Json]:
+        """The JSON object answered to a request with this body; a CopyError for a refusal or for anything else."""
+        answer = self.answer(call, text)
         body = parse_json(answer.body)
         if answer.status not in {200, 201} or isinstance(body, Unparsed) or not isinstance(body, dict):
             message = f"{call} answered {answer.status}: {answer.body[:300]}"

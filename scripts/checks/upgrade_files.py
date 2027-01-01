@@ -11,7 +11,9 @@ which the copy's `upgrade.sh`, the release's notes (`upgrade_notes.py`) and an u
 - `summary`, and `steps`, each with `id`, `runs` (`sql` or `shell`), `what` (one action, in the imperative), the
   read-only check `applies_if`, `do` (safe to run twice), `verify` and `undo`;
 - `replace`: the bundle's `files` and whether the `updater` must be replaced when the copy's upgrade.sh does not;
-- `post_checks` (each `id`, `runs`, `what`, `check`) and `rollback` (the way back, line by line).
+- `post_checks` (each `id`, `runs`, `what`, `check`) and `rollback` (the way back, line by line);
+- `answers`, when the release changes what Vikha answers about a record already kept: each place, as
+  `/api/plan plan.payments.label`, that `from_stable.sh` must not take for a record lost.
 
 A sql command runs in the copy's `db` service as its superuser on the app's database; a check of it (`applies_if`,
 `verify`, a post check) runs read only and holds when it prints `t`. A shell command runs in the copy's folder and
@@ -71,6 +73,7 @@ class Upgrade:
     updater: bool
     post_checks: tuple[Check, ...]
     rollback: tuple[str, ...]
+    answers: tuple[str, ...] = ()
 
 
 class InvalidError(ValueError):
@@ -156,6 +159,7 @@ def upgrade_of(value: Json) -> Upgrade:
         updater=flag(replace, "updater"),
         post_checks=tuple(check_of(check) for check in items(document, "post_checks")),
         rollback=lines(document, "rollback"),
+        answers=lines(document, "answers") if "answers" in document else (),
     )
 
 
