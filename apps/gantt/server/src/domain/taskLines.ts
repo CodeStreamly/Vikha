@@ -5,19 +5,22 @@
  * day it was made.
  *
  * @remarks
- * A status and a type are said by what the workspace calls them, else by the chart's word or the id every workspace
- * knows it by, so a line still reads after a rename or a removal. A line of a status also keeps what it meant, and there
- * is one when the status a task stands in came to mean blocked: the day it is blocked since. The hours left are told as
- * shown once the estimate has its day; before that nobody works them out but for work cancelled before it began, which
- * is nobody's change.
+ * A status, a type and a priority are said by what the workspace calls them, else by the chart's word or the id every
+ * workspace knows it by, so a line still reads after a rename or a removal. A line of a status also keeps what it meant,
+ * and there is one when the status a task stands in came to mean blocked, or another of the three states of work: not
+ * begun, going on or over. So the days counted by what each status meant (`daysOfWork.ts`) stay as they were. The hours
+ * left have a line only when somebody said them, from what was shown before: worked out from the estimate, they are
+ * nobody's change.
  */
-import { drawnMeaning, taskChanged, type TaskField, type WorkLists } from '@vikha/domain';
+import { drawnMeaning, isUnbegun, priorityWord, taskChanged, type TaskField } from '@vikha/domain';
+import { isOver } from './daysOfWork.ts';
+import type { RankedWork } from './keptWork.ts';
 import { draftShown, standingOf, type OwnTask, type Standing, type TaskLine } from './ownTasks.ts';
 
 /** A task and the lists it stands in. */
 interface Placed {
   readonly task: OwnTask;
-  readonly work: WorkLists;
+  readonly work: RankedWork;
 }
 
 /** Who makes a change, when and why. */
@@ -30,20 +33,24 @@ export interface ChangeMade {
   readonly agent?: string;
 }
 
-/** A task's form as shown, and its type and status. */
+/** A task's form as shown, its priority as it is called, and its type and status. */
 interface Told extends Standing {
   readonly draft: OwnTask['draft'];
+  readonly priority: string | null;
 }
 
 /** The task as its history tells it. */
 function toldOf({ task, work }: Placed): Told {
   const standing = standingOf(work, task.draft);
-  return { ...standing, draft: task.estimateAt === null ? task.draft : draftShown(task, standing.status) };
+  const priority = task.draft.priority === null ? null : priorityWord(work, task.draft.priority);
+  return { ...standing, priority, draft: task.estimateAt === null ? task.draft : draftShown(task, standing.status) };
 }
 
-/** Whether the task became blocked: its status means it now, and what it stood in did not. */
-function isBlockedNow([was, now]: readonly [Told, Told]): boolean {
-  return was.status.means !== 'blocked' && now.status.means === 'blocked';
+/** Whether its status came to mean blocked, or work in another state: not begun, going on or over. */
+function isMeantAnew([was, now]: readonly [Told, Told]): boolean {
+  const [from, to] = [was.status.means, now.status.means];
+  const isOtherState = isUnbegun(from) !== isUnbegun(to) || isOver(from) !== isOver(to);
+  return isOtherState || (from !== 'blocked' && to === 'blocked');
 }
 
 /** What the workspace calls the status, else the chart's word for it. */
@@ -71,6 +78,7 @@ function standingLine(
 function lineOf(field: TaskField, told: readonly [Told, Told], made: ChangeMade): TaskLine['change'] {
   if (field === 'kind' || field === 'state') return standingLine(field, told, made);
   const [was, now] = told;
+  if (field === 'priority') return { field, from: was.priority, to: now.priority, ...made };
   if (field === 'start' || field === 'due') return { field, from: was.draft[field], to: now.draft[field], ...made };
   const values = { from: was.draft[field], to: now.draft[field], ...made };
   if (field === 'parent') return { field: now.type.level === 'sub' ? 'parent' : 'epic', ...values };
@@ -81,6 +89,7 @@ function lineOf(field: TaskField, told: readonly [Told, Told], made: ChangeMade)
 export function linesOf(before: Placed, after: Placed, made: ChangeMade): TaskLine[] {
   const told = [toldOf(before), toldOf(after)] as const;
   const fields = new Set(taskChanged(told[0].draft, told[1].draft));
-  if (isBlockedNow(told)) fields.add('state');
+  if (before.task.draft.remaining === after.task.draft.remaining) fields.delete('remaining');
+  if (isMeantAnew(told)) fields.add('state');
   return [...fields].map((field) => ({ key: after.task.key, change: lineOf(field, told, made) }));
 }

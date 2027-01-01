@@ -13,6 +13,7 @@ import { samePageAt } from '../application/ownAddress.ts';
 import type { ErrorReporter } from '../application/ports.ts';
 import type { PageAddress } from '../application/signInPage.ts';
 import { askAddress, endingOf, type WorkspaceRow, type WorkspaceSource } from '../application/workspaces.ts';
+import type { SetupProps } from './workspaceSetup.ts';
 
 /** What the address needs: the server that says whether one is free, the workspaces as the page shows them now, and the way to one's own address. */
 interface MoveDeps {
@@ -25,7 +26,7 @@ interface MoveDeps {
 }
 
 /** The settings with the workspace's address in them; as they are where the copy gives no addresses, or nothing is saved. */
-export function withAddress<Setup extends Pick<GanttAppProps, 'workspaceSetup' | 'onWorkspaceSave'>>(
+export function withAddress<Setup extends SetupProps>(
   setup: Setup,
   { source, reporter, rows, window, go }: MoveDeps,
 ): Setup & Pick<GanttAppProps, 'workspaceAddress'> {

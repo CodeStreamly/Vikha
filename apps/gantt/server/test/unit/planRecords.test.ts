@@ -5,12 +5,14 @@
  * nobody keeps them; how the plan says since when its money is known; and the statuses and types the workspace keeps.
  */
 import assert from 'node:assert/strict';
-import { USUAL_WORK, type GanttPlan } from '@vikha/domain';
+import { USUAL_PRIORITIES, USUAL_WORK, type GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { withRecords } from '../../src/application/planRecords.ts';
 import type { DecisionsStore } from '../../src/application/ports.ts';
 import { makeCheckDecision, makeDismissed, MemoryDecisions } from '../decisions.ts';
+import { makeTwoProjectPlan } from '../exporting.ts';
 import { makeEmptyPlan } from '../planning.ts';
+import { makeChoice, makeKept, makeRanked } from '../priorities.ts';
 import { makeLogEntry } from '../factories.ts';
 import { loadedPayments, MemoryPayments, storedPayment } from '../support.ts';
 import { MemoryWork } from '../memoryWork.ts';
@@ -65,19 +67,43 @@ test('a plan whose every payment is placed lists none off the chart', async () =
   assert.deepEqual([plan.payments, 'unplaced' in plan], [[], false]);
 });
 
-/** The statuses and types of a plan built over this store. */
-async function workFrom(work: MemoryWork | null): Promise<unknown> {
-  return (await withRecords(makeEmptyPlan(), { payments: new MemoryPayments(), work }, (project) => project)).plan.work;
+/** The plan built over these lists, with these projects. */
+async function planFrom(work: MemoryWork | null, projects: GanttPlan['projects'] = []): Promise<GanttPlan> {
+  const sources = { payments: new MemoryPayments(), work };
+  return (await withRecords(makeEmptyPlan({ projects }), sources, (project) => project)).plan;
 }
 
 test('AC1 AC2: the plan holds the statuses and types as kept, though none is one a workspace starts with', async () => {
   const none = { statuses: [], types: [] };
   assert.deepEqual(
-    [await workFrom(new MemoryWork(makeLumenWork())), await workFrom(new MemoryWork(none))],
-    [makeLumenWork(), none],
+    [(await planFrom(new MemoryWork(makeLumenWork()))).work, (await planFrom(new MemoryWork(none))).work],
+    [
+      { ...makeLumenWork(), ...USUAL_PRIORITIES },
+      { ...none, ...USUAL_PRIORITIES },
+    ],
   );
 });
 
 test('a plan of a copy that holds no workspace has the statuses and types one starts with', async () => {
-  assert.deepEqual(await workFrom(null), USUAL_WORK);
+  assert.deepEqual((await planFrom(null)).work, { ...USUAL_WORK, ...USUAL_PRIORITIES });
+});
+
+test('#808 AC1 AC2: the plan holds the priorities in their order, and on a project what it chose of them as it is now', async () => {
+  const before = { ids: ['normal'], first: 'normal', notes: {} };
+  const held = makeTwoProjectPlan().projects.map((project) => ({ ...project, priorities: before }));
+  const [first, second] = held.map(({ id }) => id);
+  assert.ok(first !== undefined && second !== undefined);
+  const work = new MemoryWork(makeKept({ choices: new Map([[first, makeChoice()]]) }));
+  const plan = await planFrom(work, held);
+  const choices = plan.projects.map(({ id, priorities }) => [id, priorities]);
+  assert.deepEqual(
+    [plan.work, choices],
+    [
+      { ...USUAL_WORK, ...makeRanked() },
+      [
+        [first, makeChoice()],
+        [second, undefined],
+      ],
+    ],
+  );
 });

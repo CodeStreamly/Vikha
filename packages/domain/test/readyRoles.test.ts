@@ -65,7 +65,7 @@ const OPENS: readonly (readonly [ReadyRole, readonly string[]])[] = [
       'team see create change delete @projects',
       'people see @projects',
       'load see @projects',
-      'timeOff see @projects',
+      'timeOff see create change delete decide @projects',
       'clients see create change delete @projects',
       'log see @projects',
     ],

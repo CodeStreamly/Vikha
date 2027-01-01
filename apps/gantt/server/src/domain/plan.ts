@@ -9,17 +9,25 @@
  * comes from those same links, and from the source's word on the item itself for a blocker not read, kept by its key
  * alone. Projects come by priority, 10 first, then by name. Hours logged are every worklog on the drawn items, however
  * long ago, by its author, on the day it started: earned value counts every task done since its work began, so its
- * actual hours must count as far back.
+ * actual hours must count as far back. The day the work of an item began is counted here, from everything read of it, so
+ * it is the same day for every reader, whatever of the item is left out for them.
  * Nothing here reads the network, the disk or the clock: the same input always gives the same plan.
  */
-import { roundHalfEven, type GanttItem, type GanttPlan, type GanttProject, type Worklog } from '@vikha/domain';
+import {
+  roundHalfEven,
+  type GanttItem,
+  type GanttPlan,
+  type GanttProject,
+  type IsoDate,
+  type Worklog,
+} from '@vikha/domain';
 import { byKeys, byText } from './days.ts';
 import { daysAway, people } from './people.ts';
 import { historyStartOf } from './planDates.ts';
 import { projectOf, type KnownProject } from './projects.ts';
 import { projectShown } from './projectShown.ts';
 import { keyOrder } from './taskPrefix.ts';
-import type { SourcedTask } from './tasks.ts';
+import { beganBy, type SourcedTask } from './tasks.ts';
 import type { Team } from './team.ts';
 
 /** Everything a plan is built from, read by the caller. */
@@ -62,15 +70,37 @@ function isMade({ own, log }: KnownProject): boolean {
   return own !== undefined || log?.[0]?.action === 'project.add';
 }
 
-/** Each item with its project and epic; returns the items and the projects by id. */
-function placed({ tasks, known = [] }: Sources): readonly [Map<string, GanttItem>, Map<string, KnownProject>] {
+/** The hours logged on a task that say whose they are and of which day. */
+function hoursOf({ item, logged }: SourcedTask): Worklog[] {
+  return logged.flatMap(({ person, date, seconds }): Worklog[] => {
+    if (person === null || date === null || seconds <= 0) return [];
+    return [{ person, date, hours: roundHalfEven(seconds / 3600, 2), key: item.key }];
+  });
+}
+
+/** The first day hours were logged on the task, those of a day after this one left out; null for none. */
+function firstHoursOf(task: SourcedTask, today: IsoDate): IsoDate | null {
+  const [first = null] = hoursOf(task)
+    .map(({ date }) => date)
+    .filter((date) => date <= today)
+    .sort();
+  return first;
+}
+
+/** Each item with its project and epic and the day its work began; returns the items and the projects by id. */
+function placed({ tasks, known = [], today }: Sources): readonly [Map<string, GanttItem>, Map<string, KnownProject>] {
   const own = projectOf(known);
   const found = new Map(tasks.map((task) => [task.item.key, { task, own: own(task) }]));
   const items = new Map<string, GanttItem>();
   const named = new Map(known.filter(isMade).map((project) => [project.id, project]));
   for (const [key, { task }] of found) {
     const [project, epic] = walk(key, new Set(), found);
-    items.set(key, { ...task.item, project: project?.id ?? null, epic: epic === key ? null : epic });
+    const placed = { project: project?.id ?? null, epic: epic === key ? null : epic };
+    items.set(key, {
+      ...task.item,
+      ...placed,
+      began: beganBy(task.beginning, firstHoursOf(task, today), task.item.closed),
+    });
     if (project) named.set(project.id, project);
   }
   for (const item of items.values()) item.blocks = item.blocks.filter((other) => items.has(other));
@@ -90,14 +120,7 @@ function withBlockers(items: ReadonlyMap<string, GanttItem>): GanttItem[] {
 
 /** One entry per worklog on the drawn items, by day, key and person. */
 function worklogs(src: Sources, keys: ReadonlySet<string>): Worklog[] {
-  const out = src.tasks
-    .filter((task) => keys.has(task.item.key))
-    .flatMap((task) =>
-      task.logged.flatMap(({ person, date, seconds }): Worklog[] => {
-        if (person === null || date === null || seconds <= 0) return [];
-        return [{ person, date, hours: roundHalfEven(seconds / 3600, 2), key: task.item.key }];
-      }),
-    );
+  const out = src.tasks.filter((task) => keys.has(task.item.key)).flatMap(hoursOf);
   return out.sort(byKeys((w) => [w.date, w.key, w.person]));
 }
 

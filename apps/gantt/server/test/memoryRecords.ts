@@ -16,6 +16,7 @@ import { MemoryTimeOff } from './timeOff.ts';
 import { MemoryTasks } from './memoryTasks.ts';
 import { MemoryWork } from './memoryWork.ts';
 import { withoutExample } from '../src/domain/changingWork.ts';
+import { withoutExampleRanks } from '../src/domain/examplePriorities.ts';
 import { withoutPayments } from '../src/domain/planningRates.ts';
 
 /** The people's part of the records: their time off, their cards and the notes on them. */
@@ -58,7 +59,7 @@ export function makeRecords(): MemoryRecords {
 export function deleteExample(records: MemoryRecords, gone: ExampleRows): void {
   const { payments, costs, decisions, timeOff, cards, profiles, projects, work, ownTasks } = records;
   const { by, reason } = gone.recorded;
-  work.lists = withoutExample(work.lists, [...work.example]);
+  work.lists = { ...work.lists, ...withoutExample(work.lists, [...work.example]) };
   decisions.told = decisions.told.filter(
     ({ entry }) => entry.by !== by || !new RegExp(reason, 'u').test(entry.comment),
   );
@@ -73,6 +74,8 @@ export function deleteExample(records: MemoryRecords, gone: ExampleRows): void {
   );
   for (const { id } of projects.known) own.delete(id);
   for (const [key, { task }] of ownTasks.kept) if (own.has(task.draft.project ?? '')) ownTasks.kept.delete(key);
+  const held = { ...work.lists, choices: new Map([...work.lists.choices].filter(([id]) => !own.has(id))) };
+  work.lists = { ...held, ...withoutExampleRanks({ work: held, tasks: work.ranked.tasks() }, [...work.example]) };
   const entered = [...payments.stored.values()].filter(({ log }) =>
     log.some((one) => one.action === 'payment.add' && one.by === by && new RegExp(reason, 'u').test(one.comment)),
   );

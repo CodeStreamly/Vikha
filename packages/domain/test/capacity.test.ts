@@ -82,3 +82,23 @@ test('#423 AC1 AC3: only approved time off takes hours, whole days and part of o
     ],
   );
 });
+
+/** Dana's working days off in the weeks of 30 Nov, 7 and 14 Dec 2026, read on this day: away from `from`, back nobody knows when. */
+function openDaysOff(today: string, from: string): number[] {
+  const away = { person: 'dana', from, to: null };
+  const week = loadOf({ today, items: [], timeOff: [away] }, makeLoadRules())(makePerson());
+  return ['2026-11-30', '2026-12-07', '2026-12-14'].map((monday) => week(monday).offDays);
+}
+
+test('an absence with no known last day counts for a week from today, or from its first day while that is ahead', () => {
+  assert.deepEqual(openDaysOff('2026-12-03', '2026-12-01'), [4, 3, 0]);
+  assert.deepEqual(openDaysOff('2026-12-04', '2026-12-01'), [4, 4, 0]);
+  assert.deepEqual(openDaysOff('2026-12-03', '2026-12-08'), [0, 4, 1]);
+  assert.deepEqual(openDaysOff('2026-12-07', '2026-12-07'), [0, 5, 0]);
+});
+
+test('an absence for part of a day with no known last day takes its hours from its first day alone', () => {
+  const away = { person: 'dana', from: '2026-12-08', to: null, hours: 3 };
+  const week = loadOf({ today: '2026-12-03', items: [], timeOff: [away] }, makeLoadRules())(makePerson())('2026-12-07');
+  assert.deepEqual([week.offDays, week.offHours, week.norm], [0, 3, 37]);
+});

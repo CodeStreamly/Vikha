@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What the keys of a workspace's own tasks start with: made of its address, none a connected tracker has (#28, AC1). */
 import assert from 'node:assert/strict';
-import { USUAL_WORK } from '@vikha/domain';
 import { test } from 'vitest';
+import { USUAL_KEPT } from '../../src/domain/keptWork.ts';
 import { sourcedOwn } from '../../src/domain/sourcedOwn.ts';
 import { besideOwn, keyOrder, prefixesTaken, prefixFor, prefixOf } from '../../src/domain/taskPrefix.ts';
 import { makeOwnTask, makeTold } from '../ownTasks.ts';
@@ -60,7 +60,7 @@ test('a tracker’s project whose keys start as those of Vikha’s own tasks is 
   const [task] = sourcedTasks();
   assert.ok(task !== undefined);
   const theirs = ['ACME-1', 'ACME-7', 'AC-1'].map((key) => ({ ...task, item: { ...task.item, key } }));
-  const own = sourcedOwn({ tasks: [makeTold(makeOwnTask('ACME-1'))], work: USUAL_WORK });
+  const own = sourcedOwn({ tasks: [makeTold(makeOwnTask('ACME-1'))], work: USUAL_KEPT });
   const { tasks, notes } = besideOwn(theirs, own);
   assert.deepEqual(
     tasks.map(({ item }) => item.key),
@@ -80,7 +80,7 @@ test('a tracker’s task shown names no task of a project left out: that key is 
     { ...task, item: { ...item, key: 'AC-1', parent: 'ACME-1', blocks: ['ACME-1', 'AC-2'] } },
     { ...task, item: { ...item, key: 'AC-2', parent: 'AC-1', blocks: [], blockedBy: ['AC-1', 'ACME-7'] } },
   ];
-  const own = sourcedOwn({ tasks: [makeTold(makeOwnTask('ACME-1'))], work: USUAL_WORK });
+  const own = sourcedOwn({ tasks: [makeTold(makeOwnTask('ACME-1'))], work: USUAL_KEPT });
   assert.deepEqual(
     besideOwn(theirs, own).tasks.map(({ item: { parent, blocks, blockedBy } }) => ({ parent, blocks, blockedBy })),
     [

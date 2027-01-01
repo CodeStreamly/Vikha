@@ -39,8 +39,8 @@ export type Opened = { readonly connected?: false } & (
     }
 );
 
-/** What a refresh gives GanttApp, with how the pulls go. */
-export type Refreshed = GanttLoadResult & Pick<PulledPlan, 'sync'>;
+/** What a refresh gives GanttApp, with how the pulls go; `notConnected` when nobody pulled, the plan being the kept one. */
+export type Refreshed = GanttLoadResult & Pick<PulledPlan, 'sync'> & { readonly notConnected?: true };
 
 /** What the pull gave: the new plan, or why there is none. */
 interface Pulled {
@@ -90,14 +90,24 @@ export function openedAgain(before: Opened, plan: PulledPlan): Opened {
   return { plan, strip: isPulled ? '' : before.strip, state: stateOf(plan), ...unconnected };
 }
 
+/** The plan as GanttApp draws it, with how its pulls go. */
+function drawnOf(plan: PulledPlan): Refreshed {
+  return { data: prepare(plan), ...(plan.sync && { sync: plan.sync }) };
+}
+
 /**
  * Refresh (and retry): pull the tasks and hand GanttApp the new plan.
  *
  * @remarks
  * The plan carries its own times (`asOf`, `paymentsAsOf`) and the zone they are in (`sync`). Rejects when the pull fails, so GanttApp keeps the plan it
- * has; with no task source connected, with a {@link NotConnectedError}, which GanttApp says calmly.
+ * has. With no task source connected the plan is the one the server keeps now, which others may have changed since the
+ * page drew it, and `notConnected` says so, which GanttApp says calmly; it rejects when that one cannot be read either.
  */
 export async function refresh(source: PlanSource): Promise<Refreshed> {
-  const plan = await source.refresh();
-  return { data: prepare(plan), ...(plan.sync && { sync: plan.sync }) };
+  try {
+    return drawnOf(await source.refresh());
+  } catch (error: unknown) {
+    if (!(error instanceof NotConnectedError)) throw error;
+    return { ...drawnOf(await source.last()), notConnected: true };
+  }
 }

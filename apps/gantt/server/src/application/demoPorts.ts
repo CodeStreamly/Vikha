@@ -1,8 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The invented studio a demo is filled with, as the use cases ask for it; `ports.ts` hands it on. */
-import type { GanttCost, GanttReceipt, NewTask, ProblemRule, WorkAdding } from '@vikha/domain';
+import type {
+  GanttCost,
+  GanttReceipt,
+  NewTask,
+  PriorityAdding,
+  ProblemRule,
+  WorkAdding,
+  WorkDays,
+} from '@vikha/domain';
 import type { PaymentSent } from '../domain/addingPayment.ts';
+import type { GivingSaid } from '../domain/givingSaid.ts';
 import type { CardSent } from '../domain/keepingCards.ts';
 import type { TimeOffSent } from '../domain/keepingTimeOff.ts';
 import type { ProjectAsked } from '../domain/makingProjects.ts';
@@ -68,6 +77,14 @@ export interface DemoTaskAsked {
   readonly said: readonly DemoSaid[];
   /** The status it is put in afterwards, with the reason; null when it stays as it was made. */
   readonly moved: { readonly state: string; readonly comment: string } | null;
+  /** The true days of its work, with the reason; absent when it began and closed as Vikha counts it. */
+  readonly days?: Partial<WorkDays> & { readonly comment: string };
+}
+
+/** The priorities a project the studio keeps in Vikha works with, by its name, said as an agent says them. */
+interface DemoChoice {
+  readonly project: string;
+  readonly said: GivingSaid;
 }
 
 /** The invented studio a demo is filled with: one timeline, of which a day (`YYYY-MM-DD`) shows up to six months ahead. */
@@ -90,6 +107,10 @@ export interface DemoContent {
   readonly decided: { readonly off: ProblemRule; readonly dismissed: ProblemRule };
   /** The statuses and types it added to those every workspace starts with. */
   readonly work: readonly WorkAdding[];
+  /** The priorities it added to those every workspace starts with. */
+  readonly priorities: readonly PriorityAdding[];
+  /** The priorities its own projects work with, each project by its name. */
+  readonly chosen: readonly DemoChoice[];
   /** The photos its people put in, each by their email. */
   readonly photos: readonly { readonly email: string; readonly picture: Picture }[];
   /** The tasks of the projects it keeps in Vikha alone as that day has them, each after the ones it names. */

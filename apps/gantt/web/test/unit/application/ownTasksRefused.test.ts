@@ -120,12 +120,17 @@ void test('AC6: a save refused is made again from the same form', async () => {
 /** The change that puts a line of the history back. */
 const RESTORE = { action: 'item.restore' } as const;
 
+/** What a person reads who puts back a line that the form of the task does not hold. */
+const NOT_HERE = 'This line cannot be put back here: ask your agent to put it back';
+
 /** What GanttApp may save that is not kept, and what the person reads. */
 const UNKEPT: readonly [string, Partial<WindowTask>, Partial<WindowTaskChange>, string][] = [
   ['a field of the workspace’s own', { values: { size: 'L' } }, {}, 'Fields of your own are not kept in Vikha yet'],
   ['a request', { request: 'CR-1' }, {}, 'The request a task was made from is not kept in Vikha yet'],
   ['a status put back by its word', { status: 'Done' }, RESTORE, 'Choose the status in the task itself'],
   ['a type put back by its word', { type: 'bug' }, RESTORE, 'Choose the type in the task itself'],
+  ['a day of the work put back, which the form has no field for', { closed: '2026-12-03' }, RESTORE, NOT_HERE],
+  ['a line put back that changes nothing, whatever the reason', {}, { ...RESTORE, comment: 'agreed' }, NOT_HERE],
   ['a reason with no change', {}, { comment: 'agreed' }, 'Nothing in the task changed: write this as a comment on it'],
 ];
 
@@ -216,5 +221,16 @@ void test('AC3: a status given another meaning in the settings holds no change o
   page.server.put(makeOwnTask({ status: 'In Review', type: 'bug' }));
   page.readAgain();
   await page.edit('AC-1', { title: 'Pay' }, form);
+  assert.deepEqual(page.server.asked, [RENAMED]);
+});
+
+void test('a task moved to another project is refused as not there yet, with nothing asked of the server and nothing kept on the page', async () => {
+  const [page, shown] = [openShop(), makeOwnTask()];
+  const move = { action: 'item.move', by: 'dev-1', summary: 's', comment: '' } as const;
+  const refused = { kind: 'soon', message: 'Vikha cannot move a task to another project yet' };
+  await assert.rejects(page.keeper.save({ ...shown, project: 'app' }, move), refused);
+  await assert.rejects(page.keeper.save({ ...shown, key: 'AC-9' }, move), refused);
+  assert.deepEqual([page.server.asked, page.task('AC-1').project], [[], 'shop']);
+  await page.edit('AC-1', { title: 'Pay' });
   assert.deepEqual(page.server.asked, [RENAMED]);
 });

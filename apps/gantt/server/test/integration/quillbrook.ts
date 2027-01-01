@@ -59,7 +59,7 @@ import { readAt } from '../calendars.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { makeMoving, makeStatusAdded, makeTypeAdded } from '../work.ts';
 import { makeWorkspaceChanging, makeKey, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
-import { quillbrookTasks } from './crossedTasks.ts';
+import { quillbrookPriorities, quillbrookTasks } from './crossedTasks.ts';
 import { TRACKED } from './trackedWorkspaces.ts';
 import { PAIR } from './agentGrants.ts';
 import { makeRoleChange } from '../changingRoles.ts';
@@ -225,7 +225,7 @@ async function quillbrookInvitation(db: Kysely<Database>, id: string): Promise<v
 /** What plants Quillbrook's own rows, in this order. */
 const PLANTING = [
   ...[quillbrookMoney, quillbrookProject, quillbrookDecisions],
-  ...[quillbrookLeave, quillbrookCard, quillbrookPull, quillbrookWork, quillbrookTasks],
+  ...[quillbrookLeave, quillbrookCard, quillbrookPull, quillbrookWork, quillbrookTasks, quillbrookPriorities],
 ];
 
 /** Plant Quillbrook beside the copy's workspace: a row in every workspace table, under the copy's ids. */

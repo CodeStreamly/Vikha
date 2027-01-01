@@ -9,7 +9,8 @@
  * @remarks
  * The rules are run from the vendored bundle's own source (`test/design.ts`), on plans drawn at random: a new design version that changes a
  * rule fails here until the shared domain follows it. The plan has no agents' stories (`GanttDelivery`) and no
- * client's acceptance (`GanttAcceptance`): Vikha's plan holds neither, so the bundle runs without them too.
+ * client's acceptance (`GanttAcceptance`): Vikha's plan holds neither. Where the design system is ahead
+ * (`test/designAhead.ts`), a person's weeks are compared but for the hours planned in them and what follows from those.
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
@@ -26,7 +27,9 @@ import {
   type Settings,
   type WeekLoad,
 } from '@vikha/domain';
+import { z } from 'zod';
 import { buildStudioPlan, crossed, day, designed, key, parentIn, someDay, tenths } from '../design.ts';
+import { AHEAD, WEEK_AHEAD } from '../designAhead.ts';
 import { holidays, person } from '../drawnPeople.ts';
 import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
 
@@ -123,7 +126,8 @@ function designedMondays(plan: GanttPlan): string[] {
  * A week of the shared rule with its fields named as the bundle names them.
  *
  * @remarks
- * None of its hours stand on a project closed to who looks (`elsewhere`): the plan compared is whole.
+ * None of its hours stand on a project closed to who looks (`elsewhere`): the plan compared is whole. Of a person whose
+ * weeks the design system does not count otherwise, no work is late, and no absence of the plan has no last day.
  */
 function makeDesignWeek(week: WeekLoad): unknown {
   const { planned, logged, norm, offDays, offHours, tone, digits } = week;
@@ -135,6 +139,7 @@ function makeDesignWeek(week: WeekLoad): unknown {
     util: week.share,
     over: tone === 'over',
     elsewhere: null,
+    ...{ late: [], awayFor: null },
   };
 }
 
@@ -148,15 +153,44 @@ function ourWeeks(plan: GanttPlan, load: LoadRules): unknown {
 /** Every person's weeks around the plan's day by the bundle's own rule. */
 function designedWeeks(plan: GanttPlan, load: LoadRules): unknown {
   const script = `${WEEKS} return input.plan.people.map((p) => NS.GanttRules.weeklyLoad(input.plan, p.id, mondays, input.load)
-    .map(({ monday, ...week }) => week));`;
+    .map(({ monday, ${WEEK_AHEAD.field}: unsaid, ...week }) => week));`;
   return designed(script, { plan: designPlan(plan, load), load });
+}
+
+/** The ids of the people whose weeks the design system counts otherwise. */
+function peopleAhead(plan: GanttPlan, load: LoadRules): readonly string[] {
+  const script = `${AHEAD} return input.people.filter((person) => isLoadAhead(input, person)).map(({ id }) => id);`;
+  return z.array(z.string()).parse(designed(script, designPlan(plan, load)));
+}
+
+/** What a week says of the hours planned in it: nothing else of it is left out of a comparison. */
+const PLANNED = ['planned', 'tone', 'digits', 'util', 'over', 'late'];
+
+/** Everybody's weeks, without the hours planned in those of these people. */
+function butPlanned(weeks: unknown, { people }: GanttPlan, ahead: readonly string[]): unknown {
+  const all = z.array(z.array(z.record(z.string(), z.unknown()))).parse(weeks);
+  return all.map((theirs, at) =>
+    ahead.includes(people[at]?.id ?? '')
+      ? theirs.map((week) => Object.fromEntries(Object.entries(week).filter(([name]) => !PLANNED.includes(name))))
+      : theirs,
+  );
+}
+
+/** Everybody's weeks by the shared rule and by the design system's, but for where it is ahead. */
+function weeksOf(plan: GanttPlan, load: LoadRules): Readonly<Record<'ours' | 'theirs', unknown>> {
+  const ahead = peopleAhead(plan, load);
+  return {
+    ours: butPlanned(ourWeeks(plan, load), plan, ahead),
+    theirs: butPlanned(designedWeeks(plan, load), plan, ahead),
+  };
 }
 
 test.prop([plans, rules], { numRuns: 400 })(
   'every person’s week is the design system’s: hours, where they went, time off, norm, share, tone and decimals',
   (drawn, drawnRules) => {
     const load: LoadRules = { ...drawnRules, hoursMonth: new Map(drawn.hoursMonth) };
-    assert.deepEqual(ourWeeks(drawn.plan, load), designedWeeks(drawn.plan, load));
+    const { ours, theirs } = weeksOf(drawn.plan, load);
+    assert.deepEqual(ours, theirs);
   },
 );
 
@@ -164,18 +198,22 @@ test('on the demo’s plan every person’s week is the design system’s, by th
   const plan = buildStudioPlan();
   assert.equal(plan.people.length, 6);
   const byMonth = loadRulesOf({ people: Object.fromEntries(plan.people.map(({ id }) => [id, { hours: 120 }])) });
+  const read = [weeksOf(plan, loadRulesOf(null)), weeksOf(plan, byMonth)];
   assert.deepEqual(
-    [ourWeeks(plan, loadRulesOf(null)), ourWeeks(plan, byMonth)],
-    [designedWeeks(plan, loadRulesOf(null)), designedWeeks(plan, byMonth)],
+    read.map(({ ours }) => ours),
+    read.map(({ theirs }) => theirs),
   );
 });
 
 test.prop([plans, rules])('the weeks over capacity are the design system’s overNorm problems', (drawn, drawnRules) => {
   const load: LoadRules = { ...drawnRules, hoursMonth: new Map(drawn.hoursMonth) };
-  const script = `return NS.GanttRules.warnings(input.plan, input.load).filter((w) => w.rule === 'overNorm')
+  const script = `${AHEAD} const ahead = input.plan.people.filter((p) => isLoadAhead(input.plan, p)).map(({ id }) => id);
+    return NS.GanttRules.warnings(input.plan, input.load).filter((w) => w.rule === 'overNorm' && !ahead.includes(w.person))
     .map((w) => ({ person: w.person, name: input.plan.people.find((p) => p.id === w.person).name, week: w.args.week, hours: w.args.planned, norm: w.args.norm }));`;
   const expected = designed(script, { plan: designPlan(drawn.plan, load), load });
-  assert.deepEqual(crossed(overCapacity(drawn.plan, load)), expected);
+  const ahead = peopleAhead(drawn.plan, load);
+  const ours = overCapacity(drawn.plan, load).filter(({ person: who }) => !ahead.includes(who));
+  assert.deepEqual(crossed(ours), expected);
 });
 
 /** A payment of one of the plan's items or of none, a prepayment or not, with its terms and invoices. */
@@ -197,9 +235,10 @@ const payments = fc
 
 test.prop([plans, payments])('a payment’s expected day and its basis are the design system’s', (drawn, payment) => {
   const plan = { ...drawn.plan, payments: [payment] };
-  const script =
-    'const i = NS.GanttPay.info(input, input.payments[0]); return { day: i.expected, basis: i.basis || "contract" };';
+  const script = `${AHEAD} const i = NS.GanttPay.info(input, input.payments[0]);
+    return isDayAhead(input, input.payments[0]) ? null : { day: i.expected, basis: i.basis || 'contract' };`;
   const expected = designed(script, designPlan(plan, loadRulesOf(null)));
+  fc.pre(expected !== null);
   assert.deepEqual(crossed(expectedDue(plan.items, payment)), expected);
 });
 

@@ -267,12 +267,12 @@ function makeBlocked(over: Partial<GanttItem> = {}): GanttItem {
   return makeWork({ status: 'Blocked', blockedSince: '2026-11-27', ...over });
 }
 
-test('AC3: work blocked for more working days than allowed is blockedLong, told with its note', () => {
+test('AC3: work blocked for more working days than allowed is blockedLong, told with the day it began and its note', () => {
   assert.deepEqual(
     [problemsAmong([makeBlocked()]), problemsAmong([makeBlocked({ blockedNote: 'Waiting for the texts' })])],
     [
-      [makeProblem('blockedLong', { args: { n: 4, limit: 3, note: null } })],
-      [makeProblem('blockedLong', { args: { n: 4, limit: 3, note: 'Waiting for the texts' } })],
+      [makeProblem('blockedLong', { args: { n: 4, limit: 3, since: '2026-11-27', note: null } })],
+      [makeProblem('blockedLong', { args: { n: 4, limit: 3, since: '2026-11-27', note: 'Waiting for the texts' } })],
     ],
   );
 });

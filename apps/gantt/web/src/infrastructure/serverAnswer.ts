@@ -150,14 +150,15 @@ export function failureOf(status: number, body: unknown): Error {
   return NO_ACCESS.has(status) ? new NoAccessError(reason) : failure(reason, body);
 }
 
-/** The answer, when the request succeeded and `complete` accepts it; otherwise rejects as {@link failureOf} says. */
+/** The answer, when the request succeeded and `complete` accepts it; otherwise rejects as `refusalOf` says. */
 export async function answered<A extends { error?: string }>(
   reply: Reply,
   complete: (answer: Partial<A>) => answer is A,
+  refusalOf = failureOf,
 ): Promise<A> {
   const body = await bodyOf(reply);
   const answer: Partial<A> = isObject<A>(body) ? body : {};
-  if (!reply.ok || !complete(answer)) throw failureOf(reply.status, body);
+  if (!reply.ok || !complete(answer)) throw refusalOf(reply.status, body);
   return answer;
 }
 

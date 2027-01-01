@@ -11,11 +11,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { entryCalled, makeLumenWork, makeWorkStatus, makeWorkType } from '@vikha/domain/testing';
-import { FakeWorkStore } from '../../workLists.ts';
+import { FakeWorkStore, makeKeptLists } from '../../workLists.ts';
 import { openWorkSettings } from '../../workSettings.ts';
-
-/** What a person reads when somebody changed the entry while its form was open. */
-const CHANGED = /someone else changed the record while the form was open/u;
 
 void test('AC1: a status added is renamed, then removed, by the id the server gave it, with no reload between', async () => {
   const store = new FakeWorkStore(makeLumenWork());
@@ -30,7 +27,7 @@ void test('AC1: a status added is renamed, then removed, by the id the server ga
     { action: 'work.edit', list: 'statuses', was: added, entry: { name: 'Parked', means: 'review' } },
     { action: 'work.remove', list: 'statuses', was: parked, to: null },
   ]);
-  assert.deepEqual([store.lists, page.shown()], [makeLumenWork(), makeLumenWork()]);
+  assert.deepEqual([store.lists, page.shown()], [makeKeptLists(), makeKeptLists()]);
 });
 
 void test('AC2: a type added through a status added a moment ago names it as the server does, and is changed after', async () => {
@@ -76,17 +73,27 @@ void test('AC4: a removed status with tasks is asked where they go, and the serv
   const page = await openWorkSettings(store);
   await page.press('PitchMeans: To do2 tasks');
   await page.press('Remove status');
-  const question = /Where to move 2 tasks/u.exec(page.words())?.[0];
+  const question = /Kept in Jira: 2 tasks/u.exec(page.words())?.[0];
   await page.press('Remove status');
-  assert.deepEqual([question, store.lists], ['Where to move 2 tasks', lists]);
+  assert.deepEqual([question, store.lists], ['Kept in Jira: 2 tasks', makeKeptLists()]);
   assert.deepEqual(store.asked, [
     {
       action: 'work.remove',
       list: 'statuses',
       was: makeWorkStatus({ id: 'pitch', name: 'Pitch', means: 'todo' }),
-      to: 'ideas',
+      to: null,
     },
   ]);
+});
+
+void test('a type that began in a status removed begins in the one its tasks go to, on the page as at the server', async () => {
+  const { statuses, types } = makeLumenWork();
+  const pitch = makeWorkStatus({ id: 'pitch', name: 'Pitch', means: 'todo' });
+  const through = types.map((type) => (type.id === 'shoot' ? { ...type, statuses: ['pitch', 'aired'] } : type));
+  const store = new FakeWorkStore({ statuses: [pitch, ...statuses], types: through });
+  const page = await openWorkSettings(store);
+  assert.equal(await page.remove('statuses', 'Pitch', 'ideas'), null);
+  assert.deepEqual([store.lists, page.shown()], [makeKeptLists(), makeKeptLists()]);
 });
 
 void test('AC5: the last status to finish in offers no removal and says why', async () => {
@@ -113,7 +120,7 @@ void test('AC5: a status somebody renamed meanwhile is not removed, the lists ar
   };
   await page.press('Remove status');
   await page.press('Remove status');
-  assert.match(page.words(), CHANGED);
+  assert.match(page.words(), /Nothing was removed: this was changed while the form was open\. Now it is: Montage/u);
   assert.deepEqual(
     [entryCalled(page.shown(), 'statuses', 'cut').name, entryCalled(store.lists, 'statuses', 'cut').name],
     ['Montage', 'Montage'],
@@ -121,7 +128,7 @@ void test('AC5: a status somebody renamed meanwhile is not removed, the lists ar
 });
 
 void test('AC7: one who may not change the settings sees the lists and no way to change them', async () => {
-  const page = await openWorkSettings(new FakeWorkStore(makeLumenWork()), { canEdit: false });
+  const page = await openWorkSettings(new FakeWorkStore(makeLumenWork()), { access: { areas: { settings: 'view' } } });
   assert.match(page.words(), /In the cut.*Changed by those who may edit the workspace's settings/u);
   assert.doesNotMatch(page.words(), /New status/u);
   await assert.rejects(page.save('statuses', makeWorkStatus()), /the part only reads/u);
@@ -131,5 +138,5 @@ void test('the last status to finish in given another meaning is refused with th
   const store = new FakeWorkStore(makeLumenWork());
   const page = await openWorkSettings(store);
   const why = await page.save('statuses', makeWorkStatus({ id: 'aired', name: 'Aired', means: 'review' }));
-  assert.deepEqual([String(why), store.lists], ['WorkRefusedError: It is the last one', makeLumenWork()]);
+  assert.deepEqual([String(why), store.lists], ['WorkRefusedError: It is the last one', makeKeptLists()]);
 });

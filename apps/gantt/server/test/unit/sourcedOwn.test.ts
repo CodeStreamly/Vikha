@@ -2,21 +2,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The tasks kept in Vikha as the plan draws them: beside a tracker's, in their own project, by their level and meaning. */
 import assert from 'node:assert/strict';
-import { USUAL_WORK, type GanttItem, type WorkLists } from '@vikha/domain';
 import { test } from 'vitest';
+import { USUAL_KEPT, type RankedWork } from '../../src/domain/keptWork.ts';
 import type { OwnTaskTold } from '../../src/domain/ownTasks.ts';
 import { buildPlan } from '../../src/domain/plan.ts';
 import { historyStartOf } from '../../src/domain/planDates.ts';
 import { projectOf } from '../../src/domain/projects.ts';
 import { lastChanged, sourcedOwn } from '../../src/domain/sourcedOwn.ts';
+import type { SourcedTask } from '../../src/domain/tasks.ts';
 import { workCounted } from '../../src/domain/workCounts.ts';
 import { makeHarbor } from '../ownProjects.ts';
 import { makeChangeMade, makeFamily, makeOwnTask, makeTold, makeWholeDraft, NOW } from '../ownTasks.ts';
 import { sourcedTasks, team } from '../support.ts';
 
 /** The task as it is drawn, before its milestone is known. */
-function drawn(task: OwnTaskTold): GanttItem {
-  const [sourced] = sourcedOwn({ tasks: [task], work: USUAL_WORK });
+function drawn(task: OwnTaskTold): SourcedTask['item'] {
+  const [sourced] = sourcedOwn({ tasks: [task], work: USUAL_KEPT });
   assert.ok(sourced !== undefined);
   return sourced.item;
 }
@@ -32,7 +33,7 @@ test('AC2: everything given to a task is on the plan, with who made it, the comm
   assert.equal(blockedNote, null);
   assert.deepEqual(drawn(makeTold(task, { history: [line], comments: [said] })), {
     ...{ key: 'ACME-3', type: 'subtask', kind, kindName: null, state, statusName: null, column: null },
-    ...{ title, project, parent, epic: null, start, due, assignee, estimate, blocks, spent: null },
+    ...{ priorityName: null, title, project, parent, epic: null, start, due, assignee, estimate, blocks, spent: null },
     ...{ status: 'In Progress', cat: 'progress', created: '2026-12-01', closed: null },
     ...{ history: [line], comments: [said], estimateAt: '2026-12-02', formerKeys: ['OLD-1'], agentsBy, made },
     ...rest,
@@ -40,7 +41,8 @@ test('AC2: everything given to a task is on the plan, with who made it, the comm
 });
 
 test('a type and a status of the workspace’s own are drawn by their level and their meaning, with their names', () => {
-  const work: WorkLists = {
+  const work: RankedWork = {
+    ...USUAL_KEPT,
     statuses: [{ id: 's-1', name: 'Asked', means: 'waiting' }],
     types: [{ id: 't-1', name: 'Question', level: 'sub', statuses: null }],
   };
@@ -91,17 +93,17 @@ test('a task whose status came to mean blocked is blocked since that day, and no
 test('whom a task is given to and who answers for it are named with it, by their ids where nobody knows more', () => {
   const [sourced] = sourcedOwn({
     tasks: [makeTold(makeOwnTask('ACME-1', { kind: 'epic', assignee: 'gone-1', owner: 'gone-2' }))],
-    work: USUAL_WORK,
+    work: USUAL_KEPT,
   });
   assert.deepEqual(sourced?.people, [
     { id: 'gone-1', name: 'gone-1' },
     { id: 'gone-2', name: 'gone-2' },
   ]);
-  assert.deepEqual(sourcedOwn({ tasks: [makeTold(makeOwnTask('ACME-1'))], work: USUAL_WORK })[0]?.people, []);
+  assert.deepEqual(sourcedOwn({ tasks: [makeTold(makeOwnTask('ACME-1'))], work: USUAL_KEPT })[0]?.people, []);
 });
 
 test('AC1: its tasks stand in the project kept in Vikha, under their milestone, beside the tracker’s', () => {
-  const own = sourcedOwn({ tasks: makeFamily().map((task) => makeTold(task)), work: USUAL_WORK });
+  const own = sourcedOwn({ tasks: makeFamily().map((task) => makeTold(task)), work: USUAL_KEPT });
   const [today, asOf] = ['2026-12-03', NOW];
   const known = [makeHarbor()];
   const plan = buildPlan({
@@ -125,13 +127,13 @@ test('AC1: its tasks stand in the project kept in Vikha, under their milestone, 
 });
 
 test('a task whose project is not among those known is drawn in none, never in one of the same name', () => {
-  const [lost] = sourcedOwn({ tasks: [makeTold(makeOwnTask('ACME-1', { project: 'gone' }))], work: USUAL_WORK });
+  const [lost] = sourcedOwn({ tasks: [makeTold(makeOwnTask('ACME-1', { project: 'gone' }))], work: USUAL_KEPT });
   assert.ok(lost !== undefined);
   const sources = { team: team(), known: [makeHarbor()], priorities: {}, today: '2026-12-03' };
   assert.deepEqual(buildPlan({ ...sources, tasks: [lost], asOf: NOW, taskUrlBase: '' }).items, []);
   assert.equal(projectOf([makeHarbor()])(lost), null);
   assert.equal(
-    'keptIn' in (sourcedOwn({ tasks: [makeTold(makeOwnTask('A-1', { project: null }))], work: USUAL_WORK })[0] ?? {}),
+    'keptIn' in (sourcedOwn({ tasks: [makeTold(makeOwnTask('A-1', { project: null }))], work: USUAL_KEPT })[0] ?? {}),
     false,
   );
 });
@@ -139,12 +141,12 @@ test('a task whose project is not among those known is drawn in none, never in o
 test('the plan’s history starts on the first day of a task, of whatever time its lines are', () => {
   const line = { field: 'title', from: 'Cart', to: 'Checkout', ...makeChangeMade({ at: '2026-11-02T10:00' }) } as const;
   const item = drawn(makeTold(makeOwnTask('ACME-1'), { history: [line] }));
-  assert.equal(historyStartOf([item], '2026-12-03'), '2026-11-02');
+  assert.equal(historyStartOf([{ ...item, began: null }], '2026-12-03'), '2026-11-02');
 });
 
 test('a task is counted in the very status and type it names, whatever it is drawn as', () => {
   const item = drawn(makeTold(makeOwnTask('ACME-1', { kind: 'bug', state: 'progress' })));
-  const { statuses, types } = workCounted(USUAL_WORK, [{ ...item, status: 'Done', type: 'story' }]);
+  const { statuses, types } = workCounted(USUAL_KEPT, [{ ...item, began: null, status: 'Done', type: 'story' }]);
   const counted = [statuses, types].map((list) => list.filter(({ tasks }) => tasks > 0).map(({ id }) => id));
   assert.deepEqual(counted, [['progress'], ['bug']]);
 });
@@ -153,7 +155,7 @@ test('the tasks changed last when the latest of them did', () => {
   const [first, last] = ['2026-12-02T10:00', '2026-12-04T10:00'];
   const tasks = [first, last, first].map((changedAt) => makeTold(makeOwnTask('ACME-1'), { changedAt }));
   assert.deepEqual(
-    [lastChanged({ tasks, work: USUAL_WORK }), lastChanged({ tasks: [], work: USUAL_WORK })],
+    [lastChanged({ tasks, work: USUAL_KEPT }), lastChanged({ tasks: [], work: USUAL_KEPT })],
     [last, ''],
   );
 });

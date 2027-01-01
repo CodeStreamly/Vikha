@@ -42,7 +42,7 @@ async function rowsOf(db: Kysely<Database>): Promise<(readonly [string, string])
   return rows.map((row) => [row.workspace_id, row.change_number]);
 }
 
-test('AC1: each save of a project, a status, a type, a task or a comment moves the number by one', async () => {
+test('AC1: each save of a project, a status, a type, a priority, a task or a comment moves the number by one', async () => {
   await withWorkspace(async (db, _url, id) => {
     const moved: Record<string, number> = {};
     let [before = -1] = await numbersOf(db, [id]);
@@ -55,8 +55,12 @@ test('AC1: each save of a project, a status, a type, a task or a comment moves t
     }
     const projects = { 'projects learned': 1, 'project renamed': 1, 'project made': 1 };
     const lists = { 'status added': 1, 'another status added': 1, 'type added': 1 };
+    const ranks = { 'project given its priorities': 1, 'priority added': 1 };
     const tasks = { 'task made': 1, 'task changed': 1, 'task commented on': 1 };
-    assert.deepEqual([first, moved], [0, { ...projects, ...lists, ...tasks, invitation: 1, 'invitation used': 1 }]);
+    assert.deepEqual(
+      [first, moved],
+      [0, { ...projects, ...lists, ...ranks, ...tasks, invitation: 1, 'invitation used': 1 }],
+    );
   });
 });
 

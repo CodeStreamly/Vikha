@@ -46,6 +46,18 @@ export const makeLumenWork = (): WorkLists => ({
   types: LUMEN_TYPES.map(([id, name, level, statuses]) => ({ id, name, level, statuses: statuses && [...statuses] })),
 });
 
+/** Lumen Works' lists with one more status to start in, «Pitches», and one more type of a task, «Interview». */
+export function makeRoomyWork(): WorkLists {
+  const { statuses, types } = makeLumenWork();
+  return {
+    statuses: [...statuses, makeWorkStatus({ id: 'pitches', name: 'Pitches', means: 'todo' })],
+    types: [...types, makeWorkType({ id: 'interview', name: 'Interview' })].map((type) => ({
+      ...type,
+      statuses: null,
+    })),
+  };
+}
+
 /** The one of the list called this, or known by this id; a failure when there is none. */
 function foundIn<Entry extends WorkStatus | WorkType>(list: readonly Entry[], called: string): Entry {
   const found = list.find(({ id, name }) => id === called || name === called);

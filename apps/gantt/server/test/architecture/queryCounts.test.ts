@@ -6,7 +6,7 @@
  *
  * @remarks
  * A method handles a list when a parameter or its answer is an array, or the imported payments, a team file, what was
- * taken in from a calendar or the tasks' statuses and types. It counts as tested when an integration test that counts
+ * taken in from a calendar or the tasks' statuses, types and priorities. It counts as tested when an integration test that counts
  * queries (`queriesOf`) calls it by name and names its class, or a class that extends it. Private (`#`) and protected
  * methods are reached through the public ones.
  */
@@ -22,7 +22,7 @@ const STORES = join(MIGRATIONS, '../../server/src/infrastructure/database');
 const INTEGRATION = join(MIGRATIONS, '../../server/test/integration');
 
 /** A type that carries many rows though it is no array. */
-const LIST_TYPES = /\[\]|\bImported\b|\bTeamToml\b|\bCalendarTaken\b|\bWorkLists\b/u;
+const LIST_TYPES = /\[\]|\bImported\b|\bTeamToml\b|\bCalendarTaken\b|\bWorkLists\b|\bKeptWork\b/u;
 
 /** A public method of a class: the class, what it extends, the method. */
 interface Method {
@@ -128,6 +128,7 @@ const LISTED = [
   'DbTakenEvents.taken',
   'DbTimeOff.all',
   'DbWork.change',
+  'DbWork.rank',
   'DbWork.read',
   'DbWorkspaces.keepTeam',
   'OwnerStore.all',

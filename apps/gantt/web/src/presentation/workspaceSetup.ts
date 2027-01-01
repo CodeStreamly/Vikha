@@ -10,6 +10,9 @@ import type { GanttAppProps, WorkspaceSetup } from '../../../design-system/index
 import type { ErrorReporter } from '../application/ports.ts';
 import { openWorkspaceSetup, type WorkspaceSetupKeeper } from '../application/workspaceSetup.ts';
 
+/** The settings GanttApp's window shows, and the save that keeps them, as this page hands them: the setup itself or none. */
+export type SetupProps = Pick<GanttAppProps, 'onWorkspaceSave'> & { workspaceSetup?: WorkspaceSetup | null };
+
 /**
  * GanttApp's `workspaceSetup` and `onWorkspaceSave`, or none when there is no setup to show: GanttApp then offers no
  * «Workspace settings» in the workspace's menu.
@@ -21,7 +24,7 @@ import { openWorkspaceSetup, type WorkspaceSetupKeeper } from '../application/wo
 export function workspaceSetupProps(
   setup: WorkspaceSetup | null,
   onSave: (next: WorkspaceSetup, why: WorkspaceWhy) => Promise<WorkspaceSetup>,
-): Pick<GanttAppProps, 'workspaceSetup' | 'onWorkspaceSave'> {
+): SetupProps {
   if (setup === null) return {};
   return {
     workspaceSetup: setup,

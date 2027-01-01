@@ -10,7 +10,7 @@ import type { GanttSettingsShape } from '../../../../design-system/index.d.ts';
 import { FEEDBACK } from '../../../src/domain/feedback.ts';
 import { appProps, mountPage } from '../../../src/presentation/ganttPage.ts';
 import type { PlanHearer } from '../../../src/presentation/keptPlan.ts';
-import { makeDrawn, makeHost, makePageDeps, makePropDeps, PAGE_VERSION } from '../../drawing.ts';
+import { makeDrawn, makeHost, makePageDeps, makePropDeps, nameShown, PAGE_VERSION } from '../../drawing.ts';
 import { plan, makeShared } from '../../fixtures.ts';
 import { makeWorkspaceView } from '../../settingUp.ts';
 import { setupOf } from '../../../src/application/setupParts.ts';
@@ -234,7 +234,7 @@ void test('every drawn state carries Connections and the workspace’s settings 
   draw('loading', {});
   draw('loading', {});
   assert.deepEqual(
-    drawn.props.map((p) => [p.mcp, p.workspaceSetup?.name, p.onWorkspaceDelete]),
+    drawn.props.map((p) => [p.mcp, nameShown(p), p.onWorkspaceDelete]),
     [
       [undefined, undefined, undefined],
       [{ url: 'https://vikha.acme.example/mcp', clients: [] }, 'Acme', onWorkspaceDelete],

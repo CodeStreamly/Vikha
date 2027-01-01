@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { USUAL_WORK, type TaskDraft } from '@vikha/domain';
 import { test } from 'vitest';
+import { USUAL_KEPT } from '../../src/domain/keptWork.ts';
 import type { OwnTask } from '../../src/domain/ownTasks.ts';
 import {
   changedColumns,
@@ -16,8 +17,9 @@ import {
   rowOf,
   taskOf,
 } from '../../src/infrastructure/database/taskRows.ts';
-import { makeOwnTask, NOW } from '../ownTasks.ts';
+import { makeChangeMade, makeOwnTask, NOW } from '../ownTasks.ts';
 import { makeTaskPlace, makeTaskRow } from '../taskRow.ts';
+import { makeChoice } from '../priorities.ts';
 
 /** The row of a title changed by pm-1, unless told otherwise. */
 const makeLineRow = (over: Partial<Parameters<typeof changeOf>[0]> = {}): Parameters<typeof changeOf>[0] => ({
@@ -35,7 +37,7 @@ const makeCommentRow = (over: Partial<Parameters<typeof commentOf>[0]> = {}): Pa
 
 /** The lists every workspace starts with, the row of each entry under its own id with «row-» before it. */
 const known = knownBy({
-  work: USUAL_WORK,
+  work: { ...USUAL_KEPT, choices: new Map([['pier', makeChoice()]]) },
   rows: {
     statuses: USUAL_WORK.statuses.map((one, position) => ({
       ...one,
@@ -74,7 +76,7 @@ test('AC2: a task an agent made for a person names both, one of the person’s o
 });
 
 test('#492 AC1, AC2: a priority and labels are written as they are, and read back so', () => {
-  const marks = { priority: 'high' as const, labels: ['Launch', 'Site'] };
+  const marks = { priority: 'high', labels: ['Launch', 'Site'] };
   const row = rowOf(makeOwnTask('ACME-1', marks), makeTaskPlace(), NOW);
   const { priority, labels } = draftIn(marks);
   assert.deepEqual(
@@ -94,12 +96,41 @@ test('#492 AC1: a task saved with no priority is of the usual one, and of none w
   );
 });
 
+test('#808 AC1, AC2: a task nobody chose a priority for has the one a new task of its project gets', () => {
+  const rows = [
+    { project: 'pier' },
+    { project: 'pier', priority: 'high' },
+    { project: 'pier', task_type_id: 'row-epic' },
+  ];
+  assert.deepEqual(
+    rows.map((over) => draftIn(over).priority),
+    ['low', 'high', null],
+  );
+});
+
 test('#492 AC4: a change writes over the priority and the labels too', () => {
   const columns = Object.keys(changedColumns());
   assert.deepEqual(
     ['priority', 'labels'].map((name) => columns.includes(name)),
     [true, true],
   );
+});
+
+test('AC3: the day a person said its work began is written as it is, read back so, and written over by a change', () => {
+  const said = makeOwnTask('ACME-1', {}, { beganSaid: '2026-10-05' });
+  assert.deepEqual(
+    [said, makeOwnTask('ACME-1')].map((task) => rowOf(task, makeTaskPlace(), NOW).began_on),
+    ['2026-10-05', null],
+  );
+  assert.deepEqual([taskIn({ began_on: '2026-10-05' }).beganSaid, taskIn({}).beganSaid], ['2026-10-05', null]);
+  assert.equal(Object.keys(changedColumns()).includes('began_on'), true);
+});
+
+test('AC3: a line of a day of the work is told as it was kept', () => {
+  const row = makeLineRow({ was: null, becomes: '2026-10-05' });
+  const line = { from: null, to: '2026-10-05', ...makeChangeMade({ at: '2026-12-03T14:05' }) };
+  assert.deepEqual(changeOf({ ...row, field: 'began' }), { field: 'began', ...line });
+  assert.deepEqual(changeOf({ ...row, field: 'closed' }), { field: 'closed', ...line });
 });
 
 test('AC3: a line of a day, of a status and of any other field is told as it was kept', () => {

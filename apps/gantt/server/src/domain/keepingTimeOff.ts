@@ -6,8 +6,9 @@
  *
  * @remarks
  * A person asks for their own, and one who may enter somebody's asks for them; one who decides on somebody's time off
- * enters it for them, approved at once, and decides on what waits. Only what an action is about is taken from what the
- * page sends: who asks, the day, who decided and where the time off stands are the server's to say.
+ * enters it for them, approved at once, and decides on what waits; on their own nobody but the owner does, whatever
+ * their roles say, so what the owner asks for themselves is approved at once too. Only what an action is about is taken from what the page sends: who asks, the day, who decided and
+ * where the time off stands are the server's to say.
  *
  * @security time off - only one whose role gives the right to that person's approves, declines, changes or enters it, the
  *   person who asks included in the refusal; one asks for another only by the right to enter theirs, and the history
@@ -88,7 +89,7 @@ function dayOf(at: string): string {
   return at.slice(0, 10);
 }
 
-/** What gives the right to each action on anybody's time off, by a role: either is enough. */
+/** What gives the right to each action on another's time off, by a role: either is enough. */
 const BY: Readonly<Record<Exclude<TimeOffAction, 'timeOff.ask'>, readonly RoleAct[]>> = {
   'timeOff.add': ['decide'],
   'timeOff.approve': ['decide'],
@@ -97,15 +98,23 @@ const BY: Readonly<Record<Exclude<TimeOffAction, 'timeOff.ask'>, readonly RoleAc
   'timeOff.withdraw': ['delete', 'decide'],
 };
 
-/** Whether a role gives somebody this action on this person's time off, not its being their own. */
+/**
+ * Whether a role gives somebody this action on this person's time off, not its being their own.
+ *
+ * @remarks
+ * On one's own each is a decision: days changed stay approved, and days taken back once passed count as never taken.
+ */
 export function isArranging(rights: Rights, action: keyof typeof BY, person: string): boolean {
-  return BY[action].some((act) => rights.mayByRole('timeOff', act, person));
+  const acts = person === rights.person ? (['decide'] as const) : BY[action];
+  return acts.some((act) => rights.mayByRole('timeOff', act, person));
 }
 
-/** Why one who may not edit time off may not do this; null when they may: ask for their own, or take it back in time. */
+/** Why one who does not arrange this time off may not do this; null when they may: take their own back in time. */
 function strangerProblem(off: Pick<KeptTimeOff, 'person' | 'to'>, { change, at }: TimeOffMaking): string | null {
-  const isOwn = off.person === change.by;
-  if (!isOwn || change.action !== 'timeOff.withdraw') return 'Only one who may edit time off does this';
+  if (off.person !== change.by) return 'Only one who may edit time off does this';
+  if (change.action !== 'timeOff.withdraw') {
+    return 'Nobody but the owner decides on their own time off: ask one who may edit time off';
+  }
   return off.to < dayOf(at) ? 'These days have passed: ask one who may edit time off to change them' : null;
 }
 
@@ -174,10 +183,17 @@ function termsSent(sent: TimeOffSent): TimeOffBefore {
   return terms;
 }
 
+/** Where time off that begins stands: what one who decides on their own asks for themselves waits for nobody. */
+function startOf(person: string, { change, rights }: TimeOffMaking): TimeOffState {
+  const isOwnWord = person === rights.person && isArranging(rights, 'timeOff.add', person);
+  return isOwnWord ? 'approved' : MOVES[change.action].to;
+}
+
 /** Time off that begins: whose, the days sent, asked for today. */
-function begun(sent: TimeOffSent, { change, people, at }: TimeOffMaking): MovedTimeOff['off'] {
+function begun(sent: TimeOffSent, making: TimeOffMaking): MovedTimeOff['off'] {
+  const { change, people, at } = making;
   if (!people.has(sent.person)) throw new RefusedError('who is away is not a person of the plan');
-  const { to: state } = MOVES[change.action];
+  const state = startOf(sent.person, making);
   const by = state === 'approved' ? change.by : null;
   return { person: sent.person, ...termsSent(sent), state, reason: '', asked: dayOf(at), by, source: null };
 }

@@ -13,9 +13,10 @@ import type { WorkAsked, WorkLists } from '@vikha/domain';
 import { test } from 'vitest';
 import { workChanged } from '../../src/domain/changingWork.ts';
 import { NO_WORKSPACE, RefusedError } from '../../src/domain/recording.ts';
+import { dropExampleWork } from '../../src/infrastructure/database/exampleWork.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { startWork } from '../../src/infrastructure/database/startingWork.ts';
-import { DbWork, dropExampleWork } from '../../src/infrastructure/database/work.ts';
+import { DbWork } from '../../src/infrastructure/database/work.ts';
 import { scriptedDatabase } from '../scriptedDatabase.ts';
 import {
   makeMoving,
@@ -54,7 +55,9 @@ function makeStore(held = makeHeld(), { isKept = true, isExample = false } = {})
   const row = (entry: { readonly id: string }, at: number): object =>
     rowed(entry, at, isExample && entry.id.startsWith('own-'));
   const { db, asked } = scriptedDatabase((text) => {
-    if (text.includes('AS statuses')) return [{ statuses: held.statuses.map(row), types: held.types.map(row) }];
+    if (text.includes('AS statuses')) {
+      return [{ statuses: held.statuses.map(row), types: held.types.map(row), priorities: [], choices: [] }];
+    }
     return isKept && text.includes('FROM workspaces') ? [{ id: ACME }] : [];
   });
   const at = { db, scope: scopeFor(ACME) };

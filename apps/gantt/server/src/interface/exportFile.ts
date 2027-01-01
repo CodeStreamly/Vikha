@@ -12,6 +12,7 @@
  */
 import {
   CONTRACT_KINDS,
+  PRIORITY_COLORS,
   projectsIn,
   TIME_OFF_ACTIONS,
   TIME_OFF_KINDS,
@@ -110,15 +111,18 @@ const PROJECT = z.object({
   own: z.literal(true).exactOptional(),
   start: SAID.exactOptional(),
   deadline: TEXT.exactOptional(),
+  priorities: z.object({ ids: TEXTS, first: SAID, notes: z.record(SAID, SAID) }).exactOptional(),
 });
 
 /** Hours logged on a task. */
 const WORKLOG = z.object({ person: SAID, date: SAID, hours: z.number(), key: SAID });
 
-/** The statuses and types of the tasks. */
+/** The statuses, types and priorities of the tasks; a file written before a workspace kept its own priorities names none. */
 const WORK = z.object({
   statuses: z.array(z.object({ id: SAID, name: TEXT, means: z.enum(WORK_MEANINGS) })),
   types: z.array(z.object({ id: SAID, name: TEXT, level: z.enum(WORK_LEVELS), statuses: TEXTS.nullable() })),
+  priorities: z.array(z.object({ id: SAID, name: TEXT, color: z.enum(PRIORITY_COLORS), note: TEXT })).exactOptional(),
+  priority: SAID.exactOptional(),
 });
 
 /** The settings that carry over; a file written before `projects` names one project, as `project`. */

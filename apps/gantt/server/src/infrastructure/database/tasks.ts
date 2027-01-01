@@ -12,6 +12,7 @@
  * differ from what this server holds of them (`heldRecords.ts`).
  */
 import { randomUUID } from 'node:crypto';
+import type { TaskChange } from '@vikha/domain';
 import { sql, type Transaction } from 'kysely';
 import type { CommentSaid, OwnTasksStore, TaskMaking } from '../../application/ports.ts';
 import { threadOf } from '../../domain/commentThreads.ts';
@@ -22,6 +23,7 @@ import type { KeysBeside } from '../../domain/taskNumbers.ts';
 import { TaskUnseenError } from '../../domain/taskRefusals.ts';
 import { changing } from './changes.ts';
 import { minuteOf } from './connection.ts';
+import { ownProjects } from './ownProjects.ts';
 import type { In } from './queries.ts';
 import { heldUnder, inPortions } from './rows.ts';
 import type { Database } from './schema.ts';
@@ -197,14 +199,10 @@ export class DbTasks extends TasksHeldStore implements OwnTasksStore {
       await holdTasks(at);
       const work = await workHeld(at);
       const { tasks, ids, read } = await tasksHeld(at, work, this.held);
-      const own = await trx
-        .selectFrom('projects')
-        .select(['project', 'code'])
-        .where('workspace_id', '=', at.scope)
-        .where('is_own', '=', true)
-        .execute();
-      const projects = new Map(own.map(({ project, code }) => [project, code !== null && isKey(code) ? code : null]));
-      const held = { tasks, work: work.work, projects };
+      const own = [...(await ownProjects(at))];
+      const projects = new Map(own.map(([project, code]) => [project, code !== null && isKey(code) ? code : null]));
+      const historyOf = (key: string): readonly TaskChange[] => read.get(ids.get(key) ?? '')?.history ?? [];
+      const held = { tasks, work: work.work, projects, historyOf };
       return save({ at, held, rows: { ids, work }, read });
     });
   }

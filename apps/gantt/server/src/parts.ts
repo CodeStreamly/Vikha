@@ -126,7 +126,7 @@ function taskSources(
 /**
  * The API when the workspace may use a consent that was given, else the iCal address, else none.
  *
- * @knownIssue defect - an iCal address typed in the workspace's settings is kept as a calendar's id and never read (#467)
+ * @knownIssue defect - an iCal address typed in the workspace's settings is kept as a calendar's id and never read (VH-930)
  */
 export function timeOffCalendar(env: Env, zone: string, consent: string | null): TimeOffCalendar | null {
   const [calendarId, ics] = [value(env, 'TIME_OFF_CALENDAR_ID'), value(env, 'TIME_OFF_ICS_URL')];

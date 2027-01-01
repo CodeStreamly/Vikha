@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A Jira item as a task in Vikha's words: the item the chart draws, its project, the people and the time it names.
+ * A Jira item as a task in Vikha's words: the item the chart draws, its project, the people and the time it names, and
+ * how its work began.
  *
  * @remarks
  * Only people: an app account («Automation for Jira», accountType «app») or a service-desk customer is no one who can
@@ -12,7 +13,7 @@ import { prefixOf } from '../../domain/taskPrefix.ts';
 import type { LoggedTime, SourcedTask, TaskPerson } from '../../domain/tasks.ts';
 import { filled } from '../../domain/values.ts';
 import type { ProjectWay } from '../../domain/workspace.ts';
-import { itemOf } from './issues.ts';
+import { beginningOf, itemOf } from './issues.ts';
 import { choiceIn, optionIn, ownProjectIn, type RawItem, type RawUser } from './raw.ts';
 import { USUAL_SHAPE, type TrackerShape } from './shape.ts';
 
@@ -113,5 +114,6 @@ export function taskOf(
     ...projectIn(raw, shape, projects),
     people: peopleOf(raw),
     logged: loggedOf(raw),
+    beginning: beginningOf(raw, shape),
   };
 }

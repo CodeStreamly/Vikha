@@ -41,17 +41,21 @@ export function hoursUntold(worklogs: readonly Worklog[], rights: Rights): Workl
 /** The rules of the problems that say how much a person works: a week over the norm, and whose hours are on another's task. */
 const OF_LOAD: ReadonlySet<string> = new Set<ProblemRule>(['overNorm', 'hoursElsewhere']);
 
+/** Whom the facts of hours on another's task name: the assignee, who logged the most, and all who logged. */
+const NAMED = /(?<=(?:^|;)(?:assignee|person|who)=)[^;]+/gu;
+
 /** Whose load a problem said not to be one is about: an over-full week's id names them, another's facts do. */
-function saidOf({ rule, id, facts }: Dismissal): string | undefined {
-  return rule === 'overNorm' ? id.split(':')[1] : /;person=([^;]+)/u.exec(facts)?.[1];
+function saidOf({ rule, id, facts }: Dismissal): string[] {
+  if (rule === 'overNorm') return id.split(':').slice(1, 2);
+  return [...facts.matchAll(NAMED)].flatMap(([people]) => people.split('+'));
 }
 
-/** Whether a decision about the problems is of nobody's load, or of a load open to somebody; of a check, anybody's. */
+/** Whether a decision about the problems is of nobody's load, or of loads all open to somebody; of a check, anybody's. */
 export function isLoadDecisionSeen(rights: Rights, one: CheckDecision | Dismissal): boolean {
   if (!OF_LOAD.has(one.rule)) return true;
   if (!('facts' in one)) return rights.mayOthers('load', 'see');
   const whose = saidOf(one);
-  return whose !== undefined && isLoadSeen(rights, whose);
+  return whose.length > 0 && whose.every((person) => isLoadSeen(rights, person));
 }
 
 /**
@@ -60,6 +64,6 @@ export function isLoadDecisionSeen(rights: Rights, one: CheckDecision | Dismissa
  */
 export function isLoadProblemSeen(rights: Rights, { rule, person, args }: Problem): boolean {
   if (!OF_LOAD.has(rule)) return true;
-  const told = rule === 'overNorm' ? [person] : [args['person'], args['assignee']];
+  const told = rule === 'overNorm' ? [person] : [args['who'], args['assignee']].flat();
   return told.every((whose) => typeof whose === 'string' && isLoadSeen(rights, whose));
 }

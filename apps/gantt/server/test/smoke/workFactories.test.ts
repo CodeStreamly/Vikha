@@ -5,13 +5,14 @@
  * that keeps what a change makes with its line.
  */
 import assert from 'node:assert/strict';
-import { USUAL_WORK } from '@vikha/domain';
 import { test } from 'vitest';
 import { workChanged } from '../../src/domain/changingWork.ts';
+import { USUAL_KEPT } from '../../src/domain/keptWork.ts';
 import { MemoryWork } from '../memoryWork.ts';
 import {
   makeMoving,
   makeLumenWork,
+  makeRoomyWork,
   makeStatusAdded,
   makeStatusEdited,
   makeStatusRemoved,
@@ -46,6 +47,22 @@ test('a status and a type of the workspace’s own, and Lumen Works’ lists, ea
   );
 });
 
+test('the roomy lists are Lumen Works’ with «Pitches» and «Interview», every type going through every status', () => {
+  const { statuses, types } = makeRoomyWork();
+  assert.deepEqual(
+    [statuses.map(({ id }) => id), types.map(({ id, statuses: through }) => [id, through])],
+    [
+      ['ideas', 'cut', 'aired', 'pitches'],
+      [
+        ['epic', null],
+        ['shoot', null],
+        ['subtask', null],
+        ['interview', null],
+      ],
+    ],
+  );
+});
+
 test('a change is of the entry as it was read, with only what is said of it changed', () => {
   const [status, type] = [makeWorkStatus(), makeWorkType()];
   assert.deepEqual(
@@ -74,7 +91,7 @@ test('the store in memory starts with the usual lists, and keeps what a change m
   const after = await store.change((held, id) => workChanged(held, makeTypeAdded(), id), why);
   assert.deepEqual(
     [before, after, store.lines],
-    [USUAL_WORK, store.lists, [{ ...said, summary: 'Added the type «Research»' }]],
+    [USUAL_KEPT, store.lists, [{ ...said, summary: 'Added the type «Research»' }]],
   );
   assert.equal(after.types.find(({ name }) => name === 'Research')?.id, 'new-1');
 });

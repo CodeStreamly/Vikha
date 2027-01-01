@@ -1,12 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The statuses and types every package's tests start from: their defaults written out, an override that changes only
+ * The statuses, types and priorities every package's tests start from: their defaults written out, an override that changes only
  * its field, and an entry found by its id or its name.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { entryCalled, makeLumenWork, makeWorkStatus, makeWorkType } from './invented.ts';
+import {
+  entryCalled,
+  makeChoice,
+  makeLumenWork,
+  makePriority,
+  makeRanked,
+  makeWorkStatus,
+  makeWorkType,
+} from './workLists.ts';
 
 test('a status is «Testing», in review, and a type «Research», a task through every status', () => {
   const [status, type] = [makeWorkStatus(), makeWorkType()];
@@ -17,6 +25,26 @@ test('a status is «Testing», in review, and a type «Research», a task throug
       { id: 'own-type', name: 'Research', level: 'task', statuses: null },
       { ...status, id: 'x' },
       { ...type, level: 'sub' },
+    ],
+  );
+});
+
+test('a priority is the red «Critical», put after the three starting ones, and a project chose the first and the last', () => {
+  assert.deepEqual(
+    [makePriority(), makePriority({ note: null }), makeChoice(), makeChoice({ first: 'high' })],
+    [
+      { id: 'critical', name: 'Critical', color: 'red', note: 'The shop cannot sell' },
+      { ...makePriority(), note: null },
+      { ids: ['high', 'low'], first: 'low', notes: {} },
+      { ids: ['high', 'low'], first: 'high', notes: {} },
+    ],
+  );
+  const [one, other] = [makeRanked(), makeRanked(makePriority({ id: 'x' }), makePriority({ id: 'y' }))];
+  assert.deepEqual(
+    [one, other].map(({ priorities, priority }) => [priorities.map(({ id }) => id), priority]),
+    [
+      [['high', 'normal', 'low', 'critical'], 'normal'],
+      [['high', 'normal', 'low', 'x', 'y'], 'normal'],
     ],
   );
 });

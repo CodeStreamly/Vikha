@@ -75,6 +75,15 @@ export const PROJECT_NAMED: Need = {
   told: 'edit the chart',
 };
 
+/** Giving a project the priorities it works with; which project, is judged by the work. */
+export const PRIORITIES_GIVEN: Need = { by: acts('plan', 'change'), told: 'change the priorities of a project' };
+
+/** Reading which tasks have a status, a type or a priority, before it goes from the workspace or from a project. */
+export const HAVING_SEEN: Need = {
+  by: [...acts('settings', 'change'), ...acts('plan', 'change')],
+  told: 'edit the statuses, types and priorities',
+};
+
 /** What is needed for people: reading everybody's cards, the list of who is in the workspace, inviting, changing a
  * card, any part of it or what the person agreed to alone, changing who has which role. */
 export const OF_PEOPLE = {

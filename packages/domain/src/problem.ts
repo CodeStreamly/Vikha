@@ -41,8 +41,8 @@ export const PROBLEM_RULES = [
 /** The id of a rule a plan may break. */
 export type ProblemRule = (typeof PROBLEM_RULES)[number];
 
-/** What a problem tells: days, names, keys and figures, by the words of its sentence. */
-type ProblemArgs = Record<string, string | number | null>;
+/** What a problem tells: days, names, several of them, keys and figures, by the words of its sentence. */
+type ProblemArgs = Record<string, string | number | readonly string[] | null>;
 
 /** One broken rule: what it is about (a task, a payment, a person's week or a project) and what it tells. */
 export interface Problem {

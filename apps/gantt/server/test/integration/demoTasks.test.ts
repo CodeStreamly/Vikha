@@ -61,6 +61,8 @@ test('the studio’s own project has tasks on every level, comments and one canc
       ['First article: how a brand book is made', 'task', 'Blocked', blog],
       ['Newsletter sign-up', 'story', 'Canceled', blog],
     ]);
+    const layout = site.find(({ title }) => title === 'Page layout');
+    assert.deepEqual([layout?.began, layout?.closed], [layout?.start, layout?.due]);
     const said = site.flatMap(({ comments = [] }) => comments);
     const [asks, answers] = said.map(({ by, to }) => [by, to]);
     assert.deepEqual([asks, answers, said.length], [['acct-lee', undefined], ['acct-pm', said[0]?.id], 2]);

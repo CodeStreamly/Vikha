@@ -70,9 +70,14 @@ void test('AC3: on a service’s page the menu marks it', () => {
   assert.equal(menu('jira', ANSWERED)[4], 'Jira*');
 });
 
-void test('AC4: a tracker with something left to answer is marked, on Connections while it is folded', () => {
-  const [folded, open] = [menu('workspace'), menu('connections')];
+void test('AC4: a tracker with no project chosen is marked, on Connections while it is folded', () => {
+  const unpicked = { ...ANSWERED, projects: [] };
+  const [folded, open] = [menu('workspace', unpicked), menu('connections', unpicked)];
   assert.deepEqual([folded[3], open.slice(3, 5)], ['ConnectionsNot filled in', ['Connections*', 'JiraNot filled in']]);
+});
+
+void test('a tracker’s fields and statuses nobody has read yet are neither shown nor marked as left to answer', () => {
+  assert.deepEqual(menu('connections').slice(3, 5), ['Connections*', 'Jira']);
 });
 
 void test('AC5: the first setup with the tracker has one step for it, with tasks in Vikha none', () => {

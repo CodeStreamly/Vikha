@@ -11,6 +11,7 @@ import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import { workChanged } from '../../src/domain/changingWork.ts';
 import { ConflictError } from '../../src/domain/conflict.ts';
+import { USUAL_KEPT } from '../../src/domain/keptWork.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
@@ -62,7 +63,7 @@ test('AC1 AC2: an entry added is read back under an id of its own, a type throug
     const own = statusCalled(await store.read(), 'Testing');
     const answered = await change(() => makeTypeAdded({ statuses: ['done', own.id, 'todo'] }));
     const type = typeCalled(answered, 'Research');
-    assert.deepEqual([before, answered], [USUAL_WORK, await store.read()]);
+    assert.deepEqual([before, answered], [USUAL_KEPT, await store.read()]);
     assert.match(own.id, /^[0-9a-f-]{36}$/u);
     assert.deepEqual([own.means, type.level, type.statuses], ['review', 'task', ['todo', 'done', own.id]]);
     assert.deepEqual(await linesIn(db), ['Added the status «Testing»', 'Added the type «Research»']);
@@ -116,7 +117,7 @@ test('AC2: a type is kept at the level chosen, and an entry changed since it was
   });
 });
 
-test('AC4: a removed status leaves the types that went through it, and the history keeps its name', async () => {
+test('AC4: a removed status gives its place in the types to the one its tasks get, and the history keeps its name', async () => {
   await withWorkspace(async (db, _url, id) => {
     const { store, change } = await started(db, id);
     await change((held) => makeTypeEdited(typeCalled(held, 'bug'), { statuses: ['todo', 'review', 'done'] }));
@@ -125,7 +126,7 @@ test('AC4: a removed status leaves the types that went through it, and the histo
     assert.deepEqual(
       [typeCalled(after, 'bug').statuses, after.statuses.map((status) => status.id), (await linesIn(db)).at(-1)],
       [
-        ['todo', 'done'],
+        ['todo', 'progress', 'done'],
         ['todo', 'progress', 'blocked', 'done', 'canceled'],
         'Removed the status «review»; its tasks go to «progress»',
       ],
@@ -140,7 +141,7 @@ test('AC5: a refused change keeps nothing, neither in the lists nor in the histo
       change((held) => makeStatusRemoved(statusCalled(held, 'done'))),
       RefusedError,
     );
-    assert.deepEqual([await store.read(), await linesIn(db)], [USUAL_WORK, []]);
+    assert.deepEqual([await store.read(), await linesIn(db)], [USUAL_KEPT, []]);
   });
 });
 
@@ -216,7 +217,7 @@ test('the lists of two workspaces are apart, and the delete of one takes its own
     await new DbWorkspaces(db, new Sealer(makeKey())).wipe(acme);
     const { rows } = await sql<{ left: string }>`SELECT concat_ws(',', (SELECT count(*) FROM task_statuses),
       (SELECT count(*) FROM task_types), (SELECT count(*) FROM task_type_statuses)) AS left`.execute(db);
-    assert.deepEqual([left, await theirs.store.read(), rows], [USUAL_WORK, USUAL_WORK, [{ left: '6,5,0' }]]);
+    assert.deepEqual([left, await theirs.store.read(), rows], [USUAL_KEPT, USUAL_KEPT, [{ left: '6,5,0' }]]);
   });
 });
 
@@ -238,9 +239,9 @@ test('a workspace is made with the starting lists, and what it replaced stays aw
     const { statuses, types } = await store.read();
     assert.deepEqual(
       [made, statuses.map(({ name }) => name), types.map(({ id, name }) => name ?? id)],
-      [USUAL_WORK, ['Ideas', 'Aired'], ['epic', 'Research', 'subtask']],
+      [USUAL_KEPT, ['Ideas', 'Aired'], ['epic', 'Research', 'subtask']],
     );
-    assert.deepEqual(await new DbWork(db, scopeFor(beside.id)).read(), USUAL_WORK);
+    assert.deepEqual(await new DbWork(db, scopeFor(beside.id)).read(), USUAL_KEPT);
   });
 });
 

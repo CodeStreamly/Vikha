@@ -12,6 +12,7 @@ import type { Opened, TimeOffStore } from '../src/application/ports.ts';
 import { unchangedSince } from '../src/domain/conflict.ts';
 import type { MovedTimeOff, TimeOffMaking, TimeOffSent } from '../src/domain/keepingTimeOff.ts';
 import { without } from '../src/domain/recording.ts';
+import type { PlanGround } from '../src/domain/rights.ts';
 import { MemoryKept } from './memoryKept.ts';
 import { makeRights } from './rights.ts';
 
@@ -38,6 +39,9 @@ export function makeTimeOffChange(action: TimeOffAction, over: Partial<TimeOffCh
   return { action, by: 'dev-1', comment: '', summary: 'told by the page', ...over };
 }
 
+/** Dana and Pat on the plan, on no project. */
+const GROUND: PlanGround = { projects: [], people: [{ id: 'dev-1' }, { id: 'pm-1' }] };
+
 /** Dana as a member doing this, on a plan with her and Pat, at 14:05 on 3 Dec 2026. */
 export function makeMaking(action: TimeOffAction, over: Partial<TimeOffMaking> = {}): TimeOffMaking {
   const people = new Set(['dev-1', 'pm-1']);
@@ -45,10 +49,10 @@ export function makeMaking(action: TimeOffAction, over: Partial<TimeOffMaking> =
   return { change: makeTimeOffChange(action), ...who, at: '2026-12-03T14:05', ...over };
 }
 
-/** Pat, a manager who may edit time off, doing this. */
+/** Pat, a manager of every project, doing this. */
 export function makeDeciding(action: TimeOffAction, over: Partial<TimeOffMaking> = {}): TimeOffMaking {
   const change = makeTimeOffChange(action, { by: 'pm-1' });
-  return makeMaking(action, { change, rights: makeRights({ areas: { timeOff: 'edit' } }), ...over });
+  return makeMaking(action, { change, rights: makeRights({ person: 'pm-1', ground: GROUND }), ...over });
 }
 
 /** The time off kept in memory, each under an id numbered from {@link FIRST_ID}. */

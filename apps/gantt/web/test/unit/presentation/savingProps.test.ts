@@ -10,12 +10,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GanttCost } from '@vikha/domain';
-import { makeLumenWork } from '@vikha/domain/testing';
 import type { ProfileStore } from '../../../src/application/profile.ts';
-import type { SavedTimeOff } from '../../../src/application/timeOff.ts';
 import { savingProps, type SavingProps } from '../../../src/presentation/savingProps.ts';
 import { fee, makePayment, makePaymentLogEntry, reporter } from '../../fixtures.ts';
 import { makeOwnTask } from '../../ownTasks.ts';
+import { makeKeptTimeOff } from '../../timeOff.ts';
+import { makeKeptLists } from '../../workLists.ts';
 
 /** Where GanttApp's callbacks keep what they are given. */
 type Stores = Parameters<typeof savingProps>[0];
@@ -33,7 +33,7 @@ function makeStores(over: Partial<Stores>): Stores {
   return {
     money: { save: unused, rate: unused, keep: unused },
     decisions: { check: unused, problem: unused, mark: unused },
-    projects: { offered: unused, add: unused, rename: unused },
+    projects: { offered: unused, add: unused, rename: unused, give: unused },
     timeOff: { save: unused },
     cards: { save: unused },
     profile: { picture: unused, keep: unused },
@@ -46,13 +46,6 @@ function makeStores(over: Partial<Stores>): Stores {
 
 /** GanttApp's callbacks over these stores. */
 const saving = (over: Partial<Stores>): SavingProps => savingProps(makeStores(over));
-
-/** Three days Dana asked off, as kept: waiting since 3 Dec 2026. */
-function makeKeptTimeOff(): SavedTimeOff {
-  const days = { id: 'off-1', person: 'dev-1', from: '2026-12-07', to: '2026-12-09', hours: null } as const;
-  const asked = { state: 'asked', asked: '2026-12-03', by: null, source: null } as const;
-  return { ...days, kind: 'leave', note: '', reason: '', ...asked };
-}
 
 /** A store's save that answers this, and everything it was handed, call by call. */
 function fakeSave<T>(kept: T): { readonly handed: unknown[][]; readonly save: (...given: unknown[]) => Promise<T> } {
@@ -94,12 +87,13 @@ void test('a project GanttApp saves reaches the projects’ store by its id, and
   const { handed, save } = fakeSave({ name: 'Acme Shop', code: 'SHOP' });
   const project = { id: 'acme', name: 'Shop', own: true, formerNames: [] };
   const change = { action: 'project.edit', ...SAID } as const;
-  const saved = await saving({ projects: { offered: unused, add: unused, rename: save } }).onProjectSave(
+  const saved = await saving({ projects: { offered: unused, add: unused, rename: save, give: unused } }).onProjectSave(
     project,
     change,
   );
   assert.deepEqual(handed, [['acme', project, change]]);
-  assert.deepEqual(saved, { id: 'acme', name: 'Acme Shop', code: 'SHOP', own: true, formerNames: [] });
+  const whole = { priority: 0, team: [], own: true, formerNames: [] };
+  assert.deepEqual(saved, { ...whole, id: 'acme', name: 'Acme Shop', code: 'SHOP' });
 });
 
 void test('#729 AC3: the tracker’s projects are asked of the projects’ store until the window closes, and handed on whole', async () => {
@@ -107,14 +101,16 @@ void test('#729 AC3: the tracker’s projects are asked of the projects’ store
   const signals: AbortSignal[] = [];
   const offered = (signal: AbortSignal) => Promise.resolve((signals.push(signal), listed));
   const { signal } = new AbortController();
-  const read = await saving({ projects: { offered, add: unused, rename: unused } }).onJiraProjects({ signal });
+  const read = await saving({ projects: { offered, add: unused, rename: unused, give: unused } }).onJiraProjects({
+    signal,
+  });
   assert.deepEqual([read, signals], [listed, [signal]]);
 });
 
 void test('time off GanttApp saves reaches its store with its change, and comes back as kept', async () => {
   const off = { person: 'dev-1', from: '2026-12-07', to: '2026-12-09' };
   const { handed, save } = fakeSave(makeKeptTimeOff());
-  const change = { action: 'timeOff.ask', ...SAID } as const;
+  const change = { action: 'timeOff.ask', seen: null, ...SAID } as const;
   const saved = await saving({ timeOff: { save } }).onTimeOffSave(off, change);
   assert.deepEqual([handed, saved], [[[off, change]], makeKeptTimeOff()]);
 });
@@ -141,7 +137,7 @@ void test('the viewer’s photo taken away reaches the profile store as none, an
 });
 
 void test('a change of the statuses and types, or of a task kept in Vikha, reaches its keeper and comes back as kept', async () => {
-  const [lists, work, next, task] = [{ statuses: [], types: [] }, makeLumenWork(), makeOwnTask(), makeOwnTask()];
+  const [lists, work, next, task] = [{ statuses: [], types: [] }, makeKeptLists(), makeOwnTask(), makeOwnTask()];
   const [toWork, toTasks] = [fakeSave(work), fakeSave(task)];
   const props = saving({ work: { save: toWork.save }, tasks: { save: toTasks.save } });
   const removal = { action: 'work.remove', list: 'statuses', id: 'hold', to: null, ...SAID } as const;

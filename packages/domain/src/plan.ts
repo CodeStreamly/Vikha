@@ -19,7 +19,7 @@ import type { PublicHolidays } from './holidays.ts';
 import type { RateSource } from './money.ts';
 import type { PersonCard, PersonSet } from './personCard.ts';
 import type { PlanSync } from './planSync.ts';
-import type { KeptTask, TaskChange } from './task.ts';
+import type { KeptTask, TaskChange, WorkDays } from './task.ts';
 import type { TimeOffEntry } from './timeOff.ts';
 import type { OpenTerms, PayDay, PaymentOut } from './unsettled.ts';
 import type { PlannedWork } from './work.ts';
@@ -36,7 +36,7 @@ export type TaskStatus = 'To Do' | 'In Progress' | 'In Review' | 'Blocked' | 'Do
 export type StatusCat = 'todo' | 'progress' | 'done';
 
 /** One task as the chart draws it. */
-export interface GanttItem extends KeptTask {
+export interface GanttItem extends KeptTask, WorkDays {
   key: string;
   type: ItemType;
   title: string;
@@ -54,7 +54,6 @@ export interface GanttItem extends KeptTask {
   /** The keys of the items that block it, whatever their status, one the plan does not hold by its key alone; absent when none does. */
   blockedBy?: string[];
   created: IsoDate | null;
-  closed: IsoDate | null;
   history: TaskChange[];
   /** The labels of a task kept in Vikha, null for none; on a tracker's task the service's own, no part of them. */
   labels: string[] | null;

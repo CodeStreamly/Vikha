@@ -11,7 +11,7 @@ import { CHANGELOG_PAGE, ITEM, parsed, SEARCH_PAGE, WORKLOG_PAGE } from '../pars
 import { missingOf, projectsOn } from './accounts.ts';
 import { NoProjectError } from './failure.ts';
 import { choiceIn, optionIn, type RawHistory, type RawItem, type RawWorklog } from './raw.ts';
-import { askedOn, projectKeyOf, type Carried, type Reading } from './reading.ts';
+import { askedOn, projectKeyOf, statusesOn, type Carried, type Reading } from './reading.ts';
 import { USUAL_SHAPE, type TrackerShape } from './shape.ts';
 import {
   boundedRead,
@@ -134,8 +134,8 @@ export class JiraApi {
   }
 
   /**
-   * What this pull reads: the chosen projects found now, those not found, and the fields asked, those that told the
-   * projects of this site before among them.
+   * What this pull reads: the chosen projects found now, those not found, the fields asked, those that told the projects
+   * of this site before among them, and the statuses the site lists.
    *
    * @throws NoProjectError when none is found: Jira searches no tasks of none.
    */
@@ -143,7 +143,8 @@ export class JiraApi {
     const projects = await projectsOn(this.#read, this.#projects);
     if (projects.length === 0) throw new NoProjectError();
     const asked = await askedOn(this.#read, this.shape, before);
-    return { projects, missing: missingOf(this.#projects, projects), ...asked };
+    const statuses = await statusesOn(this.#read);
+    return { projects, missing: missingOf(this.#projects, projects), ...asked, statuses };
   }
 
   /**

@@ -133,7 +133,10 @@ test('AC6: the facts are what a problem tells but names, days gone by and small 
     makeProblem('dayOff', { args: { n: 2, person: 'dana', date: '2026-12-09' } }),
     makeProblem('lowEvm', { args: { ms: 'Launch', spi: 0.84, cpi: null, ev: 8, pv: 16, ac: 9, basis: 'hours' } }),
     makeProblem('overNorm', { args: { planned: 52.5, week: '2026-12-07', norm: 40 } }),
-    makeProblem('blockedLong', { args: { n: 5, limit: 3, note: 'Waiting' } }),
+    makeProblem('blockedLong', { args: { n: 5, limit: 3, since: '2026-11-26', note: 'Waiting' } }),
+    makeProblem('hoursElsewhere', {
+      args: { person: 'omar', who: ['kim', 'omar'], assignee: 'dana', hours: 4, total: 6 },
+    }),
     makeProblem('payPartly', { args: { n: 4, amount: 600, came: 400, total: 1000, state: 'partly', upTo: null } }),
     makeProblem('noAssignee', { args: { why: 'near', n: 9, msDue: '2026-12-12' } }),
   ].map(factsOfProblem);
@@ -142,7 +145,8 @@ test('AC6: the facts are what a problem tells but names, days gone by and small 
     'date=2026-12-09;n=2;person=dana',
     'basis=hours;spi=0.8',
     'norm=40;planned=50;week=2026-12-07',
-    'limit=3',
+    'limit=3;since=2026-11-26',
+    'assignee=dana;who=kim+omar',
     'amount=600;came=400;state=partly;total=1000',
     'msDue=2026-12-12;why=near',
   ]);

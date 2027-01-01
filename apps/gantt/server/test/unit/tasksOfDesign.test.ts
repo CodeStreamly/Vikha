@@ -16,8 +16,8 @@ import { labelsInUse, labelsKept, taskProblems, WORK_LEVELS } from '@vikha/domai
 import { z } from 'zod';
 import { movedTasks } from '../../src/domain/movedTasks.ts';
 import { linesOf } from '../../src/domain/taskLines.ts';
-import { crossed, designed } from '../design.ts';
-import { makeChangeMade, makeOwnTask } from '../ownTasks.ts';
+import { crossed, designed, tenths } from '../design.ts';
+import { makeChangeMade, makeHarborDraft, makeOwnTask } from '../ownTasks.ts';
 import { changed, drawn, isGivenUp, kept, labels, LISTS, planOf, typed, typeOf, WORDS } from '../typedTasks.ts';
 
 /** The form as the design system's window holds it: the words the rules read beside the ids. */
@@ -26,7 +26,7 @@ const AS_TYPED = `const W = NS.GanttWork, data = { ...input.plan, byKey: Object.
     const type = W.baseOf(data.work.types.find((t) => t.id === draft.kind)), isTask = type !== 'epic' && type !== 'subtask';
     return { ...draft, type, ...W.put(data.work, draft.state), epic: isTask ? draft.parent : null, parent: isTask ? null : draft.parent };
   };
-  const shown = (item) => ({ ...item, remaining: NS.GanttItems.leftOf(item) });`;
+  const shown = (item) => ({ ...item, remaining: NS.GanttItems.leftOf(data, item) });`;
 
 /** What the design system keeps of a task and Vikha draws, the milestone of a task as what it stands under. */
 const SHOWN = [
@@ -67,7 +67,19 @@ test.prop([typed(false)])('a task made is kept and drawn as the design system dr
   assert.deepEqual(shownOf(crossed(drawn(kept(makeOwnTask('ACME-1'), draft)))), shownOf(theirs));
 });
 
-test.prop([changed])(
+/** A sub-task nobody estimated, then the same begun with this estimate and these hours said to be left. */
+const begun = fc
+  .record({
+    state: fc.constantFrom('s-progress', 's-review', 's-blocked', 's-done'),
+    estimate: tenths(20),
+    remaining: fc.constantFrom(null, 3),
+  })
+  .map((said) => {
+    const form = makeHarborDraft({ kind: 'subtask', parent: 'K-1' });
+    return { before: kept(makeOwnTask('ACME-1'), form), draft: { ...form, ...said } };
+  });
+
+test.prop([fc.oneof(changed, begun)])(
   'a task changed is kept, drawn and told in its history as the design system does',
   ({ before, draft }) => {
     const script = `${AS_TYPED} const [item] = data.items, isTask = item.type !== 'epic' && item.type !== 'subtask';

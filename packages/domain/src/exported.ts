@@ -30,21 +30,22 @@ interface ExportedPerson extends Omit<GanttPerson, 'picture' | 'named' | 'nameOn
 
 /**
  * A project and what it is called: its short code (null: none) and the names it had, each with the day it stopped; one
- * kept in Vikha alone says so, with its days.
+ * kept in Vikha alone says so, with its days and the priorities it chose.
  */
 interface ExportedProject extends Pick<
   GanttProject,
-  'id' | 'name' | 'priority' | 'team' | 'own' | 'start' | 'deadline'
+  'id' | 'name' | 'priority' | 'priorities' | 'team' | 'own' | 'start' | 'deadline'
 > {
   code: string | null;
   formerNames: { name: string; until: IsoDate | null }[];
 }
 
 /**
- * The work: the projects with their tasks and hours, the tasks' statuses and types, the people and their days away.
+ * The work: the projects with their tasks and hours, the tasks' statuses, types and priorities, the people and their
+ * days away.
  *
  * @remarks
- * A file written before a workspace kept its own statuses and types has none.
+ * A file written before a workspace kept its own statuses and types, or its own priorities, has none of them.
  */
 interface ExportedPlan extends PlannedWork {
   /** When the tasks were read from their source, in the team's time; empty before the first reading. */

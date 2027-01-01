@@ -8,11 +8,14 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { studioOwnTasks } from '../../src/infrastructure/demo/ownTasks.ts';
 
+/** Why the days of work older than the project's tasks are said. */
+const BEFORE = 'It was under way before we kept it here';
+
 /** The tasks as the studio has them on a Friday, by their titles. */
 const onFriday = (): Map<string, unknown> =>
   new Map(studioOwnTasks('2026-12-18').map((asked) => [asked.task.title, asked]));
 
-test('the studio’s first milestone and the pages under it, with what was said of them', () => {
+test('AC4: the studio’s first milestone and the pages under it, with what was said of them and when they began', () => {
   const tasks = onFriday();
   assert.deepEqual(tasks.get('New portfolio is online'), {
     by: 'acct-pm',
@@ -20,7 +23,7 @@ test('the studio’s first milestone and the pages under it, with what was said 
       ...{ project: 'Studio website', state: 'progress', title: 'New portfolio is online', kind: 'epic' },
       ...{ owner: 'acct-pm', start: '2026-11-30', due: '2027-01-15' },
     },
-    ...{ said: [], moved: null },
+    ...{ said: [], moved: null, days: { began: '2026-11-30', comment: BEFORE } },
   });
   assert.deepEqual(tasks.get('Case study pages'), {
     by: 'acct-pm',
@@ -36,7 +39,7 @@ test('the studio’s first milestone and the pages under it, with what was said 
       { by: 'acct-lee', text: 'Do we show the budget of each project?' },
       { by: 'acct-pm', text: 'No, only how long it took and who worked on it.' },
     ],
-    moved: null,
+    ...{ moved: null, days: { began: '2026-12-07', comment: BEFORE } },
   });
 });
 
@@ -63,7 +66,7 @@ test('the other work of the first milestone: a call not started, and a defect in
   });
 });
 
-test('the pieces of the pages: one under way, one done that held it up, one ahead', () => {
+test('AC4: the pieces of the pages: one under way, one done last week that held it up, one ahead', () => {
   const tasks = onFriday();
   const piece = { project: 'Studio website', kind: 'subtask', parent: 'Case study pages' };
   assert.deepEqual(tasks.get('The page itself'), {
@@ -80,7 +83,7 @@ test('the pieces of the pages: one under way, one done that held it up, one ahea
       ...{ ...piece, state: 'done', title: 'Page layout', assignee: 'acct-lee', estimate: 12, remaining: 0 },
       ...{ blocks: ['The page itself'], start: '2026-12-07', due: '2026-12-11' },
     },
-    ...{ said: [], moved: null },
+    ...{ said: [], moved: null, days: { began: '2026-12-07', closed: '2026-12-11', comment: BEFORE } },
   });
   assert.deepEqual(tasks.get('Words of the first three cases'), {
     by: 'acct-pm',

@@ -9,14 +9,10 @@ import { dayOf } from './days.ts';
 import type { OwnTask, Standing } from './ownTasks.ts';
 import type { ChangeMade } from './taskLines.ts';
 
-/** When a task's estimate was fixed, and the hours left then. */
-interface Fixing extends Pick<OwnTask, 'estimateAt'>, Pick<TaskDraft, 'remaining'> {}
-
-/** The estimate fixed on this day when work with one is going on and none was fixed before: the hours left start as the whole. */
-function fixing(draft: TaskDraft, { status }: Standing, day: IsoDate): Fixing {
-  const { estimate, remaining } = draft;
+/** This day when work with an estimate is going on, which fixes it; null when it is not. */
+function fixedOn({ estimate }: TaskDraft, { status }: Standing, day: IsoDate): IsoDate | null {
   const isGoing = estimate !== null && !isBeforeStart(status.means) && status.means !== 'canceled';
-  return isGoing ? { estimateAt: day, remaining: remaining ?? estimate } : { estimateAt: null, remaining };
+  return isGoing ? day : null;
 }
 
 /** The task as it is kept once its form says this and it stands there. */
@@ -24,13 +20,10 @@ export function settled(task: OwnTask, standing: Standing, { by, at }: Pick<Chan
   const { type, status } = standing;
   const draft = taskKept(task.draft, type.level, status.means);
   const isFixed = type.level === 'sub' && task.estimateAt !== null;
-  const { remaining, estimateAt } = isFixed
-    ? { remaining: draft.remaining, estimateAt: task.estimateAt }
-    : fixing(draft, standing, dayOf(at));
   return {
     ...task,
-    draft: { ...draft, remaining },
-    estimateAt,
+    draft,
+    estimateAt: isFixed ? task.estimateAt : fixedOn(draft, standing, dayOf(at)),
     closed: drawnMeaning(status.means).cat === 'done' ? (task.closed ?? dayOf(at)) : null,
     agentsBy: draft.agents === false ? (task.agentsBy ?? { by, at }) : null,
   };

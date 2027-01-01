@@ -6,6 +6,7 @@
  *
  * @remarks
  * A problem said not to be one comes back by itself once the facts it rested on change: another date, amount or person.
+ * What was said while its rule told other facts is read by those it did tell.
  */
 import type { AccessArea } from './access.ts';
 import type { CheckDecision, Dismissal } from './decisions.ts';
@@ -36,22 +37,43 @@ export function areaOfRule(rule: string): AccessArea {
   return OF_MONEY.has(rule) ? 'money' : 'chart';
 }
 
+/** What hours on another's task rest on: whose it is and who logged them, not how many they are, which grow each day. */
+const OF_ELSEWHERE: ReadonlySet<string> = new Set(['assignee', 'who']);
+
 /** Whether what the problem tells under this name is no fact it rests on. */
 function isPassing(rule: ProblemRule, name: string): boolean {
+  if (rule === 'hoursElsewhere') return !OF_ELSEWHERE.has(name);
   if (name === 'n') return DAILY.has(rule);
   return WORDS.has(name) || (rule === 'lowEvm' && BEHIND_INDEX.has(name));
 }
 
+/** What the problem of this rule tells in one fact, as a word: a figure that moves daily by its first digit, several names in one. */
+function told(rule: ProblemRule, value: Problem['args'][string] | undefined): string {
+  if (typeof value === 'object' && value !== null) return value.join('+');
+  return String(MOVING.has(rule) && typeof value === 'number' ? Number(value.toPrecision(1)) : value);
+}
+
 /** The facts the problem rests on, as one text to compare. */
 export function factsOfProblem({ rule, args }: Problem): string {
-  const told = Object.entries(args).filter(([name, value]) => value !== null && !isPassing(rule, name));
-  return told
-    .map(([name, value]) => {
-      const isRounded = MOVING.has(rule) && typeof value === 'number';
-      return `${name}=${String(isRounded ? Number(value.toPrecision(1)) : value)}`;
-    })
+  const facts = Object.entries(args).filter(([name, value]) => value !== null && !isPassing(rule, name));
+  return facts
+    .map(([name, value]) => `${name}=${told(rule, value)}`)
     .sort()
     .join(';');
+}
+
+/**
+ * Whether the word was said on the facts this rule told before, which are still so.
+ *
+ * @remarks
+ * Hours on another's task told who logged the most, a long block its limit alone: of one that began on the day of the
+ * word or later it cannot have been said, for that one was not too long yet. No other rule tells a limit.
+ */
+function isSaidBefore({ facts, at }: Dismissal, { rule, args }: Problem): boolean {
+  const kept = new Map(facts.split(';').map((fact) => [fact.replace(/=.*/su, ''), fact.replace(/[^=]*=/u, '')]));
+  const isStill = (name: string): boolean => kept.get(name) === told(rule, args[name]);
+  if (rule === 'hoursElsewhere') return isStill('assignee') && isStill('person');
+  return !kept.has('since') && isStill('limit') && told(rule, args['since']) < at.slice(0, 10);
 }
 
 /** The last of these decisions about each thing, by the key each is about. */
@@ -93,15 +115,11 @@ export function projectsOff(rule: ProblemRule, checks: readonly CheckDecision[] 
   return new Set(off.map(({ project }) => project).filter((project) => project !== null));
 }
 
-/** The rule, the project and the facts somebody's word is about, as one key. */
-function wordKey({ rule, project, facts }: Pick<Dismissal, 'rule' | 'project' | 'facts'>): string {
-  return JSON.stringify([rule, project, facts]);
-}
-
-/** What a word on this problem as it is now is about, as one key. */
-function problemKey(problem: Problem): string {
+/** Whether the word is on this problem as it is now: of its rule and project, and on its facts. */
+function isSaidOf(one: Dismissal, problem: Problem): boolean {
   const { rule, project = null } = problem;
-  return wordKey({ rule, project, facts: factsOfProblem(problem) });
+  if (one.rule !== rule || one.project !== project) return false;
+  return one.facts === factsOfProblem(problem) || isSaidBefore(one, problem);
 }
 
 /** What the team decided: the checks and the problems, each in the order of the decisions. */
@@ -117,7 +135,7 @@ export function openProblems(problems: readonly Problem[], { checks = [], dismis
   const said = lastOf(dismissed, saidOf);
   const isDismissed = (problem: Problem): boolean => {
     const last = said.get(problem.id);
-    return last !== undefined && !last.returned && wordKey(last) === problemKey(problem);
+    return last !== undefined && !last.returned && isSaidOf(last, problem);
   };
   return problems.filter((problem) => {
     const { rule, project = null } = problem;
@@ -134,8 +152,11 @@ export function openProblems(problems: readonly Problem[], { checks = [], dismis
  * @invariant told with the problems themselves, it says no fact beyond them.
  */
 export function dismissalsOf(problems: readonly Problem[], dismissed: readonly Dismissal[]): Dismissal[] {
-  const now = new Map(problems.map((problem) => [problem.id, problemKey(problem)]));
-  const isOfNow = (one: Dismissal): boolean => now.get(saidOf(one)) === wordKey(one);
+  const now = new Map(problems.map((problem) => [problem.id, problem]));
+  const isOfNow = (one: Dismissal): boolean => {
+    const problem = now.get(saidOf(one));
+    return problem !== undefined && isSaidOf(one, problem);
+  };
   const standing = new Set([...lastOf(dismissed, saidOf).values()].filter(isOfNow).map(saidOf));
   return dismissed.filter((one) => isOfNow(one) && standing.has(saidOf(one)));
 }

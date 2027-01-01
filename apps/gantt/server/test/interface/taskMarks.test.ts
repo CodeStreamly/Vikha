@@ -86,10 +86,12 @@ test.each<[string, object, string, string, string]>([
   },
 );
 
-test('AC6: a priority there is none of is no body of a task', async () => {
-  const { task } = makeTaskAdding();
-  const [status] = await sent(await tasking(), '', { task: { ...task, priority: 'urgent' }, comment: null });
-  assert.equal(status, 400);
+test('#808 AC3: a priority the workspace has none of is told as gone, and nothing is kept', async () => {
+  const dana = await tasking();
+  const [status, answer] = await sent(dana, '', makeTaskAdding({ priority: 'urgent' }));
+  assert.equal(status, 422);
+  assert.partialDeepStrictEqual(answer, { field: 'priority', kind: 'gone' });
+  assert.equal(await opened(dana, 'HARB-1'), undefined);
 });
 
 test.each<[string, object, object, object]>([

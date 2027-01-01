@@ -27,7 +27,8 @@ import {
   type WorkRemoving,
   type WorkStuck,
 } from '@vikha/domain';
-import { ConflictError } from './conflict.ts';
+import { apartSaid, shownOf, type Answering, type Marked } from './answeredTasks.ts';
+import { EntryChangedError, ListChangedError } from './conflict.ts';
 import { FieldRefusedError } from './recording.ts';
 
 /** Why a change to the statuses or types is refused. */
@@ -56,8 +57,8 @@ export class WorkRefusedError extends FieldRefusedError {
   }
 }
 
-/** The lists after a change, and what the workspace's history says of it. */
-export interface WorkChanged {
+/** The lists after a change, what the workspace's history says of it, and which tasks of a removed entry were shown. */
+export interface WorkChanged extends Omit<Answering, 'to'> {
   readonly work: WorkLists;
   /** Every difference the change made, in one line; null when it made none. */
   readonly summary: string | null;
@@ -67,8 +68,8 @@ export interface WorkChanged {
   readonly to?: string;
 }
 
-/** What to do about a change sent on an entry that is no more as it was read. */
-const AGAIN = 'The statuses and types changed since this page read them. Look at them again, then make your change.';
+/** What a change names that is no more, as its refusal says it. */
+const LISTS = 'The statuses and types';
 
 /** What an entry of each list is called in the history. */
 const NOUNS = { statuses: 'status', types: 'type' } as const;
@@ -86,11 +87,11 @@ function said({ entry }: WorkEntry): string {
 /**
  * Refuses a change sent on an entry that is no longer held as it was read.
  *
- * @throws ConflictError saying so.
+ * @throws EntryChangedError with the entry as it is now.
  */
 function unchanged(held: WorkLists, was: WorkEntry): void {
   const now = heldAs(held, was);
-  if (now === null || said(now) !== said(was)) throw new ConflictError(AGAIN);
+  if (now === null || said(now) !== said(was)) throw new EntryChangedError(now?.entry ?? null);
 }
 
 /** The entry of this list held under the id; null when there is none. */
@@ -106,14 +107,14 @@ function heldAs(held: WorkLists, { list, entry }: WorkEntry): WorkEntry | null {
 /**
  * The lists with the entry kept.
  *
- * @throws WorkRefusedError when its name or its statuses may not be kept; ConflictError when it names a status that is
+ * @throws WorkRefusedError when its name or its statuses may not be kept; ListChangedError when it names a status that is
  * no more.
  */
 function kept(held: WorkLists, about: WorkEntry): WorkLists {
   const { name, statuses } = workProblem(held, about);
   if (name !== undefined) throw new WorkRefusedError('name', name);
   const chosen = about.list === 'types' ? (about.entry.statuses ?? []) : [];
-  if (chosen.some((id) => !held.statuses.some((status) => status.id === id))) throw new ConflictError(AGAIN);
+  if (chosen.some((id) => !held.statuses.some((status) => status.id === id))) throw new ListChangedError(LISTS);
   if (statuses !== undefined) throw new WorkRefusedError('statuses', statuses);
   return workWith(held, about);
 }
@@ -178,33 +179,39 @@ function changed(held: WorkLists, asked: WorkEditing): WorkChanged {
 /**
  * Where the tasks of a removed entry go, as the history says it; nothing when the page named nowhere.
  *
- * @throws ConflictError when they cannot go there: it is no more.
+ * @throws ListChangedError when they cannot go there: it is no more.
  */
-function goingTo(held: WorkLists, was: WorkEntry, to: string | null): string {
+function goingTo(held: WorkLists, was: WorkEntry, { to, ...shown }: Answering): string {
   if (to === null) return '';
-  if (!removalTargets(held, was).includes(to)) throw new ConflictError(AGAIN);
+  if (!removalTargets(held, was).includes(to)) throw new ListChangedError(LISTS);
   const target = [...held[was.list]].find(({ id }) => id === to);
-  return `; its tasks go to «${target?.name ?? to}»`;
+  return `; its tasks go to «${target?.name ?? to}»${apartSaid(shown)}`;
 }
 
-/** The entry removed. */
-function removed(held: WorkLists, asked: WorkRemoving): WorkChanged {
+/**
+ * The entry removed.
+ *
+ * @remarks
+ * What all its tasks get stands in its place, whether anybody was shown them or not: a type that went through a removed
+ * status goes through that one. With none said, as when it has no task, the type only loses it.
+ */
+function removed(held: WorkLists, asked: WorkRemoving & Marked): WorkChanged {
   const was: WorkEntry =
     asked.list === 'types' ? { list: 'types', entry: asked.was } : { list: 'statuses', entry: asked.was };
   unchanged(held, was);
-  refuseStuck(removalStuck(held, was), 'id');
-  const summary = `Removed ${called(was)}${goingTo(held, was, asked.to)}`;
-  const to = asked.to === null ? {} : { to: asked.to };
-  return { work: workWithout(held, was), summary, about: was.entry.id, ...to };
+  const summary = `Removed ${called(was)}${goingTo(held, was, asked)}`;
+  refuseStuck(removalStuck(held, was, asked.to), 'id');
+  const work = workWithout(held, was, asked.to);
+  return { work, summary, about: was.entry.id, ...(asked.to === null ? {} : { to: asked.to }), ...shownOf(asked) };
 }
 
 /**
  * The lists held with this one change made, `id` the id of an entry it adds, and its line in the history.
  *
- * @throws WorkRefusedError when the lists could not be worked by after it; ConflictError when it was made on what is no
- * longer held.
+ * @throws WorkRefusedError when the lists could not be worked by after it; EntryChangedError and ListChangedError
+ * when it was made on what is no longer held.
  */
-export function workChanged(held: WorkLists, asked: WorkAsked, id: string): WorkChanged {
+export function workChanged(held: WorkLists, asked: WorkAsked & Marked, id: string): WorkChanged {
   if (asked.action === 'work.add') return added(held, asked, id);
   return asked.action === 'work.edit' ? changed(held, asked) : removed(held, asked);
 }

@@ -10,6 +10,7 @@
  * to the same field is refused by the server.
  */
 import { canonical, Serial, type CommentAdding, type TaskAdding, type TaskChanging } from '@vikha/domain';
+import { ComingLaterError } from './comingLater.ts';
 import type { Opened, Refreshed } from './loadPlan.ts';
 import { commentAdding, taskAdding, taskChanging, type WindowTask, type WindowTaskChange } from './ownTaskChange.ts';
 import { ConflictError, RequestRefusedError } from './ports.ts';
@@ -77,6 +78,9 @@ export class LostAnswerError extends Error {
 /** What a change is refused with when the page does not hold the version it was made over. */
 const GONE = 'The task changed since this page read it';
 
+/** Why a task is not moved to another project. */
+const NO_MOVE = 'Vikha cannot move a task to another project yet';
+
 /** The tasks the page shows, and the changes made to them: those of one task one after another, as are the new ones. */
 export class OwnTasksKeeper {
   readonly #store: OwnTasksStore;
@@ -138,9 +142,13 @@ export class OwnTasksKeeper {
    *
    * @remarks
    * A change GanttApp writes no line of the history for is not held before its answer: by its history it would pass for
-   * the server's version, and pressed again after a refusal it would change nothing.
+   * the server's version, and pressed again after a refusal it would change nothing. A task moved to another project is
+   * refused first: sent as an edit, it would lose what the other project has no place for, unsaid.
+   *
+   * @knownIssue scope - a task cannot be moved to another project (VH-784)
    */
   save(next: WindowTask, change: WindowTaskChange): Promise<WindowTask> {
+    if (change.action === 'item.move') return Promise.reject(new ComingLaterError(NO_MOVE));
     if (change.action === 'item.create') return this.#inLine(this.#making, next, () => this.#make(next, change));
     const line = this.#lineOf(next.key);
     if (change.action === 'item.comment')

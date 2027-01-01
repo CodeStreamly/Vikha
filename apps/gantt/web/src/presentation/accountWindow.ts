@@ -97,7 +97,7 @@ type BackHost = PageHost<{
 /**
  * Tell the page that opened the window that the account answered, and close it; a window that stays says where to go.
  *
- * @knownIssue design - it says «Done» in the consent page's words, also when the person cancelled (#468)
+ * @knownIssue design - it says «Done» in the consent page's words, also when the person cancelled (VH-930)
  */
 export function sayCameBack(window: BackHost): void {
   const channel = new window.BroadcastChannel(CHANNEL);

@@ -23,15 +23,21 @@ interface DesignSystem
       | 'ClientConsent'
       | 'ClientRows'
       | 'GanttClient'
+      | 'GanttDomain'
       | 'GanttFinance'
       | 'GanttInvite'
       | 'GanttItems'
       | 'GanttKinds'
       | 'GanttMoney'
+      | 'GanttOffChain'
       | 'GanttRoles'
+      | 'GanttSoon'
+      | 'GanttTeam'
+      | 'GanttTimeOff'
       | 'GanttWork'
       | 'InvitePage'
       | 'ItemForm'
+      | 'RadioList'
       | 'SIGNIN_ERRORS'
       | 'ToneText'
       | 'useI18n'
@@ -99,10 +105,14 @@ interface DrawnWindow {
   readonly strips: () => string[];
   /** The words on every button of the page, in its order. */
   readonly buttons: () => string[];
+  /** What each piece with a name of its own is called for a reader, in its order. */
+  readonly labels: () => string[];
   /** Each named row of the page's menus in its order, `*` after the one open now. */
   readonly menu: () => string[];
   /** Whether each option of the page's choices is the chosen one, in its order. */
   readonly options: () => boolean[];
+  /** The words of each thing its lists offer, in its order, once `drawListsOpen` has them drawn open. */
+  readonly offers: () => string[];
 }
 
 /** What a person reads of a piece of the page. */
@@ -126,11 +136,13 @@ export function makeDrawnWindow(vikha: DesignSystem, screen = '', lang = 'en'): 
       return [...above.matchAll(/<div class="vk-strip.*?<\/div>/gsu)].map(([strip]) => textOf(strip));
     },
     buttons: () => [...drawn.matchAll(/<button.*?<\/button>/gsu)].map(([button]) => textOf(button)),
+    labels: () => [...drawn.matchAll(/ aria-label="([^"]*)"/gu)].map(([, label = '']) => label),
     menu: () =>
       [...drawn.matchAll(/<nav.*?<\/nav>/gsu)]
         .flatMap(([nav]) => [...nav.matchAll(/<button.*?<\/button>/gsu)])
         .map(([row]) => `${textOf(row)}${row.includes('aria-current="page"') ? '*' : ''}`)
         .filter((row) => row !== ''),
+    offers: () => [...drawn.matchAll(/<label class="vk-radios__row">.*?<\/label>/gsu)].map(([row]) => textOf(row)),
     options: () => [...drawn.matchAll(/role="radio" aria-checked="(true|false)"/gu)].map(([, is]) => is === 'true'),
   };
 }

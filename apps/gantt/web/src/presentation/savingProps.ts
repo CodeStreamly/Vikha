@@ -14,6 +14,7 @@ import type { ErrorReporter } from '../application/ports.ts';
 import { ProfileKeeper } from '../application/profile.ts';
 import { saveProject, type ProjectsStore } from '../application/projects.ts';
 import type { SavingStores } from '../application/savingStores.ts';
+import { saveTimeOff } from '../application/timeOff.ts';
 import type { WorkKeeper } from '../application/work.ts';
 
 /** Where each is kept, and where a failure to read a rate goes. */
@@ -60,7 +61,7 @@ export function savingProps(deps: SavingDeps): SavingProps {
     onJiraProjects: ({ signal }) => offeredBy(projects, signal),
     onProblemSave: (about, change) => saveDecision(decisions, about, change),
     onMarkSave: (said, change) => decisions.mark(said, change),
-    onTimeOffSave: (off, change) => timeOff.save(off, change),
+    onTimeOffSave: (off, change) => saveTimeOff(timeOff, off, change),
     onPersonSave: (person, change) => cards.save(person, change),
     onProfileSave: (person, patch) => own.save(person, patch),
     onWorkSave: (lists, change) => work.save(lists, change),

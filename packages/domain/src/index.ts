@@ -3,8 +3,9 @@
 /**
  * The types and rules the server and the page share: the plan's shapes, money, a person's load, a payment's expected
  * day, earned value, the critical path, what is overdue, the plan's problems, who a plan names, a filtered plan, a
- * workspace's statuses and types, what a role opens and who may give it, a task kept in Vikha, product versions, the
- * page a sign-in comes back to, steps run one after another and a value as text to compare.
+ * workspace's statuses, types and priorities, what a role opens and who may give it, a task kept in Vikha, the day a
+ * task's work began, product versions, the page a sign-in comes back to, steps run one after another and a value as text
+ * to compare.
  */
 export {
   decimal,
@@ -17,6 +18,7 @@ export {
   type RateSource,
 } from './money.ts';
 export { addDays, dayNumber, isoDay } from './days.ts';
+export type * from './answers.ts';
 export { canonical } from './canonical.ts';
 export { criticalPathOf } from './criticalPath.ts';
 export { earnedFiguresOf, type EarnedFigures } from './earnedFigures.ts';
@@ -85,6 +87,7 @@ export type * from './updates.ts';
 export type * from './access.ts';
 export { askedOf, FIXED_PARTS, USUAL_AI, USUAL_PROBLEMS } from './workspace.ts';
 export type * from './task.ts';
+export { dayBegan, isOfWork, isUnbegun, type StatusMove, type WorkKnown } from './taskDays.ts';
 export { labelsInUse, labelsKept } from './taskLabels.ts';
 export {
   drawnMeaning,
@@ -94,15 +97,32 @@ export {
   isBeforeStart,
   isEstimateFixed,
   TASK_FIELDS,
-  TASK_PRIORITIES,
   taskChanged,
   taskKept,
   taskProblems,
-  USUAL_PRIORITY,
   type MeaningDrawn,
   type TaskProblem,
   type TaskWrong,
 } from './taskRules.ts';
+export { PRIORITY_COLORS } from './priorities.ts';
+export type * from './priorities.ts';
+export {
+  choiceProblem,
+  choiceTrimmed,
+  choiceWithout,
+  fitPriority,
+  nearPriority,
+  prioritiesOrdered,
+  prioritiesThere,
+  priorityOf,
+  priorityProblem,
+  priorityWith,
+  priorityWithout,
+  priorityWord,
+  USUAL_PRIORITIES,
+  type ChoiceProblem,
+  type PriorityProblem,
+} from './priorityRules.ts';
 export { WORK_LEVELS, WORK_MEANINGS } from './work.ts';
 export type * from './work.ts';
 export {

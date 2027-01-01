@@ -59,8 +59,8 @@ const OF_TASK = [
   ...(['id', 'project', 'task_type_id', 'task_status_id', 'parent_id', 'title', 'blocked_note', 'priority'] as const),
   ...(['labels', 'assignee', 'answers_for', 'starts_on', 'due_on', 'not_before', 'not_after', 'estimate'] as const),
   ...(['estimated_on', 'remaining', 'with_ai', 'description', 'criteria', 'repo', 'components'] as const),
-  ...(['agents_off_by', 'agents_off_at', 'closed_on', 'made_by', 'made_at', 'made_comment', 'made_agent'] as const),
-  'changed_at',
+  ...(['agents_off_by', 'agents_off_at', 'began_on', 'closed_on', 'made_by', 'made_at', 'made_comment'] as const),
+  ...(['made_agent', 'changed_at'] as const),
 ] as const;
 
 /** The columns of a line of a history that are read. */

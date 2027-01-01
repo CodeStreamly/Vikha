@@ -45,6 +45,16 @@ function projectsOf(mine: SiteProjects | undefined, theirs: SiteProjects | undef
   return { ...mine, ...named, ways: { ...mine.ways, ...theirs.ways } };
 }
 
+/** What the site told of itself to both pulls: its projects, and its statuses as this one read them. */
+function siteOf(mine: CacheState, theirs: CacheState): Pick<CacheState, 'projects' | 'statuses'> {
+  return { projects: projectsOf(mine.projects, theirs.projects), statuses: { ...theirs.statuses, ...mine.statuses } };
+}
+
+/** Whether the pull kept tells of every status this one read. */
+function isTelling({ statuses: theirs = {} }: CacheState, { statuses: mine = {} }: CacheState): boolean {
+  return Object.keys(mine).every((id) => Object.hasOwn(theirs, id));
+}
+
 /** The pull in the folder being joined with the last one kept. */
 export class Joining implements Taking<MadeOver | null> {
   readonly #folder: JiraCache;
@@ -84,16 +94,18 @@ export class Joining implements Taking<MadeOver | null> {
 
   /**
    * The folder's state after both pulls: this one made over the other, to be kept again; null where nothing of it is
-   * left to keep (it brought no task and found none gone that the other has), and the folder stands at the other.
+   * left to keep (it brought no task, found none gone that the other has, and read no status the other does not tell),
+   * and the folder stands at the other.
    */
   done(): MadeOver | null {
     const { pull, keys } = this.#found;
     const joined = {
       ...this.#mine,
       updated: Object.fromEntries(this.#stamps),
-      projects: this.#isAlike ? projectsOf(this.#mine.projects, this.#theirs.projects) : this.#mine.projects,
+      ...(this.#isAlike ? siteOf(this.#mine, this.#theirs) : {}),
     };
-    const isTheirs = this.#brought.size === 0 && this.#folder.keys().length === keys.length;
+    const isSame = this.#brought.size === 0 && this.#folder.keys().length === keys.length;
+    const isTheirs = isSame && isTelling(this.#theirs, joined);
     this.#folder.writeState(isTheirs ? { ...joined, kept: pull } : joined);
     return isTheirs ? null : { pull, state: this.#theirs, brought: [...this.#brought] };
   }

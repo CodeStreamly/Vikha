@@ -7,10 +7,12 @@
  * A task names its people by their ids alone, so whoever is on it stays on the plan once the team's list lets them go,
  * under what else is known of them, else under the id.
  */
-import { drawnMeaning, drawnType, type FieldChange, type GanttItem } from '@vikha/domain';
+import { drawnMeaning, drawnType, type FieldChange, type GanttItem, type WorkPriorities } from '@vikha/domain';
 import { dayOf } from './days.ts';
+import { ownBeginning } from './daysOfWork.ts';
+import type { RankedWork } from './keptWork.ts';
 import { draftShown, standingOf, type OwnTasks, type OwnTaskTold, type Standing } from './ownTasks.ts';
-import type { SourcedTask, TaskPerson } from './tasks.ts';
+import type { SourcedItem, SourcedTask, TaskPerson } from './tasks.ts';
 
 /** Since when it is blocked and by what; nothing while its status means anything else. */
 function blocked(task: OwnTaskTold, { status }: Standing): Partial<GanttItem> {
@@ -27,13 +29,24 @@ function isSaid({ from, to, fromMeans, toMeans }: Pick<FieldChange, 'from' | 'to
   return from !== to || fromMeans === toMeans;
 }
 
+/** Where a task stands, and what its priority is among. */
+interface Placed extends Standing, Pick<WorkPriorities, 'priorities'> {}
+
+/** What the workspace calls the priority; null for one it never renamed, and for none. */
+function priorityNamed(priorities: WorkPriorities['priorities'], priority: string | null): string | null {
+  return priorities.find(({ id }) => id === priority)?.name ?? null;
+}
+
 /** What a task of Vikha's alone says beside what any task does. */
-function keptFields(task: OwnTaskTold, { type, status }: Standing): Partial<GanttItem> & Pick<GanttItem, 'labels'> {
+function keptFields(
+  task: OwnTaskTold,
+  { type, status, priorities }: Placed,
+): Partial<GanttItem> & Pick<GanttItem, 'labels'> {
   const { draft, estimateAt, agentsBy, comments } = task;
   const { kind, state, priority, labels, description, owner, notBefore, notAfter, criteria, repo, components } = draft;
   return {
     ...{ kind, kindName: type.name, state, statusName: status.name, column: drawnMeaning(status.means).column },
-    ...{ priority, labels },
+    ...{ priority, priorityName: priorityNamed(priorities, priority), labels },
     ...{ description, comments: [...comments], owner, notBefore, notAfter, estimateAt },
     ...{ remaining: draftShown(task, status).remaining, criteria, repo, components },
     ...{ ai: draft.ai, agents: draft.agents, agentsBy },
@@ -41,7 +54,7 @@ function keptFields(task: OwnTaskTold, { type, status }: Standing): Partial<Gant
 }
 
 /** The task as the chart draws it, its milestone not yet known. */
-function itemOf(task: OwnTaskTold, standing: Standing): GanttItem {
+function itemOf(task: OwnTaskTold, standing: Placed): SourcedItem {
   const { type, status } = standing;
   const { title, project, parent, start, due, assignee, estimate, blocks } = task.draft;
   const drawn = drawnMeaning(status.means);
@@ -60,13 +73,21 @@ function peopleOf({ draft: { assignee, owner } }: OwnTaskTold): TaskPerson[] {
   return [assignee, owner].filter((id) => id !== null).map((id) => ({ id, name: id }));
 }
 
+/** Where the task stands in the lists. */
+function placedIn(work: RankedWork, { draft }: OwnTaskTold): Placed {
+  return { ...standingOf(work, draft), priorities: work.priorities };
+}
+
 /** Each task as the plan is built from it. */
 export function sourcedOwn({ tasks, work }: OwnTasks): SourcedTask[] {
-  return tasks.map((task) => ({
-    item: itemOf(task, standingOf(work, task.draft)),
-    ...{ project: null, people: peopleOf(task), logged: [] },
-    ...(task.draft.project === null ? {} : { keptIn: task.draft.project }),
-  }));
+  return tasks.map((task) => {
+    const standing = placedIn(work, task);
+    return {
+      ...{ item: itemOf(task, standing), project: null, people: peopleOf(task), logged: [] },
+      beginning: ownBeginning(task, standing.status.means),
+      ...(task.draft.project === null ? {} : { keptIn: task.draft.project }),
+    };
+  });
 }
 
 /** When any of these tasks last changed; empty when there is none. */

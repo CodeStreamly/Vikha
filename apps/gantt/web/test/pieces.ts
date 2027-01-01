@@ -30,6 +30,8 @@ class Piece {
   readonly ownerDocument = page;
   readonly namespaceURI = 'http://www.w3.org/1999/xhtml';
   readonly style = { setProperty: (): void => undefined, removeProperty: (): void => undefined };
+  /** Nothing is painted, so the marks of its look are taken and kept nowhere. */
+  readonly classList = { add: (): void => undefined, remove: (): void => undefined };
   readonly listeners: Record<Kind, Listener[]> = { click: [], submit: [], input: [] };
   nodeValue: string;
   /** Of its attributes only those it is found and pressed by. */
@@ -78,6 +80,11 @@ class Piece {
   /** React listens on the page's root for everything done in it. */
   addEventListener(kind: string, listener: Listener): void {
     if (kind === 'click' || kind === 'submit' || kind === 'input') this.listeners[kind].push(listener);
+  }
+
+  /** A part that leaves the page stops listening to what this page never tells: how a box is scrolled. */
+  removeEventListener(): void {
+    return undefined;
   }
 
   /** Its name for a reader, its own id and its type are kept. */

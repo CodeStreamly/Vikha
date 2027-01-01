@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The tasks a demo's studio keeps in Vikha, put in through the use case the page calls: each by its person, its project
- * and the tasks it names found by their names, with what is said on it and where it went on to.
+ * and the tasks it names found by their names, with what is said on it, where it went on to and the true days of its work.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -63,5 +63,24 @@ test('what is said on a task of the demo is one thread, and where it went on to 
   assert.deepEqual(
     form.history.map(({ field, from, to, by, comment }) => [field, from, to, by, comment]),
     [['status', 'To Do', 'In Progress', 'pm-1', 'Agreed']],
+  );
+});
+
+test('AC4: the true days of a task of the demo are said by who made it, with the reason', async () => {
+  const comment = 'Done before';
+  const done = makeStudioTask(
+    { title: 'Form', state: 'done' },
+    { by: 'dev-1', days: { began: '2026-10-05', closed: '2026-10-09', comment } },
+  );
+  const { copy } = await openExample({ owned: [makeAsked()], tasks: () => [done] });
+  const { items } = (await copy.parts().plans.last()).plan;
+  const { began, closed, history = [] } = items.find(({ title }) => title === 'Form') ?? {};
+  assert.deepEqual([began, closed], ['2026-10-05', '2026-10-09']);
+  assert.deepEqual(
+    history.map(({ field, to, by, comment: why }) => [field, to, by, why]),
+    [
+      ['began', '2026-10-05', 'dev-1', comment],
+      ['closed', '2026-10-09', 'dev-1', comment],
+    ],
   );
 });

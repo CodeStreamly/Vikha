@@ -9,6 +9,7 @@ import { TaskRefusedError } from '../../src/domain/taskRefusals.ts';
 import { fieldsMeant, itemCalled, newTaskMeant } from '../../src/domain/taskSaid.ts';
 import { makeHarborDraft, makeHeldTasks, makeWholeDraft } from '../ownTasks.ts';
 import { makeEmptyPlan, makeMilestone } from '../planning.ts';
+import { makeChoice, makeKept } from '../priorities.ts';
 import { makeLumenWork, makeWorkStatus, makeWorkType } from '../work.ts';
 
 /** The plan as it is seen: a task that had another key, one called by that key now, ACME's, and three projects, two own. */
@@ -29,9 +30,9 @@ function makeSeen(over: Partial<GanttPlan> = {}): GanttPlan {
   });
 }
 
-/** What these words mean over the usual lists and the plan seen. */
-const meantBy = (said: Partial<TaskDraft>, seen = makeSeen()): Partial<TaskDraft> =>
-  fieldsMeant(makeHeldTasks().work, seen, said);
+/** What these words mean over the usual lists, where «Pier» chose two priorities, and the plan seen; of a task of a project. */
+const meantBy = (said: Partial<TaskDraft>, seen = makeSeen(), project: string | null = null): Partial<TaskDraft> =>
+  fieldsMeant({ work: makeKept({ choices: new Map([['pier', makeChoice()]]) }), project }, seen, said);
 
 /** The type and the status a new task is given over these lists, with these fields said. */
 function chosen(said: Partial<TaskDraft> = {}, lists: Partial<WorkLists> = {}): [string, string] {
@@ -81,6 +82,26 @@ test('AC6: a project nobody sees is refused with those seen that keep their task
 test('AC6: a type and a status that are not are refused with what there is, each by what it is', () => {
   assert.throws(() => meantBy({ kind: 'Saga' }), /^RefusedError: No type is called «Saga»\. There are: .*\(epic\)/u);
   assert.throws(() => meantBy({ state: 'Ready' }), /^RefusedError: No status is called «Ready»\. .*\(todo\)/u);
+});
+
+test('#808 AC6: a priority is said by its id or its name, of those the task’s project works with', () => {
+  assert.deepEqual(
+    [
+      meantBy({ priority: 'CRITICAL' }),
+      meantBy({ priority: 'High' }, makeSeen(), 'pier'),
+      meantBy({ project: 'Harbor Works', priority: 'normal' }, makeSeen(), 'pier'),
+      meantBy({ priority: null }),
+    ],
+    [{ priority: 'critical' }, { priority: 'high' }, { project: 'harbor', priority: 'normal' }, { priority: null }],
+  );
+});
+
+test('#808 AC6: one the project does not work with is refused with those it does', () => {
+  const words = 'No priority of this project is called «Critical». There are: «High» (high), «Low» (low)';
+  const said = { title: 'Cart', project: 'pier', priority: 'Critical' };
+  assert.throws(() => meantBy({ priority: 'Critical' }, makeSeen(), 'pier'), new RefusedError(words));
+  const held = makeHeldTasks([], makeKept({ choices: new Map([['pier', makeChoice()]]) }));
+  assert.throws(() => newTaskMeant(held, makeSeen(), said), new RefusedError(words));
 });
 
 test('AC1: a new task says what was said, its type and its status the ids of their names', () => {

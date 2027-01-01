@@ -9,14 +9,16 @@
  * the former names, if any; one made of the tracker's carries `tracker`, its key there, in place of the days.
  * `project.edit` carries what changes: the name, the code (null: none) and the former names, whole, each with the day
  * the page shows for it, which the server keeps by itself; for one made in Vikha its start and deadline too. `project.restore` carries the place in the history (`step`)
- * of the line to go back before.
+ * of the line to go back before. `priority.give` carries which of the workspace's priorities the project works with
+ * (`priorityBodies.ts`).
  */
-import type { ProjectChange } from '@vikha/domain';
+import type { PriorityGiving, ProjectChange } from '@vikha/domain';
 import { z } from 'zod';
 import type { NamingAsked } from '../domain/changingProjects.ts';
 import type { ProjectAsked } from '../domain/makingProjects.ts';
 import type { KeyPicked } from '../application/trackerProjects.ts';
 import { CHANGE, read, SEEN } from './bodies.ts';
+import { GIVE, givingOf, type PriorityGive } from './priorityBodies.ts';
 import { PROJECT_KEY } from './workspaceBodies.ts';
 
 /** A former name as the page sends it. */
@@ -79,9 +81,16 @@ interface ProjectSave {
   readonly change: ProjectChange;
 }
 
+/** The priorities a project is given, and why. */
+export interface PrioritiesSave {
+  readonly given: PriorityGiving;
+  readonly change: PriorityGive['change'];
+}
+
 /** What a project's save asks for, by the action its change names. */
-export function projectSave(text: string): ProjectSave {
-  const sent = read(z.union([EDIT, RESTORE]), text);
+export function projectSave(text: string): ProjectSave | PrioritiesSave {
+  const sent = read(z.union([EDIT, RESTORE, GIVE]), text);
+  if ('moves' in sent) return { given: givingOf(sent), change: sent.change };
   const { seen, change } = sent;
   return { seen, change, asked: 'step' in sent ? { step: sent.step } : sent.project };
 }

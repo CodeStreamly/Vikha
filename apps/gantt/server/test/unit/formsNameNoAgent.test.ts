@@ -29,6 +29,7 @@ test('#815 AC1: a form that says an agent made its change is read as the personâ
   const debt = { ...terms, action: 'payment.notCome' };
   const back = { ...terms, action: 'payment.restore' };
   const [edited, restored] = [makeProjectChange('project.edit'), makeProjectChange('project.restore')];
+  const given = { ...restored, action: 'priority.give' };
   const [cost, bought] = costSave(planted({ cost: makePlanCost() }, { ...terms, action: 'cost.add' }));
   const [paid, late] = [paymentSave(planted({ payment: { received: [] } }, receipt)), paymentSave(planted({}, debt))];
   assert.deepEqual(
@@ -39,6 +40,7 @@ test('#815 AC1: a form that says an agent made its change is read as the personâ
       projectAdd(planted({ project: { ...makeAsked(), formerNames: [] } }, adding)).change,
       projectSave(planted({ project: { name: 'Harbor' } }, edited)).change,
       projectSave(planted({ step: 0 }, restored)).change,
+      projectSave(planted({ project: { priorities: null }, seen: null, moves: [] }, given)).change,
       timeOffSave(planted({ id: null, off: makeSentTimeOff() }, makeTimeOffChange('timeOff.ask'))).change,
       cardSave(planted({ card: makeCardSent() }, makeCardChange())).change,
     ],
@@ -46,7 +48,7 @@ test('#815 AC1: a form that says an agent made its change is read as the personâ
       ...[[], { ...terms, action: 'cost.add' }, { seen: 1, received: [], change: receipt }, { seen: 1, said: debt }],
       { seen: 1, asked: { terms: { title: 'Kick-off' }, remember: false }, change: terms },
       { seen: 1, asked: { step: 0 }, change: back },
-      ...[adding, edited, restored, makeTimeOffChange('timeOff.ask'), makeCardChange()],
+      ...[adding, edited, restored, given, makeTimeOffChange('timeOff.ask'), makeCardChange()],
     ],
   );
 });

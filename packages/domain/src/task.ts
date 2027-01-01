@@ -5,14 +5,12 @@
  * the plan says of it beside what it says of any task.
  *
  * @remarks
- * A task names its type and its status by their ids in the workspace's lists (`work.ts`), never by a word. What a
+ * A task names its type, its status and its priority by their ids in the workspace's lists (`work.ts`,
+ * `priorities.ts`), never by a word. What a
  * milestone over it is, is not kept: it is the nearest task over it up the chain of parents.
  */
 import type { IsoDate } from './days.ts';
 import type { WorkMeaning } from './work.ts';
-
-/** Which of the tasks comes first. */
-export type TaskPriority = 'high' | 'normal' | 'low';
 
 /** What the form of a task kept in Vikha holds: the whole of what a person says of one. */
 export interface TaskDraft {
@@ -27,8 +25,8 @@ export interface TaskDraft {
   parent: string | null;
   /** What blocks it, kept while its status means blocked; null when nothing is said. */
   blockedNote: string | null;
-  /** Kept on the level of a task only, where nobody's choice is `normal`. */
-  priority: TaskPriority | null;
+  /** The id of its priority; kept on the level of a task only, where nobody's choice is the one its project gives. */
+  priority: string | null;
   /** The words it is found by, one set for the whole workspace; kept on the level of a task only, null for none. */
   labels: string[] | null;
   assignee: string | null;
@@ -60,6 +58,19 @@ export interface TaskDraft {
 /** A field of a task's form. */
 export type TaskField = keyof TaskDraft;
 
+/**
+ * The two days of a task's work that were, not those planned: Vikha counts both, and a person may say either.
+ *
+ * @remarks
+ * They are no part of the form a task is made with: neither has happened to a task being made.
+ */
+export interface WorkDays {
+  /** The day its work began, whoever reads it; null while it has not begun, or no day of it is known. */
+  began: IsoDate | null;
+  /** The day it was finished or cancelled; null while it is open. */
+  closed: IsoDate | null;
+}
+
 /** A task to make: what it is called, where and what it is; a field left out is empty. */
 export type NewTask = Pick<TaskDraft, 'title' | 'project' | 'kind' | 'state'> & Partial<TaskDraft>;
 
@@ -73,8 +84,9 @@ export interface TaskAdding {
 
 /** A task changed: the fields that change, as they were read and as they are to be, and why. */
 export interface TaskChanging {
-  readonly was: Partial<TaskDraft>;
-  readonly task: Partial<TaskDraft>;
+  readonly was: Partial<TaskDraft & WorkDays>;
+  /** A day of its work that is null goes back to the one Vikha counts. */
+  readonly task: Partial<TaskDraft & WorkDays>;
   readonly comment: string | null;
 }
 
@@ -91,7 +103,7 @@ export interface CommentAdding {
  * A field as a task's history names it: its type and its status by the word the chart has for them, and the task over
  * it as `epic` for a task under a milestone, as `parent` for one under a task.
  */
-export type TaskHistoryField = Exclude<TaskField, 'kind' | 'state'> | 'type' | 'status' | 'epic';
+export type TaskHistoryField = Exclude<TaskField, 'kind' | 'state'> | 'type' | 'status' | 'epic' | keyof WorkDays;
 
 /** A value of a field in a task's history: a status and a type by what they were called that day. */
 export type TaskValue = string | number | boolean | string[] | null;
@@ -151,8 +163,10 @@ export interface KeptTask {
   statusName?: string | null;
   /** The column of the board a status that means one of these two stands in; null for any other. */
   column?: 'backlog' | 'waiting' | null;
-  /** Null on a level that has none. */
-  priority?: TaskPriority | null;
+  /** The id of its priority in the workspace's list; null on a level that has none. */
+  priority?: string | null;
+  /** What the workspace calls its priority; null for one it never renamed and on a level that has none. */
+  priorityName?: string | null;
   description?: string | null;
   comments?: ItemComment[];
   owner?: string | null;

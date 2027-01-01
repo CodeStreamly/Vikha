@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The routes that write: the settings, procurements and fees, a project made and what one is called, NBU rates, and the page's reports.
+ * The routes that write: the settings, procurements and fees, NBU rates, and the page's reports.
  */
 import type { Hono } from 'hono';
 import { isDay } from '../domain/days.ts';
 import { NotFoundError } from '../application/money.ts';
 import { NotConnectedError } from '../application/ports.ts';
-import { projectAdd, projectSave } from './projectBodies.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
 import { NotAllowedError } from '../domain/members.ts';
@@ -27,7 +26,7 @@ import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson } from './signIn.ts';
 import { authorOf, NoLongerInError, type Asker } from '../application/author.ts';
 import { keepSettings, readSettings, type SettingsSources } from '../application/sharedSettings.ts';
-import { askerIn, makerAgain, makerIn, namingRightsIn, rightsIn } from './rights.ts';
+import { askerIn, rightsIn } from './rights.ts';
 
 /** A currency code. */
 const CURRENCY = /^[A-Z]{3,5}$/u;
@@ -50,11 +49,13 @@ interface Saving {
   readonly what?: string;
   /** What is not there when it is not found: what is saved, unless said. */
   readonly missing?: string;
+  /** The most its body may take, where that is more than any other save's. */
+  readonly limit?: number;
 }
 
 /** Answer a save: the saved thing, or the error the page's form shows (400 malformed, 422 refused, 404, 409 stale). */
 export async function saved(c: Ctx, saving: Saving, save: (text: string) => Promise<unknown>): Promise<Response> {
-  return withBody(c, MAX_BODY, (text) => savedAnswer(c, saving, () => save(text)));
+  return withBody(c, saving.limit ?? MAX_BODY, (text) => savedAnswer(c, saving, () => save(text)));
 }
 
 /** The refusals of who may not save it. */
@@ -201,41 +202,11 @@ async function savedCost(c: Ctx, services: Services): Promise<Response> {
   });
 }
 
-/** What a project is called kept, recorded by the person the request comes from. */
-function savedProject(c: Ctx, services: Services, id: string): Promise<Response> {
-  const saving = { name: 'project', what: 'project change' } as const;
-  return saved(c, saving, async (text) => {
-    const opened = { id, rights: namingRightsIn(c) };
-    const { seen, asked, change } = projectSave(text);
-    return services.projects.change({ ...opened, seen }, asked, await authored(c, services, change));
-  });
-}
-
-/** A project made in Vikha or of the tracker's, recorded by the person the request comes from, who sees it from now on. */
-function madeProject(c: Ctx, services: Services): Promise<Response> {
-  const saving = { name: 'project', what: 'new project' } as const;
-  return saved(c, saving, async (text) => {
-    const maker = makerIn(c, services);
-    const { project, change } = projectAdd(text);
-    const recorded = await authored(c, services, change);
-    return 'key' in project
-      ? services.trackerProjects.pick(() => makerAgain(c, services), project, recorded)
-      : services.projects.add(maker, project, recorded);
-  });
-}
-
-/** The records a person keeps besides the payments (`paymentRoutes.ts`): the procurements, the projects and what they are called. */
-function recordRoutes(app: Hono<Bound>): void {
-  app.post('/api/projects/:id{[a-z0-9]+}', (c) => savedProject(c, servicesIn(c), c.req.param('id')));
-  app.post('/api/projects', (c) => madeProject(c, servicesIn(c)));
-  app.post('/api/costs', (c) => savedCost(c, servicesIn(c)));
-}
-
 /** The routes that write, and the rates; `services` are the copy's first workspace's. */
 export function moneyRoutes(app: Hono<Bound>, services: Services): void {
   app.get('/api/settings', (c) => settingsRead(c, servicesIn(c)));
-  app.put('/api/settings', (c) => settingsKept(c, servicesIn(c)));
-  recordRoutes(app);
   app.get('/api/rates', (c) => rate(c, services));
   app.post('/api/errors', (c) => pageError(c, services));
+  app.put('/api/settings', (c) => settingsKept(c, servicesIn(c)));
+  app.post('/api/costs', (c) => savedCost(c, servicesIn(c)));
 }

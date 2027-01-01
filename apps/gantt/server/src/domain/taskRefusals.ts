@@ -4,7 +4,7 @@
  * Why a task kept in Vikha is not made or changed as asked: a field of its form with a kind the page has words for, or a
  * change sent over one somebody else made.
  */
-import type { GanttItem, TaskField, TaskWrong } from '@vikha/domain';
+import type { GanttItem, TaskField, TaskWrong, WorkDays } from '@vikha/domain';
 import { ConflictError } from './conflict.ts';
 import { FieldKindError } from './recording.ts';
 
@@ -14,11 +14,27 @@ import { FieldKindError } from './recording.ts';
  * @remarks
  * `gone`: the type, the status or the person is no more. `status`: tasks of the type do not go through the status.
  * `level`: a task of this level stands under no such task, has tasks under it that would not stand there, or has no such
- * field.
- * `project`: the task over it is of another project; of the project, that its tasks are not kept in Vikha. `parent`: a
- * task under another moves with it only. `fixed`: the work started with the estimate.
+ * field. `open`: a day it closed, said of one neither finished nor cancelled. `notBegun`: a day its work began, said of
+ * one whose work has not. `future`: a day after today. `afterClosed`, `beforeBegan`: the two days the other way round.
+ * `project`: the task over it is of another project; of the project, that its tasks are not kept in Vikha; of the
+ * priority, that the project does not work with it. `parent`: a task under another moves with it only. `fixed`: the work
+ * started with the estimate.
  */
-type TaskRefusal = TaskWrong | 'gone' | 'status' | 'level' | 'project' | 'parent' | 'fixed';
+type TaskRefusal =
+  | TaskWrong
+  | 'gone'
+  | 'status'
+  | 'level'
+  | 'project'
+  | 'parent'
+  | 'fixed'
+  | 'future'
+  | 'open'
+  | 'notBegun'
+  | DaysCrossed;
+
+/** The two days of the work the other way round, told at the one asked for. */
+type DaysCrossed = 'afterClosed' | 'beforeBegan';
 
 /** Each refusal in words, for whoever shows no words of their own for its kind. */
 const REFUSED: Readonly<Record<TaskRefusal, string>> = {
@@ -34,12 +50,18 @@ const REFUSED: Readonly<Record<TaskRefusal, string>> = {
   project: 'The tasks of that project are kept elsewhere',
   parent: 'It stands under another task: move that one, or take it out first',
   fixed: 'The estimate is fixed since the work started with it: change what is left',
+  future: 'This day has not come yet: say today or an earlier day',
+  open: 'The task is still open: finish or cancel it first, then say the day it closed',
+  notBegun: 'Its work has not begun: move it to a status of work first, then say the day it began',
+  afterClosed: 'The work cannot begin after it closed: say an earlier day, or a later day it closed too',
+  beforeBegan: 'The work cannot close before it began: say a later day, or an earlier day it began too',
 };
 
 /** The words where the kind says something else of the field than of any other. */
 const REFUSED_OF: Readonly<Record<string, string>> = {
   'parent project': 'The task over it is in another project: choose one of the same project',
   'priority level': 'A milestone and a sub-task have no priority',
+  'priority project': 'Its project does not work with this priority: choose another',
   'labels level': 'A milestone and a sub-task have no labels',
 };
 
@@ -58,7 +80,7 @@ export class TasksLeftError extends FieldKindError<'tasks'> {
 /** A task refused for one field of its form; what is wrong as a kind, beside the words. */
 export class TaskRefusedError extends FieldKindError<TaskRefusal> {
   /** The refusal of this kind, of this field of the form. */
-  constructor(field: TaskField, kind: TaskRefusal) {
+  constructor(field: TaskField | keyof WorkDays, kind: TaskRefusal) {
     super(field, kind, REFUSED_OF[`${field} ${kind}`] ?? REFUSED[kind]);
   }
 }

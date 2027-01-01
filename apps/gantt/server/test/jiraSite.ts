@@ -10,6 +10,7 @@ import type { SourcedTask } from '../src/domain/tasks.ts';
 import { JiraCache } from '../src/infrastructure/atlassian/cache.ts';
 import { JiraApi } from '../src/infrastructure/atlassian/jira.ts';
 import { JiraMirror } from '../src/infrastructure/atlassian/mirror.ts';
+import type { RawHistory } from '../src/infrastructure/atlassian/raw.ts';
 import { USUAL_SHAPE, type TrackerShape } from '../src/infrastructure/atlassian/shape.ts';
 import type { Atlassian } from '../src/infrastructure/atlassian/site.ts';
 import type { HttpAnswer, HttpRequest, Send } from '../src/infrastructure/http.ts';
@@ -37,11 +38,12 @@ interface FakeProject {
   readonly name: string;
 }
 
-/** A task of the site: its project is the one its key begins with. */
+/** A task of the site: its project is the one its key begins with; nothing was done to it where no history is said. */
 interface FakeTask {
   readonly key: string;
   readonly updated: string;
   readonly fields: Readonly<Record<string, unknown>>;
+  readonly histories?: readonly RawHistory[];
 }
 
 /** What a search sends, as far as the fake reads it. */
@@ -65,6 +67,8 @@ export class FakeJira {
   ];
   tasks: readonly FakeTask[] = [makeSiteTask('ACME-1'), makeSiteTask('LUM-1')];
   fields: readonly unknown[] = [];
+  /** The statuses the site lists. */
+  statuses: readonly unknown[] = [];
   /** The most projects of a page. */
   pageSize = 100;
   /** A field the account may not see for now; null while it sees all. */
@@ -77,6 +81,8 @@ export class FakeJira {
   refusing: number | null = null;
   /** The status a task asked for whole is answered with; null while the site answers it. */
   refusingTasks: number | null = null;
+  /** The status the list of its statuses is answered with; null while the site answers it. */
+  refusingStatuses: number | null = null;
   /** What each answer waits for; none waits unless a test says. */
   answering: Promise<void> = Promise.resolve();
   /** The minute it is where the tasks are pulled. */
@@ -121,8 +127,14 @@ export class FakeJira {
     const url = new URL(request.url);
     if (url.pathname === '/rest/api/3/myself') return answer({ accountId: 'pm-1', displayName: 'Pat Lee' });
     if (url.pathname === '/rest/api/3/field') return answer(this.fields);
+    if (url.pathname === '/rest/api/3/status') return this.#listed();
     if (url.pathname === '/rest/api/3/project/search') return this.#projectPage(url.searchParams);
     return request.method === 'POST' ? this.#found(request.body ?? '') : this.#task(url);
+  }
+
+  /** The statuses of the site, or the refusal of their list. */
+  #listed(): HttpAnswer {
+    return this.refusingStatuses === null ? answer(this.statuses) : answer('no', this.refusingStatuses);
   }
 
   /** A page of the projects with the keys asked, or of all; 404 when there are none. */
@@ -161,18 +173,18 @@ export class FakeJira {
     const task = this.tasks.find(({ key }) => url.pathname.endsWith(`/issue/${key}`));
     if (task === undefined) return answer('No such issue', 404);
     const fields = this.#asked(task, (url.searchParams.get('fields') ?? '').split(','));
-    return answer({ key: task.key, fields, changelog: { histories: [], total: 0 } });
+    return answer({ key: task.key, fields, changelog: { histories: task.histories ?? [] } });
   }
 }
 
-/** What answers for one project, `AC`, and no field of the site's own before `send`, which answers the rest. */
+/** What answers for one project, `AC`, and no field or status of the site's own before `send`, which answers the rest. */
 export function withOneProject(send: Send): Send {
   return (request) => {
     const { pathname } = new URL(request.url);
     if (pathname.endsWith('/project/search')) {
       return Promise.resolve(answer({ values: [{ id: '1', key: 'AC', name: 'Acme' }], isLast: true }));
     }
-    return pathname.endsWith('/rest/api/3/field') ? Promise.resolve(answer([])) : send(request);
+    return /\/rest\/api\/3\/(?:field|status)$/u.test(pathname) ? Promise.resolve(answer([])) : send(request);
   };
 }
 
@@ -182,9 +194,9 @@ export function makeOneProjectAccount(send: Send): Atlassian {
   return { ...signedIn, send: withOneProject(send), waiting: new RecordedWaits() };
 }
 
-/** What a site with one project, `AC`, no task and no field of its own answers at this address, as text. */
+/** What a site with one project, `AC`, no task and no field or status of its own answers at this address, as text. */
 export function bareAnswer(url: string): string {
-  if (url.endsWith('/field')) return '[]';
+  if (url.endsWith('/field') || url.endsWith('/status')) return '[]';
   return JSON.stringify({ values: [{ id: '1', key: 'AC', name: 'Acme' }], issues: [], isLast: true });
 }
 

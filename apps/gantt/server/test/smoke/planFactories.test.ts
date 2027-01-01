@@ -48,7 +48,8 @@ test('the milestone is AC-1, the site’s Launch due 10 Dec 2026 in progress, an
       {
         ...{ key: 'AC-1', type: 'epic', title: 'Launch', project: 'site', parent: null, epic: null },
         ...{ start: '2026-11-02', due: '2026-12-10', status: 'In Progress', cat: 'progress', assignee: null },
-        ...{ estimate: null, spent: null, blocks: [], created: '2026-11-01', closed: null, history: [], labels: [] },
+        ...{ estimate: null, spent: null, blocks: [], created: '2026-11-01', began: null },
+        ...{ closed: null, history: [], labels: [] },
       },
       false,
       null,

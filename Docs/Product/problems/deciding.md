@@ -7,7 +7,7 @@ A problem leaves the list by itself once its cause is gone. Until then you may d
 
 - **Not a problem.** «Not a problem…» in its menu takes it off the list for everybody, with the reason. It is back once a
   day, a sum, a person or a status it names changes, or its hours change by about ten. One more day late is no change,
-  nor is a task blocked again later.
+  nor are more hours of the same people on another's task. A task blocked again later is listed again.
 - **Switch the check off.** In the same menu, for one project or the whole company. «Over the weekly norm» off for one
   project judges a person's week without its hours; «People» still shows them all.
 - **Dismissed often.** Once three problems of one kind were dismissed, Vikha asks whoever may switch the check off for
@@ -25,7 +25,6 @@ A problem leaves the list by itself once its cause is gone. Until then you may d
 
 ## Not yet
 
-- A task blocked again listed again (#796); «Hours of the wrong person» not back with each hour logged (#795)
 - «Shared task» for a team member: offered, and refused when saved (#794)
 - Limits that differ from project to project (#506)
 - A milestone's day said to be not agreed, with when to look again (#553)

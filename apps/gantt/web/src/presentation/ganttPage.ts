@@ -32,6 +32,7 @@ import type { Host } from './host.ts';
 import { helpProps, type HelpDeps } from './helpProps.ts';
 import { momentsIn } from './moments.ts';
 import { savedThrough, type SavingProps } from './savingProps.ts';
+import { SOON } from './soon.ts';
 
 /** What the page needs from the composition root: the window it lives in, today, and the use cases it calls. */
 interface PageDeps extends HelpDeps, SavingProps, HearingPlans {
@@ -77,9 +78,6 @@ export type PropDeps = Omit<
  *
  * @remarks
  * `settings` is null when the server could not be reached: GanttApp then keeps them in this browser, reporting none.
- *
- * @knownIssue design - GanttApp's lists of people to choose, «Add time off» among them, still offer one the plan sends
- * with `nameOnly`, and the save for them is refused (#711)
  */
 export function appProps(
   opened: Opened | 'loading',
@@ -92,6 +90,7 @@ export function appProps(
   return {
     data: plan,
     rules: DOMAIN_RULES,
+    soon: SOON,
     dataState: state,
     strip,
     ...helpProps(opened, deps),

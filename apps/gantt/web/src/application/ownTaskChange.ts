@@ -28,16 +28,11 @@ type OnItemSave = NonNullable<GanttAppProps['onItemSave']>;
 /** The task as GanttApp would have it after the change. */
 export type WindowTask = Parameters<OnItemSave>[0];
 
-/** The change as the design system's contract has it. */
-type ItemChange = Parameters<OnItemSave>[1];
-
 /**
- * The change as GanttApp tells it: whether the task is made, changed, commented on or put back, and why.
- *
- * @remarks
- * The design system's contract does not name `item.restore`, which its task window saves an agent's change put back by.
+ * The change as GanttApp tells it, and why: whether the task is made, changed, commented on, put back or moved to another
+ * project.
  */
-export type WindowTaskChange = Omit<ItemChange, 'action'> & { readonly action: ItemChange['action'] | 'item.restore' };
+export type WindowTaskChange = Pick<Parameters<OnItemSave>[1], 'action' | 'summary' | 'comment' | 'by'>;
 
 /** A task before and after a change made on the page. */
 interface TaskEdit {
@@ -136,7 +131,12 @@ export function taskAdding(next: WindowTask, change: WindowTaskChange): TaskAddi
 /**
  * The fields that change, as they were shown and as they are to be; null when none does.
  *
- * @throws An Error when a reason is given and nothing changes: there is no line of the history to keep it on.
+ * @remarks
+ * The days a task's work began and closed are lines of its history and no fields of its form, so GanttApp offers to put
+ * one back and hands over the task as it was.
+ *
+ * @throws An Error when a line is put back and nothing changes: said to be put back, it would stay as it is. Also when a
+ * reason is given and nothing changes: there is no line of the history to keep it on.
  */
 export function taskChanging(edit: TaskEdit, change: WindowTaskChange): TaskChanging | null {
   refuseUnkept(edit.shown, edit.next);
@@ -144,6 +144,8 @@ export function taskChanging(edit: TaskEdit, change: WindowTaskChange): TaskChan
   const [wanted, comment] = [wantedOf(edit), whyOf(change)];
   const fields = taskChanged(shownOf(edit.shown), wanted);
   if (fields.length > 0) return { was: only(shownOf(edit.kept), fields), task: only(wanted, fields), comment };
+  if (change.action === 'item.restore')
+    throw new Error('This line cannot be put back here: ask your agent to put it back');
   if (comment !== null) throw new Error('Nothing in the task changed: write this as a comment on it');
   return null;
 }

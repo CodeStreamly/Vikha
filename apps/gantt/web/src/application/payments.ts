@@ -5,7 +5,7 @@
  *
  * @remarks
  * The page adds a payment, records money received, changes the payment's own terms, takes it out and puts it back; its
- * invoices come from the contracts. All of it is kept in our database, never in the task source.
+ * invoices come from the contracts, and GanttApp marks what would change them as coming later (presentation/soon.ts). All of it is kept in our database, never in the task source.
  */
 import type { IsoDate } from '@vikha/domain';
 import type { PaymentChange, GanttPayment as WindowPayment } from '../../../design-system/index.d.ts';
@@ -34,8 +34,6 @@ function whyNotKept({ termsDays, termsKind }: WindowPayment, action: PaymentChan
  * @remarks
  * «Undo» after a delete sends the payment as it was with `receipt.restore`; the server brings back the receipt it kept.
  *
- * @knownIssue scope - who may change a payment is offered to add, correct and remove its invoices, which Vikha does not
- * keep yet (#567): each is refused with that reason
  * @knownIssue scope - who may change a payment is offered working days to pay in, and to leave its days out, which
  * Vikha does not keep yet (#570): each is refused with that reason
  */

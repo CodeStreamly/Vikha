@@ -63,14 +63,15 @@ test('#444 AC1: closed work is not asked for hours, nor whose they are', () => {
   assert.deepEqual([problemsAmong([makeWork(closed)]), problemsAmong([makeBelow(closed)], [theirs])], [[], []]);
 });
 
-test('AC3: a sub-task with most of its hours not its assignee’s is hoursElsewhere, told with who logged the most', () => {
+test('AC3: a sub-task with most of its hours not its assignee’s is hoursElsewhere, told with who logged the most and all who did', () => {
   const logs = [
     makeWorklog({ key: 'AC-2', hours: 3 }),
-    makeWorklog({ key: 'AC-2', hours: 2, person: 'omar' }),
-    makeWorklog({ key: 'AC-2', hours: 1.11, person: 'nadia' }),
-    makeWorklog({ key: 'AC-2', hours: 1.11, person: 'nadia' }),
+    makeWorklog({ key: 'AC-2', hours: 2, person: 'nadia' }),
+    makeWorklog({ key: 'AC-2', hours: 1.11, person: 'omar' }),
+    makeWorklog({ key: 'AC-2', hours: 1.11, person: 'omar' }),
+    makeWorklog({ key: 'AC-2', hours: 0, person: 'lee' }),
   ];
-  const args = { person: 'nadia', assignee: 'dana', hours: 4.2, total: 7.2 };
+  const args = { person: 'omar', who: ['nadia', 'omar'], assignee: 'dana', ...{ hours: 4.2, total: 7.2 } };
   assert.deepEqual(problemsAmong([makeBelow()], logs), [
     { id: 'hoursElsewhere:AC-2', rule: 'hoursElsewhere', msg: 'hoursElsewhere', key: 'AC-2', project: 'site', args },
   ]);

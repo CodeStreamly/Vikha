@@ -1,18 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** What the page sends with a change of the tasks' statuses and types, validated strictly at the boundary. */
-import { WORK_LEVELS, WORK_MEANINGS, type WorkAsked } from '@vikha/domain';
+/**
+ * What the page sends with a change of the tasks' statuses, types and priorities, validated strictly at the boundary.
+ */
+import { WORK_LEVELS, WORK_MEANINGS, type PriorityAsked, type WorkAsked } from '@vikha/domain';
 import { z } from 'zod';
+import { ID, isOfShown, NOT_SHOWN, SHOWN, SHOWN_OF_TYPE } from './answerBodies.ts';
 import { read } from './bodies.ts';
+import { PRIORITY_ASKED } from './priorityBodies.ts';
 
-/** The longest id of a status or a type, and the most statuses a type names. */
-export const [MAX_ID, MAX_STATUSES] = [64, 200];
+/** The most statuses a type names. */
+export const MAX_STATUSES = 200;
 
 /** The longest name of a status or a type, and the longest reason. */
 const [MAX_NAME, MAX_COMMENT] = [40, 2000];
-
-/** The id of a status or a type. */
-const ID = z.string().min(1).max(MAX_ID);
 
 /** What it is to be called, without the spaces around, an accented letter spelt one way. */
 export const CALLED = z.string().trim().normalize('NFC').max(MAX_NAME);
@@ -48,20 +49,25 @@ const [STATUSES_LIST, TYPES_LIST] = [z.literal('statuses'), z.literal('types')];
 /** Where the tasks of what is removed go; null when it has none. */
 const TO = ID.nullable();
 
-/** One change: a status or a type added, changed or removed. */
+/** One change: a status, a type or a priority added, changed or removed, or the priorities put in another order. */
 const ASKED = z.union([
   z.strictObject({ action: z.literal('work.add'), list: STATUSES_LIST, entry: STATUS }),
   z.strictObject({ action: z.literal('work.add'), list: TYPES_LIST, entry: NEW_TYPE }),
   z.strictObject({ action: z.literal('work.edit'), list: STATUSES_LIST, was: WAS_STATUS, entry: STATUS }),
   z.strictObject({ action: z.literal('work.edit'), list: TYPES_LIST, was: WAS_TYPE, entry: TYPE }),
-  z.strictObject({ action: z.literal('work.remove'), list: STATUSES_LIST, was: WAS_STATUS, to: TO }),
-  z.strictObject({ action: z.literal('work.remove'), list: TYPES_LIST, was: WAS_TYPE, to: TO }),
+  z
+    .strictObject({ action: z.literal('work.remove'), list: STATUSES_LIST, was: WAS_STATUS, to: TO, ...SHOWN })
+    .refine(isOfShown, NOT_SHOWN),
+  z
+    .strictObject({ action: z.literal('work.remove'), list: TYPES_LIST, was: WAS_TYPE, to: TO, ...SHOWN_OF_TYPE })
+    .refine(isOfShown, NOT_SHOWN),
+  ...PRIORITY_ASKED,
 ]);
 
 /** The change and why (`POST /api/workspace/work`). */
 const WORK_SAVE = z.strictObject({ change: ASKED, comment: z.string().max(MAX_COMMENT) });
 
-/** The change of the statuses or types, and why, as the page sends it. */
-export function workSave(text: string): { readonly change: WorkAsked; readonly comment: string } {
+/** The change of the lists, and why, as the page sends it. */
+export function workSave(text: string): { readonly change: WorkAsked | PriorityAsked; readonly comment: string } {
   return read(WORK_SAVE, text);
 }

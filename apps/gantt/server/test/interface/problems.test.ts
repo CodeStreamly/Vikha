@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { problemSettingsOf, problemsOf, type GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { designedProblems, listedProblems } from '../design.ts';
+import { besideDesigned } from '../designAhead.ts';
 import { danasPlanClient, planAnswers, toldBy } from '../grantPeople.ts';
 import { makeEmptyPlan, makeMilestone, makePeopleAway, makePlanPayment } from '../planning.ts';
 
@@ -62,7 +62,8 @@ for (const [who, rights, problems] of PEOPLE) {
     assert.deepEqual(ids, [problems, problems, problems, problems]);
     const [opened] = found;
     assert.ok(opened);
-    assert.deepEqual(listedProblems(opened.problems), designedProblems({ ...opened.plan, today: '2026-12-04' }, {}));
+    const { ours, designed } = besideDesigned({ ...opened.plan, today: '2026-12-04' }, {}, opened.problems);
+    assert.deepEqual(ours, designed);
   });
 }
 
@@ -70,13 +71,14 @@ test('#403: a week is over the norm by the hours a month Settings gives, as the 
   const plan = { ...makeTroubled(), today: '2026-12-04' };
   const kept = [300, 100].map((hours) => ({ people: { 'dev-1': { hours } } }));
   const found = kept.map((settings) => problemsOf(plan, problemSettingsOf(settings)));
+  const beside = kept.map((settings, at) => besideDesigned(plan, settings, found[at] ?? []));
   assert.deepEqual(
     found.map((problems) => problems.filter(({ rule }) => rule === 'overNorm').map(({ args }) => args['norm'])),
     [[], [22]],
   );
   assert.deepEqual(
-    found.map(listedProblems),
-    kept.map((settings) => designedProblems(plan, settings)),
+    beside.map(({ ours }) => ours),
+    beside.map(({ designed }) => designed),
   );
 });
 

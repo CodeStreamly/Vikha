@@ -105,6 +105,9 @@ const COUNT = z.number().int().optional();
 /** Whether a page is the last, when Jira says. */
 const LAST = z.boolean().optional();
 
+/** What a page that lists `values` says of itself: whether it is the last, and how many there are. */
+const PAGED = z.object({ isLast: LAST, total: COUNT });
+
 /** A worklog. */
 const WORKLOG: z.ZodType<RawWorklog> = z.object({
   author: USER.optional(),
@@ -146,19 +149,10 @@ export const ACCOUNT = z.object({ accountId: z.string(), displayName: z.string()
 const SITE_PROJECT = z.object({ id: z.string(), key: z.string(), name: z.string() });
 
 /** A page of the site's projects. */
-export const PROJECTS_PAGE = z.object({ values: z.array(SITE_PROJECT).optional(), isLast: LAST, total: COUNT });
-
-/** What kind of value a field holds. */
-const FIELD_KIND = z.object({ type: z.string().optional() });
-
-/** A field of the site, a standard one or one of its own. */
-const SITE_FIELD = z.object({ id: z.string(), name: z.string().optional(), schema: FIELD_KIND.optional() });
-
-/** The fields the site lists. */
-export const SITE_FIELDS = z.array(SITE_FIELD);
+export const PROJECTS_PAGE = PAGED.extend({ values: z.array(SITE_PROJECT).optional() });
 
 /** A page of an item's change history. */
-export const CHANGELOG_PAGE = z.object({ values: z.array(HISTORY).optional(), isLast: LAST, total: COUNT });
+export const CHANGELOG_PAGE = PAGED.extend({ values: z.array(HISTORY).optional() });
 
 /** A page of an item's worklogs. */
 export const WORKLOG_PAGE = z.object({ worklogs: z.array(WORKLOG).optional(), total: COUNT });

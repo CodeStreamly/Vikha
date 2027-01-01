@@ -7,7 +7,7 @@
  * A connector turns its service's answer into these at once; nothing of the service's own shape (its fields, statuses,
  * ids, paging) reaches the domain.
  */
-import type { GanttItem } from '@vikha/domain';
+import { dayBegan, type GanttItem, type IsoDate, type WorkKnown } from '@vikha/domain';
 
 /** A person the source names on a task: their id in the source and the name it shows. */
 export interface TaskPerson {
@@ -33,9 +33,37 @@ interface ProjectOrigin {
   readonly key?: string;
 }
 
-/** A task: its item (project and epic not yet placed), the project it names, the people it names, its logged time. */
+/** What a source knows of when a task's work began, beside the hours logged on it. */
+export interface Beginning extends Omit<WorkKnown, 'firstHours'> {
+  /** The day a person said it began; null: it is counted. */
+  readonly said: IsoDate | null;
+}
+
+/** The day the work began: the one a person said, else the one counted, these being its first hours. */
+function beganOn({ said, ...known }: Beginning, firstHours: IsoDate | null): IsoDate | null {
+  return said ?? dayBegan({ ...known, firstHours });
+}
+
+/**
+ * The day the work began, of a task closed on this day: the one a person said as they said it, the one counted never
+ * after the closing.
+ *
+ * @remarks
+ * What a day is counted from may come after the end: hours written down once the work was over, a move made after the
+ * task was resolved, or a closing said earlier. The work had begun by the day it closed, so that day is told.
+ */
+export function beganBy(beginning: Beginning, firstHours: IsoDate | null, closed: IsoDate | null): IsoDate | null {
+  const began = beganOn(beginning, firstHours);
+  const isAfterEnd = beginning.said === null && began !== null && closed !== null && began > closed;
+  return isAfterEnd ? closed : began;
+}
+
+/** An item as its source gives it: its project and epic not yet placed, the day its work began not yet counted. */
+export type SourcedItem = Omit<GanttItem, 'began'>;
+
+/** A task: its item, the project it names, the people it names, its logged time and how its work began. */
 export interface SourcedTask {
-  readonly item: GanttItem;
+  readonly item: SourcedItem;
   /** The project named on the task itself, by its name now, or null. */
   readonly project: string | null;
   /** Absent when the source names no project, or gives it no id that stays. */
@@ -45,4 +73,5 @@ export interface SourcedTask {
   /** The people the task names, as the source lists them: the authors of its changes, then its assignee. */
   readonly people: readonly TaskPerson[];
   readonly logged: readonly LoggedTime[];
+  readonly beginning: Beginning;
 }

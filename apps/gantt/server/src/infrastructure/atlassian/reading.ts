@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What a pull of a Jira site reads: the projects found, the fields asked of each task, and what tells a task's project,
- * a field of the site's or Jira's own project.
+ * What a pull of a Jira site reads: the projects found, the site's statuses, the fields asked of each task, and what tells
+ * a task's project, a field of the site's or Jira's own project.
  *
  * @remarks
  * Where a person said what a project is ({@link TrackerShape}), every task is read so; a field they named that no task
@@ -13,11 +13,12 @@
  * tasks carry later.
  */
 import type { ProjectWay } from '../../domain/workspace.ts';
-import { parsed, SITE_FIELDS } from '../parse.ts';
+import { HttpStatusError } from '../http.ts';
+import { parsed } from '../parse.ts';
 import type { SiteProject } from './accounts.ts';
 import { trackerFields } from './issues.ts';
-import { ownProjectIn, type RawItem } from './raw.ts';
-import type { TrackerShape } from './shape.ts';
+import { ownProjectIn, SITE_FIELDS, SITE_STATUSES, type RawItem } from './raw.ts';
+import type { ListedStatuses, TrackerShape } from './shape.ts';
 import type { ReadSite } from './site.ts';
 import type { SiteProjects } from './tasks.ts';
 
@@ -31,10 +32,14 @@ interface AskedFields {
   readonly field: string | null;
 }
 
-/** What a pull reads: the projects found, those chosen and not found, by their keys, and the fields asked. */
+/**
+ * What a pull reads: the projects found, those chosen and not found, by their keys, the fields asked and the statuses the
+ * site lists.
+ */
 export interface Reading extends AskedFields {
   readonly projects: readonly SiteProject[];
   readonly missing: readonly string[];
+  readonly statuses: ListedStatuses;
 }
 
 /**
@@ -81,6 +86,29 @@ export async function askedOn(read: ReadSite, shape: TrackerShape, before: SiteP
   if (way?.by === 'carried') return askedBy([way.field, ...fieldsKept(before, shape)], [fields.start]);
   const [listed, start] = await listedOn(read, shape);
   return askedBy(way === undefined ? [...listed, ...fieldsKept(before, shape)] : [], start);
+}
+
+/** The answers by which a site keeps its statuses from this account: its tasks are read all the same. */
+const UNTOLD: ReadonlySet<number> = new Set([401, 403, 404]);
+
+/** What the site answers of its statuses; an empty list where it refuses to. */
+async function statusesAnswered(read: ReadSite): Promise<string> {
+  try {
+    return await read({ path: '/rest/api/3/status' });
+  } catch (error: unknown) {
+    if (error instanceof HttpStatusError && UNTOLD.has(error.status)) return '[]';
+    throw error;
+  }
+}
+
+/** The statuses the site lists, those with a name and a category; none where it refuses to tell them. */
+export async function statusesOn(read: ReadSite): Promise<ListedStatuses> {
+  const listed = parsed(SITE_STATUSES, await statusesAnswered(read));
+  return Object.fromEntries(
+    listed.flatMap(({ id, name, statusCategory: { key: category } = {} }) =>
+      name === undefined || category === undefined ? [] : [[id, { name, category }]],
+    ),
+  );
 }
 
 /** The site's part of the state a pull leaves: the site, its shape, and what the pulls before told of its projects. */

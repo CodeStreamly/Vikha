@@ -58,11 +58,11 @@ void test('AC2: everything the form of a task says is sent, and the page holds i
   assert.deepEqual([page.task(kept.key).description, page.task(kept.key).epic], ['By card', 'AC-2']);
 });
 
-void test('AC2: a sub-task made at work already is sent under its task with its hours and what is left of them', async () => {
+void test('AC2: a sub-task made at work already is sent under its task with its hours, what is left of them left to the server', async () => {
   const page = openShop();
   await page.make({ project: 'shop', parent: 'AC-1' }, { title: 'Receipts', estimate: 8, state: 'progress' });
   const place = { title: 'Receipts', project: 'shop', parent: 'AC-1' };
-  const task = { ...place, kind: 'subtask', state: 'progress', estimate: 8, remaining: 8 };
+  const task = { ...place, kind: 'subtask', state: 'progress', estimate: 8 };
   assert.deepEqual(page.server.asked, [{ task, comment: null }]);
 });
 
@@ -190,15 +190,11 @@ void test('AC2: a card of work with hours nobody corrected is moved without a wo
   assert.deepEqual(page.server.asked, [{ was: { state: 'progress' }, task: { state: 'review' }, comment: null }]);
 });
 
-void test('AC2: work started with an estimate says what is left of it', async () => {
+void test('AC2: work started with an estimate says its status alone: the server counts what is left of it', async () => {
   const [task, sub] = makeStarted({ state: 'todo', status: 'To Do', cat: 'todo', estimateAt: null });
   const page = openShop([task, sub].flatMap((one) => one ?? []));
   await page.move('AC-4', 'progress');
-  const [was, now] = [
-    { state: 'todo', remaining: null },
-    { state: 'progress', remaining: 8 },
-  ];
-  assert.deepEqual(page.server.asked, [{ was, task: now, comment: null }]);
+  assert.deepEqual(page.server.asked, [{ was: { state: 'todo' }, task: { state: 'progress' }, comment: null }]);
 });
 
 void test('AC4: a comment and an answer to it are sent in their words, and come back as the server keeps them', async () => {

@@ -3,15 +3,15 @@
 /** One change of the statuses and types, from GanttApp's lists and the entry its form was opened on to what the server is asked. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { makeLumenWork, makeWorkStatus, makeWorkType } from '@vikha/domain/testing';
-import { workAsked, type WindowWork, type WindowWorkChange } from '../../../src/application/workChange.ts';
+import type { TaskAnswer } from '@vikha/domain';
+import { makeLumenWork, makePriority, makeWorkStatus, makeWorkType } from '@vikha/domain/testing';
+import { ComingLaterError } from '../../../src/application/comingLater.ts';
+import type { WindowEntry, WindowWork, WindowWorkChange } from '../../../src/application/windowWork.ts';
+import { workAsked } from '../../../src/application/workChange.ts';
 
 /** What is asked of the server for this change, Lumen Works' lists having these after it. */
-function askedFor(
-  change: Pick<WindowWorkChange, 'action' | 'list' | 'id' | 'to' | 'seen'>,
-  lists: Partial<WindowWork> = {},
-): unknown {
-  return workAsked({ ...makeLumenWork(), ...lists }, { comment: '', summary: 's', ...change });
+function askedFor(change: Omit<WindowWorkChange, 'comment' | 'summary'>, lists: Partial<WindowWork> = {}): unknown {
+  return workAsked({ ...makeLumenWork(), ...lists }, { comment: '', summary: 's', ...change }, null);
 }
 
 void test('AC1: an added status is asked for by its name and meaning alone, an accented letter spelt one way', () => {
@@ -43,11 +43,11 @@ void test('#775: an edit carries the entry as its form was opened on it, never a
   const [status, type] = [makeWorkStatus(), makeWorkType({ statuses: ['ideas', 'aired'] })];
   const statuses = [makeWorkStatus({ name: null, means: 'blocked' })];
   const types = [makeWorkType({ name: 'Montage', statuses: ['cut', 'aired'] })];
-  const { id } = type;
+  const [{ id }, seen] = [type, { ...type, means: 'work' }];
   assert.deepEqual(
     [
       askedFor({ action: 'work.edit', list: 'statuses', id: status.id, seen: status }, { statuses }),
-      askedFor({ action: 'work.edit', list: 'types', id, seen: { ...type, means: 'work' } }, { types }),
+      askedFor({ action: 'work.edit', list: 'types', id, seen }, { types }),
     ],
     [
       { action: 'work.edit', list: 'statuses', was: status, entry: { name: null, means: 'blocked' } },
@@ -59,8 +59,8 @@ void test('#775: an edit carries the entry as its form was opened on it, never a
 void test('AC4: a removal carries the entry as opened and says where its tasks go, nowhere when there are none', () => {
   const [status, type] = [makeWorkStatus(), makeWorkType()];
   const removal = (list: 'statuses' | 'types', to?: string | null): unknown => {
-    const seen = list === 'types' ? type : status;
-    return askedFor({ action: 'work.remove', list, id: seen.id, seen, ...(to === undefined ? {} : { to }) });
+    const was = list === 'types' ? type : status;
+    return askedFor({ action: 'work.remove', list, id: was.id, was, ...(to === undefined ? {} : { to }) });
   };
   assert.deepEqual(
     [removal('statuses', 'cut'), removal('statuses'), removal('types', 'shoot'), removal('types', null)],
@@ -73,9 +73,43 @@ void test('AC4: a removal carries the entry as opened and says where its tasks g
   );
 });
 
+/** A removal as the form that showed the tasks sends it: the entry apart, two tasks shown, one with its own answer. */
+function shownRemoval(list: 'statuses' | 'types', was: WindowEntry, own: TaskAnswer): unknown {
+  const shown = { was, each: { 'LUM-2': own }, seen: ['LUM-1', 'LUM-2'] };
+  return askedFor({ action: 'work.remove', list, id: was.id, to: 'ideas', ...shown });
+}
+
+void test('AC2: a removal that showed the tasks carries the entry as opened, each own answer and the keys of all shown', () => {
+  const [status, type] = [makeWorkStatus(), makeWorkType()];
+  const said = { action: 'work.remove', to: 'ideas', seen: ['LUM-1', 'LUM-2'] };
+  assert.deepEqual(
+    [
+      shownRemoval('statuses', status, { to: 'cut', state: 'aired' }),
+      shownRemoval('types', type, { to: 'shoot' }),
+      shownRemoval('types', type, { to: 'shoot', state: 'aired' }),
+    ],
+    [
+      { ...said, list: 'statuses', was: status, each: { 'LUM-2': { to: 'cut' } } },
+      { ...said, list: 'types', was: type, each: { 'LUM-2': { to: 'shoot' } } },
+      { ...said, list: 'types', was: type, each: { 'LUM-2': { to: 'shoot', state: 'aired' } } },
+    ],
+  );
+});
+
+void test('AC2: a removal of what nothing has says neither answers nor keys, and the entry no more than the server keeps', () => {
+  const type = makeWorkType();
+  const was = { ...type, means: 'work' };
+  assert.deepEqual(askedFor({ action: 'work.remove', list: 'types', id: type.id, to: null, was }), {
+    action: 'work.remove',
+    list: 'types',
+    was: type,
+    to: null,
+  });
+});
+
 void test('nothing is asked for an entry the lists do not hold, or a change that does not say what the entry was', () => {
   const [status, type] = [makeWorkStatus({ id: 'cut' }), makeWorkType({ id: 'shoot' })];
-  const field = { id: 'cut', name: 'Client', kind: 'text', types: null } as const;
+  const field = { id: 'cut', name: 'Client', types: null };
   const asked = [
     askedFor({ action: 'work.add', list: 'statuses', id: 'nowhere', seen: null }),
     askedFor({ action: 'work.add', list: 'types', id: 'nowhere', seen: null }),
@@ -84,17 +118,27 @@ void test('nothing is asked for an entry the lists do not hold, or a change that
     askedFor({ action: 'work.edit', list: 'statuses', id: 'cut', seen: field }),
     askedFor({ action: 'work.edit', list: 'types', id: 'shoot', seen: null }),
     askedFor({ action: 'work.edit', list: 'types', id: 'shoot', seen: status }),
-    askedFor({ action: 'work.remove', list: 'statuses', id: 'cut', seen: null }),
-    askedFor({ action: 'work.remove', list: 'types', id: 'shoot', seen: null }),
-    askedFor({ action: 'work.remove', list: 'statuses', id: 'cut', seen: type }),
+    askedFor({ action: 'work.remove', list: 'statuses', id: 'cut' }),
+    askedFor({ action: 'work.remove', list: 'types', id: 'shoot' }),
+    askedFor({ action: 'work.remove', list: 'statuses', id: 'cut', was: type }),
+    askedFor({ action: 'work.remove', list: 'statuses', id: 'cut', seen: status }),
+    askedFor({ action: 'work.remove', list: 'statuses', id: 'cut', was: makePriority() }),
+    askedFor({ action: 'work.remove', list: 'statuses', id: 'cut', seen: ['LUM-1'] }),
   ];
   assert.deepEqual(
     asked,
-    Array.from({ length: 10 }, () => null),
+    Array.from({ length: 13 }, () => null),
   );
 });
 
-void test('nothing is asked for a field of the workspace’s own, which the server does not keep', () => {
-  const seen = makeWorkStatus({ id: 'cut' });
-  assert.equal(askedFor({ action: 'work.remove', list: 'fields', id: 'cut', seen }), null);
+void test('a field or a set of the workspace’s own, which the server does not keep, is refused as coming later', () => {
+  const was = { id: 'cut', name: 'Client', types: null };
+  assert.throws(
+    () => askedFor({ action: 'work.remove', list: 'fields', id: 'cut', was }),
+    new ComingLaterError('Vikha does not keep fields of a workspace’s own yet'),
+  );
+  assert.throws(
+    () => askedFor({ action: 'set.add', list: 'sets', id: 'cut', seen: null }),
+    new ComingLaterError('Vikha does not keep sets of types and statuses yet'),
+  );
 });

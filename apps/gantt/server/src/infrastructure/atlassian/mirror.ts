@@ -11,6 +11,8 @@
  * that read a part. An item of a project no longer chosen goes, as a deleted one does. Where every project the account
  * may see is chosen, one it no longer sees is no longer chosen: its items go, and come back under the same ids. Every
  * item of a site read before goes ahead of the first of this one: two sites may call their items by the same keys.
+ *
+ * A status the site listed once is known from then on: the histories go on naming one it lists no more.
  */
 import { projectsText } from '@vikha/domain';
 import type { PullState, TaskSource } from '../../application/ports.ts';
@@ -21,6 +23,7 @@ import { isElsewhere as isOfAnother, type CacheState } from './cacheState.ts';
 import { failureOf } from './failure.ts';
 import type { JiraApi } from './jira.ts';
 import { isLeft, projectKeyOf, projectsTold } from './reading.ts';
+import type { ListedStatuses } from './shape.ts';
 import type { SiteProjects } from './tasks.ts';
 
 /** Items fetched at once. */
@@ -39,12 +42,13 @@ function partSaid(missed: number): string {
 
 /**
  * What the pulls before left: the last one's state, whether that was of another site, what is kept of this site's
- * projects, and whether the release before several projects read a Jira project of it: by the tasks its state names, or
- * by the settings kept from it where no state is left.
+ * projects and the statuses it listed, and whether the release before several projects read a Jira project of it: by
+ * the tasks its state names, or by the settings kept from it where no state is left.
  */
 interface Kept {
   readonly state: CacheState;
   readonly before: SiteProjects | null;
+  readonly listed: ListedStatuses;
   readonly isElsewhere: boolean;
   readonly isOfBefore: (key: string) => boolean;
 }
@@ -80,7 +84,7 @@ export class JiraMirror extends CachedItems implements TaskSource {
   /** Fetch what changed since the last pull, forget what was removed, and say so on stderr. */
   async #fetch(): Promise<void> {
     const { site, shape, connected } = this.#api;
-    const { state, before, isElsewhere, isOfBefore } = this.#kept();
+    const { state, before, listed, isElsewhere, isOfBefore } = this.#kept();
     const reading = await this.#api.reading(before);
     const index = await this.#api.index(reading);
     const { stamps } = index;
@@ -102,6 +106,7 @@ export class JiraMirror extends CachedItems implements TaskSource {
       schema: CACHE_SCHEMA,
       fields,
       projects: projectsTold(reading, index, { site, shape, before, isOfBefore }),
+      statuses: { ...listed, ...reading.statuses },
       chosen: projectsText(connected.projects),
       ...(reading.missing.length === 0 ? {} : { isPart: true }),
     });
@@ -109,7 +114,7 @@ export class JiraMirror extends CachedItems implements TaskSource {
     process.stderr.write(`Jira pulled${partSaid(reading.missing.length)}: ${counts}\n`);
   }
 
-  /** What the pulls before left: the state, what is kept of this site's projects, and whose the state is. */
+  /** What the pulls before left: the state, what is kept of this site's projects and statuses, and whose the state is. */
   #kept(): Kept {
     const { site, shape } = this.#api;
     const state = this.cache.state();
@@ -117,7 +122,8 @@ export class JiraMirror extends CachedItems implements TaskSource {
     const isOld = !isElsewhere && state.projects?.ways === undefined;
     const read = state.updated === undefined ? null : new Set(Object.keys(state.updated).map(projectKeyOf));
     const isOfBefore = (key: string): boolean => isOld && (read?.has(key) ?? shape.way?.by === 'carried');
-    return { state, before: this.cache.projectsOf(site), isElsewhere, isOfBefore };
+    const listed = isElsewhere ? {} : (state.statuses ?? {});
+    return { state, before: this.cache.projectsOf(site), listed, isElsewhere, isOfBefore };
   }
 
   /** The kept items the search did not name: those that stay as they were, and those to forget. */

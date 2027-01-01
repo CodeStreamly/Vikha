@@ -35,7 +35,7 @@ function makeKept(over: Partial<KeptTimeOff> = {}): KeptTimeOff {
 
 /** The change the window sends. */
 function makeWindowChange(action: WindowTimeOffChange['action']): WindowTimeOffChange {
-  return { action, by: 'dev-1', comment: '', summary: 's' };
+  return { action, by: 'dev-1', comment: '', summary: 's', seen: null };
 }
 
 void test('AC1: what a person asks for is posted as they entered it, and comes back as kept', async () => {

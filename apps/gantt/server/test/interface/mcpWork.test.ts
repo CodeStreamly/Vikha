@@ -8,15 +8,16 @@
  * Lumen Works kept none of the starting statuses: «Ideas», «In the cut», «Aired»; «Shoot» is its only type of a task.
  */
 import assert from 'node:assert/strict';
-import { USUAL_WORK, type WorkLists } from '@vikha/domain';
+import { USUAL_PRIORITIES } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
+import { USUAL_KEPT } from '../../src/domain/keptWork.ts';
 import { app, tool } from '../agent.ts';
 import { answerIn, makePlaces } from '../agentPlaces.ts';
 import { danasClient, toldBy } from '../grantPeople.ts';
 import { makeEmail } from '../factories.ts';
 import { MemoryWork } from '../memoryWork.ts';
-import { makeLumenWork, makeWorkStatus, makeWorkType, statusCalled, typeCalled } from '../work.ts';
+import { makeLumenWork, makeRoomyWork, makeWorkStatus, makeWorkType, statusCalled, typeCalled } from '../work.ts';
 import { roleWith } from '../oneRight.ts';
 import { makeLumenTasks, makeWorkingAgent, WHY } from '../workingAgent.ts';
 
@@ -34,6 +35,8 @@ test('AC1 AC2: the lists are read with how many of the tasks the person sees eac
   const counted = (tasks: readonly number[], own: readonly number[]): unknown => ({
     statuses: statuses.map((one, at) => ({ ...one, tasks: tasks[at] })),
     types: types.map((one, at) => ({ ...one, tasks: own[at] })),
+    priorities: USUAL_PRIORITIES.priorities.map((one) => ({ ...one, tasks: 0 })),
+    ...{ priority: 'normal', projects: [] },
   });
   assert.deepEqual(
     [await all.call('read_statuses_and_types'), await some.call('read_statuses_and_types')],
@@ -94,18 +97,6 @@ test('AC3: a rename keeps the id and what was not said, and a repeat of it chang
   );
 });
 
-/** Lumen Works' lists with one more status to start in, «Pitches», and one more type of a task, «Interview». */
-function makeRoomyWork(): WorkLists {
-  const { statuses, types } = makeLumenWork();
-  return {
-    statuses: [...statuses, makeWorkStatus({ id: 'pitches', name: 'Pitches', means: 'todo' })],
-    types: [...types, makeWorkType({ id: 'interview', name: 'Interview' })].map((type) => ({
-      ...type,
-      statuses: null,
-    })),
-  };
-}
-
 test('AC4: a status or a type that tasks have is asked where they go, with how many, and stays', async () => {
   const { work, call } = await makeWorkingAgent({ lists: makeRoomyWork() });
   const asked = [
@@ -126,11 +117,11 @@ test('AC4: a status or a type that tasks have is asked where they go, with how m
   );
 });
 
-test('a status is kept by tasks the person does not see too, told of with no number', async () => {
-  const { client, call } = await makeWorkingAgent({ dana: { role: 'member' }, lists: makeRoomyWork() });
+test('one who does not see every task whole changes no list, and is told of no task', async () => {
+  const { client, call, work } = await makeWorkingAgent({ dana: { role: 'member' }, lists: makeRoomyWork() });
   client.members.held.push(roleWith(['settings.change']));
-  const [, said] = await call('remove_status', { status: 'Pitches', ...WHY });
-  assert.match(String(said), /^The status «Pitches» has tasks \(none you see\): /u);
+  const refused = [true, "Only a person who sees every project changes the workspace's settings"];
+  assert.deepEqual([await call('remove_status', { status: 'Pitches', ...WHY }), work.lines], [refused, []]);
 });
 
 test('AC4: a status or a type that tasks have goes once it is said where they go', async () => {
@@ -177,17 +168,19 @@ test('AC5: what work could not go on after is refused in words, and nothing is k
     refused,
     ['It needs a name', taken, taken, last, last, last, last, ends].map((words) => [true, words]),
   );
-  assert.deepEqual([work.lists, work.lines], [makeLumenWork(), []]);
+  assert.deepEqual([work.lists, work.lines], [{ ...USUAL_KEPT, ...makeLumenWork() }, []]);
 });
 
-test('AC5: a status a type could not do without is refused with why', async () => {
+test('AC4 AC5: a status a type could not do without goes only with one said in its place, which the type takes', async () => {
   const lumen = makeLumenWork();
   const spare = makeWorkStatus({ id: 'spare', name: 'Spare', means: 'todo' });
-  const { call } = await makeWorkingAgent({ lists: { ...lumen, statuses: [...lumen.statuses, spare] } });
-  assert.deepEqual(await call('remove_status', { status: 'ideas', to: 'spare', ...WHY }), [
+  const { work, call } = await makeWorkingAgent({ lists: { ...lumen, statuses: [...lumen.statuses, spare] } });
+  assert.deepEqual(await call('remove_status', { status: 'ideas', ...WHY }), [
     true,
     'A type goes through it and could not start or finish without it',
   ]);
+  const [isError] = await call('remove_status', { status: 'ideas', to: 'spare', ...WHY });
+  assert.deepEqual([isError, typeCalled(work.lists, 'shoot').statuses], [false, ['spare', 'aired']]);
 });
 
 test('AC7: one who may not change the settings, or does not see every project, reads the lists and changes none', async () => {
@@ -279,7 +272,7 @@ test('a change lands in the workspace named and in no other', async () => {
   });
   assert.deepEqual(
     [JSON.parse(texts[1] ?? ''), ours.lists, statusCalled(theirs.lists, 'cut').name],
-    [{ workspace: { name: 'Quillbrook', address: 'quillbrook' } }, USUAL_WORK, 'Montage'],
+    [{ workspace: { name: 'Quillbrook', address: 'quillbrook' } }, USUAL_KEPT, 'Montage'],
   );
 });
 

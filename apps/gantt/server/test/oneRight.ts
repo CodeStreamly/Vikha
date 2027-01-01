@@ -108,7 +108,7 @@ async function toolAnswer(dana: DanasClient, { tool: [name, args] }: Work): Prom
 }
 
 /** What one is answered whose role has these acts: on the page and by an agent, each in a workspace of its own. */
-async function answeredWith(ticks: readonly Tick[], work: Work): Promise<readonly Answered[]> {
+export async function answeredWith(ticks: readonly Tick[], work: Work): Promise<readonly Answered[]> {
   return [await answeredOnPage(ticks, work.page), await toolAnswer(await danaWith(ticks), work)];
 }
 

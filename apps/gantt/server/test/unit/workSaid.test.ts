@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { USUAL_WORK, workWith, type WorkLists } from '@vikha/domain';
 import { test } from 'vitest';
 import { WorkRefusedError } from '../../src/domain/changingWork.ts';
+import { RefusedError } from '../../src/domain/recording.ts';
 import { workSaid, type WorkSaid } from '../../src/domain/workSaid.ts';
 import { makeMilestone } from '../planning.ts';
 import { makeLumenWork, makeWorkStatus, makeWorkType, statusCalled, typeCalled } from '../work.ts';
@@ -177,4 +178,44 @@ function whyKept(sees: number): unknown {
 
 test('tasks one does not see keep a status too, and are told of with no number', () => {
   assert.deepEqual([3, 2, 0].map(whyKept), ['3', '2 you see, and more', 'none you see']);
+});
+
+/** Two bugs, and the bug said to be removed over a reading of them, each with an answer of its own. */
+function bugGone(...answers: { readonly to: string; readonly status?: string }[]): ReturnType<typeof workSaid> {
+  const items = ['ACME-1', 'ACME-2'].map((key) => makeMilestone({ key, kind: 'bug' }));
+  const each = answers.map((one, at) => ({ task: `ACME-${String(at + 1)}`, ...one }));
+  const said = { action: 'work.remove', list: 'types', entry: 'Bug', ...{ each, mark: 'read' } } as const;
+  const held = { ...USUAL_WORK, types: [...USUAL_WORK.types, makeWorkType({ statuses: ['todo', 'done'] })] };
+  return workSaid(held, said, { items, seen: items, id: 'new-1' });
+}
+
+test('#821 AC2: with an answer for every task none is needed for all, and each is meant by its name', () => {
+  const { to, each, mark } = bugGone({ to: 'Story' }, { to: 'Research', status: 'To Do' });
+  assert.deepEqual([to, mark], [undefined, 'read']);
+  assert.deepEqual(each, { 'ACME-1': { to: 'story' }, 'ACME-2': { to: 'own-type', state: 'todo' } });
+  const through = 'No status of «Research» is called «blocked». There are: «To Do» (todo), «done» (done)';
+  assert.throws(() => bugGone({ to: 'Research', status: 'blocked' }), new RefusedError(through));
+  assert.equal(bugGone({ to: 'Story', status: 'Blocked' }).each?.['ACME-1']?.state, 'blocked');
+});
+
+test('#821 AC4: an agent’s removal is asked of the types with the status said in its place, over a reading or not', () => {
+  const shipped = makeWorkStatus({ id: 'shipped', name: 'Shipped', means: 'done' });
+  const held = { statuses: [...USUAL_WORK.statuses, shipped], types: [makeWorkType({ statuses: ['todo', 'done'] })] };
+  const gone = { action: 'work.remove', list: 'statuses', entry: 'done' } as const;
+  const stuck = ['id', 'type', 'A type goes through it and could not start or finish without it'];
+  const through = [{ mark: 'read' }, {}].map(
+    (over) => made(held, { ...gone, to: 'Shipped', ...over }).work.types[0]?.statuses,
+  );
+  const taken = ['todo', 'shipped'];
+  assert.deepEqual([through, refusalOf(held, gone)], [[taken, taken], stuck]);
+});
+
+test('AC5: the only type of its level is said to be the last one, wherever its tasks are said to go', () => {
+  const last = 'It is the last one: tasks need a status to start with, one to finish with, and a type on every level';
+  const gone = { action: 'work.remove', list: 'types', entry: 'epic' } as const;
+  const each = [{ task: 'ACME-1', to: 'Story' }];
+  assert.deepEqual(
+    [gone, { ...gone, to: 'Story' }, { ...gone, each, mark: 'read' }].map((said) => refusalOf(USUAL_WORK, said)),
+    Array.from({ length: 3 }, () => ['id', 'last', last]),
+  );
 });

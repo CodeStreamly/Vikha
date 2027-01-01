@@ -16,7 +16,7 @@ import type { TeamToml } from '../../domain/team.ts';
 import { ahead } from './calendar.ts';
 import { studioCards } from './cards.ts';
 import { moneyOf, studioOverheads, studioTools } from './ledger.ts';
-import { studioOwnProjects } from './ownProjects.ts';
+import { OWN_PROJECT, studioOwnProjects } from './ownProjects.ts';
 import { studioOwnTasks } from './ownTasks.ts';
 import { studioTeam } from './people.ts';
 import { projectsUntil } from './projects.ts';
@@ -86,6 +86,22 @@ export const STUDIO: DemoContent = {
   work: [
     { action: 'work.add', list: 'statuses', entry: { name: 'With the client', means: 'waiting' } },
     { action: 'work.add', list: 'types', entry: { name: 'Design review', level: 'task', statuses: null } },
+  ],
+  priorities: [
+    {
+      action: 'priority.add',
+      entry: { name: 'Someday', color: 'blue', note: 'An idea worth keeping, which nobody waits for' },
+    },
+  ],
+  chosen: [
+    {
+      project: OWN_PROJECT,
+      said: {
+        priorities: ['high', 'normal', 'low'],
+        first: 'normal',
+        notes: [{ priority: 'high', note: 'The site cannot open without it' }],
+      },
+    },
   ],
   get photos() {
     return studioFile().photos.map(([email, file]) => ({ email, picture: photoOf(file) }));

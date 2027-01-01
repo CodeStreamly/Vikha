@@ -9,7 +9,6 @@
  * saved in between is lost. The rules of what may be done are `changingWork.ts`'s.
  */
 import {
-  compared,
   removalTargets,
   type GanttItem,
   type WorkAsked,
@@ -19,8 +18,11 @@ import {
   type WorkMeaning,
   type WorkRemoving,
 } from '@vikha/domain';
+import type { Answering } from './answeredTasks.ts';
+import { answersSaid, type AnswersSaid } from './answersSaid.ts';
 import { workChanged, WorkRefusedError, type WorkChanged } from './changingWork.ts';
 import { RefusedError } from './recording.ts';
+import { answersTo, called, listed, meant, type Entry } from './entriesSaid.ts';
 import { tasksWith } from './workCounts.ts';
 
 /** A status or a type added. */
@@ -41,8 +43,8 @@ type Editing = { readonly action: 'work.edit'; readonly entry: string; readonly 
   | { readonly list: 'types'; readonly statuses?: readonly string[] | null | undefined }
 );
 
-/** A status or a type removed, and where its tasks go. */
-interface Removing {
+/** A status or a type removed, and where its tasks go, all of them or each its own way. */
+interface Removing extends AnswersSaid {
   readonly action: 'work.remove';
   readonly list: WorkEntry['list'];
   readonly entry: string;
@@ -54,45 +56,6 @@ export type WorkSaid = Adding | Editing | Removing;
 
 /** What a refusal calls an entry of each list. */
 const NOUNS = { statuses: 'status', types: 'type' } as const;
-
-/** What the page calls the starting entries in English, where it is not their id. */
-const WORDS: ReadonlyMap<string, string> = new Map([
-  ['todo', 'To Do'],
-  ['progress', 'In Progress'],
-  ['review', 'In Review'],
-  ['epic', 'Milestone epic'],
-  ['subtask', 'Sub-task'],
-]);
-
-/** An entry of either list. */
-type Entry = WorkEntry['entry'];
-
-/** What an entry is called: its name, else the word the page shows in English. */
-function called({ id, name }: Entry): string {
-  return name ?? WORDS.get(id) ?? id;
-}
-
-/** Whether this is the entry's id or what it is called. */
-function answersTo(entry: Entry, said: string): boolean {
-  return [entry.id, called(entry)].some((word) => compared(word) === compared(said));
-}
-
-/** The entries as a refusal lists them. */
-function listed(entries: readonly Entry[]): string {
-  return `There are: ${entries.map((entry) => `«${called(entry)}» (${entry.id})`).join(', ')}`;
-}
-
-/**
- * The one entry said.
- *
- * @throws RefusedError with what there is when none is meant, or more than one.
- */
-export function meant<One extends Entry>(entries: readonly One[], said: string, noun: string): One {
-  const [first, ...more] = entries.filter((entry) => answersTo(entry, said));
-  if (first === undefined) throw new RefusedError(`No ${noun} is called «${said}». ${listed(entries)}`);
-  if (more.length === 0) return first;
-  throw new RefusedError(`More than one ${noun} is called «${said}»: use its other name or its id. ${listed(entries)}`);
-}
 
 /** The ids of the statuses said, each once; null for every one. */
 function idsOf({ statuses }: WorkLists, said: readonly string[] | null): string[] | null {
@@ -158,6 +121,23 @@ function countSaid(known: number, isMore: boolean): string {
   return known === 0 ? 'none you see' : `${String(known)} you see, and more`;
 }
 
+/** Where the tasks of a removed entry may go. */
+type Places = readonly WorkEntry['entry'][];
+
+/** The answers for single tasks, each to one of these places, a task given a type in a status its tasks go through. */
+function answeredIn(held: WorkLists, said: Removing, places: Places): Pick<Answering, 'each' | 'mark'> {
+  return answersSaid(said, ({ to, status }) => {
+    const place = meant(places, to, placeOf(said));
+    if (status === undefined) return { to: place.id };
+    const { statuses: through } = { statuses: null, ...place };
+    const there = held.statuses.filter(({ id }) => through?.includes(id) ?? true);
+    return { to: place.id, state: meant(there, status, `status of «${called(place)}»`).id };
+  });
+}
+
+/** What a refusal calls what the tasks of a removed entry may get. */
+const placeOf = ({ list }: Removing): string => `${NOUNS[list]} its tasks may go to`;
+
 /**
  * The entry removed.
  *
@@ -166,13 +146,17 @@ function countSaid(known: number, isMore: boolean): string {
  */
 function removed(held: WorkLists, said: Removing, { items, seen }: Tasks): WorkChanged {
   const { was, asked } = leaving(held, said);
-  const alone = workChanged(held, asked, was.entry.id);
+  const going = (answers: Partial<Answering> = {}): WorkChanged =>
+    workChanged(held, { ...asked, ...answers }, was.entry.id);
   const [noun, targets] = [NOUNS[said.list], removalTargets(held, was)];
   const places = [...held[said.list]].filter(({ id }) => targets.includes(id));
-  if (said.to !== undefined) {
-    const to = meant(places, said.to, `${noun} its tasks may go to`).id;
-    return workChanged(held, { ...asked, to }, was.entry.id);
+  if (places.length === 0) return going();
+  const answers = answeredIn(held, said, places);
+  if (said.to !== undefined || answers.mark !== undefined) {
+    const to = said.to === undefined ? null : meant(places, said.to, placeOf(said)).id;
+    return going({ to, ...answers });
   }
+  const alone = going();
   const [tasks, known] = [tasksWith(held, items, was), tasksWith(held, seen, was)];
   if (tasks === 0) return alone;
   const has = `The ${noun} «${called(was.entry)}» has tasks (${countSaid(known, tasks > known)})`;

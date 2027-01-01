@@ -34,7 +34,7 @@ const BY_AGENT: Shared = [
   ['POST /api/problems/checks', ['switch_check']],
   ['POST /api/problems/marks', ['mark_task']],
   ['POST /api/projects', ['create_project']],
-  ['POST /api/projects/:id', ['change_project']],
+  ['POST /api/projects/:id', ['change_project', 'choose_priorities']],
   ['POST /api/refresh', ['refresh_plan']],
   ['POST /api/tasks', ['create_task']],
   ['POST /api/tasks/:key', ['change_task']],
@@ -44,7 +44,10 @@ const BY_AGENT: Shared = [
   ['POST /api/workspace/delete', ['delete_workspace']],
   [
     'POST /api/workspace/work',
-    ['add_status', 'add_type', 'change_status', 'change_type', 'remove_status', 'remove_type'],
+    [
+      ...['add_status', 'add_type', 'change_status', 'change_type', 'remove_status', 'remove_type'],
+      ...['add_priority', 'change_priority', 'order_priorities', 'remove_priority'],
+    ],
   ],
   ['PUT /api/match', ['match_tracker_person']],
 ];

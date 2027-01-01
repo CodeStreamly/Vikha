@@ -83,6 +83,25 @@ test('a payment paid, taken out, before the work or of a milestone they are not 
   assert.equal(seenBy({ acceptance: ALL }, makeSite(closed)).payDays, undefined);
 });
 
+test('a day of ongoing work comes with that work, by its name and dates, also when the plan is narrowed again', () => {
+  const plan = makeSite([makeReleased()], { items: [makeMilestone({ key: 'AC-1', loe: true, assignee: 'omar' })] });
+  const sent = [{ acceptance: ALL }, { payments: ALL }, { risks: ALL }].map((can) => seenBy(can, plan));
+  const [day] = sent;
+  assert.ok(day !== undefined);
+  assert.deepEqual(
+    [...sent, seenBy({ acceptance: ALL }, day)].map(({ items, payDays }) => [
+      items.map(({ key, loe, assignee }) => [key, loe, assignee]),
+      payDays?.length,
+    ]),
+    [
+      [[['AC-1', true, null]], 1],
+      [[['AC-1', true, null]], undefined],
+      [[], undefined],
+      [[['AC-1', true, null]], 1],
+    ],
+  );
+});
+
 test('one who sees the payments, one who sees neither, and one of another project are told of no such day', () => {
   const plan = makeSite([makeReleased()]);
   const sent = [

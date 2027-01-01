@@ -8,7 +8,8 @@
  * the projects somebody has a role on or reaches by a role for all of them; the tasks (`seenItems.ts`); the payments and
  * the procurements (`seenMoney.ts`); the hours by the load of whoever logged them (`seenHours.ts`); a person's card
  * (`seenCards.ts`), days away (`seenTimeOff.ts`) and the public holidays (`seenHolidays.ts`); what was decided about the
- * problems (`seenDecisions.ts`). The tasks' statuses and types are everyone's.
+ * problems (`seenDecisions.ts`). The tasks' statuses and types are everyone's, their priorities the workspace's own
+ * people's (`seenPriorities.ts`).
  *
  * What stays names only what the person sees: a parent, epic or invoice task not seen is null, a blocked task, a blocker
  * or a fee's payment not seen is left out of its list, a history names no project not seen, and of the people only those
@@ -35,6 +36,7 @@ import { withItemsSeen } from './seenItems.ts';
 import { namedOnInvoiceTasks, withMoneySeen } from './seenMoney.ts';
 import { without } from './recording.ts';
 import { withPeopleReached } from './seenPeople.ts';
+import { withPrioritiesSeen } from './seenPriorities.ts';
 import { LEFT_OUT_NOTE } from './taskPrefix.ts';
 import { TIME_OFF_NOTE } from './timeOff.ts';
 
@@ -65,7 +67,7 @@ function withNamingsSeen(plan: GanttPlan, rights: Rights): GanttPlan {
 function recordsSeen(plan: GanttPlan, { rights, places }: Viewer): GanttPlan {
   const placed = withMoneySeen(withItemsSeen(plan, rights, places), plan, rights);
   const logged = { ...placed, worklogs: hoursUntold(placed.worklogs, rights) };
-  return withDecisionsSeen(withNamingsSeen(logged, rights), rights);
+  return withPrioritiesSeen(withDecisionsSeen(withNamingsSeen(logged, rights), rights), rights);
 }
 
 /**

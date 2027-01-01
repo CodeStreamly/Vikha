@@ -34,6 +34,13 @@ async function say(tasks: OwnTasksService, { asker, key }: SaidOn, said: DemoTas
   }
 }
 
+/** Say the true days of this task's work, where they are not those Vikha counts. */
+async function sayDays(tasks: OwnTasksService, { asker, key }: SaidOn, days: DemoTaskAsked['days']): Promise<void> {
+  if (days === undefined) return;
+  const { comment, ...task } = days;
+  await tasks.change(asker, key, { was: {}, task, comment });
+}
+
 /** The task as it is asked for, its project and the tasks it names found by their names among these. */
 function named({ task }: DemoTaskAsked, called: ReadonlyMap<string, string>): NewTask {
   const idOf = (name?: string | null): string | null => [...called].find(([one]) => one === name)?.[1] ?? null;
@@ -42,7 +49,7 @@ function named({ task }: DemoTaskAsked, called: ReadonlyMap<string, string>): Ne
 }
 
 /**
- * Make the demo's own tasks, each with what is said on it and the status it went on to, for this reason.
+ * Make the demo's own tasks, each with what is said on it, its true days and the status it went on to, for this reason.
  *
  * @remarks
  * Nobody else is in the workspace yet, so what a task was before it went on is not compared.
@@ -56,6 +63,7 @@ export async function taskDemo(sources: TaskingSources, content: DemoContent, co
     const { key } = await tasks.add(asker, { task: named(asked, called), comment });
     called.set(asked.task.title, key);
     await say(tasks, { asker, key }, asked.said);
+    await sayDays(tasks, { asker, key }, asked.days);
     if (asked.moved === null) continue;
     const { state, comment: why } = asked.moved;
     await tasks.change(asker, key, { was: {}, task: { state }, comment: why });

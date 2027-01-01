@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NotConnectedError, ServerFailureError } from '../../../src/application/ports.ts';
 import { open, openedAgain, refresh } from '../../../src/application/loadPlan.ts';
+import { prepare } from '../../../src/domain/plan.ts';
 import { makeSync, plan, reporter, source } from '../../fixtures.ts';
 import { PROJECT } from '../../ownTasks.ts';
 
@@ -47,10 +48,22 @@ void test('#378: only a pull that found no tracker says none is connected, the e
   );
 });
 
-void test('#268: with no tracker connected refresh rejects as GanttApp reads it calmly, never as a failed one', async () => {
-  const none = new NotConnectedError('No tracker account');
-  const refused: unknown = await refresh(source(none, plan())).catch((error: unknown) => error);
-  assert.deepEqual([refused === none, none.notConnected], [true, true]);
+void test('#268: with no tracker connected refresh brings the plan as it is kept now, and says that none is', async () => {
+  const [none, kept] = [new NotConnectedError('No tracker account'), plan([])];
+  const from = source(none, kept);
+  assert.deepEqual(await refresh(from), { data: prepare(kept), notConnected: true });
+  assert.deepEqual(from.calls, ['refresh', 'last']);
+});
+
+void test('with no tracker connected and the kept plan out of reach refresh rejects as a failed one', async () => {
+  const away = new Error('no server');
+  await assert.rejects(refresh(source(new NotConnectedError('No tracker account'), away)), away);
+});
+
+void test('a refresh that failed asks for no kept plan: GanttApp keeps the one it has', async () => {
+  const from = source(new Error('Jira down'), plan());
+  await assert.rejects(refresh(from), /Jira down/u);
+  assert.deepEqual(from.calls, ['refresh']);
 });
 
 void test('an empty plan is the empty state, not an error', async () => {

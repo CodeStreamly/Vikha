@@ -10,6 +10,7 @@ import type { SavingStores } from '../../src/application/savingStores.ts';
 import { httpKept } from '../../src/infrastructure/httpKept.ts';
 import { fakeServer } from '../fixtures.ts';
 import { makeOwnTask } from '../ownTasks.ts';
+import { makeKeptLists } from '../workLists.ts';
 
 /** Who changes what is kept, and in words what. */
 const SAID = { by: 'dev-1', comment: '', summary: 's' };
@@ -23,7 +24,7 @@ function fakeKept(): { readonly calls: readonly string[]; readonly stores: Savin
     timeOff: {},
     person: {},
     notes: {},
-    work: { statuses: [], types: [] },
+    work: makeKeptLists(),
     task: makeOwnTask(),
   };
   const { calls, fetchFn } = fakeServer(200, kept);
@@ -48,7 +49,10 @@ const ASKED: readonly [keyof SavingStores, (stores: SavingStores) => Promise<unk
   [
     'timeOff',
     ({ timeOff }) =>
-      timeOff.save({ person: 'dev-1', from: '2026-12-07', to: '2026-12-09' }, { action: 'timeOff.ask', ...SAID }),
+      timeOff.save(
+        { person: 'dev-1', from: '2026-12-07', to: '2026-12-09' },
+        { action: 'timeOff.ask', seen: null, ...SAID },
+      ),
     'POST /api/time-off',
   ],
   [

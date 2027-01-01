@@ -1,23 +1,24 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A task kept in Vikha said in words, as an agent says it: its project, its type and its status by what each is called,
- * and any task it names by a key that one has or had.
+ * A task kept in Vikha said in words, as an agent says it: its project, its type, its status and its priority by what
+ * each is called, and any task it names by a key that one has or had.
  *
  * @remarks
- * The type and the status are looked up in the lists held as the save is made, the project and the tasks on the plan as
- * the person asking sees it. A key no task there has is left as it was said, for the rules of the save to refuse.
+ * The type, the status and the priority are looked up in the lists held as the save is made, the project and the tasks
+ * on the plan as the person asking sees it. A key no task there has is left as it was said, for the rules of the save to refuse.
  *
  * @security every project and task named - one the person asking does not see is told as one there is none of, and no
  *   type or status is chosen by it
  */
 import type { GanttItem, GanttPlan, TaskAdding, TaskDraft, WorkLevel, WorkLists, WorkStatus } from '@vikha/domain';
+import { prioritiesIn, type KeptWork } from './keptWork.ts';
 import { standingOf, type TasksHeld } from './ownTasks.ts';
 import { projectNamed } from './projects.ts';
 import { RefusedError } from './recording.ts';
 import { TaskRefusedError } from './taskRefusals.ts';
 import { nearestStatus } from './workCounts.ts';
-import { meant } from './workSaid.ts';
+import { meant } from './entriesSaid.ts';
 
 /** A task to make said in words: what it is called and where; a type or a status left out is chosen for it. */
 type TaskNamed = Pick<TaskDraft, 'title' | 'project'> & Partial<TaskDraft>;
@@ -59,6 +60,12 @@ function projectMeant({ projects }: Seen, said: string): string {
   );
 }
 
+/** What a task's words are looked up in beside the plan: the lists, and the project it is of when no other is said. */
+interface SaidOver {
+  readonly work: KeptWork;
+  readonly project: string | null;
+}
+
 /** The place said: its project by the id, the task over it and those it blocks by the keys they have now. */
 function placeMeant(seen: Seen, { project, parent, blocks }: Partial<TaskDraft>): Partial<TaskDraft> {
   return {
@@ -69,17 +76,25 @@ function placeMeant(seen: Seen, { project, parent, blocks }: Partial<TaskDraft>)
 }
 
 /**
- * The fields said, each name among them as the id or the key of what it names.
+ * The fields said, each name among them as the id or the key of what it names; a priority one of the task's project.
  *
- * @throws RefusedError with what there is when a project, a type or a status is called so by none, or by more than one.
+ * @throws RefusedError with what there is when a project, a type, a status or a priority is called so by none, or by
+ *   more than one.
  */
-export function fieldsMeant({ types, statuses }: WorkLists, seen: Seen, said: Partial<TaskDraft>): Partial<TaskDraft> {
-  const { kind, state } = said;
+export function fieldsMeant<Said extends Partial<TaskDraft>>(
+  { work, project: own }: SaidOver,
+  seen: Seen,
+  said: Said,
+): Said {
+  const { kind, state, priority } = said;
+  const place = placeMeant(seen, said);
+  const { priorities } = prioritiesIn(work, place.project ?? own);
   return {
     ...said,
-    ...placeMeant(seen, said),
-    ...(kind === undefined ? {} : { kind: meant(types, kind, 'type').id }),
-    ...(state === undefined ? {} : { state: meant(statuses, state, 'status').id }),
+    ...place,
+    ...(kind === undefined ? {} : { kind: meant(work.types, kind, 'type').id }),
+    ...(state === undefined ? {} : { state: meant(work.statuses, state, 'status').id }),
+    ...(typeof priority === 'string' ? { priority: meant(priorities, priority, 'priority of this project').id } : {}),
   };
 }
 
@@ -108,7 +123,7 @@ function stateUsual({ types, statuses }: WorkLists, kind: string): string {
  * @throws as {@link fieldsMeant}; TaskRefusedError when there is no type or no status to choose.
  */
 export function newTaskMeant(held: TasksHeld, seen: Seen, said: TaskNamed): TaskAdding['task'] {
-  const fields = fieldsMeant(held.work, seen, said);
+  const fields = fieldsMeant({ work: held.work, project: null }, seen, said);
   const { kind = kindUsual(held, seen, fields.parent) } = fields;
   return { ...said, ...fields, kind, state: fields.state ?? stateUsual(held.work, kind) };
 }

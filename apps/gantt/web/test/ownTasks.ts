@@ -34,6 +34,9 @@ const [MADE, NOW] = ['2026-12-01', '2026-12-03T14:05'];
 /** How the chart draws a type of each level. */
 const TYPES = { over: 'epic', task: 'task', sub: 'subtask' } as const;
 
+/** The priorities the design system draws. */
+const DRAWN = ['high', 'normal', 'low'] as const;
+
 /** «Checkout» of the shop, a task of the starting type, not started; as the server sends it. */
 export function makeOwnTask(over: Partial<WindowTask> = {}): WindowTask {
   return {
@@ -54,13 +57,14 @@ export const makeTaskAsked = (over: Partial<TaskAdding['task']> = {}): TaskAddin
   ...over,
 });
 
-/** The shop's plan with these tasks and the workspace's lists, as the page has it open. */
+/** The shop's plan with these tasks and the workspace's lists, as the page has it open; `projects` in place of the shop alone. */
 export function makeOpenedShop(
   items: readonly WindowTask[],
   work: WorkLists,
+  projects: PulledPlan['projects'] = [PROJECT],
 ): Extract<Opened, { readonly plan: PulledPlan }> {
   const people = [{ id: 'dev-1', name: 'Dana Reyes', short: 'Dana', norm: 40 }];
-  const shop = { ...plan([]), jiraBase: '', projects: [PROJECT], people, items: [...items], work };
+  const shop = { ...plan([]), jiraBase: '', projects, people, items: [...items], work };
   return { plan: shop, strip: '', state: 'ready' };
 }
 
@@ -173,9 +177,10 @@ export class FakeOwnTasks implements OwnTasksStore {
     ];
     const { project, ...draft } = taskKept(said, type.level, status.means);
     const [means, over] = [drawnMeaning(status.means), said.parent === null ? undefined : this.tasks.get(said.parent)];
+    const priority = DRAWN.find((one) => one === draft.priority) ?? null;
     const line = { field: 'title', from: task.title, to: draft.title, by: 'dev-1', at: NOW, comment } as const;
     return this.put({
-      ...{ ...task, ...draft, ...means, project: project ?? PROJECT.id },
+      ...{ ...task, ...draft, ...means, priority, project: project ?? PROJECT.id },
       ...{ type: TYPES[type.level], kindName: type.name, statusName: status.name },
       epic: over?.type === 'epic' ? over.key : (over?.epic ?? null),
       history: [...task.history, line],

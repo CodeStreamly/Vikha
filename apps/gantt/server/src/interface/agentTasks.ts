@@ -12,7 +12,7 @@
  *
  * @security every save - its author is the person the client acts for; only the workspace's key names another
  */
-import type { GanttItem, TaskDraft } from '@vikha/domain';
+import type { GanttItem, TaskDraft, WorkDays } from '@vikha/domain';
 import { z } from 'zod';
 import { authorOf } from '../application/author.ts';
 import { NotFoundError } from '../application/money.ts';
@@ -28,7 +28,7 @@ import { AGENT, AUTHOR } from './agentRecords.ts';
 import { ADDS, READS, tool } from './agentToolSpec.ts';
 import { CHANGES, NAMED } from './agentWork.ts';
 import type { Services } from './services.ts';
-import { COMMENT, SOME } from './taskBodies.ts';
+import { CHANGED, COMMENT, SOME } from './taskBodies.ts';
 
 /** The task a tool is about. */
 const TASK = z.string().trim().min(1).max(64).describe('The key of the task, one it has or had');
@@ -40,6 +40,10 @@ const PROJECT = z
   .max(200)
   .describe('A project that keeps its tasks in Vikha, by its id, its name, its code or a former name');
 
+/** What an agent is told of a task's priority. */
+const RANKED =
+  'The priority, by its id or its name, one its project works with (read_statuses_and_types says when to choose each); null: the one a new task of the project gets';
+
 /** The fields of the form an agent may say, a word told of those whose name does not say it all. */
 const FORM = {
   ...SOME.omit({ kind: true, state: true }).shape,
@@ -49,7 +53,7 @@ const FORM = {
   parent: SOME.shape.parent.describe('The milestone of a task or the task of a sub-task, by its key; null: none'),
   assignee: SOME.shape.assignee.describe('Who does it, by id (read_people); null: nobody'),
   owner: SOME.shape.owner.describe('Who answers for a milestone, by id (read_people)'),
-  priority: SOME.shape.priority.describe('null: normal'),
+  priority: SOME.shape.priority.describe(RANKED),
   labels: SOME.shape.labels.describe('All its labels, in place of those it had; null: none'),
   blocks: SOME.shape.blocks.describe('The keys of all the tasks it blocks, in place of those it did'),
   ai: SOME.shape.ai.describe('true: done with AI; null: not said'),
@@ -61,6 +65,11 @@ const KEPT =
   'A milestone alone keeps owner, and never parent or ai; a sub-task alone estimate and remaining, in hours, the ' +
   'estimate fixed once its work starts; a task alone priority, labels, criteria, repo, components and agents; a blocked one blockedNote.';
 
+/** The same of a change, and what the days said of the work are for. */
+const KEPT_CHANGED =
+  'Vikha counts the days its work began and closed; began and closed say the true ones of work done before it was ' +
+  `written here. ${KEPT}`;
+
 /** A task to make. */
 const CREATE = z.strictObject({
   ...FORM,
@@ -71,7 +80,17 @@ const CREATE = z.strictObject({
 });
 
 /** A task to change. */
-const CHANGE = z.strictObject({ task: TASK, ...FORM, ...AUTHOR });
+const CHANGE = z.strictObject({
+  task: TASK,
+  ...FORM,
+  began: CHANGED.shape.began.describe(
+    'The day its work truly began, said of one that has begun; null: the day Vikha counts',
+  ),
+  closed: CHANGED.shape.closed.describe(
+    'The day it was truly finished or cancelled, said of one that is; null: the day Vikha counts',
+  ),
+  ...AUTHOR,
+});
 
 /** A comment to add. */
 const SAY = z.strictObject({
@@ -83,11 +102,14 @@ const SAY = z.strictObject({
   by: AUTHOR.by,
 });
 
-/** The fields of the form as an agent says them. */
-type Said = Omit<Partial<TaskDraft>, 'kind' | 'state'> & { readonly type?: string; readonly status?: string };
+/** The fields of a task as an agent says them. */
+type Said = Omit<Partial<TaskDraft & WorkDays>, 'kind' | 'state'> & {
+  readonly type?: string;
+  readonly status?: string;
+};
 
 /** The same fields by the form's names, the type and the status still in words. */
-function formOf({ type, status, ...rest }: Said): Partial<TaskDraft> {
+function formOf({ type, status, ...rest }: Said): Partial<TaskDraft & WorkDays> {
   return {
     ...rest,
     ...(type === undefined ? {} : { kind: type }),
@@ -168,8 +190,9 @@ export const TASKS: readonly Registering[] = [
     ...{ name: 'read_task', title: 'Read one task whole', hints: READS, input: z.object({ task: TASK }) },
     description:
       'One task with all that is kept of it: its description, its acceptance criteria, its comments and its ' +
-      'history, who changed what, when and why. A task of a tracker is told as far as Vikha reads it. type and ' +
-      'status are the chart’s words; kind and state are the ids of the workspace’s own (read_statuses_and_types).',
+      'history, who changed what, when and why; began is the day its work began, null while it has not begun, or no ' +
+      'day of it is known. A task of a tracker is told as far as Vikha reads it. type and status are the chart’s ' +
+      'words; kind and state are the ids of the workspace’s own (read_statuses_and_types).',
     run: async (services, { task }, caller) =>
       answeredWith(readFor(services.tasks, await viewerIn(services, caller), task)),
   }),
@@ -188,7 +211,7 @@ export const TASKS: readonly Registering[] = [
       'Changes the fields named of a task kept in Vikha and leaves the others as they are; null empties a field. ' +
       'Each change is a line of its history: from what, to what, by whom, when and why. Nothing is deleted: a task ' +
       'no longer needed goes to a status that means canceled. A milestone sent to another project takes the tasks ' +
-      `under it along. A task of a tracker is not changed here. ${KEPT}`,
+      `under it along. A task of a tracker is not changed here. ${KEPT_CHANGED}`,
     run: async (services, { by, ...sent }, caller) => answeredWith(change(await savingFor(services, caller, by), sent)),
   }),
   tool({

@@ -40,6 +40,10 @@ export class MemoryStudio implements DemoContent {
   readonly carded: DemoCard[] = [];
   /** The statuses and types it adds: none unless a test says. */
   readonly work: WorkAdding[] = [];
+  /** The priorities it adds: none unless a test says. */
+  readonly priorities: DemoContent['priorities'] = [];
+  /** The priorities its own projects work with: every one unless a test says. */
+  readonly chosen: DemoContent['chosen'] = [];
   /** The projects it keeps in Vikha alone: none unless a test says. */
   readonly owned: ProjectAsked[] = [];
   /** The days its team was asked for. */

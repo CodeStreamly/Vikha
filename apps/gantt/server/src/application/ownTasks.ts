@@ -104,9 +104,10 @@ export class OwnTasksService {
    */
   async changeSaid(asker: TaskAsker, said: string, { task, comment }: Omit<TaskChanging, 'was'>): Promise<GanttItem> {
     const seen = await this.#seen(asker);
+    const project = itemCalled(seen.items, said)?.project ?? null;
     return this.#changed(asker, keyMeant(seen, said), ({ work }) => ({
       was: {},
-      task: fieldsMeant(work, seen, task),
+      task: fieldsMeant({ work, project }, seen, task),
       comment,
     }));
   }

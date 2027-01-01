@@ -6,9 +6,9 @@
  */
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { USUAL_WORK } from '@vikha/domain';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
+import { USUAL_KEPT } from '../../src/domain/keptWork.ts';
 import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
@@ -41,9 +41,9 @@ test('every workspace made before it gets the statuses and types Vikha always ha
     const ids = await twoWorkspaces(db);
     await rollBackThrough(db, WORK);
     const didGo = await isGone(db);
-    await runFile(db, join(MIGRATIONS, WORK));
+    for (const file of [WORK, ...newerThan(WORK).toReversed()]) await runFile(db, join(MIGRATIONS, file));
     const lists = await Promise.all(ids.map((id) => new DbWork(db, scopeFor(id)).read()));
-    assert.deepEqual([didGo, lists], [true, [USUAL_WORK, USUAL_WORK]]);
+    assert.deepEqual([didGo, lists], [true, [USUAL_KEPT, USUAL_KEPT]]);
   });
 }, 120_000);
 

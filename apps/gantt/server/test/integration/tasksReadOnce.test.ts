@@ -8,7 +8,10 @@ import assert from 'node:assert/strict';
 import { sql, type Kysely } from 'kysely';
 import { USUAL_WORK, type WorkAsked, type WorkLists, type WorkStatus } from '@vikha/domain';
 import { test } from 'vitest';
+import type { PriorityChanging } from '../../src/application/ports.ts';
+import { prioritiesChanged } from '../../src/domain/changingPriorities.ts';
 import { workChanged } from '../../src/domain/changingWork.ts';
+import { choiceGiven } from '../../src/domain/givingPriorities.ts';
 import type { OwnTasks } from '../../src/domain/ownTasks.ts';
 import { heldStoresOver } from '../../src/infrastructure/database/heldStores.ts';
 import { DbProjects } from '../../src/infrastructure/database/projects.ts';
@@ -18,6 +21,7 @@ import { DbWork } from '../../src/infrastructure/database/work.ts';
 import { makeEmail } from '../factories.ts';
 import { makeHarbor } from '../ownProjects.ts';
 import { makeSaid, makeTaskAdding, makeTaskChanging } from '../ownTasks.ts';
+import { makeChoice, makePriorityAdded, makePriorityGiven, makePriorityRemoved } from '../priorities.ts';
 import { makeProjectStep } from '../projects.ts';
 import { makeMoving, makeStatusAdded, makeStatusEdited, makeStatusRemoved, statusCalled } from '../work.ts';
 import { bytesOf } from './bytesRead.ts';
@@ -44,6 +48,14 @@ async function heldMany(db: Kysely<Database>): Promise<DbTasks> {
   await described(db);
   await store.all();
   return store;
+}
+
+/** The stores of a server that holds all the tasks of such a workspace. */
+async function holdingMany(db: Kysely<Database>): Promise<ReturnType<ReturnType<typeof heldStoresOver>['of']>> {
+  await heldMany(db);
+  const stores = heldStoresOver(db).of(await copyWorkspaceId(db));
+  await stores.ownTasks.all();
+  return stores;
 }
 
 /** One task called otherwise through this server, and the plan's tasks read there after it, as a save of the page does. */
@@ -96,6 +108,30 @@ test('AC5: a server that starts reads the tasks once, though it saves one before
   });
 });
 
+/** A change of the workspace's priorities, kept by this store. */
+const rankedIn = (work: DbWork, change: PriorityChanging): Promise<WorkLists> =>
+  work.rank(change, { by: makeEmail(), comment: '', moving: makeMoving() });
+
+/** A change of the workspace's priorities, kept by a server that holds none of its tasks. */
+const ranked = (db: Kysely<Database>, change: PriorityChanging): Promise<unknown> =>
+  rankedIn(new DbWork(db, COPY_WORKSPACE), change);
+
+test('#808: a priority added and removed among many tasks brings none of those this server holds', async () => {
+  await withWorkspace(async (db) => {
+    const { ownTasks, work } = await holdingMany(db);
+    const later = { id: '', name: 'Later', color: 'blue', note: null } as const;
+    const brought = await bytesOf(async () => {
+      await rankedIn(work, (held, id) => prioritiesChanged(held, makePriorityAdded(), id));
+      await rankedIn(work, (held, id) => {
+        const was = { ...later, id: held.work.priorities.at(-1)?.id ?? '' };
+        return prioritiesChanged(held, makePriorityRemoved({ was }), id);
+      });
+      await ownTasks.all();
+    });
+    assert.equal(amount(brought), 'little');
+  });
+});
+
 /** A change of the workspace's statuses, kept by this store. */
 const workedIn = (work: DbWork, asked: WorkAsked): Promise<WorkLists> =>
   work.change((held, id) => workChanged(held, asked, id), {
@@ -108,9 +144,7 @@ const worked = (db: Kysely<Database>, asked: WorkAsked): Promise<unknown> =>
 
 test('AC1: a status removed among many tasks brings none of those this server holds', async () => {
   await withWorkspace(async (db) => {
-    await heldMany(db);
-    const { ownTasks, work } = heldStoresOver(db).of(await copyWorkspaceId(db));
-    await ownTasks.all();
+    const { ownTasks, work } = await holdingMany(db);
     const testing = statusCalled(await workedIn(work, makeStatusAdded()), 'Testing');
     const brought = await bytesOf(async () => {
       await workedIn(work, makeStatusRemoved(testing));
@@ -134,9 +168,21 @@ test('AC1: a project given another name among many tasks brings none of them', a
 /** The status a task starts with, once it means that the task is finished. */
 const READY: WorkStatus = { id: 'todo', name: 'Ready', means: 'done' };
 
+/** «Harbor» given `high` and `low`, its three tasks taking the second. */
+const GIVEN: PriorityChanging = (held) => {
+  const moves = [{ from: 'normal', to: 'low', n: 3 }];
+  const asked = makePriorityGiven({ priorities: makeChoice(), moves });
+  return choiceGiven(held, asked, { id: 'harbor', name: 'Harbor', isSeen: () => true });
+};
+
+/** `low` removed, its tasks taking `high`. */
+const REMOVED = makePriorityRemoved({ was: { id: 'low', name: null, color: 'grey', note: null }, n: 3 });
+
 /** Every way what is kept of the tasks may change, by its name: through the stores, and row by row. */
 const WAYS: readonly (readonly [way: string, change: (db: Kysely<Database>, store: DbTasks) => Promise<unknown>])[] = [
   ['a task made', (_, store) => made(store, makeTaskAdding({ title: 'Third', blocks: ['ACME-1'] }))],
+  ['a project given its priorities', (db) => ranked(db, GIVEN)],
+  ['a priority removed', (db) => ranked(db, (held, id) => prioritiesChanged(held, REMOVED, id))],
   ['a task changed', (_, store) => changed(store, 'ACME-1', RENAMED)],
   ['a comment', (_, store) => store.say(makeSaid())],
   [

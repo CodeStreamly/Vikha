@@ -11,9 +11,10 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { makeCardChange, makeCardSent } from '../cards.ts';
 import { makeDecisionChange } from '../decisions.ts';
-import { answeredByRight, answeredOnPage } from '../oneRight.ts';
+import { answeredByRight, answeredOnPage, answeredWith } from '../oneRight.ts';
 import { makeAdding, makeAsked } from '../ownProjects.ts';
 import { makeTaskAdding, makeTaskChanging } from '../ownTasks.ts';
+import { makePriorityAdded } from '../priorities.ts';
 import { makeProjectChange } from '../projects.ts';
 import { makeStatusAdded } from '../work.ts';
 
@@ -126,10 +127,40 @@ test('somebody else’s card is changed by the right to change people', async ()
   assert.deepEqual(answers, [DONE, lacking('edit the people')]);
 });
 
-test('the settings of the workspace are changed by the right to change them', async () => {
-  const answers = await answeredByRight(['settings.change'], {
+/** Nothing of theirs, told to one who does not see every task what the lists hold. */
+const ELSEWHERE = "Only a person who sees every project changes the workspace's settings";
+
+test('the lists of the workspace are changed by the right to change the settings, and to see what stands in them', async () => {
+  const adding = {
     page: ['/api/workspace/work', { change: makeStatusAdded(), comment: '' }],
     tool: ['add_status', { name: 'Testing', means: 'progress' }],
-  });
-  assert.deepEqual(answers, [DONE, lacking('edit the settings')]);
+  } as const;
+  const answers = await answeredByRight(['settings.change'], adding);
+  assert.deepEqual(answers, [refused(ELSEWHERE), lacking('edit the settings')]);
+  assert.deepEqual(await answeredWith(['settings.change', 'plan.see'], adding), DONE);
+});
+
+test('the priorities are changed by the right to change the settings, and to see the tasks and the issues', async () => {
+  const adding = {
+    page: ['/api/workspace/work', { change: makePriorityAdded(), comment: '' }],
+    tool: ['add_priority', { name: 'Later', color: 'blue' }],
+  } as const;
+  assert.deepEqual(await answeredWith(['settings.change', 'plan.see'], adding), refused(ELSEWHERE));
+  assert.deepEqual(await answeredWith(['settings.change', 'plan.see', 'risks.see'], adding), DONE);
+});
+
+test('#808 AC7: a project is given its priorities by the rights to change its plan, everybody’s tasks and its issues', async () => {
+  const change = { action: 'priority.give', by: 'dev-1', comment: 'agreed', summary: '' };
+  const giving = {
+    page: ['/api/projects/harbor', { project: { priorities: null }, seen: null, moves: [], change }],
+    tool: ['choose_priorities', { project: 'harbor', priorities: null }],
+  } as const;
+  const lacks = lacking('change the priorities of a project');
+  assert.deepEqual(await answeredWith(['tasks.change', 'risks.change'], giving), [
+    [403, 'You may not change what the projects are called'],
+    lacks[1],
+  ]);
+  assert.deepEqual(await answeredWith(['plan.change', 'risks.change'], giving), lacks);
+  assert.deepEqual(await answeredWith(['plan.change', 'tasks.change'], giving), lacks);
+  assert.deepEqual(await answeredWith(['plan.change', 'tasks.change', 'risks.change'], giving), DONE);
 });

@@ -117,7 +117,7 @@ function daysOffWithin(item: GanttItem, [{ plan }, { load }]: Within): number[] 
   if (assignee === null || load.hiddenPeople.includes(assignee)) return [];
   const [from, to] = [dayNumber(start), dayNumber(due)];
   const isWorked = isWorkday(assignee, plan);
-  const off = [...wholeDaysOff(plan.timeOff, assignee)].sort((one, other) => one - other);
+  const off = [...wholeDaysOff(plan, assignee)].sort((one, other) => one - other);
   return off.filter((day) => day >= from && day <= to && isWorked(day));
 }
 
@@ -130,17 +130,12 @@ function dayOff(item: GanttItem, within: Within): Problem[] {
   return [itemProblem(item, 'dayOff', off.length > 1 ? { args, msg: 'dayOffMany' } : { args })];
 }
 
-/**
- * `blockedLong`: it has been blocked for more working days than Settings allows, the day it was blocked not counted.
- *
- * @knownIssue defect - the day it was blocked is not told, so a new block of a task whose earlier one was said not to be
- * a problem stays off the list (#796)
- */
+/** `blockedLong`: it has been blocked for more working days than Settings allows, the day it was blocked not counted. */
 function blockedLong(item: GanttItem, [{ plan }, { blockedLimit: limit }]: Within): Problem[] {
   const { status, type, blockedSince: since, blockedNote: note = null } = item;
   if (status !== 'Blocked' || type === 'subtask' || since === undefined) return [];
   const days = workingDays(dayNumber(since) + 1, dayNumber(plan.today));
-  return days > limit ? [itemProblem(item, 'blockedLong', { args: { n: days, limit, note } })] : [];
+  return days > limit ? [itemProblem(item, 'blockedLong', { args: { n: days, limit, since, note } })] : [];
 }
 
 /** The rules of a task's days. */

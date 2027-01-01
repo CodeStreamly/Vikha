@@ -77,10 +77,7 @@ test('people are reached by the projects the role is given on, everybody only by
   const all = rightsBy(LEADING, TWO_PROJECTS);
   const asked = ['lee', 'dana', 'kim', null];
   assert.deepEqual(
-    [
-      asked.map((one) => some.mayFor('timeOff', 'decide', one)),
-      asked.map((one) => all.mayFor('timeOff', 'decide', one)),
-    ],
+    [asked.map((one) => some.mayFor('timeOff', 'see', one)), asked.map((one) => all.mayFor('timeOff', 'see', one))],
     [
       [true, false, false, false],
       [true, true, true, true],
@@ -88,7 +85,7 @@ test('people are reached by the projects the role is given on, everybody only by
   );
 });
 
-test('one’s own days are seen without a role, and decided about only by a role that reaches them', () => {
+test('one’s own days are seen without a role, and a role decides about others’ alone', () => {
   const [other, own] = (['app', 'site'] as const).map((id) =>
     rightsBy(LEADING, TWO_PROJECTS, { projects: [id], person: 'dana' }),
   );
@@ -97,8 +94,8 @@ test('one’s own days are seen without a role, and decided about only by a role
     [true, false],
   );
   assert.deepEqual(
-    [own?.mayByRole('timeOff', 'decide', 'dana'), own?.mayByRole('timeOff', 'decide', 'lee')],
-    [true, false],
+    [own?.mayByRole('timeOff', 'decide', 'dana'), other?.mayByRole('timeOff', 'decide', 'lee')],
+    [false, true],
   );
 });
 
@@ -228,7 +225,7 @@ test.each(['invited', 'left'] as const)('somebody %s has no right and sees no pr
   assert.deepEqual([rights.isOwner, rights.seen, rights.may('plan', 'see')], [false, [], false]);
 });
 
-test('a role that reaches one’s own records gives what not everybody has: one’s own card, agreement and days', () => {
+test('a role that reaches one’s own records gives what not everybody has, one’s own card and agreement, and no decision', () => {
   const own = (...acts: RoleAct[]): RoleRow => ({ do: ['see', ...acts], whose: 'own' });
   const by = (can: RoleRows): Rights => rightsByEach([[can, 'all']], TWO_PROJECTS, 'dana');
   const ticked = by({ people: own('change'), contracts: own('change'), timeOff: own('change', 'decide') });
@@ -243,7 +240,7 @@ test('a role that reaches one’s own records gives what not everybody has: one�
   assert.deepEqual(
     [held(ticked, 'dana'), held(ticked, 'lee'), held(by({ plan: own() }), 'dana')],
     [
-      [true, true, true, false],
+      [true, true, false, false],
       [false, false, false, false],
       [false, false, false, false],
     ],

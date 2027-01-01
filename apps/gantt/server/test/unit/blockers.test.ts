@@ -6,12 +6,13 @@ import type { GanttItem } from '@vikha/domain';
 import { test } from 'vitest';
 import { buildPlan } from '../../src/domain/plan.ts';
 import type { SourcedTask } from '../../src/domain/tasks.ts';
+import { makeSourced } from '../begun.ts';
 import { makeMilestone } from '../planning.ts';
 import { sources } from '../support.ts';
 
 /** A task as its source gives it, of the project Lumen unless given another or none. */
 function makeTask(key: string, over: Partial<GanttItem> = {}, project: string | null = 'Lumen'): SourcedTask {
-  return { item: makeMilestone({ key, type: 'task', project: null, ...over }), project, people: [], logged: [] };
+  return { ...makeSourced(makeMilestone({ key, type: 'task', project: null, ...over })), project };
 }
 
 /** Each item of the plan of these tasks with what it says blocks it. */

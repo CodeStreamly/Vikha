@@ -5,9 +5,10 @@
  * whoever logged hours and is not of a project's people is not named to one limited to it, and no problem says who logged them.
  */
 import assert from 'node:assert/strict';
-import type { GanttPlan, RoleRows, Worklog } from '@vikha/domain';
+import { problemSettingsOf, problemsOf, type GanttPlan, type RoleRows, type Worklog } from '@vikha/domain';
 import { test } from 'vitest';
-import { isLoadDecisionSeen } from '../../src/domain/seenHours.ts';
+import type { Rights } from '../../src/domain/rights.ts';
+import { isLoadDecisionSeen, isLoadProblemSeen } from '../../src/domain/seenHours.ts';
 import { makeDismissed } from '../decisions.ts';
 import { planSeen } from '../../src/domain/seen.ts';
 import { problemsSeen } from '../../src/domain/seenProblems.ts';
@@ -86,6 +87,40 @@ test('a problem of another’s hours said not to be one is told to who sees the 
     facts.map((said) => isLoadDecisionSeen(rights, makeDismissed({ rule: 'hoursElsewhere', facts: said }))),
     [true, false, false],
   );
+});
+
+/** Dana's rights, whose role opens the load of the site's people: of hers and of Omar's. */
+function makeLeading(): Rights {
+  const see = { do: ['see'], whose: 'projects' } as const;
+  return rightsByEach(
+    [[{ plan: see, load: see }, ['site']]],
+    { projects: [{ id: 'site', team: ['omar'] }], people: [] },
+    'dana',
+  );
+}
+
+test('a word on another’s hours goes to who sees the load of the assignee and of everybody its facts name', () => {
+  const facts = [
+    'assignee=dana;who=omar',
+    'assignee=dana;who=lina+omar',
+    'assignee=lina;who=omar',
+    'assignee=dana;hours=3;person=omar;total=4',
+    'assignee=lina;hours=3;person=omar;total=4',
+  ];
+  const rights = makeLeading();
+  const sent = facts.map((said) => isLoadDecisionSeen(rights, makeDismissed({ rule: 'hoursElsewhere', facts: said })));
+  assert.deepEqual(sent, [true, false, false, true, false]);
+});
+
+test('a problem of another’s hours goes to who sees the load of the assignee and of everybody who logged', () => {
+  const plan = makeLogged();
+  const among = [plan.worklogs.filter(({ person }) => person !== 'lina'), plan.worklogs].map((worklogs) => {
+    const problems = problemsOf({ ...plan, worklogs }, problemSettingsOf(null));
+    return problems
+      .filter(({ rule }) => rule === 'hoursElsewhere')
+      .map((problem) => isLoadProblemSeen(makeLeading(), problem));
+  });
+  assert.deepEqual(among, [[true], [false]]);
 });
 
 test('hours on a milestone of no project are sent to who sees the plan of every project, also without the money', () => {

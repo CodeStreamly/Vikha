@@ -75,8 +75,11 @@
             "root": "Docs/Product/tasks",
             "pages": [
               "Docs/Product/tasks/in-vikha",
+              "Docs/Product/tasks/true-days",
               "Docs/Product/tasks/key-and-link",
-              "Docs/Product/tasks/priority-and-labels"
+              "Docs/Product/tasks/priority-and-labels",
+              "Docs/Product/tasks/company-priorities",
+              "Docs/Product/tasks/removing"
             ]
           },
           {

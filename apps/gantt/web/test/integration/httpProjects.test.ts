@@ -116,7 +116,7 @@ void test('#136 AC1: a new project is posted with its days and no history, and c
   const { formerNames: _names, ...told } = kept;
   const server = fakeServer(200, { project: told });
   const saved = await saveProject(httpProjects(server.fetchFn), makeNewProject(), MAKING);
-  assert.deepEqual(saved, kept);
+  assert.deepEqual(saved, { priority: 0, team: [], ...kept });
   const project = '{"name":"Harbor","code":"","formerNames":[],"start":"2026-12-07","deadline":null}';
   assert.deepEqual(server.calls, [`POST /api/projects {"project":${project},"change":${JSON.stringify(MAKING)}}`]);
 });
@@ -132,7 +132,7 @@ void test('#729 AC3: a project picked is posted with the tracker’s key and no 
   const server = fakeServer(200, { project: kept });
   const days = { start: '2026-12-07', deadline: null };
   const saved = await saveProject(httpProjects(server.fetchFn), makePicked(days), MAKING);
-  assert.deepEqual(saved, { ...makePicked(days), ...kept });
+  assert.deepEqual(saved, { priority: 0, team: [], ...makePicked(days), ...kept });
   const project = '{"name":"Lumen App","code":"LUM","formerNames":[],"tracker":{"key":"LUM"}}';
   assert.deepEqual(server.calls, [`POST /api/projects {"project":${project},"change":${JSON.stringify(MAKING)}}`]);
 });

@@ -3,13 +3,15 @@
 /**
  * What our database keeps of a plan put into it: its money (`planMoney.ts`), what was decided about its problems, the
  * time off kept in Vikha, its people's cards, what they chose to be known by, the public holidays and its tasks'
- * statuses and types.
+ * statuses, types and priorities.
  */
-import { USUAL_WORK, type GanttPlan, type WorkspaceHolidays } from '@vikha/domain';
+import type { GanttPlan, WorkspaceHolidays } from '@vikha/domain';
 import { byKeys } from '../domain/days.ts';
 import { holidayLists } from '../domain/publicHolidays.ts';
 import { withProfiles } from '../domain/profile.ts';
 import { withCard } from '../domain/keepingCards.ts';
+import { listsOf, USUAL_KEPT, type KeptWork } from '../domain/keptWork.ts';
+import { without } from '../domain/recording.ts';
 import type { Built } from '../domain/seen.ts';
 import { keysNow, marksNow, problemKeptNow } from '../domain/keysNow.ts';
 import type { CalledNow } from '../domain/stored.ts';
@@ -30,7 +32,7 @@ export interface RecordSources extends MoneySources {
   readonly profiles?: Pick<ProfilesService, 'chosen'> | null;
   /** What the workspace says of public holidays; without it nobody has any. */
   readonly holidays?: WorkspaceHolidays | null;
-  /** The statuses and types of the workspace's tasks; without it, in a copy that holds none, those one starts with. */
+  /** The lists the workspace's tasks stand in; without it, in a copy that holds none, those one starts with. */
   readonly work?: WorkStore | null;
 }
 
@@ -78,6 +80,14 @@ async function timeOffNow({ timeOff: store }: RecordSources, built: GanttPlan): 
   return [...read, ...kept].sort(byKeys((away) => [away.from, away.person]));
 }
 
+/** The plan's projects, each with what it chose of the workspace's priorities now, in place of what it held. */
+function projectsRanked({ projects }: GanttPlan, { choices }: KeptWork): GanttPlan['projects'] {
+  return projects.map((project) => {
+    const [bare, priorities] = [without(project, ['priorities']), choices.get(project.id)];
+    return priorities === undefined ? bare : { ...bare, priorities };
+  });
+}
+
 /**
  * The built plan with the records as they are kept now, in place of those it held, and the notes about its payments; its
  * people are to be as the tracker and the team name them, since a choice taken back leaves nothing to undo it by.
@@ -86,8 +96,9 @@ export async function withRecords(built: GanttPlan, sources: RecordSources, now:
   const called = { project: now, key: keysNow(built.items) };
   const people = await peopleKnown(sources, built);
   const timeOff = await timeOffNow(sources, built);
-  const work = (await sources.work?.read()) ?? USUAL_WORK;
-  const plan: GanttPlan = { ...built, people, timeOff, work, ...(await decidedIn(sources, called)) };
+  const lists = (await sources.work?.read()) ?? USUAL_KEPT;
+  const [work, projects] = [listsOf(lists), projectsRanked(built, lists)];
+  const plan: GanttPlan = { ...built, people, projects, timeOff, work, ...(await decidedIn(sources, called)) };
   delete plan.costs;
   delete plan.payments;
   delete plan.unplaced;

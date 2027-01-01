@@ -35,6 +35,8 @@ import { byAgent } from './agentRecords.ts';
 import { TASKS } from './agentTasks.ts';
 import { TIME_OFF } from './agentTimeOff.ts';
 import { ADDS, reading, READS, tool } from './agentToolSpec.ts';
+import { PRIORITIES } from './agentPriorities.ts';
+import { TASKS_HAVING } from './agentTasksHaving.ts';
 import { WORK } from './agentWork.ts';
 
 /** What the server tells every agent once it connects. */
@@ -128,6 +130,8 @@ const TOOLS: readonly Registering[] = [
   }),
   ...DECISIONS,
   ...WORK,
+  ...PRIORITIES,
+  ...TASKS_HAVING,
   ...PROJECTS,
   ...TASKS,
   ...TIME_OFF,

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** A task as an exported file holds it, a tracker's or one kept in Vikha, with its history and its comments. */
-import { TASK_FIELDS, TASK_PRIORITIES, WORK_MEANINGS } from '@vikha/domain';
+import { TASK_FIELDS, WORK_MEANINGS } from '@vikha/domain';
 import { z } from 'zod';
 import { TASK_STATUSES } from '../common/workspaceSettings.ts';
 
@@ -18,10 +18,10 @@ const MADE = { by: TEXT, agent: SAID.exactOptional(), comment: TEXT.exactOptiona
 /** A change of a task's day. */
 const DATE_CHANGE = z.object({ field: z.enum(['start', 'due']), from: TEXT, to: TEXT, at: TEXT, ...MADE });
 
-/** The fields a history names beside the days, in its own words for the type and the status. */
+/** The fields a history names beside the planned days, in its own words for the type and the status. */
 const FIELDS = z.enum([
   ...TASK_FIELDS.filter((field) => field !== 'start' && field !== 'due' && field !== 'kind' && field !== 'state'),
-  ...(['type', 'status', 'epic'] as const),
+  ...(['type', 'status', 'epic', 'began', 'closed'] as const),
 ]);
 
 /** A value of a field. */
@@ -52,7 +52,7 @@ const KEPT = {
   ...{ kind: SAID.exactOptional(), kindName: TEXT.exactOptional() },
   ...{ state: SAID.exactOptional(), statusName: TEXT.exactOptional() },
   column: z.enum(['backlog', 'waiting']).nullable().exactOptional(),
-  priority: z.enum(TASK_PRIORITIES).nullable().exactOptional(),
+  ...{ priority: TEXT.exactOptional(), priorityName: TEXT.exactOptional() },
   ...{ description: TEXT.exactOptional(), comments: z.array(COMMENT).exactOptional() },
   ...{ owner: TEXT.exactOptional(), notBefore: TEXT.exactOptional(), notAfter: TEXT.exactOptional() },
   ...{ estimateAt: TEXT.exactOptional(), remaining: NUMBER.exactOptional() },
@@ -76,7 +76,10 @@ export const ITEM = z.object({
   ...{ assignee: TEXT, estimate: NUMBER, spent: NUMBER },
   blocks: TEXTS,
   blockedBy: TEXTS.exactOptional(),
-  ...{ created: TEXT, closed: TEXT },
+  created: TEXT,
+  /** Absent in a file written before the plan told it. */
+  began: TEXT.default(null),
+  closed: TEXT,
   history: z.array(z.union([DATE_CHANGE, FIELD_CHANGE])),
   labels: TEXTS.nullable(),
   loe: z.boolean().exactOptional(),

@@ -25,6 +25,20 @@ function workCalls(): ToolCall[] {
   ];
 }
 
+/** The tools of the priorities: one added, renamed, put first, its tasks read and it removed, and «Harbor» given two. */
+function priorityCalls(): ToolCall[] {
+  const why = { by: 'dev-1', comment: 'agreed' };
+  const moves = [{ from: 'normal', to: 'low' }];
+  return [
+    ['add_priority', { name: 'Critical', color: 'red', ...why }],
+    ['change_priority', { priority: 'Critical', name: 'Urgent', ...why }],
+    ['order_priorities', { order: ['Urgent'], ...why }],
+    ['read_tasks_having', { list: 'priorities', entry: 'Urgent' }],
+    ['remove_priority', { priority: 'Urgent', ...why }],
+    ['choose_priorities', { project: 'Harbor', priorities: ['high', 'low'], moves, ...why }],
+  ];
+}
+
 /**
  * The tools of the projects and tasks kept in Vikha: a project made, the tracker's to pick from, the website coded anew, a task made, and the first
  * one read, changed and commented on.
@@ -96,6 +110,7 @@ export function toolCalls(): ToolCall[] {
     ['dismiss_problem', { problem: 'overdue:NO-1', by: 'dev-1', comment: 'agreed' }],
     ['mark_task', { task: 'AC-3', mark: 'shared', by: 'dev-1', comment: 'agreed' }],
     ...workCalls(),
+    ...priorityCalls(),
     ...projectCalls(),
     ...peopleCalls(),
     ['start_update', { version: '9.9.9' }],

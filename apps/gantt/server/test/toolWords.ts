@@ -4,6 +4,12 @@
 import { z } from 'zod';
 import { app, result, TOOLS } from './agent.ts';
 
+/** What a client is told of the answers for single tasks when what they have goes, and of the mark they go with. */
+export const ANSWERS = {
+  each: 'The tasks that get another one than the rest, each by its key, with what it gets, by its id or its name',
+  mark: 'The «mark» read_tasks_having answered, needed with «each»: when other tasks have it by then, nothing is changed',
+};
+
 /** A field a tool takes, with its words. */
 const FIELD = z.object({ description: z.string().optional() });
 

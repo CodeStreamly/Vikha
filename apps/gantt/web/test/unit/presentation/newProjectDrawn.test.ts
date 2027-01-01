@@ -36,7 +36,7 @@ async function openNew(connected: boolean, offered: () => Promise<typeof OFFERED
   Object.assign(window, { localStorage });
   const asked: string[] = [];
   const refused = (said: string): Promise<never> => Promise.reject(new Error(`asked ${String(asked.push(said))}`));
-  const store = { offered, add: () => refused('add'), rename: () => refused('rename') };
+  const store = { offered, add: () => refused('add'), rename: () => refused('rename'), give: () => refused('give') };
   const host = { document: { getElementById: () => ({}) }, React, Vikha: design };
   const draw = mountPage({
     ...makePageDeps({ ...host, ReactDOM: { createRoot: () => ({ render: page.draw }) } }),

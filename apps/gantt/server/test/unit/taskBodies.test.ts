@@ -39,6 +39,16 @@ test('AC3: «was» and «task» may name their fields in any order, a day from t
   assert.throws(() => taskChange(changing(was, { ...task, due: '1899-12-31' })), ZodError);
 });
 
+test('AC3: a change may say the days the work began and closed, or give them back; a task to make may not', () => {
+  const [was, task] = [
+    { began: null, closed: '2026-12-11' },
+    { began: '2026-10-05', closed: null },
+  ];
+  assert.deepEqual(taskChange(changing(was, task)), { was, task, comment: 'Agreed' });
+  assert.throws(() => taskChange(changing(was, { ...task, began: '5 Oct' })), ZodError);
+  assert.throws(() => taskAdd(adding({ began: '2026-10-05' })), ZodError);
+});
+
 test('#492 AC1, AC2: a priority and labels may be taken away', () => {
   const none = { priority: null, labels: null };
   assert.deepEqual(taskAdd(adding(none)).task, makeWholeDraft(none));
@@ -62,7 +72,7 @@ const MALFORMED: readonly (readonly [string, () => unknown])[] = [
   ['a day the database does not keep', () => taskAdd(adding({ start: '0000-01-01' }))],
   ['more hours than a task takes', () => taskAdd(adding({ estimate: 100_000 }))],
   ['a title too long', () => taskAdd(adding({ title: 'x'.repeat(501) }))],
-  ['a priority there is none of', () => taskAdd(adding({ priority: 'urgent' }))],
+  ['a priority of no id', () => taskAdd(adding({ priority: '' }))],
   ['labels that are no list', () => taskAdd(adding({ labels: 'Launch' }))],
   ['a type of no id', () => taskAdd(adding({ kind: '' }))],
   ['a task for coding agents said outright', () => taskAdd(adding({ agents: true }))],

@@ -60,10 +60,15 @@ function isOf({ types }: WorkLists, { type, kind }: GanttItem): WorkType | undef
   return types.find(({ id }) => id === type) ?? types.find(({ level }) => level === levelOf(type));
 }
 
-/** How many tasks have this status or this type; work that never ends and an invoice are no tasks. */
-export function tasksWith(work: WorkLists, items: readonly GanttItem[], { list, entry }: WorkEntry): number {
+/** Those that have this status or this type; work that never ends and an invoice are no tasks. */
+export function itemsWith(work: WorkLists, items: readonly GanttItem[], { list, entry }: WorkEntry): GanttItem[] {
   const has = list === 'types' ? isOf : standsIn;
-  return items.filter((item) => item.loe !== true && item.invoice !== true && has(work, item)?.id === entry.id).length;
+  return items.filter((item) => item.loe !== true && item.invoice !== true && has(work, item)?.id === entry.id);
+}
+
+/** How many tasks have this status or this type. */
+export function tasksWith(work: WorkLists, items: readonly GanttItem[], about: WorkEntry): number {
+  return itemsWith(work, items, about).length;
 }
 
 /** The lists with how many of these tasks each entry has. */

@@ -12,7 +12,7 @@ import type { KeptTimeOff, WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { danasPeopleClient, type DanasClient } from '../grantPeople.ts';
-import { AGREED } from '../taskingAgent.ts';
+import { makeSigned } from '../taskingAgent.ts';
 import { FIRST_ID, makeKeptTimeOff, MemoryTimeOff } from '../timeOff.ts';
 import { told } from '../toolWords.ts';
 import { callerOf } from '../workingAgent.ts';
@@ -30,7 +30,7 @@ async function asking(
 }> {
   const client = await danasPeopleClient({ timeOff: new MemoryTimeOff(...kept) }, dana);
   const calling = callerOf(client);
-  return { client, call: async (name, args) => (await calling(name, { ...args, ...AGREED }))[1] };
+  return { client, call: async (name, args) => (await calling(name, { ...args, ...makeSigned(name) }))[1] };
 }
 
 /** Where the first time off kept stands, its reason and days, and what the last line of its history says. */
@@ -59,10 +59,11 @@ test('AC2: a member’s agent asks for their own, and it waits for a decision', 
 });
 
 test('AC2: an agent approves time off that waits, and declines it with the reason', async () => {
-  const [yes, no] = [await asking(DECIDER, makeKeptTimeOff()), await asking(DECIDER, makeKeptTimeOff())];
+  const pats = makeKeptTimeOff({ person: 'pm-1' });
+  const [yes, no] = [await asking(DECIDER, pats), await asking(DECIDER, pats)];
   await yes.call('decide_time_off', { timeOff: FIRST_ID, decision: 'approve' });
   await no.call('decide_time_off', { timeOff: FIRST_ID, decision: 'decline', reason: 'We ship' });
-  const line = (what: string): string => `Person dev-1: time off ${what}, 2026-12-07 to 2026-12-09`;
+  const line = (what: string): string => `Person pm-1: time off ${what}, 2026-12-07 to 2026-12-09`;
   const days = ['2026-12-07', '2026-12-09'];
   assert.deepEqual(
     [await first(yes.client.timeOff), await first(no.client.timeOff)],
@@ -74,12 +75,12 @@ test('AC2: an agent approves time off that waits, and declines it with the reaso
 });
 
 test('AC2 AC3: an agent changes only what it names of approved time off, and takes it back', async () => {
-  const { client, call } = await asking(DECIDER, makeKeptTimeOff({ state: 'approved' }));
+  const { client, call } = await asking(DECIDER, makeKeptTimeOff({ person: 'pm-1', state: 'approved' }));
   await call('change_time_off', { timeOff: FIRST_ID, to: '2026-12-07' });
   const changed = await first(client.timeOff);
   await call('withdraw_time_off', { timeOff: FIRST_ID });
   const [held] = await client.timeOff.all();
-  const line = 'Person dev-1: time off';
+  const line = 'Person pm-1: time off';
   const day = '2026-12-07';
   assert.deepEqual(changed, ['approved', '', day, day, 'dev-1', 'Agent', `${line} changed, ${day}`, 'agreed']);
   assert.deepEqual([held?.state, held?.note, held?.kind, held?.log.length], ['withdrawn', 'Trip', 'leave', 2]);
@@ -88,7 +89,8 @@ test('AC2 AC3: an agent changes only what it names of approved time off, and tak
 
 test('AC2: an agent changes the time off it names, not another', async () => {
   const id = `${FIRST_ID.slice(0, -1)}2`;
-  const both = [makeKeptTimeOff({ state: 'approved' }), makeKeptTimeOff({ id, state: 'approved' })];
+  const pats = makeKeptTimeOff({ person: 'pm-1', state: 'approved' });
+  const both = [pats, { ...pats, id }];
   const { client, call } = await asking(DECIDER, ...both);
   await call('change_time_off', { timeOff: id, note: 'Moved' });
   assert.deepEqual(
@@ -171,10 +173,10 @@ test('AC2: the id of time off is read by whom it is theirs or who may decide, no
 const UNSEEN = `No time off «${FIRST_ID}» among those that may be changed`;
 
 test('AC4: what the page refuses of time off is refused to an agent, and nothing is changed', async () => {
-  const waiting = makeKeptTimeOff();
+  const [waiting, pats] = [makeKeptTimeOff(), makeKeptTimeOff({ person: 'pm-1' })];
   const member = await asking({ role: 'member' }, waiting);
   const other = await asking({ role: 'member' }, makeKeptTimeOff({ person: 'pm-1', state: 'approved' }));
-  const decider = await asking(DECIDER, waiting);
+  const decider = await asking(DECIDER, pats);
   const which = { timeOff: FIRST_ID };
   assert.deepEqual(
     [
@@ -187,12 +189,12 @@ test('AC4: what the page refuses of time off is refused to an agent, and nothing
     ],
     [
       'A person asks for their own time off only',
-      'Only one who may edit time off does this',
+      'Nobody but the owner decides on their own time off: ask one who may edit time off',
       UNSEEN,
       'a decline needs its reason (up to 2000 characters)',
       'this time off is asked: that cannot be done to it now',
       'the last day cannot be before the first',
     ],
   );
-  assert.deepEqual([await member.client.timeOff.all(), await decider.client.timeOff.all()], [[waiting], [waiting]]);
+  assert.deepEqual([await member.client.timeOff.all(), await decider.client.timeOff.all()], [[waiting], [pats]]);
 });

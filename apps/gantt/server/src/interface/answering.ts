@@ -25,6 +25,12 @@ import { holdsUnkept, UNKEPT } from './keptText.ts';
 /** Where a person is, seen from one workspace: in it, in another of the copy's, or in none. */
 export type Whereabouts = 'here' | 'elsewhere' | 'nowhere';
 
+/** What the rights guard answers a request it refuses: why, and the kind the page knows it by, where there is one. */
+export interface Refused {
+  readonly error: string;
+  readonly kind?: 'elsewhere';
+}
+
 /**
  * What the routes keep about a request: its id, the second it came at, the copy's sign-in as it stood when the request came (null: none), the
  * person its session names once the guard checked it, the browser's
@@ -53,7 +59,7 @@ export interface Bound {
     services?: Services;
     rights?: Rights;
     /** Judges the request again after a wait: why it is refused, null when it is not, its rights kept anew. */
-    judgeAgain?: () => Promise<string | null>;
+    judgeAgain?: () => Promise<Refused | null>;
     place?: Place | null;
     at?: Addressed;
     cookies?: string;
@@ -186,7 +192,7 @@ export async function withBody(
   if (text === null) return noBody(c, limit);
   if (holdsUnkept(text)) return json(c, 400, { error: UNKEPT });
   const refused = (await c.get('judgeAgain')?.()) ?? null;
-  return refused === null ? use(text) : json(c, 403, { error: refused });
+  return refused === null ? use(text) : json(c, 403, refused);
 }
 
 /** What failed: the error, the status it is answered with, and the readable message. */

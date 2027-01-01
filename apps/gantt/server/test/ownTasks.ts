@@ -7,15 +7,17 @@
  * The defaults are pinned by `test/smoke/taskFactories.test.ts`.
  */
 import {
+  drawnMeaning,
   EMPTY_TASK,
+  type FieldChange,
   type MemberAccess,
   type TaskAdding,
   type TaskChanging,
   type TaskDraft,
-  USUAL_WORK,
-  type WorkLists,
+  type WorkMeaning,
 } from '@vikha/domain';
 import type { CommentSaid } from '../src/application/ports.ts';
+import { USUAL_KEPT, type KeptWork } from '../src/domain/keptWork.ts';
 import type { OwnTask, OwnTaskTold, TasksHeld } from '../src/domain/ownTasks.ts';
 import { taskToSave, type TaskSaver } from '../src/domain/savingTasks.ts';
 import type { ChangeMade } from '../src/domain/taskLines.ts';
@@ -50,7 +52,7 @@ export function makeOwnTask(key: string, draft: Partial<TaskDraft> = {}, over: P
     key,
     formerKeys: [],
     draft: makeHarborDraft(draft),
-    ...{ estimateAt: null, closed: null, agentsBy: null },
+    ...{ estimateAt: null, beganSaid: null, closed: null, agentsBy: null },
     made: { by: 'pm-1', at: '2026-12-01T09:00', comment: null },
     ...over,
   };
@@ -70,9 +72,10 @@ export function makeFamily(): OwnTask[] {
   ];
 }
 
-/** These tasks with the usual lists, «Harbor» and «Pier» kept in Vikha. */
-export function makeHeldTasks(tasks: readonly OwnTask[] = makeFamily(), work: WorkLists = USUAL_WORK): TasksHeld {
-  return { tasks, work, projects: new Map(['harbor', 'pier'].map((id) => [id, null])) };
+/** These tasks with the usual lists, or any of them others, «Harbor» and «Pier» kept in Vikha, nothing done to any of them. */
+export function makeHeldTasks(tasks: readonly OwnTask[] = makeFamily(), work: Partial<KeptWork> = {}): TasksHeld {
+  const projects = new Map(['harbor', 'pier'].map((id) => [id, null]));
+  return { tasks, work: { ...USUAL_KEPT, ...work }, projects, historyOf: () => [] };
 }
 
 /** One who sees everything but what is named here, each task under another key than ACME's a tracker's. */
@@ -105,6 +108,12 @@ export const makeChangeMade = (over: Partial<ChangeMade> = {}): ChangeMade => ({
   ...over,
 });
 
+/** The line of a move between the usual statuses of these meanings, by pm-1 now unless another minute is said. */
+export function makeMoved(fromMeans: WorkMeaning, toMeans: WorkMeaning, at = NOW): FieldChange {
+  const [from, to] = [drawnMeaning(fromMeans).status, drawnMeaning(toMeans).status];
+  return { field: 'status', from, to, fromMeans, toMeans, ...makeChangeMade({ at }) };
+}
+
 /** «Checkout» of «Harbor» asked for, any of it said otherwise. */
 export function makeTaskAdding(over: Partial<TaskAdding['task']> = {}, comment: string | null = null): TaskAdding {
   return { task: { title: 'Checkout', project: 'harbor', kind: 'task', state: 'todo', ...over }, comment };
@@ -126,8 +135,8 @@ export const makeSaid = (over: Partial<CommentSaid> = {}): CommentSaid => ({
 
 /** These fields asked to change from what they were. */
 export function makeTaskChanging(
-  was: Partial<TaskDraft>,
-  task: Partial<TaskDraft>,
+  was: TaskChanging['was'],
+  task: TaskChanging['task'],
   comment: string | null = null,
 ): TaskChanging {
   return { was, task, comment };

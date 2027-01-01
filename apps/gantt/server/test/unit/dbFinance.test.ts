@@ -38,7 +38,7 @@ async function settingsWritten(
   change: (db: Scripted) => Promise<unknown>,
 ): Promise<unknown[]> {
   const { db, asked } = scriptedDatabase((text) => {
-    if (text.includes('AS statuses')) return [{ statuses: [], types: [] }];
+    if (text.includes('AS statuses')) return [{ statuses: [], types: [], priorities: [], choices: [] }];
     if (text.includes('FROM workspaces')) return [{ id: 'acme' }];
     return kept !== null && text.includes('"finance"') ? [kept] : [];
   });

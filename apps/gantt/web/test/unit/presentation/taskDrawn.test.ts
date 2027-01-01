@@ -68,7 +68,7 @@ void test('AC3: a task renamed in its form is read back with its new name and it
   });
   await page.press('Cancel');
   assert.deepEqual(server.asked, [{ was: { title: 'Checkout' }, task: { title: 'Paying' }, comment: null }]);
-  assert.match(page.words(), /PayingTo DoAC-1/u);
+  assert.match(page.words(), /AC-1 PayingPayingTo DoTask/u);
   assert.match(page.words(), /History of changes.*Checkout → Paying/u);
   await page.leave();
 });
@@ -81,14 +81,14 @@ void test('AC6: a change somebody else was before is refused in the form, and th
     assert.match(String(await save({ title: 'Paying' }, 'item.edit')), /ConflictError|This task changed/u);
   });
   await page.press('Cancel');
-  assert.match(page.words(), /CheckoutTo DoAC-1/u);
+  assert.match(page.words(), /AC-1 CheckoutCheckoutTo DoTask/u);
   await page.leave();
 });
 
 void test('a task of a type and a status somebody removed is drawn by the names it was kept with', async () => {
   const gone = makeOwnTask({ kind: 'gone', kindName: 'Shoot', state: 'gone', statusName: 'Aired', title: 'Teaser' });
   const { page } = await openShop('project?project=shop&item=AC-1', [gone]);
-  assert.match(page.words(), /TeaserAiredAC-1 · Shoot/u);
+  assert.match(page.words(), /AC-1 TeaserTeaserAiredShoot/u);
   await page.leave();
 });
 

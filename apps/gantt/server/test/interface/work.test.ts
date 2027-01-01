@@ -9,14 +9,17 @@
  * Dana signs in (`test/grantPeople.ts`), Nadia owning the workspace; the lists are kept in memory.
  */
 import assert from 'node:assert/strict';
-import { USUAL_WORK, type WorkAsked, type WorkLists, type WorkspaceMember } from '@vikha/domain';
+import { USUAL_PRIORITIES, USUAL_WORK, type WorkAsked, type WorkLists, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { withRecords } from '../../src/application/planRecords.ts';
+import { listsOf, USUAL_KEPT } from '../../src/domain/keptWork.ts';
+import { without } from '../../src/domain/recording.ts';
 import { posted, read, toCopy } from '../authorizing.ts';
 import { makeEmail } from '../factories.ts';
 import { danasClientOver, fromDana, type DanasClient } from '../grantPeople.ts';
 import { makeEmptyPlan } from '../planning.ts';
+import { makePriorityRemoved } from '../priorities.ts';
 import { makeSignedInApp } from '../signedIn.ts';
 import { MemoryPayments } from '../support.ts';
 import { MemoryWork } from '../memoryWork.ts';
@@ -29,7 +32,16 @@ import {
   makeTypeEdited,
   makeTypeRemoved,
   makeWorkStatus,
+  statusCalled,
+  typeCalled,
 } from '../work.ts';
+
+/** The priority a workspace starts with for what goes first. */
+const [HIGH] = USUAL_PRIORITIES.priorities;
+assert.ok(HIGH !== undefined);
+
+/** The lists of Lumen Works as they are told: its priorities are those one starts with. */
+const LUMEN = { ...makeLumenWork(), ...USUAL_PRIORITIES };
 
 /** One who may change the settings and sees every project. */
 const SETTING = { role: 'manager', access: { projects: 'all', areas: { settings: 'edit' } } } as const;
@@ -60,7 +72,7 @@ test('AC1: a status added is answered, kept with its line in the history and in 
   const [status, answer] = await sent(dana, makeStatusAdded({ name: '  Testing ' }), 'agreed');
   const added = makeWorkStatus({ id: 'new-1' });
   const [todo, progress, review, ...rest] = USUAL_WORK.statuses;
-  const lists = { ...USUAL_WORK, statuses: [todo, progress, review, added, ...rest] };
+  const lists = { ...USUAL_WORK, ...USUAL_PRIORITIES, statuses: [todo, progress, review, added, ...rest] };
   assert.deepEqual([status, answer, await opened(dana)], [200, { work: lists }, lists]);
   assert.deepEqual(dana.work.lines, [{ by: makeEmail(), comment: 'agreed', summary: 'Added the status «Testing»' }]);
   assert.deepEqual(dana.work.movers, ['dev-1']);
@@ -115,7 +127,7 @@ test('AC5: what work could not go on after is refused with its field and kind, a
       [422, { error: words, field: 'id', kind: 'last', type: null }],
     ],
   );
-  assert.deepEqual([dana.work.lists, dana.work.lines], [makeLumenWork(), []]);
+  assert.deepEqual([listsOf(dana.work.lists), dana.work.lines], [LUMEN, []]);
 });
 
 test('AC5: a name spelt with other letters of the same look is taken, and its length is that of the name kept', async () => {
@@ -134,7 +146,7 @@ test('an entry saved as it is held is answered with the lists, and leaves no lin
   const [ideas] = dana.work.lists.statuses;
   assert.ok(ideas !== undefined);
   const answer = await sent(dana, makeStatusEdited(ideas, {}));
-  assert.deepEqual([answer, dana.work.lines], [[200, { work: makeLumenWork() }], []]);
+  assert.deepEqual([answer, dana.work.lines], [[200, { work: LUMEN }], []]);
 });
 
 test('AC5: a status a type could not do without is refused with the type', async () => {
@@ -170,10 +182,20 @@ test('AC5: a meaning work or a type could not do without is refused at the meani
   );
 });
 
-test('a change of an entry somebody changed meanwhile is refused as sent over an old one', async () => {
+test('a change of an entry somebody changed or removed meanwhile is refused with what it is now', async () => {
   const dana = await working();
-  const [status] = await sent(dana, makeStatusEdited(makeWorkStatus({ id: 'todo' }), { name: 'QA' }));
-  assert.deepEqual([status, dana.work.lines], [409, []]);
+  const [todo] = USUAL_WORK.statuses;
+  const changed = await sent(dana, makeStatusEdited(makeWorkStatus({ id: 'todo' }), { name: 'QA' }));
+  const gone = await sent(dana, makeStatusRemoved(makeWorkStatus({ id: 'gone' }), 'todo'));
+  const again = 'since you opened it. Look at it again, then make your change.';
+  assert.deepEqual(
+    [changed, gone, dana.work.lines],
+    [
+      [409, { error: `This changed ${again}`, conflict: true, now: todo }],
+      [409, { error: `This was removed ${again}`, conflict: true, now: null }],
+      [],
+    ],
+  );
 });
 
 test('AC7: one who may not change the settings sees the lists, and their change is refused with nothing changed', async () => {
@@ -181,7 +203,7 @@ test('AC7: one who may not change the settings sees the lists, and their change 
   const answer = await sent(dana, makeStatusAdded());
   assert.deepEqual(
     [answer, await opened(dana), dana.work.lines],
-    [[403, { error: 'You may not edit the settings of this workspace' }], makeLumenWork(), []],
+    [[403, { error: 'You may not edit the settings of this workspace', kind: 'elsewhere' }], LUMEN, []],
   );
 });
 
@@ -190,10 +212,10 @@ test('AC7: one limited to some projects may not change what every project works 
   const dana = await working({ role: 'manager', access }, makeLumenWork());
   const answer = await sent(dana, makeStatusAdded());
   assert.deepEqual(
-    [answer, await opened(dana), dana.work.lists, dana.work.lines],
+    [answer, await opened(dana), listsOf(dana.work.lists), dana.work.lines],
     [
-      [403, { error: "Only a person who sees every project changes the workspace's settings" }],
-      ...[makeLumenWork(), makeLumenWork(), []],
+      [403, { error: "Only a person who sees every project changes the workspace's settings", kind: 'elsewhere' }],
+      ...[LUMEN, LUMEN, []],
     ],
   );
 });
@@ -227,6 +249,21 @@ test('a change of another shape is refused before anything is read', async () =>
   ];
   assert.deepEqual([answers.map(([code]) => code), dana.work.lines], [Array.from(answers, () => 400), []]);
 });
+
+test.each<[string, object]>([
+  ['a status', makeStatusRemoved(statusCalled(USUAL_WORK, 'review'), 'progress')],
+  ['a type', makeTypeRemoved(typeCalled(USUAL_WORK, 'bug'), 'task')],
+  ['a priority', makePriorityRemoved({ was: HIGH, to: 'low' })],
+])(
+  '#821 AC6: %s removed with no word of what was read is refused, nothing guessed of it and nothing kept',
+  async (_, asked) => {
+    const dana = await working();
+    const [status] = await sent(dana, without({ was: null, ...asked }, ['was']));
+    assert.deepEqual([status, dana.work.lists, dana.work.lines], [400, USUAL_KEPT, []]);
+    const [said] = await sent(dana, asked);
+    assert.deepEqual([said, dana.work.lines.length], [200, 1]);
+  },
+);
 
 test('a name of forty letters, a type of two hundred statuses named and a reason of two thousand letters are taken', async () => {
   const dana = await working();

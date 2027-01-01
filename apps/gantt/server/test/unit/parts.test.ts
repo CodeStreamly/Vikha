@@ -37,8 +37,8 @@ function makeConnectedWorkspace(): Workspace {
   });
 }
 
-/** The lists of a workspace that keeps no status and no type, as the database answers them: always in one row. */
-const NO_LISTS = [{ statuses: [], types: [] }];
+/** The lists of a workspace that keeps none of its own, as the database answers them: always in one row. */
+const NO_LISTS = [{ statuses: [], types: [], priorities: [], choices: [] }];
 
 /** What the parts of a copy's first workspace are built over: this database, this environment, these calendar accounts. */
 function makeGround(

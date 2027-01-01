@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The tables of what people decided about the problems, each only ever added to, of what they are known by, of the
- * statuses and types a workspace's tasks have, and of the tasks kept in Vikha: each with its keys, its links, its
+ * statuses, types and priorities a workspace's tasks have, and of the tasks kept in Vikha: each with its keys, its links, its
  * history and what was said on it; and of the number of the last change of all that.
  */
-import type { TaskPriority, WorkLevel, WorkMeaning } from '@vikha/domain';
+import type { PriorityColor, WorkLevel, WorkMeaning } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
 import type { Picture } from '../../domain/profile.ts';
 import type { CardTables } from './cardTables.ts';
@@ -64,7 +64,7 @@ export interface ProfilesTable {
   updated_at: string | null;
 }
 
-/** What a status and a type have in common: the place in its list, the word or the name. */
+/** What a status, a type and a priority have in common: the place in its list, the word or the name. */
 interface ListedColumns extends ChangingColumns {
   position: number;
   /** The word one the workspace started with is known by; null for one it added. */
@@ -91,8 +91,25 @@ interface TaskTypeStatusesTable extends OwnedColumns {
   task_status_id: string;
 }
 
-/** The tables of the statuses and types, by name. */
+/** One priority of a workspace that changed the starting ones. */
+interface TaskPrioritiesTable extends ListedColumns {
+  color: PriorityColor;
+  note: string | null;
+  is_first: boolean;
+}
+
+/** One priority a project works with, by the id it is known by. */
+interface ProjectPrioritiesTable extends OwnedColumns {
+  project: string;
+  priority: string;
+  is_first: boolean;
+  note: string | null;
+}
+
+/** The tables of the statuses, types and priorities, by name. */
 interface WorkTables {
+  task_priorities: TaskPrioritiesTable;
+  project_priorities: ProjectPrioritiesTable;
   task_statuses: TaskStatusesTable;
   task_types: TaskTypesTable;
   task_type_statuses: TaskTypeStatusesTable;
@@ -101,8 +118,22 @@ interface WorkTables {
 /** A number of hours: text as the database gives it, a number as it is written. */
 type Hours = ColumnType<string | null, number | null, number | null>;
 
+/** The days and the hours of a task. */
+interface TaskTimeColumns {
+  starts_on: string | null;
+  due_on: string | null;
+  not_before: string | null;
+  not_after: string | null;
+  estimate: Hours;
+  estimated_on: string | null;
+  remaining: Hours;
+  /** The day a person said its work began; null where it is counted. */
+  began_on: string | null;
+  closed_on: string | null;
+}
+
 /** One task, as it is now. */
-interface TasksTable extends ChangingColumns {
+interface TasksTable extends ChangingColumns, TaskTimeColumns {
   /** Never empty: a task of no project is refused before it is written, and by the database after that. */
   project: ColumnType<string, string | null, string>;
   task_type_id: string;
@@ -111,18 +142,11 @@ interface TasksTable extends ChangingColumns {
   title: string;
   blocked_note: string | null;
   /** Null for one nobody chose, a task saved before there were any too, and on a level that has none. */
-  priority: TaskPriority | null;
+  priority: string | null;
   /** Never an empty list: null for none. */
   labels: string[] | null;
   assignee: string | null;
   answers_for: string | null;
-  starts_on: string | null;
-  due_on: string | null;
-  not_before: string | null;
-  not_after: string | null;
-  estimate: Hours;
-  estimated_on: string | null;
-  remaining: Hours;
   with_ai: boolean;
   description: string | null;
   criteria: string[] | null;
@@ -130,7 +154,6 @@ interface TasksTable extends ChangingColumns {
   components: string[] | null;
   agents_off_by: string | null;
   agents_off_at: string | null;
-  closed_on: string | null;
   made_by: string;
   made_at: string;
   made_comment: string | null;
@@ -205,7 +228,7 @@ interface WorkspaceChangesTable extends ChangingColumns {
 
 /**
  * The tables of the projects, the time off, the people's cards, what was decided about problems, what people are known
- * by, the tasks' statuses and types and the tasks kept in Vikha, and the number of their last change, by name.
+ * by, the tasks' statuses, types and priorities and the tasks kept in Vikha, and the number of their last change, by name.
  */
 export interface PlanTables extends ProjectTables, TimeOffTables, CardTables, WorkTables, TaskTables {
   problem_checks: ProblemChecksTable;

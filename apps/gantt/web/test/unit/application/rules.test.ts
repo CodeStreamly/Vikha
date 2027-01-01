@@ -30,13 +30,13 @@ function planWith(over: Partial<GanttItem> = {}): ReturnType<typeof prepare> {
   return prepare({ ...plan(), items });
 }
 
-void test('GanttApp is given every rule its seam takes, and a check of every rule the server finds problems by', () => {
+void test('GanttApp is given every rule its seam takes, a check of every rule the server finds problems by, and those of the rest that find none', () => {
   const { checks = {}, ...rules } = DOMAIN_RULES;
   assert.deepEqual(rules, {
     ...{ expectedDue: paymentDue, weeklyLoad: personWeeks, evm: earnedFigures },
     ...{ criticalPath: criticalTasks, isOverdue: isTaskOverdue },
   });
-  assert.deepEqual(Object.keys(checks), [...PROBLEM_RULES]);
+  assert.deepEqual(Object.keys(checks), ['willSlip', 'overEstimate', 'payMilestoneCanceled', ...PROBLEM_RULES]);
 });
 
 void test('a payment of no milestone, or of a key the plan lacks, is expected by contract, counted from no day', () => {
@@ -171,6 +171,36 @@ void test('the hours a month GanttApp puts on a person from Settings are their n
   const people = staffed.people.map((person) => ({ ...person, hoursMonth: 105 }));
   const norms = personWeeks({ ...staffed, people }, 'dana', MONDAYS).map(({ norm }) => norm);
   assert.deepEqual(norms, [25, 23.3, 16.3]);
+});
+
+void test('time off with no last day takes nothing from a week, and leaves the days off that have one', () => {
+  const staffed = makeStaffedPlan();
+  const open = { person: 'dana', from: '2026-12-01', to: null, note: 'Sick' };
+  const timeOff = [...staffed.timeOff, open];
+  assert.deepEqual(personWeeks({ ...staffed, timeOff }, 'dana', MONDAYS), personWeeks(staffed, 'dana', MONDAYS));
+});
+
+/** The plan as GanttApp draws one over another: each field is read from the plan under it, and none is its own. */
+function makeDrawnOver(under: GanttDataShape): GanttDataShape {
+  return new Proxy(under, { ownKeys: () => [], getOwnPropertyDescriptor: () => undefined });
+}
+
+void test('every rule reads a plan GanttApp drew over another as it reads the plan under it', () => {
+  const answersOn = (drawn: GanttDataShape): unknown[] => [
+    personWeeks(drawn, 'dana', MONDAYS).map(({ logged, planned, offDays }) => [logged, planned, offDays]),
+    earnedFigures(drawn, { project: 'acme' })?.bac,
+    criticalTasks(drawn, 'ACME-1').size,
+    drawn.items.map((item) => isTaskOverdue(drawn, item)),
+    problemsOfRule(drawn, 'overdue').length,
+  ];
+  const under = { ...makeStaffedPlan(), problems: [makeWarning()] };
+  const answers = answersOn(under);
+  assert.deepEqual(answersOn(makeDrawnOver(under)), answers);
+  assert.deepEqual(answers[0], [
+    [36, 0, 0],
+    [0, 0, 0],
+    [0, 50, 1],
+  ]);
 });
 
 void test('a person the plan does not hold has no weeks', () => {

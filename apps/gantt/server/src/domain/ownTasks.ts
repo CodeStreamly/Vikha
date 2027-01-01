@@ -14,6 +14,7 @@ import {
   type WorkStatus,
   type WorkType,
 } from '@vikha/domain';
+import type { KeptWork, RankedWork } from './keptWork.ts';
 import { TaskRefusedError } from './taskRefusals.ts';
 
 /** A task kept in Vikha, as it is now. */
@@ -25,7 +26,9 @@ export interface OwnTask {
   readonly draft: TaskDraft;
   /** The day from which its estimate changes no more. */
   readonly estimateAt: IsoDate | null;
-  /** The day its status came to mean finished or cancelled. */
+  /** The day a person said its work began; null: it is counted from its history. */
+  readonly beganSaid: IsoDate | null;
+  /** The day its status came to mean finished or cancelled, or the one a person said it did; null while it is open. */
   readonly closed: IsoDate | null;
   /** Who said it is not for coding agents, and when. */
   readonly agentsBy: { readonly by: string | null; readonly at: string } | null;
@@ -44,15 +47,17 @@ export interface OwnTaskTold extends OwnTask {
 /** The workspace's tasks kept in Vikha with the lists they stand in, read at one moment. */
 export interface OwnTasks {
   readonly tasks: readonly OwnTaskTold[];
-  readonly work: WorkLists;
+  readonly work: RankedWork;
 }
 
 /** What a change of the tasks is made to: every task, the lists, and the projects kept in Vikha. */
 export interface TasksHeld {
   readonly tasks: readonly OwnTask[];
-  readonly work: WorkLists;
+  readonly work: KeptWork;
   /** The key each project numbers its tasks by, by the project's id; null for one that has none. */
   readonly projects: ReadonlyMap<string, string | null>;
+  /** Everything done to the task called by this key now, oldest first. */
+  readonly historyOf: (key: string) => readonly TaskChange[];
 }
 
 /** One line of the history of the task with this key, made at a known minute. */

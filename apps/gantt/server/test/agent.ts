@@ -132,7 +132,7 @@ export const AGREED_BY_DEV = { by: 'dev-1', comment: 'agreed' };
 
 /** What a tool that saves answers, called for the agreed person: the record kept, or why not. */
 export function asked(url: Fetch, name: string, args: Readonly<Record<string, unknown>>): Promise<string> {
-  return tool(url, name, { ...args, ...AGREED_BY_DEV });
+  return tool(url, name, name.startsWith('read_') ? args : { ...args, ...AGREED_BY_DEV });
 }
 
 /** A history in an answer, of each line what was done, by which agent, in words and why. */

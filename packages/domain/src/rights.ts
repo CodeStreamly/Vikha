@@ -173,8 +173,8 @@ function peopleLed({ teams = [] }: RoleSpace, person: string): string[] {
   return teams.filter(({ lead }) => lead === person).flatMap(({ lead, members }) => [lead, ...members]);
 }
 
-/** The people whose records of a kind a member may do this with: `all`, or their ids. */
-export function peopleFor(
+/** The people a member's roles, exceptions and what is their own reach with this: `all`, or their ids. */
+function peopleGiven(
   space: RoleSpace,
   member: RoleMember | null,
   { kind, act }: Pick<RoleAsk, 'kind' | 'act'>,
@@ -188,4 +188,23 @@ export function peopleFor(
   const led = isGiven('people') ? peopleLed(space, person) : [];
   const own = isGiven('own') ? [person] : [];
   return [...new Set([...met, ...led, ...own])];
+}
+
+/**
+ * The people whose records of a kind a member may do this with: `all`, or their ids.
+ *
+ * @remarks
+ * Nobody decides on a record of their own, whatever their roles say: whoever decides on everybody's decides on everybody
+ * else's. The owner alone, who has nobody above them, decides on theirs too.
+ *
+ * @security time off and days of leave - nobody but the owner answers their own request
+ */
+export function peopleFor(
+  space: RoleSpace,
+  member: RoleMember | null,
+  ask: Pick<RoleAsk, 'kind' | 'act'>,
+): 'all' | readonly string[] {
+  const reached = peopleGiven(space, member, ask);
+  if (ask.act !== 'decide' || member === null || member.role === 'owner') return reached;
+  return (reached === 'all' ? space.people : reached).filter((person) => person !== member.person);
 }

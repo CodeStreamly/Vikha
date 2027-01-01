@@ -91,10 +91,11 @@ export class ShopPage {
   open(key: string): OpenForm {
     const { GanttItems: items, GanttWork: lists } = this.#design;
     const [task, work] = [this.task(key), lists.of(this.#shop)];
+    const left = items.leftOf(this.#shop, task);
     const shown = {
       blockedNote: task.blockedNote ?? '',
       description: task.description ?? '',
-      remaining: items.leftOf(task),
+      ...{ remaining: left, leftSeen: left },
     };
     const holds = { ...task, ...shown, kind: lists.kindOf(work, task).id, state: lists.stateOf(work, task).id };
     return { shop: this.#shop, task, holds };

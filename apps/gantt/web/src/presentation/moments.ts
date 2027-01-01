@@ -76,8 +76,9 @@ function savedBy(clock: Clock, { backupAt, onBackup }: Saved): Saved {
 }
 
 /** The clock of the workspace these props are of. */
-function clockOf(props: Placed): Clock {
-  const zone = props.workspaceSetup?.tz ?? props.data?.sync?.timezone ?? USUAL_ZONE;
+function clockOf({ workspaceSetup, ...drawn }: Placed): Clock {
+  const named = workspaceSetup === 'unread' ? undefined : workspaceSetup?.tz;
+  const zone = named ?? drawn.data?.sync?.timezone ?? USUAL_ZONE;
   return (moment) => wallTimeOf(moment, zone);
 }
 

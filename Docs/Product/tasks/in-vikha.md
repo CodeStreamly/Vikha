@@ -18,6 +18,8 @@ task may also stand under no milestone.
   the task there, in the project of its lane; in other lanes it is there only while one project kept in Vikha is shown. A
   card is carried to any column its type goes through.
 - **The estimate.** Once the work starts, the estimate stays as it was, and you change only what is left.
+- **The true days.** When the work began and closed is counted, and can be said:
+  [When did the work on a task begin and close?](true-days.md)
 - **Talking about it.** Comments and answers to them. Nobody changes them later.
 - **Cancelling it.** A cancelled task stays with its history and can be opened again. Nothing is deleted.
 - **Its key and its link.** `VH-12`, and the address it opens at:

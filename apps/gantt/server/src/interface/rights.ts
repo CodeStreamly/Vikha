@@ -26,7 +26,7 @@ import { mayNameAny, NamingRefusedError } from '../domain/naming.ts';
 import { isMet, LackingRightError, OF_SETTINGS, type Need } from '../domain/needs.ts';
 import type { Rights } from '../domain/rights.ts';
 import type { Hono, MiddlewareHandler } from 'hono';
-import { json, keptBy, type Bound, type Ctx } from './answering.ts';
+import { json, keptBy, type Bound, type Ctx, type Refused } from './answering.ts';
 import { isOwnerOfCopy, ownsAllData } from './copyOwner.ts';
 import { isLocalCopy } from './hosts.ts';
 import { closedFor } from './routeNeeds.ts';
@@ -106,13 +106,22 @@ async function refusedAfterWait(c: Ctx, first: Services, judgedIn: string | unde
   return workspace.held()?.id === judgedIn ? refused : NOT_IN;
 }
 
+/** What a refusal of the request answers: why, and the kind the page knows it by where its route has one. */
+function told(c: Ctx, error: string): Refused {
+  const kind = closedFor(c)?.kind;
+  return { error, ...(kind === undefined ? {} : { kind }) };
+}
+
 /** The person's rights made and kept for the routes, a route they may not reach refused, and the way to judge again. */
 function rightsGuard(first: Services): MiddlewareHandler<Bound> {
   return async (c, next) => {
     const judgedIn = servicesIn(c).workspace.held()?.id;
     const refused = await refusedNow(c, first);
-    if (refused !== null) return json(c, 403, { error: refused });
-    c.set('judgeAgain', () => refusedAfterWait(c, first, judgedIn));
+    if (refused !== null) return json(c, 403, told(c, refused));
+    c.set('judgeAgain', async () => {
+      const again = await refusedAfterWait(c, first, judgedIn);
+      return again === null ? null : told(c, again);
+    });
     return next();
   };
 }
@@ -167,8 +176,8 @@ export function askerIn(c: Ctx, services: Services): Asker {
 }
 
 /** Why the request is refused once a wait is over, judged as the guard judged it; null when it is not. */
-export function refusedByNow(c: Ctx): Promise<string | null> {
-  return keptBy(c, 'judgeAgain', GUARD)();
+export async function refusedByNow(c: Ctx): Promise<string | null> {
+  return (await keptBy(c, 'judgeAgain', GUARD)())?.error ?? null;
 }
 
 /**

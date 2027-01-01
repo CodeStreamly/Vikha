@@ -8,6 +8,7 @@
  * is listed in `notes`.
  */
 import type { GanttPlan } from '@vikha/domain';
+import { listsOf, USUAL_KEPT } from '../domain/keptWork.ts';
 import type { OwnTasks } from '../domain/ownTasks.ts';
 import { PAYMENTS_NOTE } from '../domain/placing.ts';
 import { buildPlan } from '../domain/plan.ts';
@@ -25,7 +26,7 @@ import { rankingKept, pullRanking } from './projectRanking.ts';
 import { projectsLearned } from './projects.ts';
 
 /** No task kept in Vikha. */
-const NONE_OWN: OwnTasks = { tasks: [], work: { statuses: [], types: [] } };
+const NONE_OWN: OwnTasks = { tasks: [], work: listsOf(USUAL_KEPT) };
 
 /**
  * Up to where a plan was drawn: by numbers any server moves, of the last pull and the last change (null where none

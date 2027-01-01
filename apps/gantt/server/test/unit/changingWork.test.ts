@@ -147,13 +147,13 @@ test('a save that changes nothing leaves the lists as held and has no line, what
   );
 });
 
-test('AC4: a removed entry is gone, from the types that named it too, and the history says where its tasks go', () => {
+test('AC4: a removed entry is gone, the types that named it take the one in its place, and the history says where its tasks go', () => {
   const held = makeGrown();
   const status = workChanged(held, makeStatusRemoved(makeWorkStatus(), 'progress'), 'unused');
   const type = workChanged(held, makeTypeRemoved(typeCalled(held, 'bug'), 'own-type'), 'unused');
   assert.deepEqual(
     [status.work.statuses, typeCalled(status.work, 'own-type').statuses, status.summary],
-    [USUAL_WORK.statuses, ['todo', 'done'], 'Removed the status «Testing»; its tasks go to «progress»'],
+    [USUAL_WORK.statuses, ['todo', 'progress', 'done'], 'Removed the status «Testing»; its tasks go to «progress»'],
   );
   assert.deepEqual([status.to, type.to], ['progress', 'own-type']);
   assert.deepEqual(
@@ -237,15 +237,10 @@ test('two people changing two entries both keep theirs, whatever order a type’
   assert.deepEqual([statusCalled(kept, 'own-status').name, typeCalled(kept, 'own-type').name], ['QA', 'Study']);
 });
 
-test('a change of an entry somebody changed or removed meanwhile, or that names one gone, is told to look again', () => {
+test('a change that names an entry gone meanwhile is told to look again', () => {
   const held = makeGrown();
   const status = makeWorkStatus();
   const stale: WorkAsked[] = [
-    makeStatusEdited({ ...status, name: 'Before' }, { name: 'QA' }),
-    makeStatusRemoved({ ...status, means: 'waiting' }),
-    makeStatusRemoved({ ...status, id: 'gone' }),
-    makeTypeEdited(makeWorkType(), { name: 'Study' }),
-    makeTypeRemoved(makeWorkType({ id: 'gone' })),
     makeTypeAdded({ name: 'Idea', statuses: ['todo', 'done', 'gone'] }),
     makeStatusRemoved(status, 'gone'),
     makeStatusRemoved(status, status.id),

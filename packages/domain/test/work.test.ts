@@ -146,6 +146,18 @@ test('AC4: a status removed leaves every type that went through it, and its task
   assert.equal(types[0]?.statuses, null);
 });
 
+test('#821 AC4: the status that takes a removed one’s place stands in every type that went through it, once', () => {
+  const through = (statuses: string[]): WorkLists => ({ ...USUAL_WORK, types: [makeType({ statuses })] });
+  const [own, both] = [through(['todo', 'own-status', 'done']), through(['todo', 'own-status', 'review', 'done'])];
+  assert.deepEqual(
+    [own, both].map((work) => workWithout(work, status({ id: 'own-status' }), 'review').types[0]?.statuses),
+    [
+      ['todo', 'review', 'done'],
+      ['todo', 'review', 'done'],
+    ],
+  );
+});
+
 test('AC4: a type removed leaves the rest, and its tasks may go to another type of its level only', () => {
   const acme = makeAcmeWork();
   assert.deepEqual(removalTargets(acme, type()), ['story', 'task', 'bug']);
@@ -199,6 +211,15 @@ test('AC5: the last status to start or to finish work cannot be removed, nor one
   assert.equal(removalStuck(acme, status()), null);
 });
 
+test('#821 AC4: a type can do without a status when the one that takes its place does the same', () => {
+  const ends = [status({ id: 's-aired', name: 'Aired', means: 'done' }), status({ id: 's-qa', name: 'QA' })];
+  const held = ends.reduce(workWith, makeAcmeWork());
+  const stuckBy = (instead?: string): unknown =>
+    removalStuck(held, status({ id: 'done', name: null, means: 'done' }), instead);
+  const stuck = { why: 'type', type: 't-research' };
+  assert.deepEqual([stuckBy(), stuckBy('s-qa'), stuckBy('s-aired')], [stuck, stuck, null]);
+});
+
 test('AC5: the last type of its level cannot be removed', () => {
   assert.deepEqual(removalStuck(USUAL_WORK, type({ id: 'epic', level: 'over' })), { why: 'last' });
   assert.deepEqual(removalStuck(USUAL_WORK, type({ id: 'subtask', level: 'sub' })), { why: 'last' });
@@ -234,7 +255,7 @@ test('#775: lists with no end already do not lock a status that keeps its end, o
 
 test('a workspace that removed the bug and the story and keeps one type of its own on their level works by it', () => {
   const removed = ['bug', 'story', 'task'].map((id) => type({ id, name: null }));
-  const left = removed.reduce(workWithout, makeAcmeWork());
+  const left = removed.reduce((lists, gone) => workWithout(lists, gone), makeAcmeWork());
   assert.deepEqual(ids(left.types), ['epic', 't-research', 'subtask']);
   assert.deepEqual(removalStuck(left, type()), { why: 'last' });
   assert.deepEqual(workProblem(left, type({ id: 't-bug', name: 'Bug' })), {});

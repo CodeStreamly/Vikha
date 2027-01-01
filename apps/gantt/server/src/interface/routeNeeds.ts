@@ -22,6 +22,8 @@ interface Closed {
   readonly method: string;
   readonly path: RegExp;
   readonly need: Need;
+  /** What the page knows the refusal by; absent where the words say it all. */
+  readonly kind?: 'elsewhere';
   /** What it does to the whole copy, as its refusal names it; absent for a route of one workspace. */
   readonly copys?: string;
   /** That it takes the data of every workspace, so the copy's owner is asked for on its own machine too. */
@@ -36,7 +38,8 @@ const NEEDS: readonly Closed[] = [
   { method: 'PUT', path: /^\/api\/settings$/, need: OF_SETTINGS.changed },
   { method: 'GET', path: /^\/api\/workspace$/, need: OF_SETTINGS.seen },
   { method: 'PUT', path: /^\/api\/workspace$/, need: OF_SETTINGS.changed },
-  { method: 'POST', path: /^\/api\/workspace\/(tracker|work)$/, need: OF_SETTINGS.changed },
+  { method: 'POST', path: /^\/api\/workspace\/tracker$/, need: OF_SETTINGS.changed },
+  { method: 'POST', path: /^\/api\/workspace\/work$/, need: OF_SETTINGS.changed, kind: 'elsewhere' },
   { method: '*', path: /^\/api\/workspace\/calendar$/, need: OF_SETTINGS.changed },
   { method: 'GET', path: /^\/api\/rates$/, need: MONEY_SEEN },
   { method: 'POST', path: /^\/api\/payments$/, need: OF_PAYMENTS.added },

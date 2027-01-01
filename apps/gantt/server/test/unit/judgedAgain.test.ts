@@ -33,7 +33,7 @@ const WORKSPACE = {
 
 /** What a statement with these words is answered with, the first that fits; nothing for any other. */
 const ROWS: readonly (readonly [words: string, rows: UnknownRow[]])[] = [
-  ['AS statuses', [{ statuses: [], types: [] }]],
+  ['AS statuses', [{ statuses: [], types: [], priorities: [], choices: [] }]],
   ['from "workspace_members"', [{ ...makeSeat('dana', { role: 'manager' }) }]],
   ['from "copy_marks"', [WORKSPACE]],
   ['as "keeping"', [{ ...WORKSPACE, keeping: '' }]],

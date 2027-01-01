@@ -97,15 +97,32 @@ export function workProblem(work: WorkLists, about: WorkEntry): WorkProblem {
   };
 }
 
+/** The status a change is of, and the one that takes its place in the types where it goes; null when none does. */
+interface StatusLeft {
+  readonly status: string;
+  readonly instead: string | null;
+}
+
 /** Why the workspace, or a type that names this status, could not work with these statuses; null when both can. */
-function stuckWith({ types }: WorkLists, statuses: readonly WorkStatus[], status: string): WorkStuck | null {
+function stuckWith(
+  { types }: WorkLists,
+  statuses: readonly WorkStatus[],
+  { status, instead }: StatusLeft,
+): WorkStuck | null {
   if (!canEnd(statuses)) return { why: 'last' };
-  const stuck = types.find(({ statuses: own }) => own?.includes(status) === true && !canEnd(among(statuses, own)));
+  const taking = instead ?? status;
+  const stuck = types.find(
+    ({ statuses: own }) => own?.includes(status) === true && !canEnd(among(statuses, [...own, taking])),
+  );
   return stuck === undefined ? null : { why: 'type', type: stuck.id };
 }
 
-/** Why the status or the type cannot be removed; null when it can. */
-export function removalStuck(work: WorkLists, { list, entry }: WorkEntry): WorkStuck | null {
+/** Why the status or the type cannot be removed, the status named taking its place in the types; null when it can. */
+export function removalStuck(
+  work: WorkLists,
+  { list, entry }: WorkEntry,
+  instead: string | null = null,
+): WorkStuck | null {
   if (list === 'types') {
     const isLast = !work.types.some(({ id, level }) => id !== entry.id && level === entry.level);
     return isLast ? { why: 'last' } : null;
@@ -113,7 +130,7 @@ export function removalStuck(work: WorkLists, { list, entry }: WorkEntry): WorkS
   return stuckWith(
     work,
     work.statuses.filter(({ id }) => id !== entry.id),
-    entry.id,
+    { status: entry.id, instead },
   );
 }
 
@@ -136,7 +153,7 @@ export function meaningStuck(work: WorkLists, changed: WorkStatus): WorkStuck | 
   return stuckWith(
     work,
     work.statuses.map((status) => (status.id === changed.id ? changed : status)),
-    changed.id,
+    { status: changed.id, instead: null },
   );
 }
 
@@ -147,7 +164,7 @@ export function removalTargets(work: WorkLists, { list, entry }: WorkEntry): str
 }
 
 /** The list with the entry in the place of the one with its id, or at the end. */
-function put<Entry extends { readonly id: string }>(list: readonly Entry[], entry: Entry): Entry[] {
+export function put<Entry extends { readonly id: string }>(list: readonly Entry[], entry: Entry): Entry[] {
   const isKept = list.some(({ id }) => id === entry.id);
   return isKept ? list.map((one) => (one.id === entry.id ? entry : one)) : [...list, entry];
 }
@@ -167,11 +184,27 @@ export function workWith({ statuses, types }: WorkLists, { list, entry }: WorkEn
   );
 }
 
-/** The lists once the status or the type is removed: no type names a removed status any more. */
-export function workWithout({ statuses, types }: WorkLists, { list, entry: { id } }: WorkEntry): WorkLists {
+/** The statuses a type goes through once this one is gone, the one named in its place unless the type has it. */
+function throughWithout(own: readonly string[], id: string, instead: string | null): string[] {
+  const next = instead === null || own.includes(instead) ? [] : [instead];
+  return own.flatMap((status) => (status === id ? next : [status]));
+}
+
+/**
+ * The lists once the status or the type is removed: no type names a removed status any more, and each that went through
+ * it goes through the one named in its place, where one is.
+ */
+export function workWithout(
+  { statuses, types }: WorkLists,
+  { list, entry: { id } }: WorkEntry,
+  instead: string | null = null,
+): WorkLists {
   if (list === 'types') return workInOrder({ statuses, types: types.filter((type) => type.id !== id) });
   return workInOrder({
     statuses: statuses.filter((status) => status.id !== id),
-    types: types.map((type) => ({ ...type, statuses: type.statuses?.filter((status) => status !== id) ?? null })),
+    types: types.map((type) => ({
+      ...type,
+      statuses: type.statuses === null ? null : throughWithout(type.statuses, id, instead),
+    })),
   });
 }

@@ -8,12 +8,39 @@
  * of its log, which only grows; the shared settings carry a number raised on every save. A save on any other version
  * is refused with what changed since, so nobody's change is overwritten without a word.
  */
-import type { LogEntry, Settings } from '@vikha/domain';
+import type { LogEntry, Settings, WorkEntry, WorkPriority } from '@vikha/domain';
+
+/** An entry of a list as it is now: a priority, a status or a type; null when it is no more. */
+type EntryNow = WorkPriority | WorkEntry['entry'] | null;
 
 /** A save sent on a version the record no longer has; the message says what changed and is shown to the person. */
 export class ConflictError extends Error {
   /** The error's name, as reports show it. */
   override readonly name = 'ConflictError';
+}
+
+/** A change made over an entry of a list that somebody else changed or removed since it was opened. */
+export class EntryChangedError extends ConflictError {
+  readonly now: EntryNow;
+
+  /** The refusal, with the entry as it is now. */
+  constructor(now: EntryNow) {
+    super(
+      `This ${now === null ? 'was removed' : 'changed'} since you opened it. Look at it again, then make your change.`,
+    );
+    this.now = now;
+  }
+}
+
+/** A change made on a list, an order or a set of tasks that is another now. */
+export class ListChangedError extends ConflictError {
+  /** What the page knows the refusal by. */
+  readonly kind = 'changed';
+
+  /** The refusal, of what changed. */
+  constructor(what: string) {
+    super(`${what} changed since this page read them. Look at them again, then make your change.`);
+  }
 }
 
 /** The settings as kept, with their version. */

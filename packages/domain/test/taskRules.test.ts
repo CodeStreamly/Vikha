@@ -15,7 +15,6 @@ import {
   isBeforeStart,
   isEstimateFixed,
   TASK_FIELDS,
-  TASK_PRIORITIES,
   taskChanged,
   taskKept,
   taskProblems,
@@ -117,9 +116,9 @@ test('what nobody said of a task stays unsaid', () => {
   assert.deepEqual(taskKept(makeDraft(), 'task', 'blocked'), makeDraft());
 });
 
-test('#492 AC1: a task nobody chose a priority for is of the usual one, and one chosen stays', () => {
-  const kept = [null, ...TASK_PRIORITIES].map((priority) => taskKept(makeDraft({ priority }), 'task', 'todo').priority);
-  assert.deepEqual(kept, ['normal', 'high', 'normal', 'low']);
+test('#808 AC3: a task keeps the priority chosen for it, whichever it is, and one nobody chose stays for its project to say', () => {
+  const kept = [null, 'critical', 'low'].map((priority) => taskKept(makeDraft({ priority }), 'task', 'todo').priority);
+  assert.deepEqual(kept, [null, 'critical', 'low']);
 });
 
 test('#492 AC2: a label is kept once, without the spaces around it, and no label is none', () => {

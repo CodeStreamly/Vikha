@@ -10,7 +10,9 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { buildPlan } from '../../src/domain/plan.ts';
 import { ranksOn, workOn } from '../../src/infrastructure/demo/work.ts';
+import { sources } from '../support.ts';
 
 const TODAY = '2026-12-18';
 
@@ -95,6 +97,18 @@ test('a task is to do the day before its first day and under way on it', () => {
   const status = (day: string): string | undefined =>
     workOn(day).find((task) => task.item.key === 'DEMO-801')?.item.status;
   assert.deepEqual([status('2027-01-01'), status('2027-01-04')], ['To Do', 'In Progress']);
+});
+
+test('AC4: the work of a task and of a milestone began on its first day, and not yet on one to come', () => {
+  const { items } = buildPlan(sources({ tasks: workOn(TODAY) }));
+  const began = new Map(items.map((item) => [item.key, item.began]));
+  assert.deepEqual(
+    ['DEMO-101', 'DEMO-102', 'DEMO-702', 'DEMO-801'].map((key) => began.get(key)),
+    ['2026-01-12', '2026-01-12', '2026-12-07', null],
+  );
+  const isUntrue = ({ status, start, began: day }: (typeof items)[number]): boolean =>
+    (status === 'To Do' ? null : start) !== day;
+  assert.deepEqual(items.filter(isUntrue), []);
 });
 
 test("a task's hours are spread over its working days, the first taking what does not divide, none on its person's time off", () => {

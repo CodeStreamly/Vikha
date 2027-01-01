@@ -57,6 +57,7 @@ export function makeMilestone(over: Partial<GanttItem> = {}): GanttItem {
     spent: null,
     blocks: [],
     created: '2026-11-01',
+    began: null,
     closed: null,
     history: [],
     labels: [],

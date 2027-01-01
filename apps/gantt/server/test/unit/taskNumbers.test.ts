@@ -12,7 +12,7 @@ import {
   renumbered,
   type StartCounter,
 } from '../../src/domain/taskNumbers.ts';
-import { makeOwnTask } from '../ownTasks.ts';
+import { makeHeldTasks, makeOwnTask } from '../ownTasks.ts';
 
 /** A counter of `HB`, a project's, unless told otherwise. */
 const makeCounter = (over: Partial<StartCounter> = {}): StartCounter => ({
@@ -119,6 +119,6 @@ test('AC3: a key taken back gives each task the number it had there, the last of
 test('AC5: the tasks a change sends elsewhere are those that stood in another project before it', () => {
   const held = ['ACME-1', 'ACME-2'].map((key) => makeOwnTask(key));
   const written = [makeOwnTask('ACME-1', { project: 'pier' }), makeOwnTask('ACME-2'), makeOwnTask('ACME-3')];
-  const over = { tasks: held, projects: new Map<string, string | null>(), work: { statuses: [], types: [] } };
+  const over = makeHeldTasks(held);
   assert.deepEqual(goneElsewhere(over, { tasks: written }), [written[0]]);
 });

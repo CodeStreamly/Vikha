@@ -35,16 +35,19 @@ function nameOf(whole: Piece, box: Piece): string {
   return named?.textContent ?? '';
 }
 
-/** The field called so: the one the label with these words is for. */
+/** The field called so: the one the label with these words is for, else the one that says so itself. */
 function fieldOf(whole: Piece, name: string): Piece {
   const label = whole.find(({ nodeName, textContent }) => nodeName === 'LABEL' && textContent === name);
-  const field = whole.find(({ attributes }) => attributes.get('id') === label?.getAttribute('for'));
-  if (label === null || field === null) throw new Error(`No field is called «${name}»: ${whole.textContent}`);
+  const field =
+    label === null
+      ? whole.find((piece) => piece.nodeName === 'INPUT' && piece.label === name)
+      : whole.find(({ attributes }) => attributes.get('id') === label.getAttribute('for'));
+  if (field === null) throw new Error(`No field is called «${name}»: ${whole.textContent}`);
   return field;
 }
 
 /** A page that is pressed: drawn anew, pressed on a button by its words or its name, and read. */
-interface PressedPage {
+export interface PressedPage {
   readonly draw: (part: ReactElement) => void;
   /**
    * Press the first button with these words, or called so for a reader, in the part of the page called `within`, and wait

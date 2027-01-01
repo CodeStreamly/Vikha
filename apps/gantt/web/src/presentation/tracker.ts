@@ -4,12 +4,10 @@
  * Whether the workspace has a task tracker connected, as GanttApp is told it: an empty plan without one is ready for a
  * project made in Vikha itself.
  */
-import type { GanttAppProps, GanttLoadResult } from '../../../design-system/index.d.ts';
+import type { GanttLoadResult } from '../../../design-system/index.d.ts';
 import type { Opened } from '../application/loadPlan.ts';
 import { NotConnectedError } from '../application/ports.ts';
-
-/** The workspace's settings window's props, as the host has them at a draw. */
-type SetupProps = Pick<GanttAppProps, 'workspaceSetup' | 'onWorkspaceSave'>;
+import type { SetupProps } from './workspaceSetup.ts';
 
 /** Whether a tracker is connected: while none is, GanttApp's empty pages offer «New project», made in Vikha. */
 interface TrackerProps {
@@ -18,7 +16,7 @@ interface TrackerProps {
 
 /** What is known of the tracker while the page is open. */
 interface TrackerWatch {
-  /** The refresh, each answer heard: a plan says one is connected, a {@link NotConnectedError} that none is. */
+  /** The refresh, each answer heard: a plan pulled says one is connected, a kept one or a {@link NotConnectedError} that none is. */
   readonly refreshing: (refresh: () => Promise<GanttLoadResult>) => () => Promise<GanttLoadResult>;
   /** The settings window's props at this draw, a save drawing the page again, and whether a tracker is connected. */
   readonly props: (opened: Opened | 'loading', setup: SetupProps, redraw: () => void) => SetupProps & TrackerProps;
@@ -47,7 +45,7 @@ export function watchingTracker(): TrackerWatch {
     refreshing: (refresh) => async () => {
       try {
         const read = await refresh();
-        hear(true);
+        hear(!('notConnected' in read));
         return read;
       } catch (error: unknown) {
         if (error instanceof NotConnectedError) hear(false);

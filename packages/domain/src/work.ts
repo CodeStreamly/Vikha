@@ -8,6 +8,8 @@
  * Both are the workspace's own data. The rules read what a status means and what level a type stands on, never which
  * entry it is: any entry can be renamed or removed, those every workspace starts with (`USUAL_WORK`) too.
  */
+import type { TasksShown } from './answers.ts';
+import type { WorkPriorities } from './priorities.ts';
 
 /** What a status can mean, in the order the statuses are listed in. */
 export const WORK_MEANINGS = [
@@ -56,8 +58,8 @@ export interface WorkLists {
 
 /** The part of the plan that says what its tasks go through. */
 export interface PlannedWork {
-  /** The statuses and types of the workspace's tasks. */
-  work?: WorkLists;
+  /** The statuses and types of the workspace's tasks, and their priorities; without the last for a client. */
+  work?: WorkLists & Partial<WorkPriorities>;
 }
 
 /** One status or one type, with the list it is of. */
@@ -85,9 +87,9 @@ export type WorkEditing =
     };
 
 /** A status or a type removed: as the page read it, and the id its tasks go to (null when it has none). */
-export type WorkRemoving = { readonly action: 'work.remove'; readonly to: string | null } & (
-  { readonly list: 'statuses'; readonly was: WorkStatus } | { readonly list: 'types'; readonly was: WorkType }
-);
+export type WorkRemoving = TasksShown & { readonly action: 'work.remove'; readonly to: string | null } & (
+    { readonly list: 'statuses'; readonly was: WorkStatus } | { readonly list: 'types'; readonly was: WorkType }
+  );
 
 /** One change to the workspace's statuses or types. */
 export type WorkAsked = WorkAdding | WorkEditing | WorkRemoving;

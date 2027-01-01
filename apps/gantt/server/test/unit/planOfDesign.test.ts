@@ -51,8 +51,7 @@ const CUT = `const out = NS.GanttReach.plan(input.data, input.member);
   const by = (word, isWhole, less) => word + ' ' + (isWhole ? 'whole' : less);
   const paid = new Set(out.payments.map((p) => p.epic)), of = (key) => input.data.byKey[key] || {};
   const isTold = (key) => paid.has(key) && NS.GanttReach.open(out, 'payments', of(key).project);
-  const isShut = (key) => of(key).invoice === true && !(out.byKey[key] || {}).created && !isTold(key);
-  const ongoing = input.data.items.filter((i) => paid.has(i.key) && !isShut(i.key) && !out.byKey[i.key] && out.projects.some((p) => p.id === i.project)).map((i) => i.key);`;
+  const isShut = (key) => of(key).invoice === true && !(out.byKey[key] || {}).created && !isTold(key);`;
 
 /** What the design system's rules make of the plan for this person, one who is nobody of it under an id of nobody's. */
 function cut(script: string, plan: GanttPlan, one: Ticked): unknown {
@@ -72,7 +71,7 @@ function told(name: string, isWhole: boolean, less: string): string {
 }
 
 test.prop([plans, ticked])(
-  'the projects and the tasks sent are the design system’s, but for an invoice of closed payments or with none sent on it, and ongoing work with one',
+  'the projects and the tasks sent are the design system’s, but for an invoice of closed payments or with none sent on it',
   (plan, one) => {
     const { projects, items, marks } = seenBy(plan, one);
     const sent = {
@@ -82,8 +81,8 @@ test.prop([plans, ticked])(
     };
     const inOrder = { ...sent, items: sent.items.toSorted(), marks: sent.marks.toSorted() };
     const script = `return { projects: out.projects.map((p) => by(p.id, p.paid === undefined, p.paid)),
-      items: out.items.filter((i) => !isShut(i.key)).map((i) => by(i.key, !!i.created, 'named')).concat(ongoing.map((key) => key + ' named')).sort(),
-      marks: Object.keys(out.marks || {}).filter((key) => !isShut(key)).concat(ongoing).sort() };`;
+      items: out.items.filter((i) => !isShut(i.key)).map((i) => by(i.key, !!i.created, 'named')).sort(),
+      marks: Object.keys(out.marks || {}).filter((key) => !isShut(key)).sort() };`;
     assert.deepEqual(inOrder, cut(script, plan, one));
   },
 );

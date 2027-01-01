@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { tasking } from '../tasking.ts';
-import { AGREED, makeFieldWords } from '../taskingAgent.ts';
+import { AGREED, makeDayWords, makeFieldWords } from '../taskingAgent.ts';
 import { told } from '../toolWords.ts';
 import { callerOf } from '../workingAgent.ts';
 
@@ -21,8 +21,8 @@ test('AC2: a client is told what a task is made with, and that a title and a pro
 
 test('AC3, AC5: a client is told a change names only its fields and nothing is deleted', async () => {
   assert.deepEqual(await told('change_task'), [
-    'Changes the fields named of a task kept in Vikha and leaves the others as they are; null empties a field. Each change is a line of its history: from what, to what, by whom, when and why. Nothing is deleted: a task no longer needed goes to a status that means canceled. A milestone sent to another project takes the tasks under it along. A task of a tracker is not changed here. A milestone alone keeps owner, and never parent or ai; a sub-task alone estimate and remaining, in hours, the estimate fixed once its work starts; a task alone priority, labels, criteria, repo, components and agents; a blocked one blockedNote.',
-    { task: KEY, ...makeFieldWords() },
+    'Changes the fields named of a task kept in Vikha and leaves the others as they are; null empties a field. Each change is a line of its history: from what, to what, by whom, when and why. Nothing is deleted: a task no longer needed goes to a status that means canceled. A milestone sent to another project takes the tasks under it along. A task of a tracker is not changed here. Vikha counts the days its work began and closed; began and closed say the true ones of work done before it was written here. A milestone alone keeps owner, and never parent or ai; a sub-task alone estimate and remaining, in hours, the estimate fixed once its work starts; a task alone priority, labels, criteria, repo, components and agents; a blocked one blockedNote.',
+    { task: KEY, ...makeFieldWords(), ...makeDayWords() },
     ['task'],
   ]);
 });
@@ -41,7 +41,7 @@ test('AC4: a client is told how a task is commented on and read whole', async ()
         ['task', 'text'],
       ],
       [
-        'One task with all that is kept of it: its description, its acceptance criteria, its comments and its history, who changed what, when and why. A task of a tracker is told as far as Vikha reads it. type and status are the chart’s words; kind and state are the ids of the workspace’s own (read_statuses_and_types).',
+        'One task with all that is kept of it: its description, its acceptance criteria, its comments and its history, who changed what, when and why; began is the day its work began, null while it has not begun, or no day of it is known. A task of a tracker is told as far as Vikha reads it. type and status are the chart’s words; kind and state are the ids of the workspace’s own (read_statuses_and_types).',
         { task: KEY },
         ['task'],
       ],
@@ -51,6 +51,11 @@ test('AC4: a client is told how a task is commented on and read whole', async ()
 
 test('AC2: a client that reads the plan is told which tool gives a task whole', async () => {
   const words = 'Descriptions and comments are left out: read_task gives one task whole.';
+  assert.equal(JSON.stringify(await told('read_plan')).split(words).length, 2);
+});
+
+test('AC4: a client that reads the plan is told that no day of beginning may mean one nobody knows', async () => {
+  const words = 'began the day its work began, null while it has not begun, or no day of it is known';
   assert.equal(JSON.stringify(await told('read_plan')).split(words).length, 2);
 });
 

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** Rows of the tasks kept in Vikha read into the domain's shapes, and a task written as a row. */
 import {
+  priorityOf,
   TASK_FIELDS,
-  USUAL_PRIORITY,
   WORK_MEANINGS,
   type FieldChange,
   type ItemComment,
@@ -32,20 +32,27 @@ export interface KeysHeld {
 /** The id an entry of a list is known by, found by its row's. */
 type Known = ReadonlyMap<string, string>;
 
+/** The rows of the statuses and the types. */
+type ListedRows = Pick<WorkHeld['rows'], 'statuses' | 'types'>;
+
 /** What a task's row says of the lists by the ids of their rows. */
 interface ListsKnown {
   readonly statuses: Known;
   readonly types: Known;
-  /** The types whose tasks have a priority. */
-  readonly ranked: ReadonlySet<string>;
+  /** The priority a task in this row has: its own, the one a new task of its project gets, or none on its type's level. */
+  readonly priority: (row: Pick<TaskRow, 'project' | 'priority' | 'task_type_id'>) => string | null;
 }
 
-/** The ids the statuses and the types are known by, found by their rows', and the types whose tasks have a priority. */
-export function knownBy({ rows }: WorkHeld): ListsKnown {
+/** The ids the statuses and the types are known by, found by their rows', and which priority a task's row says. */
+export function knownBy({ rows, work }: Pick<WorkHeld, 'work'> & { readonly rows: ListedRows }): ListsKnown {
   const byKey = (list: readonly { readonly key: string; readonly id: string }[]): Known =>
     new Map(list.map(({ key, id }) => [key, id]));
   const ranked = new Set(rows.types.filter(({ level }) => level === 'task').map(({ key }) => key));
-  return { statuses: byKey(rows.statuses), types: byKey(rows.types), ranked };
+  return {
+    ...{ statuses: byKey(rows.statuses), types: byKey(rows.types) },
+    priority: ({ project, priority, task_type_id: type }) =>
+      ranked.has(type) ? priorityOf(work, work.choices.get(project), priority) : priority,
+  };
 }
 
 /** Hours as a number, or none. */
@@ -58,7 +65,7 @@ function draftOf(row: TaskRow, { keyOf, blocksOf }: KeysHeld, known: ListsKnown)
   const { title, project, labels, assignee, description, criteria, repo, components } = row;
   return {
     ...{ title, project, labels, assignee, description, criteria, repo, components },
-    priority: row.priority ?? (known.ranked.has(row.task_type_id) ? USUAL_PRIORITY : null),
+    priority: known.priority(row),
     kind: heldUnder(known.types, row.task_type_id),
     state: heldUnder(known.statuses, row.task_status_id),
     parent: row.parent_id === null ? null : heldUnder(keyOf, row.parent_id),
@@ -78,7 +85,7 @@ export function taskOf(row: TaskRow, keys: KeysHeld, known: ListsKnown): OwnTask
     key: heldUnder(keys.keyOf, row.id),
     formerKeys: keys.formerOf.get(row.id) ?? [],
     draft: draftOf(row, keys, known),
-    ...{ estimateAt: row.estimated_on, closed: row.closed_on },
+    ...{ estimateAt: row.estimated_on, beganSaid: row.began_on, closed: row.closed_on },
     agentsBy: offAt === null ? null : { by: row.agents_off_by, at: minuteOf(offAt) },
     made: {
       ...{ by: row.made_by, at: minuteOf(madeAt), comment: row.made_comment },
@@ -97,7 +104,7 @@ interface TaskPlace {
 
 /** The row of the task at its place, changed at this minute, but the workspace it belongs to. */
 export function rowOf(
-  { draft, estimateAt, closed, agentsBy, made }: OwnTask,
+  { draft, estimateAt, beganSaid, closed, agentsBy, made }: OwnTask,
   place: TaskPlace,
   at: string,
 ): Omit<Insertable<TaskTables['tasks']>, 'workspace_id'> {
@@ -109,7 +116,7 @@ export function rowOf(
     ...{ title, project, priority, labels, assignee, estimate, remaining, description, criteria, repo, components },
     ...{ blocked_note: draft.blockedNote, answers_for: draft.owner, starts_on: draft.start, due_on: draft.due },
     ...{ not_before: draft.notBefore, not_after: draft.notAfter, estimated_on: estimateAt },
-    ...{ with_ai: draft.ai === true, closed_on: closed },
+    ...{ with_ai: draft.ai === true, began_on: beganSaid, closed_on: closed },
     ...{ agents_off_by: agentsBy?.by ?? null, agents_off_at: agentsBy?.at ?? null },
     ...{ made_by: made.by, made_at: made.at, made_comment: made.comment, made_agent: made.agent ?? null },
     changed_at: at,
@@ -122,13 +129,13 @@ const CHANGED = [
   ...(['priority', 'labels'] as const),
   ...(['assignee', 'answers_for', 'starts_on', 'due_on', 'not_before', 'not_after'] as const),
   ...(['estimate', 'estimated_on', 'remaining', 'with_ai', 'description', 'criteria', 'repo'] as const),
-  ...(['components', 'agents_off_by', 'agents_off_at', 'closed_on'] as const),
+  ...(['components', 'agents_off_by', 'agents_off_at', 'began_on', 'closed_on'] as const),
 ];
 
-/** The fields of a history but the two days, whose lines the chart reads with the day itself. */
+/** The fields of a history but the two planned days, whose lines the chart reads with the day itself. */
 const FIELDS = [
   ...TASK_FIELDS.filter((field) => field !== 'kind' && field !== 'state' && field !== 'start' && field !== 'due'),
-  ...(['type', 'status', 'epic'] as const),
+  ...(['type', 'status', 'epic', 'began', 'closed'] as const),
 ] satisfies readonly TaskHistoryField[];
 
 /** A line of a history as its row keeps it. */

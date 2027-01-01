@@ -11,13 +11,15 @@
 import { randomUUID } from 'node:crypto';
 import { canonical, type WorkLists, type WorkStatus, type WorkType } from '@vikha/domain';
 import { sql } from 'kysely';
-import type { WorkChanging, WorkReason, WorkStore } from '../../application/ports.ts';
-import { withoutExample, type WorkChanged } from '../../domain/changingWork.ts';
-import { movedTasks, leftWithout } from '../../domain/movedTasks.ts';
+import type { PriorityChanging, WorkChanging, WorkReason, WorkStore } from '../../application/ports.ts';
+import type { Answering } from '../../domain/answeredTasks.ts';
+import type { WorkChanged } from '../../domain/changingWork.ts';
+import type { KeptWork } from '../../domain/keptWork.ts';
+import { movedTasks } from '../../domain/movedTasks.ts';
 import type { ChangeMade } from '../../domain/taskLines.ts';
-import { TasksLeftError } from '../../domain/taskRefusals.ts';
 import { filled } from '../../domain/values.ts';
 import type { HeldRecords } from './heldRecords.ts';
+import { rankWork } from './priorities.ts';
 import type { In } from './queries.ts';
 import { writeTasks } from './tasks.ts';
 import { tasksHeld } from './tasksHeld.ts';
@@ -27,7 +29,7 @@ import { keepLine } from './workspaceLog.ts';
 import { changingKept } from './workspaceRow.ts';
 
 /** The entries that are not in the list after. */
-function lost<Entry extends { readonly id: string }>(
+export function lost<Entry extends { readonly id: string }>(
   before: readonly Entry[],
   after: readonly { readonly id: string }[],
 ): Entry[] {
@@ -53,7 +55,8 @@ interface Place {
 }
 
 /** The lists after a change, the entry it was made to and whether the example made it. */
-interface Made extends Pick<WorkChanged, 'work' | 'about'> {
+interface Made extends Pick<WorkChanged, 'about'> {
+  readonly work: KeptWork;
   readonly isExample: boolean;
 }
 
@@ -71,9 +74,11 @@ function placing(
 }
 
 /** Delete the rows of the workspace with one of these ids in the column; nothing for none. */
-async function drop(
+export async function drop(
   { db, scope }: In,
-  [table, column]: readonly ['task_statuses' | 'task_types', 'id'] | readonly ['task_type_statuses', 'task_type_id'],
+  [table, column]:
+    | readonly ['task_statuses' | 'task_types' | 'task_priorities', 'id']
+    | readonly ['task_type_statuses', 'task_type_id'],
   places: readonly Pick<Place, 'key'>[],
 ): Promise<void> {
   if (places.length === 0) return;
@@ -161,10 +166,9 @@ async function write(at: In, { work: before, rows }: WorkHeld, made: Made): Prom
   await writeTaken(at, touched, statusAt);
 }
 
-/** The lists after a change, where the tasks of what it removed go (null: nobody said), and who made it. */
-interface Moving {
-  readonly after: WorkLists;
-  readonly to: string | null;
+/** The lists after a change, what the tasks of what it removed get, and who made it. */
+interface Moving extends Answering {
+  readonly after: KeptWork;
   readonly made: ChangeMade;
   /** The tasks as this server holds them. */
   readonly held: HeldRecords<TaskRead>;
@@ -178,38 +182,17 @@ function isMoving(before: WorkLists, after: WorkLists): boolean {
 }
 
 /** Move the tasks a change of the lists moves, before the entry they stood in goes. */
-async function moveTasks(at: In, before: WorkHeld, { after, to, made, held }: Moving): Promise<void> {
-  if (!isMoving(before.work, after)) return;
+async function moveTasks(at: In, before: WorkHeld, { made, held, ...lists }: Moving): Promise<void> {
+  if (!isMoving(before.work, lists.after)) return;
   const { tasks, ids } = await tasksHeld(at, before, held);
-  const left = leftWithout(tasks, after).length;
-  if (left > 0 && to === null) throw new TasksLeftError(left);
-  const moved = movedTasks(tasks, { before: before.work, after, to }, made);
+  const moved = movedTasks(tasks, { before: before.work, ...lists }, made);
   await writeTasks(at, moved, { ids, work: before, at: made.at });
 }
 
-/**
- * Take what the example added off the workspace's lists, in the transaction that deletes the example; what a task that
- * stays stands in stays with it.
- */
-export async function dropExampleWork(at: In): Promise<void> {
-  const held = await workHeldInTurn(at);
-  const { work, rows } = held;
-  const example = [...rows.statuses, ...rows.types].filter(({ isExample }) => isExample).map(({ id }) => id);
-  if (example.length === 0) return;
-  const { tasks } = await tasksHeld(at, held);
-  const used = new Set(tasks.flatMap(({ draft: { kind, state } }) => [kind, state]));
-  const left = withoutExample(
-    work,
-    example.filter((id) => !used.has(id)),
-  );
-  await drop(at, ['task_types', 'id'], lost(rows.types, left.types));
-  await drop(at, ['task_statuses', 'id'], lost(rows.statuses, left.statuses));
-}
-
-/** The statuses and types of one workspace's tasks, a change of which may move the tasks. */
+/** The statuses, types and priorities of one workspace's tasks, a change of which may move the tasks. */
 export class DbWork extends TasksHeldStore implements WorkStore {
   /** The lists as they are kept now. */
-  async read(): Promise<WorkLists> {
+  async read(): Promise<KeptWork> {
     return (await workHeld(this.in())).work;
   }
 
@@ -219,17 +202,35 @@ export class DbWork extends TasksHeldStore implements WorkStore {
    *
    * @throws RefusedError in a copy that holds no workspace; what the change throws, nothing kept.
    */
-  change(change: WorkChanging, { isExample = false, moving, ...why }: WorkReason): Promise<WorkLists> {
-    return changingKept(this.in(), async (trx) => {
-      const at = this.in(trx);
-      const mover = { ...moving, comment: filled(why.comment) };
-      const before = await workHeldInTurn(at);
-      const { summary, to = null, ...made } = change(before.work, randomUUID());
+  change(change: WorkChanging, { isExample = false, moving, ...why }: WorkReason): Promise<KeptWork> {
+    return this.#inTurn(async (at, before) => {
+      const { summary, about, work: lists, ...answers } = change(before.work, randomUUID());
       if (summary === null) return before.work;
-      await moveTasks(at, before, { after: made.work, to, made: mover, held: this.held });
-      await write(at, before, { ...made, isExample });
+      const [mover, work] = [
+        { ...moving, comment: filled(why.comment) },
+        { ...before.work, ...lists },
+      ];
+      await moveTasks(at, before, { to: null, ...answers, after: work, made: mover, held: this.held });
+      await write(at, before, { work, about, isExample });
       await keepLine(at, { ...why, summary });
       return (await workHeld(at)).work;
+    });
+  }
+
+  /**
+   * Keep what the change makes of the priorities held now, and of the tasks that have them (`priorities.ts`).
+   *
+   * @throws RefusedError in a copy that holds no workspace; what the change throws, nothing kept.
+   */
+  rank(change: PriorityChanging, why: WorkReason): Promise<KeptWork> {
+    return this.#inTurn((at, before) => rankWork(at, before, { change, why, held: this.held }));
+  }
+
+  /** Run a change of the lists once every one before it ended, over what they kept. */
+  #inTurn(make: (at: In, before: WorkHeld) => Promise<KeptWork>): Promise<KeptWork> {
+    return changingKept(this.in(), async (trx) => {
+      const at = this.in(trx);
+      return make(at, await workHeldInTurn(at));
     });
   }
 }

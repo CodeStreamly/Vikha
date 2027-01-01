@@ -4,6 +4,7 @@
  * A project of the plan as the server sends it: what it is called, the names it had, and who changed that and why.
  */
 import type { Change, LogEntry } from './history.ts';
+import type { PriorityChoice } from './priorities.ts';
 
 /** A name a project had, and the day it stopped; null when it was never the project's own (a client's name for it). */
 export interface FormerName {
@@ -67,6 +68,8 @@ export interface GanttProject extends Partial<ProjectDays> {
   formerNames?: FormerName[];
   /** Who changed what it is called in Vikha, oldest first; absent when nobody did, or the reader may not see it. */
   log?: ProjectLogEntry[];
+  /** Which of the workspace's priorities it works with; absent for all of them, for a client and on a tracker's. */
+  priorities?: PriorityChoice;
   /** Whether its client pays for it, told to a reader who is sent no payments; absent when the payments say it. */
   paid?: boolean;
 }

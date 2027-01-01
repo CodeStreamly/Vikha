@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The statuses and types of a workspace's tasks as held in the database, each with where its row is. */
-import { WORK_LEVELS, WORK_MEANINGS, workInOrder, type WorkLists } from '@vikha/domain';
+/** The statuses, types and priorities of a workspace's tasks as held in the database, each with where its row is. */
+import { WORK_LEVELS, WORK_MEANINGS, workInOrder } from '@vikha/domain';
 import { sql } from 'kysely';
 import { z } from 'zod';
+import type { KeptWork } from '../../domain/keptWork.ts';
+import { RANKS, ranksIn, ranksOf } from './prioritiesHeld.ts';
 import type { In } from './queries.ts';
 
 /** What every entry is read with: its row's id beside the one it is known by, and whether the example added it. */
@@ -16,11 +18,12 @@ const LISTED = {
 const ROW = z.object({
   statuses: z.array(z.object({ ...LISTED, means: z.enum(WORK_MEANINGS) })),
   types: z.array(z.object({ ...LISTED, level: z.enum(WORK_LEVELS), statuses: z.array(z.string()).nullable() })),
+  ...RANKS,
 });
 
 /** The lists held, and where each entry's row is. */
 export interface WorkHeld {
-  readonly work: WorkLists;
+  readonly work: KeptWork;
   readonly rows: z.infer<typeof ROW>;
 }
 
@@ -35,13 +38,13 @@ export async function workHeld({ db, scope }: In): Promise<WorkHeld> {
           SELECT coalesce(jsonb_agg(coalesce(s.word, s.id::text) ORDER BY s.position), '[]'::jsonb)
           FROM task_type_statuses AS taken JOIN task_statuses AS s ON s.id = taken.task_status_id
           WHERE taken.workspace_id = ${scope} AND taken.task_type_id = task_types.id) END) ORDER BY position), '[]'::jsonb)
-      FROM task_types WHERE workspace_id = ${scope}) AS types`.execute(db);
+      FROM task_types WHERE workspace_id = ${scope}) AS types, ${ranksOf(scope)}`.execute(db);
   const read = ROW.parse(rows[0]);
-  const work = workInOrder({
+  const lists = workInOrder({
     statuses: read.statuses.map(({ id, name, means }) => ({ id, name, means })),
     types: read.types.map(({ id, name, level, statuses }) => ({ id, name, level, statuses })),
   });
-  return { work, rows: read };
+  return { work: { ...lists, ...ranksIn(read) }, rows: read };
 }
 
 /** Everyone else's changes of the lists, and of the tasks that stand in them, wait until this transaction ends. */

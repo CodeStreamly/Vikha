@@ -84,10 +84,10 @@ test('its rollback stops while a task has a chosen priority or labels, or a hist
   });
 }, 120_000);
 
-test('the database itself keeps no other priority and no empty list', async () => {
+test('the database itself keeps no empty priority and no empty list', async () => {
   await withWorkspace(async (db) => {
     await made(await harborIn(db));
-    await assert.rejects(sql`update tasks set priority = 'urgent'`.execute(db), /tasks_priority_check/u);
+    await assert.rejects(sql`update tasks set priority = ''`.execute(db), /tasks_priority_check/u);
     await assert.rejects(sql`update tasks set labels = '{}'`.execute(db), /tasks_labels_check/u);
   });
 });

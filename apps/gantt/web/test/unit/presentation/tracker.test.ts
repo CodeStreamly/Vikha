@@ -12,6 +12,7 @@ import { NotConnectedError } from '../../../src/application/ports.ts';
 import { setupOf } from '../../../src/application/setupParts.ts';
 import { prepare } from '../../../src/domain/plan.ts';
 import { watchingTracker } from '../../../src/presentation/tracker.ts';
+import type { SetupProps } from '../../../src/presentation/workspaceSetup.ts';
 import { plan } from '../../fixtures.ts';
 import { makeWorkspaceView } from '../../settingUp.ts';
 
@@ -20,9 +21,6 @@ const NONE: Opened = { plan: plan([]), strip: '', state: 'empty', connected: fal
 
 /** An empty plan opened from a tracker with nothing in it. */
 const FOUND: Opened = { plan: plan([]), strip: '', state: 'empty' };
-
-/** The settings window's props a draw is given. */
-type SetupProps = Pick<GanttAppProps, 'workspaceSetup' | 'onWorkspaceSave'>;
 
 /** The watch, and how many times it drew the page again. */
 function makeWatch() {
@@ -78,6 +76,14 @@ void test('a refresh that finds no tracker says so; one that only failed changes
     [failed, afterFailure, none, made.drawn.times, made.props(FOUND).trackerConnected],
     ['Error: Jira down', [0, true], 'NotConnectedError: No tracker account', 1, false],
   );
+});
+
+void test('a refresh that brings the kept plan with no tracker connected hands it on and says none is', async () => {
+  const made = makeWatch();
+  made.props(FOUND);
+  const read = { data: prepare(plan()), notConnected: true as const };
+  const answer = await refreshed(made, () => Promise.resolve(read));
+  assert.deepEqual([answer, made.drawn.times, made.props(FOUND).trackerConnected], [read, 1, false]);
 });
 
 void test('AC4: an account in the settings is a tracker connected before any refresh, its projects chosen or not; a part of one is not', () => {

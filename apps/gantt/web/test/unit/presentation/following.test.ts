@@ -16,7 +16,7 @@ import { openTeam } from '../../../src/presentation/members.ts';
 import { MembersKeeper } from '../../../src/application/members.ts';
 import { workspaceSetupProps } from '../../../src/presentation/workspaceSetup.ts';
 import { FakeCopySignIn, makeInUse, makeSaved } from '../../copySignIn.ts';
-import { makeDrawn, makeHost, makePageDeps } from '../../drawing.ts';
+import { makeDrawn, makeHost, makePageDeps, nameShown } from '../../drawing.ts';
 import { makePayment, makeShared, plan, reporter, source } from '../../fixtures.ts';
 import { asTold } from '../../inviting.ts';
 import { makeSettingsServer } from '../../settingsServer.ts';
@@ -63,7 +63,7 @@ void test('AC1: a payment, a setting and the workspace’s name someone saved re
   server.change(makeShared({ blockedLimit: 8 }));
   (await read()).take();
   assert.deepEqual(
-    drawn.props.map((p) => [p.data?.payments?.length, p.settings?.blockedLimit, p.workspaceSetup?.name]),
+    drawn.props.map((p) => [p.data?.payments?.length, p.settings?.blockedLimit, nameShown(p)]),
     [
       [undefined, 3, 'Acme'],
       [1, 8, 'Acme Studio'],

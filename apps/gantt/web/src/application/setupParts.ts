@@ -11,10 +11,10 @@
  * long the log keeps, whether people may connect a transcript source. Any other change is not kept, and a save that
  * makes one is refused with the parts named, rather than shown as saved and lost.
  *
- * @knownIssue scope - the team's people and their accounts, the task source, the code connector, the other
- * connectors, the AI turned on with its key, a status in the backlog or waiting column, the due and estimate fields,
- * what a resolution means and the last day of its key are shown and not saved from the window: the server has no way to
- * keep them yet. (#306)
+ * GanttApp marks the parts nobody can keep yet as coming later (presentation/soon.ts).
+ *
+ * @knownIssue scope - the tracker can be switched off in the window and the save is refused: the server has no way to
+ * keep where the tasks are yet (VH-299)
  */
 import { askedOf, canonical, USUAL_AI, type FixedPart, type WorkspaceChange, type WorkspaceView } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';

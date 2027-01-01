@@ -49,6 +49,13 @@ export class MemoryTasks implements OwnTasksStore, NumberedTasks {
     this.#work = work;
     this.#projects = projects;
     if (projects instanceof MemoryProjects) projects.tasks = this;
+    work.ranked = {
+      tasks: () => [...this.kept.values()].map(({ task }) => task),
+      projects: () => new Set(this.#projects.known.filter(({ own }) => own !== undefined).map(({ id }) => id)),
+      write: (written) => {
+        this.#keep(written);
+      },
+    };
   }
 
   /** Every task told whole, in the order they were made. */
@@ -147,11 +154,12 @@ export class MemoryTasks implements OwnTasksStore, NumberedTasks {
   #held(): TasksHeld {
     const own = this.#projects.known.filter((project) => project.own !== undefined);
     const tasks = [...this.kept.values()].map(({ task }) => task);
-    return { tasks, work: this.#work.lists, projects: new Map(own.map((one) => [one.id, projectKey(one)])) };
+    const projects = new Map(own.map((one) => [one.id, projectKey(one)]));
+    return { tasks, work: this.#work.lists, projects, historyOf: (key) => this.kept.get(key)?.history ?? [] };
   }
 
   /** The tasks written over those kept, each with its new lines. */
-  #keep(written: TasksWritten): void {
+  #keep(written: Omit<TasksWritten, 'about'>): void {
     for (const task of written.tasks) {
       const was = this.kept.get(task.key);
       const lines = written.lines.filter(({ key }) => key === task.key).map(({ change }) => change);

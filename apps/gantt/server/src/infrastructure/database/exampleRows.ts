@@ -6,7 +6,7 @@ import type { ExampleRows } from '../../application/workspacePorts.ts';
 import { endFinance } from './finance.ts';
 import { holdProjects } from './projects.ts';
 import type { In } from './queries.ts';
-import { dropExampleWork } from './work.ts';
+import { dropExampleWork } from './exampleWork.ts';
 import { holdWork } from './workHeld.ts';
 
 /**

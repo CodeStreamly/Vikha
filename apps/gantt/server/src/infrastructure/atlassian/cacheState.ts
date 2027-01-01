@@ -11,8 +11,9 @@ import { parsed } from '../parse.ts';
 /**
  * What the last pull left: when, each item's «updated» stamp, how much it fetched and removed, the cache schema and
  * the fields it asked for (a change of either fetches every item again); the site with what tells its projects and their
- * names when last read, and which projects were chosen, as a text; whether the last pull read only a part of them; why
- * the pulls since it failed; and the pull of the lasting copy the folder stands at (`lasting.ts`).
+ * names when last read, and which projects were chosen, as a text; the statuses its pulls found listed; whether the last
+ * pull read only a part of the projects; why the pulls since it failed; and the pull of the lasting copy the folder
+ * stands at (`lasting.ts`).
  *
  * @remarks
  * What tells each project is kept in this folder alone: lost with it, it is decided again from the tasks.
@@ -31,6 +32,7 @@ const STATE = z.object({
     })
     .optional(),
   updated: z.record(z.string(), z.string()).optional(),
+  statuses: z.record(z.string(), z.object({ name: z.string(), category: z.string() })).optional(),
   ...{ asOf: z.string().optional(), chosen: z.string().optional(), fields: z.string().optional() },
   ...{ fetched: z.number().int().optional(), removed: z.number().int().optional() },
   ...{ schema: z.number().int().optional(), kept: z.number().int().optional() },
@@ -62,9 +64,9 @@ export function itemsTold(state: CacheState): string | null {
 }
 
 /** The same text of a state that a pull left. */
-export function itemsText({ updated = {}, schema, fields, projects, chosen }: CacheState): string {
+export function itemsText({ updated = {}, schema, fields, projects, chosen, statuses }: CacheState): string {
   const stamps = Object.fromEntries(Object.entries(updated).sort(([one], [other]) => byText(one, other)));
-  return JSON.stringify({ updated: stamps, schema, fields, projects, chosen });
+  return JSON.stringify({ updated: stamps, schema, fields, projects, chosen, statuses });
 }
 
 /** How the last pull that was done went, as the state has it. */

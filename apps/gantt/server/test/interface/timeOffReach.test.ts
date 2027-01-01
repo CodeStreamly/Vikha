@@ -90,11 +90,14 @@ test('AC3 AC4: one who may edit time off approves, declines with a reason, and e
   );
 });
 
-test('AC6: a person takes back what they asked for, and its history keeps both steps', async () => {
-  const dana = await asking(DECIDER);
-  await answered(dana, { action: 'timeOff.ask' });
+test('AC6: what the owner asks for themselves is approved at once; taken back, its history keeps both steps', async () => {
+  const dana = await asking({ role: 'owner' });
+  const kept = keptBy({ state: 'approved', by: 'dev-1' }, 'timeOff.ask');
+  assert.deepEqual(await answered(dana, { action: 'timeOff.ask' }), [200, { timeOff: kept }]);
+  assert.deepEqual(await opened(dana), [kept]);
   const back = await answered(dana, { action: 'timeOff.withdraw', id: FIRST_ID, seen: 1 });
-  assert.deepEqual(back, [200, { timeOff: keptBy({ state: 'withdrawn' }, 'timeOff.ask', 'timeOff.withdraw') }]);
+  const taken = keptBy({ state: 'withdrawn', by: 'dev-1' }, 'timeOff.ask', 'timeOff.withdraw');
+  assert.deepEqual(back, [200, { timeOff: taken }]);
 });
 
 test('AC7: a member who approves their own request or asks for somebody else is refused with 403', async () => {
@@ -105,7 +108,7 @@ test('AC7: a member who approves their own request or asks for somebody else is 
       await answered(dana, { action: 'timeOff.ask', off: { person: 'pm-1' } }),
     ],
     [
-      [403, { error: 'Only one who may edit time off does this' }],
+      [403, { error: 'Nobody but the owner decides on their own time off: ask one who may edit time off' }],
       [403, { error: 'A person asks for their own time off only' }],
     ],
   );

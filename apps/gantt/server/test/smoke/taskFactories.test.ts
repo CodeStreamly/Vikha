@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The defaults of the tasks kept in Vikha that the tests build on (`test/ownTasks.ts`, `test/memoryTasks.ts`). */
 import assert from 'node:assert/strict';
-import { EMPTY_TASK, TASK_FIELDS, taskChanged, USUAL_WORK } from '@vikha/domain';
+import { EMPTY_TASK, TASK_FIELDS, taskChanged } from '@vikha/domain';
 import { test } from 'vitest';
 import type { TaskMaking } from '../../src/application/ports.ts';
+import { USUAL_KEPT } from '../../src/domain/keptWork.ts';
 import { changedTask, madeTask } from '../../src/domain/savingTasks.ts';
 import { MemoryTasks } from '../memoryTasks.ts';
 import { MemoryWork } from '../memoryWork.ts';
@@ -14,6 +15,7 @@ import {
   makeChangeMade,
   makeFamily,
   makeHeldTasks,
+  makeMoved,
   makeOwnTask,
   makeTaskSaver,
   makeSight,
@@ -59,8 +61,9 @@ test('the family is a milestone, a task under it and a sub-task under that', () 
       ['ACME-3', 'subtask', 'ACME-2'],
     ],
   );
-  const { tasks, work, projects } = makeHeldTasks();
-  assert.deepEqual([tasks.length, work, [...projects.keys()]], [3, USUAL_WORK, ['harbor', 'pier']]);
+  const { tasks, work, projects, historyOf } = makeHeldTasks();
+  assert.deepEqual([tasks.length, work, [...projects.keys()]], [3, USUAL_KEPT, ['harbor', 'pier']]);
+  assert.deepEqual(historyOf('ACME-1'), []);
 });
 
 test('what is said is «Hi» of pm-1, and an id of its making is one the page sends', () => {
@@ -69,6 +72,15 @@ test('what is said is «Hi» of pm-1, and an id of its making is one the page se
   assert.equal(find(makeHeldTasks()).key, 'ACME-2');
   const { id, ...asked } = makeAskedOnce();
   assert.deepEqual([asked, id.length], [makeTaskAdding(), 36]);
+});
+
+test('a move is told by the chart’s words for the two statuses, by pm-1 now', () => {
+  const means = { fromMeans: 'todo', toMeans: 'done' } as const;
+  assert.deepEqual(makeMoved('todo', 'done'), {
+    ...{ field: 'status', from: 'To Do', to: 'Done', ...means },
+    ...makeChangeMade(),
+  });
+  assert.equal(makeMoved('todo', 'done', '2026-12-01T09:00').at, '2026-12-01T09:00');
 });
 
 test('one who saves is pm-1, who sees all but what is hidden', () => {

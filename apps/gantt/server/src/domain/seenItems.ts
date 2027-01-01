@@ -5,14 +5,14 @@
  *
  * @remarks
  * A task is whole where the plan or everybody's tasks are open on its project, and so is one's own where they are not.
- * Of any other the milestones, what a whole task stands under and what a payment sent stands on, ongoing work and an
- * invoice too, go by nine fields and where they stand: a payment's day is counted from them. Any other invoice task is
- * whole or not there: it leaves only with the payments.
+ * Of any other the milestones, what a whole task stands under and what a payment sent, or told by its day alone, stands
+ * on, ongoing work and an invoice too, go by ten fields and where they stand: a payment's day is counted from them. Any
+ * other invoice task is whole or not there: it leaves only with the payments.
  *
  * @security every plan sent - what is left out of a task says nothing of itself: its person, its hours and its history
  *   read as those of a task that has none
  */
-import { taskPlacesOf, type GanttItem, type GanttPlan, type TaskPlaces } from '@vikha/domain';
+import { taskPlacesOf, type GanttItem, type GanttPlan, type PayDay, type TaskPlaces } from '@vikha/domain';
 import type { Rights } from './rights.ts';
 import { toldInProjects } from './seenHistory.ts';
 import { withTasks } from './seenTasks.ts';
@@ -48,7 +48,7 @@ export function isEveryTaskWhole(rights: Rights): boolean {
 
 /** The task by its name, its dates and where it stands; ongoing work is marked so, being no milestone. */
 function stoneOf(item: GanttItem): GanttItem {
-  const { key, type, title, project, parent, epic, start, due, cat, status, closed } = item;
+  const { key, type, title, project, parent, epic, start, due, cat, status, began, closed } = item;
   const none: never[] = [];
   const nothing = {
     assignee: null,
@@ -59,7 +59,7 @@ function stoneOf(item: GanttItem): GanttItem {
     history: none,
     labels: null,
   };
-  const told = { key, type, title, project, parent, epic, start, due, cat, status, closed, ...nothing };
+  const told = { key, type, title, project, parent, epic, start, due, cat, status, began, closed, ...nothing };
   return item.loe === true ? { ...told, loe: true } : told;
 }
 
@@ -79,9 +79,11 @@ function keysAbove(items: readonly GanttItem[], whole: readonly GanttItem[]): Se
   return above;
 }
 
-/** The keys of what the payments somebody sees stand on. */
-function keysPaid({ payments }: GanttPlan, rights: Rights): ReadonlySet<string | null> {
-  return new Set(payments?.filter(({ project }) => rights.may('payments', 'see', project)).map(({ epic }) => epic));
+/** The keys of what the payments somebody is told of stand on: whole, or by their day alone with the acceptance. */
+function keysPaid({ payments = [], payDays = [] }: GanttPlan, rights: Rights): ReadonlySet<string | null> {
+  const isTold = ({ project }: Pick<PayDay, 'project'>): boolean =>
+    rights.may('payments', 'see', project) || rights.may('acceptance', 'see', project);
+  return new Set([...payments, ...payDays].filter(isTold).map(({ epic }) => epic));
 }
 
 /** Whether a task not sent whole is still named: over one that is, a milestone, or what a payment they see stands on. */

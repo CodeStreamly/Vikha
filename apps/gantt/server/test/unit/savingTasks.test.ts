@@ -203,30 +203,30 @@ test('AC5: a task cancelled leaves the tasks under it as they were', () => {
   assert.deepEqual([tasks.map(({ key }) => key), lines.length], [['ACME-2'], 1]);
 });
 
-test.each<[WorkMeaning, number | null, string | null]>([
-  ['blocked', 8, '2026-12-03'],
-  ['progress', 8, '2026-12-03'],
-  ['canceled', null, null],
-])('AC2: a sub-task of 8 hours gone to %s has %s left and its estimate fixed on %s', (state, remaining, day) => {
-  const { tasks } = changing('ACME-3', { state }, makeSub({ estimate: 8 }));
-  const [task] = tasks;
-  assert.deepEqual([task?.draft.remaining, task?.estimateAt], [remaining, day]);
-});
+test.each<[WorkMeaning, string | null]>([
+  ['blocked', '2026-12-03'],
+  ['progress', '2026-12-03'],
+  ['canceled', null],
+])(
+  'AC2: a sub-task of 8 hours gone to %s has its estimate fixed on %s, and no hours left that nobody said',
+  (state, day) => {
+    const { tasks } = changing('ACME-3', { state }, makeSub({ estimate: 8 }));
+    const [task] = tasks;
+    assert.deepEqual([task?.draft.remaining, task?.estimateAt], [null, day]);
+  },
+);
 
-test('AC3: work started with an estimate gets a line of the hours left beside the line of its status', () => {
+test('AC3: work started with an estimate gets the line of its status alone: nobody said the hours left', () => {
   const { lines } = changing('ACME-3', { state: 'progress' }, makeSub({ estimate: 8 }));
   assert.deepEqual(
     lines.map(({ change }) => [change.field, change.from, change.to]),
-    [
-      ['status', 'To Do', 'In Progress'],
-      ['remaining', null, 8],
-    ],
+    [['status', 'To Do', 'In Progress']],
   );
 });
 
 test('AC2: an estimate is given to work going already, and changes no more from then on', () => {
   const given = changing('ACME-3', { estimate: 5 }, makeSub({ state: 'progress' }));
-  assert.deepEqual([given.tasks[0]?.estimateAt, given.tasks[0]?.draft.remaining], ['2026-12-03', 5]);
+  assert.deepEqual([given.tasks[0]?.estimateAt, given.tasks[0]?.draft.remaining], ['2026-12-03', null]);
   const fixed = makeSub({ state: 'progress', estimate: 5, remaining: 5 }, { estimateAt: '2026-12-02' });
   assert.throws(() => changing('ACME-3', { estimate: 6 }, fixed), { field: 'estimate', kind: 'fixed' });
   const left = changing('ACME-3', { remaining: 2 }, fixed);
@@ -238,11 +238,21 @@ test('the estimate of work put back and started again stays fixed on its first d
   assert.equal(changing('ACME-3', { state: 'progress' }, held).tasks[0]?.estimateAt, '2026-12-01');
 });
 
-test('hours left nobody said are compared as they are shown, and stay unsaid when sent back as shown', () => {
+test('hours left nobody said are compared as shown, stay unsaid when sent back so, and are told from there', () => {
   const held = makeSub({ state: 'progress', estimate: 5 }, { estimateAt: '2026-12-01' });
-  const asked = makeTaskChanging({ remaining: 5, title: 'Checkout' }, { remaining: 5, title: 'Pay' });
-  const { tasks, lines } = changedTask(held, { ...asked, key: 'ACME-3' }, makeTaskSaver());
-  assert.deepEqual([tasks[0]?.draft.remaining, lines.map(({ change }) => change.field)], [null, ['title']]);
+  const sent = (remaining: number): unknown => {
+    const asked = makeTaskChanging({ remaining: 5, title: 'Checkout' }, { remaining, title: 'Pay' });
+    const { tasks, lines } = changedTask(held, { ...asked, key: 'ACME-3' }, makeTaskSaver());
+    return [tasks[0]?.draft.remaining, lines.map(({ change }) => [change.field, change.from, change.to])];
+  };
+  const title = ['title', 'Checkout', 'Pay'];
+  assert.deepEqual(
+    [sent(5), sent(2)],
+    [
+      [null, [title]],
+      [2, [title, ['remaining', 5, 2]]],
+    ],
+  );
 });
 
 test('AC6: what a task blocks that its person does not see is neither compared nor lost', () => {

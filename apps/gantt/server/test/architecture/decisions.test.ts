@@ -3,7 +3,7 @@
 /**
  * What the team decided about the problems (#444) leaves the server and the page the same ones: `@vikha/domain` reads
  * the checks switched off and the problems said not to be ones as the design system's `GanttChecks` does, on problems
- * and decisions drawn at random.
+ * and decisions drawn at random, those on the facts two of the rules told before among them.
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
@@ -40,11 +40,45 @@ function makeDrawnArgs() {
   return fc.record({ ...figures, ...told, ...words }, { requiredKeys: [] });
 }
 
+/** What hours on another's task and a long block always tell, by their rules. */
+const TOLD = {
+  hoursElsewhere: fc
+    .record({
+      assignee: fc.constantFrom('dana', 'nadia'),
+      who: fc.subarray(['kim', 'lee', 'omar'], { minLength: 1 }),
+      ...{ hours: tenths(80), total: tenths(80) },
+    })
+    .chain((args) => fc.constantFrom(...args.who).map((person) => ({ ...args, person }))),
+  blockedLong: fc.record({
+    ...{ n: fc.nat({ max: 40 }), limit: fc.constantFrom(3, 5) },
+    since: fc.constantFrom('2026-11-30', '2026-12-01', '2026-12-02'),
+  }),
+};
+
+/** A problem of any rule, or of one of those two, told as it is. */
+function makeDrawnProblem() {
+  const [elsewhere, long] = [fc.constant('hoursElsewhere' as const), fc.constant('blockedLong' as const)];
+  const others = rule.filter((one) => one !== 'hoursElsewhere' && one !== 'blockedLong');
+  return fc.oneof(
+    { weight: 4, arbitrary: fc.record({ rule: others, project, args: makeDrawnArgs() }) },
+    fc.record({ rule: elsewhere, project, args: TOLD.hoursElsewhere }),
+    fc.record({ rule: long, project, args: TOLD.blockedLong }),
+  );
+}
+
 /** Problems drawn at random, each with an id of its own. */
 function makeDrawnProblems() {
   return fc
-    .array(fc.record({ rule, project, args: makeDrawnArgs() }), { minLength: 1, maxLength: 8 })
+    .array(makeDrawnProblem(), { minLength: 1, maxLength: 8 })
     .map((drawn) => drawn.map((one, at): Problem => ({ ...one, id: `${one.rule}:${String(at)}`, msg: one.rule })));
+}
+
+/** The facts a problem rests on, or those its rule told before, where it told others. */
+function factsAsOf({ rule: of, args }: Problem, isBefore: boolean): string {
+  const before = { hoursElsewhere: ['assignee', 'hours', 'person', 'total'], blockedLong: ['limit'] };
+  const names = isBefore && (of === 'hoursElsewhere' || of === 'blockedLong') ? before[of] : null;
+  const told = names?.map((name) => `${name}=${String(args[name])}`).join(';');
+  return told ?? factsOfProblem({ id: '', rule: of, msg: of, args });
 }
 
 /** Problems with checks of their rules decided about, and some said not to be ones, by their own facts or another's. */
@@ -52,7 +86,7 @@ function makeDrawnDecisions() {
   return makeDrawnProblems().chain((problems) => {
     const one = fc.constantFrom(...problems);
     const check = fc.record({ of: one, project, on: fc.boolean(), ...decided });
-    const said = fc.record({ of: one, as: one, returned: fc.boolean(), ...decided });
+    const said = fc.record({ of: one, as: one, returned: fc.boolean(), isBefore: fc.boolean(), ...decided });
     return fc.record({
       problems: fc.constant(problems),
       checks: fc.array(
@@ -60,9 +94,9 @@ function makeDrawnDecisions() {
         { maxLength: 4 },
       ),
       dismissed: fc.array(
-        said.map(({ of, as, ...rest }): Dismissal => {
+        said.map(({ of, as, isBefore, ...rest }): Dismissal => {
           const { id, project: where = null } = of;
-          return { ...rest, id, rule: as.rule, project: where, facts: factsOfProblem(of) };
+          return { ...rest, id, rule: as.rule, project: where, facts: factsAsOf(of, isBefore) };
         }),
         { maxLength: 6 },
       ),

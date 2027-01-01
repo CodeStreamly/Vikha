@@ -5,20 +5,21 @@ import { fc } from '@fast-check/vitest';
 import {
   EMPTY_TASK,
   isEstimateFixed,
-  TASK_PRIORITIES,
+  USUAL_PRIORITIES,
   USUAL_WORK,
   WORK_LEVELS,
   WORK_MEANINGS,
   workInOrder,
-  type GanttItem,
   type TaskDraft,
-  type WorkLists,
   type WorkType,
 } from '@vikha/domain';
+import { USUAL_KEPT, type KeptWork } from '../src/domain/keptWork.ts';
 import { draftShown, standingOf, type OwnTask } from '../src/domain/ownTasks.ts';
 import { settled } from '../src/domain/settlingTasks.ts';
 import { sourcedOwn } from '../src/domain/sourcedOwn.ts';
+import { ranked } from '../src/domain/taskPriorities.ts';
 import { labelled } from '../src/domain/taskMarks.ts';
+import type { SourcedTask } from '../src/domain/tasks.ts';
 import { someDay, tenths } from './design.ts';
 import { makeChangeMade, makeOwnTask, makeSight, makeTold } from './ownTasks.ts';
 
@@ -35,16 +36,19 @@ export const WORDS: Readonly<Record<string, string>> = {
 };
 
 /** The usual lists with «bug» renamed, a type of its own on each level, and a status of its own for each meaning. */
-export const LISTS: WorkLists = workInOrder({
-  statuses: [
-    ...USUAL_WORK.statuses,
-    ...WORK_MEANINGS.map((means) => ({ id: `s-${means}`, name: `Our ${means}`, means })),
-  ],
-  types: [
-    ...USUAL_WORK.types.map((type) => (type.id === 'bug' ? { ...type, name: 'Defect' } : type)),
-    ...WORK_LEVELS.map((level) => ({ id: `t-${level}`, name: `Our ${level}`, level, statuses: null })),
-  ],
-});
+export const LISTS: KeptWork = {
+  ...USUAL_KEPT,
+  ...workInOrder({
+    statuses: [
+      ...USUAL_WORK.statuses,
+      ...WORK_MEANINGS.map((means) => ({ id: `s-${means}`, name: `Our ${means}`, means })),
+    ],
+    types: [
+      ...USUAL_WORK.types.map((type) => (type.id === 'bug' ? { ...type, name: 'Defect' } : type)),
+      ...WORK_LEVELS.map((level) => ({ id: `t-${level}`, name: `Our ${level}`, level, statuses: null })),
+    ],
+  }),
+};
 
 /** Words that may be missing, be nothing but spaces, or have some around them. */
 const words = fc.constantFrom(null, '', ' ', ' Pay ', 'Cart');
@@ -95,7 +99,7 @@ export function typed(isWrong: boolean): fc.Arbitrary<TaskDraft> {
     state: fc.constantFrom(...LISTS.statuses.map(({ id }) => id)),
     parent: isWrong ? fc.constantFrom(null, 'K-1', 'K-2') : fc.constantFrom('K-1', 'K-2'),
     blockedNote: words,
-    priority: fc.constantFrom(null, ...TASK_PRIORITIES),
+    priority: fc.constantFrom(null, ...USUAL_PRIORITIES.priorities.map(({ id }) => id)),
     labels: labelsTyped(isWrong),
     assignee: fc.constantFrom(null, 'dev-1'),
     owner: fc.constantFrom(null, 'pm-1'),
@@ -113,20 +117,21 @@ export function typed(isWrong: boolean): fc.Arbitrary<TaskDraft> {
 export const typeOf = (kind: string): WorkType => standingOf(LISTS, { ...EMPTY_TASK, kind, state: 'todo' }).type;
 
 /** A plan of one project kept in Vikha, with these tasks. */
-export function planOf(items: readonly GanttItem[]): object {
+export function planOf(items: readonly SourcedTask['item'][]): object {
   const projects = [{ id: 'harbor', name: 'Harbor', own: true }];
   return { today: '2026-12-03', work: LISTS, projects, people: [], items };
 }
 
 /** The task as the chart draws it. */
-export function drawn(task: OwnTask): GanttItem | undefined {
+export function drawn(task: OwnTask): SourcedTask['item'] | undefined {
   return sourcedOwn({ tasks: [makeTold(task)], work: LISTS })[0]?.item;
 }
 
 /** The task as kept once its form says this. */
 export function kept(task: OwnTask, draft: TaskDraft): OwnTask {
   const asked = labelled(draft, { tasks: [], sight: makeSight(), task });
-  return settled({ ...task, draft: asked }, standingOf(LISTS, draft), makeChangeMade());
+  const standing = standingOf(LISTS, draft);
+  return settled({ ...task, draft: ranked(LISTS, asked, standing.type) }, standing, makeChangeMade());
 }
 
 /** Whether the task was cancelled before its work began, with an estimate that has no day yet. */

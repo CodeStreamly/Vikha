@@ -139,10 +139,10 @@ function seen(...kinds: readonly RoleKind[]): ActsOfKinds {
 /** What each ready role comes with: the acts of the kinds it opens. */
 export const COMES: Readonly<Record<ReadyRole, ActsOfKinds>> = {
   manager: {
-    ...seen('people', 'load', 'timeOff', 'log'),
+    ...seen('people', 'load', 'log'),
     ...{ charters: MAKE, plan: PLANNED, scope: EVERY, requests: PLANNED, acceptance: ANSWERED, reports: MAKE },
     ...{ tasks: FOUR, meetings: MAKE, risks: FOUR, knowledge: FOUR, agents: TENDED },
-    ...{ payments: MAKE, costs: MAKE, team: FOUR, clients: FOUR },
+    ...{ payments: MAKE, costs: MAKE, team: FOUR, timeOff: EVERY, clients: FOUR },
   },
   sponsor: {
     ...seen('scope', 'acceptance', 'reports', 'risks', 'knowledge', 'payments', 'costs', 'team', 'clients'),

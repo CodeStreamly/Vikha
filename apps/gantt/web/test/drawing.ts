@@ -70,6 +70,11 @@ export function makeHost(ids: readonly string[], drawn: Drawn): Host {
 
 const unused = (): Promise<never> => Promise.reject(new Error('unused'));
 
+/** What the workspace is called in the settings GanttApp is given; undefined where it is given none. */
+export function nameShown({ workspaceSetup }: GanttAppProps): string | undefined {
+  return workspaceSetup === 'unread' ? undefined : workspaceSetup?.name;
+}
+
 /** What GanttApp's props are made from on 3 Dec 2026, problems going to Vikha's developers: each settings change written to `heard`, every call refused. */
 export function makePropDeps(heard: unknown[] = []): PropDeps {
   return {

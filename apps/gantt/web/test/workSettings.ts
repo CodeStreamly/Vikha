@@ -6,17 +6,21 @@
  */
 import assert from 'node:assert/strict';
 import * as React from 'react';
-import type { WorkLists, WorkStatus, WorkType } from '@vikha/domain';
+import type { MemberAccess, WorkLists, WorkStatus, WorkType } from '@vikha/domain';
 import { entryCalled } from '@vikha/domain/testing';
 import type { Opened } from '../src/application/loadPlan.ts';
+import type { WindowTask } from '../src/application/ownTaskChange.ts';
+import type { PulledPlan } from '../src/application/ports.ts';
 import { setupOf } from '../src/application/setupParts.ts';
 import { WorkKeeper } from '../src/application/work.ts';
+import { prepare } from '../src/domain/plan.ts';
 import { mountPage } from '../src/presentation/ganttPage.ts';
 import { workspaceSetupProps } from '../src/presentation/workspaceSetup.ts';
 import { openDesignSystem } from './designSystem.ts';
 import { makePageDeps } from './drawing.ts';
-import { plan, reporter } from './fixtures.ts';
-import { makePressedPage, stretchBrowser } from './pressing.ts';
+import { reporter } from './fixtures.ts';
+import { makeOpenedShop } from './ownTasks.ts';
+import { makePressedPage, stretchBrowser, type PressedPage } from './pressing.ts';
 import { makeWorkspaceView } from './settingUp.ts';
 import { makeRights, makeSignedInHere } from './signingIn.ts';
 import { makeOpenedWork, type FakeWorkStore } from './workLists.ts';
@@ -48,7 +52,10 @@ interface OpenSettings {
   readonly save: (list: 'statuses' | 'types', draft: Draft) => Promise<unknown>;
   /** Remove the entry called this, its tasks going to the one with this id. */
   readonly remove: (list: 'statuses' | 'types', called: string, to?: string | null) => Promise<unknown>;
-  readonly press: (words: string) => Promise<void>;
+  readonly press: PressedPage['press'];
+  readonly tick: PressedPage['tick'];
+  readonly boxes: PressedPage['boxes'];
+  readonly write: PressedPage['write'];
   readonly words: () => string;
 }
 
@@ -96,38 +103,48 @@ async function outcome(act: Promise<unknown> | undefined): Promise<unknown> {
   );
 }
 
-/** Which part of the settings is open, and whether the person may change them. */
+/** Which part of the settings is open, what a manager may there, the owner opening them unless said, and the tasks there are. */
 interface Opening {
   readonly on?: string;
-  readonly canEdit?: boolean;
+  readonly access?: MemberAccess;
+  readonly items?: readonly WindowTask[];
+  /** The projects the tasks are of; the shop alone unless said. */
+  readonly projects?: PulledPlan['projects'];
 }
 
 /** The page over the store, drawn on what `render` draws; answers its draw of the lists as the server has them. */
-function mountOver(store: FakeWorkStore, canEdit: boolean, render: (node: React.ReactElement) => void): () => void {
-  const last = (): Promise<ReturnType<typeof plan>> => Promise.resolve({ ...plan(), work: store.lists });
+function mountOver(
+  store: FakeWorkStore,
+  { access, items, projects }: Opening,
+  render: (node: React.ReactElement) => void,
+): () => void {
+  const now = (): Opened & { readonly plan: PulledPlan } =>
+    items === undefined ? makeOpenedWork(store.lists) : makeOpenedShop(items, store.lists, projects);
+  const last = (): Promise<PulledPlan> => Promise.resolve(now().plan);
   const redraw = (opened: Opened): void => {
     draw(opened, {});
   };
   const work = new WorkKeeper({ store, plan: { last }, draw: redraw, reporter: reporter() });
-  const rights = makeRights(canEdit ? {} : { role: 'manager', access: { areas: { settings: 'view' } } });
+  const rights = makeRights(access === undefined ? {} : { role: 'manager', access });
   const setup = workspaceSetupProps(setupOf(makeWorkspaceView(), null), () => Promise.reject(new Error('unused')));
   const host = { document: { getElementById: () => ({}) }, React, Vikha: design };
   const draw = mountPage({
     ...makePageDeps({ ...host, ReactDOM: { createRoot: () => ({ render }) } }),
     onWorkSave: (lists, change) => work.save(lists, change),
+    onRefresh: () => Promise.resolve({ data: prepare(now().plan) }),
     hearing: [work],
     workspace: () => setup,
-    signedIn: makeSignedInHere({ role: canEdit ? 'owner' : 'member', rights }),
+    signedIn: makeSignedInHere({ role: access === undefined ? 'owner' : 'member', rights }),
   });
   return () => {
-    redraw(makeOpenedWork(store.lists));
+    redraw(now());
   };
 }
 
-/** Open the settings on this part over the store, for the owner or for somebody who may only see them. */
+/** Open the settings on this part over the store, for the owner or for a manager with this access. */
 export async function openWorkSettings(
   store: FakeWorkStore,
-  { on = 'workstatuses', canEdit = true }: Opening = {},
+  { on = 'workstatuses', ...opening }: Opening = {},
 ): Promise<OpenSettings> {
   window.location.hash = `#/portfolio?setup=workspace:${on}`;
   await leaveLast();
@@ -135,7 +152,7 @@ export async function openWorkSettings(
   const page = await makePressedPage(design);
   leaveLast = page.leave;
   stretchBrowser();
-  const open = mountOver(store, canEdit, page.draw);
+  const open = mountOver(store, opening, page.draw);
   await page.settled(async () => {
     await Promise.resolve();
     open();
@@ -152,7 +169,7 @@ export async function openWorkSettings(
     save: (list, draft) => done(() => given().edit?.onSave(draft, list, openedOn(list, draft))),
     remove: (list, called, to = null) =>
       done(() => given().edit?.onRemove(entryCalled(given().data.work, list, called), list, to)),
-    press: page.press,
-    words: page.words,
+    ...{ press: page.press, tick: page.tick, write: page.write },
+    ...{ boxes: page.boxes, words: page.words },
   };
 }

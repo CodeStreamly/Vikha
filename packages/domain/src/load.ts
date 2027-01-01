@@ -29,8 +29,8 @@ import { assignedPeople, plannedIn, workOf, type WorkItem } from './workload.ts'
 interface LoadPlan extends Pick<GanttPlan, 'today'> {
   readonly items: readonly WorkItem[];
   readonly timeOff: readonly Absence[];
-  readonly holidays?: HolidayDays;
-  readonly worklogs?: readonly Worklog[];
+  readonly holidays?: HolidayDays | undefined;
+  readonly worklogs?: readonly Worklog[] | undefined;
 }
 
 /** What of a person their load reads: the days they work, and whose public holidays are theirs. */
@@ -187,7 +187,7 @@ export function loadOf(plan: LoadPlan, rules: LoadRules): (person: Loaded) => (m
     const spreads = work(person.id, workdays.isOn);
     const logsIn = logsOf(plan.worklogs ?? [], person.id);
     const isHoliday = holidayFor(plan.holidays, person.countries);
-    const capacityIn = capacityOf({ timeOff: plan.timeOff, isHoliday }, person.id, workdays);
+    const capacityIn = capacityOf({ today: plan.today, timeOff: plan.timeOff, isHoliday }, person.id, workdays);
     return (monday) => {
       const day = dayNumber(monday);
       const time = timeOf(day, thisMonday);

@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What the chart reads from a Jira issue the same way everywhere: its basics, and the plain text of a comment.
+ * What the chart reads from a Jira issue the same way everywhere: its basics, its history in order, and the plain text of
+ * a comment.
  */
-import { day } from '../../domain/days.ts';
-import type { AdfNode, RawFields } from './raw.ts';
+import { byText, day } from '../../domain/days.ts';
+import type { AdfNode, RawFields, RawHistory, RawItem } from './raw.ts';
 
 /** The basics of an issue; empty text where Jira sent nothing. */
 export interface Basics {
@@ -41,6 +42,16 @@ export function basics(fields: RawFields): Basics {
     due: day(fields.duedate),
     updated: day(fields.updated),
   };
+}
+
+/** The item's history entries, oldest first. */
+export function histories(raw: RawItem): RawHistory[] {
+  return [...(raw.changelog?.histories ?? [])].sort((a, b) => byText(a.created ?? '', b.created ?? ''));
+}
+
+/** A value from a table, only when the table holds it as its own. */
+export function own<T>(table: Readonly<Record<string, T>>, key: string | null | undefined): T | undefined {
+  return typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : undefined;
 }
 
 /** The plain text of an Atlassian Document Format body (a comment). */

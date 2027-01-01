@@ -63,6 +63,16 @@
   --mark-violet-2: #3a2690;
   --mark-violet-3: #140c3a;
   --mark-violet-line: #c9bdf5;
+  --agent-violet-1: #b27cfb;
+  --agent-violet-2: #a56cf6;
+  --agent-violet-3: #7e41e4;
+  --agent-violet-4: #311470;
+  --agent-violet-5: #190a40;
+  --agent-violet-6: #090316;
+  --agent-light-1: #f6f0fe;
+  --agent-light-2: #e8d4fb;
+  --agent-light-3: #d4b3fb;
+  --agent-light-4: #c9a2fc;
 }
 :root, [data-theme="light"] {
   --bg: var(--stone-50);
@@ -312,6 +322,8 @@
   --dialog-w-nav: 880px;
   --dialog-h: 640px;
   --dialog-max-h: 800px;
+  --flow-card: 240px;
+  --flow-card-min: 144px;
   --field-w: 340px;
   --field-w-s: 112px;
   --figure-w-min: 4ch;

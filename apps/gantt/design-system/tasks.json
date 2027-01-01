@@ -342,6 +342,7 @@
       "issue": 129,
       "parts": [
         "AssignWindow",
+        "GanttProjects",
         "ProjectDialog",
         "ProjectEditWindow",
         "ProjectRestoreWindow",
@@ -797,6 +798,7 @@
         "GanttWork",
         "ItemForm",
         "JiraTypes",
+        "ProjectWorkSet",
         "WorkRows",
         "WorkspaceSettingsPage"
       ]
@@ -1086,13 +1088,19 @@
       "parts": [
         "ActionMenu",
         "Button",
+        "Connectors",
         "DateField",
+        "GanttApp",
+        "GanttSetup.held",
+        "GanttSoon",
         "MultiSelect",
         "NumberInput",
         "Segmented",
         "Select",
+        "SoonGroup",
         "SoonMark",
-        "TextInput"
+        "TextInput",
+        "pageWays"
       ]
     },
     "VK-338": {
@@ -1287,7 +1295,8 @@
       "issue": 409,
       "parts": [
         "SettingsFrame",
-        "WorkspaceSettingsPage"
+        "WorkspaceSettingsPage",
+        "WorkspaceSetupRefused"
       ]
     },
     "VK-410": {
@@ -1497,10 +1506,13 @@
         "GanttRoles",
         "InvitePeople",
         "PersonAccess",
+        "PersonDialog",
         "ProjectDialog",
         "ProjectPeople",
         "ProjectsPick",
-        "TeamAccess"
+        "TeamAccess",
+        "TimeOffDialog",
+        "TimeOffWaiting"
       ]
     },
     "VK-440": {
@@ -1775,6 +1787,7 @@
         "ChangeRequestDialog",
         "CharterDialog",
         "DecidedLead",
+        "GanttDecided",
         "PaymentDialog",
         "PhaseCheck",
         "PointWindow",
@@ -1820,6 +1833,19 @@
         "LabelsField",
         "TaskCard",
         "TasksView"
+      ]
+    },
+    "VK-495": {
+      "issue": 495,
+      "parts": [
+        "GanttItems",
+        "GanttItems.leftOf",
+        "GanttPayroll.changedSince",
+        "GanttPlans.laid",
+        "GanttTime",
+        "PayDialog",
+        "TimeRow",
+        "timeFixes"
       ]
     },
     "VK-497": {
@@ -1910,8 +1936,18 @@
     "VK-510": {
       "issue": 510,
       "parts": [
+        "GanttItems.estimatedLate",
+        "GanttMoves",
+        "GanttWhatIf.without",
+        "GanttWork",
+        "GanttWork.owes",
         "ItemDialog",
-        "ItemForm"
+        "ItemForm",
+        "KeptWaits",
+        "TypeFlow",
+        "WhatIf",
+        "estimateFixed",
+        "usePageItemAsk"
       ]
     },
     "VK-511": {
@@ -1971,6 +2007,7 @@
         "ProblemsDialog",
         "ProjectDialog",
         "ProjectField",
+        "ProjectNewWindow",
         "QualityView",
         "ReportDialog",
         "ReportsView",
@@ -2006,6 +2043,40 @@
         "dayPlace"
       ]
     },
+    "VK-548": {
+      "issue": 548,
+      "parts": [
+        "DecisionQueue",
+        "GanttAccounts",
+        "GanttLetter",
+        "GanttOver",
+        "GanttQueue",
+        "GanttTeam.inPlace",
+        "HiddenLine",
+        "MyDayView",
+        "QueueAnswered",
+        "QueueFor",
+        "QueueRow",
+        "keptBefore",
+        "queueRefused",
+        "usePageQueue"
+      ]
+    },
+    "VK-550": {
+      "issue": 550,
+      "parts": [
+        "ChangedAdd",
+        "ChangedBy",
+        "ChangedGroup",
+        "ChangedRow",
+        "ChangedSince",
+        "ChipRow",
+        "HiddenLine",
+        "data/ganttChanged.js",
+        "sampleChanged",
+        "usePageChanged"
+      ]
+    },
     "VK-553": {
       "issue": 553,
       "parts": [
@@ -2026,6 +2097,18 @@
         "TaskCard",
         "data/ganttPayments.js",
         "sampleUnknown"
+      ]
+    },
+    "VK-558": {
+      "issue": 558,
+      "parts": [
+        "FactDialog",
+        "GanttKnown",
+        "GanttQueue",
+        "GanttSources",
+        "KnowledgeView",
+        "TopicsView",
+        "shell/factKit.jsx"
       ]
     },
     "VK-560": {
@@ -2056,12 +2139,34 @@
     "VK-567": {
       "issue": 567,
       "parts": [
+        "AcceptanceDialog",
+        "ActivityEntry",
+        "AssignWindow",
+        "ClosedInvoices",
+        "GanttInvoices",
         "GanttPay.invoiced",
         "InvoiceGroup",
+        "InvoiceHolds",
+        "InvoiceNow",
+        "InvoiceTaken",
+        "InvoiceWhich",
         "InvoiceWindow",
         "PaymentDialog",
+        "PaymentEditWindow",
         "payStep",
         "shell/invoiceKit.jsx"
+      ]
+    },
+    "VK-569": {
+      "issue": 569,
+      "parts": [
+        "CameDialog",
+        "CameList",
+        "FinanceView",
+        "GanttCame",
+        "GanttQueue",
+        "PaymentsView",
+        "usePageCame"
       ]
     },
     "VK-570": {
@@ -2091,6 +2196,28 @@
         "ProjectDialog",
         "shell/amendmentKit.jsx",
         "shell/contractKit.jsx"
+      ]
+    },
+    "VK-571": {
+      "issue": 571,
+      "parts": [
+        "ContractDialog",
+        "ContractState",
+        "GanttAgreed",
+        "WorksByPast",
+        "WorksByUndo",
+        "shell/agreedKit.jsx",
+        "usePageAgreed"
+      ]
+    },
+    "VK-574": {
+      "issue": 574,
+      "parts": [
+        "ClientsView",
+        "DealDialog",
+        "DealList",
+        "GanttCame",
+        "usePageCame"
       ]
     },
     "VK-580": {
@@ -2203,6 +2330,7 @@
       "parts": [
         "AgentMark",
         "AsMessages",
+        "AssistantMark",
         "AuthorMark",
         "ClientConsent",
         "GanttAgents",
@@ -2377,6 +2505,12 @@
         "AccessPreview"
       ]
     },
+    "VK-669": {
+      "issue": 669,
+      "parts": [
+        "TaskCard"
+      ]
+    },
     "VK-677": {
       "issue": 677,
       "parts": [
@@ -2450,6 +2584,12 @@
       "issue": 706,
       "parts": [
         "GanttPay.invoiceThere"
+      ]
+    },
+    "VK-711": {
+      "issue": 711,
+      "parts": [
+        "GanttTeam.everyone"
       ]
     },
     "VK-729": {
@@ -2627,6 +2767,35 @@
         "GanttClientSpaces"
       ]
     },
+    "VK-773": {
+      "issue": 773,
+      "parts": [
+        "GanttItems.placed",
+        "GanttTasks.columns",
+        "GanttWork",
+        "GanttWorkSets",
+        "ItemForm",
+        "ProjectNewWindow",
+        "ProjectWorkSet",
+        "TypeLevels",
+        "WorkMoves",
+        "WorkRows",
+        "WorkSetRows"
+      ]
+    },
+    "VK-774": {
+      "issue": 774,
+      "parts": [
+        "FlowPicture",
+        "GanttMoves",
+        "GanttWork",
+        "GanttWorkSets",
+        "MovesBroken",
+        "TypeFlow",
+        "WorkRows",
+        "WorkSetRows"
+      ]
+    },
     "VK-775": {
       "issue": 775,
       "parts": [
@@ -2661,13 +2830,83 @@
       "parts": [
         "AccessPreview",
         "AppSidebar",
+        "CostsView",
+        "DataTable",
         "FilterBar",
+        "FinanceView",
         "GanttLook",
         "GanttMenu",
+        "GanttView.within",
+        "MenuPagesFields",
+        "MenuPagesRow",
+        "OtherCostsView",
+        "OwnSettingsPage",
+        "PageHidden",
+        "PaymentsView",
         "PhoneView",
+        "PlaceLink",
+        "PortfolioView",
         "ProblemsDialog",
+        "ProjectDialog",
+        "ProjectEditWindow",
+        "ProjectPlaceContext",
+        "SkipToPage",
         "WorkspaceMark",
-        "pageMenu"
+        "pageHidden",
+        "pageMenu",
+        "usePagePlace",
+        "useProjectNames",
+        "useTwoLines"
+      ]
+    },
+    "VK-790": {
+      "issue": 790,
+      "parts": [
+        "GanttLoad",
+        "LoadStrip",
+        "SlipNote"
+      ]
+    },
+    "VK-791": {
+      "issue": 791,
+      "parts": [
+        "ChartsView",
+        "CostsView",
+        "FinanceView",
+        "GanttMoney",
+        "GanttReports",
+        "NoRate",
+        "OtherCostsView",
+        "PayDialog",
+        "PaymentsView",
+        "PlanRateDialog",
+        "PlanRateRow",
+        "ProjectFinanceDialog",
+        "pageRates",
+        "shell/rateKit.jsx"
+      ]
+    },
+    "VK-792": {
+      "issue": 792,
+      "parts": [
+        "GanttPay.expectedDue",
+        "GanttPay.whyNoDay",
+        "PaymentsView",
+        "UnplacedDialog",
+        "itemEdits",
+        "shell/payKit.jsx"
+      ]
+    },
+    "VK-795": {
+      "issue": 795,
+      "parts": [
+        "GanttChecks"
+      ]
+    },
+    "VK-796": {
+      "issue": 796,
+      "parts": [
+        "GanttChecks"
       ]
     },
     "VK-798": {
@@ -2681,6 +2920,260 @@
       "parts": [
         "GanttSources",
         "SourceDialog"
+      ]
+    },
+    "VK-808": {
+      "issue": 808,
+      "parts": [
+        "GanttIssues",
+        "GanttPriorities",
+        "GanttTasks.flagged",
+        "GanttWork",
+        "IssueDialog",
+        "IssuesView",
+        "PriorityMark",
+        "PriorityRows",
+        "ProjectDialog",
+        "ProjectPriorities",
+        "usePriorityFit"
+      ]
+    },
+    "VK-809": {
+      "issue": 809,
+      "parts": [
+        "GanttLoad",
+        "GanttSlip",
+        "GanttTimeOff.mayEnd",
+        "GiveTaskDialog",
+        "ItemDialog",
+        "ProblemsDialog",
+        "RadioList",
+        "SlipNote"
+      ]
+    },
+    "VK-811": {
+      "issue": 811,
+      "parts": [
+        "AnswerLine",
+        "GanttCompany",
+        "OverviewView"
+      ]
+    },
+    "VK-812": {
+      "issue": 812,
+      "parts": [
+        "AskLeft",
+        "DecisionQueue",
+        "GanttForecast",
+        "GanttOver",
+        "GanttSlip",
+        "GiveTaskDialog",
+        "LeftAnswer",
+        "MyDayView",
+        "ProblemsDialog",
+        "SlipNote",
+        "WhatIf"
+      ]
+    },
+    "VK-816": {
+      "issue": 816,
+      "parts": [
+        "GanttItems.nextKey",
+        "GanttProjects",
+        "ProjectEditWindow",
+        "ProjectKey",
+        "ProjectNewWindow",
+        "useTakenName"
+      ]
+    },
+    "VK-817": {
+      "issue": 817,
+      "parts": [
+        "GanttItemMove",
+        "GanttPast",
+        "GanttReach.carries",
+        "ItemDialog",
+        "MoveItemDialog",
+        "PaymentDialog",
+        "PaymentEditWindow",
+        "TaskCard",
+        "shell/itemMoveKit.jsx",
+        "usePageItemMove"
+      ]
+    },
+    "VK-818": {
+      "issue": 818,
+      "parts": [
+        "CopyButton",
+        "Dialog",
+        "ItemDialog",
+        "PlaceLink",
+        "ProjectPlaceContext",
+        "RecordPath",
+        "TaskCard",
+        "ganttPlaces"
+      ]
+    },
+    "VK-820": {
+      "issue": 820,
+      "parts": [
+        "WorkspaceSetupUnread"
+      ]
+    },
+    "VK-821": {
+      "issue": 821,
+      "parts": [
+        "GanttPriorities",
+        "GanttUsed",
+        "GanttWork",
+        "GanttWorkSets",
+        "ListKeepers",
+        "PriorityRows",
+        "ProjectPriorities",
+        "UsedTasks",
+        "WorkMoves",
+        "WorkRows",
+        "WorkSetRows"
+      ]
+    },
+    "VK-823": {
+      "issue": 823,
+      "parts": [
+        "AutomationRows",
+        "EntityRows",
+        "FormReadContext",
+        "FormShutContext",
+        "GanttAutomations.laid",
+        "GanttAutomations.within",
+        "GanttReach.mayWhole",
+        "ProjectsSetupDialog",
+        "WorkspaceSettingsPage",
+        "useKeptEdit",
+        "wholeKeepers"
+      ]
+    },
+    "VK-825": {
+      "issue": 825,
+      "parts": [
+        "FlowView"
+      ]
+    },
+    "VK-826": {
+      "issue": 826,
+      "parts": [
+        "GanttKeeps",
+        "GanttWhatIf.within",
+        "ItemDialog",
+        "ItemForm",
+        "KeepsNote",
+        "ProblemsDialog",
+        "WhatIf",
+        "itemBack",
+        "itemsBack",
+        "usePageItemMove"
+      ]
+    },
+    "VK-827": {
+      "issue": 827,
+      "parts": [
+        "DecisionQueue",
+        "GanttMyDay",
+        "GanttOffChain",
+        "GanttOffTable",
+        "MyDayView",
+        "OffChain",
+        "OffPreview",
+        "OffTableRows",
+        "TimeOffDialog",
+        "TimeOffWaiting"
+      ]
+    },
+    "VK-828": {
+      "issue": 828,
+      "parts": [
+        "GanttTeam.left",
+        "MeetingDialog",
+        "PayDialog",
+        "RaciDialog",
+        "TeamsRows",
+        "personGone",
+        "usePeopleForm"
+      ]
+    },
+    "VK-830": {
+      "issue": 830,
+      "parts": [
+        "DroppedActs",
+        "GanttItems.endsOn",
+        "GanttPay.dropped",
+        "GanttPay.droppedText",
+        "GanttPay.expectedDue",
+        "GanttPay.settles",
+        "GanttPay.strands",
+        "GanttPay.told",
+        "GanttPay.warnings",
+        "GanttPay.wentOut",
+        "GanttPay.whyNoDay",
+        "ItemForm",
+        "JiraMoveDialog",
+        "PaymentDialog",
+        "PaymentEditWindow",
+        "ProblemsDialog",
+        "SaveSays",
+        "StrandedPays",
+        "UnplacedDialog",
+        "shell/payKit.jsx",
+        "usePageItemAsk",
+        "usePageItemMove"
+      ]
+    },
+    "VK-831": {
+      "issue": 831,
+      "parts": [
+        "AgreedSides",
+        "AgreementsView",
+        "ContractDialog",
+        "FirmMark",
+        "GanttAgreed",
+        "GanttContracts",
+        "GanttQueue",
+        "RecordDialog",
+        "TermsAsked",
+        "WorksByDialog",
+        "WorksByGroup",
+        "WorksByLine",
+        "WorksByPast",
+        "WorksByUndo",
+        "shell/agreedKit.jsx",
+        "shell/amendmentKit.jsx",
+        "usePageAgreed"
+      ]
+    },
+    "VK-847": {
+      "issue": 847,
+      "parts": [
+        "AskIn",
+        "SignIn",
+        "WorkspaceChoice"
+      ]
+    },
+    "VK-855": {
+      "issue": 855,
+      "parts": [
+        "pageRoom"
+      ]
+    },
+    "VK-857": {
+      "issue": 857,
+      "parts": [
+        "VersionPart"
+      ]
+    },
+    "VK-861": {
+      "issue": 861,
+      "parts": [
+        "AppSidebar",
+        "menuBegun"
       ]
     }
   }

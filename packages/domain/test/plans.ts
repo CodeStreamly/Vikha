@@ -41,7 +41,16 @@ export function makeWork(over: Partial<GanttItem> = {}): GanttItem {
   return {
     ...{ key: 'AC-1', type: 'task', title: 'Checkout', project: 'site', parent: null, epic: null },
     ...{ start: '2026-12-07', due: '2026-12-11', status: 'In Progress', cat: 'progress', assignee: 'dana' },
-    ...{ estimate: 10, spent: null, blocks: [], created: '2026-11-01', closed: null, history: [], labels: [] },
+    ...{
+      estimate: 10,
+      spent: null,
+      blocks: [],
+      created: '2026-11-01',
+      began: null,
+      closed: null,
+      history: [],
+      labels: [],
+    },
     ...over,
   };
 }

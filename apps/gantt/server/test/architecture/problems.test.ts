@@ -6,9 +6,9 @@
  *
  * @remarks
  * The design system's list is the one GanttApp makes: `GanttDomain.warnings` less what Settings switches off
- * (`GanttView.onlyVisible`), by the plan with the projects' deadlines from Settings on it (`designedProblems`). It is
- * compared on plans drawn at random, on the demo studio's and on the fixtures'. The order is not compared, and a problem
- * of no task has no `key` here where the design system writes null.
+ * (`GanttView.onlyVisible`), by the plan with the projects' deadlines from Settings on it. It is compared on plans drawn
+ * at random, on the demo studio's and on the fixtures', but for where the design system is ahead (`test/designAhead.ts`).
+ * The order is not compared, and a problem of no task has no `key` here where the design system writes null.
  */
 import assert from 'node:assert/strict';
 import { fc, test } from '@fast-check/vitest';
@@ -22,26 +22,16 @@ import {
   type GanttPlan,
   type Settings,
 } from '@vikha/domain';
-import {
-  buildStudioPlan,
-  crossed,
-  day,
-  designed,
-  designedProblems,
-  key,
-  listedProblems,
-  parentIn,
-  someDay,
-  tenths,
-} from '../design.ts';
+import { buildStudioPlan, crossed, day, designed, key, parentIn, someDay, tenths } from '../design.ts';
+import { besideDesigned, CHECKS_AHEAD } from '../designAhead.ts';
 import { person } from '../drawnPeople.ts';
 import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
 import { buildPlan } from '../../src/domain/plan.ts';
 import { sources } from '../support.ts';
 
-/** The problems the shared domain finds in this plan, under these settings. */
-function ourProblems(plan: GanttPlan, settings: Settings): string[] {
-  return listedProblems(crossed(problemsOf(plan, problemSettingsOf(settings))));
+/** The problems the shared domain finds in this plan under these settings, beside those the design system finds. */
+function foundIn(plan: GanttPlan, settings: Settings): ReturnType<typeof besideDesigned> {
+  return besideDesigned(plan, settings, problemsOf(plan, problemSettingsOf(settings)));
 }
 
 /** What of an item the rules read, drawn at random; the tracker marks only a milestone as one without end. */
@@ -199,7 +189,8 @@ function makeDrawnSettings() {
 test.prop([makeDrawnPlans(), makeDrawnSettings()], { numRuns: 1500 })(
   'AC3: every problem of a plan is the design system’s, and there are as many',
   (plan, kept) => {
-    assert.deepEqual(ourProblems(plan, kept), designedProblems(plan, kept));
+    const { ours, designed: theirs } = foundIn(plan, kept);
+    assert.deepEqual(ours, theirs);
   },
 );
 
@@ -225,20 +216,23 @@ function makeDrawnNearing() {
 test.prop([makeDrawnNearing()], { numRuns: 1000 })(
   'work of a milestone about as near as Settings calls near is told as nobody’s and as overdue from the page’s own day',
   ({ plan, kept }) => {
-    assert.deepEqual(ourProblems(plan, kept), designedProblems(plan, kept));
+    const { ours, designed: theirs } = foundIn(plan, kept);
+    assert.deepEqual(ours, theirs);
   },
 );
 
 test('AC3: on the demo’s plan the server finds as many problems as the page, and the same ones', () => {
   const plan = buildStudioPlan();
-  assert.deepEqual(ourProblems(plan, {}), designedProblems(plan, {}));
-  assert.equal(ourProblems(plan, {}).length, 24);
+  const { ours, designed: theirs } = foundIn(plan, {});
+  assert.deepEqual(ours, theirs);
+  assert.equal(problemsOf(plan, problemSettingsOf({})).length, 24);
 });
 
 test('AC3: on the fixtures’ plan the server finds as many problems as the page, and the same ones', () => {
   const plan = buildPlan(sources());
-  assert.deepEqual(ourProblems(plan, {}), designedProblems(plan, {}));
-  assert.equal(ourProblems(plan, {}).length, 1);
+  const { ours, designed: theirs } = foundIn(plan, {});
+  assert.deepEqual(ours, theirs);
+  assert.equal(problemsOf(plan, problemSettingsOf({})).length, 1);
 });
 
 test('AC2: GanttApp lists exactly the problems sent with the plan, whatever it finds by itself, a check for each rule', () => {
@@ -248,6 +242,7 @@ test('AC2: GanttApp lists exactly the problems sent with the plan, whatever it f
     const checks = Object.fromEntries(input.rules.map((r) => [r, (data) => data.problems.filter((p) => p.rule === r)]));
     return input.sent.map((problems) =>
       NS.GanttDomain.warnings(NS.GanttDomain.carry(Object.assign({}, input.plan, { byKey, problems }), { checks }), {}));`;
-  const listed = designed(script, { plan, rules: PROBLEM_RULES, sent: [[], [first, second]] });
+  const rules = [...PROBLEM_RULES, ...CHECKS_AHEAD.map(({ rule }) => rule)];
+  const listed = designed(script, { plan, rules, sent: [[], [first, second]] });
   assert.deepEqual(listed, crossed([[], [first, second]]));
 });

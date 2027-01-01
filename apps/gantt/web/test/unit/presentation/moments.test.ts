@@ -33,6 +33,8 @@ void test('who may not read the settings is told them on the clock the plan name
   const zones = [{ plan: 'UTC' }, { plan: null }, {}];
   const built = zones.map((zone) => momentsIn({ ...makeMoments(LATE), ...makePlaced(zone) }).version?.builtAt);
   assert.deepEqual(built, [UTC, KYIV, KYIV]);
+  const unread = { ...makeMoments(LATE), ...makePlaced({ plan: 'UTC' }), workspaceSetup: 'unread' } as const;
+  assert.equal(momentsIn(unread).version?.builtAt, UTC);
 });
 
 void test('what is not there stays so, and a build with no moment has none', () => {

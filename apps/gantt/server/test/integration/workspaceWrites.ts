@@ -12,7 +12,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { KeptTimeOff, WorkAdding, WorkLists } from '@vikha/domain';
 import type { Kysely } from 'kysely';
+import { prioritiesChanged } from '../../src/domain/changingPriorities.ts';
 import { workChanged } from '../../src/domain/changingWork.ts';
+import { choiceGiven } from '../../src/domain/givingPriorities.ts';
 import type { RoleChanged } from '../../src/domain/changingRoles.ts';
 import { DbRoles } from '../../src/infrastructure/database/keptRoles.ts';
 import { makeRoleChange } from '../changingRoles.ts';
@@ -46,6 +48,7 @@ import { makeCheckDecision, makeDismissed } from '../decisions.ts';
 import { CALLBACK, makeEmail, makeIssuedCode, makeIssuedToken, makeLogEntry } from '../factories.ts';
 import { digestOf, makeSentInvitation } from '../inviting.ts';
 import { makeHarbor, makeMade } from '../ownProjects.ts';
+import { makeChoice, makePriorityAdded, makePriorityGiven } from '../priorities.ts';
 import { makeKnown, makeProjectStep } from '../projects.ts';
 import { makePull } from '../memoryTaskCopies.ts';
 import { readAt } from '../calendars.ts';
@@ -140,7 +143,19 @@ function tasksKept(db: Kysely<Database>, id: string): Write[] {
   ];
 }
 
-/** The writes of the workspace's projects, of its lists of statuses and types, of its tasks, and an invitation into it. */
+/** The writes of the workspace's priorities: one added, and «Harbor» given two of them. */
+function ranksChanged(db: Kysely<Database>, id: string): Write[] {
+  const [lists, why] = [new DbWork(db, scopeFor(id)), { by: makeEmail('nadia'), comment: '', moving: makeMoving() }];
+  const [asked, moves] = [makePriorityAdded(), [{ from: 'normal', to: 'low', n: 0 }]];
+  const given = makePriorityGiven({ priorities: makeChoice(), moves });
+  const harbor = { id: 'harbor', name: 'Harbor', isSeen: () => true };
+  return [
+    ['project given its priorities', () => lists.rank((held) => choiceGiven(held, given, harbor), why)],
+    ['priority added', () => lists.rank((held, key) => prioritiesChanged(held, asked, key), why)],
+  ];
+}
+
+/** The writes of the workspace's projects, of its lists of statuses, types and priorities, of its tasks, and an invitation into it. */
 export function namesAndInvitations(db: Kysely<Database>, id: string): Write[] {
   const projects = new DbProjects(db, scopeFor(id));
   const changed = { project: makeKnown({ code: 'WEB' }), step: makeProjectStep() };
@@ -149,6 +164,7 @@ export function namesAndInvitations(db: Kysely<Database>, id: string): Write[] {
     ['project renamed', () => projects.change({ id: 'acmewebsite', seen: 0 }, () => changed)],
     ['project made', () => projects.add(() => ({ project: makeHarbor(), step: makeMade() }), null)],
     ...listsChanged(db, id),
+    ...ranksChanged(db, id),
     ...tasksKept(db, id),
     ['invitation', () => new DbInvitations(db).send(id, makeSentInvitation('one'))],
     ['invitation used', () => new DbInvitations(db).redeem(digestOf('one'), 1_900_000_000)],

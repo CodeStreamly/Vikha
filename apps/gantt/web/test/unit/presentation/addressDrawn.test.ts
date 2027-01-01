@@ -63,19 +63,19 @@ void test('#729: a record in the address stays there while the plan loads, and i
   const { page, waiting } = await openAt('#/payments?item=AC-1');
   const items = [waiting, window.location.hash].map((hash) => new URLSearchParams(hash.split('?')[1]).get('item'));
   assert.deepEqual(items, ['AC-1', 'AC-1']);
-  assert.match(page.words(), /CheckoutTo DoAC-1/u);
+  assert.match(page.words(), /AC-1 CheckoutCheckoutTo DoTask/u);
   await page.leave();
 });
 
 void test('AC7: a task asked for by a key it had before opens by its key of today, a link pressed later too', async () => {
   const { page, settled } = await openAt('#/payments?item=OLD-9');
   assert.match(window.location.hash, /item=AC-1/u);
-  assert.match(page.words(), /CheckoutTo DoAC-1/u);
+  assert.match(page.words(), /AC-1 CheckoutCheckoutTo DoTask/u);
   await settled(() => {
     window.location.hash = '#/payments?item=OLD-9';
     window.dispatchEvent(new Event('hashchange'));
   });
-  assert.match(page.words(), /CheckoutTo DoAC-1/u);
+  assert.match(page.words(), /AC-1 CheckoutCheckoutTo DoTask/u);
   await page.leave();
 });
 

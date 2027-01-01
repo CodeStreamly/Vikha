@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The agent's tools of the workspace's task statuses and types: the lists read, and one status or type added, changed
- * or removed, by the rules and rights the page's settings go by.
+ * The agent's tools of the workspace's task statuses and types: the lists read, the priorities with them, and one status
+ * or type added, changed or removed, by the rules and rights the page's settings go by.
  *
  * @remarks
  * An agent names an entry by its id or its name and sends only what is to change; what it names is looked up in the
@@ -11,28 +11,63 @@
  */
 import { WORK_LEVELS, WORK_MEANINGS } from '@vikha/domain';
 import { z } from 'zod';
-import { authorOf, personOf } from '../application/author.ts';
-import { heldClock } from '../application/copyParts.ts';
 import { changeSaidWork, readWork } from '../application/work.ts';
-import { OF_SETTINGS } from '../domain/needs.ts';
-import { reasonProblem, RefusedError } from '../domain/recording.ts';
+import type { AnswersSaid } from '../domain/answersSaid.ts';
 import type { WorkSaid } from '../domain/workSaid.ts';
-import type { Caller, Hints } from './agentAnswers.ts';
+import { listChanging } from './agentLists.ts';
 import type { Registering } from './agentPlaces.ts';
 import { askerOf } from './agentReach.ts';
-import { AGENT, AUTHOR, byAgent } from './agentRecords.ts';
-import { ADDS, reading, tool } from './agentToolSpec.ts';
-import type { Services } from './services.ts';
-import { CALLED, MAX_ID, MAX_STATUSES } from './workBodies.ts';
+import { ADDS, reading } from './agentToolSpec.ts';
+import { MAX_ID } from './answerBodies.ts';
+import { CALLED, MAX_STATUSES } from './workBodies.ts';
 
 /** The hints of a tool that changes what was there: a repeat changes nothing more. */
 export const CHANGES = { ...ADDS, destructiveHint: true, idempotentHint: true };
 
 /** The hints of a tool that removes what was there. */
-const REMOVES = { ...ADDS, destructiveHint: true };
+export const REMOVES = { ...ADDS, destructiveHint: true };
 
 /** An entry named by its id or its name. */
 export const NAMED = z.string().trim().normalize('NFC').min(1).max(MAX_ID);
+
+/** The most tasks an agent says an answer of their own for in one call. */
+const MAX_OWN = 1000;
+
+/** The mark of a reading. */
+const MARK = z
+  .string()
+  .max(MAX_ID)
+  .optional()
+  .describe(
+    'The «mark» read_tasks_having answered, needed with «each»: when other tasks have it by then, nothing is changed',
+  );
+
+/** What one task gets. */
+const OWN = z.strictObject({ task: z.string().min(1).max(MAX_ID), to: NAMED });
+
+/** The tasks with an answer of their own when what they have goes, and the mark of the reading that showed them. */
+export const ANSWERS = {
+  each: z
+    .array(OWN)
+    .max(MAX_OWN)
+    .optional()
+    .describe(
+      'The tasks that get another one than the rest, each by its key, with what it gets, by its id or its name',
+    ),
+  mark: MARK,
+};
+
+/** The same where a type goes, with the status a task gets in its new type. */
+const ANSWERS_OF_TYPE = {
+  each: z
+    .array(OWN.extend({ status: NAMED.optional() }))
+    .max(MAX_OWN)
+    .optional()
+    .describe(
+      'The tasks that become of another type than the rest, each by its key, with the type and, only where that type has not the status the task is in, the status it gets; without it the nearest in meaning',
+    ),
+  mark: MARK,
+};
 
 /** What a status means. */
 const MEANS = z
@@ -75,56 +110,12 @@ const [STATUS_EDIT, TYPE_EDIT] = [
 
 /** What removes a status, and what removes a type. */
 const [STATUS_REMOVAL, TYPE_REMOVAL] = [
-  z.object({ status: STATUS, to: TO.describe('The status its tasks go to, by its id or its name') }),
-  z.object({ type: TYPE, to: TO.describe('The type its tasks become, by its id or its name') }),
+  z.object({ status: STATUS, to: TO.describe('The status its tasks go to, by its id or its name'), ...ANSWERS }),
+  z.object({ type: TYPE, to: TO.describe('The type its tasks become, by its id or its name'), ...ANSWERS_OF_TYPE }),
 ];
 
-/** For whom an agent makes a change, and why. */
-const WHY = z.object(AUTHOR);
-
-/** A change as an agent asks for it: for whom, why and what. */
-type Asked = z.infer<typeof WHY> & { readonly said: WorkSaid };
-
-/**
- * The person a change is made in the name of: the one the agent acts for, known by their email, as a change of theirs on
- * the page is; for the workspace's key the person of the plan the agent names.
- *
- * @throws RefusedError when the agent holds the key and names nobody of the plan.
- */
-async function signerOf(services: Services, { person }: Caller, { by: named, comment, said }: Asked): Promise<string> {
-  if (person !== null) return person.email;
-  const by = await authorOf(services.workspace, null, named);
-  const people = new Set((await services.plan.last()).plan.people.map(({ id }) => id));
-  const problem = reasonProblem({ action: said.action, by, comment }, people);
-  if (problem !== null) throw new RefusedError(problem);
-  return by;
-}
-
-/** Make the change in the name of its person; the lists after it. */
-async function changed(services: Services, caller: Caller, asked: Asked): Promise<unknown> {
-  const by = await signerOf(services, caller, asked);
-  const { workspace } = services;
-  const mover = caller.person === null ? by : await personOf(workspace, caller.person.email);
-  const moving = { by: mover, at: heldClock(workspace).minute(), agent: AGENT };
-  const why = { by, comment: asked.comment, lead: byAgent(caller), rights: caller.rights, moving };
-  return changeSaidWork(services, asked.said, why);
-}
-
-/** What a tool is called, by an agent and by a person, and what it says it does. */
-type Words = Readonly<Record<'name' | 'title' | 'description', string>>;
-
-/** The tool that makes this change of what it takes, under the right the page's settings need. */
-function changing<Input extends z.ZodObject>(
-  words: Words & { readonly hints: Hints },
-  input: Input,
-  said: (sent: z.infer<Input>) => WorkSaid,
-): Registering {
-  const signed: z.ZodObject = input.extend(AUTHOR);
-  return tool({
-    ...{ ...words, need: OF_SETTINGS.changed, input: signed },
-    run: (services, sent, caller) => changed(services, caller, { ...WHY.parse(sent), said: said(input.parse(sent)) }),
-  });
-}
+/** The tool that makes this change of the statuses or types of what it takes. */
+const changing = listChanging<WorkSaid>(changeSaidWork);
 
 /** The tools that add a status or a type. */
 const ADDITIONS: readonly Registering[] = [
@@ -177,8 +168,12 @@ const EDITS: readonly Registering[] = [
 ];
 
 /** The removal of an entry, its tasks going where it says. */
-function removal(list: 'statuses' | 'types', entry: string, to: string | undefined): WorkSaid {
-  return { action: 'work.remove', list, entry, to };
+function removal(
+  list: 'statuses' | 'types',
+  entry: string,
+  going: AnswersSaid & { readonly to?: string | undefined },
+): WorkSaid {
+  return { action: 'work.remove', list, entry, ...going };
 }
 
 /** The tools that remove a status or a type. */
@@ -188,22 +183,22 @@ const REMOVALS: readonly Registering[] = [
       name: 'remove_status',
       title: 'Remove a status',
       description:
-        'Removes a status for good. When tasks have it, say in «to» where they go; without that it is refused with how many there are: ask the person, never choose for them. A task read from a tracker keeps the tracker’s own status and counts in the nearest one left, whatever «to» says.',
+        'Removes a status for good. When tasks have it, say in «to» where they go; without that it is refused with how many there are: ask the person, never choose for them. The status in «to» takes its place in the types that went through it too. read_tasks_having shows which they are. A task read from a tracker keeps the tracker’s own status and counts in the nearest one left, whatever «to» says.',
       hints: REMOVES,
     },
     STATUS_REMOVAL,
-    ({ status: entry, to }) => removal('statuses', entry, to),
+    ({ status: entry, ...going }) => removal('statuses', entry, going),
   ),
   changing(
     {
       name: 'remove_type',
       title: 'Remove a type of task',
       description:
-        'Removes a type for good. When tasks are of it, say in «to» which type of its level they become; without that it is refused with how many there are: ask the person, never choose for them. A task read from a tracker keeps the tracker’s own type and counts in the nearest one left, whatever «to» says.',
+        'Removes a type for good. When tasks are of it, say in «to» which type of its level they become; without that it is refused with how many there are: ask the person, never choose for them. read_tasks_having shows which they are. A task read from a tracker keeps the tracker’s own type and counts in the nearest one left, whatever «to» says.',
       hints: REMOVES,
     },
     TYPE_REMOVAL,
-    ({ type: entry, to }) => removal('types', entry, to),
+    ({ type: entry, ...going }) => removal('types', entry, going),
   ),
 ];
 
@@ -212,9 +207,9 @@ export const WORK: readonly Registering[] = [
   reading(
     {
       name: 'read_statuses_and_types',
-      title: 'Read the statuses and types of tasks',
+      title: 'Read the statuses, types and priorities of tasks',
       description:
-        'The statuses the workspace’s tasks stand in, with what each means, and their types, with the level of each and the statuses it goes through (null: every one). One with name null is one every workspace starts with, never renamed: each reader sees it in their own language, and its id is its word. tasks says how many of the tasks the person you act for sees have it; a task read from a tracker keeps the tracker’s own status and counts in the one here that means the same, else in the nearest.',
+        'The statuses the workspace’s tasks stand in, with what each means, and their types, with the level of each and the statuses it goes through (null: every one). One with name null is one every workspace starts with, never renamed: each reader sees it in their own language, and its id is its word. tasks says how many of the tasks the person you act for sees have it; a task read from a tracker keeps the tracker’s own status and counts in the one here that means the same, else in the nearest. priorities are the workspace’s own, the most important first, with note for when to choose each, and priority the id a new task gets; projects lists each project that works with some of them only, with its own words for when to choose one: a project not listed works with all of them.',
     },
     (services, caller) => readWork(services, askerOf(caller)),
   ),

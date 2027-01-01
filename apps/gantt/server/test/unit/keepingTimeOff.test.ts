@@ -13,6 +13,7 @@ import { test } from 'vitest';
 import { DecisionRefusedError } from '../../src/domain/deciding.ts';
 import { isArranging, movedTimeOff, type TimeOffMaking, type TimeOffSent } from '../../src/domain/keepingTimeOff.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { makeDeciding, makeKeptTimeOff, makeMaking, makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { only, type Tick } from '../oneRight.ts';
 import { makeRights, rightsBy } from '../rights.ts';
@@ -113,7 +114,8 @@ test('AC3: a decline keeps its reason, and is refused without one', () => {
 test('AC4: one who may edit time off enters it for a person, approved at once by them', () => {
   const { off } = movedTimeOff(null, makeSentTimeOff(), makeDeciding('timeOff.add'));
   assert.deepEqual([off.person, off.state, off.by, off.asked], ['dev-1', 'approved', 'pm-1', '2026-12-03']);
-  assert.deepEqual(refusal(null, makeDeciding('timeOff.add'), makeSentTimeOff({ person: 'dev-9' })), [
+  const owners = makeDeciding('timeOff.add', { rights: OWNERS_RIGHTS });
+  assert.deepEqual(refusal(null, owners, makeSentTimeOff({ person: 'dev-9' })), [
     false,
     'who is away is not a person of the plan',
   ]);
@@ -158,18 +160,16 @@ test('AC6: one who may edit time off deletes approved days of anybody, but decli
 
 test('AC7: a member decides on nothing, enters nothing and asks in nobody else’s name', () => {
   const others = makeKeptTimeOff({ person: 'pm-1' });
-  const decides = 'Only one who may edit time off does this';
   const answers = [
     refusal(makeKeptTimeOff(), makeMaking('timeOff.approve')),
     refusal(makeKeptTimeOff(), makeMaking('timeOff.decline')),
     refusal(makeApproved(), makeMaking('timeOff.edit')),
     refusal(null, makeMaking('timeOff.add')),
-    refusal(others, makeMaking('timeOff.withdraw')),
   ];
-  assert.deepEqual(
-    answers,
-    Array.from({ length: 5 }, () => [true, decides]),
-  );
+  const own = [true, 'Nobody but the owner decides on their own time off: ask one who may edit time off'];
+  assert.deepEqual(answers, [own, own, own, own]);
+  const back = refusal(others, makeMaking('timeOff.withdraw'));
+  assert.deepEqual(back, [true, 'Only one who may edit time off does this']);
   const inName = [true, 'A person asks for their own time off only'];
   const pats = makeSentTimeOff({ person: 'pm-1' });
   assert.deepEqual(refusal(null, makeMaking('timeOff.ask'), pats), inName);
@@ -181,6 +181,24 @@ test('one who may enter somebody’s time off asks for it, and it waits with who
     [off.person, off.state, off.by, step.action, step.by],
     ['dev-1', 'asked', null, 'timeOff.ask', 'pm-1'],
   );
+});
+
+test('what the owner asks for themselves is approved at once, since they decide on their own', () => {
+  const rights = makeRights({ role: 'owner', person: 'dev-1' });
+  const { off, step } = movedTimeOff(null, makeSentTimeOff(), makeMaking('timeOff.ask', { rights }));
+  assert.deepEqual([off.person, off.state, off.by, step.action], ['dev-1', 'approved', 'dev-1', 'timeOff.ask']);
+});
+
+test('what the owner asks for another waits, and so does a manager’s own', () => {
+  const owner = makeRights({ role: 'owner', person: 'pm-1' });
+  const stands = [
+    movedTimeOff(null, makeSentTimeOff({ person: 'dev-1' }), makeDeciding('timeOff.ask', { rights: owner })),
+    movedTimeOff(null, makeSentTimeOff({ person: 'pm-1' }), makeDeciding('timeOff.ask')),
+  ].map(({ off }) => [off.person, off.state, off.by]);
+  assert.deepEqual(stands, [
+    ['dev-1', 'asked', null],
+    ['pm-1', 'asked', null],
+  ]);
 });
 
 test('deciding on somebody’s time off gives every action on it, changing it a change alone, and deleting it a removal', () => {
@@ -215,7 +233,7 @@ test('AC7: a client does nothing here, whatever rights they were given', () => {
 
 test('each action fits only where the time off stands', () => {
   assert.deepEqual(unfitting(null, ON_KEPT), [true, true, true, true]);
-  assert.deepEqual(unfitting(makeKeptTimeOff({ person: 'pm-1' }), ON_KEPT), [false, false, true, false]);
+  assert.deepEqual(unfitting(makeKeptTimeOff(), ON_KEPT), [false, false, true, true]);
   assert.deepEqual(unfitting(makeApproved(), ON_KEPT), [true, true, false, false]);
   assert.deepEqual(unfitting(makeKeptTimeOff({ state: 'declined' }), ON_KEPT), [true, true, true, true]);
   assert.deepEqual(unfitting(makeKeptTimeOff({ state: 'withdrawn' }), ON_KEPT), [true, true, true, true]);

@@ -31,11 +31,11 @@ function makeRow(): Record<string, unknown> {
   return { id: ACME, name: 'Acme', address: 'acme', settings, secrets, keeping: READ };
 }
 
-/** The store over a database that keeps this row (null: none) and no status or type, and the statements it was asked. */
+/** The store over a database that keeps this row (null: none) and no status, type or priority, and the statements it was asked. */
 function makeStore(row: Record<string, unknown> | null = makeRow()) {
   const { db, asked } = scriptedDatabase((text) => {
     if (text.startsWith('update')) return [{ keeping: WRITTEN }];
-    if (text.includes('AS types')) return [{ statuses: [], types: [] }];
+    if (text.includes('AS types')) return [{ statuses: [], types: [], priorities: [], choices: [] }];
     return row !== null && text.startsWith('select') && text.includes('"workspaces"') ? [row] : [];
   });
   const store = new DbWorkspaces(db, new Sealer(makeKey()));

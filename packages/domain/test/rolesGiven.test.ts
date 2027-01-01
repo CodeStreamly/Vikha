@@ -45,7 +45,7 @@ test('a wider reach than the giver’s is beyond them, and the people of own tea
 
 test('of one’s own a person gives what is everybody’s, and any other act only when they have it somewhere', () => {
   const rows = { ...rowOf('contracts', ['see', 'change'], 'own'), ...rowOf('timeOff', ['decide'], 'own') };
-  const found = ['manager', 'finance'].map((id) =>
+  const found = ['member', 'finance'].map((id) =>
     beyond(makeRoleSpace(), makeRoleMember({ roles: [on(id, ['site'])] }), { role: makeRole({ can: rows }) }),
   );
   assert.deepEqual(found, [

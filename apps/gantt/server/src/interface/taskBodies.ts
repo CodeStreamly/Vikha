@@ -7,9 +7,10 @@
  * @remarks
  * A new task names its title, its project, its type and its status; a field left out is empty, and the id of its making
  * may be said, so one asked twice is made once. A change carries the
- * same fields twice, those that change and no other: as they were read (`was`) and as they are to be (`task`).
+ * same fields twice, those that change and no other: as they were read (`was`) and as they are to be (`task`). Only a
+ * change may say the days the work began and closed, null for the days Vikha counts.
  */
-import { TASK_PRIORITIES, type CommentAdding, type TaskAdding, type TaskChanging } from '@vikha/domain';
+import type { CommentAdding, TaskAdding, TaskChanging } from '@vikha/domain';
 import { z } from 'zod';
 import { read } from './bodies.ts';
 
@@ -49,7 +50,7 @@ const NAMED = { title: textOf(MAX_TITLE), project: ID.nullable(), kind: ID, stat
 const SAID = {
   parent: ID.nullable().exactOptional(),
   blockedNote: textOf(MAX_REASON).nullable().exactOptional(),
-  priority: z.enum(TASK_PRIORITIES).nullable().exactOptional(),
+  priority: ID.nullable().exactOptional(),
   labels: ENTRIES.exactOptional(),
   assignee: ID.nullable().exactOptional(),
   owner: ID.nullable().exactOptional(),
@@ -87,6 +88,9 @@ export const SOME = z.strictObject({
   ...SAID,
 });
 
+/** The fields a change may be of: those of the form, and the days the work of the task began and closed. */
+export const CHANGED = z.strictObject({ ...SOME.shape, began: DAY.exactOptional(), closed: DAY.exactOptional() });
+
 /** The names of the fields read, in the order of their shape, whatever order they were sent in. */
 function namesIn(fields: object): string {
   return Object.keys(fields).join();
@@ -94,7 +98,7 @@ function namesIn(fields: object): string {
 
 /** A task to change. */
 const CHANGE = z
-  .strictObject({ was: SOME, task: SOME, comment: REASON })
+  .strictObject({ was: CHANGED, task: CHANGED, comment: REASON })
   .refine(({ was, task }) => namesIn(task) !== '' && namesIn(was) === namesIn(task), {
     error: '«was» and «task» name the same fields, one at least',
   });

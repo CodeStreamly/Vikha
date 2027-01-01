@@ -108,10 +108,11 @@ test.each<[string, Partial<WorkspaceMember>, string[], string[]]>([
   assert.deepEqual(await answers(dana), [...milestone, ...task]);
 });
 
-test('AC2: one who reaches the tasks and not the plan reads the statuses and types a task is made with', async () => {
+test('AC2: one who reaches the tasks and not the plan reads the statuses, types and priorities a task is made with', async () => {
   const dana = await tasking({ role: 'manager', access: { areas: { chart: 'none' } } });
   const [isError, lists] = await callerOf(dana)('read_statuses_and_types');
-  assert.deepEqual([isError, Object.keys(z.looseObject({}).parse(lists))], [false, ['statuses', 'types']]);
+  const read = Object.keys(z.looseObject({}).parse(lists));
+  assert.deepEqual([isError, read], [false, ['statuses', 'types', 'priorities', 'priority', 'projects']]);
 });
 
 test('AC6: a project one does not see and its tasks are told as ones there are none of', async () => {

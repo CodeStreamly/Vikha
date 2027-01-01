@@ -12,7 +12,8 @@
  * hours a month it puts on a person from Settings. Earned value is in `earnedFigures.ts`.
  *
  * The problems are not computed here at all: the server finds them once, for the page and for an agent alike, and sends
- * them with the plan; each rule's check answers with those of the list that are its own.
+ * them with the plan; each rule's check answers with those of the list that are its own, and a rule only the design
+ * system knows finds none ({@link UNKNOWN_CHECKS}).
  *
  * @invariant a plan the server sends holds no agents' deliveries and no code reviews: the design system's own load adds
  *   the hours those ask of a person, the shared domain's does not, so it learns them before the plan carries any.
@@ -37,6 +38,7 @@ import type {
   GanttItem,
   GanttPayment,
   GanttRulesHost,
+  GanttTimeOffRecord,
   GanttWarning,
   WeekLoad,
 } from '../../../design-system/index.d.ts';
@@ -73,18 +75,29 @@ function drawnWeek({ monday, time, loggedOn, hours: _hours, share, ...same }: Do
   return { ...same, ...read, monday: dayNumber(monday), items: [...loggedOn] };
 }
 
+/** Whether the last day of the time off is known. */
+function hasLastDay(off: GanttTimeOffRecord): off is GanttTimeOffRecord & { to: string } {
+  return off.to !== null;
+}
+
 /**
  * A person's weeks from these Mondays against their norm, by the shared domain's rule; none for one not in the plan.
  *
  * @remarks
  * GanttApp calls it with four arguments, one more than a function here takes: the last two are read as a rest.
+ * Time off with no last day takes nothing from a week: the server keeps none such. Each field of the plan is read by its
+ * name: GanttApp draws one plan over another, and a copy of such a plan lacks what stands on the plan under it.
  */
 export function personWeeks(
   plan: GanttDataShape,
   id: string,
   ...[mondays, limits = {}]: [mondays: DayNum[], limits?: LoadLimits]
 ): WeekLoad[] {
-  const load = loadOf(plan, rulesOn(plan, limits));
+  const { today, items, holidays, worklogs } = plan;
+  const load = loadOf(
+    { today, items, holidays, worklogs, timeOff: plan.timeOff.filter(hasLastDay) },
+    rulesOn(plan, limits),
+  );
   const people = plan.people.filter((person) => person.id === id);
   return people.flatMap((person) => mondays.map(isoDay).map(load(person)).map(drawnWeek));
 }
@@ -110,6 +123,20 @@ export function problemsOfRule(plan: GanttDataShape & Partial<PlanProblems>, rul
 }
 
 /**
+ * The checks the design system makes and the server does not: each finds nothing, so a person is told of no problem the
+ * server's counts and an agent do not know.
+ *
+ * @knownIssue scope - work that will end after its due day is not found (VH-777)
+ * @knownIssue scope - a task that took more hours than its estimate is not found (VH-780)
+ * @knownIssue scope - a payment whose milestone was cancelled is not found (VH-796)
+ */
+const UNKNOWN_CHECKS: GanttRulesHost['checks'] = {
+  willSlip: () => [],
+  overEstimate: () => [],
+  payMilestoneCanceled: () => [],
+};
+
+/**
  * The rules GanttApp is given: one object for the page's whole life, so GanttApp carries them onto each plan once.
  *
  * @invariant the same object at every draw: GanttApp carries the rules onto its plan again whenever `rules` is
@@ -121,5 +148,8 @@ export const DOMAIN_RULES: GanttRulesHost = {
   evm: earnedFigures,
   criticalPath: criticalTasks,
   isOverdue: isTaskOverdue,
-  checks: Object.fromEntries(PROBLEM_RULES.map((rule) => [rule, (plan: GanttDataShape) => problemsOfRule(plan, rule)])),
+  checks: {
+    ...UNKNOWN_CHECKS,
+    ...Object.fromEntries(PROBLEM_RULES.map((rule) => [rule, (plan: GanttDataShape) => problemsOfRule(plan, rule)])),
+  },
 };

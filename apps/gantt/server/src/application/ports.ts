@@ -19,7 +19,7 @@ export type { ProjectsStore, ProjectWriting } from './projectPorts.ts';
 export type { CopiedTask, PullDone, PullFound, PullKept } from './taskCopyPorts.ts';
 export type { ExchangeRates, RatesCache } from './ratePorts.ts';
 export type { CommentSaid, OwnTasksStore, TaskMaking } from './taskPorts.ts';
-export type { WorkChanging, WorkReason, WorkStore } from './workPorts.ts';
+export type { PriorityChanging, WorkChanging, WorkReason, WorkStore } from './workPorts.ts';
 export type { EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';
 export type { CopyClients, SignInTrials, TrialProvider } from './signInTrialPorts.ts';
 export type { InvitationsStore, SentInvitation } from './invitationPorts.ts';

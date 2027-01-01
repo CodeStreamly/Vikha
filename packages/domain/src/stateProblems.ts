@@ -40,10 +40,8 @@ function sumOf(logged: ReadonlyMap<string, number>): number {
 }
 
 /**
- * `hoursElsewhere`: most of an open sub-task's hours are not its assignee's, nor is it the team's; told with who logged the most.
- *
- * @knownIssue defect - the hours are told to a tenth, so one said not to be a problem is back with the next hour logged
- * (#795)
+ * `hoursElsewhere`: most of an open sub-task's hours are not its assignee's, nor is it the team's; told with who logged
+ * the most, and with everybody but the assignee who logged any.
  */
 function hoursElsewhere(item: GanttItem, { logged, isMarked }: PlanFacts): Problem[] {
   const { type, cat, assignee, key } = item;
@@ -51,9 +49,13 @@ function hoursElsewhere(item: GanttItem, { logged, isMarked }: PlanFacts): Probl
   const hours = logged(key);
   const total = sumOf(hours);
   const others = total - (hours.get(assignee) ?? 0);
-  const [most] = [...hours].filter(([person]) => person !== assignee).sort(([, one], [, other]) => other - one);
+  const theirs = [...hours]
+    .filter(([person, own]) => person !== assignee && own > 0)
+    .sort(([, one], [, other]) => other - one);
+  const [most] = theirs;
   if (most === undefined || others <= total / 2) return [];
-  const args = { person: most[0], assignee, hours: tenth(others), total: tenth(total) };
+  const who = theirs.map(([person]) => person).sort();
+  const args = { person: most[0], who, assignee, hours: tenth(others), total: tenth(total) };
   return [itemProblem(item, 'hoursElsewhere', { args })];
 }
 

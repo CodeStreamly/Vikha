@@ -16,13 +16,16 @@ nothing in Jira.
   Those kept in Vikha are made and moved there; Jira's are there to read.
 - **My tasks.** What is assigned to you, by its day.
 - **A task.** Its project, milestone, owner and days, its hours against the estimate, and the history of its dates.
-- **Statuses and types of your own.** The company names the steps of its work and the kinds of tasks, and says what each
-  step means. One that has tasks is removed only after you say where they go. An agent can do the same.
+- **Statuses, types and priorities of your own.** The company names the steps of its work, the kinds of tasks and what
+  comes first, and says what each step means. One that has tasks is removed only after you say what each of them gets.
 - **Time.** Hours written in Jira count in the plan and in each person's load.
 
 More: [How do I make and change a task in Vikha?](tasks/in-vikha.md),
-[What are a task's key and link?](tasks/key-and-link.md) and
-[How do I find a task by its priority or label?](tasks/priority-and-labels.md)
+[When did the work on a task begin and close?](tasks/true-days.md),
+[What are a task's key and link?](tasks/key-and-link.md),
+[How do I find a task by its priority or label?](tasks/priority-and-labels.md),
+[How does a company set its own priorities?](tasks/company-priorities.md) and
+[What happens to the tasks of a status, a type or a priority that is removed?](tasks/removing.md)
 
 ## Not built yet
 

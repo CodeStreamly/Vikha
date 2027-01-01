@@ -1,19 +1,22 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The statuses and types the example added, deleted with it on a real PostgreSQL: its own go, types before statuses, and
- * whatever a person added or changed stays, by whatever name, with the statuses their types go through.
+ * The statuses, types and priorities the example added, deleted with it on a real PostgreSQL: its own go, types before
+ * statuses, and whatever a person added or changed stays, by whatever name, with the statuses their types go through.
  */
 import assert from 'node:assert/strict';
-import { USUAL_WORK, type WorkAdding, type WorkAsked, type WorkLists } from '@vikha/domain';
+import type { PriorityAsked, WorkAdding, WorkAsked, WorkLists, WorkPriorities, WorkPriority } from '@vikha/domain';
 import type { Kysely } from 'kysely';
 import { test } from 'vitest';
+import { prioritiesChanged } from '../../src/domain/changingPriorities.ts';
 import { workChanged } from '../../src/domain/changingWork.ts';
+import { USUAL_KEPT } from '../../src/domain/keptWork.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { startWork } from '../../src/infrastructure/database/startingWork.ts';
 import { DbWork } from '../../src/infrastructure/database/work.ts';
 import { makeEmail } from '../factories.ts';
+import { makePriority, makePriorityAdded, makePriorityEdited, makePriorityMoved } from '../priorities.ts';
 import {
   makeMoving,
   makeStatusAdded,
@@ -96,7 +99,33 @@ test('the example’s status that means done goes with its type through it, and 
     const why = { by: makeEmail(), comment: '', moving: makeMoving(), isExample: true };
     await store.change((held, key) => workChanged(held, through('Research')(held), key), why);
     await clearExample(db, acme);
-    assert.deepEqual(await store.read(), USUAL_WORK);
+    assert.deepEqual(await store.read(), USUAL_KEPT);
   });
   assert.deepEqual(await workLeft([out], [through('Mine')]), ['Out', 'Mine']);
+});
+
+/** The names left of the priorities once the example went: «Critical», which it added, then what a person changed. */
+function prioritiesLeft(own: (held: WorkPriorities) => PriorityAsked | null): Promise<(string | null)[]> {
+  return withMigrated(async (db) => {
+    const [acme] = await twoWorkspaces(db);
+    const [store, why] = [new DbWork(db, scopeFor(acme)), { by: makeEmail(), comment: 'Set up', moving: makeMoving() }];
+    const { name, color, note } = makePriority();
+    const adding = makePriorityAdded({ name, color, note });
+    const held = await store.rank((now, id) => prioritiesChanged(now, adding, id), { ...why, isExample: true });
+    const asked = own(held);
+    if (asked !== null) await store.rank((now, id) => prioritiesChanged(now, asked, id), why);
+    await clearExample(db, acme);
+    return (await store.read()).priorities.map((one) => one.name);
+  });
+}
+
+test('#808: the example’s priority goes with it, another place in the list or not, and stays once a person changed it', async () => {
+  const added = ({ priorities }: WorkPriorities): WorkPriority => priorities.at(-1) ?? assert.fail('no priority');
+  const left = [
+    await prioritiesLeft(() => null),
+    await prioritiesLeft((held) => makePriorityEdited(added(held), { note: 'Ours' })),
+    await prioritiesLeft((held) => makePriorityMoved([added(held).id], { seen: held.priorities.map(({ id }) => id) })),
+  ];
+  const usual = [null, null, null];
+  assert.deepEqual(left, [usual, [...usual, 'Critical'], usual]);
 });

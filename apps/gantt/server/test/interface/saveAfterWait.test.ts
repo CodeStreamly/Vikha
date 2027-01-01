@@ -14,6 +14,7 @@ import { makeApp } from '../../src/interface/http.ts';
 import { MemoryNotes } from '../cards.ts';
 import { SignInService } from '../../src/application/signIn.ts';
 import { CountingSecrets } from '../access.ts';
+import { posted, read } from '../authorizing.ts';
 import { makeNewcomer, openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { danasClient, danasPeopleClient, fromDana, type DanasClient } from '../grantPeople.ts';
@@ -24,6 +25,7 @@ import { makeCopyClient } from '../ownSignIn.ts';
 import { openSettingUp } from '../signInClients.ts';
 import { makeSignedInApp } from '../signedIn.ts';
 import { MemoryIdentities } from '../signingIn.ts';
+import { makeStatusAdded } from '../work.ts';
 import { makeTeamToml, makeWorkspaceChanging } from '../workspaces.ts';
 
 /** The answer to one who is not in the workspace. */
@@ -56,6 +58,20 @@ test('a save whose body ends after its sender’s role was cut is refused, and n
   assert.deepEqual(
     [answer, await version()],
     [[403, { error: 'You may not edit the settings of this workspace' }], null],
+  );
+});
+
+test('a change of the lists refused once its body has come says the kind it is refused by before', async () => {
+  const [client] = await managing();
+  const sent = (): Request => fromDana(posted('/api/workspace/work', { change: makeStatusAdded(), comment: '' }));
+  const answer = await readAfter(client.fetch, sent(), () => client.setDana({ role: 'member' }));
+  const why = { error: 'You may not edit the settings of this workspace', kind: 'elsewhere' };
+  assert.deepEqual(
+    [answer, await read(await client.fetch(sent()))],
+    [
+      [403, why],
+      [403, why],
+    ],
   );
 });
 

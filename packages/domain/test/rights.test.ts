@@ -228,6 +228,14 @@ test('one not on the team reaches the people of their role’s projects and no o
   assert.deepEqual(people, [['dana', 'omar'], []]);
 });
 
+test('nobody decides on a record of their own, whatever their roles say, but the owner', () => {
+  const decide = { kind: 'timeOff', act: 'decide' } as const;
+  const roles = [on('manager', ['site']), on('manager'), on('resources')];
+  const reached = roles.map((role) => peopleFor(makeRoleSpace(), makeRoleMember({ roles: [role] }), decide));
+  assert.deepEqual(reached, [['omar'], ['nadia', 'omar', 'lee'], ['lee']]);
+  assert.equal(peopleFor(makeRoleSpace(), makeOwner(), decide), 'all');
+});
+
 test('nobody is reached by an act that a member has on nothing, themselves neither', () => {
   const member = makeRoleMember({ roles: [on('manager')] });
   assert.deepEqual(peopleFor(makeRoleSpace(), member, { kind: 'contracts', act: 'change' }), []);

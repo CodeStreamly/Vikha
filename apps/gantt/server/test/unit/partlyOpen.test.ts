@@ -137,7 +137,7 @@ test('of the members one is told of those whose cards are open to them', () => {
   );
 });
 
-test('one who may decide on their own days off alone decides on theirs and on nobody else’s; on a project’s people, on both', () => {
+test('a role that decides on one’s own days off alone decides on nobody’s; one on a project’s people, on the others’', () => {
   const deciding = (whose: RoleRow['whose']): Rights =>
     rightsByEach([[{ timeOff: { do: ['see', 'decide'], whose } }, ['site', 'app']]], makeShared(), 'dana');
   assert.deepEqual(
@@ -145,8 +145,8 @@ test('one who may decide on their own days off alone decides on theirs and on no
       ['dana', 'kim'].map((person) => isArranging(rights, 'timeOff.approve', person)),
     ),
     [
-      [true, false],
-      [true, true],
+      [false, false],
+      [false, true],
     ],
   );
 });

@@ -5,8 +5,9 @@
  * of another format or version is refused.
  */
 import assert from 'node:assert/strict';
-import { TIME_OFF_LINE_KINDS, USUAL_WORK, type GanttPlan, type WorkspaceExport } from '@vikha/domain';
+import { TIME_OFF_LINE_KINDS, type GanttPlan, type WorkspaceExport } from '@vikha/domain';
 import { test } from 'vitest';
+import { USUAL_KEPT } from '../../src/domain/keptWork.ts';
 import { exported } from '../../src/domain/exporting.ts';
 import { linesOf } from '../../src/domain/taskLines.ts';
 import { without } from '../../src/domain/recording.ts';
@@ -22,6 +23,7 @@ import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { makeChangeMade, makeOwnTask, makeTold, makeWholeDraft } from '../ownTasks.ts';
 import { makeLumenWork, makeWorkStatus } from '../work.ts';
 import { ROLE_TEMPLATES } from '../setAreas.ts';
+import { makeChoice, makeRanked } from '../priorities.ts';
 
 /** The people of the plan of two projects, each with a card changed twice, once in the agreement, a week, a country and leave set. */
 function makeCarded(): GanttPlan['people'] {
@@ -37,16 +39,20 @@ function makeKeptItems(): GanttPlan['items'] {
   const made = makeChangeMade({ comment: 'agreed', agent: 'Claude' });
   const agentsBy = { by: 'pm-1', at: made.at };
   const [was, now] = [full, { ...full, draft: { ...full.draft, title: 'Pay', state: 'done' } }];
-  const lists = {
-    ...USUAL_WORK,
-    statuses: [...USUAL_WORK.statuses, makeWorkStatus({ id: 'waiting', means: 'waiting' })],
-  };
-  const history = linesOf({ task: was, work: lists }, { task: now, work: lists }, made).map(({ change }) => change);
-  const said = { id: 'c-1', by: 'dev-1', at: made.at, text: 'Ready?' };
-  const comments = [said, { ...said, id: 'c-2', to: 'c-1', agent: 'Claude' }];
+  const statuses = [...USUAL_KEPT.statuses, makeWorkStatus({ id: 'waiting', means: 'waiting' })];
+  const lists = { ...USUAL_KEPT, ...makeRanked(), statuses };
+  const said = { from: null, to: '2026-10-05', ...made };
+  const days = [{ field: 'began', ...said } as const, { field: 'closed', ...said } as const];
+  const lines = linesOf({ task: was, work: lists }, { task: now, work: lists }, made).map(({ change }) => change);
+  const asked = { id: 'c-1', by: 'dev-1', at: made.at, text: 'Ready?' };
+  const comments = [asked, { ...asked, id: 'c-2', to: 'c-1', agent: 'Claude' }];
   const byAgent = { ...full.made, agent: 'Claude' };
-  const told = makeTold({ ...full, agentsBy, estimateAt: '2026-12-02', made: byAgent }, { history, comments });
-  return sourcedOwn({ tasks: [told, makeTold(makeOwnTask('ACME-2'))], work: lists }).map(({ item }) => item);
+  const told = makeTold(
+    { ...full, agentsBy, estimateAt: '2026-12-02', made: byAgent },
+    { history: [...lines, ...days], comments },
+  );
+  const tasks = [told, makeTold(makeOwnTask('ACME-2'))];
+  return sourcedOwn({ tasks, work: lists }).map(({ item }) => ({ ...item, began: '2026-10-05' }));
 }
 
 /** A fee paid for a payment, recorded by an agent past a closed month, and the company's rent. */
@@ -58,6 +64,9 @@ function makeFullCosts(): NonNullable<GanttPlan['costs']> {
   ];
 }
 
+/** What each project works with, in words of its own. */
+const CHOICE = makeChoice({ notes: { high: 'A client waits' } });
+
 /** A plan whose people, task, payment, costs and time off have every field one may have. */
 function makeFullPlan(): GanttPlan {
   const moved = { field: 'due', from: null, to: '2026-12-10', by: 'pm-1', at: '2026-12-01' } as const;
@@ -67,7 +76,8 @@ function makeFullPlan(): GanttPlan {
   const fromCalendar = TIME_OFF_LINE_KINDS.map((kind) => ({ ...asked, kind }));
   return makeTwoProjectPlan({
     people: makeCarded(),
-    work: makeLumenWork(),
+    projects: makeTwoProjectPlan().projects.map((one) => ({ ...one, priorities: CHOICE })),
+    work: { ...makeLumenWork(), ...makeRanked() },
     timeOff: [
       makeDayAway(),
       makeKeptTimeOff({ log: [asked] }),
@@ -162,7 +172,13 @@ test('a file written before a workspace read several projects names its one, rea
 test('a file written before a workspace kept its own statuses and types reads back with none', () => {
   const { work, ...plan } = fileOf(makeFullPlan()).plan;
   const file = { ...fileOf(makeFullPlan()), plan };
-  assert.deepEqual([work, exportRead(JSON.stringify(file))], [makeLumenWork(), file]);
+  assert.deepEqual([work, exportRead(JSON.stringify(file))], [{ ...makeLumenWork(), ...makeRanked() }, file]);
+});
+
+test('#808: a file written before a workspace kept its own priorities reads back with its statuses and types alone', () => {
+  const { plan, ...file } = fileOf(makeFullPlan());
+  const before = { ...file, plan: { ...plan, work: makeLumenWork() } };
+  assert.deepEqual(exportRead(JSON.stringify(before)), before);
 });
 
 test('#492: a file written before tasks had a priority reads back with none, its list of no labels as it was', () => {
@@ -173,6 +189,16 @@ test('#492: a file written before tasks had a priority reads back with none, its
     plan: { ...file.plan, items: file.plan.items.map((item) => without(item, ['priority'])) },
   };
   assert.deepEqual(exportRead(JSON.stringify(before)), before);
+});
+
+test('AC4: a file written before the plan told the day work began reads back with none', () => {
+  const file = fileOf(makeFullPlan());
+  const items = file.plan.items.map((item) => without(item, ['began']));
+  const read = exportRead(JSON.stringify({ ...file, plan: { ...file.plan, items } }));
+  assert.deepEqual(
+    read.plan.items,
+    file.plan.items.map((item) => ({ ...item, began: null })),
+  );
 });
 
 test('AC1: a file with no money and no settings reads back as one', () => {

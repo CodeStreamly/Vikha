@@ -8,6 +8,7 @@
  */
 import type { Rights } from './rights.ts';
 import { OutOfReachError } from './seen.ts';
+import { isWorkOpen } from './seenItems.ts';
 
 /**
  * Refuse one who does not see every project what only a person who does so does, in these words.
@@ -16,4 +17,37 @@ import { OutOfReachError } from './seen.ts';
  */
 export function refuseUnlessAllSeen(rights: Rights, does: string): void {
   if (!rights.sees(null)) throw new OutOfReachError(does);
+}
+
+/** A change of the lists every project's tasks stand in by one who does not see all that stands in them. */
+export class ElsewhereError extends OutOfReachError {
+  /** What the page knows the refusal by. */
+  readonly kind = 'elsewhere';
+
+  /** The refusal: whose the change is to make, never what stands behind an entry. */
+  constructor() {
+    super("changes the workspace's settings");
+  }
+}
+
+/**
+ * Refuse one who does not see every task there is a change of the statuses and types, before any task is read.
+ *
+ * @security the lists every project's tasks stand in - changed only by one who sees every project and its tasks whole,
+ *   so that no refusal of theirs tells of a task they do not see
+ *
+ * @throws ElsewhereError.
+ */
+export function refuseUnlessWhole(rights: Rights): void {
+  if (!rights.sees(null) || !isWorkOpen(rights, null)) throw new ElsewhereError();
+}
+
+/**
+ * Refuse one who does not see every task and every issue there is a change of the priorities, which both have.
+ *
+ * @throws ElsewhereError.
+ */
+export function refuseUnlessRanked(rights: Rights): void {
+  refuseUnlessWhole(rights);
+  if (!rights.may('risks', 'see', null)) throw new ElsewhereError();
 }

@@ -7,11 +7,11 @@
  * @remarks
  * They read what a status means and what level a type stands on, never what either is called; which type it is only
  * chooses its drawing. They are the design system's `GanttItems`. What only the plan tells (the task it stands under,
- * the statuses there are) is checked where the task is kept.
+ * the statuses there are, the priority a new task of its project gets) is said and checked where the task is kept.
  */
 import { canonical } from './canonical.ts';
 import type { ItemType, StatusCat, TaskStatus } from './plan.ts';
-import type { KeptTask, TaskDraft, TaskField, TaskPriority } from './task.ts';
+import type { KeptTask, TaskDraft, TaskField } from './task.ts';
 import { isLabelLong, labelsKept } from './taskLabels.ts';
 import type { WorkLevel, WorkMeaning } from './work.ts';
 
@@ -41,12 +41,6 @@ export const TASK_FIELDS = [
   'components',
   'agents',
 ] as const satisfies readonly TaskField[];
-
-/** The priorities a task may have, the first one first. */
-export const TASK_PRIORITIES = ['high', 'normal', 'low'] as const satisfies readonly TaskPriority[];
-
-/** The priority of a task nobody chose one for. */
-export const USUAL_PRIORITY: TaskPriority = 'normal';
 
 /** A form nothing is said in yet. */
 export const EMPTY_TASK: TaskDraft = {
@@ -146,7 +140,7 @@ function ofLevel(draft: TaskDraft, level: WorkLevel): Partial<TaskDraft> {
   if (level === 'over') return { owner: draft.owner, parent: null, ai: null };
   if (level === 'sub') return { estimate: draft.estimate, remaining: draft.remaining };
   return {
-    priority: draft.priority ?? USUAL_PRIORITY,
+    priority: draft.priority,
     labels: labelsKept(draft.labels),
     criteria: entries(draft.criteria),
     repo: words(draft.repo),

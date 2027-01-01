@@ -49,8 +49,9 @@ export class CachedItems implements Omit<TaskSource, 'pull' | 'pullState'> {
   /** The cached items of what is connected now, as tasks. */
   tasks(): Promise<SourcedTask[]> {
     const state = this.cache.state();
+    const shape = { ...this.#shape, listed: state.statuses };
     const keys = this.cache.keys().filter(shownOf(state, this.#connected));
-    return Promise.resolve(keys.map((key) => taskOf(this.cache.item(key), this.#shape, state.projects ?? null)));
+    return Promise.resolve(keys.map((key) => taskOf(this.cache.item(key), shape, state.projects ?? null)));
   }
 
   /** When the site connected was last pulled, `2026-12-03T19:40`; empty before its first pull. */

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * One Jira item as the chart draws it: hours only for a sub-task, «Blocks» links sorted, date changes by field id or
- * name, Blocked from its last blocking change, and the marks (LOE, invoice, what blocks it) only where they belong.
+ * name, Blocked from the change that last blocked it, and the marks (LOE, invoice, what blocks it) only where they belong.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -102,13 +102,13 @@ test('a blocked sub-task: its hours, sorted links and labels, date changes and t
   });
 });
 
-test('a Blocked item whose last change of status unblocked it has no day blocked', () => {
+test('a Blocked item is blocked since it came to the status it stands in, whatever that was called then', () => {
   const item = itemOf({
     key: 'AC-3',
     fields: { issuetype: { name: 'Task' }, status: { name: 'Blocked', statusCategory: { key: 'indeterminate' } } },
-    changelog: { histories: [moved('2026-03-02', 'In Progress'), moved('2026-03-01', 'Blocked')] },
+    changelog: { histories: [moved('2026-03-02', 'Parked'), moved('2026-03-01', 'In Progress')] },
   });
-  assert.equal(item.blockedSince, undefined);
+  assert.equal(item.blockedSince, '2026-03-02');
   assert.equal(item.blockedNote, undefined);
   assert.equal(item.invoice, undefined);
 });

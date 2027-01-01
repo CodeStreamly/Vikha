@@ -14,7 +14,7 @@
  */
 import type { GanttItem, StatusCat, TaskStatus } from '@vikha/domain';
 import { addDays } from '../../domain/days.ts';
-import type { LoggedTime, SourcedTask } from '../../domain/tasks.ts';
+import type { Beginning, LoggedTime, SourcedTask } from '../../domain/tasks.ts';
 import { ahead, workingDays } from './calendar.ts';
 import { timeOffUntil, type DemoAway } from './people.ts';
 import { HAND_OVER_FROM, projectsUntil, type DemoProject, type DemoTask } from './projects.ts';
@@ -104,18 +104,34 @@ function logged(task: DemoTask, aways: readonly DemoAway[], today: string): Logg
     .map((date, index) => ({ person: task.assignee, date, seconds: index === 0 ? each + rest : each }));
 }
 
+/** The days a task or an epic is planned for, and its status on the day it is read. */
+interface Standing {
+  readonly start: string;
+  readonly due: string;
+  readonly status: TaskStatus;
+}
+
+/** The day a task or an epic was made: a week before its first. */
+function madeOn({ start }: Pick<Standing, 'start'>): string {
+  return addDays(start, -7);
+}
+
+/** How its work began: made to be done, taken on its first day and closed on its last, as far as that has come. */
+function beginningOf({ start, due, status }: Standing): Beginning {
+  const taken = { on: start, from: 'todo', to: 'progress' } as const;
+  const closed = { on: due, from: 'progress', to: 'done' } as const;
+  const moves = { todo: [], progress: [taken], done: [taken, closed] }[CATEGORY[status]];
+  return { made: madeOn({ start }), madeAs: 'todo', moves, said: null };
+}
+
 /** The item a task or an epic is drawn as. */
 function itemOf(
   shape: Pick<GanttItem, 'key' | 'type' | 'title' | 'parent' | 'assignee' | 'estimate'>,
-  days: {
-    readonly start: string;
-    readonly due: string;
-    readonly status: TaskStatus;
-  },
-): GanttItem {
+  days: Standing,
+): SourcedTask['item'] {
   const isDone = CATEGORY[days.status] === 'done';
   const base = { ...shape, project: null, epic: null, start: days.start, due: days.due, status: days.status };
-  const more = { blocks: [], created: addDays(days.start, -7), closed: isDone ? days.due : null, history: [] };
+  const more = { blocks: [], created: madeOn(days), closed: isDone ? days.due : null, history: [] };
   return { ...base, cat: CATEGORY[days.status], spent: null, ...more, labels: [] };
 }
 
@@ -132,12 +148,14 @@ function taskOn(task: DemoTask, at: Pick<GanttItem, 'parent' | 'blocks'>, on: On
   const time = logged(task, on.aways, on.today);
   const shape = { key: task.key, type: 'task' as const, title: task.title, parent: at.parent, assignee: task.assignee };
   const status = isWaiting ? 'Blocked' : statusOn(task, on.today);
-  const item = { ...itemOf({ ...shape, estimate: task.estimate }, { ...task, status }), blocks: at.blocks };
+  const standing = { ...task, status };
+  const item = { ...itemOf({ ...shape, estimate: task.estimate }, standing), blocks: at.blocks };
   const spent = Math.round(time.reduce((sum, one) => sum + one.seconds, 0) / 360) / 10;
   const marks = task.isInvoice ? { invoice: true, labels: ['invoice'] } : {};
   const held = isWaiting ? { blockedBy: [OUTSIDE], blockedSince: blockedSince(task) } : {};
   const people = [{ id: task.assignee, name: task.assignee }];
-  return { item: { ...item, spent, ...marks, ...held }, project: null, people, logged: time };
+  const own = { project: null, people, logged: time, beginning: beginningOf(standing) };
+  return { item: { ...item, spent, ...marks, ...held }, ...own };
 }
 
 /** A project's epics and tasks as the tracker answers them on the day, its hand-overs under no epic. */
@@ -145,9 +163,11 @@ function projectOn(project: DemoProject, more: readonly DemoTask[], on: OnDay): 
   const seat = studioFile().seat;
   const epics = project.milestones.flatMap((milestone, at) => {
     const shape = { key: milestone.key, type: 'epic' as const, title: milestone.title, parent: null, assignee: seat };
-    const item = itemOf({ ...shape, estimate: null }, { ...milestone, status: statusOn(milestone, on.today) });
+    const standing = { ...milestone, status: statusOn(milestone, on.today) };
+    const item = itemOf({ ...shape, estimate: null }, standing);
     const blocks = project.milestones.slice(at + 1, at + 2).map(({ key }) => key);
-    const epic = { item: { ...item, blocks }, project: project.name, people: [], logged: [] };
+    const own = { project: project.name, people: [], logged: [], beginning: beginningOf(standing) };
+    const epic = { item: { ...item, blocks }, ...own };
     const { key: parent, tasks } = milestone;
     return [epic, ...tasks.map((task) => taskOn(task, { parent, blocks: heldBy(task, tasks) }, on))];
   });

@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What Jira sends, as far as the chart reads it.
+ * What Jira sends, as far as the chart reads it: an item, and what a site lists of its own besides its projects.
  *
  * @remarks
  * `../parse.ts` validates every answer against these shapes (zod) before the adapter reads it; keys the chart does
  * not read are dropped there. An optional key may also arrive as `undefined`, as a validator writes it.
  */
+import { z } from 'zod';
 
 /** A Jira user: a person (`accountType` «atlassian») or an app account. */
 export interface RawUser {
@@ -123,3 +124,22 @@ export interface RawItem {
   changelog?: { histories?: RawHistory[] | undefined; total?: number | undefined } | undefined;
   worklogs?: RawWorklog[] | undefined;
 }
+
+/** What kind of value a field holds. */
+const FIELD_KIND = z.object({ type: z.string().optional() });
+
+/** A field of the site, a standard one or one of its own. */
+const SITE_FIELD = z.object({ id: z.string(), name: z.string().optional(), schema: FIELD_KIND.optional() });
+
+/** The fields the site lists. */
+export const SITE_FIELDS = z.array(SITE_FIELD);
+
+/** A status of the site: its id, what it is called and its category. */
+const SITE_STATUS = z.object({
+  id: z.string(),
+  name: z.string().optional(),
+  statusCategory: z.object({ key: z.string() }).optional(),
+});
+
+/** The statuses the site lists. */
+export const SITE_STATUSES = z.array(SITE_STATUS);
