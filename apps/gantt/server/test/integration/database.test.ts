@@ -18,7 +18,8 @@ import { DbNightLog } from '../../src/infrastructure/database/stores.ts';
 import { makeKeySet } from '../agentKeys.ts';
 import { makeInvoicedReceipt, makeLogEntry, makeReceipt } from '../factories.ts';
 import { importedDoc } from '../support.ts';
-import { COPY_WORKSPACE, folderWith, withDatabase, withMigrated, withWorkspace } from './databases.ts';
+import { folderWith } from '../migrationFolders.ts';
+import { COPY_WORKSPACE, withDatabase, withMigrated, withWorkspace } from './databases.ts';
 
 test('migrations apply once, in order', async () => {
   const folder = folderWith({

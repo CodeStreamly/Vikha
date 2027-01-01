@@ -10,8 +10,7 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   sql,
@@ -60,13 +59,6 @@ export async function queriesOf(
   const count = new QueryCount();
   await call(db.withPlugin(count));
   return count.answered;
-}
-
-/** A folder of migrations written for a test, each file by its name and SQL. */
-export function folderWith(files: Record<string, string>): string {
-  const folder = mkdtempSync(join(tmpdir(), 'vikha-migrations-'));
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, name), text);
-  return folder;
 }
 
 /** The URL of the server the tests may create databases on. */

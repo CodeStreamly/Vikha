@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
+import { StoreAwayError } from '../../application/ports.ts';
 import { stamp, writeLine } from '../../common/jsonLines.ts';
 import { byText } from '../../domain/days.ts';
 import { IDLE_MS, tellingAway } from './away.ts';
@@ -112,7 +113,25 @@ function refuseLost(done: ReadonlySet<string>, files: readonly string[], folder:
   );
 }
 
-/** Apply every migration not applied yet, in name order, in one transaction; returns what was applied. */
+/**
+ * Run the SQL of the migration with this version.
+ *
+ * @throws StoreAwayError as it is, for the start asks again; any other error under the migration's name.
+ */
+async function runNamed(db: Kysely<Database>, version: string, text: string): Promise<void> {
+  try {
+    await sql.raw(text).execute(db);
+  } catch (error: unknown) {
+    if (!(error instanceof Error) || error instanceof StoreAwayError) throw error;
+    throw new Error(`The migration ${version} did not run: ${error.message}`, { cause: error });
+  }
+}
+
+/**
+ * Apply every migration not applied yet, in name order, in one transaction; returns what was applied.
+ *
+ * @throws Error naming the migration that did not run, with what the database said; nothing is then applied.
+ */
 export async function migrate(db: Kysely<Database>, folder: string = MIGRATIONS): Promise<string[]> {
   return db.transaction().execute(async (trx) => {
     await sql`SELECT pg_advisory_xact_lock(${LOCK})`.execute(trx);
@@ -129,7 +148,7 @@ export async function migrate(db: Kysely<Database>, folder: string = MIGRATIONS)
     for (const name of files) {
       const version = name.slice(0, -'.sql'.length);
       if (done.has(version)) continue;
-      await sql.raw(readFileSync(join(folder, name), 'utf8')).execute(trx);
+      await runNamed(trx, version, readFileSync(join(folder, name), 'utf8'));
       await trx.insertInto('schema_migrations').values({ version }).execute();
       applied.push(version);
     }

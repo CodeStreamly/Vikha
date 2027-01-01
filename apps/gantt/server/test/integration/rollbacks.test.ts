@@ -15,7 +15,8 @@ import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import { migrate, MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
-import { folderWith, runFile, withAppDatabase } from './databases.ts';
+import { folderWith } from '../migrationFolders.ts';
+import { runFile, withAppDatabase } from './databases.ts';
 
 /** The rollbacks' folder, beside the migrations'. */
 const ROLLBACKS = join(dirname(MIGRATIONS), 'rollbacks');
