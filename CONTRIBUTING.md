@@ -10,6 +10,11 @@ bash scripts/setup.sh      # installs the Node and Python dependencies and the g
 bash scripts/quality.sh    # every test and gate; must end with "0 failed"
 ```
 
+Both take the official build of the Node release [`.node-version`](.node-version) names, and the gate runs on no other:
+nodejs.org's own, as a version manager installs it (`nvm install "$(cat .node-version)"`: nvm does not read the file by
+itself), never Homebrew's, which is built on another OpenSSL. The gate finds the one nvm keeps by itself when another is
+first on the path.
+
 Running the app itself: [`README.md`](README.md) → Quick start and [`apps/gantt/README.md`](apps/gantt/README.md).
 
 ## Picking work
@@ -89,7 +94,7 @@ is an issue, not a pull request against that folder.
 
 - Every version, Node and Python, is in one catalog: `catalog:` in `pnpm-workspace.yaml` and
   `[tool.uv] constraint-dependencies` in the root `pyproject.toml`; manifests name dependencies without versions, and
-  `pnpm add` and `uv add` are run at the root.
+  `pnpm add` and `uv add` are run at the root. The release of Node itself is in [`.node-version`](.node-version).
 - Checks: `bash scripts/quality.sh` runs every test and gate locally, before every push. GitHub starts by itself
   only what takes a minute or two (the commit-message check, release-please, the images); the tests and gates are
   not repeated there, so a pull request is gated on the maintainer's machine before it is merged.

@@ -57,8 +57,8 @@ files. Each release measures these numbers before it is merged, and the measure 
 ## Quick start
 
 Vikha runs today as a local server and its page, on PostgreSQL from a local [Supabase](https://supabase.com) stack.
-You need Docker (or OrbStack), the [Supabase CLI](https://supabase.com/docs/guides/cli), Node 26+ with pnpm, and
-[uv](https://docs.astral.sh/uv/).
+You need Docker (or OrbStack), the [Supabase CLI](https://supabase.com/docs/guides/cli), the Node release
+[`.node-version`](.node-version) names with pnpm, and [uv](https://docs.astral.sh/uv/).
 
 ```sh
 git clone https://github.com/CodeStreamly/Vikha.git && cd Vikha

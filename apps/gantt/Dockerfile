@@ -4,9 +4,12 @@
 # Build arguments, given by scripts/checks/image.sh and compose.yaml (from .env):
 #   VIKHA_BUILD    the short commit the image is built from; answered at /health as `build`
 #   VIKHA_VERSION  the product's version (version.txt); with the commit, the image's version label <version>+<sha>
+#
+# Every `FROM node:` names the release in .node-version, which the gate runs on too (scripts/checks/node_release.py): a
+# newer Node comes in by that file and these lines together, never by a build alone.
 
 # 1. The workspace's manifests, for installs exactly as pnpm-lock.yaml says.
-FROM node:26-slim AS deps
+FROM node:26.15.1-slim AS deps
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # Node ships no Corepack since 25: pnpm comes from npm, at the version `packageManager` in package.json names.
@@ -35,12 +38,12 @@ RUN pnpm install --frozen-lockfile --prod --filter vikha-server...
 # 4. pg_dump, which saves all of the copy's data to the file its owner asks for (src/infrastructure/dataFiles.ts): of
 # PostgreSQL's own major version, since an older one refuses a newer server. Its package brings Perl with it, five times
 # its own size, for commands the server never runs, so the server's image takes the one program out of it.
-FROM node:26-slim AS dump
+FROM node:26.15.1-slim AS dump
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client-17
 
 # 5. The server: TypeScript run by Node as it is (type stripping), the shared domain beside it, the built page; and
 # pg_dump with the libraries it is linked to, run once so that a missing one fails the build and not a save.
-FROM node:26-slim AS runtime
+FROM node:26.15.1-slim AS runtime
 RUN apt-get update && apt-get upgrade -y \
   && apt-get install -y --no-install-recommends libpq5 liblz4-1 libzstd1 zlib1g \
   && rm -rf /var/lib/apt/lists/*

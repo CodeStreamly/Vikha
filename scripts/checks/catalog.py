@@ -6,6 +6,7 @@ Node: pnpm-workspace.yaml `catalog:`; every package.json names its dependencies 
 workspace package). Python: the root pyproject.toml `[tool.uv] constraint-dependencies` (and
 `build-constraint-dependencies`); every pyproject.toml names its dependencies without a version. The check also
 fails on a dependency the catalog has no version for, and on a catalog version nothing uses.
+The Node that runs them is named once too, in `.node-version`; what else names one is held to it (`node_release.py`).
 pnpm checks only `pnpm add` against its catalog (catalogMode: strict) and uv has no catalog at all, hence this file.
 Run from the repository root: `uv run python scripts/checks/catalog.py`.
 """
@@ -19,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
+import node_release
 from parsing import group, parse_toml
 from pydantic import TypeAdapter
 from repo import ROOT, report
@@ -158,7 +160,7 @@ def python_problems() -> list[str]:
 
 
 def main() -> int:
-    problems = node_problems() + python_problems()
+    problems = node_problems() + python_problems() + node_release.problems()
     return report(problems, f"{len(problems)} dependencies outside the catalogs")
 
 

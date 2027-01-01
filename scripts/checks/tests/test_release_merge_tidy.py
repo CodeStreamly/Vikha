@@ -7,13 +7,16 @@ from __future__ import annotations
 import os
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import night_tidy
+import node_release
 import pytest
 import release_merge
+from parsing import Json, Unparsed
+from program_run import Runner
 from releases import HEAD, MERGED, RUN_GREEN, STATE, FakeGh, Read, link, pull, workflow_run
-from tasks_board import Runner
 
 WHERE = ["run", "list", "--workflow", "release", "--branch", "main"]
 FIELDS = ["--limit", "1", "--json", "databaseId,headSha,status,conclusion,url,startedAt"]
@@ -39,6 +42,11 @@ NEVER_GREEN: dict[str, tuple[list[Read], str]] = {
     "never read": (["HTTP 502"], f"{GAVE_UP}gh gave no answer about it (HTTP 502)"),
     "not read any more": ([RUNNING, "HTTP 502"], f"{GAVE_UP}gh gave no answer about it (HTTP 502): {link(77)}"),
 }
+
+
+def held_by_no_node(_gh: Runner, _read: Callable[[], Json | Unparsed]) -> bool:
+    """The release's Node compared with no list, as none newer there is: `test_node_newest.py` compares it."""
+    return False
 
 
 @pytest.mark.parametrize("read", GREEN_IN_THE_END.values(), ids=list(GREEN_IN_THE_END))
@@ -193,6 +201,7 @@ def test_the_command_tells_gh_s_words_without_the_credential_an_address_in_them_
         return gh(call[1:])
 
     monkeypatch.setattr(time, "sleep", gh.wait)
+    monkeypatch.setattr(node_release, "holds_release", held_by_no_node)
     monkeypatch.setattr(release_merge, "command", command)
     assert release_merge.main() == 1
     told = "no way into https://***@host.invalid/a nor https://host.invalid/a@b"
@@ -234,6 +243,7 @@ def test_the_command_cleans_up_this_repository_with_none_of_the_caller_s_git_set
 
     monkeypatch.setattr(time, "sleep", no_sleep)
     monkeypatch.setattr(night_tidy, "tidy", tidy)
+    monkeypatch.setattr(node_release, "holds_release", held_by_no_node)
     monkeypatch.setattr(release_merge, "command", command)
     monkeypatch.setattr(release_merge, "ROOT", tmp_path)
     assert (release_merge.main(), seen) == (0, [(tmp_path, None, "0")])

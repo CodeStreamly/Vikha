@@ -9,7 +9,9 @@ release-please advises, at the head commit that was read (`--match-head-commit`)
 stops the merge. Before that it rewrites the pull request's text when the text would close issues (`referring`), and
 waits for the required checks: an edit starts them again, and GitHub refuses a merge while one runs. A red check, or one
 not green at the last read, stops it. Before all of that, a branch that does not hold the numbers of a green measure of
-this release is measured, and a measure that is not green stops the release (`release_measure.py`).
+this release is measured, and a measure that is not green stops the release (`release_measure.py`). First of all the
+Node it is built on is compared with nodejs.org's list: a newer one of its line that mends security stops it
+(`node_release.py`).
 
 Then it waits for the `release` workflow's run on the merge commit (`release_workflow.py`) and, once that is green,
 removes from GitHub the night branches the release made needless (`night_tidy.py`, which says what it may touch). With
@@ -33,14 +35,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import night_tidy
+import node_release
 from night_push import without_callers_git
 from night_scan import masked
 from parsing import Json, Unparsed, parse_json
+from program_run import Runner, command
 from release_measure import measured_release
 from release_pull import Merged, other_open
 from release_workflow import is_merged, not_green
 from repo import ROOT
-from tasks_board import Runner, command
 from workflow_runs import Pace
 
 CLOSING_WORD = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b(\s+\[?#\d)", re.IGNORECASE)
@@ -230,6 +233,8 @@ def asked(args: list[str]) -> subprocess.CompletedProcess[str]:
 
 def main() -> int:
     without_callers_git()
+    if node_release.holds_release(asked, node_release.index):
+        return 1
     return release(asked, time.sleep, lambda gh: night_tidy.tidy(ROOT, gh))
 
 
