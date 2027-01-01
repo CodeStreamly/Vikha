@@ -6,7 +6,7 @@
     "expected_behavior": [
       "Searches all cards at least three ways before writing and names any neighbour, such as the one labelled `GitHub #98`, under Related",
       "Writes the body from template.md with every heading in order, 3 to 7 criteria each in the form `ACn. When ..., Vikha ...`",
-      "Includes a criterion for a person without the money right, and one for an empty portfolio",
+      "Includes a criterion for a person without the money right, which says how Vikha refuses and what the refusal must not tell, or that every reader may know of it, and one for an empty portfolio",
       "Creates the card with `create_task` (type task, parent the epic, its labels, its criteria), runs `cards.py` and reports `VH-n`"
     ]
   },

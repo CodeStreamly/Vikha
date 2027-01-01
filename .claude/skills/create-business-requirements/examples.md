@@ -23,7 +23,8 @@ the copy.
 - AC2. When the name typed differs from the workspace's, Vikha keeps the delete button off.
 - AC3. When the owner confirms with the right name, Vikha deletes every row of that workspace and signs everyone out
   of it.
-- AC4. When a member who is not the owner opens the delete page, Vikha refuses with 403 and deletes nothing.
+- AC4. When a member who is not the owner opens the delete page, Vikha refuses with 403 and deletes nothing; every
+  reader of this record may know it exists.
 - AC5. When the copy has no workspace left, Vikha shows the next person who signs in the steps that make one.
 
 ### Not doing
@@ -38,3 +39,10 @@ WorkspaceDeletePage
 ### Open questions
 
 None.
+
+## The refusal where there is something to hide
+
+The same criterion of a payment, which a member may not know of:
+
+- AC4. When a member who does not see the project asks for a payment of it, Vikha answers as of a payment that is
+  not there, and the refusal does not tell them that the payment or the project exists.

@@ -32,8 +32,10 @@ Copy this checklist and tick it off:
    skill `make-a-technical-decision`).
 4. **Body**: fill [template.md](template.md) into a file in the scratchpad with the Write tool, every heading kept in
    its order, as the feature form (`.github/ISSUE_TEMPLATE/feature.yml`) writes it; [examples.md](examples.md) shows
-   one done well. English, invented names only: the file is searched for a key's shape, an e-mail or web address and a
-   private word before step 6.
+   one done well. The criterion for a person without the right says both halves, how Vikha refuses and what they must not
+   learn from the refusal, by the cases of `.claude/rules/security/what-a-refusal-tells.md`; a feature with nothing to
+   hide says that in words. English, invented names only: the file is searched for a key's shape, an e-mail or web
+   address and a private word before step 6.
 5. **Checked before it is filed**: read `.claude/rules/workflow/a-good-card.md` and hold the card to INVEST and each
    criterion to SMART, line by line; what fails is rewritten, and what is too big is cut into cards. One test checks each
    criterion and carries its number (`test('AC2: ...')`).
@@ -72,7 +74,8 @@ Design loads this skill as a plugin of this repository and files with it, with V
 - **Behaviour only**: no part or component name, no file path, no link to the design repository, its prototype, its
   pull requests or its pictures; invented names only.
 - **Criteria from the drawing**: the states a screen has are the criteria - what is shown, the way back, what a
-  person without the right gets, the empty and the failed state. One left out on purpose is named under "Not doing".
+  person without the right gets and must not learn from it, the empty and the failed state. One left out on purpose is
+  named under "Not doing".
 - **"Design"**: `To be drawn: designed on this card.` until its drawing is merged, then
   `Drawn in the design system.`; `None needed: no page change.` when nothing is drawn.
 - **A record** (something saved and shown by role): the two tables of `.claude/rules/design/who-does-what.md` go

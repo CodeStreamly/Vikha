@@ -21,8 +21,9 @@ paths:
   question only, never to pass a word from one to the other or to say how they work together.
 - **A card sent to the designer holds what the drawing needs**: the criteria, who it is for and why,
   what is not done; every answer the server can give, as a state (saved, refused with its fixed kinds, failed, empty,
-  loading, partly done), and the limits; who may, per role, what the person enters and what the server sets; what an
-  outside service gives and never gives, read in its docs, with the day; one invented example of the record in each
-  state; the neighbour cards; the surface and the width it is for.
+  loading, partly done), and the limits; which of these answers reach the page as one kind, so that one state is drawn
+  for them: «not there» and «not yours to know» first of all (`security/what-a-refusal-tells.md`); who may, per role,
+  what the person enters and what the server sets; what an outside service gives and never gives, read in its docs, with
+  the day; one invented example of the record in each state; the neighbour cards; the surface and the width it is for.
 - **A part that cannot wait** for a version is assembled from the design system's existing parts and marked
   `@knownIssue design - ...` (`code-documentation/design-marks.md`).

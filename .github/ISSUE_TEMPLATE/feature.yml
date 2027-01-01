@@ -36,7 +36,8 @@ body:
       placeholder: |
         - AC1. When <an event or a state>, Vikha <does what, as seen or kept>.
         - AC2. When <the way back>, Vikha <...>.
-        - AC3. When <a person without the right tries>, Vikha <refuses, and how>.
+        - AC3. When <a person without the right tries>, Vikha <refuses, and how>, and the refusal does not tell them <what they must not learn from it>.
+          <Nothing to hide: "every reader of this record may know it exists".>
     validations:
       required: true
   - type: textarea

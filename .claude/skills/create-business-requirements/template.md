@@ -16,7 +16,9 @@
 - AC1. When <an event or a state>, Vikha <does what, as seen or kept>.
 - AC2. When <...>, Vikha <...>.
 - AC3. When <the way back: undo, delete, close>, Vikha <...>.
-- AC4. When <a person without the right tries>, Vikha <refuses, and how>.
+- AC4. When <a person without the right tries>, Vikha <refuses, and how>, and the refusal does not tell them <what they
+  must not learn from it: that the record is there, whose it is, what stands behind it>. <Nothing to hide: in place of
+  the second half, "every reader of this record may know it exists".>
 
 <Among them: what Vikha does here by itself, whom it tells and how it is taken back, or why a person does it
 (`.claude/rules/product/vikha-does-it-itself.md`); a limit or a step is set on the project
