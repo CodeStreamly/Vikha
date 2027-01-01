@@ -126,12 +126,12 @@ function beginningOf({ start, due, status }: Standing): Beginning {
 
 /** The item a task or an epic is drawn as. */
 function itemOf(
-  shape: Pick<GanttItem, 'key' | 'type' | 'title' | 'parent' | 'assignee' | 'estimate'>,
+  shape: Pick<GanttItem, 'key' | 'type' | 'title' | 'parent' | 'assignee' | 'estimate' | 'blocks'>,
   days: Standing,
 ): SourcedTask['item'] {
   const isDone = CATEGORY[days.status] === 'done';
   const base = { ...shape, project: null, epic: null, start: days.start, due: days.due, status: days.status };
-  const more = { blocks: [], created: madeOn(days), closed: isDone ? days.due : null, history: [] };
+  const more = { created: madeOn(days), closed: isDone ? days.due : null, history: [] };
   return { ...base, cat: CATEGORY[days.status], spent: null, ...more, labels: [] };
 }
 
@@ -149,7 +149,7 @@ function taskOn(task: DemoTask, at: Pick<GanttItem, 'parent' | 'blocks'>, on: On
   const shape = { key: task.key, type: 'task' as const, title: task.title, parent: at.parent, assignee: task.assignee };
   const status = isWaiting ? 'Blocked' : statusOn(task, on.today);
   const standing = { ...task, status };
-  const item = { ...itemOf({ ...shape, estimate: task.estimate }, standing), blocks: at.blocks };
+  const item = itemOf({ ...shape, estimate: task.estimate, blocks: at.blocks }, standing);
   const spent = Math.round(time.reduce((sum, one) => sum + one.seconds, 0) / 360) / 10;
   const marks = task.isInvoice ? { invoice: true, labels: ['invoice'] } : {};
   const held = isWaiting ? { blockedBy: [OUTSIDE], blockedSince: blockedSince(task) } : {};
@@ -164,10 +164,10 @@ function projectOn(project: DemoProject, more: readonly DemoTask[], on: OnDay): 
   const epics = project.milestones.flatMap((milestone, at) => {
     const shape = { key: milestone.key, type: 'epic' as const, title: milestone.title, parent: null, assignee: seat };
     const standing = { ...milestone, status: statusOn(milestone, on.today) };
-    const item = itemOf({ ...shape, estimate: null }, standing);
     const blocks = project.milestones.slice(at + 1, at + 2).map(({ key }) => key);
+    const item = itemOf({ ...shape, estimate: null, blocks }, standing);
     const own = { project: project.name, people: [], logged: [], beginning: beginningOf(standing) };
-    const epic = { item: { ...item, blocks }, ...own };
+    const epic = { item, ...own };
     const { key: parent, tasks } = milestone;
     return [epic, ...tasks.map((task) => taskOn(task, { parent, blocks: heldBy(task, tasks) }, on))];
   });

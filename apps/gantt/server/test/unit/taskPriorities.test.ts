@@ -89,12 +89,26 @@ test('#808 AC4: the tasks that go along with a milestone each take the nearest t
   );
 });
 
-test('#808 AC4: a task sent to another project with a priority chosen for it there takes that one', () => {
-  const { tasks } = changed([
-    { project: 'harbor', priority: 'normal' },
-    { project: 'pier', priority: 'high' },
-  ]);
-  assert.equal(tasks[0]?.draft.priority, 'high');
+test('#808 AC4: a task sent to another project with a priority chosen for it takes that one, refused where it is not there', () => {
+  const sent = (priority: string): TasksWritten =>
+    changed([
+      { project: 'harbor', priority: 'normal' },
+      { project: 'pier', priority },
+    ]);
+  assert.equal(sent('high').tasks[0]?.draft.priority, 'high');
+  assert.throws(() => sent('critical'), { field: 'priority', kind: 'project' });
+});
+
+test('#808 AC3: a task of a priority its project does not work with is still renamed, and keeps it', () => {
+  const was = { project: 'pier', priority: 'critical', title: 'Checkout' };
+  const { tasks, lines } = changed([was, { title: 'Pay' }]);
+  assert.deepEqual([tasks[0]?.draft.priority, lines.map(({ change }) => change.field)], ['critical', ['title']]);
+});
+
+test('#808 AC3: a task made a milestone of another project gives up its priority, one that project does not work with too', () => {
+  const was = { project: 'harbor', kind: 'task', priority: 'critical' };
+  const { tasks } = changed([was, { project: 'pier', kind: 'epic' }]);
+  assert.deepEqual([tasks[0]?.draft.project, tasks[0]?.draft.priority], ['pier', null]);
 });
 
 test('#808 AC1: a priority taken back is the one a new task gets, and asked for again is no conflict', () => {

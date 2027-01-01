@@ -34,8 +34,8 @@ function savedWork(c: Ctx): Promise<Response> | Response {
   const services = servicesIn(c);
   const person = askingPerson(c, services);
   if (person === null) return json(c, 401, { error: 'Enter first' });
-  const said = { what: 'change of the statuses, types and priorities', missing: 'entry' };
-  const saving = { name: 'work', ...said, limit: MAX_REMOVAL } as const;
+  const what = 'change of the statuses, types and priorities';
+  const saving = { name: 'work', what, limit: MAX_REMOVAL } as const;
   return saved(c, saving, async (text) => {
     const { change, comment } = workSave(text);
     const signed = await changedBy(services, person, { by: person.email, comment, action: change.action });

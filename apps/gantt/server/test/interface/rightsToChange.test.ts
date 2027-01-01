@@ -146,6 +146,7 @@ test('the priorities are changed by the right to change the settings, and to see
     tool: ['add_priority', { name: 'Later', color: 'blue' }],
   } as const;
   assert.deepEqual(await answeredWith(['settings.change', 'plan.see'], adding), refused(ELSEWHERE));
+  assert.deepEqual(await answeredWith(['settings.change', 'risks.see'], adding), refused(ELSEWHERE));
   assert.deepEqual(await answeredWith(['settings.change', 'plan.see', 'risks.see'], adding), DONE);
 });
 

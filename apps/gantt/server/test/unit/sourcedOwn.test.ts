@@ -13,11 +13,12 @@ import type { SourcedTask } from '../../src/domain/tasks.ts';
 import { workCounted } from '../../src/domain/workCounts.ts';
 import { makeHarbor } from '../ownProjects.ts';
 import { makeChangeMade, makeFamily, makeOwnTask, makeTold, makeWholeDraft, NOW } from '../ownTasks.ts';
+import { makeKept } from '../priorities.ts';
 import { sourcedTasks, team } from '../support.ts';
 
-/** The task as it is drawn, before its milestone is known. */
-function drawn(task: OwnTaskTold): SourcedTask['item'] {
-  const [sourced] = sourcedOwn({ tasks: [task], work: USUAL_KEPT });
+/** The task as it is drawn, before its milestone is known, over the usual lists unless others are said. */
+function drawn(task: OwnTaskTold, work: RankedWork = USUAL_KEPT): SourcedTask['item'] {
+  const [sourced] = sourcedOwn({ tasks: [task], work });
   assert.ok(sourced !== undefined);
   return sourced.item;
 }
@@ -51,6 +52,14 @@ test('a type and a status of the workspace’s own are drawn by their level and 
   assert.deepEqual(
     [type, kindName, status, statusName, column, cat],
     ['subtask', 'Question', 'In Progress', 'Asked', 'waiting', 'progress'],
+  );
+});
+
+test('a task is drawn with the name the workspace gave its priority, and with none for one it never renamed', () => {
+  const tasks = ['critical', 'normal', null].map((priority) => makeTold(makeOwnTask('ACME-1', { priority })));
+  assert.deepEqual(
+    tasks.map((task) => drawn(task, makeKept()).priorityName),
+    ['Critical', null, null],
   );
 });
 

@@ -12,6 +12,7 @@ import { slug } from '../../src/domain/projectNames.ts';
 import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { RawItem } from '../../src/infrastructure/atlassian/raw.ts';
 import { taskOf } from '../../src/infrastructure/atlassian/tasks.ts';
+import { makeSourced } from '../begun.ts';
 import { makeChange } from '../factories.ts';
 import { rawItems, sourcedTasks, sources } from '../support.ts';
 
@@ -192,6 +193,14 @@ test('every hour logged on a drawn item counts, however long ago, by its author'
     { person: 'dev-1', date: '2026-01-01', hours: 1, key: 'AC-1' },
     { person: 'pm-1', date: '2026-11-30', hours: 1, key: 'AC-1' },
     { person: 'dev-1', date: '2026-12-01', hours: 1.5, key: 'AC-1' },
+  ]);
+});
+
+test('hours logged on a task of no project, which is not drawn, are not in the plan', () => {
+  const logged = [{ person: 'dev-1', date: '2026-12-01', seconds: 3600 }];
+  const tasks = [makeSourced({ key: 'X-1' }, { logged }), makeSourced({ key: 'X-2' }, { logged, project: null })];
+  assert.deepEqual(planOf(sources({ tasks }))[0].worklogs, [
+    { person: 'dev-1', date: '2026-12-01', hours: 1, key: 'X-1' },
   ]);
 });
 

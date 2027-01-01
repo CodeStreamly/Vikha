@@ -22,11 +22,12 @@ export function refuseUnlessAllSeen(rights: Rights, does: string): void {
 /** A change of the lists every project's tasks stand in by one who does not see all that stands in them. */
 export class ElsewhereError extends OutOfReachError {
   /** What the page knows the refusal by. */
-  readonly kind = 'elsewhere';
+  readonly kind: 'elsewhere';
 
   /** The refusal: whose the change is to make, never what stands behind an entry. */
   constructor() {
     super("changes the workspace's settings");
+    this.kind = 'elsewhere';
   }
 }
 

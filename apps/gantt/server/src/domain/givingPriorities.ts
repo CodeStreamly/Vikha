@@ -125,11 +125,11 @@ function gettingIn(held: PrioritiesHeld, { moves, ids }: Moves, to: GivenTo): Ge
   refuseLacking(answered, (one) => ids.includes(one.to));
   const [own, given] = [
     new Map(answered.map((one) => [one.task, one.to])),
-    new Map(moves.map((move) => [move.from, move.to])),
+    new Map<string | null, string>(moves.map((move) => [move.from, move.to])),
   ];
   return (task) => {
     const { project, priority } = task.draft;
-    return project === to.id ? (own.get(task) ?? given.get(priority ?? '') ?? null) : null;
+    return project === to.id ? (own.get(task) ?? given.get(priority) ?? null) : null;
   };
 }
 

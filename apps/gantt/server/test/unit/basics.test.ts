@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { addDays, byKeys, byText, day, isDay } from '../../src/domain/days.ts';
-import { adfText, basics } from '../../src/infrastructure/atlassian/basics.ts';
+import { adfText, basics, histories } from '../../src/infrastructure/atlassian/basics.ts';
 import { teamFrom } from '../../src/domain/team.ts';
 import { dayRange, isFor } from '../../src/domain/timeOff.ts';
 import { makeFields, makeTimeOff } from '../factories.ts';
@@ -37,6 +37,22 @@ test('the basics of an issue with nothing set', () => {
     due: null,
     updated: null,
   });
+});
+
+test('the changes of an issue are in the order they were made, those Jira gives no moment of before the rest', () => {
+  const [first, last] = [{ created: '2026-11-20T10:00:00.000+0200' }, { created: '2026-12-01T10:00:00.000+0200' }];
+  const undated = { author: { accountId: 'dev-1' } };
+  const inOrder = [
+    [last, first],
+    [last, undated, first],
+    [undated, last, first],
+  ].map((entries) => histories({ key: 'AC-1', changelog: { histories: entries } }));
+  assert.deepEqual(inOrder, [
+    [first, last],
+    [undated, first, last],
+    [undated, first, last],
+  ]);
+  assert.deepEqual(histories({ key: 'AC-1' }), []);
 });
 
 test('a day is cut from a timestamp, and a short value is none', () => {

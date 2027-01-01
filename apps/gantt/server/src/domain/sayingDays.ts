@@ -26,8 +26,8 @@ import { beganBy } from './tasks.ts';
 /** The two days, in the order a history tells a change of both. */
 export const WORK_DAYS = ['began', 'closed'] as const satisfies readonly (keyof WorkDays)[];
 
-/** The two days as they are asked for: one left out is not asked for. */
-type DaysAsked = Partial<WorkDays>;
+/** The two days as they are asked for: one left out, or undefined, is not asked for. */
+export type DaysAsked = { readonly [Day in keyof WorkDays]?: WorkDays[Day] | undefined };
 
 /** A task at one moment of a save: with everything done to it by then, and what its status means then. */
 export interface TaskThen {
@@ -41,7 +41,7 @@ export function askedApart({ began, closed, ...form }: TaskChanging['task']): {
   readonly form: Omit<TaskChanging['task'], keyof WorkDays>;
   readonly days: DaysAsked;
 } {
-  return { form, days: { ...(began === undefined ? {} : { began }), ...(closed === undefined ? {} : { closed }) } };
+  return { form, days: { began, closed } };
 }
 
 /** The two days of the task once these are asked of it: one said as it is said, null as Vikha counts it. */

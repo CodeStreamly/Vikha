@@ -31,7 +31,7 @@ import type {
 } from '@vikha/domain';
 import { apartSaid, isShown, refuseLacking, tasksAnswered, type AnsweredTask, type Marked } from './answeredTasks.ts';
 import { EntryChangedError, ListChangedError } from './conflict.ts';
-import { prioritiesIn, type KeptWork } from './keptWork.ts';
+import { choiceOf, prioritiesIn, type KeptWork } from './keptWork.ts';
 import type { OwnTask } from './ownTasks.ts';
 import { PriorityRefusedError, PriorityStuckError } from './priorityRefusals.ts';
 
@@ -187,7 +187,7 @@ function gettingIn(after: KeptWork, answered: readonly AnsweredTask[], asked: Re
     );
   }
   const gets = new Map(
-    answered.map(({ task, to }) => [task, fitPriority(after, after.choices.get(task.draft.project ?? ''), to)]),
+    answered.map(({ task, to }) => [task, fitPriority(after, choiceOf(after, task.draft.project), to)]),
   );
   return (task) => gets.get(task) ?? null;
 }

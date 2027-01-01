@@ -129,6 +129,12 @@ test('#821 AC4: a type whose tasks do not go through the answer holds the remova
   assert.throws(() => removed(tasks, asked, held), new AnswersLackingError(['ACME-1', 'ACME-3']));
 });
 
+test('#821 AC4: a task whose type does not go through the status for all goes there all the same when nobody was shown it', () => {
+  const [held, task] = [withResearch('todo', 'done'), makeOwnTask('ACME-1', { kind: 'own-type', state: 'review' })];
+  assert.deepEqual(stands(removed([task], reviewGone({}), held)), [['ACME-1', 'own-type', 'progress']]);
+  assert.throws(() => removed([task], reviewGone({ seen: ['ACME-1'] }), held), new AnswersLackingError(['ACME-1']));
+});
+
 test('#821 AC4: a task given a type without its status stands in the one said for it, else in the nearest', () => {
   const tasks = ['ACME-1', 'ACME-2'].map((key) => makeOwnTask(key, { kind: 'bug', state: 'blocked' }));
   const shown = { each: { 'ACME-2': { to: 'own-type', state: 'done' } }, seen: ['ACME-1', 'ACME-2'] };
@@ -149,13 +155,16 @@ test.each<[string, string, string]>([
   assert.throws(() => removed([bug], asked, withResearch('todo', 'progress', 'done')), ListChangedError);
 });
 
-test.each<[string, WorkRemoving]>([
-  ['a status that is no more', reviewGone({ each: { 'ACME-1': { to: 'gone' } }, seen: ['ACME-1', 'ACME-2'] })],
-  ['the status that goes', reviewGone({ each: { 'ACME-1': { to: 'review' } }, seen: ['ACME-1', 'ACME-2'] })],
-  ['one status more', reviewGone({ seen: ['ACME-1', 'ACME-2', 'ACME-3'] })],
-  ['for all, a status that is no more', reviewGone({ seen: ['ACME-1', 'ACME-2'] }, 'gone')],
-])('#821 AC6: an answer of %s is refused as changed', (_, asked) => {
-  assert.throws(() => removed(REVIEWED, asked), ListChangedError);
+/** What a refused removal says is another now: what the tasks were told to get, or the tasks themselves. */
+const [LISTS, TASKS] = ['The statuses and types', 'The tasks that have it'];
+
+test.each<[string, WorkRemoving, string]>([
+  ['a status that is no more', reviewGone({ each: { 'ACME-1': { to: 'gone' } }, seen: ['ACME-1', 'ACME-2'] }), LISTS],
+  ['the status that goes', reviewGone({ each: { 'ACME-1': { to: 'review' } }, seen: ['ACME-1', 'ACME-2'] }), LISTS],
+  ['one task more', reviewGone({ seen: ['ACME-1', 'ACME-2', 'ACME-3'] }), TASKS],
+  ['for all, a status that is no more', reviewGone({ seen: ['ACME-1', 'ACME-2'] }, 'gone'), LISTS],
+])('#821 AC6: an answer of %s is refused, and says what changed', (_, asked, what) => {
+  assert.throws(() => removed(REVIEWED, asked), new ListChangedError(what));
 });
 
 test('#821 AC6: a type of another level is no answer', () => {

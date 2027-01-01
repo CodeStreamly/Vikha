@@ -5,7 +5,7 @@
  * project works with where it goes to another that does not work with its own.
  */
 import { fitPriority, type TaskDraft, type WorkLevel } from '@vikha/domain';
-import { prioritiesIn, type KeptWork } from './keptWork.ts';
+import { choiceOf, prioritiesIn, type KeptWork } from './keptWork.ts';
 import { TaskRefusedError } from './taskRefusals.ts';
 
 /** The level a task stands on, and its form before a change; none of a task to make. */
@@ -19,7 +19,7 @@ export function ranked(work: KeptWork, draft: TaskDraft, { level, was }: Ranking
   const { priority, project } = draft;
   const isGoing = was !== undefined && was.project !== project && was.priority === priority;
   if (level !== 'task' || (priority !== null && !isGoing)) return draft;
-  return { ...draft, priority: fitPriority(work, work.choices.get(project ?? ''), priority) };
+  return { ...draft, priority: fitPriority(work, choiceOf(work, project), priority) };
 }
 
 /**

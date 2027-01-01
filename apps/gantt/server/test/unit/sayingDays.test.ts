@@ -86,6 +86,15 @@ test('AC3: what was said of an earlier closing says nothing of a later one', () 
   ]);
 });
 
+test('AC3: a day given back is the one counted till it was said, though the finished task was cancelled since', () => {
+  const { draft } = makeOwnTask('ACME-1', { state: 'canceled' });
+  const more = [makeDayLine('closed', '2026-12-02', '2026-10-09'), makeMoved('done', 'canceled')];
+  assert.deepEqual(keptOf(saved(makeFinished({ draft, closed: '2026-10-09' }, more), { closed: null })), [
+    [[null, '2026-12-02']],
+    [makeDayLine('closed', '2026-10-09', '2026-12-02')],
+  ]);
+});
+
 test('AC3: a task opened again loses the day said of its closing and keeps that of its beginning', () => {
   const written = saved(makeFinished({ beganSaid: '2026-10-05', closed: '2026-10-09' }), { state: 'progress' });
   assert.deepEqual(keptOf(written), [[['2026-10-05', null]], [makeMoved('done', 'progress')]]);

@@ -190,6 +190,12 @@ test.each([
   assert.equal(error.kind, 'changed');
 });
 
+test('#808 AC5: a place to go that is no more is refused where no task has the one removed, since projects would get it', () => {
+  const choices = new Map([['harbor', makeChoice({ ids: ['critical', 'low'] })]]);
+  const held = makePrioritiesHeld(makeTasksOf('low'), { choices });
+  assert.throws(() => prioritiesChanged(held, makePriorityRemoved({ to: 'gone' }), 'new'), ListChangedError);
+});
+
 test('#808 AC5: an entry changed or removed since it was opened is refused with what it is now', () => {
   const opened = makePriority({ name: 'Blocker' });
   const errors = [

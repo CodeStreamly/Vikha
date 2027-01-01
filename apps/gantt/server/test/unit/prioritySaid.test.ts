@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { tasksMark } from '../../src/domain/answeredTasks.ts';
 import type { PrioritiesChanged, PrioritiesHeld } from '../../src/domain/changingPriorities.ts';
 import { PriorityStuckError } from '../../src/domain/priorityRefusals.ts';
 import { prioritySaid, type PrioritySaid } from '../../src/domain/prioritySaid.ts';
@@ -74,11 +75,21 @@ test('#808 AC6: a removal that leaves tasks with nobody’s answer is refused wi
   );
 });
 
+test('#821 AC2: an agent that read the tasks and says what each of them gets is not asked for one answer for all', () => {
+  const held = makePrioritiesHeld(makeTasksOf('critical', 'critical', 'low'));
+  const each = [
+    { task: 'ACME-1', to: 'High' },
+    { task: 'ACME-2', to: 'Normal' },
+  ];
+  const mark = tasksMark(held.tasks.slice(0, 2));
+  const { gets } = made({ action: 'priority.remove', priority: 'Critical', each, mark }, held);
+  assert.deepEqual(held.tasks.map(gets), ['high', 'normal', null]);
+});
+
 test('#808 AC6: one no task has goes without a word of where, and the only one never goes', () => {
   assert.equal(made({ action: 'priority.remove', priority: 'critical' }).work.priorities.length, 3);
   const alone = makePrioritiesHeld(makeTasksOf('critical'), { priorities: [makePriority()], priority: 'critical' });
-  assert.throws(
-    () => made({ action: 'priority.remove', priority: 'critical', to: 'high' }, alone),
-    new PriorityStuckError(),
-  );
+  const removal = { action: 'priority.remove', priority: 'critical' } as const;
+  assert.throws(() => made({ ...removal, to: 'high' }, alone), new PriorityStuckError());
+  assert.throws(() => made(removal, alone), new PriorityStuckError());
 });

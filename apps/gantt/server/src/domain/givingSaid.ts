@@ -86,7 +86,7 @@ function choiceSaid(work: WorkPriorities, { named, before }: Choosing, said: Giv
   const ones = named.map((one) => meant(work.priorities, one, NOUN));
   const chosen = work.priorities.filter((one) => ones.includes(one));
   const ids = chosen.map(({ id }) => id);
-  const usual = prioritiesThere(work, { ids, first: before?.first ?? '', notes: {} }).priority;
+  const usual = prioritiesThere(work, { ids, first: before?.first ?? work.priority, notes: {} }).priority;
   const first = said.first === undefined ? usual : meant(chosen, said.first, OF_THESE).id;
   return { ids, first, notes: notesSaid(work, { chosen, before }, said.notes) };
 }
@@ -162,14 +162,15 @@ function refuseBeside({ priorities }: WorkPriorities, { first, notes = [], moves
  *   and for anything said that would be kept nowhere.
  */
 export function givingSaid(held: PrioritiesHeld, to: GivenTo, said: GivingSaid): Giving {
-  const before = held.work.choices.get(to.id);
+  const { work } = held;
+  const before = work.choices.get(to.id);
   const [action, seen] = ['priority.give' as const, before ?? null];
   const { priorities: named } = said;
   if (named === null) {
-    refuseBeside(held.work, said);
+    refuseBeside(work, said);
     return { action, seen, priorities: null, moves: [] };
   }
-  if (named.length === 0) return { action, seen, priorities: { ids: [], first: '', notes: {} }, moves: [] };
-  const priorities = choiceSaid(held.work, { named, before }, said);
+  if (named.length === 0) return { action, seen, priorities: { ids: [], first: work.priority, notes: {} }, moves: [] };
+  const priorities = choiceSaid(work, { named, before }, said);
   return { action, seen, priorities, moves: movesSaid(held, priorities, { said, to }) };
 }

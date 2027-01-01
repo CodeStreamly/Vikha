@@ -67,10 +67,10 @@ test('#808 AC6: a project keeps the first and the words it had where nothing els
 test('#808 AC6: a project given fewer waits for what its tasks get, told how many have each left out', () => {
   const held = makePrioritiesHeld(makeTasksOf('normal', 'critical', 'normal', 'low'));
   const ask = 'ask the person which priority they get and say it in "moves"';
-  assert.throws(
-    () => given({ moves: [{ from: 'critical', to: 'high' }] }, held),
-    new RefusedError(`Tasks of the project have priorities it would work with no more: «Normal» (2): ${ask}`),
-  );
+  const waiting = (what: string): RefusedError =>
+    new RefusedError(`Tasks of the project have priorities it would work with no more: ${what}: ${ask}`);
+  assert.throws(() => given({}, held), waiting('«Normal» (2), «Critical» (1)'));
+  assert.throws(() => given({ moves: [{ from: 'critical', to: 'high' }] }, held), waiting('«Normal» (2)'));
   const moves = [
     { from: 'critical', to: 'high' },
     { from: 'Normal', to: 'Low' },
@@ -121,10 +121,11 @@ test('#808 AC6: two moves or two notes of one priority are refused, neither chos
   );
 });
 
-test('#808 AC6: words for a priority the project is not to work with are refused with those it is', () => {
+test('#808 AC6: words for a priority the project is not to work with, or tasks moved to it, are refused with those it is', () => {
   const notes = [{ priority: 'Critical', note: 'The shop is down' }];
-  const there = 'There are: «High» (high), «Low» (low)';
-  assert.equal(refusalOf({ notes }), `No priority of these is called «Critical». ${there}`);
+  const moves = [{ from: 'Normal', to: 'Critical' }];
+  const refused = 'No priority of these is called «Critical». There are: «High» (high), «Low» (low)';
+  assert.deepEqual([refusalOf({ notes }), refusalOf({ moves })], [refused, refused]);
   const held = makePrioritiesHeld([], {
     choices: new Map([['harbor', makeChoice({ ids: ['critical'], first: 'critical', notes: { critical: 'Now' } })]]),
   });

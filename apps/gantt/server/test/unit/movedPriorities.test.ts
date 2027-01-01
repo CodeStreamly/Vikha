@@ -34,6 +34,12 @@ test('#808 AC4: a place where a new task gets another one is told with the one i
   ]);
 });
 
+test('#808 AC4: a task of no project is told of no place, where the workspace’s own first is another one now', () => {
+  const ofNone = makeOwnTask('ACME-9', { project: null });
+  const after = makeKept({ priority: 'critical' });
+  assert.deepEqual(firstsBefore([ofNone, ...makeTasksOf('low')], makeKept(), after), [['harbor', 'normal']]);
+});
+
 test('#808 AC4: one that is gone is told of no place: every task that had it was given another', () => {
   const after = makeKept({ priorities: [makePriority()], priority: 'critical' });
   const ofNone = makeOwnTask('ACME-9', { project: null });

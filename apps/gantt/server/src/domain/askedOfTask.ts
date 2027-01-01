@@ -6,7 +6,7 @@
  */
 import { canonical, TASK_FIELDS, taskKept, type TaskChanging, type TaskDraft, type WorkDays } from '@vikha/domain';
 import { draftShown, standingOf, type OwnTask, type TasksHeld } from './ownTasks.ts';
-import { askedApart, daysWith, WORK_DAYS, type TaskThen } from './sayingDays.ts';
+import { askedApart, daysWith, WORK_DAYS, type DaysAsked, type TaskThen } from './sayingDays.ts';
 import { labelled } from './taskMarks.ts';
 import type { TaskSight } from './taskPlaces.ts';
 import { ranked } from './taskPriorities.ts';
@@ -33,13 +33,18 @@ interface Asking {
   readonly kept: TaskDraft & WorkDays;
 }
 
+/** What is asked of each field, and what the one asking read there; a field that is undefined is not asked for. */
+interface AskedOf extends Pick<TaskChanging, 'was'> {
+  readonly task: Partial<Record<(typeof FIELDS)[number], unknown>>;
+}
+
 /** Whether something is asked of a field the task has no more, being now of another type or status. */
 function isDropped(asked: unknown, kept: unknown): boolean {
   return kept === null && !['null', '""', '[]'].includes(canonical(asked));
 }
 
 /** Refuses a change of a field that is neither as it was read nor already as it is asked to be. */
-function refuseMovedOn(key: string, { shown, kept }: Asking, { was, task }: Pick<TaskChanging, 'was' | 'task'>): void {
+function refuseMovedOn(key: string, { shown, kept }: Asking, { was, task }: AskedOf): void {
   const isOther = FIELDS.some((field) => {
     const now = canonical(shown[field]);
     const isSo = canonical(kept[field]) === now && !isDropped(task[field], kept[field]);
@@ -68,7 +73,7 @@ export interface AskedOver {
   readonly before: TaskThen;
   readonly said: Partial<TaskDraft>;
   readonly draft: TaskDraft;
-  readonly days: Partial<WorkDays>;
+  readonly days: DaysAsked;
 }
 
 /** What is asked of the task as it is held; refuses it when a field sent changed since it was read. */

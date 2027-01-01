@@ -10,6 +10,7 @@ import {
   AnswersLackingError,
   isShown,
   refuseLacking,
+  shownOf,
   tasksAnswered,
   tasksMark,
   type Answering,
@@ -76,6 +77,10 @@ test.each([
   ['another one has it', { seen: ['ACME-1', 'ACME-2', 'ACME-4'] }],
   ['one stands there under both its keys', { seen: ['ACME-1', 'ACME-2', 'OLD-7'] }],
   ['the mark is of another reading', { mark: tasksMark(HAVING.slice(1)) }],
+  [
+    'the mark is of as many tasks, one of them another',
+    { mark: tasksMark([...HAVING.slice(1), makeOwnTask('ACME-4')]) },
+  ],
 ])('#821 AC6: it is refused as changed when %s', (_, shown) => {
   assert.throws(() => gets({ to: 'low', ...shown }), ListChangedError);
 });
@@ -84,6 +89,18 @@ test('#821 AC6: the mark of a reading stands for its keys, in whatever order the
   const mark = tasksMark(HAVING.toReversed());
   assert.deepEqual(gets({ to: 'low', each: { 'ACME-2': { to: 'high' } }, mark }), ['low', 'high', 'low']);
   assert.deepEqual([tasksMark([]) === mark, tasksMark(HAVING) === mark], [false, true]);
+});
+
+test('#821 AC6: a mark given before the server started anew still stands for the same tasks', () => {
+  assert.deepEqual(gets({ to: 'low', mark: '3-4e8d62d2e8798820' }), ['low', 'low', 'low']);
+});
+
+test('#821: a change of the lists carries on what was said of the tasks, and no word of what was not', () => {
+  const said = [{}, { each: { 'ACME-1': { to: 'high' } } }, { seen: KEYS }, { mark: tasksMark(HAVING) }];
+  assert.deepEqual(
+    said.map((shown) => shownOf({ to: 'low', ...shown })),
+    said,
+  );
 });
 
 test('#821 AC2: an agent’s answer for a task that does not have it is refused with its key', () => {

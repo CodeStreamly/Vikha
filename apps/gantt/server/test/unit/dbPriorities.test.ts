@@ -9,7 +9,13 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { USUAL_PRIORITIES, type PriorityAsked, type PriorityChoice, type WorkPriority } from '@vikha/domain';
+import {
+  USUAL_PRIORITIES,
+  type PriorityAsked,
+  type PriorityChoice,
+  type WorkPriority,
+  type WorkType,
+} from '@vikha/domain';
 import { test } from 'vitest';
 import type { PriorityChanging } from '../../src/application/ports.ts';
 import { prioritiesChanged } from '../../src/domain/changingPriorities.ts';
@@ -28,7 +34,7 @@ import {
   makeRanked,
 } from '../priorities.ts';
 import { scriptedDatabase } from '../scriptedDatabase.ts';
-import { makeMoving } from '../work.ts';
+import { makeMoving, makeWorkType } from '../work.ts';
 
 /** The workspace the lists are of. */
 const ACME = randomUUID();
@@ -47,11 +53,23 @@ function chosen(project: string, { ids, first, notes }: PriorityChoice): object[
 /** What «Harbor» chose. */
 const CHOICE = makeChoice({ notes: { high: 'A client waits' } });
 
-/** The store over a database that keeps these priorities and what «Harbor» chose, and what it was asked. */
-function makeStore(priorities: readonly WorkPriority[] = makeRanked().priorities, isKept = true, choice = CHOICE) {
+/** What else the database keeps: what «Harbor» chose, and the types, «own-type» the example's. */
+interface Beside {
+  readonly choice?: PriorityChoice;
+  readonly types?: readonly WorkType[];
+}
+
+/** The store over a database that keeps these priorities and what stands beside them, and what it was asked. */
+function makeStore(
+  priorities: readonly WorkPriority[] = makeRanked().priorities,
+  isKept = true,
+  { choice = CHOICE, types = [] }: Beside = {},
+) {
+  const typed = types.map((type, position) => ({ ...type, key: type.id, position, isExample: type.id === 'own-type' }));
   const { db, asked } = scriptedDatabase((text) => {
     const choices = chosen('harbor', choice);
-    if (text.includes('AS statuses')) return [{ statuses: [], types: [], priorities: priorities.map(rowed), choices }];
+    if (text.includes('AS statuses'))
+      return [{ statuses: [], types: typed, priorities: priorities.map(rowed), choices }];
     if (text.includes('from "projects"')) return [{ project: 'harbor', code: 'HARB' }];
     return isKept && text.includes('FROM workspaces') ? [{ id: ACME }] : [];
   });
@@ -91,7 +109,8 @@ test('#808 AC1, AC2: the priorities and what each project chose of them are read
 });
 
 test('#808 AC2: a project none of whose priorities is marked as a new task’s gives it the workspace’s', async () => {
-  const work = await makeStore(undefined, true, makeChoice({ ids: ['high', 'normal'], first: '' })).store.read();
+  const choice = makeChoice({ ids: ['high', 'normal'], first: '' });
+  const work = await makeStore(undefined, true, { choice }).store.read();
   assert.equal(work.choices.get('harbor')?.first, '');
   assert.equal(prioritiesIn(work, 'harbor').priority, 'normal');
 });
@@ -143,6 +162,15 @@ test('#808 AC1: another one a new task gets is no longer the former one before i
   );
 });
 
+test('#808 AC1: a first change that gives a new task another one only writes the list, no row being the first yet', async () => {
+  const asked = makePriorityEdited(makePriority({ id: 'high', name: null, note: null }), { first: true });
+  const steps = await written((held) => prioritiesChanged(held, asked, 'unused'), makeStore([]));
+  assert.deepEqual(
+    steps.map(({ step, values }) => [step, [0, 1, 2].map((at) => values[at * 8 + 6])]),
+    [['insert into "task_priorities', [true, false, false]]],
+  );
+});
+
 test('#808: what the example adds is marked as its own until a person changes it, its place being no change of it', async () => {
   const marked = async (asked: PriorityAsked, isExample: boolean): Promise<unknown> => {
     const { store, asked: asks } = makeStore();
@@ -162,15 +190,28 @@ test('#808: what the example adds is marked as its own until a person changes it
   );
 });
 
-test('#808: with the example goes the priority it added, and nothing is asked to go where it added none', async () => {
-  const [there, away] = [makeStore(), makeStore(USUAL_PRIORITIES.priorities)];
+test('#808: with the example goes the priority it added, a type it added too, and nothing where it added none', async () => {
+  const types = [makeWorkType({ id: 'task', name: null, statuses: null }), makeWorkType({ statuses: null })];
+  const [there, both, away] = [
+    makeStore(),
+    makeStore(undefined, true, { types }),
+    makeStore(USUAL_PRIORITIES.priorities),
+  ];
   await dropExampleWork(there.at);
+  await dropExampleWork(both.at);
   await dropExampleWork(away.at);
   assert.deepEqual(
-    [there, away].map(({ asked }) =>
+    [there, both, away].map(({ asked }) =>
       asked.flatMap(({ text, values }) => (/^delete from/iu.test(text) ? [[text.split(' ')[2], values[1]]] : [])),
     ),
-    [[['"task_priorities"', ['critical']]], []],
+    [
+      [['"task_priorities"', ['critical']]],
+      [
+        ['"task_types"', ['own-type']],
+        ['"task_priorities"', ['critical']],
+      ],
+      [],
+    ],
   );
 });
 

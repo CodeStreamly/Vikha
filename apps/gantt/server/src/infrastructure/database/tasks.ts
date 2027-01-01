@@ -201,7 +201,7 @@ export class DbTasks extends TasksHeldStore implements OwnTasksStore {
       const { tasks, ids, read } = await tasksHeld(at, work, this.held);
       const own = [...(await ownProjects(at))];
       const projects = new Map(own.map(([project, code]) => [project, code !== null && isKey(code) ? code : null]));
-      const historyOf = (key: string): readonly TaskChange[] => read.get(ids.get(key) ?? '')?.history ?? [];
+      const historyOf = (key: string): readonly TaskChange[] => heldUnder(read, heldUnder(ids, key)).history;
       const held = { tasks, work: work.work, projects, historyOf };
       return save({ at, held, rows: { ids, work }, read });
     });

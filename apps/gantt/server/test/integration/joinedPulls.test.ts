@@ -95,6 +95,23 @@ test('a pull is joined only with one kept after the one it was made over: a copy
   assert.deepEqual(titles, ['mine', 'mine', 'theirs']);
 });
 
+test('a pull that changed no task is kept again only where it read a status the kept one does not tell of', () => {
+  const [todo, done] = [
+    { name: 'To Do', category: 'new' },
+    { name: 'Done', category: 'done' },
+  ];
+  const next = [{ '1': todo }, { '1': todo, '2': done }, { '1': todo, '3': done }].map((statuses) => {
+    const cache = leftBy({ 'ACME-1': NOON }, { statuses });
+    const found = makeFound({ 'ACME-1': NOON }, { statuses: { '1': todo, '2': done } });
+    return [joined(cache, makeOver({ 'ACME-1': NOON }, []), found)?.pull, cache.state().kept];
+  });
+  assert.deepEqual(next, [
+    [undefined, 3],
+    [undefined, 3],
+    [3, undefined],
+  ]);
+});
+
 test('the names of the projects and their own keys are of both pulls, as this one read them where both did', () => {
   const site = 'https://acme.example';
   const cache = leftBy(

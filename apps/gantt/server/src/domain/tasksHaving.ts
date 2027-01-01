@@ -95,7 +95,7 @@ export function tasksHaving(lists: RankedWork, seen: ItemsSeen, asked: HavingAsk
   const [{ id, name }, having] = found(lists, seen.items, asked);
   const among = having.filter((item) => project === null || item.project === project);
   const own = among.filter(({ state }) => state !== undefined);
-  const tracked = among.filter((item) => item.state === undefined && !seen.own.has(item.project));
+  const tracked = among.filter((item) => !seen.own.has(item.project));
   return {
     ...{ entry: { id, name }, tasks: own.length, tracked: tracked.length },
     ...{ page, pages: Math.ceil(own.length / PAGE), mark: tasksMark(own) },

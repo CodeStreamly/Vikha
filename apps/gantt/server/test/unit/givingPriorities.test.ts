@@ -32,9 +32,9 @@ const harbor = (hidden = ''): Parameters<typeof choiceGiven>[2] => ({
 });
 
 /** What the giving is refused with. */
-function refusal(over: Partial<PriorityGiving>, held = makePrioritiesHeld()): unknown {
+function refusal(over: Partial<PriorityGiving>): unknown {
   try {
-    choiceGiven(held, makePriorityGiven({ priorities: makeChoice(), moves: MOVES, ...over }), harbor());
+    choiceGiven(makePrioritiesHeld(), makePriorityGiven({ priorities: makeChoice(), moves: MOVES, ...over }), harbor());
   } catch (error: unknown) {
     return error;
   }
@@ -107,5 +107,5 @@ test.each<readonly [string, Partial<PriorityGiving>]>([
   ['a place to go the project does not work with', { moves: MOVES.map((move) => ({ ...move, to: 'normal' })) }],
   ['another number of tasks than was told', { moves: MOVES.map((move) => ({ ...move, n: 2 })) }],
 ])('#808 AC5: a choice sent with %s is refused as made on what is no more', (_, over) => {
-  assert.ok(refusal(over, makePrioritiesHeld(makeTasksOf('normal'))) instanceof ListChangedError);
+  assert.ok(refusal(over) instanceof ListChangedError);
 });

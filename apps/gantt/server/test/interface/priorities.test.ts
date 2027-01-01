@@ -11,6 +11,7 @@
 import assert from 'node:assert/strict';
 import { USUAL_PRIORITIES, USUAL_WORK, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
+import { z } from 'zod';
 import {
   makePriorityAdded,
   makePriorityEdited,
@@ -153,6 +154,13 @@ test('#808 AC7: the refusal of one who does not see every project says only that
   const dana = await tasking({ role: 'manager', access: { projects: ['harbor'], areas: { settings: 'edit' } } });
   const error = "Only a person who sees every project changes the workspace's settings";
   assert.deepEqual(await ranks(dana, makePriorityAdded()), [403, { error, kind: 'elsewhere' }]);
+});
+
+test('a body that changes no list is told what it is not', async () => {
+  const [status, answer] = await ranks(await tasking(SETTING), { action: 'priority.add' });
+  const { error } = z.object({ error: z.string() }).parse(answer);
+  assert.equal(status, 400);
+  assert.match(error, /^not a change of the statuses, types and priorities the chart sends: /u);
 });
 
 test('a change of another shape is refused before anything is read', async () => {

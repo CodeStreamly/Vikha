@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** Who makes a change of the lists the workspace's tasks stand in, as the histories of the lists and of the tasks keep it. */
+import type { PriorityAsked, PriorityGiving, WorkAsked } from '@vikha/domain';
 import { authorOf, personOf } from '../application/author.ts';
 import { heldClock } from '../application/copyParts.ts';
 import type { WorkChanger } from '../application/work.ts';
@@ -11,7 +12,7 @@ import type { Services } from './services.ts';
 export interface ListSigning {
   readonly by: string;
   readonly comment: string;
-  readonly action: string;
+  readonly action: (WorkAsked | PriorityAsked | PriorityGiving)['action'];
   readonly isSelfTold?: boolean;
 }
 

@@ -35,7 +35,7 @@ type ListChanging<Said> = <Input extends z.ZodObject>(
 ) => Registering;
 
 /** Makes the tools whose changes of a list this keeps, each under the right the page's settings need. */
-export function listChanging<Said extends { readonly action: string }>(
+export function listChanging<Said extends Pick<ListSigning, 'action'>>(
   make: (services: Services, said: Said, changer: AgentChanger) => Promise<ListsCounted>,
 ): ListChanging<Said> {
   return (words, input, said) => {

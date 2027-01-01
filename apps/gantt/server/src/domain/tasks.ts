@@ -54,8 +54,8 @@ function beganOn({ said, ...known }: Beginning, firstHours: IsoDate | null): Iso
  */
 export function beganBy(beginning: Beginning, firstHours: IsoDate | null, closed: IsoDate | null): IsoDate | null {
   const began = beganOn(beginning, firstHours);
-  const isAfterEnd = beginning.said === null && began !== null && closed !== null && began > closed;
-  return isAfterEnd ? closed : began;
+  if (beginning.said !== null || began === null) return began;
+  return [began, closed ?? began].toSorted().reduce((first) => first);
 }
 
 /** An item as its source gives it: its project and epic not yet placed, the day its work began not yet counted. */

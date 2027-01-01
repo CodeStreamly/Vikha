@@ -47,7 +47,7 @@ export const SHOWN_OF_TYPE = {
 export const NOT_SHOWN = 'an answer only for a task shown';
 
 /** Whether every answer is for a task that was shown. */
-export function isOfShown({ each = {}, seen = [] }: TasksShown): boolean {
+export function isOfShown({ each = {}, seen }: TasksShown): boolean {
   const shown = new Set(seen);
   return Object.keys(each).every((key) => shown.has(key));
 }

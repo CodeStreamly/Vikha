@@ -101,6 +101,28 @@ test('#808 AC5: a choice of none and one made on what is another now are refused
   assert.deepEqual([choice, tasks], [undefined, { 'HARB-1': 'normal' }]);
 });
 
+test('#808 AC5: a choice of none says so at its field though it tells where the tasks of every priority go', async () => {
+  const none = makeChoice({ ids: [], first: '' });
+  const answer = await gives(await tasking(), 'harbor', { ...GIVEN, priorities: none });
+  assert.deepEqual(wordless(answer), [422, { field: 'ids', kind: 'none' }]);
+});
+
+test('#808 AC2: a project leaves several priorities out at once, no task of any shown', async () => {
+  const dana = await tasking();
+  const high = makeChoice({ ids: ['high'], first: 'high' });
+  const moves = ['normal', 'low'].map((from) => ({ from, to: 'high', n: 0 }));
+  const [status] = await gives(dana, 'harbor', { ...GIVEN, priorities: high, moves });
+  assert.deepEqual([status, (await ranked(dana))['choice']], [200, high]);
+});
+
+test('#808 AC2: a project given its priorities is answered as it is called, without its rank and its people', async () => {
+  const dana = await tasking();
+  await rankedTasks(dana, 'normal');
+  const [, answer] = await gives(dana, 'harbor', GIVEN);
+  const told = Object.keys(PROJECT.parse(answer).project);
+  assert.deepEqual(told.toSorted(), ['code', 'deadline', 'id', 'log', 'name', 'own', 'priorities', 'start']);
+});
+
 test('#808 AC7: who changes the plan, the tasks and the issues of a project gives it its priorities, nobody else', async () => {
   const moves = [{ from: 'normal', to: 'low', n: 0 }];
   const statuses: number[] = [];

@@ -70,6 +70,16 @@ test('AC3: hours left that somebody took away from a sub-task going on are told 
   );
 });
 
+test('AC3: hours said to be left of work cancelled before it began are told as from none, not from its whole estimate', () => {
+  const off = makeOwnTask('ACME-2', { kind: 'subtask', parent: 'ACME-1', state: 'canceled', estimate: 8 });
+  const asked = { ...makeTaskChanging({ remaining: 8 }, { remaining: 3 }), key: 'ACME-2' };
+  const { lines } = changedTask(makeHeldTasks([makeOwnTask('ACME-1'), off]), asked, makeTaskSaver());
+  assert.deepEqual(
+    lines.map(({ change: { field, from, to } }) => [field, from, to]),
+    [['remaining', null, 3]],
+  );
+});
+
 test('AC3: a task may block one just made that the plan does not show yet, where the person sees its project', () => {
   const late = makeTaskSaver(['ACME-1']);
   const asking = (project: string, hidden: string[]): TasksWritten => {

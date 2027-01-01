@@ -21,9 +21,19 @@ export interface KeptWork extends RankedWork {
 /** The lists of a workspace nobody changed. */
 export const USUAL_KEPT: KeptWork = { ...USUAL_WORK, ...USUAL_PRIORITIES, choices: new Map() };
 
+/** The choices as a task's project is looked for among them: no choice is of no project. */
+interface Choices {
+  readonly choices: ReadonlyMap<string | null, PriorityChoice>;
+}
+
+/** What the project chose of the priorities; undefined for one that works with all of them, and for no project. */
+export function choiceOf({ choices }: Choices, project: string | null): PriorityChoice | undefined {
+  return choices.get(project);
+}
+
 /** The priorities the project works with, and the one its new tasks get; of no project, the workspace's. */
 export function prioritiesIn(work: KeptWork, project: string | null): WorkPriorities {
-  return prioritiesThere(work, work.choices.get(project ?? ''));
+  return prioritiesThere(work, choiceOf(work, project));
 }
 
 /** The lists as they are told: a project says itself what it chose. */
