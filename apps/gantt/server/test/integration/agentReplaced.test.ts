@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What ends an AI client's access on a real PostgreSQL ends it whole: a sign-in anew keeps one connection, a person's end
- * outlives a code that waits, and one who leaves a workspace takes their clients out of it.
+ * What ends an AI client's access on a real PostgreSQL ends it whole: a sign-in anew keeps one connection of the people who
+ * signed in, a person's end outlives a code that waits, and one who leaves a workspace takes their clients out of it.
  */
 import assert from 'node:assert/strict';
 import { workspaceMember } from '@vikha/domain';
@@ -13,7 +13,7 @@ import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { seatOf } from '../memoryMembers.ts';
 import { makeCodePlace } from '../access.ts';
 import { makeEmail, makeIssuedToken } from '../factories.ts';
-import { withMigrated } from './databases.ts';
+import { twoWorkspaces, withMigrated } from './databases.ts';
 import { dana, digestOf, inBoth, LetIn, makeOmar, NOW, tokensOf } from './letIn.ts';
 
 test('AC5: signed in anew for one workspace, the client goes on in the others by its new tokens alone', async () => {
@@ -26,6 +26,21 @@ test('AC5: signed in anew for one workspace, the client goes on in the others by
     assert.deepEqual(
       [works, since, await client.stands()],
       [[0, 2, ['Acme read Dana', 'Lumen Works read Dana']], [NOW, NOW], []],
+    );
+  });
+});
+
+test('signed in anew by Dana alone, the client works by its new tokens where Dana let it in, and where Omar did by the old', async () => {
+  await withMigrated(async (db) => {
+    const [acme, lumen] = await twoWorkspaces(db);
+    const client = new LetIn(db);
+    await client.into([dana(acme), makeCodePlace({ workspace: lumen, person: makeOmar() })], 1);
+    await client.into([dana(acme)], 3);
+    const opened = async (n: number) =>
+      (await client.whole.token(digestOf(n), NOW))?.grants.map(({ workspace, person }) => [workspace, person?.name]);
+    assert.deepEqual(
+      [await opened(3), await opened(1), await client.stands()],
+      [[[acme, 'Dana']], [[lumen, 'Omar']], ['Acme read Dana', 'Lumen Works read Omar']],
     );
   });
 });

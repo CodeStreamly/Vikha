@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import type { GanttPlan, Problem, TaskChange, UnplacedPayment } from '@vikha/domain';
 import { test } from 'vitest';
+import type { AskedAgain } from '../../src/application/author.ts';
 import { leftToAct, readPlan, refreshPlan, refreshSummary } from '../../src/application/planReading.ts';
 import type { PlanAsk } from '../../src/domain/planAsk.ts';
 import type { Built } from '../../src/domain/seen.ts';
@@ -225,6 +226,11 @@ test('a period that ends before it starts is refused; one of a single day is not
   assert.deepEqual((await tasksRead({ from: '2026-12-10', to: '2026-12-10' }))[0], ['AC-2', 'AC-3']);
 });
 
+/** One with these rights, asked who they are once the pull has ended. */
+function askedAs(rights: Rights): AskedAgain {
+  return () => Promise.resolve({ rights, email: null });
+}
+
 /** A reading before and the one a refresh brings: one task renamed, one new, two gone; and the copy that knows Dana. */
 function makeRefresh() {
   const items = [makeMilestone({ title: 'Launched' }), makeMilestone({ key: 'AC-9' })];
@@ -236,7 +242,7 @@ function makeRefresh() {
 
 test('a refresh sums up what came among what the asker may see, against the reading before it', async () => {
   const { after, sources } = makeRefresh();
-  const summed = (rights: Rights) => refreshSummary(sources, { rights, email: null });
+  const summed = (rights: Rights) => refreshSummary(sources, askedAs(rights));
   assert.deepEqual(
     [await summed(OWNERS_RIGHTS), await summed(SITE_ONLY)],
     [
@@ -259,8 +265,8 @@ test('a refresh sums up what came among what the asker may see, against the read
 
 test('a refresh answers the plan it brought, narrowed to what the asker may see', async () => {
   const { after, sources } = makeRefresh();
-  const { plan, notes, problems } = await refreshPlan(sources, { rights: SITE_ONLY, email: null });
-  const whole = await refreshPlan(sources, { rights: OWNERS_RIGHTS, email: null });
+  const { plan, notes, problems } = await refreshPlan(sources, askedAs(SITE_ONLY));
+  const whole = await refreshPlan(sources, askedAs(OWNERS_RIGHTS));
   assert.deepEqual(whole, { ...after, problems });
   assert.deepEqual(
     problems.map(({ id }) => id),
@@ -277,7 +283,7 @@ test('a refresh that read only a part says so to anyone, and names no project', 
   const sync = { source: 'Board', timezone: 'Europe/Kyiv', failure: 'part', error: 'part' } as const;
   const refresh = () => Promise.resolve({ ...after, plan: { ...after.plan, sync } });
   const part = { ...sources, plans: { ...sources.plans, refresh } };
-  const { notes } = await refreshSummary(part, { rights: SITE_ONLY, email: null });
+  const { notes } = await refreshSummary(part, askedAs(SITE_ONLY));
   assert.deepEqual(notes, [
     'Priorities not read: Payments: P-9: down',
     'Some of the chosen projects could not be read; the others are up to date',

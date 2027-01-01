@@ -12,14 +12,15 @@
  * as `GET` does; 403 as `POST`, 400 for a body that is not one, 422 for a moment later than now. `GET` answers
  * `{"backup": {"at": <ISO 8601, or null>}}`, and `{"backup": null}` to one who may not save it.
  *
- * @security the data of every workspace of the copy - its owner alone is given it, and nobody else is told of it
+ * @security the data of every workspace of the copy - only its owner is given it, one who still is once the file is made,
+ *   and nobody else is told of it
  */
 import type { Hono } from 'hono';
 import type { Backup } from '../application/backup.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { failed, json, withBody, type Bound, type Ctx } from './answering.ts';
 import { firstLine, invalid, isMalformed, MAX_BODY, savedMoment } from './bodies.ts';
-import { mayTouchCopy } from './rights.ts';
+import { mayTouchCopy, refusedByNow } from './rights.ts';
 import type { Services } from './services.ts';
 
 /** The file as an answer, what is told of it in a header beside it. */
@@ -44,7 +45,11 @@ const isCalledOff = (error: unknown): boolean => error instanceof Error && error
 /** The file made and given, or why it is not; one whose asker left is no failure of the server's. */
 async function saved(c: Ctx, services: Services): Promise<Response> {
   try {
-    return attached(c, await services.backup.take(c.req.raw.signal));
+    const made = await services.backup.take(c.req.raw.signal);
+    const refused = await refusedByNow(c);
+    if (refused === null) return attached(c, made);
+    await made.content.cancel();
+    return json(c, 403, { error: refused });
   } catch (error: unknown) {
     if (isCalledOff(error)) return new Response(null, { status: LEFT });
     if (error instanceof RefusedError) return json(c, 422, { error: error.message });

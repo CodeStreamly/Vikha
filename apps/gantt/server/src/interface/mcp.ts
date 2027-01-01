@@ -31,15 +31,24 @@ import {
   verifyBearerToken,
   type AuthInfo,
   type OAuthTokenVerifier,
+  type ServerExtension,
 } from '@modelcontextprotocol/server';
 import type { Hono } from 'hono';
+import { NoLongerInError } from '../application/author.ts';
 import type { TokenService } from '../application/tokens.ts';
 import { scopeOf, type AgentRights } from '../domain/access.ts';
 import { planEventsExtension } from './agentEvents.ts';
 import { hasAgentKey, keyDigest } from './agentKey.ts';
 import type { Caller } from './agentAnswers.ts';
 import type { AgentPlace, AgentPlaces } from './agentPlaces.ts';
-import { keyPrincipal, openedBy, principalIn, tokenPrincipal, type OpenedWorkspace } from './agentReach.ts';
+import {
+  keyPrincipal,
+  openedBy,
+  principalIn,
+  tokenPrincipal,
+  whyOpensNone,
+  type OpenedWorkspace,
+} from './agentReach.ts';
 import { agentServer } from './agentTools.ts';
 import type { Bound, Ctx } from './answering.ts';
 import { isOwnerOfCopy } from './copyOwner.ts';
@@ -59,10 +68,6 @@ function scopesOf(rights: AgentRights): string[] {
 /** Why a call without a credential that works is refused. */
 const WHY =
   "An agent connects through the copy's sign-in, or with the workspace's key, which its owner issues in Settings";
-
-/** Why a token of a grant whose person is no longer in the workspace is refused. */
-const LEFT =
-  'The person who allowed this client is not in the workspace, or was never recorded: someone in it allows the client again';
 
 /** Why a credential of one workspace is refused at the address of another. */
 const ANOTHER = "This credential is of another workspace: use that one's address, or the copy's own";
@@ -98,36 +103,41 @@ function verifierFor(c: Ctx, served: ServedWorkspaces, resource: URL): OAuthToke
 
 /** Where the credential's agent works at this address: one place at least, the call noted when it is the only one. */
 async function placesOf(c: Ctx, served: ServedWorkspaces, verified: AuthInfo): Promise<AgentPlaces> {
-  const opened = await openedBy(served, principalIn(verified));
+  const principal = principalIn(verified);
+  const opened = await openedBy(served, principal);
+  if (opened.length === 0) throw new OAuthError(OAuthErrorCode.InvalidToken, await whyOpensNone(served, principal));
   const [first, ...others] = opened.filter(({ services }) => !isOfAnother(c, services));
-  if (first === undefined) throw new OAuthError(OAuthErrorCode.InvalidToken, opened.length === 0 ? LEFT : ANOTHER);
+  if (first === undefined) throw new OAuthError(OAuthErrorCode.InvalidToken, ANOTHER);
   const placed = (one: OpenedWorkspace): AgentPlace => placeOf(c, served, [verified, one]);
   const only = placed(first);
   if (others.length === 0) await only.noteUse();
   return [only, ...others.map(placed)];
 }
 
-/** The verified credential with where its agent works, or the SDK's challenge answer, with the request's id on it. */
-async function admitted(c: Ctx, served: ServedWorkspaces): Promise<[AuthInfo, AgentPlaces] | Response> {
+/** The SDK's challenge that answers this refusal, with the request's id on it. */
+function challenged(c: Ctx, refusal: OAuthError): Response {
+  const resourceMetadataUrl = getOAuthProtectedResourceMetadataUrl(resourceOf(c));
+  const answer = bearerAuthChallengeResponse(refusal, { resourceMetadataUrl });
+  answer.headers.set('Cache-Control', 'no-store');
+  answer.headers.set('X-Request-Id', c.get('requestId'));
+  return answer;
+}
+
+/**
+ * The verified credential the call came with.
+ *
+ * @throws OAuthError when it is none, or works no more.
+ */
+async function verifiedOf(c: Ctx, served: ServedWorkspaces): Promise<AuthInfo> {
   const resource = resourceOf(c);
-  const resourceMetadataUrl = getOAuthProtectedResourceMetadataUrl(resource);
   const header = c.req.header('Authorization');
-  try {
-    if (header !== undefined && !/^Bearer \S+$/u.test(header)) throw new OAuthError(OAuthErrorCode.InvalidToken, WHY);
-    await served.first().workspace.heldAsKept();
-    const verified = await verifyBearerToken(header ?? null, {
-      verifier: verifierFor(c, served, resource),
-      expectedResource: resource,
-      resourceMetadataUrl,
-    });
-    return [verified, await placesOf(c, served, verified)];
-  } catch (error: unknown) {
-    if (!(error instanceof OAuthError)) throw error;
-    const answer = bearerAuthChallengeResponse(error, { resourceMetadataUrl });
-    answer.headers.set('Cache-Control', 'no-store');
-    answer.headers.set('X-Request-Id', c.get('requestId'));
-    return answer;
-  }
+  if (header !== undefined && !/^Bearer \S+$/u.test(header)) throw new OAuthError(OAuthErrorCode.InvalidToken, WHY);
+  await served.first().workspace.heldAsKept();
+  return verifyBearerToken(header ?? null, {
+    verifier: verifierFor(c, served, resource),
+    expectedResource: resource,
+    resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resource),
+  });
 }
 
 /**
@@ -160,9 +170,58 @@ function placeOf(c: Ctx, served: ServedWorkspaces, [authInfo, opened]: [AuthInfo
     canReachCopy: isCopyReachedFrom(c, served, opened),
     ownsCopy: () => isOwnerOfCopy(c, served.first(), asking),
     entry: resourceOf(c),
+    again: callingAgain(c, served, [authInfo, opened]),
     ...reach,
   };
   return { services, caller, noteUse };
+}
+
+/** The way to ask who calls in this workspace once a wait is over: the caller its credential makes there then. */
+function callingAgain(c: Ctx, served: ServedWorkspaces, [authInfo, was]: [AuthInfo, OpenedWorkspace]): Caller['again'] {
+  const id = was.services.workspace.held()?.id;
+  return async () => {
+    const principal = principalIn(authInfo);
+    const opened = await openedBy(served, principal);
+    const still = opened.find(({ services }) => services.workspace.held()?.id === id);
+    if (still === undefined) throw new NoLongerInError(await whyOpensNone(served, principal));
+    return placeOf(c, served, [authInfo, still]).caller;
+  };
+}
+
+/** What the copy serves its agents with: its workspaces, the plan's events, and where an error is told. */
+interface Serving {
+  readonly served: ServedWorkspaces;
+  readonly events: ServerExtension;
+  readonly onerror: (error: Error) => void;
+}
+
+/**
+ * The answer to the call of whoever holds this credential.
+ *
+ * @security a call that takes its time - the SDK makes the server once the whole call has come, and only then is it
+ *   asked where the credential works and with whose rights
+ *
+ * @throws OAuthError when it works nowhere, and what asking fails with: neither is a failure of the SDK's.
+ */
+async function answeredTo(c: Ctx, { served, events, onerror }: Serving, authInfo: AuthInfo): Promise<Response> {
+  const asking: { places?: Promise<AgentPlaces>; failure?: unknown } = {};
+  const placed = async (): Promise<AgentPlaces> => {
+    asking.places = placesOf(c, served, authInfo);
+    try {
+      return await asking.places;
+    } catch (error: unknown) {
+      asking.failure = error;
+      throw error;
+    }
+  };
+  const handler = createMcpHandler(async () => agentServer(await placed(), [events]), {
+    onerror: (error) => {
+      if (error !== asking.failure) onerror(error);
+    },
+  });
+  const answer = await handler.fetch(c.req.raw, { authInfo });
+  await asking.places;
+  return answer;
 }
 
 /**
@@ -181,10 +240,11 @@ export function mcpRoutes(app: Hono<Bound>, served: ServedWorkspaces): void {
   };
   const events = planEventsExtension(served, onerror);
   app.all('/mcp', async (c) => {
-    const agent = await admitted(c, served);
-    if (agent instanceof Response) return agent;
-    const [authInfo, places] = agent;
-    const handler = createMcpHandler(() => agentServer(places, [events]), { onerror });
-    return handler.fetch(c.req.raw, { authInfo });
+    try {
+      return await answeredTo(c, { served, events, onerror }, await verifiedOf(c, served));
+    } catch (error: unknown) {
+      if (error instanceof OAuthError) return challenged(c, error);
+      throw error;
+    }
   });
 }

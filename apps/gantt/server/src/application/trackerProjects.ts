@@ -9,7 +9,7 @@
  * says, as of any pull.
  *
  * @security the tracker's projects and its token - the list is told only to one who makes projects, judged by the
- *   caller; the token goes to the tracker's own address and into no answer
+ *   caller again once the tracker has answered; the token goes to the tracker's own address and into no answer
  */
 import type { TrackerListed } from '@vikha/domain';
 import type { ProjectMade } from '../domain/makingProjects.ts';
@@ -19,7 +19,7 @@ import { RefusedError } from '../domain/recording.ts';
 import { settingsRunning } from '../domain/settingsRunning.ts';
 import { signInRunning, type TrackerSignIn } from '../domain/trackerCheck.ts';
 import { originOf, type Workspace } from '../domain/workspace.ts';
-import type { Asker } from './author.ts';
+import type { AskedAgain } from './author.ts';
 import { NotConnectedError, type ErrorReporter } from './ports.ts';
 import { TrackerCheck } from './trackerCheck.ts';
 import { TrackerMatchService } from './trackerMatch.ts';
@@ -52,27 +52,31 @@ export class TrackerProjectsService {
   }
 
   /**
-   * Every project the workspace's account sees in the tracker, by name, each taken or not.
+   * Every project the workspace's account sees in the tracker, by name, each taken or not, for whoever asks once the
+   * tracker has answered.
    *
-   * @throws NotConnectedError when no tracker is connected; RefusedError when it does not answer, saying why.
+   * @throws NotConnectedError when no tracker is connected; RefusedError when it does not answer, saying why; what
+   * asking again does.
    */
-  async list({ rights }: Asker): Promise<TrackerListed> {
+  async list(asked: AskedAgain): Promise<TrackerListed> {
     const { copy, accounts } = this.#over;
     const [held, signIn] = this.#connected();
     const { fixed, projects } = copy.parts();
     const { who, projects: found } = await accounts.listed(signIn);
+    const { rights } = await asked();
     const chosen = settingsRunning(held, fixed).tracker.projects;
     const beside = { known: await projects.known(), chosen, rights };
     return { account: who, projects: listedFor(found, beside) };
   }
 
   /**
-   * Make a project of the tracker's one with this key, and start to read its tasks.
+   * Make a project of the tracker's one with this key, by whoever asks once the tracker has answered, and start to read
+   * its tasks.
    *
    * @throws NotConnectedError when no tracker is connected; TrackerProjectTakenError when it is taken; RefusedError
-   * (its message goes to the form) when the tracker shows no such project, and as any project made.
+   * (its message goes to the form) when the tracker shows no such project; what asking again does, and as any project made.
    */
-  async pick(asker: Asker, { key, ...asked }: KeyPicked, change: ProjectMade): Promise<ProjectShown> {
+  async pick(again: AskedAgain, { key, ...asked }: KeyPicked, change: ProjectMade): Promise<ProjectShown> {
     const { copy, accounts } = this.#over;
     const [, signIn] = this.#connected();
     if (copy.parts().fixed.project !== undefined) {
@@ -82,6 +86,7 @@ export class TrackerProjectsService {
     if (found === null) {
       throw new RefusedError(`The tracker shows no project ${key} to this account: it is gone, or closed to it`);
     }
+    const asker = await again();
     const made = await copy.keptBeside(() => copy.parts().projects.pick(asker, { found, asked }, change));
     void this.#pulled();
     return made;

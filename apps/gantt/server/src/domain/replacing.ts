@@ -4,10 +4,15 @@
  * What an exchange of a client's code puts an end to, and what of it goes on with the new tokens.
  *
  * @remarks
- * A client signed in anew keeps one connection. Where the code names the client and the same person, what stood ends.
- * The connections that stood there are replaced as a whole: their grants the code says nothing of were not shown to the
- * person, so the client works on there by the new connection, one grant in a workspace. A grant for another MCP entry
- * (a workspace's own address) stays with the tokens it has, since the new ones are not for it.
+ * Where the code names the client and the same person, what stood ends, and the connections that stood there are
+ * replaced. Of what else they gave, the grants of the people the code lets the client in for were not shown to them, so
+ * the client works on there by the new connection, one grant in a workspace. Two kinds stay with the tokens they have:
+ * a grant for another MCP entry (a workspace's own address), since the new tokens are not for it, and a grant of
+ * anybody else, whom the code does not name as letting the client in: they may be signed in no more.
+ *
+ * @security the workspaces a client signed in anew works in - only those given by the people who stand in its code with
+ *   rights, which a place has only through a live sign-in (`application/knownWorkspaces.ts`); on a copy without
+ *   sign-in, where nobody is named, those given by nobody
  */
 import type { Grant, IssuedCode } from './access.ts';
 
@@ -35,9 +40,10 @@ export function replacedBy<G extends Standing>(
     code.places.some(({ workspace, person }) => workspace === grant.workspace && person?.email === grant.person?.email);
   const named = live.filter(isNamed);
   const replaced = new Set(named.map((grant) => grant.connection));
-  const rest = live.filter(
-    (grant) => !isNamed(grant) && replaced.has(grant.connection) && grant.resource === code.resource,
-  );
-  const given = new Set(code.places.filter(({ rights }) => rights !== null).map(({ workspace }) => workspace));
+  const givenAt = code.places.filter(({ rights }) => rights !== null);
+  const givers = new Set(givenAt.map(({ person }) => person?.email));
+  const isTheirs = (grant: G): boolean => replaced.has(grant.connection) && givers.has(grant.person?.email);
+  const rest = live.filter((grant) => !isNamed(grant) && isTheirs(grant) && grant.resource === code.resource);
+  const given = new Set(givenAt.map(({ workspace }) => workspace));
   return { ended: [...named, ...rest], carried: latestOfEach(rest.filter(({ workspace }) => !given.has(workspace))) };
 }

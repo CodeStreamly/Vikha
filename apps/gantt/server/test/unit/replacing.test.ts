@@ -36,17 +36,14 @@ const PLACES = [
   makeCodePlace({ workspace: 'quill-1', rights: null, person: makeGrantPerson() }),
 ];
 
-test('what the code names ends, what it leaves too, and the rest of their connections goes on', () => {
+test('what the code names ends, what it leaves too, and what its people gave beside it goes on', () => {
   const live = [
     makeStanding('acme'),
     makeStanding('quillbrook', { workspace: 'quill-1' }),
     makeStanding('lumen', { workspace: 'lumen-1' }),
     makeStanding('omar', { workspace: 'quill-1', person: omar }),
   ];
-  assert.deepEqual(names(PLACES, live), [
-    ['acme', 'quillbrook', 'lumen', 'omar'],
-    ['lumen', 'omar'],
-  ]);
+  assert.deepEqual(names(PLACES, live), [['acme', 'quillbrook', 'lumen'], ['lumen']]);
 });
 
 test('a connection the code names nothing of stays, and so does a grant for another MCP entry', () => {
@@ -67,5 +64,49 @@ test('of several in one workspace the last goes on, and none where the code lets
     makeStanding('sooner', { workspace: 'lumen-1', connection: 'two', connectedAt: 2 }),
     makeStanding('omar', { connection: 'two', person: omar }),
   ];
-  assert.deepEqual(names(PLACES, live), [['acme', 'quillbrook', 'later', 'sooner', 'omar'], ['later']]);
+  assert.deepEqual(names(PLACES, live), [['acme', 'quillbrook', 'later', 'sooner'], ['later']]);
+});
+
+test('a grant of a person the code does not let the client in for stays with the tokens it has', () => {
+  const live = [
+    makeStanding('acme'),
+    makeStanding('lumen', { workspace: 'lumen-1', person: omar }),
+    makeStanding('nobody', { workspace: 'lumen-1', person: null }),
+  ];
+  assert.deepEqual(names(PLACES, live), [['acme'], []]);
+});
+
+test('one whose place the code only leaves has that place ended and nothing carried over', () => {
+  const places = [
+    makeCodePlace({ person: makeGrantPerson() }),
+    makeCodePlace({ workspace: 'quill-1', rights: null, person: omar }),
+  ];
+  const live = [
+    makeStanding('quillbrook', { workspace: 'quill-1', person: omar }),
+    makeStanding('lumen', { workspace: 'lumen-1', person: omar }),
+    makeStanding('dana', { workspace: 'lumen-1' }),
+  ];
+  assert.deepEqual(names(places, live), [['quillbrook', 'dana'], ['dana']]);
+});
+
+test('each of the two people a code lets the client in for keeps what they gave beside it', () => {
+  const places = [makeCodePlace({ person: makeGrantPerson() }), makeCodePlace({ workspace: 'quill-1', person: omar })];
+  const live = [
+    makeStanding('acme'),
+    makeStanding('lumen', { workspace: 'lumen-1' }),
+    makeStanding('omar', { workspace: 'studio-1', person: omar }),
+  ];
+  assert.deepEqual(names(places, live), [
+    ['acme', 'lumen', 'omar'],
+    ['lumen', 'omar'],
+  ]);
+});
+
+test('on a copy without sign-in what nobody is named for goes on, and what a person gave stays', () => {
+  const live = [
+    makeStanding('acme', { person: null }),
+    makeStanding('lumen', { workspace: 'lumen-1', person: null }),
+    makeStanding('omar', { workspace: 'quill-1', person: omar }),
+  ];
+  assert.deepEqual(names([makeCodePlace()], live), [['acme', 'lumen'], ['lumen']]);
 });

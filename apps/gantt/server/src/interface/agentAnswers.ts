@@ -9,6 +9,7 @@
  * anything else is reported and answered with a line that holds no detail.
  */
 import { OutOfReachError } from '../domain/seen.ts';
+import { NoLongerInError } from '../application/author.ts';
 import { NotFoundError } from '../application/money.ts';
 import { NotConnectedError, StoreAwayError } from '../application/ports.ts';
 import { ConflictError } from '../domain/conflict.ts';
@@ -47,7 +48,7 @@ export function refusal(message: string): Answer {
 /** The refusals the page would show, answered to an agent with their message. */
 const READABLE = [
   ...[RefusedError, ConflictError, NotOwnerError],
-  ...[OutOfReachError, DecisionRefusedError, NotTheirsError, NamingRefusedError, NotConnectedError],
+  ...[OutOfReachError, NoLongerInError, DecisionRefusedError, NotTheirsError, NamingRefusedError, NotConnectedError],
 ];
 
 /**
@@ -99,6 +100,12 @@ export interface Caller extends Reach {
   /** Whether the person they act for is the copy's owner, asked of the store when a tool changes what the copy shares. */
   readonly ownsCopy: () => Promise<boolean>;
   readonly entry: URL;
+  /**
+   * Who calls once a wait is over, by what the credential opens then.
+   *
+   * @throws NoLongerInError when it opens this workspace no more.
+   */
+  readonly again: () => Promise<Caller>;
 }
 
 /** What a caller other than the owner is told when it calls a tool only the owner may. */

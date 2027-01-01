@@ -49,6 +49,6 @@ test('#492 AC5: a task kept in Vikha is read with its priority and its labels, a
 });
 
 test('a refresh that brings the same tasks says none changed, whatever of them an agent is not told', async () => {
-  const { sinceLastRead } = await refreshSummary(sourcesOf(makeBoth()), OWNER);
+  const { sinceLastRead } = await refreshSummary(sourcesOf(makeBoth()), () => Promise.resolve(OWNER));
   assert.deepEqual(sinceLastRead, { added: 0, changed: 0, removed: 0 });
 });

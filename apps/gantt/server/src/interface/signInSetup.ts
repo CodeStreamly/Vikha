@@ -102,15 +102,21 @@ async function written(c: Ctx, first: Services, { by, what }: { by: SignedIn; wh
   await workspace.edit(unchanged, setupLine(by, what));
 }
 
-/** `PUT /api/copy/sign-in`: the client put on trial, answered with how the sign-in stands after it. */
-function saved(c: Ctx, first: Services, setting: Setting): Promise<Response> {
-  const { setup, person } = setting;
-  return bodyAnswered(c, { limit: MAX_BODY, forbidding: null }, async (text) => {
-    if (!(await setup.save(read(SAVE, text), person.name)))
-      return json(c, 400, { error: NO_SECRET, reason: NO_SECRET_KEPT });
-    await written(c, first, { by: person, what: 'client saved' });
-    return json(c, 200, await viewOf(c, setting));
-  });
+/**
+ * `PUT /api/copy/sign-in`: the client put on trial, answered with how the sign-in stands after it.
+ *
+ * @security whose the copy is - asked again once the whole body has come
+ */
+function saved(c: Ctx, first: Services): Promise<Response> {
+  const put = (text: string): Promise<Response> =>
+    forOwner(c, first, async (setting) => {
+      const { setup, person } = setting;
+      if (!(await setup.save(read(SAVE, text), person.name)))
+        return json(c, 400, { error: NO_SECRET, reason: NO_SECRET_KEPT });
+      await written(c, first, { by: person, what: 'client saved' });
+      return json(c, 200, await viewOf(c, setting));
+    });
+  return bodyAnswered(c, { limit: MAX_BODY, forbidding: null }, put);
 }
 
 /** What a delete forgets: how, answering whether there was anything to forget, and its line in the history. */
@@ -137,7 +143,7 @@ function forgetting(first: Services, { forget, what }: Forgetting): (c: Ctx) => 
 /** The routes that set up the copy's own sign-in, `first` the services of the copy's first workspace. */
 export function signInSetupRoutes(app: Hono<Bound>, first: Services): void {
   app.get('/api/copy/sign-in', (c) => forOwner(c, first, async (setting) => json(c, 200, await viewOf(c, setting))));
-  app.put('/api/copy/sign-in', (c) => forOwner(c, first, (setting) => saved(c, first, setting)));
+  app.put('/api/copy/sign-in', (c) => forOwner(c, first, () => saved(c, first)));
   app.delete('/api/copy/sign-in/trial', forgetting(first, DROP));
   app.delete('/api/copy/sign-in', forgetting(first, REMOVE));
 }

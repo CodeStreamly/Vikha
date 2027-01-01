@@ -28,9 +28,8 @@ import { CachedBuilds } from './infrastructure/imageBuilds.ts';
 import { CachedReleases, RegistryReleases } from './infrastructure/registry.ts';
 import { EnvFileVersion, ScriptUpgrade, type Script } from './infrastructure/upgradeScript.ts';
 import { serveUpdater } from './interface/updater.ts';
-import { isOnOwnMachine } from './copySignIn.ts';
+import { isOnOwnMachine, tokenFile } from './copySignIn.ts';
 import { value, type Env } from './environment.ts';
-import { tokenFile } from './parts.ts';
 import { imageBuild } from './updateEnvironment.ts';
 import { secretIn, start, VERSION_FILE, wire } from './wiring.ts';
 

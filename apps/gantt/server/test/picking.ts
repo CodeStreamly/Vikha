@@ -77,3 +77,8 @@ export async function pickedBy(dana: DanasClient, body = makePickBody()): Promis
   await setImmediate();
   return answered;
 }
+
+/** Each answer of this tracker comes once `meanwhile` is done, which starts when the tracker is asked. */
+export function answeringAfter(jira: FakeJira, meanwhile: () => Promise<void>): void {
+  Object.defineProperty(jira, 'answering', { get: meanwhile });
+}

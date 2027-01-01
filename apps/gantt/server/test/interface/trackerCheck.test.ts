@@ -224,8 +224,9 @@ test('a copy that holds no workspace checks nothing', async () => {
   const jira = new FakeJira();
   const check = new TrackerCheck(copy, new JiraAccounts(jira.send));
   const asked = { site: 'https://acme.example', email: makeEmail('pm'), token: 'typed-1' };
-  const message = 'This copy holds no workspace';
-  await assert.rejects(check.check(OWNERS_RIGHTS, asked), { name: 'RefusedError', message });
+  const refused = { name: 'RefusedError', message: 'This copy holds no workspace' };
+  const again = () => Promise.resolve({ rights: OWNERS_RIGHTS, email: null });
+  await assert.rejects(check.check(OWNERS_RIGHTS, asked, again), refused);
   assert.deepEqual(jira.asked, []);
 });
 

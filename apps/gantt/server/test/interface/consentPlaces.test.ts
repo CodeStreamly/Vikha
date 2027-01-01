@@ -26,6 +26,7 @@ import {
   rowsIn,
   standing,
   toConnections,
+  type LettingIn,
 } from '../lettingIn.ts';
 import { makeMembership } from '../switching.ts';
 
@@ -146,18 +147,35 @@ test('AC5: a workspace whose sign-in ran out tells what the client may do there,
   );
 });
 
-test('AC5: where the window did not show the client it goes on, by its new tokens and as one with the rest', async () => {
-  const { browser, allow, exchange, foundWith, store } = await letIntoBoth();
-  givenIn(store, 'quill-1', makeOmar());
-  await allow([{ id: 'workspace-1', rights: 'read' }]);
-  await exchange('secret-4');
-  const stood = standing(store);
-  const before = await foundWith();
+/** What Settings → Connections says of the client's other workspaces, and the client's grants once it is let go everywhere. */
+async function letGo({ browser, store }: LettingIn): Promise<[elsewhere: unknown, left: string[]]> {
   const [told] = z.array(z.object({ elsewhere: z.unknown() })).parse(reachIn(await toConnections(browser)));
   await toConnections(browser, { path: '/client-3/everywhere', method: 'DELETE' });
+  return [told?.elsewhere, standing(store)];
+}
+
+test('AC5: where the window did not show the client it goes on, by its new tokens and as one with the rest', async () => {
+  const made = await letIntoBoth({ Ola: [makeMembership({ id: 'workspace-1' }), makeQuillbrook()] });
+  made.workspaces.memberships.forEach((theirs) => theirs.splice(1));
+  await made.allow([{ id: 'workspace-1', rights: 'read' }]);
+  await made.exchange('secret-4');
   assert.deepEqual(
-    [stood, before, told?.elsewhere, standing(store)],
-    [['workspace-1 read Ola', 'quill-1 read Omar'], 401, true, []],
+    [standing(made.store), await made.foundWith(), await letGo(made)],
+    [['workspace-1 read Ola', 'quill-1 read Ola'], 401, [true, []]],
+  );
+});
+
+test('AC5: where somebody else let the client in it stays as they let it in, apart from what this person gives', async () => {
+  const made = await letIntoBoth();
+  givenIn(made.store, 'quill-1', makeOmar());
+  await made.allow([{ id: 'workspace-1', rights: 'read' }]);
+  await made.exchange('secret-4');
+  assert.deepEqual(
+    [standing(made.store), await letGo(made)],
+    [
+      ['quill-1 read Omar', 'workspace-1 read Ola'],
+      [undefined, ['quill-1 read Omar']],
+    ],
   );
 });
 

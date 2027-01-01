@@ -69,9 +69,10 @@ export interface AgentConnections {
    * Let the client into the workspaces of the code and keep its first tokens there, at once: the rights it has in each.
    *
    * @remarks
-   * What the same client had there by the same people ends, in the workspaces it leaves too, and what else those
-   * connections gave goes on in the new one (`domain/replacing.ts`). No rights, changing nothing, if the code was
-   * redeemed or lets the client in nowhere any more.
+   * What the same client had there by the same people ends, in the workspaces it leaves too, and what else the people
+   * who let it in gave those connections goes on in the new one; what anybody else gave stays as it is
+   * (`domain/replacing.ts`). No rights, changing nothing, if the code was redeemed or lets the client in nowhere any
+   * more.
    */
   redeem(code: string, at: number, tokens: readonly IssuedToken[]): Promise<AgentRights[]>;
   /**

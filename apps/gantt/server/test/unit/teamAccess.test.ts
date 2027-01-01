@@ -12,6 +12,7 @@ import { TeamAccess } from '../../src/application/teamAccess.ts';
 import type { RoleAsked } from '../../src/domain/changingRoles.ts';
 import { NotAllowedError } from '../../src/domain/members.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
+import type { PlanGround } from '../../src/domain/rights.ts';
 import { makeAdded, makeOwnRole, makeRemoved, makeSeat } from '../changingRoles.ts';
 import { makeSeedTeam, openCopy, openKeptCopy } from '../copying.ts';
 import { copyOver, MemoryMembers } from '../memoryMembers.ts';
@@ -85,6 +86,16 @@ test('of two changes at once the second is judged on what the first left, whoeve
   );
 });
 
+test('what a member may do goes by what the workspace lets their role do', async () => {
+  const { access, omar } = await withOmarGiving();
+  const plain = new TeamAccess((await openKeptCopy()).copy, new MemoryMembers());
+  const may = [await access.rightsOf(omar, omar.email), await plain.rightsOf(omar, omar.email)];
+  assert.deepEqual(
+    may.map((rights) => rights.may('roles', 'change')),
+    [true, false],
+  );
+});
+
 test('one whose right to change people is taken away meanwhile changes nobody', async () => {
   const { access, omar } = await withOmarGiving();
   const told = await Promise.allSettled([
@@ -124,6 +135,40 @@ test('a plan that cannot be read leaves no project to somebody on one, and why i
     [rights.seen, projects, people, reports.reports.slice(0, 1)],
     [[], [], [], [[away, { action: 'read the plan the rights are of' }]]],
   );
+});
+
+/** Dana's place while the plan is pulled. */
+const FINANCE = { person: 'dev-1', role: 'finance' } as const;
+
+/** The access of a copy whose plan is being pulled, Dana finance there; the pull's end, which her place changes before. */
+async function whilePulled(change: (store: MemoryMembers) => Promise<void>): Promise<TeamAccess> {
+  const { copy } = await openKeptCopy();
+  const store = new MemoryMembers();
+  await store.keep('workspace-1', { member: makeSeat('dana', FINANCE), by: makeEmail('nadia'), note: '' });
+  const ground = async (): Promise<PlanGround> => {
+    await change(store);
+    return { projects: [{ id: 'site', team: ['dev-1'] }], people: [{ id: 'dev-1' }] };
+  };
+  return new TeamAccess(copyOver(copy, { ground }), store);
+}
+
+test('one who left while the plan was pulled has no rights once it has come, nor has a client they let in', async () => {
+  const left = { member: makeSeat('dana', { ...FINANCE, state: 'left' }), by: makeEmail('nadia'), note: '' };
+  const access = await whilePulled((store) => store.keep('workspace-1', left));
+  const again = await whilePulled((store) => store.keep('workspace-1', left));
+  assert.deepEqual([await access.rightsNow(makeEmail()), await again.grantedRights(makeEmail())], [null, null]);
+});
+
+test('a role changed while the plan was pulled gives the rights it has once the plan has come', async () => {
+  const seesPayments = async (meanwhile: (store: MemoryMembers) => void): Promise<boolean | undefined> => {
+    const access = await whilePulled((store) => {
+      meanwhile(store);
+      return Promise.resolve();
+    });
+    return (await access.rightsNow(makeEmail()))?.may('payments', 'see', 'site');
+  };
+  const isStillSeen = await seesPayments((store) => store.held.push({ id: 'finance', name: null, can: {} }));
+  assert.deepEqual([await seesPayments(() => undefined), isStillSeen], [true, false]);
 });
 
 test('a role made is kept with who made it, and a member with it is told by its mark', async () => {

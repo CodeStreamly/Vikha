@@ -26,6 +26,13 @@ import type { Viewer } from '../domain/seen.ts';
 import { keyDigest } from './agentKey.ts';
 import type { ServedWorkspaces, Services } from './services.ts';
 
+/** Why a token of a grant whose person is no longer in the workspace is refused. */
+const LEFT =
+  'The person who allowed this client is not in the workspace, or was never recorded: someone in it allows the client again';
+
+/** Why a credential that works no longer itself is refused: a token past its time or revoked, a key replaced by another. */
+const WORN = 'This token or key works no longer: renew the token, or take the key the workspace has now';
+
 /** What an agent reads and does with: the rights, and the person it acts for (none for the owner's). */
 export interface Reach {
   readonly rights: Rights;
@@ -93,8 +100,8 @@ export function principalIn(verified: AuthInfo | undefined): string | null {
 async function reachOfGrant(services: Services, grant: Pick<Grant, 'person'>): Promise<Reach | null> {
   const { person } = grant;
   if (person === null) return services.signIn === null ? ownersReach(services) : null;
-  const member = await services.team.grantedAs(person.email);
-  return member?.state === 'active' ? { rights: await services.team.rightsOf(member, person.email), person } : null;
+  const rights = await services.team.grantedRights(person.email);
+  return rights && { rights, person };
 }
 
 /** The workspace opened with the key of this digest, with the owner's reach; none once the key was replaced. */
@@ -129,4 +136,11 @@ export async function openedBy(
   if (principal?.startsWith(KEY) === true) return openedByKey(served, principal.slice(KEY.length));
   const digest = principal?.match(TOKEN)?.[2];
   return digest === undefined ? [] : openedByToken(served, digest);
+}
+
+/** Why the credential of this principal opens no workspace: it works no longer itself, or those it was let in by left. */
+export async function whyOpensNone(served: ServedWorkspaces, principal: string | null): Promise<string> {
+  const digest = principal?.match(TOKEN)?.[2];
+  if (digest === undefined) return WORN;
+  return (await served.first().tokens.stillGood(digest)) === null ? WORN : LEFT;
 }

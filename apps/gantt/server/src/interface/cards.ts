@@ -43,8 +43,7 @@ function cardKept(c: Ctx, person: string): Promise<Response> {
 /** The asker's note kept as the body says. */
 function noteKept(c: Ctx): Promise<Response> {
   const services = servicesIn(c);
-  const asker = askerIn(c, services);
-  return saved(c, NOTE, (text) => keepNote(cardSources(services), noteSave(text), asker));
+  return saved(c, NOTE, (text) => keepNote(cardSources(services), noteSave(text), askerIn(c, services)));
 }
 
 /** The routes of the cards and the notes. */

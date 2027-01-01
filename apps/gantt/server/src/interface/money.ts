@@ -25,9 +25,9 @@ import { refusedWith } from './refusedWith.ts';
 import type { Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson } from './signIn.ts';
-import { authorOf, type Asker } from '../application/author.ts';
+import { authorOf, NoLongerInError, type Asker } from '../application/author.ts';
 import { keepSettings, readSettings, type SettingsSources } from '../application/sharedSettings.ts';
-import { askerIn, makerIn, namingRightsIn, rightsIn } from './rights.ts';
+import { askerIn, makerAgain, makerIn, namingRightsIn, rightsIn } from './rights.ts';
 
 /** A currency code. */
 const CURRENCY = /^[A-Z]{3,5}$/u;
@@ -57,21 +57,30 @@ export async function saved(c: Ctx, saving: Saving, save: (text: string) => Prom
   return withBody(c, MAX_BODY, (text) => savedAnswer(c, saving, () => save(text)));
 }
 
-/** The refusals a save answers with their message, each with its status. */
-const REFUSALS = [
-  [UnreadableCostError, 400],
-  [TrackerProjectTakenError, 409],
-  [NotConnectedError, 409],
-  [RefusedError, 422],
-  [ConflictError, 409],
-  [OutOfReachError, 403],
-  [NamingRefusedError, 403],
-  [LackingRightError, 403],
-  [DecisionRefusedError, 403],
-  [NotTheirsError, 403],
-  [RoleBeyondError, 403],
-  [NotAllowedError, 403],
+/** The refusals of who may not save it. */
+const FORBIDDEN = [
+  OutOfReachError,
+  NoLongerInError,
+  NamingRefusedError,
+  LackingRightError,
+  DecisionRefusedError,
+  NotTheirsError,
+  RoleBeyondError,
+  NotAllowedError,
 ] as const;
+
+/** The refusals a save answers with their message, by their status; the first that fits tells it. */
+const REFUSALS = [
+  [400, [UnreadableCostError]],
+  [409, [TrackerProjectTakenError, NotConnectedError, ConflictError]],
+  [422, [RefusedError]],
+  [403, FORBIDDEN],
+] as const;
+
+/** The status a refusal is answered with; undefined for an error that is none. */
+function statusOf(error: unknown): (typeof REFUSALS)[number][0] | undefined {
+  return REFUSALS.find(([, kinds]) => kinds.some((kind) => error instanceof kind))?.[0];
+}
 
 /** The saved thing with 200, or the error the page's form shows for what went wrong. */
 async function savedAnswer(c: Ctx, saving: Saving, save: () => Promise<unknown>): Promise<Response> {
@@ -80,7 +89,7 @@ async function savedAnswer(c: Ctx, saving: Saving, save: () => Promise<unknown>)
   } catch (error: unknown) {
     const wrong = malformed(saving.what, error);
     if (wrong !== null) return json(c, 400, { error: wrong });
-    const status = REFUSALS.find(([kind]) => error instanceof kind)?.[1];
+    const status = statusOf(error);
     if (status !== undefined && error instanceof Error)
       return json(c, status, { error: error.message, ...refusedWith(error) });
     if (error instanceof NotFoundError)
@@ -210,7 +219,7 @@ function madeProject(c: Ctx, services: Services): Promise<Response> {
     const { project, change } = projectAdd(text);
     const recorded = await authored(c, services, change);
     return 'key' in project
-      ? services.trackerProjects.pick(maker, project, recorded)
+      ? services.trackerProjects.pick(() => makerAgain(c, services), project, recorded)
       : services.projects.add(maker, project, recorded);
   });
 }

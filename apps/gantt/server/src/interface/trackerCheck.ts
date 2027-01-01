@@ -26,7 +26,7 @@ import { json, type Bound, type Ctx } from './answering.ts';
 import { answeredOrRefused, bodyAnswered } from './refusals.ts';
 import { refusedWith } from './refusedWith.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import { makerIn, rightsIn } from './rights.ts';
+import { askerAgain, makerAgain, makerIn, rightsIn } from './rights.ts';
 import type { Services } from './services.ts';
 import { askingPerson } from './signIn.ts';
 import { SITE, TEXT, TOKEN } from './workspaceBodies.ts';
@@ -41,14 +41,14 @@ const ASKED: z.ZodType<TrackerAsked> = z.object({ site: SITE, email: TEXT, token
 async function checked(c: Ctx, services: Services, text: string): Promise<Response> {
   if (askingPerson(c, services) === null) return json(c, 401, { error: 'Enter first' });
   const asked = ASKED.parse(JSON.parse(text));
-  return json(c, 200, await services.tracker.check(rightsIn(c), asked));
+  return json(c, 200, await services.tracker.check(rightsIn(c), asked, () => askerAgain(c, services)));
 }
 
 /** `GET /api/tracker/projects`: the projects of the tracker connected, each taken or not. */
 async function listed(c: Ctx, services: Services): Promise<Response> {
-  const maker = makerIn(c, services);
+  makerIn(c, services);
   try {
-    return json(c, 200, await services.trackerProjects.list(maker));
+    return json(c, 200, await services.trackerProjects.list(() => makerAgain(c, services)));
   } catch (error: unknown) {
     if (!(error instanceof NotConnectedError)) throw error;
     return json(c, 409, { error: error.message, ...refusedWith(error) });

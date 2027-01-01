@@ -12,13 +12,13 @@
  *   author is that person; only the workspace's key names another
  */
 import { z } from 'zod';
-import type { Asker } from '../application/author.ts';
+import type { AskedAgain, Asker } from '../application/author.ts';
 import { heldClock } from '../application/copyParts.ts';
 import type { NamingAsked } from '../domain/changingProjects.ts';
 import type { ProjectShown } from '../domain/projectShown.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { PROJECT_NAMED } from '../domain/needs.ts';
-import type { Caller } from './agentAnswers.ts';
+import { refusedFor, type Caller, type Hints } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { askerOf } from './agentReach.ts';
 import { AUTHOR, projectSaid, signed } from './agentRecords.ts';
@@ -27,6 +27,12 @@ import { CHANGES } from './agentWork.ts';
 import { MAKERS_ONLY } from './rights.ts';
 import type { Services } from './services.ts';
 import { PROJECT_KEY } from './workspaceBodies.ts';
+
+/** The hints of the tool that makes a project. */
+const MAKING: Hints = { ...ADDS, openWorldHint: true };
+
+/** The hints of the one that lists the tracker's. */
+const LISTING: Hints = { ...READS, openWorldHint: true };
 
 /** The names a project had. */
 const FORMER = z
@@ -89,6 +95,20 @@ function makerOf(caller: Caller): Asker {
   return askerOf(caller);
 }
 
+/**
+ * The same asked again once the tracker has answered; a caller the tool with these hints refuses by then is refused.
+ *
+ * @throws RefusedError then, and what asking the caller again and {@link makerOf} throw.
+ */
+function makerAgain(caller: Caller, hints: Hints): AskedAgain {
+  return async () => {
+    const now = await caller.again();
+    const refused = refusedFor({ hints }, now);
+    if (refused !== null) throw new RefusedError(refused);
+    return makerOf(now);
+  };
+}
+
 /** Make the project said: of the tracker's when its key is, else in Vikha, from today when no start is. */
 async function create(services: Services, sent: z.infer<typeof CREATE>, caller: Caller): Promise<ProjectShown> {
   const maker = makerOf(caller);
@@ -99,7 +119,7 @@ async function create(services: Services, sent: z.infer<typeof CREATE>, caller: 
     return services.projects.add(maker, { ...said, name, start: from, deadline }, change);
   }
   if (start !== undefined || deadline !== null) throw new RefusedError(TRACKERS_DAYS);
-  return services.trackerProjects.pick(maker, { ...said, name, key }, change);
+  return services.trackerProjects.pick(makerAgain(caller, MAKING), { ...said, name, key }, change);
 }
 
 /** Change the fields said of the project. */
@@ -119,7 +139,7 @@ async function change(services: Services, sent: z.infer<typeof CHANGE>, caller: 
 export const PROJECTS: readonly Registering[] = [
   tool({
     ...{ name: 'create_project', title: 'Make a project' },
-    hints: { ...ADDS, openWorldHint: true },
+    hints: MAKING,
     input: CREATE,
     description:
       'Makes a project and answers with it: one whose tasks are kept in Vikha, for which only name is needed, or one ' +
@@ -133,9 +153,12 @@ export const PROJECTS: readonly Registering[] = [
       'The projects the connected tracker shows the workspace’s account, to make one of with create_project: the key ' +
       'and the name of each, and whether it is taken already, with the project that has it where the person sees ' +
       'that one. For whoever may make projects in the workspace.',
-    hints: { ...READS, openWorldHint: true },
+    hints: LISTING,
     input: z.object({}),
-    run: (services, _sent, caller) => services.trackerProjects.list(makerOf(caller)),
+    run: (services, _sent, caller) => {
+      makerOf(caller);
+      return services.trackerProjects.list(makerAgain(caller, LISTING));
+    },
   }),
   tool({
     ...{ name: 'change_project', title: 'Change a project', hints: CHANGES, need: PROJECT_NAMED, input: CHANGE },

@@ -52,6 +52,8 @@ export interface Bound {
     asked?: string | null;
     services?: Services;
     rights?: Rights;
+    /** Judges the request again after a wait: why it is refused, null when it is not, its rights kept anew. */
+    judgeAgain?: () => Promise<string | null>;
     place?: Place | null;
     at?: Addressed;
     cookies?: string;
@@ -67,7 +69,7 @@ export interface Bound {
 export type Ctx = Context<Bound, string>;
 
 /** What a guard keeps about a request for the routes after it. */
-type Kept = 'now' | 'signedIn' | 'rights' | 'services';
+type Kept = 'now' | 'signedIn' | 'rights' | 'judgeAgain' | 'services';
 
 /**
  * What the guard kept about the request under this name.
@@ -170,7 +172,10 @@ function noBody(c: Ctx, limit: number): Response {
 
 /**
  * What `use` answers for the request's JSON body, or 400 when there is none, it is larger than the limit or it holds
- * the character the database keeps nowhere.
+ * the character the database keeps nowhere; 403 when the rights its sender has once the body has come refuse it.
+ *
+ * @security a body that takes its time - what it asks is done by the rights held once it has come, which the rights
+ *   guard judges again (`rights.ts`); a route before that guard has none to judge
  */
 export async function withBody(
   c: Ctx,
@@ -179,7 +184,9 @@ export async function withBody(
 ): Promise<Response> {
   const text = await bodyOf(c, limit);
   if (text === null) return noBody(c, limit);
-  return holdsUnkept(text) ? json(c, 400, { error: UNKEPT }) : use(text);
+  if (holdsUnkept(text)) return json(c, 400, { error: UNKEPT });
+  const refused = (await c.get('judgeAgain')?.()) ?? null;
+  return refused === null ? use(text) : json(c, 403, { error: refused });
 }
 
 /** What failed: the error, the status it is answered with, and the readable message. */

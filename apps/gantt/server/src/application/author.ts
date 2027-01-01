@@ -21,6 +21,19 @@ export interface Asker {
   readonly email: string | null;
 }
 
+/**
+ * Asks who asks again, once a wait is over: with the rights they have then.
+ *
+ * @throws NoLongerInError when what they asked for is refused them by then.
+ */
+export type AskedAgain = () => Promise<Asker>;
+
+/** Somebody let in when they asked, and refused once a wait was over: its message says why. */
+export class NoLongerInError extends Error {
+  /** The error's name, as reports show it. */
+  override readonly name = 'NoLongerInError';
+}
+
 /** What naming an author reads of the copy: its workspace and its team. */
 export interface AuthoredCopy {
   held(): Workspace | null;

@@ -13,7 +13,10 @@ import { sql, type Kysely } from 'kysely';
 import { test, vi } from 'vitest';
 import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
+import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
+import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { posted, toCopy } from '../authorizing.ts';
+import { makeKey, makeWorkspaceDraft } from '../workspaces.ts';
 import { AcmeBrowser, wiredCopy } from './acmeCopy.ts';
 import { newerThan, rollBack, runFile, withDatabase, withMigrated } from './databases.ts';
 
@@ -116,6 +119,41 @@ test('the way back stops where the version before would take another workspace f
       message: "copy_marks names this copy's first workspace, or none; the version before would read another one",
     });
     assert.deepEqual(await marked(db), [null]);
+  });
+}, 120_000);
+
+test('the first the copy ever held is known from one kept first after it was deleted, and from one beside it', async () => {
+  await withMigrated(async (db) => {
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    const [first, beside] = [
+      (await store.keepFirst(makeWorkspaceDraft()))?.id ?? '',
+      (await store.keepBeside(makeWorkspaceDraft({ name: 'Studio' }), null)).id,
+    ];
+    const before = [await store.isFirstEver(first), await store.isFirstEver(beside)];
+    await store.wipe(first);
+    await store.wipe(beside);
+    const next = (await store.keepFirst(makeWorkspaceDraft({ name: 'Lumen Works' })))?.id ?? '';
+    assert.deepEqual(
+      [before, (await store.first())?.name, await store.isFirstEver(next)],
+      [[true, false], 'Lumen Works', false],
+    );
+  });
+}, 120_000);
+
+test('an upgraded copy knows the workspace of its mark’s moment for the first it ever held, and no later one', async () => {
+  await withMigrated(async (db) => {
+    await beforeWith(db, [
+      ['Acme', null, MARKED],
+      ['Lumen Works', 'demo', '2026-12-19 10:00:00+00'],
+    ]);
+    await runFile(db, join(MIGRATIONS, FIRST));
+    const store = new DbWorkspaces(db, new Sealer(makeKey()));
+    const kept = await db.selectFrom('workspaces').select(['id', 'name']).orderBy('name').execute();
+    const known = await Promise.all(kept.map(async ({ id, name }) => [name, await store.isFirstEver(id)]));
+    assert.deepEqual(known, [
+      ['Acme', true],
+      ['Lumen Works', false],
+    ]);
   });
 }, 120_000);
 

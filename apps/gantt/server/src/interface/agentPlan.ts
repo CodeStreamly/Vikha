@@ -11,6 +11,7 @@
  */
 import type { LeftOut, TaskStatus } from '@vikha/domain';
 import { z } from 'zod';
+import { NoLongerInError, type AskedAgain } from '../application/author.ts';
 import {
   leftToAct,
   planSources,
@@ -91,10 +92,12 @@ async function refreshed(
   { answer }: z.infer<typeof REFRESH_ASK>,
   caller: Caller,
 ): Promise<unknown> {
-  const [sources, asker] = [refreshingAnyway(planSources(services)), askerOf(caller)];
+  const sources = refreshingAnyway(planSources(services));
+  const asked: AskedAgain = async () => askerOf(await caller.again());
   try {
-    return answer === 'summary' ? await refreshSummary(sources, asker) : leftToAct(await refreshPlan(sources, asker));
+    return answer === 'summary' ? await refreshSummary(sources, asked) : leftToAct(await refreshPlan(sources, asked));
   } catch (error) {
+    if (error instanceof NoLongerInError) throw error;
     services.reporter.report(error, { source: 'mcp' });
     throw new RefusedError(`The refresh failed: ${firstLine(error)}`);
   }

@@ -20,7 +20,7 @@ import { isRoleWord, wordOfMember, type RoleWord } from '../domain/rolesTold.ts'
 import { changeMember } from '../domain/seatChanges.ts';
 import type { Team } from '../domain/team.ts';
 import { personOnChart } from '../domain/trackerMatch.ts';
-import type { Workspace } from '../domain/workspace.ts';
+import { roleIn, type Workspace } from '../domain/workspace.ts';
 import { chartPersonOf } from './author.ts';
 import type { ErrorReporter, MembersStore, RoleChange, RolesHeld, SeatsKept } from './ports.ts';
 import type { PlanService } from './refresh.ts';
@@ -161,9 +161,41 @@ export class TeamAccess {
    * The owner has every right whatever the plan holds, so nothing is read for them.
    */
   async rightsOf(member: WorkspaceMember, email: string | null): Promise<Rights> {
+    return this.#rightsOver(member, email, member.role === 'owner' ? null : await this.space());
+  }
+
+  /** The member's rights over this space; over none for the owner, who needs no plan. */
+  async #rightsOver(member: WorkspaceMember, email: string | null, space: RoleSpace | null): Promise<Rights> {
     const person = chartPersonOf(this.#copy, await this.#copy.team(), email);
-    const space = member.role === 'owner' ? spaceOf(NO_GROUND, []) : await this.space();
-    return new Rights(space, { ...member, person });
+    return new Rights(space ?? spaceOf(NO_GROUND, []), { ...member, person });
+  }
+
+  /**
+   * What the person signing in with this email may do in the workspace now; null for one who is not in it.
+   *
+   * @security a place that changes while the plan is pulled - the plan is waited for first, then the place is read
+   */
+  rightsNow(email: string): Promise<Rights | null> {
+    return this.#rightsAs(email, () => this.memberOf(email));
+  }
+
+  /** The same of the person that let an agent in, by their email, whichever way the workspace is entered by since. */
+  grantedRights(email: string): Promise<Rights | null> {
+    return this.#rightsAs(email, () => this.grantedAs(email));
+  }
+
+  /**
+   * The rights of the person with this email by the place read once the plan they are over has come; null without one.
+   *
+   * @remarks
+   * The owner's need no plan, so nothing of it is waited for or read for them.
+   */
+  async #rightsAs(email: string, placed: () => Promise<WorkspaceMember | null>): Promise<Rights | null> {
+    const settings = this.#copy.held()?.settings;
+    if (settings === undefined) return null;
+    const space = roleIn(settings, email) === 'owner' ? null : await this.space();
+    const member = await placed();
+    return member?.state === 'active' ? this.#rightsOver(member, email, space) : null;
   }
 
   /** The rights of a request that names nobody on a copy without sign-in: its owner's. */
@@ -176,10 +208,9 @@ export class TeamAccess {
    *
    * @remarks
    * A plan that cannot be read leaves no project to have a role on, and the settings that mend it open to whoever has
-   * them; why it could not be is reported.
+   * them; why it could not be is reported. The roles are read once the plan has come, which may wait for a pull.
    */
   async space(): Promise<RoleSpace> {
-    const roles = await this.roles();
     const ground = await this.#copy
       .parts()
       .plans.ground()
@@ -187,7 +218,7 @@ export class TeamAccess {
         this.#ways.reporter?.report(error, { action: 'read the plan the rights are of' });
         return NO_GROUND;
       });
-    return spaceOf(ground, roles);
+    return spaceOf(ground, await this.roles());
   }
 
   /** The workspace held now with its owner, team and kept members; null in an empty copy. */

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * How a copy signs people in and asks accounts for their calendars, by its environment and the client it keeps of its
- * own: over the sign-in server the environment names, else over that client; and the members it lets in.
+ * own: over the sign-in server the environment names, else over that client; the members it lets in; and whose the
+ * consent kept beside the server is.
  */
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
@@ -16,9 +17,11 @@ import type { CopyWorkspace } from './application/workspace.ts';
 import type { SignInNow } from './domain/accountAlone.ts';
 import { isLocalHost, returnAddresses } from './domain/copyAddress.ts';
 import { hostsWithin, type PatternScope } from './domain/hostPatterns.ts';
+import { originOf, roleIn, type Workspace } from './domain/workspace.ts';
 import { portOf, sealerOf, value, type Env } from './environment.ts';
 import { DbMembers } from './infrastructure/database/members.ts';
 import type { Database } from './infrastructure/database/schema.ts';
+import type { DbWorkspaces } from './infrastructure/database/workspaces.ts';
 import { ownSignInOver, signInSetupOver } from './infrastructure/ownSignIn.ts';
 import { NodeSecrets } from './infrastructure/secrets.ts';
 import { SupabaseIdentities, type SupabaseAuth } from './infrastructure/supabase/identities.ts';
@@ -182,4 +185,41 @@ export function signInFor(env: Env, door: Door, own: Identities | null = null): 
 /** The accounts let in to their calendars with the copy's own client as it is now; none where a sign-in server signs people in. */
 export function accountsOver(env: Env, own: OwnSignIn): () => CalendarAccounts | null {
   return () => (signInAuth(env) === null ? own.calendars() : null);
+}
+
+/** Where the PM's consent to read the calendars is kept. */
+export function tokenFile(env: Env): string {
+  return value(env, 'GOOGLE_CALENDAR_TOKEN_FILE', '/secrets/google-calendar-token.json');
+}
+
+/** The copy the consent is kept beside: its environment, its workspaces, and whether the one asked about is its first. */
+interface ConsentGround {
+  readonly env: Env;
+  readonly store: Pick<DbWorkspaces, 'isFirstEver'>;
+  readonly isFirst: boolean;
+}
+
+/** Whether a workspace somebody made is the copy's owner's: the named one's, else the first the copy ever held. */
+async function isCopyOwners({ env, store }: ConsentGround, { id, settings }: Workspace): Promise<boolean> {
+  const named = namedOwnerOf(env);
+  return named === null ? store.isFirstEver(id) : roleIn(settings, named) === 'owner';
+}
+
+/**
+ * The consent this workspace may read its calendar with, as the path of its file; null when it was given for another.
+ *
+ * @remarks
+ * The file names nobody, so what the copy keeps tells whose it is: whoever runs the server gave it for the workspace
+ * the environment speaks for, or for that of the copy's owner. Where the environment names the owner, a workspace
+ * somebody made is asked whether it is theirs; where it names nobody, whether it is the first the copy ever held: one
+ * made first after that was deleted may be somebody else's. Any other connects its calendar in its settings
+ * (`application/workspaceCalendar.ts`).
+ *
+ * @security the calendars of whoever runs the server - read only for the workspace their consent was given for, never
+ *   for one beside the copy's first or for one somebody else made
+ */
+export async function calendarConsent(ground: ConsentGround, workspace: Workspace): Promise<string | null> {
+  if (!ground.isFirst) return null;
+  const isTheirs = originOf(workspace.settings) === 'environment' || (await isCopyOwners(ground, workspace));
+  return isTheirs ? tokenFile(ground.env) : null;
 }

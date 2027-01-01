@@ -21,7 +21,10 @@ export class MemoryDataFiles implements DataFiles {
   made = 0;
   /** Comes once one was left before its end. */
   readonly left: Promise<void>;
+  /** Comes once the first is asked for. */
+  readonly asked: Promise<void>;
   readonly #leave: () => void;
+  readonly #ask: () => void;
   /** What making the next one waits for. */
   ready: Promise<void> = Promise.resolve();
   /** Why the next one is not made; null: it is. */
@@ -34,10 +37,16 @@ export class MemoryDataFiles implements DataFiles {
     this.#leave = () => {
       resolve(undefined);
     };
+    const asking = Promise.withResolvers<undefined>();
+    this.asked = asking.promise.then(() => undefined);
+    this.#ask = () => {
+      asking.resolve(undefined);
+    };
   }
 
   /** One more file, unless its making was called off. */
   async make(signal: AbortSignal): Promise<DataFile> {
+    this.#ask();
     await this.ready;
     signal.throwIfAborted();
     if (this.failure !== null) throw this.failure;

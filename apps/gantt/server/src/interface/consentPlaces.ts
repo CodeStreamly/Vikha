@@ -8,7 +8,8 @@
  * At a workspace's own address that one alone is offered and taken. The rows are read anew when the person answers, so
  * a sign-in that ran out, a person who left or a role that lets no client in since then is answered `changed`, with
  * nothing kept. A workspace the client is in and the person did not choose is one it leaves with the exchange of the
- * code, one whose sign-in ran out too, as its row says beforehand; one that is not among the rows it goes on in.
+ * code, one whose sign-in ran out too, as its row says beforehand. One that is not among the rows it goes on in: by its
+ * new tokens where a person the code lets it in for gave it, else by those it has (`domain/replacing.ts`).
  *
  * @security the workspaces an AI client is let into - each through a live sign-in whose person is an active member there
  */

@@ -20,7 +20,7 @@ import { withoutPicture } from '../domain/profile.ts';
 import { withHolidaysInUse } from '../domain/seenHolidays.ts';
 import { without } from '../domain/recording.ts';
 import { problemsSeen } from '../domain/seenProblems.ts';
-import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
+import { viewerOf, type AskedAgain, type Asker, type AuthoredCopy } from './author.ts';
 import { workspaceSources, type WorkspaceGiven } from './copyParts.ts';
 import { NotConnectedError, type Clock, type SettingsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
@@ -97,15 +97,11 @@ export function leftToAct<Found extends PlanFound>(found: Found): Found {
 }
 
 /**
- * The plan as last built, or as given, as the one asking may see it, with every problem found in it: what the page
- * reads, which lists those decided about apart by the decisions the plan holds.
+ * The plan as last built, as the one asking may see it, with every problem found in it: what the page reads, which
+ * lists those decided about apart by the decisions the plan holds.
  */
-export async function wholePlan(
-  sources: ReadingSources,
-  asker: Asker,
-  built: Promise<Built> = sources.plans.last(),
-): Promise<PlanFound> {
-  return foundFor(sources, await built, await viewerOf(sources.copy, asker));
+export async function wholePlan(sources: ReadingSources, asker: Asker): Promise<PlanFound> {
+  return foundFor(sources, await sources.plans.last(), await viewerOf(sources.copy, asker));
 }
 
 /**
@@ -141,16 +137,22 @@ export function refreshingAnyway(sources: RefreshSources): RefreshSources {
   return { ...sources, plans: { last: () => plans.last(), refresh: () => pulledOrKept(plans) } };
 }
 
-/** Pull the tasks again: the plan rebuilt and every problem found in it, as the one asking may see them. */
-export function refreshPlan(sources: RefreshSources, asker: Asker): Promise<PlanFound> {
-  return wholePlan(sources, asker, sources.plans.refresh());
+/**
+ * Pull the tasks again: the plan rebuilt and every problem found in it, as the one asking may see them once the pull has
+ * ended.
+ *
+ * @throws what the pull does, and NoLongerInError when they are let in no more by then.
+ */
+export async function refreshPlan(sources: RefreshSources, asked: AskedAgain): Promise<PlanFound> {
+  const pulled = await sources.plans.refresh();
+  return foundFor(sources, pulled, await viewerOf(sources.copy, await asked()));
 }
 
-/** Pull the tasks again and sum up what came, among what the one asking may see. */
-export async function refreshSummary(sources: RefreshSources, asker: Asker): Promise<RefreshSummary> {
+/** Pull the tasks again and sum up what came, among what the one asking may see then; throws as {@link refreshPlan}. */
+export async function refreshSummary(sources: RefreshSources, asked: AskedAgain): Promise<RefreshSummary> {
   const held = await sources.plans.last();
   const pulled = await sources.plans.refresh();
-  const viewer = await viewerOf(sources.copy, asker);
+  const viewer = await viewerOf(sources.copy, await asked());
   const found = await foundFor(sources, pulled, viewer);
   const { plan, notes, problems } = leftToAct(found);
   return {

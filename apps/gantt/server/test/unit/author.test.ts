@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { authorOf, viewerOf } from '../../src/application/author.ts';
+import { authorOf, NoLongerInError, viewerOf } from '../../src/application/author.ts';
 import { teamFrom } from '../../src/domain/team.ts';
 import type { Workspace } from '../../src/domain/workspace.ts';
 import { makeKeptWorkspace, makeSeedTeam } from '../copying.ts';
@@ -47,4 +47,11 @@ test('one asking looks as who the chart names them, beside the workspace’s own
   ];
   assert.deepEqual([dana.rights, nobody.rights], [rights, rights]);
   assert.deepEqual([dana.team, nobody.team], [new Set(['dev-1', 'pm-1']), new Set(['dev-1', 'pm-1'])]);
+});
+
+test('a refusal once a wait was over is reported by its own name, with why', () => {
+  assert.equal(
+    String(new NoLongerInError('You are not in this workspace')),
+    'NoLongerInError: You are not in this workspace',
+  );
 });

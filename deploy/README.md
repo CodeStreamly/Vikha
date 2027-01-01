@@ -231,6 +231,9 @@ consent, given once:
 3. `docker compose up -d`: the start hands both files to the app (`secret-copy`, as every secret), on macOS and Linux
    alike. Without them the chart shows no time off from the calendar (`TIME_OFF_ICS_URL` is the other source).
 
+This consent serves the copy's first workspace, while it is that of the person `VIKHA_COPY_OWNER` in `.env` names or,
+where it names nobody, the first the copy ever held. Any other connects its calendar in its settings.
+
 ## Connect an agent
 
 An AI agent works in the copy at `https://<VIKHA_DOMAIN>/mcp`, let in by a person on the copy's own window or with a

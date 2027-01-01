@@ -4,7 +4,8 @@
  * A one-time code of an AI client exchanged in one transaction: what it replaces ended or carried over, a grant started
  * in each workspace it lets the client into, and the first tokens kept in all of them (`domain/replacing.ts`).
  *
- * @security the workspaces a client is let into - those its code was issued for, and those it worked in already
+ * @security the workspaces a client is let into - those its code was issued for, and those the people who let it in by
+ *   this code gave it before
  */
 import { sql, type RawBuilder, type Transaction } from 'kysely';
 import type { AgentRights, CodePlace, Grant, IssuedToken, KeptCode } from '../../domain/access.ts';

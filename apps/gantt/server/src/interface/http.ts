@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { Hono } from 'hono';
 import { etag, RETAINED_304_HEADERS } from 'hono/etag';
+import { NoLongerInError } from '../application/author.ts';
 import { planSources, refreshPlan, wholePlan } from '../application/planReading.ts';
 import { NotConnectedError } from '../application/ports.ts';
 import { answering, failed, json, pathOf, sent, type Ctx, type Bound } from './answering.ts';
@@ -39,7 +40,7 @@ import { behindLock } from './lock.ts';
 import type { Services, Site } from './services.ts';
 import { matchRoutes } from './match.ts';
 import { memberRoutes } from './members.ts';
-import { askerIn, rightsRoutes } from './rights.ts';
+import { askerAgain, askerIn, rightsRoutes } from './rights.ts';
 import { CopyHosts } from '../domain/copyHosts.ts';
 import { signInRoutes } from './signIn.ts';
 import { signInSetupRoutes } from './signInSetup.ts';
@@ -75,8 +76,9 @@ function planRoutes(app: Hono<Bound>, services: Services): void {
   app.get('/api/plan', async (c) => json(c, 200, await wholePlan(planSources(servicesIn(c)), askerIn(c, services))));
   app.post('/api/refresh', async (c) => {
     try {
-      return json(c, 200, await refreshPlan(planSources(servicesIn(c)), askerIn(c, services)));
+      return json(c, 200, await refreshPlan(planSources(servicesIn(c)), () => askerAgain(c, services)));
     } catch (error: unknown) {
+      if (error instanceof NoLongerInError) return json(c, 403, { error: error.message });
       if (error instanceof NotConnectedError) return json(c, 409, { error: error.message, reason: 'not-connected' });
       return failed(c, services, { error, status: 502, message: `The refresh failed: ${firstLine(error)}` });
     }

@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { makeApp } from '../../src/interface/http.ts';
 import { backupOver, MemoryBackupLog, MemoryDataFiles } from '../backingUp.ts';
 import { folder, KeptReports, services } from '../serving.ts';
-import { MACHINE, SERVER, sharedCopy } from '../sharedCopy.ts';
+import { MACHINE, makeAcme, SERVER, sharedCopy } from '../sharedCopy.ts';
 
 /** The copy answering this host, its data saved in memory. */
 async function backingUp(host = SERVER) {
@@ -81,6 +81,20 @@ test.each([
   const answer = await save(name);
   assert.deepEqual([answer.status, await answer.json(), files.made], [403, { error: why }, 0]);
   assert.deepEqual([await send(name, HAS, { at: AT }), log.at], [[403, { error: why }], null]);
+});
+
+test.each(PLACES)('on %s one who owns the copy no more once the file is made is not given it', async (_, host) => {
+  const { files, store, moment, save } = await backingUp(host);
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  files.ready = promise.then(() => undefined);
+  const answer = save('nadia');
+  await files.asked;
+  store.kept = makeAcme('omar');
+  moment.at += 5;
+  resolve(undefined);
+  const given = await answer;
+  assert.deepEqual([given.status, await given.json()], [403, { error: OWNERS_ALONE }]);
+  await files.left;
 });
 
 test.each(PLACES)('on %s one nobody signed in as is refused both (401)', async (_, host) => {

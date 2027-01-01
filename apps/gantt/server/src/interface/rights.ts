@@ -13,95 +13,33 @@
  * reads with their rights (`agentReach.ts`); the routes of the connected clients narrow them to the person's own
  * (`clientsHere.ts`).
  *
+ * The rights are made when a request comes, and anew once it has waited: for the rest of its body (`withBody`), for a
+ * pull or for the tracker's answer (`askerAgain`).
+ *
  * A route that changes what the whole copy shares (`copys`) needs its right in the workspace the person is in on the
  * copy's own machine; on a server it needs the copy's owner (`domain/copyOwner.ts`), judged in the copy's first
  * workspace: everybody else is told whose it is.
  */
-import type { Asker } from '../application/author.ts';
+import { NoLongerInError, type Asker } from '../application/author.ts';
 import { copyOwnersOnly } from '../domain/copyOwner.ts';
 import { mayNameAny, NamingRefusedError } from '../domain/naming.ts';
-import {
-  OF_COSTS,
-  isMet,
-  LackingRightError,
-  MONEY_SEEN,
-  OF_PAYMENTS,
-  OF_PEOPLE,
-  OF_SETTINGS,
-  OF_TASKS,
-  ROLES_SAVED,
-  type Need,
-} from '../domain/needs.ts';
+import { isMet, LackingRightError, OF_SETTINGS, type Need } from '../domain/needs.ts';
 import type { Rights } from '../domain/rights.ts';
 import type { Hono, MiddlewareHandler } from 'hono';
 import { json, keptBy, type Bound, type Ctx } from './answering.ts';
 import { isOwnerOfCopy, ownsAllData } from './copyOwner.ts';
 import { isLocalCopy } from './hosts.ts';
+import { closedFor } from './routeNeeds.ts';
 import { askingPerson } from './signIn.ts';
 import type { Services } from './services.ts';
 import { signInOf } from './signIns.ts';
 import { servicesIn } from './requestWorkspace.ts';
-
-/** A route that takes a right: its method, its path, the right. */
-interface Closed {
-  readonly method: string;
-  readonly path: RegExp;
-  readonly need: Need;
-  /** What it does to the whole copy, as its refusal names it; absent for a route of one workspace. */
-  readonly copys?: string;
-  /** That it takes the data of every workspace, so the copy's owner is asked for on its own machine too. */
-  readonly isAll?: true;
-}
-
-/** What each route needs; a closed route not named here needs only to be in the workspace, its answer narrowed to them. */
-const NEEDS: readonly Closed[] = [
-  { method: 'POST', path: /^\/api\/problems\/marks$/, need: OF_TASKS.changed },
-  { method: 'POST', path: /^\/api\/people\/[^/]+\/card$/, need: OF_PEOPLE.carded },
-  { method: 'PUT', path: /^\/api\/notes$/, need: OF_PEOPLE.seen },
-  { method: 'PUT', path: /^\/api\/settings$/, need: OF_SETTINGS.changed },
-  { method: 'GET', path: /^\/api\/workspace$/, need: OF_SETTINGS.seen },
-  { method: 'PUT', path: /^\/api\/workspace$/, need: OF_SETTINGS.changed },
-  { method: 'POST', path: /^\/api\/workspace\/(tracker|work)$/, need: OF_SETTINGS.changed },
-  { method: '*', path: /^\/api\/workspace\/calendar$/, need: OF_SETTINGS.changed },
-  { method: 'GET', path: /^\/api\/rates$/, need: MONEY_SEEN },
-  { method: 'POST', path: /^\/api\/payments$/, need: OF_PAYMENTS.added },
-  { method: 'POST', path: /^\/api\/payments\//, need: OF_PAYMENTS.saved },
-  { method: 'POST', path: /^\/api\/costs$/, need: OF_COSTS.saved },
-  { method: 'POST', path: /^\/api\/tasks$/, need: OF_TASKS.added },
-  { method: 'POST', path: /^\/api\/tasks\//, need: OF_TASKS.changed },
-  { method: 'POST', path: /^\/api\/updates$/, need: OF_SETTINGS.changed, copys: 'starts an update' },
-  { method: 'POST', path: /^\/api\/updates\/check$/, need: OF_SETTINGS.changed, copys: 'asks for new releases' },
-  { method: 'PUT', path: /^\/api\/updates\/channel$/, need: OF_SETTINGS.changed, copys: 'changes the update channel' },
-  {
-    ...{ method: 'PUT', path: /^\/api\/updates\/night$/, need: OF_SETTINGS.changed },
-    copys: 'turns the night updates on or off',
-  },
-  ...['POST', 'PUT'].map((method) => ({
-    ...{ method, path: /^\/api\/backup$/, need: OF_SETTINGS.changed },
-    ...({ copys: 'saves all of its data', isAll: true } as const),
-  })),
-  { method: 'GET', path: /^\/api\/members$/, need: OF_PEOPLE.listed },
-  { method: 'PUT', path: /^\/api\/members$/, need: OF_PEOPLE.roles },
-  { method: 'POST', path: /^\/api\/invitations$/, need: OF_PEOPLE.added },
-  { method: 'POST', path: /^\/api\/workspace\/roles$/, need: ROLES_SAVED },
-];
 
 /** The answer to a person who is not in the workspace. */
 const NOT_IN = 'You are not in this workspace';
 
 /** What a route that reads who asks before anybody judged them is told it is not behind. */
 const GUARD = 'the rights guard';
-
-/** The closed route the request is for, by its method and its path as the router matches it; none for one not named. */
-function closedFor(c: Ctx): Closed | undefined {
-  return NEEDS.find((one) => (one.method === '*' || one.method === c.req.method) && one.path.test(c.req.path));
-}
-
-/** The person's rights in the workspace the request is served from; null for one who is not in it now. */
-async function rightsHere({ team }: Services, email: string): Promise<Rights | null> {
-  const member = await team.memberOf(email);
-  return member?.state === 'active' ? team.rightsOf(member, email) : null;
-}
 
 /** Why the person's rights here do not let them through; null when they do. */
 function refusedHere(rights: Rights | null, need: Need | undefined): string | null {
@@ -140,21 +78,41 @@ async function refusedCopyWide(c: Ctx, first: Services, { here, does, isAll }: J
 /** The rights of whoever the request comes from: the person's, or the owner's where it names nobody. */
 async function rightsAsked(c: Ctx, services: Services): Promise<Rights | null> {
   const person = c.get('signedIn');
-  if (person !== undefined) return rightsHere(services, person.email);
+  if (person !== undefined) return services.team.rightsNow(person.email);
   return services.signIn === null ? services.team.ownersRights() : null;
 }
 
-/** The person's rights made once and kept for the routes, and a route they may not reach refused. */
+/** Why the request is refused by the rights its sender has now; null when it is not, those rights kept for the routes. */
+async function refusedNow(c: Ctx, first: Services): Promise<string | null> {
+  const [closed, isNamed] = [closedFor(c), c.get('signedIn') !== undefined];
+  const rights = await rightsAsked(c, servicesIn(c));
+  const here = isNamed ? refusedHere(rights, closed?.need) : null;
+  const refused = await (closed?.copys === undefined
+    ? here
+    : refusedCopyWide(c, first, { here, does: closed.copys, isAll: closed.isAll === true }));
+  if (rights !== null) c.set('rights', rights);
+  return refused;
+}
+
+/**
+ * The same asked again once a wait is over, in the workspace with this id, which the request was judged in; one whose
+ * workspace gave way to another meanwhile, or whose sign-in was set up or taken away, is not in it.
+ */
+async function refusedAfterWait(c: Ctx, first: Services, judgedIn: string | undefined): Promise<string | null> {
+  const { workspace, signIn } = servicesIn(c);
+  await workspace.heldAsKept();
+  if ((signInOf(c) === null) !== (signIn === null)) return NOT_IN;
+  const refused = await refusedNow(c, first);
+  return workspace.held()?.id === judgedIn ? refused : NOT_IN;
+}
+
+/** The person's rights made and kept for the routes, a route they may not reach refused, and the way to judge again. */
 function rightsGuard(first: Services): MiddlewareHandler<Bound> {
   return async (c, next) => {
-    const [closed, isNamed] = [closedFor(c), c.get('signedIn') !== undefined];
-    const rights = await rightsAsked(c, servicesIn(c));
-    const here = isNamed ? refusedHere(rights, closed?.need) : null;
-    const refused = await (closed?.copys === undefined
-      ? here
-      : refusedCopyWide(c, first, { here, does: closed.copys, isAll: closed.isAll === true }));
+    const judgedIn = servicesIn(c).workspace.held()?.id;
+    const refused = await refusedNow(c, first);
     if (refused !== null) return json(c, 403, { error: refused });
-    if (rights !== null) c.set('rights', rights);
+    c.set('judgeAgain', () => refusedAfterWait(c, first, judgedIn));
     return next();
   };
 }
@@ -206,6 +164,30 @@ export async function mayTouchCopy(c: Ctx, first: Services, { isAll }: Pick<Judg
 /** Whom the request asks for: their rights, and the email they are known by (null: the copy's owner). */
 export function askerIn(c: Ctx, services: Services): Asker {
   return { rights: rightsIn(c), email: askingPerson(c, services)?.email ?? null };
+}
+
+/** Why the request is refused once a wait is over, judged as the guard judged it; null when it is not. */
+export function refusedByNow(c: Ctx): Promise<string | null> {
+  return keptBy(c, 'judgeAgain', GUARD)();
+}
+
+/**
+ * Whom the request asks for once a wait is over, the request judged again as the guard judged it.
+ *
+ * @security a pull, a tracker's answer, a long file - what comes after the wait goes by the rights held then
+ *
+ * @throws NoLongerInError with the guard's refusal when the request is refused by now.
+ */
+export async function askerAgain(c: Ctx, services: Services): Promise<Asker> {
+  const refused = await refusedByNow(c);
+  if (refused !== null) throw new NoLongerInError(refused);
+  return askerIn(c, services);
+}
+
+/** The same for {@link makerIn}: who makes projects still; throws as both do. */
+export async function makerAgain(c: Ctx, services: Services): Promise<Asker> {
+  await askerAgain(c, services);
+  return makerIn(c, services);
 }
 
 /**

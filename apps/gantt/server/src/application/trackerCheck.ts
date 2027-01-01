@@ -14,8 +14,12 @@ import { RefusedError } from '../domain/recording.ts';
 import { signInAsked } from '../domain/trackerCheck.ts';
 import type { Rights } from '../domain/rights.ts';
 import { refuseUnlessAllSeen } from '../domain/wholeWorkspace.ts';
+import type { AskedAgain } from './author.ts';
 import type { TrackerAccounts } from './trackerPorts.ts';
 import type { CopyWorkspace } from './workspace.ts';
+
+/** What only one who sees every project does. */
+const CHECKS = "checks the tracker's connection";
 
 /** The check, over the workspace a copy holds at each call. */
 export class TrackerCheck {
@@ -29,15 +33,18 @@ export class TrackerCheck {
   }
 
   /**
-   * What the tracker says of the account asked about, to one with these rights.
+   * What the tracker says of the account asked about, to one with these rights, and with those they have once it has
+   * answered.
    *
    * @throws OutOfReachError when they do not see every project; RefusedError when no workspace is held, and as
-   * {@link signInAsked} and {@link TrackerAccounts.seenBy} do.
+   * {@link signInAsked}, {@link TrackerAccounts.seenBy} and asking again do.
    */
-  async check(rights: Rights, asked: TrackerAsked): Promise<TrackerSeen> {
-    refuseUnlessAllSeen(rights, "checks the tracker's connection");
+  async check(rights: Rights, asked: TrackerAsked, again: AskedAgain): Promise<TrackerSeen> {
+    refuseUnlessAllSeen(rights, CHECKS);
     const held = this.#copy.held();
     if (held === null) throw new RefusedError('This copy holds no workspace');
-    return this.#accounts.seenBy(signInAsked(held, asked, this.#copy.parts().fixed));
+    const seen = await this.#accounts.seenBy(signInAsked(held, asked, this.#copy.parts().fixed));
+    refuseUnlessAllSeen((await again()).rights, CHECKS);
+    return seen;
   }
 }

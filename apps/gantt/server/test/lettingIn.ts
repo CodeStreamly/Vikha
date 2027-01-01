@@ -16,6 +16,7 @@ import type { KeptSignIn } from '../src/application/switcher.ts';
 import type { Membership } from '../src/application/workspacePorts.ts';
 import type { GrantPerson } from '../src/domain/access.ts';
 import { nameEmail } from '../src/domain/enteredNames.ts';
+import type { Services } from '../src/interface/services.ts';
 import { signInLine } from '../src/interface/signInCookies.ts';
 import { slotFor } from '../src/interface/signIns.ts';
 import { makeAccess } from './access.ts';
@@ -102,16 +103,19 @@ async function exchanged(app: App, code: string, origin: string): Promise<number
 
 /**
  * The copy with the Acme Agent registered and a browser entered as Ola, and in Quillbrook as Omar when he is among these
- * people, who belong where they say.
+ * people, who belong where they say; these services of Acme swapped in.
  */
-export async function lettingIn(people: Readonly<Record<string, readonly Membership[]>> = {}): Promise<LettingIn> {
+export async function lettingIn(
+  people: Readonly<Record<string, readonly Membership[]>> = {},
+  swapped: Partial<Services> = {},
+): Promise<LettingIn> {
   const { store, access, tokens, moment } = makeAccess();
   const whole: MemoryAccess = store;
   const clientsOf = (id: string): Connections => new Connections({ store: whole.in(id), whole, moment });
   const [connections, quillbrook] = [clientsOf('workspace-1'), { connections: clientsOf('quill-1') }];
   const others = Object.fromEntries(Object.entries(people).map(([name, theirs]) => [nameEmail(name), theirs]));
   const around = { hosts: ['vikha.local', '*.vikha.local'], quillbrook, others };
-  const { app, workspaces } = await switcherApp({ access, tokens, connections }, around);
+  const { app, workspaces } = await switcherApp({ access, tokens, connections, ...swapped }, around);
   const browser = new HostBrowser(app);
   await enterAt(browser, HOME);
   if (people['Omar'] !== undefined) {
@@ -187,6 +191,11 @@ export const makeOmar = (): GrantPerson => makeGrantPerson({ email: makeEmail('o
 /** Give every grant of the client in this workspace to this person, who let it in there from another browser. */
 export function givenIn(store: MemoryAccess, id: string, person: GrantPerson): void {
   for (const grant of store.grants.values()) if (grant.workspace === id) Object.assign(grant, { person });
+}
+
+/** End every grant of the client in this workspace. */
+export function endIn(store: MemoryAccess, id: string): void {
+  for (const grant of store.grants.values()) if (grant.workspace === id) Object.assign(grant, { isRevoked: true });
 }
 
 /** The live grants of the client: the workspace of each, its rights there and who let it in. */

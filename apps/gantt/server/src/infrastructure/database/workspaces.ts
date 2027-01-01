@@ -68,6 +68,19 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     return (await this.db.selectFrom('copy_marks').select('id').executeTakeFirst()) !== undefined;
   }
 
+  /**
+   * Whether the workspace with this id is the first the copy ever held, none deleted before it: it was made at the very
+   * moment of the copy's mark, which the transaction that kept both wrote and nothing changes.
+   */
+  async isFirstEver(id: string): Promise<boolean> {
+    const marked = this.db
+      .selectFrom('copy_marks')
+      .innerJoin('workspaces', 'workspaces.created_at', 'copy_marks.first_workspace_at')
+      .select('workspaces.id')
+      .where('workspaces.id', '=', id);
+    return (await marked.executeTakeFirst()) !== undefined;
+  }
+
   /** Whether any workspace is kept. */
   async holdsAny(): Promise<boolean> {
     return (await this.db.selectFrom('workspaces').select('id').limit(1).executeTakeFirst()) !== undefined;

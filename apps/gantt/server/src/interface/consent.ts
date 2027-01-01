@@ -22,7 +22,8 @@
  * into the ones its answer names, `{"request", "answer": "allow", "workspaces": [{"id", "rights"}]}`: all of them at
  * once, each with its rights and for the person signed in there, or none (`consentPlaces.ts`). `workspaces` are those
  * the person signed in belongs to and may let a client into, for an answer that names one, `{"request", "answer": "allow", "rights", "workspace"}`:
- * it lets the client into that one, 403 where the person's role is `client`, and it goes on in the others as it was. What is open on the page later changes nothing.
+ * it lets the client into that one, 403 where the person's role is `client`, and it goes on in the others the same
+ * person gave it (`domain/replacing.ts`). What is open on the page later changes nothing.
  * A client registers with the copy, before anybody chose.
  *
  * @security the workspaces an AI client is allowed in - ones the person who allows it is an active member of, no other
