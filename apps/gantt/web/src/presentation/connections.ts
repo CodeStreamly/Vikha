@@ -62,9 +62,6 @@ function signingIn(signing: SigningAway, shown: () => McpState): Pick<ClientProp
  * workspace, and the page loads again when that changes. A change is drawn as the server answered it, for GanttApp shows only the
  * state it asked for, without a client let in meanwhile. A move refused because the workspaces changed is drawn too, with
  * them as they are.
- *
- * @knownIssue design - GanttApp draws no Connections for one whose role is client, so the client they let in before
- * they had that role is given less and ended by who edits the settings alone (#269)
  */
 export function openClients(keeper: ConnectionsKeeper, { reporter, redraw, signing }: ClientsDeps): ClientsHere {
   let [mcp, chosen]: [McpState | null, Pick<ClientProps, 'mcpChosen'>] = [null, {}];

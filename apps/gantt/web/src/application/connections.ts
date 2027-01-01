@@ -71,9 +71,6 @@ function shownId({ id, key }: Connection): string {
  * @remarks
  * The kind is always `other`: the name is the client's own word, never checked, and GanttApp shows Vikha's own label in
  * place of the name for a known kind, which would vouch for a name anyone can give.
- *
- * @knownIssue design - ClientRows writes « · » and the account after every client's name, so a client nobody is named
- * for ends with a bare « · »; an `other` client is to go by its name alone when it has no account (#269)
  */
 function shown(connection: Connection): McpClient {
   return {
