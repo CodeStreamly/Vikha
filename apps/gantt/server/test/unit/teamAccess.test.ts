@@ -8,7 +8,9 @@
 import assert from 'node:assert/strict';
 import { workspaceMember, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
+import { LostAnswerError, StoreAwayError } from '../../src/application/ports.ts';
 import { TeamAccess } from '../../src/application/teamAccess.ts';
+import type { CopyWorkspace } from '../../src/application/workspace.ts';
 import type { RoleAsked } from '../../src/domain/changingRoles.ts';
 import { NotAllowedError } from '../../src/domain/members.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
@@ -21,11 +23,15 @@ import { KeptReports } from '../serving.ts';
 import { makeEmail } from '../factories.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 
-/** The kept copy owned by Nadia, its team Dana and Pat, over members kept in memory. */
+/** The kept copy owned by Nadia, its team Dana and Pat. */
+async function openNadias(): Promise<CopyWorkspace> {
+  const settings = makeWorkspaceSettings({ team: makeSeedTeam(), owner: makeEmail('nadia') });
+  return (await openKeptCopy({ settings })).copy;
+}
+
+/** That copy over members kept in memory. */
 async function makeTeamAccess(): Promise<{ access: TeamAccess; store: MemoryMembers }> {
-  const { copy } = await openKeptCopy({
-    settings: makeWorkspaceSettings({ team: makeSeedTeam(), owner: makeEmail('nadia') }),
-  });
+  const copy = await openNadias();
   const store = new MemoryMembers();
   return { access: new TeamAccess(copy, store), store };
 }
@@ -137,6 +143,28 @@ test('a plan that cannot be read leaves no project to somebody on one, and why i
   );
 });
 
+/** What the database leaves unsaid of a save. */
+const NO_ANSWER = new LostAnswerError('No answer');
+
+/** Why a plan is not read though nothing is wrong with it, each with what it says it was caused by. */
+const UNREAD: readonly (readonly [string, Error, Error | undefined])[] = [
+  ['a busy database', new StoreAwayError('The database is busy'), undefined],
+  ['a database that never said whether it kept a project the plan brought', NO_ANSWER, NO_ANSWER],
+];
+
+test.each(UNREAD)(
+  '%s is told as away to whoever asks what a person may do, never taken for a plan with no project',
+  async (_what, error, cause) => {
+    const { copy } = await openKeptCopy();
+    const reporter = new KeptReports();
+    const held = copyOver(copy, { ground: () => Promise.reject(error) });
+    const access = new TeamAccess(held, new MemoryMembers(), { reporter });
+    const told: unknown = await access.space().catch((failure: unknown) => failure);
+    assert.ok(told instanceof StoreAwayError);
+    assert.deepEqual([told.message, told.cause, reporter.reports], [error.message, cause, []]);
+  },
+);
+
 /** Dana's place while the plan is pulled. */
 const FINANCE = { person: 'dev-1', role: 'finance' } as const;
 
@@ -156,7 +184,10 @@ test('one who left while the plan was pulled has no rights once it has come, nor
   const left = { member: makeSeat('dana', { ...FINANCE, state: 'left' }), by: makeEmail('nadia'), note: '' };
   const access = await whilePulled((store) => store.keep('workspace-1', left));
   const again = await whilePulled((store) => store.keep('workspace-1', left));
-  assert.deepEqual([await access.rightsNow(makeEmail()), await again.grantedRights(makeEmail())], [null, null]);
+  assert.deepEqual(
+    [await access.rightsNow(makeEmail()), await again.rightsNow(makeEmail(), undefined, 'grantedAs')],
+    [null, null],
+  );
 });
 
 test('a role changed while the plan was pulled gives the rights it has once the plan has come', async () => {
@@ -231,9 +262,16 @@ test('one who had come in comes back at once, their address sent in any letters'
 });
 
 test('the owner’s rights rest on no plan: one that cannot be read is not even asked for', async () => {
-  const { copy } = await openKeptCopy();
   const reports = new KeptReports();
-  const held = copyOver(copy, { ground: () => Promise.reject(new Error('The tracker is away')) });
-  const rights = await new TeamAccess(held, new MemoryMembers(), { reporter: reports }).ownersRights();
-  assert.deepEqual([rights.isOwner, rights.email, reports.reports], [true, '', []]);
+  const held = copyOver(await openNadias(), { ground: () => Promise.reject(new Error('The tracker is away')) });
+  const access = new TeamAccess(held, new MemoryMembers(), { reporter: reports });
+  const [unnamed, now] = [await access.ownersRights(), await access.rightsNow(makeEmail('nadia'))];
+  assert.deepEqual(
+    [unnamed, now].map((rights) => [rights?.isOwner, rights?.email]),
+    [
+      [true, ''],
+      [true, makeEmail('nadia')],
+    ],
+  );
+  assert.deepEqual(reports.reports, []);
 });

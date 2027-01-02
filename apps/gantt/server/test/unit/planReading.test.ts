@@ -18,9 +18,9 @@ import { teamFrom } from '../../src/domain/team.ts';
 import { makeKeptWorkspace, makeSeedTeam } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeEmptyPlan, makeMilestone, makePlanCost, makePlanPayment } from '../planning.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { OWNERS_RIGHTS, type Rights } from '../../src/domain/rights.ts';
 import { makeRights, rightsOn } from '../rights.ts';
-import type { Rights } from '../../src/domain/rights.ts';
+import { askerWith } from '../savers.ts';
 
 /** The owner's rights over the site alone. */
 const SITE_ONLY = rightsOn(['site']);
@@ -69,7 +69,7 @@ function makeReworded(field: 'title' | 'description'): TaskChange {
 function asked(ask: PlanAsk, rights: Rights = OWNERS_RIGHTS, email: string | null = makeEmail()) {
   const copy = { held: () => makeKeptWorkspace(), team: async () => teamFrom(makeSeedTeam()) };
   const plans = { last: () => Promise.resolve(makeBuilt()) };
-  return readPlan({ plans, copy, clock: { today: () => '2026-12-04' }, settings }, ask, { rights, email });
+  return readPlan({ plans, copy, clock: { today: () => '2026-12-04' }, settings }, ask, askerWith(rights, email));
 }
 
 /** The keys of the tasks this ask answers with, how many tasks were left out, and what is not known. */
@@ -119,7 +119,7 @@ test('the problem of a receivable the chart could not place comes with it', asyn
     clock: { today: () => '2026-12-04' },
     settings,
   };
-  const { notes } = await readPlan(sources, { from: '2026-12-20' }, { rights: OWNERS_RIGHTS, email: null });
+  const { notes } = await readPlan(sources, { from: '2026-12-20' }, askerWith(OWNERS_RIGHTS));
   assert.deepEqual(notes, ['Payments: P-7: nothing to receive', 'Priorities not read: Payments: P-9: down']);
 });
 
@@ -128,7 +128,7 @@ test('a problem of every payment stays with a filter that keeps none of them', a
   const copy = { held: () => null, team: async () => teamFrom(makeSeedTeam()) };
   const plans = { last: () => Promise.resolve({ plan: makeEmptyPlan(), notes: [none] }) };
   const sources = { plans, copy, clock: { today: () => '2026-12-04' }, settings };
-  const { notes } = await readPlan(sources, { task: 'AC-1' }, { rights: OWNERS_RIGHTS, email: null });
+  const { notes } = await readPlan(sources, { task: 'AC-1' }, askerWith(OWNERS_RIGHTS));
   assert.deepEqual(notes, [none]);
 });
 
@@ -227,9 +227,7 @@ test('a period that ends before it starts is refused; one of a single day is not
 });
 
 /** One with these rights, asked who they are once the pull has ended. */
-function askedAs(rights: Rights): AskedAgain {
-  return () => Promise.resolve({ rights, email: null });
-}
+const askedAs = (rights: Rights): AskedAgain => askerWith(rights).again;
 
 /** A reading before and the one a refresh brings: one task renamed, one new, two gone; and the copy that knows Dana. */
 function makeRefresh() {

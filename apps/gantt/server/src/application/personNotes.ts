@@ -6,10 +6,11 @@
  * @security a note - read and written only by the address its author signs in with: it is on no plan, in no file and in
  *   no agent's answer, and neither the person it is on nor the workspace's owner is told of it
  */
-import { peopleReached } from '../domain/seen.ts';
+import { isPersonReached } from '../domain/seen.ts';
 import { RefusedError } from '../domain/recording.ts';
-import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
+import { viewerOf, type Asker, type AuthoredCopy, type SavingAsker } from './author.ts';
 import { NotFoundError } from './money.ts';
+import { planToSave } from './planAsked.ts';
 import type { Clock, NotesStore, PersonNote } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
@@ -46,10 +47,10 @@ export async function ownNotes(
 export async function keepNote(
   { plans, copy, clock, notes }: NoteSources,
   { person, text }: { readonly person: string; readonly text: string },
-  asker: Asker,
+  asker: SavingAsker,
 ): Promise<PersonNote | null> {
-  const people = peopleReached((await plans.last()).plan, await viewerOf(copy, asker));
-  if (!people.some(({ id }) => id === person)) throw new NotFoundError(person);
+  const { built, saver } = await planToSave(plans, asker);
+  if (!isPersonReached(built.plan, await viewerOf(copy, saver), person)) throw new NotFoundError(person);
   const author = accountOf(copy, asker);
   if (author === null) throw new RefusedError('sign in to keep a note');
   const note = text.trim();

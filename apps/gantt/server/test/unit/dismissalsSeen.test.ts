@@ -32,6 +32,7 @@ import {
   makePlanPayment,
 } from '../planning.ts';
 import { rightsBy, rightsTo } from '../rights.ts';
+import { askerWith } from '../savers.ts';
 
 /** The rights over the site alone, over everything but one area, and over everything. */
 const [SITE, NO_MONEY, NO_DAYS_OFF, NO_LOAD, WHOLE] = [
@@ -59,7 +60,7 @@ function openedBy(plan: GanttPlan, rights: Rights): Promise<PlanFound> {
     clock: { today: () => '2026-12-03' },
     settings: { read: () => Promise.resolve(null) },
   };
-  return wholePlan(sources, { rights, email: null });
+  return wholePlan(sources, askerWith(rights));
 }
 
 /** The word that this problem is not one, by Lee (`dev-9`), who is on no task. */

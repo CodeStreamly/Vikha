@@ -146,6 +146,20 @@ export async function read(answer: Response): Promise<[number, unknown]> {
   return [answer.status, await answer.json()];
 }
 
+/** An answer whole: its status, its headers but the id each request gets, and its body. */
+export type WholeAnswer = readonly [status: number, headers: Readonly<Record<string, string>>, body: unknown];
+
+/** The answer whole, to compare with another. */
+export async function wholeOf(answer: Response): Promise<WholeAnswer> {
+  const headers = [...answer.headers].filter(([name]) => name !== 'x-request-id');
+  return [answer.status, Object.fromEntries(headers), await answer.json()];
+}
+
+/** Each answer without its headers: its status and its body. */
+export function withoutHeaders(answers: readonly WholeAnswer[]): unknown[] {
+  return answers.map(([status, , body]) => [status, body]);
+}
+
 /** The answer the MCP entry at this address gives a client that calls this method with its token or key. */
 export async function askedAt(
   app: { fetch(request: Request): Response | Promise<Response> },

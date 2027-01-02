@@ -41,15 +41,16 @@ import {
 import { makeMilestone, makeMove, makeViewer } from '../planning.ts';
 import { makePicture, MemoryProfiles, profilesOver } from '../profiles.ts';
 import { makeKeptTimeOff, makeSentTimeOff, makeTimeOffChange, MemoryTimeOff } from '../timeOff.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { rightsTo } from '../rights.ts';
 import { ROLE_TEMPLATES } from '../setAreas.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
+import { askerWith } from '../savers.ts';
 
 /** Dana's rights. */
 const ACCESS = makeMemberAccess(['app'], { people: 'edit', timeOff: 'edit' });
 
 /** Dana, asking. */
-const DANA = { rights: rightsTo(ACCESS, 'dev-1', makeDecidedPlan()), email: makeEmail() };
+const DANA = askerWith(rightsTo(ACCESS, 'dev-1', makeDecidedPlan()), makeEmail());
 
 /** What every use case here is run over: the plan as last built, the copy and the clock. */
 function makeSources() {
@@ -104,10 +105,8 @@ test.each([
 ] as const)(
   'to one who sees %s, no setting of one there by name is told, and a save leaves it as kept',
   async (_seen, projects, timeOff) => {
-    const asker = {
-      rights: rightsTo(makeMemberAccess(projects, { timeOff }), 'dev-1', makeDecidedPlan()),
-      email: makeEmail(),
-    };
+    const rights = rightsTo(makeMemberAccess(projects, { timeOff }), 'dev-1', makeDecidedPlan());
+    const asker = askerWith(rights, makeEmail());
     const plan = makePeoplePlan({
       ...makeDecidedPlan(),
       timeOff: [makeApproved('pm-1', 'dev-9'), makeApproved('dev-1', 'dev-9')],
@@ -195,7 +194,7 @@ test('a plan filtered down to where only a history names one whose records are s
     clock: { today: () => '2026-12-09' },
     settings: { read: () => Promise.resolve(null) },
   };
-  const { people } = (await readPlan(sources, { task: 'AC-1' }, { ...DANA, rights: OWNERS_RIGHTS })).plan;
+  const { people } = (await readPlan(sources, { task: 'AC-1' }, { ...DANA, ...BY_ITSELF })).plan;
   assert.deepEqual(
     people.map((one) => [one.id, 'nameOnly' in one]),
     [

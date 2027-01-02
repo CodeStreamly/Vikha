@@ -62,6 +62,13 @@ test('an agent a person let in while entered by a name goes on with their access
   assert.equal((await named.teamOf(named.first.copy).grantedAs(OMAR))?.role, 'member');
 });
 
+test('in such a workspace a name has no rights as it signs in, and has them for the agent it let in', async () => {
+  const { named } = await openEntered();
+  const team = named.teamOf(named.first.copy);
+  const [entering, granting] = [await team.rightsNow(OMAR), await team.rightsNow(OMAR, undefined, 'grantedAs')];
+  assert.deepEqual([entering, granting?.seen], [null, 'all']);
+});
+
 test('AC2: a name is served from another workspace of its own, never from the one it asks for that no name opens', async () => {
   const copy = await openEntered();
   await omarInBoth(copy);
@@ -146,15 +153,24 @@ test('AC6: a change saved after the name was given back in another process keeps
   assert.deepEqual([store.kept?.name, store.kept?.settings.ownerName], ['Lumen Works', nameEmail('Priya')]);
 });
 
+test('the owner’s name is asked for with nothing else of the workspace read', async () => {
+  const copy = await openEntered();
+  giveBackInStore(copy, 'Priya');
+  const { copy: acme, store } = copy.named.first;
+  store.byId = () => Promise.reject(new Error('a workspace was read'));
+  store.asKept = () => Promise.reject(new Error('a workspace was read'));
+  assert.equal((await acme.nameRead())?.settings.ownerName, nameEmail('Priya'));
+});
+
 test('a change held while the name is being read stays, and the name read before it is not put over it', async () => {
   const copy = await openEntered();
   const { copy: acme, store } = copy.named.first;
   const { kept } = store;
   const read = Promise.withResolvers<typeof kept>();
-  const byId = store.byId.bind(store);
-  store.byId = () => read.promise;
+  const owned = store.owned.bind(store);
+  store.owned = () => read.promise;
   const reading = acme.nameRead();
-  store.byId = byId;
+  store.owned = owned;
   await renamed(copy);
   read.resolve(kept);
   assert.deepEqual([(await reading)?.name, acme.held()?.name], ['Lumen Works', 'Lumen Works']);

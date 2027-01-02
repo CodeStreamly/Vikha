@@ -83,7 +83,8 @@ interface Around {
 export function namedOver(db: Kysely<Database>, workspaces: CopyWorkspaces): NamedCopy {
   return {
     names: new DbEnteredNames(db),
-    belongs: (email) => workspaces.belongs(email),
+    belongs: (email, at) => workspaces.belongs(email, at),
+    isIn: (id, email) => workspaces.isIn(id, email),
     isShut: (email) => workspaces.isShut(email),
     claim: (email) => workspaces.claim(email),
     holdsNone: () => workspaces.holdsNone(),
@@ -150,7 +151,7 @@ function followingOf(around: Around, workspace: CopyWorkspace): Following {
     changes: followedOver(own, { workspace, settings, team, agentKeys: keys, feed }),
     settings,
     agentKeys: keys,
-    agentKey: new AgentKeyService({ keys, workspace, secrets: new NodeSecrets() }),
+    agentKey: new AgentKeyService({ keys, workspace, team, secrets: new NodeSecrets() }),
     team,
     invitations: invitationsOver(db, team),
     entry: new EntryService(workspace, named),

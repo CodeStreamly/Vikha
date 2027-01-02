@@ -112,7 +112,7 @@ export function heldParts(copy: PartsHolder): HeldParts {
   return {
     clock: { today: () => copy.parts().clock.today(), minute: () => copy.parts().clock.minute() },
     plans: {
-      last: () => copy.parts().plans.last(),
+      last: (waited) => copy.parts().plans.last(waited),
       refresh: () => copy.parts().plans.refresh(),
       pulledAt: () => copy.parts().plans.pulledAt(),
     },

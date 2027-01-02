@@ -9,7 +9,6 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { Asker } from '../../src/application/author.ts';
 import { heldPeople } from '../../src/application/heldPeople.ts';
 import { NotFoundError } from '../../src/application/money.ts';
 import { keepNote, ownNotes, type NoteSources } from '../../src/application/personNotes.ts';
@@ -21,6 +20,8 @@ import { makeEmail } from '../factories.ts';
 import { makeEmptyPlan, makePeopleAway } from '../planning.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 import { makeRights } from '../rights.ts';
+import { askerWith } from '../savers.ts';
+import type { SavingAsker } from '../../src/application/author.ts';
 
 /** The workspace's notes, on a plan with Dana and Pat; its owner is Pat unless said that it has none. */
 function makeSources(owned: { owner?: string } = { owner: makeEmail('pat') }): NoteSources {
@@ -32,8 +33,8 @@ function makeSources(owned: { owner?: string } = { owner: makeEmail('pat') }): N
 }
 
 /** Whoever signs in with this address (null: the copy's owner), a member. */
-function makeAsker(email: string | null): Asker {
-  return { rights: makeRights({ role: 'member' }), email };
+function makeAsker(email: string | null): SavingAsker {
+  return askerWith(makeRights({ role: 'member' }), email);
 }
 
 /** Pat, who owns the workspace, asking for a copy that asks nobody to sign in. */

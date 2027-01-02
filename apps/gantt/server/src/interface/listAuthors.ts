@@ -4,7 +4,7 @@
 import type { PriorityAsked, PriorityGiving, WorkAsked } from '@vikha/domain';
 import { authorOf, personOf } from '../application/author.ts';
 import { heldClock } from '../application/copyParts.ts';
-import type { WorkChanger } from '../application/work.ts';
+import type { WorkReason } from '../application/ports.ts';
 import { reasonProblem, RefusedError } from '../domain/recording.ts';
 import type { Services } from './services.ts';
 
@@ -39,7 +39,7 @@ export async function changedBy(
   services: Services,
   person: { readonly email: string } | null,
   asked: ListSigning,
-): Promise<Omit<WorkChanger, 'rights'>> {
+): Promise<WorkReason> {
   const { workspace } = services;
   const by = person?.email ?? (await namedBy(services, asked));
   const mover = person === null ? by : await personOf(workspace, by);

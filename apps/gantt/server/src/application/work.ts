@@ -1,47 +1,44 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** Changing the statuses and types of the workspace's tasks, one change at a time. */
-import type { GanttPlan, WorkAsked } from '@vikha/domain';
+import type { WorkAsked } from '@vikha/domain';
 import { workChanged } from '../domain/changingWork.ts';
 import { listsOf, type RankedWork } from '../domain/keptWork.ts';
+import { HAVING_SEEN, isMet, LackingRightError } from '../domain/needs.ts';
 import { prioritiesCounted, type CountedPriorities } from '../domain/priorityCounts.ts';
-import type { Rights } from '../domain/rights.ts';
-import { planSeen } from '../domain/seen.ts';
+import { projectNamed } from '../domain/projects.ts';
 import { withItemsSeen } from '../domain/seenItems.ts';
 import { refuseUnlessWhole } from '../domain/wholeWorkspace.ts';
 import { tasksHaving, type HavingAsked, type TasksHaving } from '../domain/tasksHaving.ts';
 import { workCounted, type CountedWork } from '../domain/workCounts.ts';
 import { workSaid, type WorkSaid } from '../domain/workSaid.ts';
-import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
+import { afterKept } from './afterSave.ts';
+import type { ReadingAsker, Saver } from './author.ts';
 import { NotFoundError } from './money.ts';
+import { planSeenBy, type PlanOfCopy, type PlanSeen } from './planAsked.ts';
 import type { WorkChanging, WorkReason, WorkStore } from './ports.ts';
-import type { PlanService } from './refresh.ts';
+import type { PlanAtHand, PlanService } from './refresh.ts';
 
-/** Who makes the change, by their email, and why, with their rights. */
-export interface WorkChanger extends WorkReason {
-  readonly rights: Rights;
-}
+/** Who makes the change, by their email, and why. */
+export interface WorkChanger extends WorkReason, Saver {}
 
-/** An agent's change: the words before its line in the history say whose agent made it. */
+/** An agent's change: the words before its line in the history say whose agent made it, and whom the tasks are counted for. */
 export interface AgentChanger extends WorkChanger {
   readonly lead: string;
+  readonly reader: ReadingAsker;
 }
 
 /** The lists as an agent reads them, with how many tasks have each entry; a client's without the priorities. */
 export type ListsCounted = CountedWork & Partial<CountedPriorities>;
 
-/** The lists over the tasks and the projects of the plan that the person asking sees. */
-function listsCounted(lists: RankedWork, seen: GanttPlan): ListsCounted {
-  return { ...workCounted(lists, seen.items), ...prioritiesCounted(lists, seen) };
-}
-
-/** The lists after a change an agent made, over the plan as its person sees it with the change. */
-export async function countedAfter(
-  plan: Pick<PlanService, 'last'>,
-  lists: RankedWork,
-  rights: Rights,
-): Promise<ListsCounted> {
-  return listsCounted(lists, withItemsSeen((await plan.last()).plan, rights));
+/**
+ * The lists as somebody is told them: with how many of the tasks they see have each entry.
+ *
+ * @security the workspace's priorities - a client is told neither the list nor what a project chose of it
+ */
+export function listsTold(lists: RankedWork, { seen, asker }: PlanSeen): ListsCounted {
+  const counted = workCounted(lists, seen.items);
+  return asker.rights.isClient ? counted : { ...counted, ...prioritiesCounted(lists, seen) };
 }
 
 /** What the history says of an agent's change: whose agent made it, then what it was. */
@@ -49,9 +46,9 @@ export function ledBy<Changed extends { readonly summary: string | null }>(chang
   return { ...changed, summary: changed.summary === null ? null : `${lead}${changed.summary}` };
 }
 
-/** What the lists are kept in, and the plan, whose tasks stand in them. */
-interface WorkSources {
-  readonly work: WorkStore;
+/** What the lists are kept in, or this part of it alone, and the plan, whose tasks stand in them. */
+export interface WorkSources<Part extends keyof WorkStore = keyof WorkStore> {
+  readonly work: Pick<WorkStore, Part>;
   readonly plan: Pick<PlanService, 'last' | 'rebuiltAfter'>;
 }
 
@@ -65,11 +62,11 @@ interface WorkSources {
  */
 async function kept(
   { work, plan }: WorkSources,
-  change: WorkChanging,
-  { rights, ...why }: WorkChanger,
+  changing: (atHand: PlanAtHand) => Promise<WorkChanging>,
+  { rights, heldStill, ...why }: WorkChanger,
 ): Promise<RankedWork> {
   refuseUnlessWhole(rights);
-  return listsOf(await plan.rebuiltAfter(() => work.change(change, why)));
+  return listsOf(await plan.rebuiltAfter(async (atHand) => work.change(await changing(atHand), why), heldStill));
 }
 
 /**
@@ -80,59 +77,65 @@ async function kept(
  */
 export function changeWork(sources: WorkSources, asked: WorkAsked, changer: WorkChanger): Promise<RankedWork> {
   const by = changer.by.toLowerCase();
-  return kept(sources, (held, id) => workChanged(held, asked, id), { ...changer, by });
+  const change: WorkChanging = (held, id) => workChanged(held, asked, id);
+  return kept(sources, () => Promise.resolve(change), { ...changer, by });
 }
 
-/** What is read of the lists: their store, the plan their tasks are on, and the copy, which tells who asks. */
-interface ReadSources extends Pick<WorkSources, 'work'> {
-  readonly plan: Pick<PlanService, 'last'>;
-  readonly workspace: AuthoredCopy;
+/** What is read of the lists: their store, and the plan their tasks are on. */
+interface ReadSources extends PlanOfCopy {
+  readonly work: Pick<WorkStore, 'read'>;
 }
 
-/**
- * The lists as they are kept now, with how many tasks each entry has among those the one asking sees.
- *
- * @security the workspace's priorities - a client is told neither the list nor what a project chose of it
- */
-export async function readWork({ work, plan, workspace }: ReadSources, asker: Asker): Promise<ListsCounted> {
-  const seen = planSeen((await plan.last()).plan, await viewerOf(workspace, asker));
-  const lists = await work.read();
-  return asker.rights.isClient ? workCounted(lists, seen.items) : listsCounted(listsOf(lists), seen);
+/** The lists as they are kept now, with how many tasks each entry has among those the one asking sees. */
+export async function readWork({ work, ...from }: ReadSources, reader: ReadingAsker): Promise<ListsCounted> {
+  const told = await planSeenBy(from, reader);
+  return listsTold(listsOf(await work.read()), told);
 }
 
 /**
- * The tasks that have the entry asked, among those the one asking sees whole, a page of them.
+ * The tasks that have the entry asked, among those the one asking sees whole, a page of them; the project said by its id
+ * or by what it is called.
  *
- * @throws NotFoundError for a project they do not see; RefusedError when nothing in the list is called so.
+ * @security which tasks have an entry - told by the right to it held once the plan has come
+ *
+ * @throws LackingRightError for one who may not change what has the entry; NotFoundError for a project they do not see;
+ *   RefusedError when nothing in the list is called so.
  */
 export async function readHaving(
-  { work, plan, workspace }: ReadSources,
-  asker: Asker,
+  { work, ...from }: ReadSources,
+  reader: ReadingAsker,
   asked: HavingAsked,
 ): Promise<TasksHaving> {
-  const { items, projects } = planSeen((await plan.last()).plan, await viewerOf(workspace, asker));
-  const { project } = asked;
-  if (project !== null && !projects.some(({ id }) => id === project)) throw new NotFoundError(project);
+  const { seen, asker } = await planSeenBy(from, reader);
+  if (!isMet(asker.rights, HAVING_SEEN)) throw new LackingRightError(HAVING_SEEN);
+  const { items, projects } = seen;
+  const project = asked.project === null ? null : projectNamed(projects, asked.project);
+  if (project === null && asked.project !== null) throw new NotFoundError(asked.project);
   const own = new Set(projects.filter((one) => one.own === true).map(({ id }) => id));
-  return tasksHaving(listsOf(await work.read()), { items, own }, asked);
+  return tasksHaving(listsOf(await work.read()), { items, own }, { ...asked, project });
 }
 
 /**
- * Make the change an agent says in words to the lists as they are held then; the lists after it, counted.
+ * Make the change an agent says in words to the lists as they are held then, over the plan at hand; the lists after it,
+ * counted among the tasks its person sees once the plan has come.
  *
- * @throws ElsewhereError for one who does not see every project; WorkRefusedError or RefusedError, nothing kept.
+ * @remarks
+ * The plan is read before the line too, so that what other servers saved is on the one at hand.
+ *
+ * @throws ElsewhereError for one who does not see every project; WorkRefusedError or RefusedError, nothing kept. Once
+ *   it is kept, NoLongerInError when they are let in no more by the time it is answered.
  */
 export async function changeSaidWork(
-  sources: WorkSources,
+  sources: WorkSources & PlanOfCopy,
   said: WorkSaid,
-  { lead, ...changer }: AgentChanger,
+  { lead, reader, ...changer }: AgentChanger,
 ): Promise<ListsCounted> {
-  const { rights } = changer;
-  refuseUnlessWhole(rights);
-  const { plan } = await sources.plan.last();
-  const { items } = plan;
-  const seen = withItemsSeen(plan, rights).items;
-  const change: WorkChanging = (held, id) => ledBy(workSaid(held, said, { items, seen, id }), lead);
-  const lists = await kept(sources, change, changer);
-  return countedAfter(sources.plan, lists, rights);
+  await sources.plan.last();
+  const changing = async (atHand: PlanAtHand): Promise<WorkChanging> => {
+    const plan = await atHand();
+    const tasks = { items: plan.items, seen: withItemsSeen(plan, changer.rights).items };
+    return (held, id) => ledBy(workSaid(held, said, { ...tasks, id }), lead);
+  };
+  const lists = await kept(sources, changing, changer);
+  return listsTold(lists, await afterKept(() => planSeenBy(sources, reader)));
 }

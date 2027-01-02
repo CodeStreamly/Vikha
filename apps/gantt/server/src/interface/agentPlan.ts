@@ -11,7 +11,7 @@
  */
 import type { LeftOut, TaskStatus } from '@vikha/domain';
 import { z } from 'zod';
-import { NoLongerInError, type AskedAgain } from '../application/author.ts';
+import { NoLongerInError } from '../application/author.ts';
 import {
   leftToAct,
   planSources,
@@ -23,9 +23,8 @@ import {
 import { OF_COSTS, OF_PAYMENTS } from '../domain/needs.ts';
 import type { Narrowed, PlanAsk } from '../domain/planAsk.ts';
 import { RefusedError } from '../domain/recording.ts';
-import type { Caller } from './agentAnswers.ts';
+import { readerOf, type Caller } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
-import { askerOf } from './agentReach.ts';
 import { ADDS, READS, tool } from './agentToolSpec.ts';
 import { firstLine } from './bodies.ts';
 import type { Services } from './services.ts';
@@ -34,11 +33,16 @@ import type { Services } from './services.ts';
 const STATUSES = ['To Do', 'In Progress', 'In Review', 'Blocked', 'Done', 'Canceled'] as const satisfies TaskStatus[];
 
 /** Names or ids to choose by: at least one, each a short text. */
-const CHOSEN = z.array(z.string().min(1).max(200)).min(1).max(100);
+export const CHOSEN = z.array(z.string().min(1).max(200)).min(1).max(100);
+
+/** The filter by the projects a record is of. */
+export const PROJECTS_CHOSEN = CHOSEN.optional().describe(
+  'Projects, each by its id, its name, its code or a former name',
+);
 
 /** The filters every part of the plan answers to: its projects and a period. */
 const PLACED = {
-  projects: CHOSEN.optional().describe('Projects, each by its id, its name, its code or a former name'),
+  projects: PROJECTS_CHOSEN,
   from: z.iso.date().optional().describe('First day of the period, included; left out: no start'),
   to: z.iso.date().optional().describe('Last day of the period, included; left out: no end'),
 };
@@ -76,7 +80,7 @@ const REFRESH_ASK = z.object({
 
 /** The plan the caller's person may see, with only what is asked for. */
 function planFor(services: Services, ask: PlanAsk, caller: Caller): ReturnType<typeof readPlan> {
-  return readPlan(planSources(services), ask, askerOf(caller));
+  return readPlan(planSources(services), ask, readerOf(caller));
 }
 
 /** These parts of the plan; with a filter, what it did to them alone. */
@@ -93,9 +97,9 @@ async function refreshed(
   caller: Caller,
 ): Promise<unknown> {
   const sources = refreshingAnyway(planSources(services));
-  const asked: AskedAgain = async () => askerOf(await caller.again());
+  const { again } = readerOf(caller);
   try {
-    return answer === 'summary' ? await refreshSummary(sources, asked) : leftToAct(await refreshPlan(sources, asked));
+    return answer === 'summary' ? await refreshSummary(sources, again) : leftToAct(await refreshPlan(sources, again));
   } catch (error) {
     if (error instanceof NoLongerInError) throw error;
     services.reporter.report(error, { source: 'mcp' });

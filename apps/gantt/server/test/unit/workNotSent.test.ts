@@ -17,6 +17,7 @@ import { makeCheckDecision } from '../decisions.ts';
 import { makeWorkspaceView } from '../exporting.ts';
 import { makeEmptyPlan, makeMilestone } from '../planning.ts';
 import { rightsByEach } from '../rights.ts';
+import { askerWith } from '../savers.ts';
 
 /** To see all of a kind, and one's own alone. */
 const [ALL, OWN] = [{ do: ['see'], whose: 'projects' } as const, { do: ['see'], whose: 'own' } as const];
@@ -75,7 +76,7 @@ function hoursInFile(rights: Rights, project: string | null): unknown[] {
 
 /** The hours an agent of theirs reads by this ask. */
 async function hoursRead(rights: Rights, ask: PlanAsk): Promise<unknown[]> {
-  const { plan } = await readPlan(sourcesOf(makeLoggedElsewhere()), ask, { rights, email: null });
+  const { plan } = await readPlan(sourcesOf(makeLoggedElsewhere()), ask, askerWith(rights));
   return plan.worklogs.map(({ key, hours }) => [key, hours]);
 }
 
@@ -117,7 +118,7 @@ const NO_PAYMENTS: RoleRows = { plan: ALL, load: ALL, people: ALL, costs: ALL };
 /** The rules and whom each is of, as told of this plan to Omar by these ticks, or to who sees the payments too. */
 async function toldOf(plan: GanttPlan, can: RoleRows | null): Promise<unknown[]> {
   const rights = omarBy(can ?? { ...NO_PAYMENTS, payments: ALL }, plan);
-  const { problems } = await wholePlan(sourcesOf(plan), { rights, email: null });
+  const { problems } = await wholePlan(sourcesOf(plan), askerWith(rights));
   return problems.map(({ rule, key, person }) => [rule, key ?? person]);
 }
 

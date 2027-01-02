@@ -10,6 +10,9 @@
  * `{"error", "field", "kind"}` for a choice of none or a note too long, 422 `{"error"}` for a project a tracker keeps,
  * 409 `{"error", "kind": "changed"}` when what it had, or the tasks told, are others now, and 422
  * `{"error", "kind": "lacks", "keys"}` with every task whose own answer the project is not to work with.
+ *
+ * @security whoever makes or names a project, or gives it its priorities - refused before what they sent is read when
+ * they may not
  */
 import type { Hono } from 'hono';
 import { givePriorities } from '../application/priorities.ts';
@@ -20,21 +23,23 @@ import { changedBy } from './listAuthors.ts';
 import { authored, saved } from './money.ts';
 import { projectAdd, projectSave, type PrioritiesSave } from './projectBodies.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import { makerAgain, makerIn, namingRightsIn, rightsIn } from './rights.ts';
+import { askerIn, makerAgain, makerIn, namingRightsIn, saverIn } from './rights.ts';
 import { askingPerson } from './signIn.ts';
 
 /** The project given its priorities by the person the request comes from. */
 async function given(c: Ctx, project: string, { given: asked, change }: PrioritiesSave): Promise<unknown> {
   const services = servicesIn(c);
   const signed = await changedBy(services, askingPerson(c, services), { ...change, isSelfTold: true });
-  return givePriorities(services, { project, asked: () => asked }, { ...signed, rights: rightsIn(c) });
+  const giver = { ...signed, ...saverIn(c), reader: askerIn(c, services) };
+  return givePriorities(services, { project, asked: () => asked }, giver);
 }
 
 /** What a project is called, or the priorities it works with, kept, recorded by the person the request comes from. */
 function savedProject(c: Ctx, services: Services, id: string): Promise<Response> {
   const saving = { name: 'project', what: 'project change', limit: MAX_REMOVAL } as const;
   return saved(c, saving, async (text) => {
-    const opened = { id, rights: namingRightsIn(c) };
+    namingRightsIn(c);
+    const opened = { id, ...saverIn(c) };
     const save = projectSave(text);
     if ('given' in save) return given(c, id, save);
     const { seen, asked, change } = save;

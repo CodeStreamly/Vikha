@@ -52,7 +52,9 @@ export const STANDING: readonly Registering[] = [
       const change = await signed(services, caller, { action: 'payment.add', by, comment });
       const doubted = question === undefined ? {} : { question: { on: question } };
       const sent = { ...said, ...doubted, project: await projectSaid(services, project, caller) };
-      return { payment: await services.money.add(sent, { rights: caller.rights, change }) };
+      return {
+        payment: await services.money.add(sent, { rights: caller.rights, heldStill: caller.heldStill, change }),
+      };
     },
   }),
   tool({

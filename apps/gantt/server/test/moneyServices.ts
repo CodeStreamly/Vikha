@@ -11,7 +11,7 @@ import { PlanService } from '../src/application/refresh.ts';
 import { receiptShown } from '../src/domain/stored.ts';
 import type { MemoryPayments } from './support.ts';
 import { CLOCK, loadedPayments, sourcedTasks, team } from './support.ts';
-import { OWNERS_RIGHTS } from '../src/domain/rights.ts';
+import { BY_ITSELF } from '../src/application/author.ts';
 
 /** The sources of the fixtures' plan over these payments, and procurements when given. */
 export function makePlanSources(payments: MemoryPayments, costs: CostsStore | null = null): PlanSources {
@@ -21,7 +21,8 @@ export function makePlanSources(payments: MemoryPayments, costs: CostsStore | nu
     pulledAt: () => Promise.resolve('2026-12-03T19:40'),
     pullState: () => Promise.resolve(null),
   };
-  return { tasks, team: { read: () => Promise.resolve(team()) }, payments, clock: CLOCK, costs };
+  const reporter = { report: () => undefined };
+  return { tasks, team: { read: () => Promise.resolve(team()) }, payments, clock: CLOCK, costs, reporter };
 }
 
 /** The payments service and its plans over this store. */
@@ -60,6 +61,6 @@ export async function deletedReceipt(): Promise<readonly [PaymentsService, Memor
   const store = await loadedPayments();
   const [money] = paymentsService(store);
   const before = (await store.get('PL-1'))?.received.map(receiptShown) ?? [];
-  await money.save({ id: 'PL-1', seen: 0, rights: OWNERS_RIGHTS }, [], receiptChange('receipt.delete'));
+  await money.save({ id: 'PL-1', seen: 0, ...BY_ITSELF }, [], receiptChange('receipt.delete'));
   return [money, store, before];
 }

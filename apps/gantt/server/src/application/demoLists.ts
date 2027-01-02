@@ -7,27 +7,29 @@
 import type { PrioritiesHeld } from '../domain/changingPriorities.ts';
 import type { GivenTo } from '../domain/givingPriorities.ts';
 import { givingSaid } from '../domain/givingSaid.ts';
-import { OWNERS_RIGHTS } from '../domain/rights.ts';
-import type { DemoContent, WorkStore } from './ports.ts';
+import { BY_ITSELF, type AuthoredCopy } from './author.ts';
+import { DEMO_ASKER } from './demoSources.ts';
+import type { DemoContent, WorkReason, WorkStore } from './ports.ts';
 import { changePriorities, givePriorities } from './priorities.ts';
 import type { PlanService } from './refresh.ts';
-import { changeWork, type WorkChanger } from './work.ts';
+import { changeWork } from './work.ts';
 
-/** What the lists are kept in, and the plan, whose tasks stand in them. */
+/** What the lists are kept in, the plan, whose tasks stand in them, and the copy, which knows its team. */
 interface ListingParts {
   readonly work: WorkStore;
   readonly plans: PlanService;
+  readonly copy: AuthoredCopy;
 }
 
 /** Add the demo's own to its workspace's lists, and give its projects their priorities, once those are made. */
 export async function listDemo(
-  { work, plans: plan }: ListingParts,
+  { work, plans: plan, copy: workspace }: ListingParts,
   content: DemoContent,
-  why: Omit<WorkChanger, 'rights' | 'isExample'>,
+  why: Omit<WorkReason, 'isExample'>,
 ): Promise<void> {
   const [sources, changer] = [
-    { work, plan },
-    { ...why, rights: OWNERS_RIGHTS, isExample: true },
+    { work, plan, workspace },
+    { ...why, ...BY_ITSELF, isExample: true },
   ];
   for (const added of content.work) await changeWork(sources, added, changer);
   for (const added of content.priorities) await changePriorities(sources, added, changer);
@@ -37,5 +39,5 @@ export async function listDemo(
       .filter(({ name }) => name === called)
       .map(({ id }) => ({ project: id, asked: (held: PrioritiesHeld, to: GivenTo) => givingSaid(held, to, said) })),
   );
-  for (const giving of given) await givePriorities(sources, giving, changer);
+  for (const giving of given) await givePriorities(sources, giving, { ...changer, reader: DEMO_ASKER });
 }

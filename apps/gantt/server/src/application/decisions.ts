@@ -34,10 +34,11 @@ import {
 } from '../domain/deciding.ts';
 import { keysNow, problemIdNow } from '../domain/keysNow.ts';
 import { itemCalled } from '../domain/taskSaid.ts';
-import type { Asker } from './author.ts';
+import { viewerOf, type SavingAsker } from './author.ts';
 import { heldClock } from './copyParts.ts';
 import { NotFoundError } from './money.ts';
-import { planSources, wholePlan, type PlanFound, type ReadingSources } from './planReading.ts';
+import { planToSave } from './planAsked.ts';
+import { foundFor, planSources, type PlanFound, type ReadingSources } from './planReading.ts';
 import type { Clock, DecisionsStore } from './ports.ts';
 
 /** What a decision is judged on and kept in. */
@@ -48,7 +49,7 @@ interface DecidingSources extends ReadingSources {
 
 /** A decision asked for: by whom, and the change that says why. */
 interface Asked<C extends Change<string>> {
-  readonly asker: Asker;
+  readonly asker: SavingAsker;
   readonly change: C;
 }
 
@@ -77,10 +78,10 @@ async function judged<A extends string>(
   sources: DecidingSources,
   { asker, change }: Asked<Change<A>>,
 ): Promise<readonly [PlanFound, Deciding<A>]> {
-  const { plan } = await sources.plans.last();
-  const people = new Set(plan.people.map(({ id }) => id));
-  const deciding = { change, rights: asker.rights, people, at: sources.clock.minute() };
-  return [await wholePlan(sources, asker), deciding];
+  const { built, saver } = await planToSave(sources.plans, asker);
+  const people = new Set(built.plan.people.map(({ id }) => id));
+  const deciding = { change, rights: saver.rights, people, at: sources.clock.minute() };
+  return [await foundFor(sources, built, await viewerOf(sources.copy, saver)), deciding];
 }
 
 /**

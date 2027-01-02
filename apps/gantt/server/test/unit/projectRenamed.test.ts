@@ -23,8 +23,9 @@ import {
   type Renaming,
 } from '../projects.ts';
 import { paymentsDoc, sourcedTasks, sources } from '../support.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { rightsOn } from '../rights.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
+import { saverOf } from '../savers.ts';
 
 /** Everything of the plan that names a project: the projects, then the payments' and the procurements' ones. */
 async function told({ plans }: Renaming): Promise<unknown[]> {
@@ -86,7 +87,7 @@ test('AC1: records kept under the old name of a project met after its rename are
 
 test('AC1: one who sees the renamed project records money on its payment and changes its terms, first thing', async () => {
   const [receiving, changing] = [await metLate(), await metLate()];
-  const opened = { id: 'PL-5', seen: 0, rights: rightsOn(['acmeshop']) };
+  const opened = { id: 'PL-5', seen: 0, ...saverOf(rightsOn(['acmeshop'])) };
   const received = [{ date: '2026-12-02', amount: 10 }];
   const paid = await receiving.money.save(opened, received, receiptChange('receipt.edit'));
   const changed = await changing.money.change(opened, { terms: { title: 'Launch' } }, termsChange());
@@ -96,7 +97,7 @@ test('AC1: one who sees the renamed project records money on its payment and cha
   );
   await assert.rejects(
     receiving.money.save(
-      { ...opened, seen: 1, rights: rightsOn(['acmewebsite']) },
+      { ...opened, seen: 1, ...saverOf(rightsOn(['acmewebsite'])) },
       received,
       receiptChange('receipt.edit'),
     ),
@@ -120,8 +121,8 @@ test('AC1: one who sees the renamed project changes, deletes and restores its pr
   const change = (action: CostAction) => ({ action, by: 'dev-1', comment: 'fewer seats', summary: action });
   const held = await procurements.get('CO-002');
   const tool = { ...makeStoredTool({ project: 'acmeshop' }), amount: 30, currency: 'USD', log: [...(held?.log ?? [])] };
-  await costs.save(tool, change('cost.delete'), rightsOn(['acmeshop']));
-  const back = await costs.save(tool, change('cost.restore'), rightsOn(['acmeshop']));
+  await costs.save(tool, change('cost.delete'), saverOf(rightsOn(['acmeshop'])));
+  const back = await costs.save(tool, change('cost.restore'), saverOf(rightsOn(['acmeshop'])));
   assert.deepEqual([held?.project, back.project], ['acmewebsite', 'acmeshop']);
 });
 
@@ -130,7 +131,7 @@ test('a project known by its name alone keeps its records when another gets a fo
   copy.tracker.tasks = tasksBesideLumen();
   await copy.procurements.keep(makeStoredTool({ project: 'lumenworks' }), makeLogEntry<CostAction>('cost.add'), 0);
   await keptUnderId(copy, 'PL-5', 'lumenworks');
-  const opened = { id: 'acmewebsite', seen: 0, rights: OWNERS_RIGHTS } as const;
+  const opened = { id: 'acmewebsite', seen: 0, ...BY_ITSELF } as const;
   await copy.naming.change(opened, { formerNames: ['Lumen Works \u00e9'] }, makeProjectChange());
   const { plan } = await copy.plans.last();
   assert.deepEqual(
@@ -138,7 +139,7 @@ test('a project known by its name alone keeps its records when another gets a fo
     ['lumenworks', ['lumenworks']],
   );
   const received = [{ date: '2026-12-02', amount: 10 }];
-  const saving = { id: 'PL-5', seen: 0, rights: rightsOn(['lumenworks']) };
+  const saving = { id: 'PL-5', seen: 0, ...saverOf(rightsOn(['lumenworks'])) };
   const saved = await copy.money.save(saving, received, receiptChange('receipt.edit'));
   assert.equal(saved.project, 'lumenworks');
 });

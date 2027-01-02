@@ -18,7 +18,8 @@
  * the tasks seen (today when there is none); the payments are as of the last change of one seen.
  *
  * A blocker the plan does not hold is named only to one who is sent every task whole: whose it is, or whether it is an
- * invoice task, is not known here. A task left with no blocker to name does not say it had one.
+ * invoice task, is not known here. A task left with no blocker to name does not say it had one. What its links say to each
+ * reader, such a blocker's among them, is `seenLinks.ts`.
  *
  * @security every plan sent - a kind of data that is closed on a project leaves nothing of itself there
  */
@@ -91,6 +92,11 @@ export function peopleReached(plan: GanttPlan, viewer: Viewer): GanttPerson[] {
   const { rights } = viewer;
   const isReached = reacherOf(recordsSeen(plan, viewer), plan, viewer);
   return plan.people.filter(({ id }) => isReached(id)).map((one) => withCardSeen(one, rights));
+}
+
+/** Whether the viewer is sent the records of this person of the plan. */
+export function isPersonReached(plan: GanttPlan, viewer: Viewer, person: string): boolean {
+  return peopleReached(plan, viewer).some(({ id }) => id === person);
 }
 
 /** The plan as the viewer may see it. */

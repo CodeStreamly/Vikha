@@ -9,9 +9,10 @@ import { teamFrom } from '../../src/domain/team.ts';
 import { makeSeedTeam } from '../copying.ts';
 import { makeEmptyPlan, makeMilestone } from '../planning.ts';
 import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { askerWith } from '../savers.ts';
 
 /** The owner of the copy. */
-const OWNER = { rights: OWNERS_RIGHTS, email: null };
+const OWNER = askerWith(OWNERS_RIGHTS);
 
 /** The sources of a plan of these tasks, the same however often it is read. */
 function sourcesOf(items: GanttItem[]): Parameters<typeof refreshSummary>[0] {

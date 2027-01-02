@@ -25,7 +25,7 @@ import { json, type Bound, type Ctx } from './answering.ts';
 import { changedBy } from './listAuthors.ts';
 import { saved } from './money.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import { rightsIn } from './rights.ts';
+import { saverIn } from './rights.ts';
 import { askingPerson } from './signIn.ts';
 import { workSave } from './workBodies.ts';
 
@@ -39,7 +39,7 @@ function savedWork(c: Ctx): Promise<Response> | Response {
   return saved(c, saving, async (text) => {
     const { change, comment } = workSave(text);
     const signed = await changedBy(services, person, { by: person.email, comment, action: change.action });
-    const changer = { ...signed, rights: rightsIn(c) };
+    const changer = { ...signed, ...saverIn(c) };
     return 'list' in change ? changeWork(services, change, changer) : changePriorities(services, change, changer);
   });
 }

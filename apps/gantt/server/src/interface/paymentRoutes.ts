@@ -15,14 +15,14 @@ import type { Bound, Ctx } from './answering.ts';
 import { authored, saved } from './money.ts';
 import { paymentAdded, paymentSave } from './paymentBodies.ts';
 import { servicesIn } from './requestWorkspace.ts';
-import { namingRightsIn, rightsIn } from './rights.ts';
+import { namingRightsIn, saverIn } from './rights.ts';
 import type { Services } from './services.ts';
 
 /** A payment added, recorded by the person the request comes from. */
 function addedPayment(c: Ctx, services: Services): Promise<Response> {
   return saved(c, { name: 'payment', what: 'new payment' }, async (text) => {
     const { payment, change } = paymentAdded(text);
-    return services.money.add(payment, { rights: rightsIn(c), change: await authored(c, services, change) });
+    return services.money.add(payment, { ...saverIn(c), change: await authored(c, services, change) });
   });
 }
 
@@ -30,7 +30,7 @@ function addedPayment(c: Ctx, services: Services): Promise<Response> {
 async function paymentKept(c: Ctx, services: Services, [id, text]: readonly [string, string]): Promise<GanttPayment> {
   const sent = paymentSave(text);
   const { money } = services;
-  const opened = { id, seen: sent.seen, rights: rightsIn(c) };
+  const opened = { id, seen: sent.seen, ...saverIn(c) };
   if ('said' in sent) return money.say(opened, await authored(c, services, sent.said));
   if ('kind' in sent) {
     const change = await authored(c, services, sent.change);

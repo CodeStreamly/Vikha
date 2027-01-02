@@ -9,9 +9,9 @@
  * anything else is reported and answered with a line that holds no detail.
  */
 import { OutOfReachError } from '../domain/seen.ts';
-import { NoLongerInError } from '../application/author.ts';
+import { NoLongerInError, type ReadingAsker } from '../application/author.ts';
 import { NotFoundError } from '../application/money.ts';
-import { NotConnectedError, StoreAwayError } from '../application/ports.ts';
+import { NotConnectedError } from '../application/ports.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
 import { NamingRefusedError } from '../domain/naming.ts';
@@ -19,8 +19,8 @@ import { isMet, LackingRightError, type Need } from '../domain/needs.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { NotTheirsError } from '../domain/taskRights.ts';
 import { NotOwnerError } from '../domain/workspace.ts';
-import type { Reach } from './agentReach.ts';
-import { AWAY } from './answering.ts';
+import { askerOf, READ_ONLY, type Reach } from './agentReach.ts';
+import { toldAs } from './answering.ts';
 import type { Services } from './services.ts';
 
 /** A tool's answer. */
@@ -75,7 +75,7 @@ export async function settled<T>(services: Services, work: () => Promise<T>): Pr
     const said = readable(error);
     if (said !== null) return refusal(said);
     services.reporter.report(error, { source: 'mcp' });
-    return refusal(error instanceof StoreAwayError ? AWAY : 'Something went wrong on the server');
+    return refusal(toldAs({ error, status: 500, message: 'Something went wrong on the server' }).message);
   }
 }
 
@@ -108,16 +108,17 @@ export interface Caller extends Reach {
   readonly again: () => Promise<Caller>;
 }
 
+/** Whom the caller reads for: its person, and who that is once the plan had to be waited for. */
+export function readerOf(caller: Caller): ReadingAsker {
+  return { ...askerOf(caller), again: async () => askerOf(await caller.again()) };
+}
+
 /** What a caller other than the owner is told when it calls a tool only the owner may. */
 const OWNERS_ONLY = "Only the workspace's owner may do this: connect with the workspace's agent key";
 
 /** What a caller of another workspace is told on a server when it calls a tool of the copy's updates. */
 const FIRSTS_ONLY =
   "The copy's updates belong to its first workspace: this client works in another one of the copy's workspaces";
-
-/** What a client allowed to read only is told when it calls a tool that records. */
-const READ_ONLY =
-  'This client may only read: the person who connected it can let it record changes in Settings → Connections';
 
 /**
  * Who may run a tool: any caller for one that reads, one that may propose for one that records, the owner for some;

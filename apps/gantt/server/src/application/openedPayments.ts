@@ -18,6 +18,7 @@ import type { Rights } from '../domain/rights.ts';
 import { withItemsSeen } from '../domain/seenItems.ts';
 import { paymentAmong, withMoneySeen } from '../domain/seenMoney.ts';
 import { paymentMoved, type StoredPayment } from '../domain/stored.ts';
+import type { Saver } from './author.ts';
 import type { Clock, Opened, PaymentsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
@@ -34,10 +35,8 @@ export interface Books {
   readonly clock: Clock;
 }
 
-/** A record as its person opened it, and their rights: one of a project where they do not see it is not found for them. */
-export interface OpenedAmong extends Opened {
-  readonly rights: Rights;
-}
+/** A record as its person opened it, and who saves it: one of a project where they do not see it is not found for them. */
+export interface OpenedAmong extends Opened, Saver {}
 
 /** The payment of the project it is of now, and of the task by the key it has now, when either is called anew. */
 export function calledNow<Kept extends StoredPayment | null>({ plans }: Books, payment: Kept): Kept | StoredPayment {
@@ -59,7 +58,10 @@ export function refuseUnlessMay(rights: Rights, project: string | null, acts: re
  *
  * @throws NotFoundError when they see no such payment; LackingRightError; ConflictError when it changed since.
  */
-export async function heldPayment(books: Books, { id, seen, rights }: OpenedAmong): Promise<StoredPayment> {
+export async function heldPayment(
+  books: Books,
+  { id, seen, rights }: Omit<OpenedAmong, 'heldStill'>,
+): Promise<StoredPayment> {
   const stored = calledNow(books, await books.payments.get(id));
   if (stored === null || !rights.may('payments', 'see', stored.project)) throw new NotFoundError(id);
   refuseUnlessMay(rights, stored.project);

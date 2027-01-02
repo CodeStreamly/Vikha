@@ -17,6 +17,7 @@ import type {
   WorkspaceEntry,
   WorkspaceFiles,
 } from '../src/application/workspacePorts.ts';
+import type { OwnedWorkspace } from '../src/domain/ownerAddresses.ts';
 import { NO_WORKSPACE, RefusedError } from '../src/domain/recording.ts';
 import { wordOfMember, type RoleWord } from '../src/domain/rolesTold.ts';
 import type { Workspace, WorkspaceDraft } from '../src/domain/workspace.ts';
@@ -41,12 +42,12 @@ export class MemoryVisits extends MemoryPairs<string> implements Visits {
 type Opening = ConstructorParameters<typeof CopyWorkspaces>[1];
 
 /** A workspace its names open, whatever its owner's account. */
-const NAMES = { isByAccountAlone: (): Promise<boolean> => Promise.resolve(false) };
+const NAMES = { isNameShut: (): Promise<boolean> => Promise.resolve(false) };
 
 /** The word of a member whose role is one of the ready ones. */
 const wordKept = (member: WorkspaceMember): Promise<RoleWord> => Promise.resolve(wordOfMember([], member));
 
-/** What a test opens the copy's workspaces with: its own parts, and unless it says, nobody in any team and no day kept. */
+/** What a test opens the copy's workspaces with: its own parts, and unless it says, nobody in any team, no seat and no day kept. */
 export function makeOpening(parts: Pick<Opening, 'store' | 'belonging' | 'open'> & Partial<Opening>): Opening {
   const nobody = {
     memberOf: () => Promise.resolve(null),
@@ -54,7 +55,8 @@ export function makeOpening(parts: Pick<Opening, 'store' | 'belonging' | 'open'>
     members: () => Promise.resolve([]),
     ...NAMES,
   };
-  return { visits: new MemoryVisits(), teamOf: () => nobody, ...parts };
+  const seats = { among: () => Promise.resolve(new Map()) };
+  return { visits: new MemoryVisits(), seats, teamOf: () => nobody, ...parts };
 }
 
 /**
@@ -146,6 +148,11 @@ export class MemoryWorkspaces implements Workspaces {
     this.kept = { id: 'workspace-2', address, ...draft };
     this.isMarked = true;
     return this.kept;
+  }
+
+  /** What the workspace with this id is called and whose it is. */
+  owned(id: string): Promise<OwnedWorkspace | null> {
+    return Promise.resolve(this.#keptAs(id)?.workspace ?? null);
   }
 
   /** The owner kept in lower case, unless the workspace has one. */
@@ -243,6 +250,11 @@ export class MemoryBelonging implements Belonging {
   /** Every workspace the person belongs to. */
   allOf(email: string): Promise<string[]> {
     return Promise.resolve([...(this.theirs.get(email.toLowerCase()) ?? [])]);
+  }
+
+  /** Whether the workspace is one of those. */
+  isIn(id: string, email: string): Promise<boolean> {
+    return Promise.resolve(this.theirs.get(email.toLowerCase())?.includes(id) ?? false);
   }
 }
 

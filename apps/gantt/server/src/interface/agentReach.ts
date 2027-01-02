@@ -19,11 +19,20 @@
  * @security every call of an agent - it reaches the workspaces its credential is of, and no other
  */
 import type { AuthInfo } from '@modelcontextprotocol/server';
-import { viewerOf, type Asker } from '../application/author.ts';
+import {
+  holdingStill,
+  NoLongerInError,
+  viewerOf,
+  type GroundAtHand,
+  type HeldStill,
+  type Saver,
+  type SavingAsker,
+} from '../application/author.ts';
 import type { AgentRights, Grant, GrantPerson } from '../domain/access.ts';
 import type { Rights } from '../domain/rights.ts';
 import type { Viewer } from '../domain/seen.ts';
 import { keyDigest } from './agentKey.ts';
+import { rightsOfNobody } from './rights.ts';
 import type { ServedWorkspaces, Services } from './services.ts';
 
 /** Why a token of a grant whose person is no longer in the workspace is refused. */
@@ -33,15 +42,18 @@ const LEFT =
 /** Why a credential that works no longer itself is refused: a token past its time or revoked, a key replaced by another. */
 const WORN = 'This token or key works no longer: renew the token, or take the key the workspace has now';
 
-/** What an agent reads and does with: the rights, and the person it acts for (none for the owner's). */
-export interface Reach {
-  readonly rights: Rights;
+/** What a client allowed to read only is told when it calls a tool that records. */
+export const READ_ONLY =
+  'This client may only read: the person who connected it can let it record changes in Settings → Connections';
+
+/** What an agent reads and saves with: the rights, and the person it acts for (none for the owner's). */
+export interface Reach extends Saver {
   readonly person: GrantPerson | null;
 }
 
 /** Whom an agent asks for: its rights, known by its person's email (null: the owner's). */
-export function askerOf({ rights, person }: Reach): Asker {
-  return { rights, email: person?.email ?? null };
+export function askerOf({ rights, heldStill, person }: Reach): SavingAsker {
+  return { rights, heldStill, email: person?.email ?? null };
 }
 
 /** Whom an agent reads the plan of this workspace for, as the plan is narrowed for them. */
@@ -58,11 +70,6 @@ export interface OpenedWorkspace {
   readonly reach: Reach;
   readonly rights: AgentRights;
   readonly grant: Grant | null;
-}
-
-/** The owner's reach in this workspace: the workspace's key, and a grant that names nobody. */
-async function ownersReach({ team }: Services): Promise<Reach> {
-  return { rights: await team.ownersRights(), person: null };
 }
 
 /** The start of a principal that holds a workspace's key. */
@@ -93,36 +100,88 @@ export function principalIn(verified: AuthInfo | undefined): string | null {
   return typeof principal === 'string' ? principal : null;
 }
 
-/**
- * The reach of a grant now: its person's rights while they are in the workspace; with no person, the owner's on a
- * copy without sign-in and none on one with it.
- */
-async function reachOfGrant(services: Services, grant: Pick<Grant, 'person'>): Promise<Reach | null> {
-  const { person } = grant;
-  if (person === null) return services.signIn === null ? ownersReach(services) : null;
-  const rights = await services.team.grantedRights(person.email);
-  return rights && { rights, person };
+/** Whether the workspace's key is still the one of this digest. */
+async function isKeyKept({ agentKeys }: Services, digest: string): Promise<boolean> {
+  return (await agentKeys.digest()) === digest;
 }
 
 /** The workspace opened with the key of this digest, with the owner's reach; none once the key was replaced. */
 async function openedByKey(served: ServedWorkspaces, digest: string): Promise<readonly OpenedWorkspace[]> {
   const services = await served.forKey(digest);
-  const isKept = services !== null && (await services.agentKeys.digest()) === digest;
-  return isKept ? [{ services, reach: await ownersReach(services), rights: 'propose', grant: null }] : [];
+  if (services === null || !(await isKeyKept(services, digest))) return [];
+  const heldStill: HeldStill = async () => {
+    if (!(await isKeyKept(services, digest))) throw new NoLongerInError(WORN);
+  };
+  const reach = { rights: await services.team.ownersRights(), heldStill, person: null };
+  return [{ services, reach, rights: 'propose', grant: null }];
 }
 
-/** The workspace this grant opens; null once its person left it. */
-async function openedByGrant(served: ServedWorkspaces, grant: Grant): Promise<OpenedWorkspace | null> {
-  const services = await served.of(grant.workspace);
-  const reach = services === null ? null : await reachOfGrant(services, grant);
-  return services === null || reach === null ? null : { services, reach, rights: grant.rights, grant };
+/**
+ * The rights a grant of this person works with now: theirs while they are in the workspace; with no person, the owner's
+ * on a copy without sign-in and none on one with it.
+ */
+async function rightsOfGrant(
+  services: Services,
+  { person }: Pick<Grant, 'person'>,
+  ground?: GroundAtHand,
+): Promise<Rights | null> {
+  if (person !== null) return services.team.rightsNow(person.email, ground, 'grantedAs');
+  return rightsOfNobody(services);
 }
 
-/** Every workspace opened with the access token of this digest; none once it stopped working or its people left. */
-async function openedByToken(served: ServedWorkspaces, digest: string): Promise<readonly OpenedWorkspace[]> {
+/** Why the access token of this digest lets its client save by this grant no more; null while it does. */
+async function refusedBy(served: ServedWorkspaces, digest: string, grant: Grant): Promise<string | null> {
   const verified = await served.first().tokens.stillGood(digest);
-  const opened = await Promise.all((verified?.grants ?? []).map((grant) => openedByGrant(served, grant)));
-  return opened.filter((one) => one !== null);
+  if (verified === null) return WORN;
+  const now = verified.grants.find(({ id }) => id === grant.id);
+  if (now === undefined) return LEFT;
+  return now.rights === grant.rights ? null : READ_ONLY;
+}
+
+/** What is open by a grant before the client's own right is read: the workspace, and the rights of who let it in. */
+interface Place {
+  readonly services: Services;
+  readonly rights: Rights;
+}
+
+/** The place a grant gives, as its person stands there; null once they left it or the workspace is gone. */
+async function placeOf(served: ServedWorkspaces, grant: Grant): Promise<Place | null> {
+  const services = await served.of(grant.workspace);
+  const rights = services === null ? null : await rightsOfGrant(services, grant);
+  return services === null || rights === null ? null : { services, rights };
+}
+
+/** The workspace this grant of the access token opens, its person standing there so. */
+function openedByGrant(
+  served: ServedWorkspaces,
+  digest: string,
+  { grant, place: { services, rights } }: { readonly grant: Grant; readonly place: Place },
+): OpenedWorkspace {
+  const placeHeld = holdingStill(rights, LEFT, (ground) => rightsOfGrant(services, grant, ground));
+  const heldStill: HeldStill = async (ground) => {
+    const refused = await refusedBy(served, digest, grant);
+    if (refused !== null) throw new NoLongerInError(refused);
+    await placeHeld(ground);
+  };
+  return { services, reach: { rights, heldStill, person: grant.person }, rights: grant.rights, grant };
+}
+
+/**
+ * Every workspace opened with the access token of this digest; none once it stopped working or its people left.
+ *
+ * @remarks
+ * What a person may do can wait for the plan, for as long as a tracker is read. So the grants are read again once all
+ * have come, and a client let go meanwhile, or lowered to reading, is that already in this call.
+ */
+async function openedByToken(served: ServedWorkspaces, digest: string): Promise<readonly OpenedWorkspace[]> {
+  const { tokens } = served.first();
+  const asked = (await tokens.stillGood(digest))?.grants ?? [];
+  const places = await Promise.all(asked.map(async (grant) => ({ id: grant.id, place: await placeOf(served, grant) })));
+  const now = (await tokens.stillGood(digest))?.grants ?? [];
+  return now.flatMap((grant) => {
+    const place = places.find(({ id }) => id === grant.id)?.place;
+    return place ? [openedByGrant(served, digest, { grant, place })] : [];
+  });
 }
 
 /**

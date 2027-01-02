@@ -8,9 +8,10 @@
  */
 import type { Settings } from '@vikha/domain';
 import { settingsUnchanged, type KeptSettings } from '../domain/conflict.ts';
-import { OutOfReachError, peopleReached } from '../domain/seen.ts';
+import { OutOfReachError, peopleReached, type Built } from '../domain/seen.ts';
 import { everyonesAsked, isEveryonesLeft, settingsAsked, settingsSeen, sightOf } from '../domain/settingsSeen.ts';
-import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
+import { viewerOf, type Asker, type AuthoredCopy, type ReadingAsker, type SavingAsker } from './author.ts';
+import { planToRead, planToSave } from './planAsked.ts';
 import type { SettingsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
@@ -21,16 +22,21 @@ export interface SettingsSources {
   readonly copy: AuthoredCopy;
 }
 
-/** What the asker sees of the settings, by the plan as last built. */
-async function sightFor({ plans, copy }: SettingsSources, asker: Asker): Promise<ReturnType<typeof sightOf>> {
+/** What the asker sees of the settings, by this plan. */
+async function sightFor(copy: AuthoredCopy, { plan }: Built, asker: Asker): Promise<ReturnType<typeof sightOf>> {
   const viewer = await viewerOf(copy, asker);
-  return sightOf(viewer.rights, peopleReached((await plans.last()).plan, viewer));
+  return sightOf(viewer.rights, peopleReached(plan, viewer));
 }
 
 /** The settings kept as the asker sees them; null before anyone saved any. */
-export async function readSettings(sources: SettingsSources, asker: Asker): Promise<KeptSettings | null> {
-  const kept = await sources.settings.read();
-  return kept === null ? null : { ...kept, settings: settingsSeen(kept.settings, await sightFor(sources, asker)) };
+export async function readSettings(
+  { settings, plans, copy }: SettingsSources,
+  reader: ReadingAsker,
+): Promise<KeptSettings | null> {
+  const kept = await settings.read();
+  if (kept === null) return null;
+  const { built, asker } = await planToRead(plans, reader);
+  return { ...kept, settings: settingsSeen(kept.settings, await sightFor(copy, built, asker)) };
 }
 
 /**
@@ -55,15 +61,17 @@ function everyonesLeft(kept: KeptSettings | null, asked: Settings, seen: number 
  * everyone's otherwise than it is kept.
  */
 export async function keepSettings(
-  sources: SettingsSources,
-  asker: Asker,
+  { settings, plans, copy }: SettingsSources,
+  asker: SavingAsker,
   sent: { readonly settings: Settings; readonly seen: number | null },
 ): Promise<KeptSettings> {
-  const [kept, sight] = [await sources.settings.read(), await sightFor(sources, asker)];
-  const [isLimited, held] = [!asker.rights.sees(null), kept?.settings ?? {}];
+  const kept = await settings.read();
+  const { built, saver } = await planToSave(plans, asker);
+  const sight = await sightFor(copy, built, saver);
+  const [isLimited, held] = [!saver.rights.sees(null), kept?.settings ?? {}];
   const own = settingsAsked(sent.settings, held, sight);
   const asked = isLimited ? everyonesAsked(own, held) : own;
   if (isLimited) everyonesLeft(kept, asked, sent.seen);
-  const saved = await sources.settings.keep(JSON.stringify(asked), sent.seen);
+  const saved = await settings.keep(JSON.stringify(asked), sent.seen);
   return { ...saved, settings: settingsSeen(saved.settings, sight) };
 }

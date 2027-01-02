@@ -56,6 +56,19 @@ function askerFor(
 }
 
 /**
+ * The asker, by their email, who brings people in and gives them access.
+ *
+ * @remarks
+ * Asked before whose address it is, so whoever may not do both is refused in the same words over every address.
+ *
+ * @throws NotAllowedError when they are not in the workspace now, or may not do both.
+ */
+export function inviterFor(judging: Judging, by: string): WorkspaceMember {
+  askerFor(judging, by, OF_PEOPLE.added);
+  return askerFor(judging, by, OF_PEOPLE.roles);
+}
+
+/**
  * The member as they will be kept, on the place their address has on the team.
  *
  * @throws NotAllowedError when someone would be made the owner, or the owner's access would change.
@@ -84,14 +97,11 @@ function beyond(space: RoleSpace, asker: WorkspaceMember, { was, now }: SeatMove
 /**
  * Refuses a change that gives or takes what is not the asker's to give; the owner gives anything the workspace has.
  *
- * @throws NotAllowedError when the asker changes their own access or anybody's without the right to, when the
- * workspace has no such role, or with the first thing the change gives or takes that they do not have.
+ * @throws NotAllowedError when the asker, who may change roles, changes their own access, by another address of theirs
+ * too, when the workspace has no such role, or with the first thing the change gives or takes that they do not have.
  */
 function refuseBeyond({ space }: Judging, asker: WorkspaceMember, { was, now }: SeatMove): void {
-  if (now.email === asker.email) throw new NotAllowedError('Nobody changes their own access; the owner does');
-  if (!assigns(space, asker, now)) {
-    throw new NotAllowedError('Only someone who may edit the team changes a person’s access');
-  }
+  if (!assigns(space, asker, now)) throw new NotAllowedError('Nobody changes their own access; the owner does');
   const [found] = beyond(space, asker, { was, now });
   if (found === undefined) return;
   if ('role' in found) throw new NotAllowedError(`This workspace has no role to give called ${found.role}`);
@@ -167,13 +177,13 @@ export function changeMember(judging: Judging, by: string, member: WorkspaceMemb
  * One sent again gives the whole access again, so it is judged as one given from nothing; and it stands in place of
  * the seat that is there, so what it takes from that one is judged as a save of it is.
  *
- * @throws NotAllowedError when the asker may not invite, as {@link changeMember}, or, whatever the seat's state, when
- * it is closed to the asker.
+ * @throws NotAllowedError when the asker may not invite or give access, as {@link changeMember}, or, whatever the
+ * seat's state, when it is closed to the asker.
  */
 export function inviteMember(judging: Judging, by: string, member: WorkspaceMember): WorkspaceMember {
-  const asker = askerFor(judging, by, OF_PEOPLE.added);
+  const asker = inviterFor(judging, by);
   const sent = memberKept(judging.roster, member);
-  const told = seatTold(judging, by, sent.email);
+  const told = seatTold(judging, asker, sent.email);
   const kept = accessKept(judging, told, sent);
   refuseBeyond(judging, asker, { was: null, now: kept });
   if (told === null && memberFor(judging.roster, sent.email) !== null)
@@ -182,8 +192,8 @@ export function inviteMember(judging: Judging, by: string, member: WorkspaceMemb
   return kept;
 }
 
-/** The person at this address as the asker, by their email, is told of them: null for nobody, and for a seat closed to them. */
-export function seatTold({ roster, space }: Judging, by: string, email: string): WorkspaceMember | null {
-  const [asker, member] = [memberFor(roster, by), memberFor(roster, email)];
+/** The person at this address as the asker is told of them: null for nobody, and for a seat closed to them. */
+export function seatTold({ roster, space }: Judging, asker: WorkspaceMember, email: string): WorkspaceMember | null {
+  const member = memberFor(roster, email);
   return member !== null && isSeatTold(new Rights(space, asker), member) ? member : null;
 }

@@ -35,6 +35,7 @@ import { MemoryPayments } from '../support.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 import { rightsByEach, rightsTo } from '../rights.ts';
 import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
+import { askerWith } from '../savers.ts';
 
 /** The two on the plan, with no project. */
 const GROUND = { projects: [], people: [{ id: 'dev-1' }, { id: 'pm-1' }] };
@@ -54,7 +55,7 @@ function byDana(
   const { seen = 0, access = { projects: 'all', areas: { ...areas, people: 'edit' } } } = over;
   const sources = { plans: { last }, copy, clock: { minute: () => '2026-12-09T14:05' }, cards };
   const who = {
-    asker: { rights: over.rights ?? rightsTo(access, 'dev-1'), email: makeEmail() },
+    asker: askerWith(over.rights ?? rightsTo(access, 'dev-1'), makeEmail()),
     change: makeCardChange({ by: 'dev-1' }),
   };
   return keepCard(sources, { person, seen, card: over.card ?? makeCardSent({ role: 'Lead' }) }, who);

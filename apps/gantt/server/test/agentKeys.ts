@@ -3,10 +3,12 @@
 /** Workspaces' agent keys in memory, and the use cases over them, for the tests of whoever holds or sets one. */
 import type { AgentKeys, HistoryLine, KeptAgentKey, KeySet, KeyUnchanged } from '../src/application/agentKeyPorts.ts';
 import { AgentKeyService } from '../src/application/agentKey.ts';
+import { TeamAccess } from '../src/application/teamAccess.ts';
 import type { CopyWorkspace } from '../src/application/workspace.ts';
 import { NodeSecrets } from '../src/infrastructure/secrets.ts';
 import type { Services } from '../src/interface/services.ts';
 import { makeEmail } from './factories.ts';
+import { MemoryMembers } from './memoryMembers.ts';
 
 /** When every key of these tests is set. */
 export const SET_AT = '2026-12-03T18:15:00Z';
@@ -86,7 +88,11 @@ export class MemoryAgentKeys implements AgentKeys {
   }
 }
 
-/** The services of the workspace's agent key over these keys, each key made as the server makes one. */
-export function keyServed(workspace: CopyWorkspace, keys: AgentKeys): Pick<Services, 'agentKeys' | 'agentKey'> {
-  return { agentKeys: keys, agentKey: new AgentKeyService({ keys, workspace, secrets: new NodeSecrets() }) };
+/** The services of the workspace's agent key over these keys and its team, each key made as the server makes one. */
+export function keyServed(
+  workspace: CopyWorkspace,
+  keys: AgentKeys,
+  team: Pick<TeamAccess, 'memberOf' | 'isNameShut'> = new TeamAccess(workspace, new MemoryMembers()),
+): Pick<Services, 'agentKeys' | 'agentKey'> {
+  return { agentKeys: keys, agentKey: new AgentKeyService({ keys, workspace, team, secrets: new NodeSecrets() }) };
 }

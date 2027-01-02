@@ -63,6 +63,12 @@ import { oneWorkspace, requestWorkspaceRoutes, servicesIn } from './requestWorks
 /** The answer to what nobody expected. */
 const UNEXPECTED = 'Something went wrong on the server';
 
+/** The answer to an error no route answers: one let in no more once a wait was over is told so, any other is reported. */
+function unanswered(c: Ctx, services: Services, error: Error): Response {
+  if (error instanceof NoLongerInError) return json(c, 403, { error: error.message });
+  return failed(c, services, { error, status: 500, message: UNEXPECTED });
+}
+
 /** The plan, the settings, the version, and the page's files. */
 function planRoutes(app: Hono<Bound>, services: Services): void {
   app.get('/health', async (c) => {
@@ -74,7 +80,10 @@ function planRoutes(app: Hono<Bound>, services: Services): void {
     };
     return json(c, 200, health);
   });
-  app.get('/api/plan', async (c) => json(c, 200, await wholePlan(planSources(servicesIn(c)), askerIn(c, services))));
+  app.get('/api/plan', async (c) => {
+    const held = servicesIn(c);
+    return json(c, 200, await wholePlan(planSources(held), askerIn(c, held)));
+  });
   app.post('/api/refresh', async (c) => {
     try {
       return json(c, 200, await refreshPlan(planSources(servicesIn(c)), () => askerAgain(c, services)));
@@ -151,6 +160,6 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   mcpRoutes(app, served);
   staticRoutes(app, site);
   app.notFound((c: Ctx) => json(c, 404, { error: 'Not Found' }));
-  app.onError((error, c: Ctx) => failed(c, services, { error, status: 500, message: UNEXPECTED }));
+  app.onError((error, c: Ctx) => unanswered(c, services, error));
   return app;
 }

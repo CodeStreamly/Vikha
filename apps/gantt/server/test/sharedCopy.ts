@@ -190,10 +190,11 @@ export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}):
   const [root, reports] = [folder(), new KeptReports()];
   const keys = keysOfAll();
   const over = async (workspace: CopyWorkspace): Promise<Services> => {
+    const team = new TeamAccess(workspace, first.members);
     const own = {
       workspace,
-      ...keyServed(workspace, keys.of(workspace)),
-      team: new TeamAccess(workspace, first.members),
+      team,
+      ...keyServed(workspace, keys.of(workspace), team),
       calendar: calendarOver(workspace, reports),
     };
     return { ...(await services(root, reports)), ...own, updates, signIn, ...shared };

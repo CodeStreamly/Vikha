@@ -5,7 +5,7 @@
  * switched off in one project, a problem that is not one, and its task marked as the team's.
  */
 import type { GanttItem, Problem, ProblemRule } from '@vikha/domain';
-import type { Asker } from './author.ts';
+import type { SavingAsker } from './author.ts';
 import { decideCheck, decideProblem, markItem } from './decisions.ts';
 import { DEMO_ASKER } from './demoSources.ts';
 import { wholePlan } from './planReading.ts';
@@ -17,7 +17,7 @@ type DecisionSources = Parameters<typeof decideCheck>[0];
 /** What a decision of the demo is made over: where it is judged and kept, by whom and why. */
 interface Deciding {
   readonly sources: DecisionSources;
-  readonly asker: Asker;
+  readonly asker: SavingAsker;
   readonly said: { readonly by: string; readonly comment: string };
 }
 

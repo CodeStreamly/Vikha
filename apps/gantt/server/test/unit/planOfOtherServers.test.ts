@@ -15,6 +15,7 @@ import { makePlanSources } from '../moneyServices.ts';
 import { makeHarbor } from '../ownProjects.ts';
 import { MemoryPayments } from '../support.ts';
 import { MemoryTimeOff } from '../timeOff.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
 
 /** The tasks of the plan kept in Vikha. */
 const ownOf = ({ items }: GanttPlan): GanttPlan['items'] => items.filter(({ key }) => key.startsWith('ACME-'));
@@ -68,7 +69,7 @@ test.for(SAVES)('AC1: $of saved through one server is on the plan of another at 
   const held = new HeldByMany();
   const [server, other] = [held.server(), held.server()];
   const before = saved.shown((await server.last()).plan);
-  await other.rebuiltAfter(() => held.told(saved.save));
+  await other.rebuiltAfter(() => held.told(saved.save), BY_ITSELF.heldStill);
   assert.deepEqual([before, saved.shown((await server.last()).plan)], [saved.was, saved.is]);
 });
 
@@ -80,7 +81,7 @@ test('AC1: the tasks and the projects a change is made of are as another server 
     return items.filter(({ project }) => project === 'harbor').length;
   };
   const before = await harbors();
-  await other.rebuiltAfter(() => held.told(keeping('ACME-2')));
+  await other.rebuiltAfter(() => held.told(keeping('ACME-2')), BY_ITSELF.heldStill);
   assert.deepEqual([before, await harbors()], [1, 2]);
 });
 
@@ -102,7 +103,7 @@ test('AC2: a server that saved itself drew the plan with its save, and does not 
   const held = new HeldByMany();
   const server = held.server();
   await server.last();
-  await server.rebuiltAfter(() => held.told(keeping('ACME-2')));
+  await server.rebuiltAfter(() => held.told(keeping('ACME-2')), BY_ITSELF.heldStill);
   const drawn = held.reads;
   const { plan } = await server.last();
   assert.deepEqual([drawn, held.reads, ownOf(plan).length], [2, 2, 2]);

@@ -21,8 +21,17 @@ import { changeMember } from '../domain/seatChanges.ts';
 import type { Team } from '../domain/team.ts';
 import { personOnChart } from '../domain/trackerMatch.ts';
 import { roleIn, type Workspace } from '../domain/workspace.ts';
-import { chartPersonOf } from './author.ts';
-import type { ErrorReporter, MembersStore, RoleChange, RolesHeld, SeatsKept } from './ports.ts';
+import { chartPersonOf, type GroundAtHand } from './author.ts';
+import type { SeatsRead } from './listPorts.ts';
+import {
+  LostAnswerError,
+  StoreAwayError,
+  type ErrorReporter,
+  type MembersStore,
+  type RoleChange,
+  type RolesHeld,
+  type SeatsKept,
+} from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
 /**
@@ -50,6 +59,8 @@ interface Held {
 interface AccessWays {
   readonly signInNow?: (() => SignInNow) | undefined;
   readonly reporter?: ErrorReporter;
+  /** Its seats, when they were read beforehand with those of other workspaces; absent: read at each call. */
+  readonly seats?: SeatsRead | undefined;
 }
 
 /** The team's access in the copy's workspace. */
@@ -74,13 +85,17 @@ export class TeamAccess {
     return held !== null && now !== undefined && isByAccountAlone(held.settings, now);
   }
 
+  /** Whether this is a name, and no name opens the workspace now: whoever typed it is nobody here, the owner's included. */
+  async isNameShut(email: string): Promise<boolean> {
+    return mailboxOf(email) === null && (await this.isByAccountAlone());
+  }
+
   /**
    * Who the person signing in with this email is in the workspace; null in an empty copy, for a stranger, or for a
    * name while the workspace is entered by its owner's account alone.
    */
   async memberOf(email: string): Promise<WorkspaceMember | null> {
-    const isOut = mailboxOf(email) === null && (await this.isByAccountAlone());
-    return isOut ? null : this.grantedAs(email);
+    return (await this.isNameShut(email)) ? null : this.grantedAs(email);
   }
 
   /**
@@ -146,7 +161,7 @@ export class TeamAccess {
   /** The roles the workspace keeps: the ready ones it changed, and its own; none in an empty copy. */
   async roles(): Promise<readonly Role[]> {
     const workspace = this.#copy.held();
-    return workspace === null ? [] : this.#store.roles.kept(workspace.id);
+    return workspace === null ? [] : (this.#ways.seats?.roles ?? this.#store.roles.kept(workspace.id));
   }
 
   /** The word the member's place is told by; the roles are read only for one whose role says it by its mark alone. */
@@ -171,30 +186,25 @@ export class TeamAccess {
   }
 
   /**
-   * What the person signing in with this email may do in the workspace now; null for one who is not in it.
-   *
-   * @security a place that changes while the plan is pulled - the plan is waited for first, then the place is read
-   */
-  rightsNow(email: string): Promise<Rights | null> {
-    return this.#rightsAs(email, () => this.memberOf(email));
-  }
-
-  /** The same of the person that let an agent in, by their email, whichever way the workspace is entered by since. */
-  grantedRights(email: string): Promise<Rights | null> {
-    return this.#rightsAs(email, () => this.grantedAs(email));
-  }
-
-  /**
-   * The rights of the person with this email by the place read once the plan they are over has come; null without one.
+   * What the person with this email may do in the workspace now, by the place they have as they sign in or, `grantedAs`,
+   * as whoever let an agent in, whichever way the workspace is entered by since; null for one who is not in it.
    *
    * @remarks
    * The owner's need no plan, so nothing of it is waited for or read for them.
+   *
+   * @security a place that changes while the plan is pulled - the plan is waited for first, then the place is read
+   *
+   * @invariant asked in the plan's own line, it is given the ground at hand: to wait for the plan there never ends
    */
-  async #rightsAs(email: string, placed: () => Promise<WorkspaceMember | null>): Promise<Rights | null> {
+  async rightsNow(
+    email: string,
+    ground?: GroundAtHand,
+    placed: 'memberOf' | 'grantedAs' = 'memberOf',
+  ): Promise<Rights | null> {
     const settings = this.#copy.held()?.settings;
     if (settings === undefined) return null;
-    const space = roleIn(settings, email) === 'owner' ? null : await this.space();
-    const member = await placed();
+    const space = roleIn(settings, email) === 'owner' ? null : await this.space(ground);
+    const member = await this[placed](email);
     return member?.state === 'active' ? this.#rightsOver(member, email, space) : null;
   }
 
@@ -209,15 +219,17 @@ export class TeamAccess {
    * @remarks
    * A plan that cannot be read leaves no project to have a role on, and the settings that mend it open to whoever has
    * them; why it could not be is reported. The roles are read once the plan has come, which may wait for a pull.
+   *
+   * @throws StoreAwayError while the database is away or busy, or never said whether it kept what the plan brought: what
+   * a person may do is not known then, never less.
    */
-  async space(): Promise<RoleSpace> {
-    const ground = await this.#copy
-      .parts()
-      .plans.ground()
-      .catch((error: unknown) => {
-        this.#ways.reporter?.report(error, { action: 'read the plan the rights are of' });
-        return NO_GROUND;
-      });
+  async space(asked: GroundAtHand = () => this.#copy.parts().plans.ground()): Promise<RoleSpace> {
+    const ground = await asked().catch((error: unknown) => {
+      if (error instanceof StoreAwayError) throw error;
+      if (error instanceof LostAnswerError) throw new StoreAwayError(error.message, { cause: error });
+      this.#ways.reporter?.report(error, { action: 'read the plan the rights are of' });
+      return NO_GROUND;
+    });
     return spaceOf(ground, await this.roles());
   }
 
@@ -225,8 +237,9 @@ export class TeamAccess {
   async held(): Promise<Held | null> {
     const workspace = this.#copy.held();
     if (workspace === null) return null;
-    const [team, kept] = [await this.#copy.team(), await this.#store.kept(workspace.id)];
     const { id, address, settings } = workspace;
+    const { seats } = this.#ways;
+    const [team, kept] = seats ? [seats.team, seats.members] : [await this.#copy.team(), await this.#store.kept(id)];
     const { owner = null, ownerAccount, ownerName } = settings;
     return { id, address, roster: { owner, ownerAccount, ownerName, team, kept } };
   }

@@ -25,6 +25,7 @@ import {
 import { makeFee } from '../support.ts';
 import { rightsOn } from '../rights.ts';
 import type { Access } from '../setAreas.ts';
+import { saverOf } from '../savers.ts';
 
 /** The projects of the copy. */
 const IDS = ['acmewebsite', 'lumenworks'];
@@ -74,7 +75,7 @@ test.prop([opened, project, project])(
     const copy = await makeCopy(from);
     const terms = { project: to, title: 'Renamed' };
     const isKept = await isTaken(
-      copy.money.change({ id: 'PL-1', seen: 0, rights: rightsOn(projects) }, { terms }, termsChange()),
+      copy.money.change({ id: 'PL-1', seen: 0, ...saverOf(rightsOn(projects)) }, { terms }, termsChange()),
     );
     const kept = await copy.payments.get('PL-1');
     const isAllowed = areOpened(projects, [from, to]);
@@ -91,7 +92,7 @@ test.prop([opened, projectOrNone, projectOrNone, fc.subarray(['PL-1', 'PL-2']), 
     const known = payments.filter((id) => areOpened(projects, [projectPaid(id)]));
     const sent = makeFee({ id: 'CO-001', project: to, payments: known, title: 'Renamed', log: [...log] });
     const change = makeLogEntry(isDelete ? 'cost.delete' : 'cost.edit', { comment: 'agreed' });
-    const isKept = await isTaken(copy.costs.save(sent, change, rightsOn(projects)));
+    const isKept = await isTaken(copy.costs.save(sent, change, saverOf(rightsOn(projects))));
     const kept = await copy.procurements.get('CO-001');
     const isAllowed = areOpened(projects, [from, to, ...payments.map(projectPaid)]);
     assert.deepEqual([isKept, kept?.title === 'Referral fee'], [isAllowed, !isAllowed]);
@@ -101,7 +102,7 @@ test.prop([opened, projectOrNone, projectOrNone, fc.subarray(['PL-1', 'PL-2']), 
 test.prop([opened, project])('a project is renamed only by one to whom it is opened', async (projects, id) => {
   const copy = await makeCopy();
   const isKept = await isTaken(
-    copy.naming.change({ id, seen: 0, rights: rightsOn(projects) }, { name: 'Garden' }, makeProjectChange()),
+    copy.naming.change({ id, seen: 0, ...saverOf(rightsOn(projects)) }, { name: 'Garden' }, makeProjectChange()),
   );
   const isAllowed = areOpened(projects, [id]);
   assert.deepEqual([isKept, copy.projects.known.some(({ name }) => name === 'Garden')], [isAllowed, isAllowed]);

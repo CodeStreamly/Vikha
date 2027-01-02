@@ -13,8 +13,9 @@ import type { StoredPayment } from '../../src/domain/stored.ts';
 import { makeLogEntry } from '../factories.ts';
 import { paymentsService } from '../moneyServices.ts';
 import { loadedPayments, storedPayment } from '../support.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { rightsOn } from '../rights.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
+import { saverOf } from '../savers.ts';
 
 /** What dev-1 says of the payment, with no reason, as the page's button sends it. */
 function makeSaying(action: DebtAction, over: Partial<DebtChange> = {}): DebtChange {
@@ -34,7 +35,7 @@ async function saidOf(payment: StoredPayment, ...changes: readonly DebtChange[])
   const answers: GanttPayment[] = [];
   for (const change of changes) {
     const seen = payment.log.length + answers.length;
-    answers.push(await money.say({ id: 'PL-2', seen, rights: OWNERS_RIGHTS }, change));
+    answers.push(await money.say({ id: 'PL-2', seen, ...BY_ITSELF }, change));
   }
   return answers;
 }
@@ -87,11 +88,11 @@ test('nothing is taken back that nobody said, and a stranger says nothing', asyn
 test('a payment its person does not see, or changed since it was opened, is not said anything of', async () => {
   const [money] = paymentsService(await loadedPayments());
   const saying = makeSaying('payment.notCome');
-  await assert.rejects(money.say({ id: 'PL-2', seen: 0, rights: rightsOn([]) }, saying), { name: 'NotFoundError' });
-  await assert.rejects(money.say({ id: 'PL-404', seen: 0, rights: OWNERS_RIGHTS }, saying), { name: 'NotFoundError' });
+  await assert.rejects(money.say({ id: 'PL-2', seen: 0, ...saverOf(rightsOn([])) }, saying), { name: 'NotFoundError' });
+  await assert.rejects(money.say({ id: 'PL-404', seen: 0, ...BY_ITSELF }, saying), { name: 'NotFoundError' });
   const changed = makeOut({ log: [makeLogEntry('receipt.delete')] });
   const store = await loadedPayments();
   store.stored.set('PL-2', changed);
   const [late] = paymentsService(store);
-  await assert.rejects(late.say({ id: 'PL-2', seen: 0, rights: OWNERS_RIGHTS }, saying), { name: 'ConflictError' });
+  await assert.rejects(late.say({ id: 'PL-2', seen: 0, ...BY_ITSELF }, saying), { name: 'ConflictError' });
 });

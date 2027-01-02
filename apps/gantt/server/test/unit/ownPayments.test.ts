@@ -12,7 +12,7 @@ import { test } from 'vitest';
 import { termsChange } from '../moneyServices.ts';
 import { harborMade } from '../ownProjects.ts';
 import { renamingCopy, type Renaming } from '../projects.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
 
 /** The payments on the chart and those off it, each with its project. */
 async function placed({ plans }: Renaming): Promise<(readonly [string | null, string | null | undefined])[][]> {
@@ -25,7 +25,7 @@ test('AC2 AC3: the payment a project was made for is on it and on the chart once
   const made = await harborMade(copy, { name: 'Unknown' });
   const [, waiting] = await placed(copy);
   const asked = { terms: { project: made.id, dueByContract: '2027-01-15' }, remember: true };
-  await copy.money.change({ id: 'PL-3', seen: 0, rights: OWNERS_RIGHTS }, asked, termsChange('payment.assign'));
+  await copy.money.change({ id: 'PL-3', seen: 0, ...BY_ITSELF }, asked, termsChange('payment.assign'));
   const [charted, left] = await placed(copy);
   assert.deepEqual(
     [made.id, waiting?.map(([id]) => id), left, charted?.filter(([id]) => id === 'PL-3')],

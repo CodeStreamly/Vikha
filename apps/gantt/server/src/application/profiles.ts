@@ -6,8 +6,7 @@
  * @security a person's name and photo - only the person themselves changes them, the owner included in the refusal, and a
  *   photo is given only to one who is sent the records that name that person
  */
-import type { GanttPlan } from '@vikha/domain';
-import { peopleReached } from '../domain/seen.ts';
+import { isPersonReached } from '../domain/seen.ts';
 import {
   profilesOnChart,
   shownAddress,
@@ -16,7 +15,8 @@ import {
   type Profile,
   type ProfileChange,
 } from '../domain/profile.ts';
-import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
+import { viewerOf, type Asker, type AuthoredCopy, type ReadingAsker } from './author.ts';
+import { planToRead, type LastPlan } from './planAsked.ts';
 import type { TeamSource } from './ports.ts';
 import type { ProfilesStore } from './profilePorts.ts';
 import type { SignedIn } from './signInPorts.ts';
@@ -105,17 +105,12 @@ export async function photoOfEntered(
   if (copy.held() !== null && emailVerified) await profiles.cameIn(email, picture);
 }
 
-/** A plan as last built. */
-interface LastPlan {
-  last(): Promise<{ readonly plan: GanttPlan }>;
-}
-
 /** The photo this person put in, for one who is sent the records that name them; null for anyone else and where there is none. */
 export async function pictureSeen(
   { copy, profiles, plans }: ProfileKeeping & { readonly plans: LastPlan },
-  asker: Asker,
+  reader: ReadingAsker,
   person: string,
 ): Promise<KeptPicture | null> {
-  const people = peopleReached((await plans.last()).plan, await viewerOf(copy, asker));
-  return people.some(({ id }) => id === person) ? profiles.pictureOf(person) : null;
+  const { built, asker } = await planToRead(plans, reader);
+  return isPersonReached(built.plan, await viewerOf(copy, asker), person) ? profiles.pictureOf(person) : null;
 }

@@ -6,12 +6,12 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { STUDIO } from '../../src/infrastructure/demo/content.ts';
 import { projectsUntil } from '../../src/infrastructure/demo/projects.ts';
 import { workOn } from '../../src/infrastructure/demo/work.ts';
 import { makeNewcomer, openExample, type MemoryCopy } from '../copying.ts';
 import { makePaymentSent, standingChange } from '../openPayments.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
 
 /** The titles of the payments added on the page that the plan holds. */
 async function addedIn({ copy }: MemoryCopy): Promise<string[]> {
@@ -40,7 +40,7 @@ test('the example’s payment goes with it, and one a person added stays', async
   const memory = await openExample({ open: [makePaymentSent({ project: 'Acme — Website', title: 'Of the demo' })] });
   const change = standingChange('payment.add', { comment: 'Ours' });
   const { money } = memory.copy.parts();
-  await money.add(makePaymentSent({ title: 'Our own' }), { rights: OWNERS_RIGHTS, change });
+  await money.add(makePaymentSent({ title: 'Our own' }), { ...BY_ITSELF, change });
   const before = await addedIn(memory);
   await memory.copy.clearExample(makeNewcomer().email);
   const left = [...memory.payments.stored.values()].map(({ title }) => title);

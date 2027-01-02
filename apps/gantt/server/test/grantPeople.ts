@@ -52,6 +52,12 @@ function makeDana(over: Partial<WorkspaceMember> = {}): WorkspaceMember {
   return workspaceMember({ email: makeEmail(), person: 'dev-1', role: 'member', ...over });
 }
 
+/** Keeps Dana's record among these members as the owner, Nadia, sets it. */
+export const danaKeptIn =
+  (members: MemoryMembers): DanasClient['setDana'] =>
+  (over) =>
+    members.keep('workspace-1', { member: makeDana(over), by: makeEmail('nadia'), note: '' });
+
 /** A request to the copy as Dana signed in: her session's cookie on it. */
 export function fromDana(request: Request): Request {
   const headers = new Headers(request.headers);
@@ -74,8 +80,7 @@ export async function danasClient(
   } = {},
 ): Promise<DanasClient> {
   const [made, members] = [makeAccess(), new MemoryMembers()];
-  const setDana = (dana: Partial<WorkspaceMember>): Promise<void> =>
-    members.keep('workspace-1', { member: makeDana(dana), by: makeEmail('nadia'), note: '' });
+  const setDana = danaKeptIn(members);
   if (over.dana !== undefined) await setDana(over.dana);
   const { app, identities, memory } = await makeSignedInApp(over.owner ?? makeEmail('nadia'), members, {
     swapped: {
@@ -95,7 +100,10 @@ export async function danasClient(
   return { ...made, fetch, workspaces: memory.store, members, setDana };
 }
 
-/** Dana's client over the plan `last` reads, Dana kept as `dana` says, these services swapped in; a pull brings the same. */
+/**
+ * Dana's client over the plan `last` reads, which a save is made over too, Dana kept as `dana` says, these services
+ * swapped in; a pull brings the same.
+ */
 export async function danasClientOver(
   last: PlanService['last'],
   dana: Partial<WorkspaceMember>,
@@ -103,7 +111,11 @@ export async function danasClientOver(
 ): Promise<DanasClient> {
   const { plan: plans } = await services(folder(), new KeptReports());
   const ground = async () => (await last()).plan;
-  const plan = Object.assign(plans, { last, refresh: last, ground });
+  const rebuiltAfter: PlanService['rebuiltAfter'] = async (save, heldStill) => {
+    await heldStill(ground);
+    return save(ground);
+  };
+  const plan = Object.assign(plans, { last, refresh: last, ground, rebuiltAfter });
   return danasClient('propose', { dana, swapped: { ...swapped, plan } });
 }
 

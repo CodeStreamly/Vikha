@@ -38,7 +38,8 @@ export interface AgentKeyMade extends AgentKeyState {
 }
 
 /**
- * Why an act on the key is refused, and nothing changed: the person is not the workspace's owner; the workspace was
- * deleted; the key is not the one the act was done over, or none, since it was issued, replaced or removed meanwhile.
+ * Why an act on the key is refused, and nothing changed: the person is in the workspace and not its owner; there is no
+ * such workspace, or the person is not in it; the key is not the one the act was done over, or none, since it was
+ * issued, replaced or removed meanwhile.
  */
 export type AgentKeyRefusalKind = 'notOwner' | 'gone' | 'changed';

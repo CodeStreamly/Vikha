@@ -106,7 +106,7 @@ async function placesOf(c: Ctx, served: ServedWorkspaces, verified: AuthInfo): P
   const principal = principalIn(verified);
   const opened = await openedBy(served, principal);
   if (opened.length === 0) throw new OAuthError(OAuthErrorCode.InvalidToken, await whyOpensNone(served, principal));
-  const [first, ...others] = opened.filter(({ services }) => !isOfAnother(c, services));
+  const [first, ...others] = opened.filter(({ services }) => !isOfAnother(c, services.workspace.held()?.id));
   if (first === undefined) throw new OAuthError(OAuthErrorCode.InvalidToken, ANOTHER);
   const placed = (one: OpenedWorkspace): AgentPlace => placeOf(c, served, [verified, one]);
   const only = placed(first);

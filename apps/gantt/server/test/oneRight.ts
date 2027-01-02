@@ -6,9 +6,13 @@
  */
 import { ROLE_KINDS, type Role, type RoleAct, type RoleKind, type RoleRow, type WorkspaceMember } from '@vikha/domain';
 import { z } from 'zod';
+import { KEY } from './agent.ts';
+import { MemoryAgentKeys } from './agentKeys.ts';
 import { posted, read } from './authorizing.ts';
+import { keyDigest } from '../src/interface/agentKey.ts';
 import type { TimeOffStep } from '../src/domain/keepingTimeOff.ts';
 import { OWNERS_RIGHTS } from '../src/domain/rights.ts';
+import type { Services } from '../src/interface/services.ts';
 import { danasClient, fromDana, type DanasClient } from './grantPeople.ts';
 import { makeAdding, makeAsked, makeMaker } from './ownProjects.ts';
 import { makeTaskAdding } from './ownTasks.ts';
@@ -17,6 +21,7 @@ import { folder, KeptReports, services } from './serving.ts';
 import { FIRST_ID, makeKeptTimeOff, makeTimeOffChange } from './timeOff.ts';
 import { makeSigned } from './taskingAgent.ts';
 import { callerOf } from './workingAgent.ts';
+import { BY_ITSELF } from '../src/application/author.ts';
 
 /** An act of a kind, as `tasks.change`. */
 export type Tick = `${RoleKind}.${RoleAct}`;
@@ -56,29 +61,36 @@ const makeStep = (action: 'timeOff.add' | 'timeOff.ask'): TimeOffStep => ({
   at: '2026-12-03T14:05',
 });
 
+/** Dana's client, the services that serve it, and the workspace's key. */
+export type DanaServed = DanasClient & { readonly kept: Services; readonly keys: MemoryAgentKeys };
+
 /** Dana with this role, on every project or these, where projects, tasks, money, people and time off are kept. */
-async function danaAs(role: Role, access: WorkspaceMember['access'] = {}): Promise<DanasClient> {
+async function danaAs(role: Role, access: WorkspaceMember['access'] = {}): Promise<DanaServed> {
   const kept = await services(folder(), new KeptReports());
-  const maker = { by: 'dev-1', viewer: { rights: OWNERS_RIGHTS, team: new Set<string>() } };
+  const viewer = { rights: OWNERS_RIGHTS, team: new Set<string>() };
+  const maker = { by: 'dev-1', viewer, heldStill: BY_ITSELF.heldStill, again: () => Promise.resolve(viewer) };
   await kept.projects.add(makeMaker(), makeAsked(), makeAdding());
   await kept.tasks.add(maker, makeTaskAdding({ kind: 'epic', title: 'Launch' }));
   await kept.tasks.add(maker, makeTaskAdding());
   const change = { action: 'cost.add', by: 'dev-1', comment: 'a seat', summary: 'Added 300 USD' } as const;
-  await kept.costs.save(makePlanCost({ id: null, project: 'acmewebsite' }), change, OWNERS_RIGHTS);
+  await kept.costs.save(makePlanCost({ id: null, project: 'acmewebsite' }), change, BY_ITSELF);
   await kept.timeOff.add({
     off: makeKeptTimeOff({ person: 'pm-1', state: 'approved' }),
     step: makeStep('timeOff.add'),
   });
   await kept.timeOff.add({ off: makeKeptTimeOff({ person: 'pm-1' }), step: makeStep('timeOff.ask') });
-  const { plan, projects, tasks, work, money, costs, decisions, settings, timeOff, cards, profiles } = kept;
-  const swapped = { plan, projects, tasks, work, money, costs, decisions, settings, timeOff, cards, profiles };
-  const dana = await danasClient('propose', { dana: { access }, swapped });
+  const { plan, planEvents, projects, tasks, work, money, costs, decisions } = kept;
+  const { settings, timeOff, cards, notes, profiles } = kept;
+  const plans = { plan, planEvents, projects, tasks, work, money, costs, decisions };
+  const swapped = { ...plans, settings, timeOff, cards, notes, profiles };
+  const agentKeys = new MemoryAgentKeys(keyDigest(KEY));
+  const dana = await danasClient('propose', { dana: { access }, swapped: { ...swapped, agentKeys } });
   dana.members.held.push(role);
-  return dana;
+  return { ...dana, kept, keys: agentKeys };
 }
 
 /** Dana, whose role has these acts alone. */
-const danaWith = (ticks: readonly Tick[]): Promise<DanasClient> => danaAs(roleWith(ticks));
+export const danaWith = (ticks: readonly Tick[]): Promise<DanaServed> => danaAs(roleWith(ticks));
 
 /** One piece of work as the page sends it, its path, its body and its method (`POST` unless said), and as a tool does. */
 export interface Work {
@@ -87,10 +99,10 @@ export interface Work {
 }
 
 /** What a door answered: `done`, or how it refused. */
-type Answered = string | readonly [status: number, why: string];
+export type Answered = string | readonly [status: number, why: string];
 
 /** What the page is answered to this work asked by Dana. */
-async function pageAnswer(dana: DanasClient, [path, body, method = 'POST']: Work['page']): Promise<Answered> {
+export async function pageAnswer(dana: DanasClient, [path, body, method = 'POST']: Work['page']): Promise<Answered> {
   const sent = fromDana(posted(path, body));
   const [status, answer] = await read(await dana.fetch(new Request(sent, { method })));
   return status < 300 ? 'done' : [status, z.object({ error: z.string() }).parse(answer).error];
@@ -101,9 +113,13 @@ export async function answeredOnPage(ticks: readonly Tick[], page: Work['page'])
   return pageAnswer(await danaWith(ticks), page);
 }
 
-/** What her agent is answered to it. */
-async function toolAnswer(dana: DanasClient, { tool: [name, args] }: Work): Promise<Answered> {
-  const [isRefused, said] = await callerOf(dana)(name, { ...args, ...makeSigned(name) });
+/** What her agent is answered to it, or one that holds this token or key. */
+export async function toolAnswer(
+  dana: DanasClient,
+  { tool: [name, args] }: Pick<Work, 'tool'>,
+  token?: string,
+): Promise<Answered> {
+  const [isRefused, said] = await callerOf(dana, token)(name, { ...args, ...makeSigned(name) });
   return isRefused ? String(said) : 'done';
 }
 
@@ -129,9 +145,15 @@ function roleOfProjects(): Role {
   return { id: 'member', name: null, can: Object.fromEntries(rows) };
 }
 
+/** Dana, who may do everything on this project alone and with the records of its people, or this. */
+export function danaWithin(project: string, can?: Role['can']): Promise<DanaServed> {
+  return danaAs(can === undefined ? roleOfProjects() : { ...roleOfProjects(), can }, { projects: [project] });
+}
+
 /** What the page and the agent are answered to the work, asked by one who may do everything on this project alone, or this. */
 export async function answeredWithin(project: string, work: Work, can?: Role['can']): Promise<readonly Answered[]> {
-  const role = can === undefined ? roleOfProjects() : { ...roleOfProjects(), can };
-  const access = { projects: [project] };
-  return [await pageAnswer(await danaAs(role, access), work.page), await toolAnswer(await danaAs(role, access), work)];
+  return [
+    await pageAnswer(await danaWithin(project, can), work.page),
+    await toolAnswer(await danaWithin(project, can), work),
+  ];
 }

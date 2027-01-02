@@ -41,10 +41,17 @@ import {
   type Books,
   type OpenedAmong,
 } from './openedPayments.ts';
+import { planToSave } from './planAsked.ts';
 import type { Assignment, Opened, PaymentsFile, PaymentStep } from './ports.ts';
 import { addPayment, putBackPayment, takeOutPayment, type PaymentAsked } from './standingPayments.ts';
 
 export { NotFoundError, type Books, type OpenedAmong } from './openedPayments.ts';
+
+/** A payment to change, the plan it is on, and the rights its change is judged by. */
+interface Standing extends Pick<OpenedAmong, 'rights'> {
+  readonly stored: StoredPayment;
+  readonly plan: GanttPlan;
+}
 
 /** Importing the payments file and recording money received. */
 export class PaymentsService {
@@ -80,23 +87,25 @@ export class PaymentsService {
   async save(opened: OpenedAmong, received: readonly GanttReceipt[], change: ReceiptChange): Promise<GanttPayment> {
     const { payments, plans, clock } = this.#books;
     const { id } = opened;
-    const { plan } = await plans.last();
+    const { built, saver } = await planToSave(plans, opened);
+    const { plan } = built;
+    const { rights } = saver;
     const stored = calledNow(this.#books, await payments.get(id));
-    const reached = plan.projects.filter((p) => opened.rights.may('payments', 'see', p.id));
+    const reached = plan.projects.filter((p) => rights.may('payments', 'see', p.id));
     const projects = new Set(reached.map((p) => p.id));
     const byKey = new Map(plan.items.map((item) => [item.key, item]));
     if (stored === null || whyUnplaced(stored, projects, byKey) === 'noProject') throw new NotFoundError(id);
-    refuseUnlessMay(opened.rights, stored.project, actsOnReceipts(change.action));
+    refuseUnlessMay(rights, stored.project, actsOnReceipts(change.action));
     receiptsUnchanged(stored.log, opened.seen, change.action);
     refuseWhileOut(stored);
     refuseNoAmount(stored);
     const people = new Set(plan.people.map((p) => p.id));
     const sent = record(stored, received, { change, people, today: clock.today() });
-    refuseUnlessMay(opened.rights, stored.project, actsOnReceipts(change.action, stored.received, sent));
+    refuseUnlessMay(rights, stored.project, actsOnReceipts(change.action, stored.received, sent));
     const kept = keeping(stored, { opened, received: sent, step: logged(change, clock.minute()) });
     const saved = await payments.keepReceipts(kept.opened, kept.received, kept.step);
     await plans.reloadPayments();
-    return answered(this.#books, saved, { plan, rights: opened.rights });
+    return answered(this.#books, saved, { plan, rights });
   }
 
   /**
@@ -112,8 +121,7 @@ export class PaymentsService {
    */
   async change(opened: OpenedAmong, asked: TermsAsked, change: Omit<TermsChange, 'summary'>): Promise<GanttPayment> {
     const { payments, plans, clock } = this.#books;
-    const { stored, plan } = await this.#standing(opened);
-    const { rights } = opened;
+    const { stored, plan, rights } = await this.#standing(opened);
     const { terms, before, summary } = changedTerms(stored, asked, { ...checkingIn({ plan, rights }, clock), change });
     refuseUnlessMay(rights, terms.project);
     const assignment = { terms, step: { ...logged({ ...change, summary }, clock.minute()), before } };
@@ -127,12 +135,12 @@ export class PaymentsService {
     return answered(this.#books, saved, { plan, rights });
   }
 
-  /** The payment to change and the plan it is on, refused while it is taken out. */
-  async #standing(opened: OpenedAmong): Promise<{ readonly stored: StoredPayment; readonly plan: GanttPlan }> {
-    const { plan } = await this.#books.plans.last();
-    const stored = await heldPayment(this.#books, opened);
+  /** The payment to change, the plan it is on and its person's rights over that, refused while it is taken out. */
+  async #standing(opened: OpenedAmong): Promise<Standing> {
+    const { built, saver } = await planToSave(this.#books.plans, opened);
+    const stored = await heldPayment(this.#books, saver);
     refuseWhileOut(stored);
-    return { stored, plan };
+    return { stored, plan: built.plan, rights: saver.rights };
   }
 
   /**
@@ -143,12 +151,12 @@ export class PaymentsService {
    */
   async say(opened: OpenedAmong, change: DebtChange): Promise<GanttPayment> {
     const { payments, plans, clock } = this.#books;
-    const { stored, plan } = await this.#standing(opened);
+    const { stored, plan, rights } = await this.#standing(opened);
     const byKey = new Map(plan.items.map((item) => [item.key, item]));
     checkSaid(shown(stored, byKey), change, { ...plan, today: clock.today() });
     const saved = await payments.keepSaid(opened, logged(change, clock.minute()));
     await plans.reloadPayments();
-    return answered(this.#books, saved, { plan, rights: opened.rights });
+    return answered(this.#books, saved, { plan, rights });
   }
 
   /** Add a payment, as `addPayment` says. */
@@ -173,10 +181,12 @@ export class PaymentsService {
     const { terms, step } = assignment;
     const people = new Set(plan.people.map((p) => p.id));
     const by = { by: step.by, people, rights: opened.rights, today: clock.today(), at: step.at };
-    return plans.rebuiltAfterNaming((keptUnder) =>
-      payments.keepAssigned(opened, assignment, (known) =>
-        remembered(pickedOut(knownWith(known, plan.projects), terms.project), name, { ...by, keptUnder }),
-      ),
+    return plans.rebuiltAfterNaming(
+      (keptUnder) =>
+        payments.keepAssigned(opened, assignment, (known) =>
+          remembered(pickedOut(knownWith(known, plan.projects), terms.project), name, { ...by, keptUnder }),
+        ),
+      opened.heldStill,
     );
   }
 }

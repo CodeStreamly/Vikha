@@ -9,7 +9,7 @@
  * Another connection's first mark, read after the feed was told, shows that the first follower had its turn to be told.
  */
 import assert from 'node:assert/strict';
-import { workspaceMember } from '@vikha/domain';
+import type { WorkspaceMember } from '@vikha/domain';
 import { afterEach, test, vi } from 'vitest';
 import { SignInService } from '../../src/application/signIn.ts';
 import { makeApp } from '../../src/interface/http.ts';
@@ -19,23 +19,24 @@ import { EventReader, followedOver, halves, type MemoryFeed } from '../changing.
 import { openKeptCopy } from '../copying.ts';
 import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
+import { danaKeptIn } from '../grantPeople.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { makeSignedInApp } from '../signedIn.ts';
 import { MemoryIdentities } from '../signingIn.ts';
 import { makeFee } from '../support.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import type { Access } from '../setAreas.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
 /** Dana's member row in the workspace: her role, what was changed by hand, whether she is in. */
-type Row = Pick<Parameters<typeof workspaceMember>[0], 'role' | 'access' | 'state'>;
+type Row = Partial<Pick<WorkspaceMember, 'role' | 'access' | 'state'>>;
 
 /** The app with Dana in it, and what a test reaches into: the feed, the services, the reports, her rights. */
 interface Followed {
-  readonly connect: (held?: string) => Promise<Response>;
+  readonly connect: (held?: string, method?: string) => Promise<Response>;
   readonly over: Services;
   readonly feed: MemoryFeed;
   readonly reports: KeptReports;
@@ -45,20 +46,17 @@ interface Followed {
 /** The app with Dana in this row of the workspace, whose owner is Nadia. */
 async function makeFollowed(row: Row): Promise<Followed> {
   const [members, reports] = [new MemoryMembers(), new KeptReports()];
-  const setDana = (next: Row): Promise<void> => {
-    const member = workspaceMember({ ...next, email: makeEmail(), person: 'dev-1' });
-    return members.keep('workspace-1', { member, by: makeEmail('nadia'), note: '' });
-  };
+  const setDana = danaKeptIn(members);
   await setDana(row);
   const over = await services(folder(), reports);
   const { changes, feed } = followedOver(over);
   const { plan, costs, settings } = over;
   const swapped = { plan, costs, settings, changes, reporter: reports };
   const { app } = await makeSignedInApp(makeEmail('nadia'), members, { swapped });
-  const connect = async (held?: string): Promise<Response> => {
+  const connect = async (held?: string, method = 'GET'): Promise<Response> => {
     const headers = { Host: '127.0.0.1', Cookie: 'vikha_access=access-1' };
     const resumed = held === undefined ? {} : { 'Last-Event-ID': held };
-    return app.fetch(new Request('http://127.0.0.1/api/changes', { headers: { ...headers, ...resumed } }));
+    return app.fetch(new Request('http://127.0.0.1/api/changes', { method, headers: { ...headers, ...resumed } }));
   };
   return { connect, over, feed, reports, setDana };
 }
@@ -66,7 +64,7 @@ async function makeFollowed(row: Row): Promise<Followed> {
 /** Book a referral fee, of no project unless given, and tell the workspace. */
 async function bookFee({ over, feed }: Followed, project: string | null = null): Promise<void> {
   const change = { action: 'cost.add', by: 'dev-1', comment: 'bank', summary: 'Added' } as const;
-  await over.costs.save({ ...makeFee(), project }, change, OWNERS_RIGHTS);
+  await over.costs.save({ ...makeFee(), project }, change, BY_ITSELF);
   feed.tell('workspace-1');
 }
 
@@ -213,10 +211,13 @@ test('AC5: a connection that comes back with the mark of now is told nothing but
   const early = beatsHeard.length;
   await vi.advanceTimersByTimeAsync(1);
   const beat = await first;
-  const second = events.next();
-  await vi.advanceTimersByTimeAsync(214_999);
-  const beats = [await second];
-  for (let n = 0; n < 7; n += 1) beats.push(await events.next());
+  const beats: unknown[] = [];
+  for (let n = 0; n < 8; n += 1) {
+    const next = events.next();
+    await vi.advanceTimersByTimeAsync(25_000);
+    beats.push(await next);
+  }
+  await vi.advanceTimersByTimeAsync(14_999);
   const followers = [followed.feed.followers];
   const last = events.next();
   await vi.advanceTimersByTimeAsync(1);
@@ -236,6 +237,14 @@ test('a tab that closes is followed no more, and leaves no timer behind', async 
     assert.deepEqual([followed.feed.followers, vi.getTimerCount()], [0, 0]);
   });
   assert.deepEqual([open, followed.reports.reports], [[1, 2], []]);
+});
+
+test('AC1: a HEAD of the stream is answered with no body, and a second later nobody follows and no timer runs', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  const followed = await makeFollowed(makeFinance());
+  const answer = await followed.connect(undefined, 'HEAD');
+  await vi.advanceTimersByTimeAsync(1000);
+  assert.deepEqual([answer.body, followed.feed.followers, vi.getTimerCount()], [null, 0, 0]);
 });
 
 test('the streams end when the server is about to close', async () => {

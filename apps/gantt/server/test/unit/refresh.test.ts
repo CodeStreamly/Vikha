@@ -26,6 +26,7 @@ import { makeHarbor } from '../ownProjects.ts';
 import { makeOwnTask } from '../ownTasks.ts';
 import { MemoryProjects } from '../projects.ts';
 import { CLOCK, importedDoc, loadedPayments, MemoryPayments, sourcedTasks } from '../support.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
 
 /** A team of one. */
 const TEAM: Team = {
@@ -75,7 +76,8 @@ function down(): Promise<never> {
 
 /** The sources of a plan: these tasks, the team of one, these payments (none by default), the clock. */
 function planSources(tasks: TaskSource, payments: PaymentsStore = new MemoryPayments()): PlanSources {
-  return { tasks, team: { read: () => Promise.resolve(TEAM) }, payments, clock: CLOCK };
+  const kept = { payments, reporter: new KeptReports() };
+  return { tasks, team: { read: () => Promise.resolve(TEAM) }, clock: CLOCK, ...kept };
 }
 
 test('the last plan is built from the cache without pulling', async () => {
@@ -270,8 +272,9 @@ test('a save of a task pulls nothing, and is on the plan at once', async () => {
   const plans = new PlanService(sources);
   const task = makeOwnTask('ACME-2');
   await plans.last();
-  await plans.rebuiltAfter(() =>
-    Promise.resolve(sources.ownTasks.kept.set('ACME-2', { task, history: [], comments: [], changedAt: saved })),
+  await plans.rebuiltAfter(
+    () => Promise.resolve(sources.ownTasks.kept.set('ACME-2', { task, history: [], comments: [], changedAt: saved })),
+    BY_ITSELF.heldStill,
   );
   const { items, asOf } = (await plans.last()).plan;
   assert.deepEqual([source.pulls, items.at(-1)?.key, asOf], [0, 'ACME-2', '2026-12-03T19:40']);

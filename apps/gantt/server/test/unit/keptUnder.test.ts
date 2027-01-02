@@ -14,6 +14,7 @@ import { makePlanSources } from '../moneyServices.ts';
 import { makeQuestion } from '../openPayments.ts';
 import { makeKnown } from '../projects.ts';
 import { loadedPayments, storedPayment } from '../support.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
 
 test('a payment of no project is kept under no id', () => {
   assert.deepEqual([...idsKeptUnder([storedPayment('PL-3')], [])], []);
@@ -42,5 +43,8 @@ test('a former name with no Latin letter or digit reads as no id', () => {
 
 test('with no procurements kept, a change is told the ids of the payments alone', async () => {
   const plans = new PlanService(makePlanSources(await loadedPayments()));
-  assert.deepEqual(await plans.rebuiltAfterNaming((keptUnder) => Promise.resolve([...keptUnder])), ['acmewebsite']);
+  assert.deepEqual(
+    await plans.rebuiltAfterNaming((keptUnder) => Promise.resolve([...keptUnder]), BY_ITSELF.heldStill),
+    ['acmewebsite'],
+  );
 });

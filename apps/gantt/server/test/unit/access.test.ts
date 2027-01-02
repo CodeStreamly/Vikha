@@ -2,26 +2,34 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A client registers, asks to be let in, and the person allows or cancels: what is kept, where the person is sent back,
- * and every request refused, to the person while the client or its redirect URI is in doubt, else to the client.
+ * and every request refused: to the client for the person who let it in, else to whoever sent it.
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { cancelled } from '../../src/application/access.ts';
+import { cancelled, type Requester } from '../../src/application/access.ts';
+import type { Grant } from '../../src/domain/access.ts';
 import { makeAccess, makeCodePlace, refusalOf, registered } from '../access.ts';
 import {
   CALLBACK,
   makeAuthorizationAsk,
+  makeEmail,
   makeGrant,
   makeGrantPerson,
   makeIssuedCode,
   makeRegistration,
   RESOURCE,
 } from '../factories.ts';
+import type { MemoryAccess } from '../memoryAccess.ts';
 
 /** The refusal the promise rejects with, as its code, its description and its way back. */
 async function refusedAs(promise: Promise<unknown>): Promise<[string, string, string | null]> {
   const refused = await refusalOf(promise);
   return [refused.code, refused.message, refused.back];
+}
+
+/** Keep the first client let in as this grant says, by nobody and standing unless it says otherwise. */
+function letIn(store: MemoryAccess, grant: Partial<Grant & { readonly isRevoked: boolean }>): void {
+  store.grants.set('grant-1', { ...makeGrant(), isRevoked: false, lastUsedAt: null, ...grant });
 }
 
 test('a client that registers is kept with a new id, its name trimmed and its redirect URIs', async () => {
@@ -102,37 +110,56 @@ test.each([
     'invalid_target',
     'The+resource+is+not+this+copy%E2%80%99s+MCP+entry',
   ],
-])(
-  'a request %j is refused back to a client let in, with its state, and to the person for another',
-  async (...faulty) => {
-    const [over, code, words] = faulty;
-    const { access, store } = await registered();
-    const refused = (): Promise<unknown> => refusedAs(access.check(makeAuthorizationAsk(over), RESOURCE));
-    const said = words.replaceAll('+', ' ').replace('%E2%80%99', '’');
-    const before = await refused();
-    store.grants.set('grant-1', { ...makeGrant({ client: 'client-1' }), isRevoked: false, lastUsedAt: null });
-    const letIn = await refused();
-    store.grants.set('grant-1', { ...makeGrant({ client: 'client-1' }), isRevoked: true, lastUsedAt: null });
-    const back = `${CALLBACK}?error=${code}&error_description=${words}&state=state-1`;
-    assert.deepEqual(
-      [before, letIn, await refused()],
-      [
-        [code, said, null],
-        [code, said, back],
-        [code, said, null],
-      ],
-    );
-  },
-);
-
-test('a client nobody let in is not trusted for another that was: its faulty request stays with the person', async () => {
+])('AC3: a request %j is refused back to the client, with its state, for who let it in', async (over, code, words) => {
   const { access, store } = await registered();
-  store.grants.set('grant-1', { ...makeGrant({ client: 'client-2' }), isRevoked: false, lastUsedAt: null });
-  assert.deepEqual(await refusedAs(access.check(makeAuthorizationAsk({ responseType: 'token' }), RESOURCE)), [
-    'unsupported_response_type',
-    'Only the code flow is offered',
-    null,
-  ]);
+  letIn(store, { person: makeGrantPerson() });
+  const asking = (): Promise<Requester> => Promise.resolve({ email: makeEmail('Dana') });
+  const refused = await refusedAs(access.check(makeAuthorizationAsk(over), RESOURCE, asking));
+  const said = words.replaceAll('+', ' ').replace('%E2%80%99', '’');
+  assert.deepEqual(refused, [code, said, `${CALLBACK}?error=${code}&error_description=${words}&state=state-1`]);
+});
+
+test.each([
+  ['AC1: one the copy does not know', { person: makeGrantPerson() }, null],
+  ['AC1: the same where nobody named let it in', { person: null }, null],
+  ['AC2: one who let in another client', { client: 'client-2', person: makeGrantPerson() }, { email: makeEmail() }],
+  [
+    'AC2: one where somebody else let it in',
+    { person: makeGrantPerson({ email: makeEmail('omar') }) },
+    { email: makeEmail() },
+  ],
+  ['AC2: one where nobody named let it in', { person: null }, { email: makeEmail() }],
+  ['AC2: one whose consent has ended', { person: makeGrantPerson(), isRevoked: true }, { email: makeEmail() }],
+  ['AC2: whoever opens a copy that names nobody, of another client', { client: 'client-2' }, { email: null }],
+  ['AC2: the same where somebody named let it in', { person: makeGrantPerson() }, { email: null }],
+])('%s is told a wrong request’s refusal in place', async (_, grant, requester) => {
+  const { access, store } = await registered();
+  letIn(store, grant);
+  const asked = access.check(makeAuthorizationAsk({ responseType: 'token' }), RESOURCE, () =>
+    Promise.resolve(requester),
+  );
+  assert.deepEqual(await refusedAs(asked), ['unsupported_response_type', 'Only the code flow is offered', null]);
+});
+
+test('AC1: where it is not said who asks, a wrong request’s refusal is told in place', async () => {
+  const { access, store } = await registered();
+  letIn(store, { person: null });
+  const ask = makeAuthorizationAsk({ responseType: 'token' });
+  assert.equal((await refusalOf(access.check(ask, RESOURCE))).back, null);
+});
+
+test('AC3: on a copy that names nobody a wrong request goes back to a client let in', async () => {
+  const { access, store } = await registered();
+  letIn(store, { person: null });
+  const ask = makeAuthorizationAsk({ responseType: 'token', state: undefined });
+  const [, , back] = await refusedAs(access.check(ask, RESOURCE, () => Promise.resolve({ email: null })));
+  assert.equal(back, `${CALLBACK}?error=unsupported_response_type&error_description=Only+the+code+flow+is+offered`);
+});
+
+test('AC4: of a right request nobody is asked who sends it', async () => {
+  const { access } = await registered();
+  const asking = (): Promise<never> => Promise.reject(new Error('asked'));
+  assert.equal((await access.check(makeAuthorizationAsk(), RESOURCE, asking)).redirectUri, CALLBACK);
 });
 
 test('Allow keeps a one-time code for five minutes, naming who allowed it, and sends the person back with it and the state', async () => {

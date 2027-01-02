@@ -23,7 +23,7 @@ import { AUTHOR, signed } from './agentRecords.ts';
 import { tool } from './agentToolSpec.ts';
 import { CHANGES } from './agentWork.ts';
 import { CARD } from './cardBodies.ts';
-import { cardSources } from './cards.ts';
+import { personSources } from './cards.ts';
 import type { Services } from './services.ts';
 
 /** The fields of a card as its save takes them. */
@@ -95,7 +95,7 @@ async function changed(
   const asked: CardAsked = { person: id, seen: person.card?.log.length ?? 0, card: { ...contactsOf(person), ...said } };
   const line = await signed(services, caller, { action: 'person.edit', by, comment });
   const change = { ...line, summary: `${person.name}: ${fields.join(', ')}` };
-  return { person: await keepCard(cardSources(services), asked, { asker: askerOf(caller), change }) };
+  return { person: await keepCard(personSources(services), asked, { asker: askerOf(caller), change }) };
 }
 
 /** The tools of the people. */

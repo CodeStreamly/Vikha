@@ -14,6 +14,7 @@
  * the page, a log line or an error report.
  */
 import type { Hono, MiddlewareHandler } from 'hono';
+import type { Requester } from '../application/access.ts';
 import { photoOfEntered } from '../application/profiles.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { SignedIn } from '../application/signInPorts.ts';
@@ -90,6 +91,22 @@ function isOwners(c: Ctx, doors: Doors): boolean {
 }
 
 /**
+ * Who sends a request, whether its route needs a session or not: the person the browser is signed in as, in a workspace
+ * or in none; whoever opens a copy without sign-in; null for anybody else.
+ *
+ * @invariant whom the guard found is not looked for again - a session is renewed once a request
+ */
+export async function requesterOf(c: Ctx, served: ServedWorkspaces): Promise<Requester | null> {
+  const guarded = c.get('signedIn');
+  if (guarded !== undefined) return { email: guarded.email };
+  const doors = doorsOf(c, served.first());
+  const { found, outside } = await personOrAccount(c, doors, served);
+  const met = found ?? outside;
+  if (met !== null) return { email: met.person.email };
+  return isOwners(c, doors) ? { email: null } : null;
+}
+
+/**
  * The person every closed route needs: 401 without one where sign-in is set up.
  *
  * @remarks
@@ -134,7 +151,7 @@ export function askingPerson(c: Ctx, services: Services): SignedIn | null {
  * A session the guard renewed on the way in is the one ended, and its new cookies are not sent: the access token the
  * browser carried had expired, and sending the renewed one would sign the person back in.
  */
-export async function signedOut(c: Ctx, signIn: SignInService): Promise<Response> {
+export async function signedOut(c: Ctx, signIn: Pick<SignInService, 'end'>): Promise<Response> {
   const { by, renewed } = takenOver(c);
   if (by === null) {
     await signIn.end(renewed ?? carried(c));

@@ -14,7 +14,7 @@ import { JiraAccounts } from '../../src/infrastructure/atlassian/accounts.ts';
 import { posted, read } from '../authorizing.ts';
 import { openKeptCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
-import { danasClient, fromDana } from '../grantPeople.ts';
+import { danasClient, fromDana, toldBy } from '../grantPeople.ts';
 import { FakeJira } from '../jiraSite.ts';
 import { answeringAfter, listedTo, makePicking, pickedBy, pickerOf } from '../picking.ts';
 
@@ -41,6 +41,22 @@ test.each([
   const dana = await pickerOf(picking);
   answeringAfter(picking.jira, () => dana.setDana(place));
   assert.deepEqual([await pickedBy(dana), picking.memory.projects.known], [refused, []]);
+});
+
+test('AC1: a project of the tracker is made for nobody who left while it stood in line for the plan', async () => {
+  const picking = await makePicking();
+  const [page, agent] = [await pickerOf(picking), await pickerOf(picking)];
+  const { plans } = picking.memory.copy.parts();
+  const rebuiltAfter = plans.rebuiltAfter.bind(plans);
+  plans.rebuiltAfter = async (...asked) => {
+    for (const dana of [page, agent]) await dana.setDana({ state: 'left' });
+    return rebuiltAfter(...asked);
+  };
+  const args = { tracker: 'LUM', by: 'dev-1', comment: 'agreed' };
+  assert.deepEqual(await pickedBy(page), NOT_IN);
+  await agent.setDana({ role: 'manager' });
+  assert.match(await toldBy(agent, 'create_project', args), /^The person who allowed this client is not in/u);
+  assert.deepEqual(picking.memory.projects.known, []);
 });
 
 test.each([

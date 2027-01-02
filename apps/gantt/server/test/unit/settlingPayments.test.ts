@@ -11,7 +11,7 @@ import type { OpenedAmong } from '../../src/application/money.ts';
 import { isAddedHere } from '../../src/domain/addingPayment.ts';
 import { LackingRightError } from '../../src/domain/needs.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
-import { OWNERS_RIGHTS, type Rights } from '../../src/domain/rights.ts';
+import type { Rights } from '../../src/domain/rights.ts';
 import { paymentsService, receiptChange, termsChange, twoProjects } from '../moneyServices.ts';
 import {
   AWAITED,
@@ -24,9 +24,11 @@ import {
 } from '../openPayments.ts';
 import { rightsByEach, rightsOn, spaceWith } from '../rights.ts';
 import { importedDoc, loadedPayments, MemoryPayments } from '../support.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
+import { saverOf } from '../savers.ts';
 
 /** The first payment as an owner opens it. */
-const FIRST: OpenedAmong = { id: 'PL-1', seen: 0, rights: OWNERS_RIGHTS };
+const FIRST: OpenedAmong = { id: 'PL-1', seen: 0, ...BY_ITSELF };
 
 /** What adds a payment here. */
 const ADD = standingChange('payment.add');
@@ -48,7 +50,7 @@ function rightsToDo(...acts: ('create' | 'change')[]): Rights {
 test('AC1: a payment added is kept under an id of our own and is in the plan at once', async () => {
   const store = await loadedPayments();
   const [money, plans] = paymentsService(store);
-  const added = await money.add(makePaymentSent(), { rights: OWNERS_RIGHTS, change: ADD });
+  const added = await money.add(makePaymentSent(), { ...BY_ITSELF, change: ADD });
   const { plan } = await plans.last();
   assert.ok(isAddedHere(added.id));
   assert.deepEqual(
@@ -63,7 +65,7 @@ test('AC1: a payment added is kept under an id of our own and is in the plan at 
 
 test('AC1: with no agreed day it is among those of no day, under its project', async () => {
   const [money, plans] = paymentsService(await loadedPayments());
-  const { id } = await money.add(makePaymentSent({ dueByContract: null }), { rights: OWNERS_RIGHTS, change: ADD });
+  const { id } = await money.add(makePaymentSent({ dueByContract: null }), { ...BY_ITSELF, change: ADD });
   const { plan } = await plans.last();
   assert.deepEqual(
     plan.unplaced?.filter((payment) => payment.id === id).map(({ project, reason }) => [project, reason]),
@@ -74,18 +76,18 @@ test('AC1: with no agreed day it is among those of no day, under its project', a
 test('AC1: the first payment of a company with no payments file starts its money in dollars', async () => {
   const store = new MemoryPayments();
   const [money, plans] = paymentsService(store);
-  await money.add(makePaymentSent(), { rights: OWNERS_RIGHTS, change: ADD });
+  await money.add(makePaymentSent(), { ...BY_ITSELF, change: ADD });
   const { plan } = await plans.last();
   assert.deepEqual(plan.finance, { reporting: 'USD', rates: { USD: 1 }, paidShare: 0.95 });
   await assert.rejects(
-    money.add(makePaymentSent({ currency: 'EUR' }), { rights: OWNERS_RIGHTS, change: ADD }),
+    money.add(makePaymentSent({ currency: 'EUR' }), { ...BY_ITSELF, change: ADD }),
     new RefusedError('EUR is not a currency the plan has a rate for'),
   );
 });
 
 test('the payments file imported after a payment was added brings its rates; a second one changes none', async () => {
   const store = new MemoryPayments();
-  await paymentsService(store)[0].add(makePaymentSent(), { rights: OWNERS_RIGHTS, change: ADD });
+  await paymentsService(store)[0].add(makePaymentSent(), { ...BY_ITSELF, change: ADD });
   await store.load(importedDoc(), '2026-12-05T10:00');
   const first = await store.finance();
   await store.load({ ...importedDoc(), rates: { USD: 1 } }, '2026-12-06T10:00');
@@ -95,7 +97,7 @@ test('the payments file imported after a payment was added brings its rates; a s
 test('AC7: who may not add payments on the project adds none, and learns of no project they do not see', async () => {
   const store = await loadedPayments();
   const [money] = paymentsService(store);
-  const add = (rights: Rights): Promise<unknown> => money.add(makePaymentSent(), { rights, change: ADD });
+  const add = (rights: Rights): Promise<unknown> => money.add(makePaymentSent(), { ...saverOf(rights), change: ADD });
   await assert.rejects(add(rightsToDo('change')), LackingRightError);
   await assert.rejects(add(rightsOn(['lumenworks'])), new RefusedError('the plan has no such project'));
   assert.equal(store.stored.size, (await loadedPayments()).stored.size);

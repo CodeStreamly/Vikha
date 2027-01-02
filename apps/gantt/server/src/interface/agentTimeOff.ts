@@ -13,7 +13,7 @@
  */
 import { TIME_OFF_KINDS, type TimeOffAction, type TimeOffEntry } from '@vikha/domain';
 import { z } from 'zod';
-import { keepTimeOff, timeOffSources } from '../application/keptTimeOff.ts';
+import { keepTimeOff } from '../application/keptTimeOff.ts';
 import { isArranging } from '../domain/keepingTimeOff.ts';
 import type { TimeOffSent } from '../domain/keepingTimeOff.ts';
 import { RefusedError } from '../domain/recording.ts';
@@ -25,6 +25,7 @@ import { askerOf, viewerIn } from './agentReach.ts';
 import { AUTHOR, signed, type Signing } from './agentRecords.ts';
 import { ADDS, tool } from './agentToolSpec.ts';
 import { CHANGES } from './agentWork.ts';
+import { personSources } from './cards.ts';
 import type { Services } from './services.ts';
 
 /** The days, the hours, the kind and the note of time off. */
@@ -106,7 +107,7 @@ async function kept(
   const change = { ...(await signed(services, caller, { action, ...sent })), summary: await said(services, step) };
   const who = { asker: askerOf(caller), change };
   const asked = { id: held?.id ?? null, seen: held?.log?.length ?? 0, off };
-  return { timeOff: await keepTimeOff(timeOffSources(services), asked, who) };
+  return { timeOff: await keepTimeOff(personSources(services), asked, who) };
 }
 
 /** Which time off is meant, and what is done to it. */

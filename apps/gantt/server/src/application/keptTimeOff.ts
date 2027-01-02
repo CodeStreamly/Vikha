@@ -7,14 +7,17 @@
  * @remarks
  * It is judged on the plan as the one asking sees it: time off of a person whose records they are not sent, or
  * not shown to them, is not found.
+ *
+ * @security whoever asks for or decides on time off - a person they do not reach, and time off they are not sent, is
+ * not found
  */
 import type { GanttPlan, KeptTimeOff, TimeOffChange, TimeOffEntry } from '@vikha/domain';
 import { movedTimeOff, type MovedTimeOff, type TimeOffSent } from '../domain/keepingTimeOff.ts';
-import { peopleReached, planSeen } from '../domain/seen.ts';
+import { isPersonReached, planSeen } from '../domain/seen.ts';
 import { timeOffAnswered } from '../domain/seenTimeOff.ts';
-import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
-import { workspaceSources, type WorkspaceGiven } from './copyParts.ts';
+import { viewerOf, type AuthoredCopy, type Saver, type SavingAsker } from './author.ts';
 import { NotFoundError } from './money.ts';
+import { planToSave } from './planAsked.ts';
 import type { Clock, TimeOffStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
@@ -35,13 +38,8 @@ export interface TimeOffAsked {
 
 /** Who asks, and what they do. */
 interface TimeOffBy {
-  readonly asker: Asker;
+  readonly asker: SavingAsker;
   readonly change: TimeOffChange;
-}
-
-/** The sources of one workspace's time off, over whichever workspace the copy holds at each. */
-export function timeOffSources(of: WorkspaceGiven & { readonly timeOff: TimeOffStore }): TimeOffSources {
-  return { ...workspaceSources(of), timeOff: of.timeOff };
 }
 
 /**
@@ -52,9 +50,9 @@ export function timeOffSources(of: WorkspaceGiven & { readonly timeOff: TimeOffS
  * was opened; DecisionRefusedError or RefusedError as `movedTimeOff`.
  */
 export async function keepTimeOff(sources: TimeOffSources, asked: TimeOffAsked, by: TimeOffBy): Promise<TimeOffEntry> {
-  const kept = await changed(sources, asked, by);
+  const { kept, rights } = await changed(sources, asked, by);
   void sources.plans.timeOffKept();
-  return timeOffAnswered(kept, by.asker.rights);
+  return timeOffAnswered(kept, rights);
 }
 
 /** The version the time off is at now: for one who is told none, so opened it on none. */
@@ -62,22 +60,30 @@ function versionOf({ timeOff }: GanttPlan, id: string): number {
   return timeOff.find((away) => away.id === id)?.log?.length ?? 0;
 }
 
+/** What a change left in the store, and the rights it was judged by. */
+interface Changed extends Pick<Saver, 'rights'> {
+  readonly kept: KeptTimeOff;
+}
+
 /** Keep the change in the store. */
 async function changed(
   sources: TimeOffSources,
   { id, seen, off }: TimeOffAsked,
   { asker, change }: TimeOffBy,
-): Promise<KeptTimeOff> {
-  const { plan } = await sources.plans.last();
-  const viewer = await viewerOf(sources.copy, asker);
+): Promise<Changed> {
+  const { built, saver } = await planToSave(sources.plans, asker);
+  const { plan } = built;
+  const { rights } = saver;
+  const viewer = await viewerOf(sources.copy, saver);
   const people = new Set(plan.people.map((person) => person.id));
-  const making = { change, rights: asker.rights, people, at: sources.clock.minute() };
+  const making = { change, rights, people, at: sources.clock.minute() };
   const moved = (held: KeptTimeOff | null): MovedTimeOff => movedTimeOff(held, off, making);
   if (id === null) {
-    if (!peopleReached(plan, viewer).some((person) => person.id === off.person)) throw new NotFoundError(off.person);
-    return sources.timeOff.add(moved(null));
+    if (!isPersonReached(plan, viewer, off.person)) throw new NotFoundError(off.person);
+    return { kept: await sources.timeOff.add(moved(null)), rights };
   }
   const told = planSeen(plan, viewer).timeOff.find((away) => away.id === id);
   if (told === undefined) throw new NotFoundError(id);
-  return sources.timeOff.move({ id, seen: told.log === undefined ? versionOf(plan, id) : seen }, moved);
+  const opened = { id, seen: told.log === undefined ? versionOf(plan, id) : seen };
+  return { kept: await sources.timeOff.move(opened, moved), rights };
 }

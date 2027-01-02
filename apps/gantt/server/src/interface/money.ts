@@ -9,6 +9,7 @@ import { NotFoundError } from '../application/money.ts';
 import { NotConnectedError } from '../application/ports.ts';
 import { ConflictError } from '../domain/conflict.ts';
 import { DecisionRefusedError } from '../domain/deciding.ts';
+import { LinkRefusedError } from '../domain/linkRefusals.ts';
 import { NotAllowedError } from '../domain/members.ts';
 import { NamingRefusedError } from '../domain/naming.ts';
 import { LackingRightError } from '../domain/needs.ts';
@@ -24,9 +25,9 @@ import { refusedWith } from './refusedWith.ts';
 import type { Services } from './services.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { askingPerson } from './signIn.ts';
-import { authorOf, NoLongerInError, type Asker } from '../application/author.ts';
+import { authorOf, NoLongerInError } from '../application/author.ts';
 import { keepSettings, readSettings, type SettingsSources } from '../application/sharedSettings.ts';
-import { askerIn, rightsIn } from './rights.ts';
+import { askerIn, saverIn } from './rights.ts';
 
 /** A currency code. */
 const CURRENCY = /^[A-Z]{3,5}$/u;
@@ -45,10 +46,13 @@ interface Saving {
     | 'note'
     | 'work'
     | 'task'
+    | 'link'
     | 'role';
   readonly what?: string;
   /** What is not there when it is not found: what is saved, unless said. */
   readonly missing?: string;
+  /** What the save gives is the answer itself, not what stands under its name there. */
+  readonly isWhole?: true;
   /** The most its body may take, where that is more than any other save's. */
   readonly limit?: number;
 }
@@ -78,15 +82,25 @@ const REFUSALS = [
   [403, FORBIDDEN],
 ] as const;
 
+/** The status a link's refusal is answered with, where it is not the one of any other refusal. */
+const OF_LINKS: ReadonlyMap<string, 403 | 404 | 409> = new Map([
+  ['gone', 404],
+  ['forbidden', 403],
+  ['twice', 409],
+]);
+
 /** The status a refusal is answered with; undefined for an error that is none. */
-function statusOf(error: unknown): (typeof REFUSALS)[number][0] | undefined {
+function statusOf(error: unknown): number | undefined {
+  const ofLink = error instanceof LinkRefusedError ? OF_LINKS.get(error.kind) : undefined;
+  if (ofLink !== undefined) return ofLink;
   return REFUSALS.find(([, kinds]) => kinds.some((kind) => error instanceof kind))?.[0];
 }
 
 /** The saved thing with 200, or the error the page's form shows for what went wrong. */
 async function savedAnswer(c: Ctx, saving: Saving, save: () => Promise<unknown>): Promise<Response> {
   try {
-    return json(c, 200, { [saving.name]: await save() });
+    const kept = await save();
+    return json(c, 200, saving.isWhole === true ? kept : { [saving.name]: kept });
   } catch (error: unknown) {
     const wrong = malformed(saving.what, error);
     if (wrong !== null) return json(c, 400, { error: wrong });
@@ -142,7 +156,7 @@ async function rate(c: Ctx, services: Services): Promise<Response> {
 }
 
 /** Where the settings are read and kept, and who asks. */
-function settingsOf(c: Ctx, services: Services): readonly [SettingsSources, Asker] {
+function settingsOf(c: Ctx, services: Services): readonly [SettingsSources, ReturnType<typeof askerIn>] {
   const { settings, plan, workspace } = services;
   return [{ settings, plans: plan, copy: workspace }, askerIn(c, services)];
 }
@@ -198,7 +212,7 @@ async function savedCost(c: Ctx, services: Services): Promise<Response> {
   return saved(c, saving, async (text) => {
     const [cost, change] = costSave(text);
     const recorded = await authored(c, services, change);
-    return services.costs.save(cost, recorded, rightsIn(c));
+    return services.costs.save(cost, recorded, saverIn(c));
   });
 }
 

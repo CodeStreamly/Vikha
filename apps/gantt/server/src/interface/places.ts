@@ -22,7 +22,7 @@ import { START } from '../domain/returnPage.ts';
 import { hostOf, json, siteOrigin, type Bound, type Ctx } from './answering.ts';
 import { wideLeft } from './leftSignIns.ts';
 import { hasLone } from './loneSession.ts';
-import type { Services, ServedWorkspaces } from './services.ts';
+import type { ServedWorkspaces } from './services.ts';
 import { wideCookies } from './wideCookies.ts';
 
 /** What is answered from a workspace, or for one: all but the page's files and the copy's health. */
@@ -86,10 +86,10 @@ export function notMember(c: Ctx, more: Readonly<Record<string, unknown>> = {}):
   return json(c, 403, { error: 'You are not in the workspace at this address', reason: 'not-a-member', ...more });
 }
 
-/** Whether these services are of another workspace than the one whose address the request came at. */
-export function isOfAnother(c: Ctx, services: Services): boolean {
+/** Whether this id, undefined for none, is another's than the workspace whose address the request came at. */
+export function isOfAnother(c: Ctx, id: string | undefined): boolean {
   const at = c.get('at');
-  return at !== undefined && services.workspace.held()?.id !== at.id;
+  return at !== undefined && id !== at.id;
 }
 
 /** Whether a write at a workspace's address, or from the page of one, comes from another host name than it goes to. */

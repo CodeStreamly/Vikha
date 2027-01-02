@@ -145,7 +145,7 @@ export interface KeptToken extends Pick<Grant, 'connection' | 'client' | 'resour
  *
  * @remarks
  * `back` is the address that hands the refusal to the client, at its redirect URI; null while the client or the URI
- * is in doubt (OAuth 2.1 §4.1.2.1), or nobody let the client in yet, so the person sees the refusal instead.
+ * is in doubt (OAuth 2.1 §4.1.2.1), or whoever asks did not let the client in themselves: they see the refusal instead.
  */
 export class AccessRefused extends Error {
   readonly code: string;

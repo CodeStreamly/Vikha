@@ -10,8 +10,9 @@
  * 409 changed since it was opened, 422 days or a step that do not fit.
  */
 import type { Hono } from 'hono';
-import { keepTimeOff, timeOffSources } from '../application/keptTimeOff.ts';
+import { keepTimeOff } from '../application/keptTimeOff.ts';
 import type { Bound, Ctx } from './answering.ts';
+import { personSources } from './cards.ts';
 import { authored, saved } from './money.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import { askerIn } from './rights.ts';
@@ -26,7 +27,7 @@ function kept(c: Ctx): Promise<Response> {
   return saved(c, SAVING, async (text) => {
     const { change, ...asked } = timeOffSave(text);
     const by = { asker: askerIn(c, services) };
-    return keepTimeOff(timeOffSources(services), asked, { ...by, change: await authored(c, services, change) });
+    return keepTimeOff(personSources(services), asked, { ...by, change: await authored(c, services, change) });
   });
 }
 

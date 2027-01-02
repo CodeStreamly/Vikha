@@ -14,6 +14,7 @@ import { test } from 'vitest';
 import { heldPeople } from '../../src/application/heldPeople.ts';
 import { keepTimeOff, type TimeOffSources } from '../../src/application/keptTimeOff.ts';
 import { NotFoundError } from '../../src/application/money.ts';
+import { without } from '../../src/domain/recording.ts';
 import { teamFrom } from '../../src/domain/team.ts';
 import { makeKeptWorkspace, makeNewcomer, makeSeedTeam, openCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
@@ -22,6 +23,7 @@ import { rightsOf } from '../drawnRights.ts';
 import { makeKeptTimeOff, makeSentTimeOff, makeTimeOffChange, MemoryTimeOff } from '../timeOff.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 import { makeRights } from '../rights.ts';
+import { askerWith } from '../savers.ts';
 
 /** The workspace's time off, its plan showing what is kept; `told` is called when the plan is told that it changed. */
 function makeSources(timeOff: MemoryTimeOff, told: () => void = () => undefined): TimeOffSources {
@@ -38,7 +40,7 @@ function makeSources(timeOff: MemoryTimeOff, told: () => void = () => undefined)
 
 /** Dana, a member, doing this to the time off with this id (null: it begins). */
 function byDana(timeOff: MemoryTimeOff, action: TimeOffAction, id: string | null): Promise<TimeOffEntry> {
-  const asker = { rights: makeRights({ role: 'member', person: 'dev-1' }), email: makeEmail() };
+  const asker = askerWith(makeRights({ role: 'member', person: 'dev-1' }), makeEmail());
   const who = { asker, change: makeTimeOffChange(action) };
   return keepTimeOff(makeSources(timeOff), { id, seen: 0, off: makeSentTimeOff() }, who);
 }
@@ -59,7 +61,7 @@ test('one who may only take back a colleague’s days, told no history of them, 
   const ground = makeEmptyPlan(makePeopleAway(['dev-1', 'pm-1']));
   const can = { timeOff: { do: ['see', 'delete'], whose: 'all' } } as const;
   const rights = rightsOf(ground, { can, projects: 'all', person: 'dev-1' });
-  const who = { asker: { rights, email: makeEmail() }, change: makeTimeOffChange('timeOff.withdraw') };
+  const who = { asker: askerWith(rights, makeEmail()), change: makeTimeOffChange('timeOff.withdraw') };
   const back = await keepTimeOff(makeSources(timeOff), { id: 'pats', seen: 0, off: makeSentTimeOff() }, who);
   const { id, person, from, to, hours } = makeKeptTimeOff({ id: 'pats', person: 'pm-1' });
   assert.deepEqual(back, { id, person, from, to, hours, note: '', state: 'withdrawn' });
@@ -72,10 +74,21 @@ test('one who may only take back a colleague’s days, told no history of them, 
   );
 });
 
+test('days the plan tells with no history are changed as they are before its first line, whatever version is sent', async () => {
+  const own = makeKeptTimeOff({ id: 'own', state: 'approved', by: 'pm-1' });
+  const sources = makeSources(new MemoryTimeOff(own));
+  const plan = makeEmptyPlan({ ...makePeopleAway(['dev-1', 'pm-1']), timeOff: [without(own, ['log'])] });
+  const told = { ...sources, plans: { ...sources.plans, last: async () => ({ plan, notes: [] }) } };
+  const asker = askerWith(makeRights({ role: 'member', person: 'dev-1' }), makeEmail());
+  const who = { asker, change: makeTimeOffChange('timeOff.withdraw') };
+  const back = await keepTimeOff(told, { id: 'own', seen: 7, off: makeSentTimeOff() }, who);
+  assert.equal(back.state, 'withdrawn');
+});
+
 test('#427 AC1: the team’s calendar follows each change once it is kept, and none that was refused', async () => {
   const [timeOff, told] = [new MemoryTimeOff(), [] as number[]];
   const sources = makeSources(timeOff, () => told.push(timeOff.kept.size));
-  const asker = { rights: makeRights({ role: 'member', person: 'dev-1' }), email: makeEmail() };
+  const asker = askerWith(makeRights({ role: 'member', person: 'dev-1' }), makeEmail());
   const asking = { asker, change: makeTimeOffChange('timeOff.ask') };
   await keepTimeOff(sources, { id: null, seen: 0, off: makeSentTimeOff() }, asking);
   const unknown = { id: 'none', seen: 0, off: makeSentTimeOff() };

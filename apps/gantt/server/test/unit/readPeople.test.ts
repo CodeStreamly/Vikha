@@ -18,6 +18,7 @@ import { makeWorkspaceSettings } from '../workspaces.ts';
 import { rightsTo } from '../rights.ts';
 import { chartPersonOf } from '../../src/application/author.ts';
 import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
+import { askerWith } from '../savers.ts';
 
 /** A member's rights with these areas changed. */
 function makeAreas(areas: Partial<Access['areas']> = {}): Access {
@@ -51,7 +52,7 @@ async function readBy(access: Access, email: string | null, kept: { plan?: Gantt
   const settings = { read: async () => (shared === undefined ? null : { settings: shared, version: 1 }) };
   return readPeople(
     { plans, copy, settings },
-    { rights: rightsTo(access, chartPersonOf(copy, await copy.team(), email), plan), email },
+    askerWith(rightsTo(access, chartPersonOf(copy, await copy.team(), email), plan), email),
   );
 }
 

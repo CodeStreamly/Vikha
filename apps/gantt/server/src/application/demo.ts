@@ -12,7 +12,6 @@
  * as a studio's would; nothing already put in is changed or deleted, a later day only adds.
  */
 import { workspaceMember, type GanttReceipt, type WorkspaceMember } from '@vikha/domain';
-import { OWNERS_RIGHTS } from '../domain/rights.ts';
 import { behindDay } from '../domain/demo.ts';
 import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
 import { problemsChosen, type WorkspaceEdit } from '../domain/workspaceChange.ts';
@@ -27,6 +26,7 @@ import { listDemo } from './demoLists.ts';
 import { payDemo } from './demoPayments.ts';
 import { projectDemo } from './demoProjects.ts';
 import { taskDemo } from './demoTasks.ts';
+import { BY_ITSELF } from './author.ts';
 import { demoSources, type DemoStepParts } from './demoSources.ts';
 import { askDemo } from './demoTimeOff.ts';
 import { reasonOf, SET_UP } from './exampleReasons.ts';
@@ -120,7 +120,7 @@ async function receive(catching: DemoCatching, receipts: readonly DemoReceipt[])
     const { held, seen } = await paymentHeld(parts, id);
     if (held.some((one) => one.date === receipt.date && one.amount === receipt.amount)) continue;
     const change = { action: 'receipt.add' as const, by: content.seat, summary: `Received on ${id}` };
-    await parts.money.save({ id, seen, rights: OWNERS_RIGHTS }, [...held, receipt], {
+    await parts.money.save({ id, seen, ...BY_ITSELF }, [...held, receipt], {
       ...change,
       comment: reasonOf(span),
     });
@@ -166,11 +166,7 @@ export async function catchUpDemo(catching: DemoCatching, admitting: DemoAdmitti
     const project = cost.project === null ? null : idOf(cost.project);
     if (held.has(costKey({ ...cost, project }))) continue;
     const change = { action: 'cost.add' as const, by: content.seat, summary: `Added ${cost.title}` };
-    await parts.costs.save(
-      { ...cost, id: null, project, log: [] },
-      { ...change, comment: reasonOf(span) },
-      OWNERS_RIGHTS,
-    );
+    await parts.costs.save({ ...cost, id: null, project, log: [] }, { ...change, comment: reasonOf(span) }, BY_ITSELF);
   }
   await widenMembers(catching, admitting);
 }
@@ -231,7 +227,7 @@ export async function fillDemo(filling: DemoFilling): Promise<void> {
   for (const fill of [payDemo, decideDemo, askDemo, cardDemo, projectDemo, taskDemo])
     await fill(sources, content, SET_UP);
   const moving = { by: null, at: parts.clock.minute() };
-  await listDemo(parts, content, { by: owner, comment: SET_UP, moving });
+  await listDemo(sources, content, { by: owner, comment: SET_UP, moving });
   const idOf = await projectIds(parts);
   const isOther = ({ email }: { readonly email: string }): boolean => email.toLowerCase() !== owner.toLowerCase();
   const others = content.members(made).filter(isOther);

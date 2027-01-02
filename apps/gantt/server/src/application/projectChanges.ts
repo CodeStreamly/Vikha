@@ -3,6 +3,9 @@
 /**
  * Making a project, in Vikha itself or of one of the tracker's, and changing one: its name, its code and the names it
  * had, and an own one's days, each change kept with who, when and why, and put back from its history.
+ *
+ * @security whoever makes a project or changes what one is called - one they do not see is not found, and one they made
+ * is opened to them alone
  */
 import type { GanttPlan } from '@vikha/domain';
 import { changedProject, pickedOut, type NamingAsked } from '../domain/changingProjects.ts';
@@ -13,7 +16,7 @@ import { mayName, NamingRefusedError } from '../domain/naming.ts';
 import { knownWith, type KnownProject } from '../domain/projects.ts';
 import { projectShown, type ProjectShown } from '../domain/projectShown.ts';
 import type { KeysBeside } from '../domain/taskNumbers.ts';
-import type { Asker } from './author.ts';
+import type { Asker, Saver, SavingAsker } from './author.ts';
 import { NotFoundError, type Books, type OpenedAmong } from './money.ts';
 import type { ProjectsStore } from './ports.ts';
 import type { ProjectPicking } from './projectPorts.ts';
@@ -67,13 +70,15 @@ export class ProjectsService {
     const people = new Set(plan.people.map(({ id }) => id));
     const drawn = startsDrawn(plan, await this.#books.keys());
     const at = { change, people, rights: opened.rights, today: clock.today(), at: clock.minute() };
-    const saved = await plans.rebuiltAfterNaming((keptUnder) =>
-      store.change(opened, (known, ours) =>
-        changedProject(pickedOut(knownWith(known, plan.projects), opened.id), asked, {
-          ...{ ...at, keptUnder },
-          starts: [...ours, ...drawn],
-        }),
-      ),
+    const saved = await plans.rebuiltAfterNaming(
+      (keptUnder) =>
+        store.change(opened, (known, ours) =>
+          changedProject(pickedOut(knownWith(known, plan.projects), opened.id), asked, {
+            ...{ ...at, keptUnder },
+            starts: [...ours, ...drawn],
+          }),
+        ),
+      opened.heldStill,
     );
     return projectShown(saved);
   }
@@ -89,11 +94,11 @@ export class ProjectsService {
    *
    * @throws RefusedError (its message goes to the form).
    */
-  async add(asker: Asker, asked: ProjectAsked, change: ProjectMade): Promise<ProjectShown> {
+  async add(asker: SavingAsker, asked: ProjectAsked, change: ProjectMade): Promise<ProjectShown> {
     const { plan, at } = await this.#making(asker, change);
     const beside = await this.#books.keys();
     const drawn = startsDrawn(plan, beside);
-    return this.#shown((store, keptUnder) =>
+    return this.#shown(asker, (store, keptUnder) =>
       store.add((known, ours) => {
         const making = { ...at, address: beside.address, keptUnder, starts: [...ours, ...drawn] };
         return madeProject(knownWith(known, plan.projects), asked, making);
@@ -106,7 +111,7 @@ export class ProjectsService {
    *
    * @throws TrackerProjectTakenError when it is taken; RefusedError (its message goes to the form).
    */
-  async pick(asker: Asker, picked: Picked, change: ProjectMade): Promise<ProjectShown> {
+  async pick(asker: SavingAsker, picked: Picked, change: ProjectMade): Promise<ProjectShown> {
     const made = await this.#making(asker, change);
     const make = (keptUnder: ReadonlySet<string>): ProjectPicking => {
       return (known, starts, chosen) =>
@@ -115,15 +120,16 @@ export class ProjectsService {
     const { key } = picked.found;
     const summary = `The tracker’s project ${key} is read too: a project was made together with it`;
     const entry = { by: asker.email?.toLowerCase() ?? change.by, comment: change.comment, summary };
-    return this.#shown((store, keptUnder) => store.pick(make(keptUnder), { maker: makerOf(asker), key, entry }));
+    return this.#shown(asker, (store, keptUnder) => store.pick(make(keptUnder), { maker: makerOf(asker), key, entry }));
   }
 
   /** The project this keeps, the names records are kept under told to it, as it is shown once the plan is built again. */
   async #shown(
+    { heldStill }: Saver,
     save: (store: ProjectsStore, keptUnder: ReadonlySet<string>) => Promise<KnownProject>,
   ): Promise<ProjectShown> {
     const { store, plans } = this.#books;
-    return projectShown(await plans.rebuiltAfterNaming((keptUnder) => save(store, keptUnder)));
+    return projectShown(await plans.rebuiltAfterNaming((keptUnder) => save(store, keptUnder), heldStill));
   }
 
   /** The plan a project is made beside, and what it is made with whatever is behind it. */

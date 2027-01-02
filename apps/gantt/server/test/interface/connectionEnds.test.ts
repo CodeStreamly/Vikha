@@ -7,11 +7,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { EventsClientExtension } from '@modelcontextprotocol/client/ext/events';
+import { PlanEventsService } from '../../src/application/planEvents.ts';
 import type { Fetch } from '../agent.ts';
 import { eventsClient } from '../asking.ts';
+import { openKeptCopy } from '../copying.ts';
 import { startNow } from '../following.ts';
 import { ACME, HOME, QUILLBROOK } from '../hostBrowser.ts';
 import {
+  endIn,
   IN_ACME,
   IN_QUILLBROOK,
   letIntoBoth,
@@ -20,6 +23,8 @@ import {
   toConnections,
   type LettingIn,
 } from '../lettingIn.ts';
+import { MemorySettings } from '../memorySettings.ts';
+import { makeEmptyPlan } from '../planning.ts';
 
 /** Both workspaces, as chosen. */
 const BOTH = [IN_ACME, IN_QUILLBROOK];
@@ -134,5 +139,32 @@ test('AC3: called at a workspace’s own address, the client follows the events 
   await (await events.subscribe({ ...following, arguments: { workspace: 'acme' } })).cancel();
   await assert.rejects(events.subscribe({ ...following, arguments: { workspace: 'quillbrook' } }), {
     message: /^This client does not work in the workspace "quillbrook"/u,
+  });
+});
+
+test('AC3: let out of a workspace while the plan waited, a client follows it no more, though it works in another', async () => {
+  const { copy } = await openKeptCopy();
+  const waits: (() => void)[] = [];
+  const plans = {
+    last: async (waited?: () => Promise<void>) => {
+      for (const meanwhile of waits) meanwhile();
+      await waited?.();
+      return { plan: makeEmptyPlan(), notes: [] };
+    },
+  };
+  const { clock } = copy.parts();
+  const planEvents = new PlanEventsService({ plans, copy, clock, settings: new MemorySettings() });
+  const made = await lettingIn({}, { planEvents });
+  await made.allow(BOTH);
+  await made.exchange();
+  const events = await eventsClient(callsOf(made), 'secret-2');
+  const before = await cursorAfter(events, { workspace: 'acme' });
+  waits.push(() => {
+    endIn(made.store, 'workspace-1');
+  });
+  await assert.rejects(cursorAfter(events, { workspace: 'acme', cursor: before }), {
+    message:
+      'This client does not work any more in the workspace this subscription follows: subscribe anew. ' +
+      'It works in quillbrook ("Quillbrook").',
   });
 });

@@ -46,6 +46,14 @@ export interface Asked {
   readonly state: string | null;
 }
 
+/** Who sends an authorization request: by email the person signed in, by none whoever opens a copy that names nobody. */
+export interface Requester {
+  readonly email: string | null;
+}
+
+/** Asks who sends the request; null for somebody the copy does not know. */
+type Asking = () => Promise<Requester | null>;
+
 /** What the access use cases need: a workspace's store, the copy's connections, the secrets and now. */
 export interface AccessParts {
   readonly store: AgentAccessStore;
@@ -68,6 +76,13 @@ function backTo(asked: Pick<Asked, 'redirectUri' | 'state'>, params: Readonly<Re
 /** Whether the resource a client names is this copy's MCP entry; an absent one means it. */
 export function isOurResource(given: string | undefined, resource: string): boolean {
   return given === undefined || given.replace(/\/$/u, '') === resource.replace(/\/$/u, '');
+}
+
+/** Whether one of these grants is of whoever asks: of their email or, on a copy that names nobody, of nobody. */
+function hasLetIn(requester: Requester | null, standing: readonly Grant[]): boolean {
+  if (requester === null) return false;
+  const email = requester.email?.toLowerCase();
+  return standing.some(({ person }) => person?.email === email);
 }
 
 /** The client and its redirect URI, or a refusal the person sees: neither may be in doubt before a redirect. */
@@ -120,23 +135,23 @@ export class AgentAccess {
   }
 
   /**
-   * Check an authorization request for this resource.
+   * Check an authorization request for this resource; who sends it is asked only of one that does not hold.
    *
    * @throws AccessRefused when it does not hold; with the address that hands the refusal back to the client once the
-   * client and its redirect URI are sound and somebody let the client in.
+   * client and its redirect URI are sound and whoever asks let the client in themselves. What asking throws.
    *
-   * @security a request that does not hold - anybody registers a client, so the browser is sent on by itself only to one
-   * a person already let in (RFC 9700 §4.11.2)
+   * @security a request that does not hold - anybody registers a client, so a browser is sent on by itself only to one
+   * that its own person let in (RFC 9700 §4.11.2); unless told who asks, to none
    */
-  async check(ask: AuthorizationAsk, resource: string): Promise<Asked> {
+  async check(ask: AuthorizationAsk, resource: string, asking: Asking = () => Promise.resolve(null)): Promise<Asked> {
     const [client, redirectUri] = await clientOf(this.#parts.whole, ask);
     const state = ask.state ?? null;
     const challenge = challengeOf(ask, resource);
     if (typeof challenge !== 'string') {
       const [code, description] = challenge;
-      const isLetIn = (await this.standing(client.id)).length > 0;
+      const isTrusted = hasLetIn(await asking(), await this.standing(client.id));
       const back = backTo({ redirectUri, state }, { error: code, error_description: description });
-      throw new AccessRefused(code, description, isLetIn ? back : null);
+      throw new AccessRefused(code, description, isTrusted ? back : null);
     }
     return { client, redirectUri, challenge, resource, state };
   }

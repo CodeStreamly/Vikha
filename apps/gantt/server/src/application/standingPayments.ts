@@ -8,17 +8,17 @@ import type { GanttPayment, OutKind, PaymentOut, StandingChange } from '@vikha/d
 import { addedPayment, type PaymentSent } from '../domain/addingPayment.ts';
 import { startingFinance } from '../domain/importing.ts';
 import { LackingRightError, OF_PAYMENTS } from '../domain/needs.ts';
-import type { Rights } from '../domain/rights.ts';
 import { putBack, takenOut, type StandingStep } from '../domain/standing.ts';
 import type { StoredPayment } from '../domain/stored.ts';
+import type { Saver } from './author.ts';
 import { answered, checkingIn, heldPayment, type Books, type OpenedAmong } from './openedPayments.ts';
+import { planToSave } from './planAsked.ts';
 
 /** A change of whether a payment stands, as it is asked for: its summary is the server's. */
 type StandingAsked = Omit<StandingChange, 'summary'>;
 
 /** Who adds a payment and what they say of it. */
-export interface PaymentAsked {
-  readonly rights: Rights;
+export interface PaymentAsked extends Saver {
   readonly change: StandingAsked;
 }
 
@@ -35,8 +35,9 @@ interface Standing {
  */
 export async function addPayment(books: Books, sent: PaymentSent, asked: PaymentAsked): Promise<GanttPayment> {
   const { payments, plans, clock } = books;
-  const { rights, change } = asked;
-  const { plan } = await plans.last();
+  const { built, saver } = await planToSave(plans, asked);
+  const { plan } = built;
+  const { rights, change } = saver;
   const adding = addedPayment(sent, { ...checkingIn({ plan, rights }, clock), change });
   if (!rights.may('payments', 'create', adding.project)) throw new LackingRightError(OF_PAYMENTS.added);
   const saved = await payments.add(adding, startingFinance(clock.minute()));
@@ -51,12 +52,13 @@ async function keepStanding(
   standing: (stored: StoredPayment, people: ReadonlySet<string>) => Standing,
 ): Promise<GanttPayment> {
   const { payments, plans } = books;
-  const { plan } = await plans.last();
-  const stored = await heldPayment(books, opened);
+  const { built, saver } = await planToSave(plans, opened);
+  const { plan } = built;
+  const stored = await heldPayment(books, saver);
   const { out, step } = standing(stored, new Set(plan.people.map(({ id }) => id)));
   const saved = await payments.keepOut(opened, out, step);
   await plans.reloadPayments();
-  return answered(books, saved, { plan, rights: opened.rights });
+  return answered(books, saved, { plan, rights: saver.rights });
 }
 
 /**

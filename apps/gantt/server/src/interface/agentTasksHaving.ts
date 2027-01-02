@@ -7,10 +7,9 @@
 import { z } from 'zod';
 import { readHaving } from '../application/work.ts';
 import { HAVING_SEEN } from '../domain/needs.ts';
+import { readerOf } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { PROJECT } from './agentPriorities.ts';
-import { askerOf } from './agentReach.ts';
-import { filedIn } from './agentRecords.ts';
 import { READS, tool } from './agentToolSpec.ts';
 import { NAMED } from './agentWork.ts';
 
@@ -31,7 +30,7 @@ export const TASKS_HAVING: readonly Registering[] = [
     ...{ hints: READS, need: HAVING_SEEN, input: ASKED },
     description:
       'The tasks kept in Vikha that have one status, type or priority, to show the person before it is removed or left out of a project: tasks says how many, shown a page of them. tracked says how many a tracker keeps count in it too: no removal moves them. mark stands for all of them, not for the page: a removal or a choice given it, with an answer of their own for some tasks, is made only while the same tasks have the entry. Read without a project for a removal, with it for the priorities a project works with.',
-    run: async (services, { list, entry, project = null, page }, caller) =>
-      readHaving(services, askerOf(caller), { list, entry, page, project: await filedIn(services, project, caller) }),
+    run: (services, { project = null, ...asked }, caller) =>
+      readHaving(services, readerOf(caller), { ...asked, project }),
   }),
 ];

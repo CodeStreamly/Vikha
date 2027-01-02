@@ -54,7 +54,7 @@ function isRefusedAt(c: Ctx, services: Services | null): boolean {
   if (c.get('at') === undefined) return false;
   const where = c.get('chosen')?.where;
   if (where === 'nowhere') return false;
-  return where !== 'here' || (services !== null && isOfAnother(c, services));
+  return where !== 'here' || (services !== null && isOfAnother(c, services.workspace.held()?.id));
 }
 
 /** The services of the request's workspace, kept for the routes. */
@@ -101,12 +101,13 @@ class OneWorkspace implements SwitcherWorkspaces {
     return membershipOf(workspace, this.#services.team, email);
   }
 
-  /** The workspace held as the person's list shows it; when they came in is not kept here. */
-  async listedFor(id: string, email: string): Promise<ListedWorkspace | null> {
-    const membership = await this.memberIn(id, email);
-    if (membership === null) return null;
+  /** The workspace held as the person's list shows it, when it is among these; when they came in is not kept here. */
+  async listedFor(ids: readonly string[], email: string): Promise<ListedWorkspace[]> {
+    const held = this.#services.workspace.held();
+    const place = held !== null && ids.includes(held.id) ? await this.memberIn(held.id, email) : null;
+    if (place === null) return [];
     const people = await this.#services.team.members();
-    return { ...membership, members: people.filter(({ state }) => state === 'active').length, lastIn: null };
+    return [{ ...place, members: people.filter(({ state }) => state === 'active').length, lastIn: null }];
   }
 
   /** Nothing is kept of who came in when. */

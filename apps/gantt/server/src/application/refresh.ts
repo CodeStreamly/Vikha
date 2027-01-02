@@ -14,6 +14,7 @@ import type { PlanGround } from '../domain/rights.ts';
 import type { Built } from '../domain/seen.ts';
 import { pullFailureWords } from '../domain/pullFailure.ts';
 import { filled } from '../domain/values.ts';
+import type { HeldStill } from './author.ts';
 import type { CalendarState } from './calendarExchange.ts';
 import { Serial, SharedStep } from '@vikha/domain';
 import { keysNow } from '../domain/keysNow.ts';
@@ -27,14 +28,19 @@ export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** Gives a save in the line the plan at hand; nothing is waited for. */
+export type PlanAtHand = () => Promise<GanttPlan>;
+
 /** The plan as last built and the way to build it again. */
 export class PlanService {
   readonly #src: PlanSources;
   readonly #drawing: PlanDrawing;
   #last: Drawn | null = null;
   readonly #line = new Serial();
-  readonly #pull = new SharedStep(this.#line, () => this.#pulled());
+  readonly #pull = new SharedStep(this.#line, () => this.#changing(() => this.#pulled()));
   #opening: () => Promise<void> = () => Promise.resolve();
+  /** The mark of the pull or save the line ended last: a new one each time. */
+  #ended: object = {};
 
   /** A service over these sources; nothing is read yet. */
   constructor(sources: PlanSources) {
@@ -53,9 +59,15 @@ export class PlanService {
   /**
    * The plan as last built, with what any server pulled and saved last and the payments as they are now; built from the
    * cache the first time.
+   *
+   * @remarks
+   * `waited` runs once the plan has come, outside the line, when a pull or a save had to end before it.
    */
-  last(): Promise<Built> {
-    return this.#opened(async () => this.#synced(await this.#current()));
+  async last(waited?: () => Promise<void>): Promise<Built> {
+    const ended = this.#ended;
+    const built = await this.#opened(async () => this.#synced(await this.#current()));
+    if (ended !== this.#ended) await waited?.();
+    return built;
   }
 
   /**
@@ -75,6 +87,15 @@ export class PlanService {
   async #opened<Read>(read: () => Promise<Read>): Promise<Read> {
     await this.#opening();
     return this.#line.run(read);
+  }
+
+  /** What this changes of the plan's sources, in its turn; whoever stood behind it is known to have waited. */
+  async #changing<T>(step: () => Promise<T>): Promise<T> {
+    try {
+      return await step();
+    } finally {
+      this.#ended = {};
+    }
   }
 
   /** The last plan as `again` draws it by now; built from the cache the first time. */
@@ -117,36 +138,59 @@ export class PlanService {
   }
 
   /**
-   * Save a change of what the plan is drawn from, then build the last plan, if there is one, again from the tasks as
-   * last pulled; what the save answers.
+   * Save a change of what the plan is drawn from, its maker's rights made sure of right before it, then build the last
+   * plan, if there is one, again from the tasks as last pulled; what the save answers.
    *
    * @remarks
-   * Whoever reads the plan meanwhile waits for it, so nobody told of the change is given the plan from before it.
+   * The save is handed the plan at hand, over which those rights were made sure of. Whoever reads the plan meanwhile waits for it, so nobody told of the change is given the plan from before it.
+   *
+   * @throws what `heldStill` throws, nothing saved.
    */
-  rebuiltAfter<T>(save: () => Promise<T>): Promise<T> {
-    return this.#line.run(async () => {
-      const [saved, held] = [await save(), this.#last];
-      if (held !== null) this.#last = await this.#drawing.anew(held.away);
-      return saved;
-    });
+  rebuiltAfter<T>(save: (atHand: PlanAtHand) => Promise<T>, heldStill: HeldStill): Promise<T> {
+    return this.#line.run(() =>
+      this.#changing(async () => {
+        const atHand: PlanAtHand = async () => (this.#last ?? (await this.#current())).plan;
+        await heldStill(atHand);
+        const [saved, held] = [await save(atHand), this.#last];
+        if (held !== null) await this.#drawnAfterSave(this.#drawing.anew(held.away));
+        return saved;
+      }),
+    );
+  }
+
+  /**
+   * Hold the plan as it is drawn again after a save that was kept.
+   *
+   * @remarks
+   * A drawing that fails is reported and costs the save nothing. The last plan stays as it was: the save moved the
+   * number of changes, so the next read draws it again.
+   */
+  async #drawnAfterSave(again: Promise<Drawn>): Promise<void> {
+    try {
+      this.#last = await again;
+    } catch (error: unknown) {
+      this.#src.reporter.report(error, { action: 'draw the plan again after a save' });
+    }
   }
 
   /**
    * The same for a save that names a project: it is handed the project ids payments and procurements, deleted ones
    * included, are kept under, as they are kept, read right before it.
    */
-  rebuiltAfterNaming<T>(save: (keptUnder: ReadonlySet<string>) => Promise<T>): Promise<T> {
+  rebuiltAfterNaming<T>(save: (keptUnder: ReadonlySet<string>) => Promise<T>, heldStill: HeldStill): Promise<T> {
     return this.rebuiltAfter(async () => {
       const { payments, costs } = this.#src;
       return save(idsKeptUnder(await payments.all(), (await costs?.projectIds()) ?? []));
-    });
+    }, heldStill);
   }
 
   /** Put the database's payments and procurements, just saved, into the last plan again. */
   reloadPayments(): Promise<void> {
-    return this.#line.run(async () => {
-      if (this.#last !== null) this.#last = await this.#drawing.current(this.#last);
-    });
+    return this.#line.run(() =>
+      this.#changing(async () => {
+        if (this.#last !== null) await this.#drawnAfterSave(this.#drawing.current(this.#last));
+      }),
+    );
   }
 
   /** The people of the plan as the tracker and the team name them, whatever they chose to be known by. */

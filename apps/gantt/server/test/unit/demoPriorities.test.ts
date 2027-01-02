@@ -7,9 +7,9 @@
 import assert from 'node:assert/strict';
 import type { PriorityAsked } from '@vikha/domain';
 import { test } from 'vitest';
+import { BY_ITSELF } from '../../src/application/author.ts';
 import { changePriorities } from '../../src/application/priorities.ts';
 import { USUAL_KEPT } from '../../src/domain/keptWork.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { STUDIO } from '../../src/infrastructure/demo/content.ts';
 import { makeNewcomer, openExample, type MemoryCopy } from '../copying.ts';
 import { makePriority, makePriorityEdited, makePriorityMoved, makePriorityRemoved } from '../priorities.ts';
@@ -31,7 +31,7 @@ function openStudio(): Promise<MemoryCopy> {
 async function save({ copy }: MemoryCopy, asked: PriorityAsked): Promise<void> {
   const { work, plans: plan } = copy.parts();
   const why = { by: makeNewcomer().email, comment: '', moving: makeMoving() };
-  await changePriorities({ work, plan }, asked, { rights: OWNERS_RIGHTS, ...why });
+  await changePriorities({ work, plan }, asked, { ...BY_ITSELF, ...why });
 }
 
 /** The ids of the priorities left once a person made these changes and the example was deleted. */

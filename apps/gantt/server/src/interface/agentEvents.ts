@@ -24,6 +24,8 @@ import {
   type EventResult,
 } from '@modelcontextprotocol/server/ext/events';
 import { z } from 'zod';
+import type { Asker } from '../application/author.ts';
+import type { EventsAsk } from '../application/planEvents.ts';
 import type { EventsMark } from '../domain/eventsMark.ts';
 import type { PlanEventName } from '../domain/planEvents.ts';
 import { MEANT, meantBy, whyNowhere, worksIn } from './agentPlaces.ts';
@@ -169,9 +171,9 @@ async function followedBy(
 async function checked(
   opened: OpenedWorkspace,
   name: PlanEventName,
-  { most, mark }: { readonly most: number | undefined; readonly mark: EventsMark | null },
+  { mark, ...asking }: Pick<EventsAsk, 'most' | 'again'> & { readonly mark: EventsMark | null },
 ): Promise<EventResult> {
-  const page = await opened.services.planEvents.since(name, mark, { ...askerOf(opened.reach), most });
+  const page = await opened.services.planEvents.since(name, mark, { ...askerOf(opened.reach), ...asking });
   return {
     events: page.events.map((event) => ({ eventId: event.id, timestamp: event.at, data: { ...event.data } })),
     cursor: cursorOf(page.mark, idOf(opened)),
@@ -206,7 +208,9 @@ export function planEventsExtension(served: ServedWorkspaces, onerror: (error: E
       check: async (ctx, { workspace }, cursor) => {
         const from = followedIn(cursor);
         const opened = await followedBy(served, ctx.principal, [workspace, from?.workspace]);
-        return checked(opened, name, { most: ctx.maxEvents, mark: from?.mark ?? null });
+        const again = async (): Promise<Asker> =>
+          askerOf((await followedBy(served, ctx.principal, [undefined, idOf(opened)])).reach);
+        return checked(opened, name, { most: ctx.maxEvents, mark: from?.mark ?? null, again });
       },
     });
   }

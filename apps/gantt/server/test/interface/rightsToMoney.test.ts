@@ -8,15 +8,13 @@
  * The workspace is `test/oneRight.ts`'s.
  */
 import assert from 'node:assert/strict';
-import type { CostAction, GanttCost, TimeOffAction } from '@vikha/domain';
 import { test } from 'vitest';
-import type { TimeOffSent } from '../../src/domain/keepingTimeOff.ts';
+import { costSent, offSent } from '../changingWorks.ts';
 import { makeAgentCost, makeAgentReceipt, makeLogEntry } from '../factories.ts';
 import { receiptChange, termsChange } from '../moneyServices.ts';
 import { makePaymentSent, standingChange } from '../openPayments.ts';
 import { answeredByRight, KEPT_RECEIPT, WAITING_ID } from '../oneRight.ts';
-import { makePlanCost } from '../planning.ts';
-import { FIRST_ID, makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
+import { FIRST_ID } from '../timeOff.ts';
 
 /** What both doors answer to work that is done. */
 const DONE = ['done', 'done'];
@@ -34,18 +32,6 @@ function notDeleted(what: string): readonly [number, string] {
 
 /** Why time off is not theirs to change. */
 const NOT_DECIDING = 'Only one who may edit time off does this';
-
-/** The page's save of a procurement of the website. */
-function costSent(action: CostAction, over: Partial<GanttCost> = {}): [string, object] {
-  const change = { action, by: 'dev-1', comment: 'agreed', summary: 'told by the page' };
-  return ['/api/costs', { cost: makePlanCost({ id: null, project: 'acmewebsite', ...over }), change }];
-}
-
-/** The page's step on the time off of pm-1 of this id, or on none yet. */
-function offSent(action: TimeOffAction, id: string | null, over: Partial<TimeOffSent> = {}): [string, object] {
-  const off = makeSentTimeOff({ person: 'pm-1', ...over });
-  return ['/api/time-off', { id, seen: id === null ? 0 : 1, off, change: makeTimeOffChange(action) }];
-}
 
 test('money that came is recorded by the right to make payments', async () => {
   const { payment, date, amount } = makeAgentReceipt();

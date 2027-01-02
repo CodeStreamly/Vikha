@@ -9,13 +9,15 @@
  * history, kept together with it, which never holds the key. An act names the key the person saw, by its mark, or none:
  * when another is kept by then, or none, it is refused and changes nothing.
  *
- * @security the workspace's agent key - its owner alone, asked of the store at every act and read
+ * @security the workspace's agent key - its owner alone, asked of the store at every act and read; whoever is not in
+ * the workspace is refused as of one there is none of
  */
 import type { AgentKeyRefusalKind } from '@vikha/domain';
 import { roleIn } from '../domain/workspace.ts';
 import type { Secrets } from './accessPorts.ts';
 import type { AgentKeys, HistoryLine, KeptAgentKey, KeySet } from './agentKeyPorts.ts';
 import type { SignedIn } from './signInPorts.ts';
+import type { TeamAccess } from './teamAccess.ts';
 import type { CopyWorkspace } from './workspace.ts';
 
 /** The person as an act on the key knows them. */
@@ -36,7 +38,7 @@ export class AgentKeyRefusedError extends Error {
 /** What each refusal says, in English: the page has words of its own for the kinds it knows. */
 const REFUSED: Readonly<Record<AgentKeyRefusalKind, string>> = {
   notOwner: "Only the workspace's owner manages its agent key",
-  gone: 'This workspace was deleted',
+  gone: 'There is no such workspace, or you are not in it',
   changed: 'The agent key was changed meanwhile, so nothing was done: try again to see it as it is now',
 };
 
@@ -46,10 +48,11 @@ interface AgentKeyIssued {
   readonly kept: KeptAgentKey;
 }
 
-/** What the use cases stand on: the workspace, where its key is kept, and what makes one. */
+/** What the use cases stand on: the workspace, who is in it, where its key is kept, and what makes one. */
 interface KeyParts {
   readonly keys: AgentKeys;
   readonly workspace: Pick<CopyWorkspace, 'stored'>;
+  readonly team: Pick<TeamAccess, 'memberOf' | 'isNameShut'>;
   readonly secrets: Pick<Secrets, 'secret' | 'digest'>;
 }
 
@@ -75,7 +78,7 @@ export class AgentKeyService {
   /**
    * Who set the key kept, when, and its mark; null while there is none.
    *
-   * @throws AgentKeyRefusedError to anybody but the owner, and when the workspace was deleted, as every act does.
+   * @throws AgentKeyRefusedError to anybody but the owner, and when there is no workspace, as every act does.
    */
   async kept(person: KeyOwner): Promise<KeptAgentKey | null> {
     await this.#ownersOnly(person);
@@ -141,10 +144,16 @@ export class AgentKeyService {
     return { key, digest: this.#parts.secrets.digest(key) };
   }
 
-  /** Refuse anybody but the owner of the workspace as its store has it now. */
+  /**
+   * Refuse anybody but the owner of the workspace as its store has it now: a member as such, the rest as of none, a name
+   * that opens it no more among them, the owner's too.
+   */
   async #ownersOnly({ email }: KeyOwner): Promise<void> {
-    const workspace = await this.#parts.workspace.stored();
-    if (workspace === null) throw new AgentKeyRefusedError('gone');
-    if (roleIn(workspace.settings, email) !== 'owner') throw new AgentKeyRefusedError('notOwner');
+    const { workspace, team } = this.#parts;
+    const stored = await workspace.stored();
+    if (stored === null || (await team.isNameShut(email))) throw new AgentKeyRefusedError('gone');
+    if (roleIn(stored.settings, email) === 'owner') return;
+    const member = await team.memberOf(email);
+    throw new AgentKeyRefusedError(member?.state === 'active' ? 'notOwner' : 'gone');
   }
 }

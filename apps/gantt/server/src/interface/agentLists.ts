@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import type { AgentChanger, ListsCounted } from '../application/work.ts';
 import { OF_SETTINGS } from '../domain/needs.ts';
-import type { Caller, Hints } from './agentAnswers.ts';
+import { readerOf, type Caller, type Hints } from './agentAnswers.ts';
 import type { Registering } from './agentPlaces.ts';
 import { AGENT, AUTHOR, byAgent } from './agentRecords.ts';
 import { tool } from './agentToolSpec.ts';
@@ -21,7 +21,9 @@ const WHY = z.object(AUTHOR);
  */
 export async function changerSaid(services: Services, caller: Caller, asked: ListSigning): Promise<AgentChanger> {
   const { moving, ...signed } = await changedBy(services, caller.person, asked);
-  return { ...signed, lead: byAgent(caller), rights: caller.rights, moving: { ...moving, agent: AGENT } };
+  const { rights, heldStill } = caller;
+  const why = { ...signed, lead: byAgent(caller), moving: { ...moving, agent: AGENT } };
+  return { ...why, rights, heldStill, reader: readerOf(caller) };
 }
 
 /** What a tool is called, by an agent and by a person, what it says it does, and its hints. */

@@ -16,13 +16,14 @@ import { termsChange } from '../moneyServices.ts';
 import { makeKnown, makeLumen, makeProjectChange, renamingCopy, type Renaming } from '../projects.ts';
 import { importedDoc, sourcedTasks } from '../support.ts';
 import { NamingRefusedError, NOT_REMEMBERED } from '../../src/domain/naming.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { rightsBy } from '../rights.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
+import { saverOf } from '../savers.ts';
 
 /** The payment assigned to the website by one who sees every project, its name remembered unless told otherwise. */
 function assign(copy: Renaming, over: Partial<TermsAsked> = {}, seen = 0): ReturnType<Renaming['money']['change']> {
   const asked = { terms: { project: 'acmewebsite', dueByContract: '2027-01-15' }, remember: true, ...over };
-  return copy.money.change({ id: 'PL-3', seen, rights: OWNERS_RIGHTS }, asked, termsChange('payment.assign'));
+  return copy.money.change({ id: 'PL-3', seen, ...BY_ITSELF }, asked, termsChange('payment.assign'));
 }
 
 /** The payments that wait off the chart, each with its name and why. */
@@ -130,10 +131,10 @@ test('one who changes the payments and not the plan assigns one, remembers no na
   const rights = rightsBy({ id: 'R-1', name: 'Books', can }, ground);
   const terms = { project: 'acmewebsite', dueByContract: '2027-01-15' };
   const send = (remember: boolean): ReturnType<Renaming['money']['change']> =>
-    copy.money.change({ id: 'PL-3', seen: 0, rights }, { terms, remember }, termsChange('payment.assign'));
+    copy.money.change({ id: 'PL-3', seen: 0, ...saverOf(rights) }, { terms, remember }, termsChange('payment.assign'));
   await assert.rejects(send(true), new NamingRefusedError(NOT_REMEMBERED));
   const { project } = await send(false);
-  const opened = { id: 'acmewebsite', seen: 0, rights };
+  const opened = { id: 'acmewebsite', seen: 0, ...saverOf(rights) };
   await assert.rejects(copy.naming.change(opened, { code: 'AW' }, makeProjectChange()), NamingRefusedError);
   assert.deepEqual([project, copy.projects.known], ['acmewebsite', [makeKnown()]]);
 });

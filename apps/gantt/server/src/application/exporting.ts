@@ -3,12 +3,15 @@
 /**
  * Exporting the workspace or one of its projects: read through the plan and the settings the page reads, for whoever
  * asks.
+ *
+ * @security whoever exports - the file is read as the page reads the plan and the settings for them, and holds no more
  */
 import type { WorkspaceExport } from '@vikha/domain';
 import { exported } from '../domain/exporting.ts';
 import { RefusedError } from '../domain/recording.ts';
-import { viewerOf, type Asker } from './author.ts';
+import { viewerOf, type ReadingAsker } from './author.ts';
 import { workspaceSources, type WorkspaceGiven } from './copyParts.ts';
+import { planToRead } from './planAsked.ts';
 import type { Clock } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 import type { CopyWorkspace } from './workspace.ts';
@@ -36,12 +39,11 @@ export function exportSources(of: WorkspaceGiven<CopyWorkspace> & { readonly ver
 export async function exportWorkspace(
   { plans, copy, clock, version }: ExportSources,
   project: string | null,
-  asker: Asker,
+  reader: ReadingAsker,
 ): Promise<WorkspaceExport> {
-  const view = await workspaceView(copy, asker);
+  const { built, asker } = await planToRead(plans, reader);
+  const [{ plan }, view] = [built, await workspaceView(copy, asker)];
   if (view === null) throw new RefusedError('This copy holds no workspace');
-  const { plan } = await plans.last();
   const from = { plan, view, madeBy: version, madeAt: clock.minute() };
-  const viewer = await viewerOf(copy, asker);
-  return exported(from, { ...viewer, rights: viewer.rights.over(plan) }, project);
+  return exported(from, await viewerOf(copy, asker), project);
 }

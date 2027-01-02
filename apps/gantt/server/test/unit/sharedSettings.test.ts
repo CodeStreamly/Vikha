@@ -20,6 +20,7 @@ import { MemorySettings } from '../memorySettings.ts';
 import { makeApproved, makeMemberAccess, makePeoplePlan } from '../namedPeople.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
 import { makeRights, rightsTo } from '../rights.ts';
+import { askerWith } from '../savers.ts';
 
 /** Settings with this person's hours a month, them first in the order and switched off. */
 function makeEntriesOf(person: string): Settings {
@@ -47,8 +48,9 @@ async function makeSources(kept: Settings, plan: GanttPlan): Promise<SettingsSou
 
 /** What the asker reads, and what is kept once they save these settings, or just what they read. */
 async function savedBy(sources: SettingsSources, asker: Asker, sent?: Settings): Promise<(Settings | undefined)[]> {
-  const shown = (await readSettings(sources, asker))?.settings;
-  await keepSettings(sources, asker, { settings: sent ?? shown ?? {}, seen: 1 });
+  const one = askerWith(asker.rights, asker.email);
+  const shown = (await readSettings(sources, one))?.settings;
+  await keepSettings(sources, one, { settings: sent ?? shown ?? {}, seen: 1 });
   return [shown, (await sources.settings.read())?.settings];
 }
 

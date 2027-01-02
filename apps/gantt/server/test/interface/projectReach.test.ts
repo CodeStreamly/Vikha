@@ -24,8 +24,8 @@ import {
   tasksBesideLumen,
   type Renaming,
 } from '../projects.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import type { AccessRole } from '../setAreas.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
 
 /** Dana's client over this copy, Dana given this access over her role's: a manager's unless given. */
 function clientOf(copy: Renaming, access: MemberAccess, role: AccessRole = 'manager'): Promise<DanasClient> {
@@ -234,7 +234,7 @@ test('a manager of some projects gives theirs no name read as another’s, which
     { error, field: 'formerNames' },
     [['Acme — Website'], ['Garden']],
   ]);
-  const opened = { id: 'acmewebsite2', seen: 0, rights: OWNERS_RIGHTS } as const;
+  const opened = { id: 'acmewebsite2', seen: 0, ...BY_ITSELF } as const;
   const renamed = await copy.naming.change(opened, { name: 'Yard' }, makeProjectChange());
   assert.deepEqual([renamed.name, renamed.formerNames], ['Yard', [{ name: 'Garden', until: '2026-12-03' }]]);
 });
@@ -270,5 +270,5 @@ test('nor one a deleted procurement is kept under, which is restored to the proj
   ]);
   const tool = { ...makeStoredTool({ project: 'oldgarden' }), amount: 30, currency: 'USD', log: [added] };
   const restore = { action: 'cost.restore', by: 'dev-1', comment: '', summary: 'cost.restore' } as const;
-  assert.equal((await copy.costs.save(tool, restore, OWNERS_RIGHTS)).project, 'oldgarden');
+  assert.equal((await copy.costs.save(tool, restore, BY_ITSELF)).project, 'oldgarden');
 });

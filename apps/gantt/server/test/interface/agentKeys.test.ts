@@ -33,11 +33,11 @@ const ACMES = '/api/workspaces/workspace-1/agent-key';
 /** Every way the key is asked for. */
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE'] as const;
 
-/** What anybody but the owner is answered. */
+/** What a member who is not the owner is answered. */
 const NOT_OWNER = [403, { error: "Only the workspace's owner manages its agent key", kind: 'notOwner' }];
 
-/** What is answered of a workspace there is none of. */
-const GONE = [410, { error: 'This workspace was deleted', kind: 'gone' }];
+/** What is answered of a workspace there is none of, and of one the person is not in. */
+const GONE = [410, { error: 'There is no such workspace, or you are not in it', kind: 'gone' }];
 
 /** What the owner whose page saw another key than the one kept is answered. */
 const CHANGED = [
@@ -163,13 +163,18 @@ test('an act is answered from what it kept itself, whatever reading the key woul
   );
 });
 
-test.for(['omar', 'dana', 'lee', 'ola'] as const)(
+test.for([
+  ['omar', NOT_OWNER],
+  ['dana', NOT_OWNER],
+  ['lee', GONE],
+  ['ola', GONE],
+] as const)(
   '%s, who does not own Acme, is refused its key whatever is asked, and it goes on working',
-  async (who) => {
+  async ([who, refused]) => {
     const copy = await sharedCopy();
     const answers: unknown[] = [];
     for (const method of METHODS) answers.push(await copy.send(who, [method, ACMES]));
-    assert.deepEqual(answers, [NOT_OWNER, NOT_OWNER, NOT_OWNER, NOT_OWNER]);
+    assert.deepEqual(answers, [refused, refused, refused, refused]);
     assert.deepEqual([await opens(copy, 'acme-k3y'), copy.keyLines()], [200, []]);
   },
 );

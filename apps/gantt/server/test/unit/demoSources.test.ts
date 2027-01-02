@@ -11,9 +11,10 @@ test('the demo is put in by one with the owner’s access and no address, into n
   const { copy } = await openKeptCopy();
   const parts = copy.parts();
   const sources = demoSources(parts);
+  const { rights, email, again } = DEMO_ASKER;
   assert.deepEqual(await sources.copy.team(), await parts.team.read());
   assert.deepEqual(
-    [DEMO_ASKER, sources.copy.held(), sources.cards === parts.cards],
-    [{ rights: OWNERS_RIGHTS, email: null }, null, true],
+    [rights, email, await again(), sources.copy.held(), sources.cards === parts.cards],
+    [OWNERS_RIGHTS, null, DEMO_ASKER, null, true],
   );
 });

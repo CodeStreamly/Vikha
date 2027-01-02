@@ -113,7 +113,7 @@ test('the person who allowed a client is Dana by her email and name, fresh each 
 });
 
 test('a caller holds the key of the copy’s first workspace as its owner, unless a test changes a field', async () => {
-  const { ownsCopy, entry, again, ...rest } = makeCaller();
+  const { ownsCopy, entry, again, heldStill, ...rest } = makeCaller();
   assert.deepEqual(
     [await ownsCopy(), entry.href, rest],
     [
@@ -125,7 +125,7 @@ test('a caller holds the key of the copy’s first workspace as its owner, unles
       },
     ],
   );
-  assert.deepEqual(await again(), { ...rest, ownsCopy, entry, again });
+  assert.deepEqual(await again(), { ...rest, ownsCopy, entry, again, heldStill });
   assert.deepEqual([makeCaller({ canReachCopy: false }).canReachCopy, makeCaller().entry === entry], [false, false]);
 });
 

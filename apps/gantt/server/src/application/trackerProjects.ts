@@ -19,7 +19,7 @@ import { RefusedError } from '../domain/recording.ts';
 import { settingsRunning } from '../domain/settingsRunning.ts';
 import { signInRunning, type TrackerSignIn } from '../domain/trackerCheck.ts';
 import { originOf, type Workspace } from '../domain/workspace.ts';
-import type { AskedAgain } from './author.ts';
+import type { AskedAgain, SavingAsker } from './author.ts';
 import { NotConnectedError, type ErrorReporter } from './ports.ts';
 import { TrackerCheck } from './trackerCheck.ts';
 import { TrackerMatchService } from './trackerMatch.ts';
@@ -76,7 +76,7 @@ export class TrackerProjectsService {
    * @throws NotConnectedError when no tracker is connected; TrackerProjectTakenError when it is taken; RefusedError
    * (its message goes to the form) when the tracker shows no such project; what asking again does, and as any project made.
    */
-  async pick(again: AskedAgain, { key, ...asked }: KeyPicked, change: ProjectMade): Promise<ProjectShown> {
+  async pick(again: AskedAgain<SavingAsker>, { key, ...asked }: KeyPicked, change: ProjectMade): Promise<ProjectShown> {
     const { copy, accounts } = this.#over;
     const [, signIn] = this.#connected();
     if (copy.parts().fixed.project !== undefined) {

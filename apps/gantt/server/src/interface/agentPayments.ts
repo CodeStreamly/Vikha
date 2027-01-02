@@ -91,7 +91,10 @@ export async function found(services: Services, id: string, caller: Caller): Pro
   const seen = planSeen((await services.plan.last()).plan, await viewerIn(services, caller));
   const payment = [...(seen.payments ?? []), ...(seen.unplaced ?? [])].find((one) => one.id === id);
   if (payment === undefined) throw new RefusedError(`No payment «${id}» among those that may be seen`);
-  return { payment, opened: { id, seen: payment.log?.length ?? 0, rights: caller.rights } };
+  return {
+    payment,
+    opened: { id, seen: payment.log?.length ?? 0, rights: caller.rights, heldStill: caller.heldStill },
+  };
 }
 
 /** Whether the payment is off the chart, a name to remember being taken only then. */

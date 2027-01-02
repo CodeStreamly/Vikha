@@ -10,12 +10,12 @@
 import assert from 'node:assert/strict';
 import type { WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { makeLogEntry } from '../factories.ts';
 import { danasClient, type DanasClient } from '../grantPeople.ts';
 import { makeRent } from '../otherCosts.ts';
 import { costSaved, costsSentTo } from '../savingCosts.ts';
 import { folder, KeptReports, services } from '../serving.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
 
 /** The project of the fixtures. */
 const WEBSITE = 'acmewebsite';
@@ -31,9 +31,9 @@ async function danaAs(dana: Partial<WorkspaceMember>): Promise<DanasClient> {
   const { plan, costs } = await services(folder(), new KeptReports());
   const change = { by: 'dev-1', comment: 'the lease', summary: 'Kept' };
   const add = { ...change, action: 'cost.add' } as const;
-  await costs.save({ ...LISTED, id: null }, add, OWNERS_RIGHTS);
-  const second = await costs.save({ ...DELETED, id: null }, add, OWNERS_RIGHTS);
-  await costs.save(second, { ...change, action: 'cost.delete' }, OWNERS_RIGHTS);
+  await costs.save({ ...LISTED, id: null }, add, BY_ITSELF);
+  const second = await costs.save({ ...DELETED, id: null }, add, BY_ITSELF);
+  await costs.save(second, { ...change, action: 'cost.delete' }, BY_ITSELF);
   return danasClient('propose', { dana, swapped: { plan, costs } });
 }
 

@@ -86,7 +86,7 @@ async function kept(
   { caller, ...why }: Signing,
 ): Promise<{ readonly cost: GanttCost }> {
   const line = { ...(await signed(services, caller, { action, ...why })), summary: `${said} ${cost.title}` };
-  return { cost: await services.costs.save(cost, line, caller.rights) };
+  return { cost: await services.costs.save(cost, line, caller) };
 }
 
 /** The procurement of this id among those the person the agent acts for sees. */

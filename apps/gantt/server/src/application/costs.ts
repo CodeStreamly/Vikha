@@ -24,7 +24,9 @@ import { OutOfReachError, peopleReached } from '../domain/seen.ts';
 import type { Team } from '../domain/team.ts';
 import { costAmong, costSightOf, placesOfCost } from '../domain/seenMoney.ts';
 import { costKept, costShown, type StoredCost } from '../domain/stored.ts';
+import type { Saver } from './author.ts';
 import { NotFoundError, type Books } from './money.ts';
+import { planToSave } from './planAsked.ts';
 import type { CostsStore } from './ports.ts';
 
 /** The books of the procurements, with the people of the workspace itself. */
@@ -114,12 +116,13 @@ export class CostsService {
    * when it is sent for a project whose procurements they do not see, or is kept with a payment they do not; nothing is
    * written then.
    */
-  async save(cost: GanttCost, change: CostChange, rights: Rights): Promise<GanttCost> {
-    const { plan } = await this.#books.plans.last();
-    const asking = await this.#asking(rights);
+  async save(cost: GanttCost, change: CostChange, maker: Saver): Promise<GanttCost> {
+    const { built, saver } = await planToSave(this.#books.plans, maker);
+    const { plan } = built;
+    const asking = await this.#asking(saver.rights);
     const held = cost.id === null ? null : await this.#held(cost.id, asking);
     refuseUnlessSaved(asking, { sent: cost, held }, change.action);
-    if (change.action === 'cost.restore') return this.#shown(await this.#restore(cost, change, held), asking);
+    if (change.action === 'cost.restore') return this.#shown(await this.#restore(cost, change, { held, plan }), asking);
     const kept = checked(cost, change, await this.#known(plan, asking, held));
     const { id } = kept;
     if (id !== null && held?.isDeleted !== false) this.#gone(id, held);
@@ -194,9 +197,13 @@ export class CostsService {
    * @throws RefusedError when it was not deleted or was already restored, or the author is not of the plan;
    * NotFoundError when no procurement they see had this id; ConflictError when it changed after the delete.
    */
-  async #restore(cost: GanttCost, change: CostChange, held: Held | null): Promise<GanttCost> {
+  async #restore(
+    cost: GanttCost,
+    change: CostChange,
+    { held, plan }: { readonly held: Held | null; readonly plan: GanttPlan },
+  ): Promise<GanttCost> {
     const { plans, clock } = this.#books;
-    const problem = changeProblem(change, new Set((await plans.last()).plan.people.map((p) => p.id)));
+    const problem = changeProblem(change, new Set(plan.people.map((p) => p.id)));
     if (problem !== null) throw new RefusedError(problem);
     const id = cost.id;
     if (id === null) throw new RefusedError('which procurement: a restore needs its id');

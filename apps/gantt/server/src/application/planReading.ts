@@ -9,6 +9,8 @@
  * The plan is narrowed to the asker's rights first, its problems are found in what is left, and both are filtered
  * after, so nothing the answer tells, its counts and reasons included, goes beyond those rights. What is late is told
  * on the clock's day, not on the day the plan was built.
+ *
+ * @security whoever reads the plan - it is narrowed to their rights before its problems are found, counted or filtered
  */
 import { isFiltering, keptProblems, openProblems, taskPlacesOf, type GanttItem, type Problem } from '@vikha/domain';
 import { itemChanges, type ItemChanges } from '../domain/itemChanges.ts';
@@ -20,7 +22,8 @@ import { withoutPicture } from '../domain/profile.ts';
 import { withHolidaysInUse } from '../domain/seenHolidays.ts';
 import { without } from '../domain/recording.ts';
 import { problemsSeen } from '../domain/seenProblems.ts';
-import { viewerOf, type AskedAgain, type Asker, type AuthoredCopy } from './author.ts';
+import { viewerOf, type AskedAgain, type AuthoredCopy, type ReadingAsker } from './author.ts';
+import { planToRead } from './planAsked.ts';
 import { workspaceSources, type WorkspaceGiven } from './copyParts.ts';
 import { NotConnectedError, type Clock, type SettingsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
@@ -69,7 +72,7 @@ export function planSources(of: WorkspaceGiven & { readonly settings: SettingsSt
  * @remarks
  * Their rights are taken over this very plan, whose projects may have come since they asked.
  */
-async function foundFor({ clock, settings }: ReadingSources, built: Built, asking: Viewer): Promise<PlanFound> {
+export async function foundFor({ clock, settings }: ReadingSources, built: Built, asking: Viewer): Promise<PlanFound> {
   const viewer = { ...asking, rights: asking.rights.over(built.plan) };
   const seen = builtSeen(built, viewer);
   const kept = (await settings.read())?.settings ?? null;
@@ -100,17 +103,18 @@ export function leftToAct<Found extends PlanFound>(found: Found): Found {
  * The plan as last built, as the one asking may see it, with every problem found in it: what the page reads, which
  * lists those decided about apart by the decisions the plan holds.
  */
-export async function wholePlan(sources: ReadingSources, asker: Asker): Promise<PlanFound> {
-  return foundFor(sources, await sources.plans.last(), await viewerOf(sources.copy, asker));
+export async function wholePlan(sources: ReadingSources, reader: ReadingAsker): Promise<PlanFound> {
+  const { built, asker } = await planToRead(sources.plans, reader);
+  return foundFor(sources, built, await viewerOf(sources.copy, asker));
 }
 
 /**
  * The plan as last built, as the one asking may see it, with only what they ask for (the whole of it for no filter) and
  * the problems left to act on in that.
  */
-export async function readPlan(sources: ReadingSources, ask: PlanAsk, asker: Asker): Promise<PlanRead> {
+export async function readPlan(sources: ReadingSources, ask: PlanAsk, reader: ReadingAsker): Promise<PlanRead> {
+  const { built: last, asker } = await planToRead(sources.plans, reader);
   const viewer = await viewerOf(sources.copy, asker);
-  const last = await sources.plans.last();
   const { problems, ...built } = leftToAct(await foundFor(sources, last, viewer));
   if (!isFiltering(ask)) return { ...built, problems };
   const today = sources.clock.today();

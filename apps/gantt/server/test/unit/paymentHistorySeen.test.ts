@@ -12,9 +12,9 @@ import { makeLogEntry } from '../factories.ts';
 import { makeNewTerms, termsChange, twoProjects } from '../moneyServices.ts';
 import { makeEmptyPlan, makePlanPayment, makeViewer } from '../planning.ts';
 import { loadedPayments } from '../support.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { rightsOn } from '../rights.ts';
 import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
 
 /** A line that changed the terms of a payment of this project, the line of this place in the history. */
 function makeTermsLine(project: string, step: number): PaymentLogEntry {
@@ -126,7 +126,7 @@ test('a line from when the payment was of no project of the plan is told once it
 /** A payment moved to another project, as one who sees only that project opens it. */
 async function movedPayment() {
   const money = twoProjects(await loadedPayments());
-  const opened = { id: 'PL-1', rights: OWNERS_RIGHTS } as const;
+  const opened = { id: 'PL-1', ...BY_ITSELF } as const;
   const moved = await money.change({ ...opened, seen: 0 }, { terms: makeNewTerms() }, termsChange());
   return { money, narrow: { ...opened, seen: 1, rights: rightsOn([moved.project]) } };
 }

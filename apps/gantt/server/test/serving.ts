@@ -93,15 +93,13 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
   const { costs, decisions, timeOff, cards, notes, work } = records;
   const [team, ownTasks] = [new TomlTeamFile(`${FIXTURES}config.toml`), new MemoryTasks(work, projects)];
   const [official, rates] = officialRates(reporter);
-  const own = { payments, costs, projects, decisions, timeOff, cards, profiles, work, ownTasks, rates };
+  const own = { payments, costs, projects, decisions, timeOff, cards, profiles, work, ownTasks, rates, reporter };
   const plans = new PlanService({ tasks: new NoCredentials(cache), team, clock: CLOCK, ...own });
   const books: Books = { payments, plans, clock: CLOCK };
   const { copy: workspace } = await openKeptCopy();
   const [store, agents, settings] = [new MemoryMembers(), accessOver(), new MemorySettings()] as const;
-  const [members, keys] = [
-    new TeamAccess(copyOver(workspace, plans), store),
-    keyServed(workspace, new MemoryAgentKeys()),
-  ];
+  const members = new TeamAccess(copyOver(workspace, plans), store);
+  const keys = keyServed(workspace, new MemoryAgentKeys(), members);
   const followed = { workspace, plan: plans, settings, team: members, ...agents, ...keys };
   return {
     plan: plans,

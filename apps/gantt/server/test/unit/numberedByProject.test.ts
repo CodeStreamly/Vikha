@@ -7,7 +7,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { PaymentsService } from '../../src/application/money.ts';
-import type { TaskAsker } from '../../src/application/ownTasks.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import type { ProjectAsked } from '../../src/domain/makingProjects.ts';
 import { makeDismissed, MemoryDecisions } from '../decisions.ts';
@@ -15,14 +14,13 @@ import { MemoryTasks, tasksOver } from '../memoryTasks.ts';
 import { makePlanSources } from '../moneyServices.ts';
 import { makeAdding, makeAsked, makeHarbor, makeMaker } from '../ownProjects.ts';
 import { makeTaskAdding, makeTaskChanging } from '../ownTasks.ts';
-import { makeViewer } from '../planning.ts';
 import { makeProjectChange, MemoryProjects, namingOver } from '../projects.ts';
 import { importedDoc, MemoryPayments, storedPayment } from '../support.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
-import { ROLE_TEMPLATES } from '../setAreas.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
+import { taskAskerBy } from '../savers.ts';
 
 /** Dana, who sees everything, asking of the tasks. */
-const DANA: TaskAsker = { viewer: makeViewer(ROLE_TEMPLATES.manager), by: 'dev-1' };
+const DANA = taskAskerBy('dev-1');
 
 /** The use cases of a workspace at `acme` that keeps «Harbor», its code this (none: from before), and what is decided. */
 function harbor(code: string | null = 'VH', decisions = new MemoryDecisions()) {
@@ -38,14 +36,14 @@ function harbor(code: string | null = 'VH', decisions = new MemoryDecisions()) {
     /** Make tasks called so in the project, one after another; their keys. */
     add: async (project: string, ...titles: string[]): Promise<string[]> => {
       const keys: string[] = [];
-      for (const title of titles) keys.push((await tasks.add(DANA, makeTaskAdding({ title, project }))).key);
+      for (const title of titles) keys.push((await tasks.add(DANA, makeTaskAdding({ title, project }))).item.key);
       return keys;
     },
     make: (over: Partial<ProjectAsked>) => naming.add(makeMaker(), makeAsked(over), makeAdding()),
     /** Give «Harbor» this key. */
     key: async (next: string) => {
       const seen = projects.known.find(({ id }) => id === 'harbor')?.log?.length ?? 0;
-      return naming.change({ id: 'harbor', seen, rights: OWNERS_RIGHTS }, { code: next }, makeProjectChange());
+      return naming.change({ id: 'harbor', seen, ...BY_ITSELF }, { code: next }, makeProjectChange());
     },
     /** Every own task by its title, with the keys it has and had. */
     called: async () =>
@@ -68,17 +66,17 @@ test('AC1: the tasks of each project are numbered from 1 by its own key', async 
 test('AC3, AC4: another key numbers every task anew, and each is found by every key it had', async () => {
   const { add, key, called, tasks } = harbor();
   await add('harbor', 'Cart', 'Pay');
-  const change = makeTaskChanging({ blocks: [] }, { blocks: ['VH-2'] });
-  await tasks.change(DANA, 'VH-1', change);
+  const link = { kind: 'startAfterEnd', from: 'VH-2', to: 'VH-1' };
+  await tasks.links.add(DANA, { link, comment: null });
   assert.equal((await key('hb')).code, 'HB');
   assert.deepEqual(await called(), [
     ['Cart', 'HB-1', 'VH-1'],
     ['Pay', 'HB-2', 'VH-2'],
   ]);
-  const read = await tasks.read(DANA, 'vh-1');
+  const { item: read } = await tasks.read(DANA, 'vh-1');
   assert.deepEqual([read.key, read.blocks], ['HB-1', ['HB-2']]);
-  const said = await tasks.changeSaid(DANA, 'VH-2', { task: { title: 'Paid' }, comment: null });
-  assert.deepEqual([said.key, said.title], ['HB-2', 'Paid']);
+  const { item } = await tasks.changeSaid(DANA, 'VH-2', { task: { title: 'Paid' }, comment: null });
+  assert.deepEqual([item.key, item.title], ['HB-2', 'Paid']);
   assert.deepEqual(await add('harbor', 'Ship'), ['HB-3']);
   await key('VH');
   assert.deepEqual(await add('harbor', 'Dock'), ['VH-4']);
@@ -125,7 +123,7 @@ test('AC3: a payment, a mark and a problem said not to be one are still of the t
     [await paidFor(), plan.marks, plan.dismissed?.map(({ id }) => id)],
     [['HB-1', 'HB-2'], { 'HB-1': { shared: true } }, ['overdue:HB-1']],
   );
-  const opened = { id: 'PL-1', seen: storedPayment('PL-1').log.length, rights: OWNERS_RIGHTS } as const;
+  const opened = { id: 'PL-1', seen: storedPayment('PL-1').log.length, ...BY_ITSELF } as const;
   const change = { action: 'payment.edit', by: 'pm-1', comment: 'agreed', summary: '' } as const;
   const answered = await money.change(opened, { terms: { title: 'Second half' } }, change);
   assert.deepEqual([answered.epic, answered.task], ['HB-1', 'HB-2']);
@@ -136,16 +134,16 @@ test('AC5: a task sent to another project takes its next key, with every task un
   const { id } = await make({ name: 'Pier' });
   await add(id, 'Deck');
   const epic = makeTaskAdding({ title: 'Launch', kind: 'epic' });
-  const { key } = await tasks.add(DANA, epic);
+  const { key } = (await tasks.add(DANA, epic)).item;
   await tasks.add(DANA, makeTaskAdding({ title: 'Cart', parent: key }));
-  const moved = await tasks.change(DANA, key, makeTaskChanging({ project: 'harbor' }, { project: id }));
+  const { item: moved } = await tasks.change(DANA, key, makeTaskChanging({ project: 'harbor' }, { project: id }));
   assert.deepEqual([moved.key, moved.formerKeys, moved.project], ['PIER-2', ['VH-1'], id]);
   assert.deepEqual(await called(), [
     ['Deck', 'PIER-1'],
     ['Launch', 'PIER-2', 'VH-1'],
     ['Cart', 'PIER-3', 'VH-2'],
   ]);
-  assert.equal((await tasks.read(DANA, 'VH-2')).parent, 'PIER-2');
+  assert.equal((await tasks.read(DANA, 'VH-2')).item.parent, 'PIER-2');
   assert.deepEqual([await add('harbor', 'Ship'), await add(id, 'Rail')], [['VH-3'], ['PIER-4']]);
 });
 
@@ -154,7 +152,7 @@ test('AC6: a project from before with no key goes on by the workspace’s start,
   assert.deepEqual(await add('harbor', 'Cart', 'Pay'), ['ACME-1', 'ACME-2']);
   const { id } = await make({ name: 'Acme' });
   await add(id, 'Deck');
-  const back = await tasks.change(DANA, 'ACMEA-1', makeTaskChanging({ project: id }, { project: 'harbor' }));
+  const { item: back } = await tasks.change(DANA, 'ACMEA-1', makeTaskChanging({ project: id }, { project: 'harbor' }));
   assert.equal(back.key, 'ACMEA-1');
   await key('HB');
   assert.deepEqual(

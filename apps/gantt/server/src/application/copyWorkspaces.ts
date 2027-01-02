@@ -16,10 +16,11 @@
  */
 import { mailboxOf } from '../domain/enteredNames.ts';
 import type { Newcomer } from '../domain/newcomers.ts';
-import { givenName, madeDraft, type Workspace } from '../domain/workspace.ts';
-import { givenAddress, isAddress, isReserved } from '../domain/workspaceAddress.ts';
-import { addressedAs, membershipOf } from './membership.ts';
-import type { TeamAccess } from './teamAccess.ts';
+import { madeDraft, type Workspace } from '../domain/workspace.ts';
+import { isAddress, isReserved } from '../domain/workspaceAddress.ts';
+import { listedOf, type TeamOf } from './listedWorkspaces.ts';
+import type { SeatsStore } from './listPorts.ts';
+import { addressedAs, membershipOf, namedAs } from './membership.ts';
 import type { CopyWorkspace } from './workspace.ts';
 import type {
   Addressed,
@@ -38,15 +39,10 @@ interface Opening {
   readonly store: Pick<Workspaces, 'byId' | 'holdsAny' | 'isAddressFree' | 'isOnly' | 'keepBeside'>;
   readonly belonging: Belonging;
   readonly visits: Visits;
+  readonly seats: SeatsStore;
   /** The workspace held (none: one a demo is made in), its parts made as a workspace beside the copy's first. */
   readonly open: (workspace: Workspace | null) => Promise<CopyWorkspace>;
-  /** Who is in the workspace held, as its rights guard finds them. */
-  readonly teamOf: (held: CopyWorkspace) => Pick<TeamAccess, 'memberOf' | 'wordOf' | 'members' | 'isByAccountAlone'>;
-}
-
-/** The name and the address as they are kept (null: made from the name); refused when either is not one. */
-function namedAs({ name, address }: AskedName): AskedName {
-  return { name: givenName(name), address: address === null ? null : givenAddress(address) };
+  readonly teamOf: TeamOf;
 }
 
 /** The copy's workspaces, each held once with its parts. */
@@ -108,13 +104,11 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     return membershipOf(workspace, this.#opening.teamOf(held), email);
   }
 
-  /** The workspace as the person's list shows it: with how many are in it by now, and the day they last came in. */
-  async listedFor(id: string, email: string): Promise<ListedWorkspace | null> {
-    const [held, membership] = [await this.of(id), await this.memberIn(id, email)];
-    if (held === null || membership === null) return null;
-    const { teamOf, visits } = this.#opening;
-    const [people, lastIn] = await Promise.all([teamOf(held).members(), visits.lastOf(id, email.toLowerCase())]);
-    return { ...membership, members: people.filter(({ state }) => state === 'active').length, lastIn };
+  /** These workspaces as the person's list shows them, in this order: those they are an active member of. */
+  async listedFor(ids: readonly string[], email: string): Promise<ListedWorkspace[]> {
+    const others = await Promise.all(ids.flatMap((id) => this.#others.get(id) ?? []));
+    const opened = [this.#first, ...others.filter((held) => held !== null)];
+    return listedOf(ids, email, { ...this.#opening, opened, of: (id) => this.of(id) });
   }
 
   /** Keep that the person came into the workspace on this day of its own. */
@@ -143,9 +137,15 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     return kept;
   }
 
-  /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
-  async belongs(email: string): Promise<boolean> {
-    return (await this.allOf(email)).length > 0;
+  /** Whether the person is let into any of the copy's workspaces: `at` is asked first, and alone when they are in it. */
+  async belongs(email: string, at: string | null = null): Promise<boolean> {
+    return (at !== null && (await this.isIn(at, email))) || (await this.allOf(email)).length > 0;
+  }
+
+  /** Whether the workspace with this id is one of those `allOf` lists for the person, no other looked at. */
+  async isIn(id: string, email: string): Promise<boolean> {
+    const isTheirs = await this.#opening.belonging.isIn(id, email);
+    return isTheirs && (mailboxOf(email) !== null || (await this.memberIn(id, email)) !== null);
   }
 
   /** Whether the person is known by a name, and each workspace of theirs is entered by its owner's account alone. */
@@ -215,8 +215,7 @@ export class CopyWorkspaces implements SwitcherWorkspaces {
     const held = await this.of(asked);
     if (held === null) return null;
     const team = this.#opening.teamOf(held);
-    const isShut = await (mailboxOf(email) === null ? team.isByAccountAlone() : false);
-    if (held === this.#first && !isShut) return held;
+    if (held === this.#first && !(await team.isNameShut(email))) return held;
     const member = await team.memberOf(email);
     return member?.state === 'active' ? held : null;
   }

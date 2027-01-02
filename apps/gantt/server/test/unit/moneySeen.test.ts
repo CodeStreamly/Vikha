@@ -23,6 +23,8 @@ import { RefusedError } from '../../src/domain/recording.ts';
 import { OutOfReachError } from '../../src/domain/seen.ts';
 import { placesOfCost } from '../../src/domain/seenMoney.ts';
 import { rightsByEach, rightsOn } from '../rights.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
+import { saverOf } from '../savers.ts';
 
 /** The one project the person sees. */
 const WEBSITE = rightsOn(['acmewebsite']);
@@ -55,13 +57,13 @@ async function sharedFee(payments: string[]): Promise<readonly [CostsService, Me
   const [books, store] = await sharedBooks();
   const costs = new CostsService(store, { ...books, team: teamFile() });
   const fee = makeFee({ project: 'acmewebsite', payments });
-  return [costs, store, await costs.save(fee, costChange('cost.add'), OWNERS_RIGHTS)];
+  return [costs, store, await costs.save(fee, costChange('cost.add'), BY_ITSELF)];
 }
 
 /** The milestone of the first payment as a save by one seeing these projects answers it. */
 async function milestoneAnswered(rights: Rights): Promise<string | null> {
   const money = new PaymentsService((await sharedBooks())[0]);
-  return (await money.save({ id: 'PL-1', seen: 0, rights }, [], receiptChange('receipt.delete'))).epic;
+  return (await money.save({ id: 'PL-1', seen: 0, ...saverOf(rights) }, [], receiptChange('receipt.delete'))).epic;
 }
 
 test('a receipt saved answers the payment with a milestone of another project left out', async () => {
@@ -74,7 +76,7 @@ test.each(['PL-2', 'PL-3'])(
     const [costs, store, fee] = await sharedFee(['PL-1', unseen]);
     const before = await store.get('CO-001');
     const sent = { ...fee, amount: 900, payments: ['PL-1'] };
-    await assert.rejects(costs.save(sent, costChange('cost.edit'), WEBSITE), NOT_THERE);
+    await assert.rejects(costs.save(sent, costChange('cost.edit'), saverOf(WEBSITE)), NOT_THERE);
     assert.deepEqual([await store.get('CO-001'), before?.payments], [before, ['PL-1', unseen]]);
   },
 );
@@ -82,23 +84,26 @@ test.each(['PL-2', 'PL-3'])(
 test('a fee that stands on another project too is not deleted by one who does not see it: it is kept as it was', async () => {
   const [costs, store, fee] = await sharedFee(['PL-1', 'PL-2']);
   const before = await store.get('CO-001');
-  await assert.rejects(costs.save({ ...fee, payments: ['PL-1'] }, costChange('cost.delete'), WEBSITE), NOT_THERE);
+  await assert.rejects(
+    costs.save({ ...fee, payments: ['PL-1'] }, costChange('cost.delete'), saverOf(WEBSITE)),
+    NOT_THERE,
+  );
   assert.deepEqual([await store.get('CO-001'), await store.deleted('CO-001')], [before, null]);
 });
 
 test('a deleted fee that stood on another project too is not restored by one who does not see it: it stays deleted', async () => {
   const [costs, store, fee] = await sharedFee(['PL-1', 'PL-2']);
-  await costs.save(fee, costChange('cost.delete'), OWNERS_RIGHTS);
+  await costs.save(fee, costChange('cost.delete'), BY_ITSELF);
   const gone = await store.deleted('CO-001');
-  await assert.rejects(costs.save(fee, costChange('cost.restore'), WEBSITE), NOT_THERE);
+  await assert.rejects(costs.save(fee, costChange('cost.restore'), saverOf(WEBSITE)), NOT_THERE);
   assert.deepEqual([await store.get('CO-001'), await store.deleted('CO-001')], [null, gone]);
 });
 
 test('a fee that stands only on the project a person sees is theirs to change, delete and restore', async () => {
   const [costs, store, fee] = await sharedFee(['PL-1']);
-  const edited = await costs.save({ ...fee, amount: 900 }, costChange('cost.edit'), WEBSITE);
-  const gone = await costs.save(edited, costChange('cost.delete'), WEBSITE);
-  const back = await costs.save(edited, costChange('cost.restore'), WEBSITE);
+  const edited = await costs.save({ ...fee, amount: 900 }, costChange('cost.edit'), saverOf(WEBSITE));
+  const gone = await costs.save(edited, costChange('cost.delete'), saverOf(WEBSITE));
+  const back = await costs.save(edited, costChange('cost.restore'), saverOf(WEBSITE));
   assert.deepEqual(
     [edited.amount, gone.log.length, back.amount, back.payments, (await store.get('CO-001'))?.payments],
     [900, 3, 900, ['PL-1'], ['PL-1']],
@@ -107,7 +112,7 @@ test('a fee that stands only on the project a person sees is theirs to change, d
 
 test('a fee of several projects is changed by one who sees every project, and stays paid for all its payments', async () => {
   const [costs, store, fee] = await sharedFee(['PL-1', 'PL-2']);
-  const edited = await costs.save({ ...fee, amount: 900 }, costChange('cost.edit'), OWNERS_RIGHTS);
+  const edited = await costs.save({ ...fee, amount: 900 }, costChange('cost.edit'), BY_ITSELF);
   assert.deepEqual(
     [edited.amount, edited.payments, (await store.get('CO-001'))?.payments],
     [900, ['PL-1', 'PL-2'], ['PL-1', 'PL-2']],
@@ -116,17 +121,17 @@ test('a fee of several projects is changed by one who sees every project, and st
 
 test('a fee edited by one who sees every payment names those sent alone; one made a tool names none', async () => {
   const [costs, store, fee] = await sharedFee(['PL-1', 'PL-2', 'PL-3', 'PL-5']);
-  const edited = await costs.save({ ...fee, payments: ['PL-1'] }, costChange('cost.edit'), OWNERS_RIGHTS);
+  const edited = await costs.save({ ...fee, payments: ['PL-1'] }, costChange('cost.edit'), BY_ITSELF);
   const { payments: named, ...rest } = edited;
   const kept = (await store.get('CO-001'))?.payments;
-  await costs.save({ ...rest, kind: 'tool' }, costChange('cost.edit'), WEBSITE);
+  await costs.save({ ...rest, kind: 'tool' }, costChange('cost.edit'), saverOf(WEBSITE));
   assert.deepEqual([named, kept, (await store.get('CO-001'))?.payments], [['PL-1'], ['PL-1'], undefined]);
 });
 
 test('a procurement’s history tells its words to one who sees every project, to anyone else only who and when', async () => {
   const [costs, , fee] = await sharedFee(['PL-1']);
-  const edited = await costs.save(fee, MOVED, WEBSITE);
-  const whole = await costs.save(edited, costChange('cost.edit'), OWNERS_RIGHTS);
+  const edited = await costs.save(fee, MOVED, saverOf(WEBSITE));
+  const whole = await costs.save(edited, costChange('cost.edit'), BY_ITSELF);
   const line = { at: CLOCK.minute(), summary: 'Procurement changed', closed: true } as const;
   assert.deepEqual(
     [edited.log, whole.log.map(({ summary, comment }) => [summary, comment])],
@@ -144,9 +149,12 @@ test('a procurement’s history tells its words to one who sees every project, t
 test('a procurement of a project a person does not see is not moved by them to one they see', async () => {
   const [books, store] = await sharedBooks();
   const costs = new CostsService(store, { ...books, team: teamFile() });
-  const kept = await costs.save(makeFee({ project: 'acmeapp', payments: [] }), costChange('cost.add'), OWNERS_RIGHTS);
+  const kept = await costs.save(makeFee({ project: 'acmeapp', payments: [] }), costChange('cost.add'), BY_ITSELF);
   const before = await store.get('CO-001');
-  await assert.rejects(costs.save({ ...kept, project: 'acmewebsite' }, costChange('cost.edit'), WEBSITE), NOT_THERE);
+  await assert.rejects(
+    costs.save({ ...kept, project: 'acmewebsite' }, costChange('cost.edit'), saverOf(WEBSITE)),
+    NOT_THERE,
+  );
   assert.deepEqual([await store.get('CO-001'), before?.project], [before, 'acmeapp']);
 });
 
@@ -168,8 +176,8 @@ function buyerOf(payments: readonly string[]): Rights {
 test('a change of a fee is told in its words to who sees every payment, to anyone else as one with no words', async () => {
   const [costs, , fee] = await sharedFee(['PL-1']);
   const summary = 'client payments: Acme · Milestone 1 → Acme · Milestone 2';
-  const edited = await costs.save(fee, { ...costChange('cost.edit'), summary }, buyerOf(['acmewebsite']));
-  const whole = await costs.save(edited, costChange('cost.edit'), OWNERS_RIGHTS);
+  const edited = await costs.save(fee, { ...costChange('cost.edit'), summary }, saverOf(buyerOf(['acmewebsite'])));
+  const whole = await costs.save(edited, costChange('cost.edit'), BY_ITSELF);
   assert.deepEqual(
     [edited.log, whole.log].map((log) => log.map(({ summary: words, comment, closed }) => [words, comment, closed])),
     [
@@ -190,8 +198,8 @@ test('a change of a tool has no words either where some payments are closed: it 
   const [books, store] = await sharedBooks();
   const costs = new CostsService(store, { ...books, team: teamFile() });
   const { payments: none, ...tool } = makeFee({ project: 'acmewebsite', kind: 'tool', payments: [] });
-  const made = await costs.save(tool, costChange('cost.add'), OWNERS_RIGHTS);
-  const { log } = await costs.save(made, costChange('cost.edit'), buyerOf(['acmewebsite']));
+  const made = await costs.save(tool, costChange('cost.add'), BY_ITSELF);
+  const { log } = await costs.save(made, costChange('cost.edit'), saverOf(buyerOf(['acmewebsite'])));
   assert.deepEqual([none, log.map(({ summary }) => summary)], [[], ['cost.add', 'Procurement changed']]);
 });
 
@@ -200,11 +208,11 @@ async function givenTo(owner: string, rights: Rights, was: string | null = null)
   const [books, store] = await sharedBooks();
   const costs = new CostsService(store, { ...books, team: teamFile() });
   const ofApp = makeFee({ project: 'acmeapp', payments: [] });
-  const made = await costs.save(ofApp, costChange('cost.add'), OWNERS_RIGHTS);
+  const made = await costs.save(ofApp, costChange('cost.add'), BY_ITSELF);
   const held = await store.get('CO-001');
   assert.ok(held !== null);
   store.stored.set('CO-001', { ...held, owner: was });
-  return (await costs.save({ ...made, owner }, costChange('cost.edit'), rights)).owner;
+  return (await costs.save({ ...made, owner }, costChange('cost.edit'), saverOf(rights))).owner;
 }
 
 test('a procurement is given only to somebody its person sees, another refused as one who is not there', async () => {
@@ -232,7 +240,7 @@ test('a fee for a payment of a project whose procurements are closed is not kept
     BOTH,
   );
   const fee = makeFee({ project: 'acmewebsite', payments: ['PL-2'] });
-  await assert.rejects(costs.save(fee, costChange('cost.add'), rights), OutOfReachError);
+  await assert.rejects(costs.save(fee, costChange('cost.add'), saverOf(rights)), OutOfReachError);
   assert.equal(await store.get('CO-001'), null);
 });
 
@@ -240,7 +248,7 @@ test('a fee kept for a payment its person does not see is not changed by them, t
   const [costs, store, fee] = await sharedFee(['PL-1', 'PL-2']);
   const before = await store.get('CO-001');
   const sent = { ...fee, payments: ['PL-1'], amount: 900 };
-  await assert.rejects(costs.save(sent, costChange('cost.edit'), buyerOf(['acmewebsite'])), OutOfReachError);
+  await assert.rejects(costs.save(sent, costChange('cost.edit'), saverOf(buyerOf(['acmewebsite']))), OutOfReachError);
   assert.deepEqual(await store.get('CO-001'), before);
 });
 

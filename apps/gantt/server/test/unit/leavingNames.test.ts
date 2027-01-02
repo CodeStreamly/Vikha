@@ -21,8 +21,9 @@ import {
   renamingCopy,
   type Renaming,
 } from '../projects.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { rightsOn } from '../rights.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
+import { saverOf } from '../savers.ts';
 
 /** The day the projects are renamed. */
 const TODAY = '2026-12-03';
@@ -86,7 +87,7 @@ test('a project renamed in Vikha leaves a name another had to that one, whoever 
   const after = async (projects: ProjectsSeen): Promise<unknown[]> => {
     const copy = await shopsCopy();
     await copy.naming.change(
-      { id: 'acmewebsite2', seen: 0, rights: rightsOn(projects) },
+      { id: 'acmewebsite2', seen: 0, ...saverOf(rightsOn(projects)) },
       { name: 'Garden' },
       makeProjectChange(),
     );
@@ -106,7 +107,7 @@ test('a project its tracker renames leaves a name another had to that one', asyn
 test('a project put back before a line of its history leaves its name to the project that had it', async () => {
   const before = { name: 'Garden', code: null, formerNames: [] };
   const copy = await shopsCopy(makeSecond({ log: [makeProjectStep({ before })] }));
-  const opened = { id: 'acmewebsite2', seen: 1, rights: OWNERS_RIGHTS } as const;
+  const opened = { id: 'acmewebsite2', seen: 1, ...BY_ITSELF } as const;
   await copy.naming.change(opened, { step: 0 }, makeProjectChange('project.restore'));
   assert.deepEqual([secondOf(copy), await paidFor(copy)], [[['Garden', [], ['Garden', 'Acme — Website']]], SHOPS]);
 });

@@ -9,14 +9,14 @@
  * lists as they are held then (`domain/workSaid.ts`). A client asks its person before a change by the tool's hint, and a
  * removal that leaves tasks with nowhere to go is refused with how many there are, so the person is asked that too.
  */
-import { WORK_LEVELS, WORK_MEANINGS } from '@vikha/domain';
+import { LINK_KINDS, linkNote, linkSaid, WORK_LEVELS, WORK_MEANINGS } from '@vikha/domain';
 import { z } from 'zod';
 import { changeSaidWork, readWork } from '../application/work.ts';
 import type { AnswersSaid } from '../domain/answersSaid.ts';
 import type { WorkSaid } from '../domain/workSaid.ts';
+import { readerOf } from './agentAnswers.ts';
 import { listChanging } from './agentLists.ts';
 import type { Registering } from './agentPlaces.ts';
-import { askerOf } from './agentReach.ts';
 import { ADDS, reading } from './agentToolSpec.ts';
 import { MAX_ID } from './answerBodies.ts';
 import { CALLED, MAX_STATUSES } from './workBodies.ts';
@@ -202,6 +202,14 @@ const REMOVALS: readonly Registering[] = [
   ),
 ];
 
+/** The kinds a link may be of, as an agent is told them. */
+const KINDS = LINK_KINDS.map((kind) => ({
+  id: kind.id,
+  from: linkSaid(kind, 'from'),
+  to: linkSaid(kind, 'to'),
+  note: linkNote(kind),
+}));
+
 /** The tools of the workspace's statuses and types. */
 export const WORK: readonly Registering[] = [
   reading(
@@ -209,9 +217,9 @@ export const WORK: readonly Registering[] = [
       name: 'read_statuses_and_types',
       title: 'Read the statuses, types and priorities of tasks',
       description:
-        'The statuses the workspace’s tasks stand in, with what each means, and their types, with the level of each and the statuses it goes through (null: every one). One with name null is one every workspace starts with, never renamed: each reader sees it in their own language, and its id is its word. tasks says how many of the tasks the person you act for sees have it; a task read from a tracker keeps the tracker’s own status and counts in the one here that means the same, else in the nearest. priorities are the workspace’s own, the most important first, with note for when to choose each, and priority the id a new task gets; projects lists each project that works with some of them only, with its own words for when to choose one: a project not listed works with all of them.',
+        'The statuses the workspace’s tasks stand in, with what each means, and their types, with the level of each and the statuses it goes through (null: every one). One with name null is one every workspace starts with, never renamed: each reader sees it in their own language, and its id is its word. tasks says how many of the tasks the person you act for sees have it; a task read from a tracker keeps the tracker’s own status and counts in the one here that means the same, else in the nearest. priorities are the workspace’s own, the most important first, with note for when to choose each, and priority the id a new task gets; projects lists each project that works with some of them only, with its own words for when to choose one: a project not listed works with all of them. links are the kinds of a link between two tasks, each with what the one it goes from is to the other, what the other is to it, and when to choose it.',
     },
-    (services, caller) => readWork(services, askerOf(caller)),
+    async (services, caller) => ({ ...(await readWork(services, readerOf(caller))), links: KINDS }),
   ),
   ...ADDITIONS,
   ...EDITS,

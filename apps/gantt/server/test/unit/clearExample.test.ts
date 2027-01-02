@@ -20,7 +20,7 @@ import { makeEmail } from '../factories.ts';
 import { makeStoredRent } from '../otherCosts.ts';
 import { importedDoc, makeFee, storedPayment } from '../support.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
 
 /** The copy whose first workspace is the example, Pat its owner, caught up to 2026-12-04. */
 async function withExample(): Promise<MemoryCopy> {
@@ -37,7 +37,7 @@ async function withOwnRecords(): Promise<MemoryCopy> {
   const own = { ...storedPayment('PL-1', importedDoc()), id: 'OWN-1' };
   await payments.load({ ...importedDoc(), payments: [own] }, '2026-12-04T10:00');
   const change = { action: 'cost.add', by: 'pm-1', comment: 'Ours', summary: 'Added a fee' } as const;
-  await copy.parts().costs.save(makeFee({ title: 'Our own fee' }), change, OWNERS_RIGHTS);
+  await copy.parts().costs.save(makeFee({ title: 'Our own fee' }), change, BY_ITSELF);
   const omar = workspaceMember({ email: makeEmail('omar'), person: null, role: 'member' });
   await new TeamAccess(copy, members).change(makeEmail('pat'), omar, 'Joined us');
   return memory;
@@ -108,7 +108,7 @@ test('AC5: a procurement of the example a person changed goes with it, and the h
   const [tool] = (await memory.copy.parts().plans.last()).plan.costs ?? [];
   assert.ok(tool !== undefined);
   const change = { action: 'cost.edit', by: 'pm-1', comment: 'Bigger plan', summary: '15 to 20 USD' } as const;
-  await costs.save({ ...tool, amount: 20 }, change, OWNERS_RIGHTS);
+  await costs.save({ ...tool, amount: 20 }, change, BY_ITSELF);
   await memory.copy.clearExample(makeEmail('Pat'));
   const { by, comment, summary } = memory.store.log.at(-1) ?? {};
   assert.deepEqual(

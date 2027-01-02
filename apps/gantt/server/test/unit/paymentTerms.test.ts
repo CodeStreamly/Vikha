@@ -13,11 +13,12 @@ import { termsBefore, termsOf } from '../../src/domain/stored.ts';
 import { makeUnpaid } from '../openPayments.ts';
 import { makeNewTerms, paymentsService, receiptChange, termsChange, twoProjects } from '../moneyServices.ts';
 import { loadedPayments, storedPayment } from '../support.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { rightsOn } from '../rights.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
+import { saverOf } from '../savers.ts';
 
 /** The first payment opened with no change in its history yet, by one who sees every project. */
-const FIRST = { id: 'PL-1', seen: 0, rights: OWNERS_RIGHTS } as const;
+const FIRST = { id: 'PL-1', seen: 0, ...BY_ITSELF } as const;
 
 test('AC1: a changed payment comes back by its new values, under its new project, its milestone kept', async () => {
   const money = twoProjects(await loadedPayments());
@@ -118,7 +119,7 @@ test('AC6: a stale change is refused as stale even when it asks for the values t
 test('a payment of a project its person does not see is not found, and a project they do not see is not in the plan', async () => {
   const money = twoProjects(await loadedPayments());
   const change = (id: string, projects: string[]): Promise<unknown> =>
-    money.change({ id, seen: 0, rights: rightsOn(projects) }, { terms: { project: 'lumenworks' } }, termsChange());
+    money.change({ id, seen: 0, ...saverOf(rightsOn(projects)) }, { terms: { project: 'lumenworks' } }, termsChange());
   await assert.rejects(change('PL-1', ['lumenworks']), { name: 'NotFoundError' });
   await assert.rejects(change('PL-3', ['lumenworks']), { name: 'NotFoundError' });
   await assert.rejects(change('PL-404', ['lumenworks']), { name: 'NotFoundError' });

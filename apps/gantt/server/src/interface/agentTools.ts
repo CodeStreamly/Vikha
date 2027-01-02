@@ -12,6 +12,9 @@
  * error with its readable message (`agentAnswers.ts`). The tools that delete the workspace or change the running copy ask
  * a person first ({@link ASKS}); one that changes or removes what is kept says so by its hint, by which a client asks
  * its person.
+ *
+ * @security every agent - each tool answers only as far as the rights of the person who allowed the client reach, and
+ * refuses the rest
  */
 import { McpServer, type ServerExtension } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -19,7 +22,7 @@ import { readPeople } from '../application/people.ts';
 import { planSources } from '../application/planReading.ts';
 import { updatesTold } from '../application/updateStatus.ts';
 import { isMet, MONEY_SEEN, OF_SETTINGS } from '../domain/needs.ts';
-import { answered } from './agentAnswers.ts';
+import { answered, readerOf } from './agentAnswers.ts';
 import { ASKS } from './agentAsks.ts';
 import { COSTS } from './agentCosts.ts';
 import { DECISIONS } from './agentDecisions.ts';
@@ -29,10 +32,10 @@ import { STANDING } from './agentStanding.ts';
 import { PEOPLE_CHANGED } from './agentPeople.ts';
 import { READINGS, REFRESH } from './agentPlan.ts';
 import { PROJECTS } from './agentProjects.ts';
-import { askerOf } from './agentReach.ts';
 import { RECEIPTS } from './agentReceipts.ts';
 import { byAgent } from './agentRecords.ts';
 import { TASKS } from './agentTasks.ts';
+import { SEARCH } from './agentTaskSearch.ts';
 import { TIME_OFF } from './agentTimeOff.ts';
 import { ADDS, reading, READS, tool } from './agentToolSpec.ts';
 import { PRIORITIES } from './agentPriorities.ts';
@@ -86,7 +89,7 @@ const TOOLS: readonly Registering[] = [
         'Time off takes hours only once approved: its state says so, and days with no state are. The id is what a tool that saves takes as «by»; that of a time off, where given, is what the time-off tools take. ' +
         'One with nameOnly is there only because a history names them: nothing of theirs is told or can be changed.',
     },
-    async (services, caller) => ({ people: await readPeople(planSources(services), askerOf(caller)) }),
+    async (services, caller) => ({ people: await readPeople(planSources(services), readerOf(caller)) }),
   ),
   tool({
     ...{ name: 'read_rate', title: 'Read a currency rate in dollars', hints: READS, need: MONEY_SEEN },
@@ -133,6 +136,7 @@ const TOOLS: readonly Registering[] = [
   ...PRIORITIES,
   ...TASKS_HAVING,
   ...PROJECTS,
+  SEARCH,
   ...TASKS,
   ...TIME_OFF,
   ...PEOPLE_CHANGED,

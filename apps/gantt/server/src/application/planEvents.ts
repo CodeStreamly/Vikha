@@ -8,6 +8,9 @@
  * is ({@link planSeen}): one to whom the payments of a project are closed hears of none, one limited to some projects
  * only of theirs. A person over capacity is told only to one with that person's load, by the load's rules Settings
  * keeps. Nothing is stored: a mark is all a follower keeps.
+ *
+ * @security whoever follows the plan - told only of what the plan narrowed to them holds, and of a load only when it is
+ * open to them
  */
 import { loadRulesOf } from '@vikha/domain';
 import { caughtUp, eventsAfter, type EventsMark, type EventsPage } from '../domain/eventsMark.ts';
@@ -15,14 +18,15 @@ import { planEvents, type PlanEvent, type PlanEventName } from '../domain/planEv
 import type { Rights } from '../domain/rights.ts';
 import { planSeen } from '../domain/seen.ts';
 import { isLoadSeen } from '../domain/seenHours.ts';
-import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
+import { viewerOf, type AuthoredCopy, type ReadingAsker } from './author.ts';
+import { planToRead } from './planAsked.ts';
 import { heldParts } from './copyParts.ts';
 import type { Clock, SettingsStore } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 import type { CopyWorkspace } from './workspace.ts';
 
 /** What a follower asks with: whom it reads for and the most events it takes at once (none: no limit). */
-interface EventsAsk extends Asker {
+export interface EventsAsk extends ReadingAsker {
   readonly most: number | undefined;
 }
 
@@ -57,8 +61,8 @@ export class PlanEventsService {
    * Without a mark the follower starts now: it is told nothing and gets the mark of one who heard everything so far.
    */
   async since(name: PlanEventName, mark: EventsMark | null, ask: EventsAsk): Promise<EventsPage> {
-    const { plan } = await this.#sources.plans.last();
-    const viewer = await viewerOf(this.#sources.copy, ask);
+    const { built, asker } = await planToRead(this.#sources.plans, ask);
+    const [{ plan }, viewer] = [built, await viewerOf(this.#sources.copy, asker)];
     const today = this.#sources.clock.today();
     const load = loadRulesOf((await this.#sources.settings.read())?.settings ?? null);
     const events = planEvents(planSeen(plan, viewer), name, { today, load }).filter((event) =>

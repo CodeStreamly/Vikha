@@ -9,12 +9,12 @@
 import { z } from 'zod';
 import type { Caller } from '../src/interface/agentAnswers.ts';
 import { keyDigest } from '../src/interface/agentKey.ts';
-import { OWNERS_RIGHTS } from '../src/domain/rights.ts';
 import { makeApp } from '../src/interface/http.ts';
 import type { Services } from '../src/interface/services.ts';
 import { MemoryAgentKeys } from './agentKeys.ts';
 import { folder, KeptReports, services } from './serving.ts';
 import type { MemoryPayments } from './support.ts';
+import { BY_ITSELF } from '../src/application/author.ts';
 
 /** The key the copy keeps in these tests. */
 export const KEY = 'k3y';
@@ -28,7 +28,7 @@ export function makeCaller(over: Partial<Caller> = {}): Caller {
     canReachCopy: true,
     ownsCopy,
     entry,
-    rights: OWNERS_RIGHTS,
+    ...BY_ITSELF,
     person: null,
     again: () => Promise.resolve(caller),
     ...over,

@@ -12,7 +12,7 @@
  *   author is that person; only the workspace's key names another
  */
 import { z } from 'zod';
-import type { AskedAgain, Asker } from '../application/author.ts';
+import type { AskedAgain, SavingAsker } from '../application/author.ts';
 import { heldClock } from '../application/copyParts.ts';
 import type { NamingAsked } from '../domain/changingProjects.ts';
 import type { ProjectShown } from '../domain/projectShown.ts';
@@ -90,7 +90,7 @@ const CHANGE = z.strictObject({
  *
  * @throws RefusedError when they do not.
  */
-function makerOf(caller: Caller): Asker {
+function makerOf(caller: Caller): SavingAsker {
   if (!caller.rights.may('plan', 'create')) throw new RefusedError(MAKERS_ONLY);
   return askerOf(caller);
 }
@@ -100,7 +100,7 @@ function makerOf(caller: Caller): Asker {
  *
  * @throws RefusedError then, and what asking the caller again and {@link makerOf} throw.
  */
-function makerAgain(caller: Caller, hints: Hints): AskedAgain {
+function makerAgain(caller: Caller, hints: Hints): AskedAgain<SavingAsker> {
   return async () => {
     const now = await caller.again();
     const refused = refusedFor({ hints }, now);
@@ -127,12 +127,12 @@ async function change(services: Services, sent: z.infer<typeof CHANGE>, caller: 
   const { by, comment, project: called, ...said } = sent;
   const asked: NamingAsked = said;
   if (Object.keys(said).length === 0) throw new RefusedError('Name at least one field to change');
-  const { rights } = caller;
+  const { rights, heldStill } = caller;
   const id = await projectSaid(services, called, caller);
   const held = (await services.plan.last()).plan.projects.find((one) => one.id === id && rights.sees(id));
   if (held === undefined) throw new RefusedError(`No project «${called}» among those that may be seen`);
   const line = await signed(services, caller, { action: 'project.edit', by, comment });
-  return services.projects.change({ id: held.id, seen: held.log?.length ?? 0, rights }, asked, line);
+  return services.projects.change({ id: held.id, seen: held.log?.length ?? 0, rights, heldStill }, asked, line);
 }
 
 /** The tools of the projects. */

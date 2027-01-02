@@ -17,7 +17,7 @@ import {
   tasksBesideLumen,
   type Renaming,
 } from '../projects.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
 
 /** Lumen Works as kept by its name alone. */
 function makeAlone(over: Partial<KnownProject> = {}): KnownProject {
@@ -26,7 +26,7 @@ function makeAlone(over: Partial<KnownProject> = {}): KnownProject {
 
 /** The website given these former names by one who sees every project. */
 async function named({ naming }: Renaming, asked: NamingAsked): Promise<void> {
-  await naming.change({ id: 'acmewebsite', seen: 0, rights: OWNERS_RIGHTS }, asked, makeProjectChange());
+  await naming.change({ id: 'acmewebsite', seen: 0, ...BY_ITSELF }, asked, makeProjectChange());
 }
 
 /** The projects kept beside the website. */

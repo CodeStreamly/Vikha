@@ -7,6 +7,9 @@
  * @remarks
  * It is judged on the plan as the one asking sees it: a person whose records they are not sent is not found. What comes back is
  * the person as the one asking sees them, since the page puts them in place of its own.
+ *
+ * @security a card's save - a person not sent to the one asking is not found, and each part changes only as far as a
+ * role of theirs reaches
  */
 import type { CardChange, GanttPerson } from '@vikha/domain';
 import { changedCard, withCard, type CardChanging, type CardSent, type PartOpen } from '../domain/keepingCards.ts';
@@ -14,8 +17,9 @@ import { LackingRightError, OF_PEOPLE } from '../domain/needs.ts';
 import { peopleReached } from '../domain/seen.ts';
 import type { Rights } from '../domain/rights.ts';
 import { isAgreementTold, isCardSeen, withCardSeen } from '../domain/seenCards.ts';
-import { viewerOf, type Asker, type AuthoredCopy } from './author.ts';
+import { viewerOf, type AuthoredCopy, type SavingAsker } from './author.ts';
 import { NotFoundError } from './money.ts';
+import { planToSave } from './planAsked.ts';
 import type { CardsStore, Clock } from './ports.ts';
 import type { PlanService } from './refresh.ts';
 
@@ -55,10 +59,11 @@ function partsOpen(rights: Rights, id: string): Pick<CardChanging, 'contacts' | 
 export async function keepCard(
   { plans, copy, clock, cards }: CardSources,
   { person: id, seen, card }: CardAsked,
-  { asker, change }: { readonly asker: Asker; readonly change: CardChange },
+  { asker, change }: { readonly asker: SavingAsker; readonly change: CardChange },
 ): Promise<GanttPerson> {
-  const { plan } = await plans.last();
-  const viewer = await viewerOf(copy, asker);
+  const { built, saver } = await planToSave(plans, asker);
+  const { plan } = built;
+  const viewer = await viewerOf(copy, saver);
   const person = peopleReached(plan, viewer).find((one) => one.id === id);
   if (person === undefined) throw new NotFoundError(id);
   const { rights } = viewer;

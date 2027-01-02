@@ -3,7 +3,7 @@
 /** The routes that keep what people decide about the problems: a check, a problem that is not one, a mark on a task. */
 import type { Change } from '@vikha/domain';
 import type { Hono } from 'hono';
-import type { Asker } from '../application/author.ts';
+import type { SavingAsker } from '../application/author.ts';
 import { decideCheck, decideProblem, decidingSources, markItem } from '../application/decisions.ts';
 import type { Bound, Ctx } from './answering.ts';
 import { checkSave, markSave, problemSave } from './decisionBodies.ts';
@@ -18,7 +18,7 @@ type Said = Parameters<typeof saved>[1];
 function deciding<Save extends { readonly change: Change<string> }>(
   c: Ctx,
   [read, said]: readonly [(text: string) => Save, Said],
-  keep: (sources: ReturnType<typeof decidingSources>, save: Save, asker: Asker) => Promise<unknown>,
+  keep: (sources: ReturnType<typeof decidingSources>, save: Save, asker: SavingAsker) => Promise<unknown>,
 ): Promise<Response> {
   const services = servicesIn(c);
   return saved(c, said, async (text) => {

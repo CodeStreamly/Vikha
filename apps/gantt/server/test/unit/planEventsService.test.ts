@@ -17,6 +17,7 @@ import { makeEmptyPlan, makeInvoicedPlan, makeMilestone, makeMove, makePlanPayme
 import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { rightsBy, rightsOn, rightsTo } from '../rights.ts';
 import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
+import { askerWith } from '../savers.ts';
 
 /** The team's clock: 3 Dec 2026, 20:15. */
 const CLOCK: Clock = { today: () => '2026-12-03', minute: () => '2026-12-03T20:15' };
@@ -46,15 +47,14 @@ async function told(name: 'payment.received' | 'milestone.late', access: Access)
   const page = await makeService(makeFollowedPlan()).since(
     name,
     { day: '2026-12-01', heard: [] },
-    { rights: rightsTo(access), email: null, most: 100 },
+    { ...askerWith(rightsTo(access)), most: 100 },
   );
   return page.events.map((event) => event.id);
 }
 
 test('a follower without a mark starts now: told nothing, with the mark of one who heard it all', async () => {
   const page = await makeService(makeFollowedPlan()).since('payment.received', null, {
-    rights: OWNERS_RIGHTS,
-    email: null,
+    ...askerWith(OWNERS_RIGHTS),
     most: 100,
   });
   assert.deepEqual(page, {
@@ -80,7 +80,7 @@ test('money received is told by the right to see payments alone, a late mileston
   const plan = makeFollowedPlan();
   const heard = async (kind: RoleKind): Promise<string[]> => {
     const role = { id: 'R-1', name: 'Own', can: { [kind]: { do: ['see' as const], whose: 'projects' as const } } };
-    const ask = { rights: rightsBy(role, plan), email: null, most: 100 };
+    const ask = { ...askerWith(rightsBy(role, plan)), most: 100 };
     const names = ['payment.received', 'milestone.late'] as const;
     const pages = names.map((name) => makeService(plan).since(name, { day: '2026-12-01', heard: [] }, ask));
     return (await Promise.all(pages)).flatMap(({ events }) => events.map(({ id }) => id));
@@ -103,8 +103,7 @@ test('one limited to other projects hears nothing of the site', async () => {
 test('the events over a copy follow the plan and the day of the workspace it holds', async () => {
   const { copy } = await openKeptCopy();
   const page = await planEventsOver(copy, makeSettings()).since('procurement.added', null, {
-    rights: OWNERS_RIGHTS,
-    email: null,
+    ...askerWith(OWNERS_RIGHTS),
     most: 100,
   });
   assert.deepEqual([page.events, page.mark.day, page.hasMore], [[], '2026-12-04', false]);
@@ -126,8 +125,7 @@ function makeOverloadedPlan(): GanttPlan {
 test('a person over capacity is told to one with the load area, by the share Settings allows', async () => {
   const mark = { day: '2026-12-01', heard: [] };
   const ask = (access: Access): Parameters<PlanEventsService['since']>[2] => ({
-    rights: rightsTo(access),
-    email: null,
+    ...askerWith(rightsTo(access)),
     most: 100,
   });
   const { owner, client } = ROLE_TEMPLATES;
@@ -149,7 +147,7 @@ test('one limited to a project hears of its people over capacity and of themselv
   const projects = ['app', 'site'].map((id) => ({ id, name: id, priority: 1, team: id === 'app' ? ['dana'] : [] }));
   const plan = { ...base, projects, items: base.items.map((item) => ({ ...item, project: 'app' })) };
   const heard = async (open: string[]): Promise<string[]> => {
-    const ask = { rights: rightsOn(open, plan), email: makeEmail(), most: 100 };
+    const ask = { ...askerWith(rightsOn(open, plan), makeEmail()), most: 100 };
     return (await makeService(plan).since('person.over_capacity', mark, ask)).events.map((event) => event.id);
   };
   assert.deepEqual([await heard(['app']), await heard(['site'])], [['person.over_capacity:dana:2026-12-07'], []]);
@@ -160,9 +158,9 @@ test('one without the money area hears of no invoice milestone', async () => {
   const invoiced = makeInvoicedPlan();
   const plan = { ...invoiced, items: invoiced.items.map((item) => ({ ...item, history: [makeMove()] })) };
   const heard = async (access: Access): Promise<string[]> =>
-    (
-      await makeService(plan).since('milestone.moved', mark, { rights: rightsTo(access), email: null, most: 100 })
-    ).events.map(({ id }) => id.split(':')[1] ?? '');
+    (await makeService(plan).since('milestone.moved', mark, { ...askerWith(rightsTo(access)), most: 100 })).events.map(
+      ({ id }) => id.split(':')[1] ?? '',
+    );
   assert.deepEqual(
     [await heard(ROLE_TEMPLATES.member), await heard(ROLE_TEMPLATES.finance)],
     [['AC-2'], ['AC-2', 'AC-8']],

@@ -27,12 +27,13 @@ import { makePlanSources } from '../moneyServices.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import { MemoryPayments, sourcedTasks } from '../support.ts';
 import { MemoryTimeOff } from '../timeOff.ts';
-import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { rightsOn } from '../rights.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
+import { saverOf } from '../savers.ts';
 
 /** The website opened at this version by one who sees every project. */
 function makeOpened(seen = 0): Parameters<Renaming['naming']['change']>[0] {
-  return { id: 'acmewebsite', seen, rights: OWNERS_RIGHTS };
+  return { id: 'acmewebsite', seen, ...BY_ITSELF };
 }
 
 /** The website changed so in this copy. */
@@ -116,7 +117,7 @@ test('AC7: a project its person does not see, and one the plan does not show, ar
   const copy = await renamingCopy([makeLumen()]);
   const refused = (id: string, projects: ProjectsSeen): Promise<void> =>
     assert.rejects(
-      copy.naming.change({ id, seen: 0, rights: rightsOn(projects) }, { name: 'Acme Shop' }, makeProjectChange()),
+      copy.naming.change({ id, seen: 0, ...saverOf(rightsOn(projects)) }, { name: 'Acme Shop' }, makeProjectChange()),
       new NotFoundError(id),
     );
   await refused('acmewebsite', ['lumenworks']);
@@ -220,8 +221,8 @@ test('the plan is built again after a rename with the days away as last read, an
   };
   const plans = new PlanService({ ...sources, tasks, calendar });
   const { notes } = await plans.last();
-  assert.equal(await plans.rebuiltAfter(() => Promise.resolve('saved')), 'saved');
-  await assert.rejects(plans.rebuiltAfter(() => Promise.reject(new Error('refused'))));
+  assert.equal(await plans.rebuiltAfter(() => Promise.resolve('saved'), BY_ITSELF.heldStill), 'saved');
+  await assert.rejects(plans.rebuiltAfter(() => Promise.reject(new Error('refused')), BY_ITSELF.heldStill));
   assert.deepEqual([(await plans.last()).notes, events, builds], [notes, 1, 2]);
   assert.ok(notes.some((note) => note.endsWith('the calendar is away')));
 });
@@ -232,7 +233,7 @@ test('the days away stay on the plan after a rename, one saved before the plan w
     const calendar = makeCalendarSources(makeCalendar(makeTimeOff()), timeOff);
     const plans = new PlanService({ ...makePlanSources(new MemoryPayments()), timeOff, calendar });
     if (isRead) await plans.last();
-    await plans.rebuiltAfter(() => Promise.resolve('saved'));
+    await plans.rebuiltAfter(() => Promise.resolve('saved'), BY_ITSELF.heldStill);
     return (await plans.last()).plan.timeOff.map(({ note }) => note);
   };
   const days = ['Vacation — Danka', 'Day off'];

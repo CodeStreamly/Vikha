@@ -20,7 +20,14 @@
  * copy's own machine; on a server it needs the copy's owner (`domain/copyOwner.ts`), judged in the copy's first
  * workspace: everybody else is told whose it is.
  */
-import { NoLongerInError, type Asker } from '../application/author.ts';
+import {
+  holdingStill,
+  NoLongerInError,
+  type GroundAtHand,
+  type ReadingAsker,
+  type Saver,
+  type SavingAsker,
+} from '../application/author.ts';
 import { copyOwnersOnly } from '../domain/copyOwner.ts';
 import { mayNameAny, NamingRefusedError } from '../domain/naming.ts';
 import { isMet, LackingRightError, OF_SETTINGS, type Need } from '../domain/needs.ts';
@@ -75,11 +82,16 @@ async function refusedCopyWide(c: Ctx, first: Services, { here, does, isAll }: J
   return (isLocalCopy(c) ? here : null) ?? copyOwnersOnly(does);
 }
 
+/** The rights of what names nobody: the owner's on a copy without sign-in, none on one with it. */
+export async function rightsOfNobody({ signIn, team }: Services): Promise<Rights | null> {
+  return signIn === null ? team.ownersRights() : null;
+}
+
 /** The rights of whoever the request comes from: the person's, or the owner's where it names nobody. */
-async function rightsAsked(c: Ctx, services: Services): Promise<Rights | null> {
+async function rightsAsked(c: Ctx, services: Services, ground?: GroundAtHand): Promise<Rights | null> {
   const person = c.get('signedIn');
-  if (person !== undefined) return services.team.rightsNow(person.email);
-  return services.signIn === null ? services.team.ownersRights() : null;
+  if (person !== undefined) return services.team.rightsNow(person.email, ground);
+  return rightsOfNobody(services);
 }
 
 /** Why the request is refused by the rights its sender has now; null when it is not, those rights kept for the routes. */
@@ -157,7 +169,7 @@ export const MAKERS_ONLY = 'Only someone who may make projects in this workspace
  *
  * @throws NamingRefusedError when they do not.
  */
-export function makerIn(c: Ctx, services: Services): Asker {
+export function makerIn(c: Ctx, services: Services): RequestAsker {
   if (!rightsIn(c).may('plan', 'create')) throw new NamingRefusedError(MAKERS_ONLY);
   return askerIn(c, services);
 }
@@ -170,9 +182,22 @@ export async function mayTouchCopy(c: Ctx, first: Services, { isAll }: Pick<Judg
   return refusedHere(rightsIn(c), OF_SETTINGS.changed) === null && (await ownsCopyWide(c, first, isAll));
 }
 
+/**
+ * Who saves what the request brings: the rights the guard made, and how it is made sure, right before the save is
+ * written, that they are held still.
+ */
+export function saverIn(c: Ctx): Saver {
+  const rights = rightsIn(c);
+  return { rights, heldStill: holdingStill(rights, NOT_IN, (ground) => rightsNow(c, servicesIn(c), ground)) };
+}
+
+/** Whom a request asks for, to read and to save. */
+interface RequestAsker extends ReadingAsker, SavingAsker {}
+
 /** Whom the request asks for: their rights, and the email they are known by (null: the copy's owner). */
-export function askerIn(c: Ctx, services: Services): Asker {
-  return { rights: rightsIn(c), email: askingPerson(c, services)?.email ?? null };
+export function askerIn(c: Ctx, services: Services): RequestAsker {
+  const email = askingPerson(c, services)?.email ?? null;
+  return { ...saverIn(c), email, again: () => askerAgain(c, services) };
 }
 
 /** Why the request is refused once a wait is over, judged as the guard judged it; null when it is not. */
@@ -187,14 +212,14 @@ export async function refusedByNow(c: Ctx): Promise<string | null> {
  *
  * @throws NoLongerInError with the guard's refusal when the request is refused by now.
  */
-export async function askerAgain(c: Ctx, services: Services): Promise<Asker> {
+export async function askerAgain(c: Ctx, services: Services): Promise<RequestAsker> {
   const refused = await refusedByNow(c);
   if (refused !== null) throw new NoLongerInError(refused);
   return askerIn(c, services);
 }
 
 /** The same for {@link makerIn}: who makes projects still; throws as both do. */
-export async function makerAgain(c: Ctx, services: Services): Promise<Asker> {
+export async function makerAgain(c: Ctx, services: Services): Promise<RequestAsker> {
   await askerAgain(c, services);
   return makerIn(c, services);
 }
@@ -206,9 +231,9 @@ export async function makerAgain(c: Ctx, services: Services): Promise<Asker> {
  * @security an open stream - a person who left, or came in by a door since closed, is sent nothing more; what the rest
  * are told is narrowed to these rights
  */
-export async function rightsNow(c: Ctx, services: Services): Promise<Rights | null> {
+export async function rightsNow(c: Ctx, services: Services, ground?: GroundAtHand): Promise<Rights | null> {
   if ((signInOf(c) === null) !== (services.signIn === null)) return null;
-  return rightsAsked(c, services);
+  return rightsAsked(c, services, ground);
 }
 
 /**

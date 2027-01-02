@@ -14,6 +14,7 @@ import { makePlanSources } from '../moneyServices.ts';
 import { makeStoredRent } from '../otherCosts.ts';
 import { makeDayRates } from '../rates.ts';
 import { CLOCK, loadedPayments, MemoryCosts, type MemoryPayments } from '../support.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
 
 /** The records of payments, and how often they were read. */
 interface Counted {
@@ -59,7 +60,7 @@ test('AC6: with nothing saved since, a plan read again reads no record, and one 
 test('AC6: a save of a task reads no payment before it, and one read of them draws the plan after it', async () => {
   const held = new HeldByMany();
   const { server, since } = await readOnce(held);
-  await server.rebuiltAfter(() => held.told(keeping('ACME-2')));
+  await server.rebuiltAfter(() => held.told(keeping('ACME-2')), BY_ITSELF.heldStill);
   await server.last();
   assert.equal(since(), 1);
 });

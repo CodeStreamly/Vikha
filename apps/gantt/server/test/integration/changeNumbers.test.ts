@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
-import { ROLE_TEMPLATES } from '../setAreas.ts';
 import { changing, lastChange, tellChanged, tellEach, tellPulled } from '../../src/infrastructure/database/changes.ts';
 import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
@@ -21,13 +20,14 @@ import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { WorkspaceFolders } from '../../src/infrastructure/workspaceFolders.ts';
 import { partsFor } from '../../src/parts.ts';
 import { makeKeptWorkspace } from '../copying.ts';
-import { makeViewer } from '../planning.ts';
 import { ratesOver } from '../rates.ts';
 import { folder, KeptReports } from '../serving.ts';
 import { makeKey, makeWorkspaceSettings } from '../workspaces.ts';
 import { newerThan, rollBackThrough, runFile, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
 import { harborIn, made } from './savedTasks.ts';
 import { namesAndInvitations } from './workspaceWrites.ts';
+import { BY_ITSELF } from '../../src/application/author.ts';
+import { taskAskerBy } from '../savers.ts';
 
 /** The migration that brings the numbers. */
 const NUMBERS = '20261230224500_workspace_change_numbers.sql';
@@ -42,7 +42,7 @@ async function rowsOf(db: Kysely<Database>): Promise<(readonly [string, string])
   return rows.map((row) => [row.workspace_id, row.change_number]);
 }
 
-test('AC1: each save of a project, a status, a type, a priority, a task or a comment moves the number by one', async () => {
+test('AC1: each save of a project, a status, a type, a priority, a task, a link or a comment moves the number by one', async () => {
   await withWorkspace(async (db, _url, id) => {
     const moved: Record<string, number> = {};
     let [before = -1] = await numbersOf(db, [id]);
@@ -56,7 +56,7 @@ test('AC1: each save of a project, a status, a type, a priority, a task or a com
     const projects = { 'projects learned': 1, 'project renamed': 1, 'project made': 1 };
     const lists = { 'status added': 1, 'another status added': 1, 'type added': 1 };
     const ranks = { 'project given its priorities': 1, 'priority added': 1 };
-    const tasks = { 'task made': 1, 'task changed': 1, 'task commented on': 1 };
+    const tasks = { 'task made': 1, 'task linked': 1, 'task changed': 1, 'task commented on': 1 };
     assert.deepEqual(
       [first, moved],
       [0, { ...projects, ...lists, ...ranks, ...tasks, invitation: 1, 'invitation used': 1 }],
@@ -146,8 +146,10 @@ test('AC1 AC2: a task saved through one server is read through another, which dr
     const store = await harborIn(db, scopeFor(id));
     const [server, other] = [await serverOver(db, id), await serverOver(db, id)];
     const before = (await server.plans.last()).plan.items.map(({ key }) => key);
-    await other.plans.rebuiltAfter(() => made(store));
-    const { key, title } = await server.tasks.read({ viewer: makeViewer(ROLE_TEMPLATES.manager) }, 'acme-1');
+    await other.plans.rebuiltAfter(() => made(store), BY_ITSELF.heldStill);
+    const {
+      item: { key, title },
+    } = await server.tasks.read(taskAskerBy('dev-1'), 'acme-1');
     const drawn = (await server.plans.last()).plan.projects;
     const again = (await server.plans.last()).plan.projects;
     assert.deepEqual([before, key, title, again === drawn], [[], 'ACME-1', 'Checkout', true]);

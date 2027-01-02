@@ -11,7 +11,7 @@
 import type { MemberState, WorkspaceMember } from '@vikha/domain';
 import { memberFor } from './members.ts';
 import { RefusedError } from './recording.ts';
-import { inviteMember, seatTold, type Judging } from './seatChanges.ts';
+import { inviteMember, inviterFor, seatTold, type Judging } from './seatChanges.ts';
 import { memberByEmail } from './team.ts';
 
 /** The page of the copy an invitation opens on. */
@@ -128,8 +128,8 @@ export function openInvitation(kept: KeptInvitation | null, now: number): Invita
  * in its place
  */
 export function invitedMember(judging: Judging, by: string, { email, given }: Invitee): WorkspaceMember {
-  const { roster } = judging;
-  const held = given ?? seatTold(judging, by, email);
+  const [{ roster }, asker] = [judging, inviterFor(judging, by)];
+  const held = given ?? seatTold(judging, asker, email);
   if (held === null) throw new RefusedError('Nobody at this address was invited yet; invite them with a role');
   const { role, access } = held;
   const person = memberByEmail(roster.team, email);

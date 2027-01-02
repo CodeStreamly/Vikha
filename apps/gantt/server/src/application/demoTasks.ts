@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The tasks of the invented studio's own project, made when the demo was, commented on and moved through the use case
- * the page calls, each by the person of the studio it names.
+ * the page calls, each by the person of the studio it names, and then the links between them.
  */
 import type { NewTask } from '@vikha/domain';
 import { viewerOf, type AuthoredCopy } from './author.ts';
@@ -29,8 +29,8 @@ interface SaidOn {
 async function say(tasks: OwnTasksService, { asker, key }: SaidOn, said: DemoTaskAsked['said']): Promise<void> {
   let to: string | undefined;
   for (const { by, text } of said) {
-    const { comments = [] } = await tasks.comment({ ...asker, by }, key, { text, ...(to === undefined ? {} : { to }) });
-    to = comments.at(-1)?.id;
+    const { comment } = await tasks.comment({ ...asker, by }, key, { text, ...(to === undefined ? {} : { to }) });
+    to = comment.id;
   }
 }
 
@@ -41,31 +41,41 @@ async function sayDays(tasks: OwnTasksService, { asker, key }: SaidOn, days: Dem
   await tasks.change(asker, key, { was: {}, task, comment });
 }
 
-/** The task as it is asked for, its project and the tasks it names found by their names among these. */
+/** The task as it is asked for, its project and the task over it found by their names among these. */
 function named({ task }: DemoTaskAsked, called: ReadonlyMap<string, string>): NewTask {
   const idOf = (name?: string | null): string | null => [...called].find(([one]) => one === name)?.[1] ?? null;
-  const blocks = [...called].filter(([one]) => task.blocks?.includes(one) === true).map(([, key]) => key);
-  return { ...task, project: idOf(task.project), parent: idOf(task.parent), blocks };
+  return { ...task, project: idOf(task.project), parent: idOf(task.parent) };
 }
 
 /**
- * Make the demo's own tasks, each with what is said on it, its true days and the status it went on to, for this reason.
+ * Make the demo's own tasks, each with what is said on it, its true days and the status it went on to, and the links
+ * between them, for this reason.
  *
  * @remarks
  * Nobody else is in the workspace yet, so what a task was before it went on is not compared.
+ *
+ * @throws NotFoundError for a task of a project the demo does not have, LinkRefusedError for a link of a task it does not have.
  */
 export async function taskDemo(sources: TaskingSources, content: DemoContent, comment: string): Promise<void> {
   const { copy, tasks, plans, clock } = sources;
   const viewer = await viewerOf(copy, DEMO_ASKER);
+  const askerBy = (by: string): TaskAsker => ({
+    ...{ viewer, by, heldStill: DEMO_ASKER.heldStill },
+    again: () => Promise.resolve(viewer),
+  });
   const called = new Map((await plans.last()).plan.projects.map(({ name, id }) => [name, id]));
   for (const asked of content.tasks(clock.today())) {
-    const asker = { viewer, by: asked.by };
-    const { key } = await tasks.add(asker, { task: named(asked, called), comment });
+    const asker = askerBy(asked.by);
+    const { key } = (await tasks.add(asker, { task: named(asked, called), comment })).item;
     called.set(asked.task.title, key);
     await say(tasks, { asker, key }, asked.said);
     await sayDays(tasks, { asker, key }, asked.days);
     if (asked.moved === null) continue;
     const { state, comment: why } = asked.moved;
     await tasks.change(asker, key, { was: {}, task: { state }, comment: why });
+  }
+  const keyOf = (title: string): string => called.get(title) ?? title;
+  for (const { by, kind, from, to } of content.links) {
+    await tasks.links.add(askerBy(by), { link: { kind, from: keyOf(from), to: keyOf(to) }, comment });
   }
 }

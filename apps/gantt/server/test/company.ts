@@ -18,6 +18,7 @@ import { makePaymentSent, standingChange } from './openPayments.ts';
 import { FakeRates, MemoryRates, ratesOver } from './rates.ts';
 import { KeptReports } from './serving.ts';
 import { MemoryCosts, MemoryPayments, sourcedTasks } from './support.ts';
+import { saverOf } from './savers.ts';
 
 /** The company, with everything a test changes or asks of it. */
 export interface Company {
@@ -64,5 +65,5 @@ export async function addMoney(
   { project = 'acmewebsite', rights = OWNERS_RIGHTS }: { readonly project?: string; readonly rights?: Rights } = {},
 ): Promise<void> {
   const change: Omit<StandingChange, 'summary'> = standingChange('payment.add');
-  await money.add(makePaymentSent({ amount: 4000, currency, project }), { rights, change });
+  await money.add(makePaymentSent({ amount: 4000, currency, project }), { ...saverOf(rights), change });
 }

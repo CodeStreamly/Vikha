@@ -10,9 +10,10 @@
  * the page, so opening it sends the browser nowhere and issues nothing. The page asks `/mcp/consent` there as well, which
  * checks the request again.
  *
- * A request whose client or redirect URI is in doubt, or whose client nobody let in yet, is refused here, to the person,
- * never redirected (OAuth 2.1 §4.1.2.1); any other refusal goes back to the client with its state. The window is told
- * the host the access would go to, beside the name the client gave itself, and is never framed (RFC 9700 §4.16).
+ * A request whose client or redirect URI is in doubt is refused here, in place, never redirected (OAuth 2.1 §4.1.2.1).
+ * So is any other that does not hold, unless the person signed in let that client in themselves: theirs goes back to it
+ * with its state (RFC 9700 §4.11.2). The window is told the host the access would go to, beside the name the client gave
+ * itself, and is never framed (RFC 9700 §4.16).
  * The answer is a JSON post from the copy's own page: a page on another site cannot send it (the Origin check and
  * the preflight its content type needs, which the server never grants). Anyone in the workspace but a client
  * may allow a client: the code, and the grant it starts, carry the person signed in, whose access its agent then reads with
@@ -43,6 +44,7 @@ import { letInto, offeredTo } from './consentPlaces.ts';
 import { fieldsOf, refused, resourceOf } from './oauth.ts';
 import { servicesIn } from './requestWorkspace.ts';
 import type { ServedWorkspaces, Services, Site } from './services.ts';
+import { requesterOf } from './signIn.ts';
 import { ownPage } from './pages.ts';
 
 /** The page that holds the consent window, in the page's folder. */
@@ -109,7 +111,7 @@ function queryOf(c: Ctx): string {
 async function checked(c: Ctx, served: ServedWorkspaces, query: string): Promise<Asked | AccessRefused> {
   try {
     const { access } = await served.registry();
-    return await access.check(askOf(query), resourceOf(c).href);
+    return await access.check(askOf(query), resourceOf(c).href, () => requesterOf(c, served));
   } catch (error: unknown) {
     if (error instanceof AccessRefused) return error;
     throw error;
