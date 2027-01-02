@@ -8,6 +8,9 @@
  * @remarks
  * The copy holds one of these for each (`copyWorkspaces.ts`). One change at a time: two who ask at once make one.
  *
+ * @security whoever saves a workspace's settings or deletes it - judged by the rights and the owner of the workspace as
+ * it is kept then
+ *
  * @invariant A change is made of the workspace as its store has it at that moment, never of the one held: another server
  * may have changed it since (`heldWorkspace.ts`).
  */
@@ -19,12 +22,14 @@ import { TeamAccess } from './teamAccess.ts';
 import type { Team } from '../domain/team.ts';
 import { RefusedError } from '../domain/recording.ts';
 import type { Newcomer } from '../domain/newcomers.ts';
+import type { OwnedWorkspace } from '../domain/ownerAddresses.ts';
 import { nameAsStored } from '../domain/ownersAccount.ts';
 import { deletable, roleIn, type Deleter, type Workspace } from '../domain/workspace.ts';
 import type { WorkspaceDraft, WorkspaceRole } from '../domain/workspace.ts';
 import type { SentChange } from '../domain/projectSent.ts';
 import type { EditIfNeeded } from '../domain/teamPlace.ts';
 import { settingsSaved, type SettingsSaver } from '../domain/workspaceChange.ts';
+import { afterKept } from './afterSave.ts';
 import type { CopyDeps, Parts, Watcher } from './copyParts.ts';
 import type { EntryDoor } from './entry.ts';
 import { HeldDemo } from './heldDemo.ts';
@@ -84,10 +89,15 @@ export class CopyWorkspace implements EntryDoor {
     return this.#held.asKept();
   }
 
-  /** The workspace held now as its store has it at this moment; null when there is none. */
-  async stored(): Promise<Workspace | null> {
+  /** A question about the workspace held asked with others', from now: what takes its answer (`heldWorkspace.ts`). */
+  asking(): (keeping: string | null) => void {
+    return this.#held.asking();
+  }
+
+  /** What the workspace held now is called and whose it is, as its store has it at this moment; null when there is none. */
+  async stored(): Promise<OwnedWorkspace | null> {
     const held = this.held();
-    return held === null ? null : this.#deps.store.byId(held.id);
+    return held === null ? null : this.#deps.store.owned(held.id);
   }
 
   /** The workspace held, with the name another process, the command, gave back to its owner taken from the store. */
@@ -164,11 +174,11 @@ export class CopyWorkspace implements EntryDoor {
     });
   }
 
-  /** The workspace wiped with all it holds: the copy is empty, never another workspace held in its place. */
+  /** Wipe the workspace with all it holds and hold none in its place; an answer lost when only the second failed. */
   async #undone(id: string): Promise<void> {
     await this.#deps.store.wipe(id);
     await this.#deps.files.dropTasks(id);
-    await this.#held.hold(null);
+    await afterKept(() => this.#held.hold(null));
   }
 
   /**
@@ -188,11 +198,15 @@ export class CopyWorkspace implements EntryDoor {
     });
   }
 
-  /** Run what writes of the workspace held through another store, then hold it as kept, its parts made again. */
+  /**
+   * Run what writes of the workspace held through another store, then hold it as kept, its parts made again.
+   *
+   * @throws what the write throws; LostAnswerError when it was kept and could not be held again.
+   */
   keptBeside<T>(write: () => Promise<T>): Promise<T> {
     return this.#line.run(async () => {
       const kept = await write();
-      await this.#held.hold(this.held()?.id ?? null);
+      await afterKept(() => this.#held.hold(this.held()?.id ?? null));
       return kept;
     });
   }

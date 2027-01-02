@@ -170,6 +170,11 @@ test('nobody comes into an empty copy as a member, and nobody there has a role b
   assert.deepEqual([store.kept, copy.roleOf(makeEmail()), (await copy.team()).members], [null, 'member', []]);
 });
 
+test('what is written through another store over an empty copy is answered, and the copy holds nothing after it', async () => {
+  const { copy } = await openCopy();
+  assert.deepEqual([await copy.keptBeside(() => Promise.resolve('written')), copy.held()], ['written', null]);
+});
+
 test('its owner deletes the workspace by name: its data and tasks go, the copy is empty, the delete is logged', async () => {
   const { copy, store, folders, said } = await openCopy();
   await copy.welcome(makeNewcomer());

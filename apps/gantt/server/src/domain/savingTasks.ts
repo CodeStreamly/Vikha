@@ -8,9 +8,11 @@
  * @remarks
  * A change names only the fields it changes, each as it was read. One somebody else changed since is refused, and a
  * change of any other field goes through, so of two people changing two fields both keep theirs; one that already says
- * what is asked is kept with no line, so a change sent again after a lost answer is no conflict. What a person does not
- * see of a task, the keys of those it blocks elsewhere, is neither compared nor lost. A task sent to another project
- * takes every task under it along.
+ * what is asked is kept with no line, so a change sent again after a lost answer is no conflict. A task
+ * sent to another project takes every task under it along.
+ *
+ * @security every save of a task - judged by the rights to it as it is and as it would be, the tasks under it among
+ * them
  */
 import {
   canonical,
@@ -21,10 +23,12 @@ import {
   type TaskChanging,
   type TaskDraft,
 } from '@vikha/domain';
-import { askedOver, refuseUnseen, type AskedOver } from './askedOfTask.ts';
+import { askedOver, type AskedOver } from './askedOfTask.ts';
+import type { PlanAtHand } from './linkedNow.ts';
 import { standingOf, type OwnTask, type TaskLine, type TasksHeld, type TasksWritten } from './ownTasks.ts';
 import { withDays } from './sayingDays.ts';
 import { settled } from './settlingTasks.ts';
+import { signedBy } from './signingChanges.ts';
 import { refuseWrong, type Checking } from './taskChecks.ts';
 import { linesOf, type ChangeMade } from './taskLines.ts';
 import { labelled, refuseMarks } from './taskMarks.ts';
@@ -35,12 +39,18 @@ import { refuseNotTheirs, type TaskPlaced } from './taskRights.ts';
 import { filled } from './values.ts';
 import type { Rights } from './rights.ts';
 
-/** Who saves a task, when, what they see of the plan and what they may change. */
+/** Who saves a task, when, what they see of the plan and what they may change, and the whole plan at hand. */
 export interface TaskSaver {
   readonly by: string;
   readonly at: string;
   readonly sight: TaskSight;
   readonly rights: Rights;
+  /**
+   * Whoever looks at it, for what a link is judged by.
+   *
+   * @security whoever saves - nothing of it is answered but what `sight` lets through
+   */
+  readonly plan: PlanAtHand;
 }
 
 /** What the task's form is saved by the right to; of a project the person does not see, by the right to any. */
@@ -68,8 +78,7 @@ export function madeTask(
   const draft = ranked(held.work, typed, standing.type);
   refuseNotTheirs(rights, 'create', placedFor(held, draft, sight));
   refuseMarks(said, standing.type.level);
-  refuseWrong(held, { draft, standing, asked: new Set(TASK_FIELDS), key }, sight);
-  refuseUnseen(draft.blocks, sight);
+  refuseWrong(held, { draft, standing, asked: new Set(TASK_FIELDS) }, sight);
   const made = { by, at, comment: reasonOf(comment) };
   const task = settled(
     { key, formerKeys: [], draft, estimateAt: null, beganSaid: null, closed: null, agentsBy: null, made },
@@ -79,9 +88,13 @@ export function madeTask(
   return { about: key, tasks: [task], lines: [] };
 }
 
-/** What a making keeps, the task told to be made by this agent for its person. */
-export function madeBy(written: TasksWritten, agent: string): TasksWritten {
-  return { ...written, tasks: written.tasks.map((task) => ({ ...task, made: { ...task.made, agent } })) };
+/** What a making keeps, the task and its links told to be made by this agent for its person, if one did. */
+export function madeBy(written: TasksWritten, agent: string | undefined): TasksWritten {
+  if (agent === undefined) return written;
+  return {
+    ...signedBy(written, agent),
+    tasks: written.tasks.map((task) => ({ ...task, made: { ...task.made, agent } })),
+  };
 }
 
 /** Why, as it is kept: null when nothing is said. */
@@ -163,7 +176,7 @@ export function changedTask(
   const asked = new Set(TASK_FIELDS.filter((field) => canonical(draft[field]) !== canonical(task.draft[field])));
   refuseNotTheirs(rights, 'change', placedFor(held, draft, sight));
   refuseMarks(said, standing.type.level);
-  const checking = { draft, standing, asked, key: task.key };
+  const checking = { draft, standing, asked };
   refuseFixed(held, task, checking);
   refuseWrong(held, checking, sight);
   const after = settled({ ...task, draft }, standing, { by, at });

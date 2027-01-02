@@ -61,7 +61,7 @@ def run_on_change(
     """What the check finds when src/money.ts gains a second line and Stryker reports these mutants, and its calls."""
     write_file(package, "src/money.ts", "export const a = 1;\nexport const b = a + 1;\n")
     calls = reporting(package, monkeypatch, make_result(*mutants))
-    return guard.check(Path(CONFIG), Pace()), calls
+    return guard.check(Path(CONFIG), Pace(), guard.Asked()), calls
 
 
 def test_a_survivor_on_a_changed_line_fails_and_stryker_mutates_only_that_line(
@@ -207,7 +207,7 @@ def test_a_whole_run_without_a_report_passes_only_where_there_was_no_mutant_to_m
     write_file(package, "src/fresh.ts", "export const c = 3;\n")
     monkeypatch.chdir(package)
     silent(monkeypatch, said)
-    assert guard.check(Path(CONFIG), Pace(), is_whole=True) == found
+    assert guard.check(Path(CONFIG), Pace(), guard.Asked(whole=True)) == found
 
 
 def test_a_report_written_while_the_clock_reads_ahead_of_the_file_system_is_still_this_run_s(
@@ -228,7 +228,7 @@ def test_a_report_an_earlier_run_left_is_not_read_when_this_run_writes_none(
     write_file(package, "reports/mutation/mutation.json", json.dumps(earlier))
     monkeypatch.chdir(package)
     silent(monkeypatch, Said(0, 0))
-    assert guard.check(Path(CONFIG), Pace()) == []
+    assert guard.check(Path(CONFIG), Pace(), guard.Asked()) == []
 
 
 def test_a_change_of_types_only_has_no_mutant_and_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -243,7 +243,7 @@ def test_a_change_of_types_only_has_no_mutant_and_passes(tmp_path: Path, monkeyp
         return Said(0, 0)
 
     monkeypatch.setattr(stryker_run, "stryker", empty)
-    assert (guard.check(Path(CONFIG), Pace()), "--allowEmpty" in calls[0]) == ([], True)
+    assert (guard.check(Path(CONFIG), Pace(), guard.Asked()), "--allowEmpty" in calls[0]) == ([], True)
 
 
 def test_the_changed_lines_are_read_without_looking_into_another_repository_the_package_holds(

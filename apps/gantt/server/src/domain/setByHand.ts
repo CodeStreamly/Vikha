@@ -6,6 +6,9 @@
  * @remarks
  * Beside such a role an area is only closed by hand ({@link rolesKept}), so what one opened beside a ready role stays as
  * an exception by the kinds of data, as it does when a role is removed.
+ *
+ * @security whoever gives somebody their rights - an area opened by hand is kept as it reaches now or refused, never
+ * dropped and never widened
  */
 import { canonical, isReadyRole, rolesKept, type Role, type WorkspaceMember } from '@vikha/domain';
 import { NotAllowedError } from './members.ts';

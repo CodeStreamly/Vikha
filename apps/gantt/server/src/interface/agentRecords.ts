@@ -8,6 +8,9 @@
  * history names the agent beside that person. Where a history keeps words alone (the lists of statuses and types, a
  * decision about a problem, who a person is in the tracker) the summary starts `Agent on behalf of <person>:`, the
  * person who allowed the client; `Agent:` alone for the workspace's key and a grant that names nobody.
+ *
+ * @security an agent's change - signed for the person who allowed the client, and a project that person does not see is
+ * as unknown as one that is not there
  */
 import { authorOf } from '../application/author.ts';
 import type { Change } from '@vikha/domain';

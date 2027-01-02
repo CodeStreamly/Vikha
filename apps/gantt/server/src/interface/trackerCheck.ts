@@ -16,6 +16,9 @@
  * the tracker connected as one is picked for a new project (#729): `project`, the name of the one that has it, only to
  * who sees that one. For who may make projects: 200, 403 anybody else, 409 with `reason` `not-connected` where no
  * tracker is connected, 422 a tracker that does not answer, in plain words.
+ *
+ * @security a tracker's account and its projects - checked only by one signed in or entered, as far as their rights go,
+ * and listed only to one who makes projects
  */
 import type { TrackerAsked } from '@vikha/domain';
 import type { Hono } from 'hono';

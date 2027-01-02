@@ -1,5 +1,5 @@
 {
-  "note": "The files about sign-in and rights, and the share of the breaks in each that its tests must catch, in per cent: `domain` for a file of a `domain/` folder and of packages/domain, `file` for any other. A file is one of them by a pattern here, relative to its package, or by the tag `@security` it carries. The owner's decision (.claude/rules/security/sign-in-and-rights-are-proved.md); scripts/checks/strict_mutation.py reads it, its test pins both numbers.",
+  "note": "The files about sign-in and rights and the server's files about money, and the share of the breaks in each that its tests must catch, in per cent: `domain` for a file of a `domain/` folder and of packages/domain, `file` for any other. A file is one of them by a pattern here, relative to its package, or by the tag `@security` it carries. `decidesNothing` names each file of the server that asks what a person may do, or counts with money, and decides nothing by it, with the reason; any other that asks fails apps/gantt/server/test/architecture/strictFiles.test.ts until it is on the list. The owner's decision (.claude/rules/security/sign-in-and-rights-are-proved.md); scripts/checks/strict_mutation.py reads it, its test pins both numbers.",
   "domain": 100,
   "file": 95,
   "patterns": [
@@ -32,6 +32,35 @@
     "src/**/google/*.ts",
     "src/**/answering.ts",
     "src/**/author.ts",
-    "src/**/publicAddress.ts"
-  ]
+    "src/**/publicAddress.ts",
+    "src/application/*Payment*.ts",
+    "src/application/paymentPorts.ts",
+    "src/application/*oney*.ts",
+    "src/application/rate*.ts",
+    "src/domain/*Payment*.ts",
+    "src/domain/cost*.ts",
+    "src/domain/*Terms.ts",
+    "src/domain/stored*.ts",
+    "src/domain/standing.ts",
+    "src/domain/debts.ts",
+    "src/domain/importing.ts",
+    "src/domain/placing.ts",
+    "src/domain/planEvents.ts",
+    "src/domain/recording.ts",
+    "src/domain/restoring.ts",
+    "src/domain/workspace.ts",
+    "src/interface/*ayment*.ts",
+    "src/interface/*oney*.ts",
+    "src/interface/*eceipt*.ts",
+    "src/interface/cost*.ts",
+    "src/interface/*Cost*.ts",
+    "src/infrastructure/frankfurter.ts",
+    "src/infrastructure/database/cost*.ts",
+    "src/infrastructure/database/payment*.ts",
+    "src/infrastructure/database/rate*.ts",
+    "src/infrastructure/database/rows.ts"
+  ],
+  "decidesNothing": {
+    "src/application/demo.ts": "makes up the members of the demo studio and what each of them may do; it asks nobody's rights"
+  }
 }

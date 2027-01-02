@@ -106,6 +106,14 @@ test('#427 AC5: a connected calendar that does not answer is told as down', asyn
   assert.deepEqual([syncedAt, why], [null, 'down']);
 });
 
+test('a connected calendar nothing was read of yet is told with no day it was read on, no failure and nothing unwritten', async () => {
+  const { copy } = await connectedCopy();
+  const unread = { ...copy.parts(), plans: { calendarState: () => Promise.resolve(null) } };
+  const view = await workspaceView({ held: () => copy.held(), team: () => copy.team(), parts: () => unread }, OWNER);
+  const { syncedAt, why, unwritten } = view?.teamCalendar ?? {};
+  assert.deepEqual([syncedAt, why, unwritten], [null, null, 0]);
+});
+
 test('#427: the other calendars of the account are told to whoever connected it alone', async () => {
   const { copy } = await connectedCopy();
   const seen = async (email: string | null): Promise<unknown> =>

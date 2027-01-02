@@ -1,28 +1,33 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Mutate what a change touches: every line it adds or edits since `origin/main`, and every new file.
+"""Mutate what changed since a commit: every line added or edited, and every new file, pushed or not.
 
-A run of its own, by the names of its stages (`<package>:mutation-changed`), never part of the gate, and made before a
-push, while the change still differs from `origin/main`.
+A run of its own, by the names of its stages (`<package>:mutation-changed`), never part of the gate. It begins at the
+commit the config's last green run came to (`mutation_kept.py`), at the one `--since` names, or, where neither can be
+used, where the copy left `origin/main`; it says which.
 
 For each Stryker config named, it takes the package's changed lines that the config's `mutate` globs cover
-(`git diff -U0 --merge-base origin/main`, the working tree against the commit it left main at, so a line main changed
-since is not counted, and the untracked files git would add), and runs Stryker on those ranges only, piece by piece
+(`git diff -U0 --merge-base`, the working tree against the commit, so a line main changed after the copy left it is not
+counted, and the untracked files git would add), and runs Stryker on those ranges only, piece by piece
 (`mutation_pieces.py`): a mutant that survived every test, or that no test runs, fails the check, named with its file,
 line, column, mutator and replacement. A change with nothing to mutate passes at once. Started at a turn it may ask for
 again, it ends between two pieces with the code of HEAVY_TURN_AGAIN, and the next start goes on from there.
 
-With `--whole` the files about sign-in and rights are mutated whole beside it, each held to a floor of its own
+With `--whole` the files about sign-in, rights and money are mutated whole beside it, each held to a floor of its own
 (`strict_mutation.py`). That is one long run, and it keeps its turn to the end: incremental, so an unchanged mutant is
 not run twice; not with the `command` test runner, which reports no tests, so Stryker could not see a test change and
 would keep an old survivor. An incremental report holds every earlier run's mutants too, so only those on the lines
 asked for are read, and Stryker's own list of them is not printed.
+
+With `--strict` only the files about sign-in, rights and money are taken, none of the ordinary ones: their changed
+lines, or the whole of each with `--whole`. Such a run and one without it keep each other's results, in either order.
 
     uv run python ../../../scripts/checks/mutation_changed.py stryker.config.json    (from the package's folder)
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import subprocess
 import sys
@@ -30,23 +35,30 @@ from pathlib import Path
 from typing import NamedTuple
 
 from jscpd_files import glob_regex
+from mutation_kept import begins
 from mutation_pieces import PATIENCE, Pace, Work, in_pieces
 from mutation_tests import Suite, WholeSuite
 from parsing import groups
+from repo import git as git_in
 from repo import report
 from strict_mutation import strict_files, under_floor
 from stryker_run import CAUGHT, CONFIG, FAILED, REPORT, Config, Report, in_scope, named, ran, unreported
 
-BASE = "origin/main"
-WHOLE = "--whole"
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
 
 
+class Asked(argparse.Namespace):
+    """What the command line asks for."""
+
+    whole = strict = False
+    since = ""
+    configs: list[Path]
+
+
 class Scope(NamedTuple):
-    """What a change touches: Stryker's `--mutate` entries, the strict files to mutate whole, and every file's name."""
+    """What a change touches: Stryker's `--mutate` entries, and every file's name."""
 
     mutate: list[str]
-    strict: list[str]
     touched: list[str]
 
 
@@ -128,27 +140,40 @@ def listed(*where: str) -> list[str]:
     ]
 
 
-def scope(config: Config) -> Scope:
-    """What of the package this change touches, as a config covers it."""
+def scope(config: Config, since: str) -> Scope:
+    """What of the package was touched since a commit, as a config covers it."""
     # --default-prefix: a person's diff.noprefix or diff.mnemonicPrefix would hide every `+++ b/` name otherwise
     # --merge-base: once main moves on, a plain diff against it counts the lines this copy still has the old way
-    against = ["--relative", "--merge-base", BASE, "--", "."]
+    against = ["--relative", "--merge-base", since, "--", "."]
     ranges = changed_ranges(git("diff", "--ignore-submodules=all", "-U0", "--no-color", "--default-prefix", *against))
     new_files = [f for f in git("ls-files", "--others", "--exclude-standard", "--", ".").splitlines() if f]
     named = git("diff", "--ignore-submodules=all", "--name-only", "--no-renames", *against)
-    touched = [*named.splitlines(), *new_files]
-    strict = strict_files(
+    return Scope(targets(ranges, new_files, config["mutate"]), [*named.splitlines(), *new_files])
+
+
+def strict_ones(config: Config, touched: list[str]) -> list[str]:
+    """The strict files a config covers that these touched files ask to break whole."""
+    return strict_files(
         [f for f in listed("src") if covered(f, config["mutate"]) and Path(f).is_file()],
         [f for f in touched if f.startswith(("src/", "test/"))],
         keeps_results=config["testRunner"] != "command",
     )
-    return Scope(targets(ranges, new_files, config["mutate"]), strict, touched)
 
 
-def at_once(config_path: Path, touches: Scope) -> list[str]:
+def work_on(config_path: Path, touches: Scope, *, is_part: bool) -> Work:
+    """What the pieces are made of: what to mutate by source file, and the package's tests as they are now."""
+    config = CONFIG.validate_json(config_path.read_text())
+    tests = WholeSuite(listed(":/")) if config["testRunner"] == "command" else Suite(listed("."))
+    mutate: dict[str, list[str]] = {}
+    for target in touches.mutate:
+        mutate.setdefault(target.split(":")[0], []).append(target)
+    return Work(config_path, mutate, tests, [f for f in touches.touched if f in tests.digests], is_part)
+
+
+def at_once(config_path: Path, mutate: list[str], strict: list[str]) -> list[str]:
     """What fails when the strict files are mutated whole beside the changed lines, all in one run."""
     config = CONFIG.validate_json(config_path.read_text())
-    whole = [*touches.strict, *(t for t in touches.mutate if t.split(":")[0] not in touches.strict)]
+    whole = [*strict, *(t for t in mutate if t.split(":")[0] not in strict)]
     more: list[str] = []
     if config["testRunner"] != "command":  # the command runner names no tests, so a changed test would go unseen
         incremental = f"reports/mutation/stryker-changed-{config_path.stem}.json"  # beside the reports git ignores
@@ -157,34 +182,51 @@ def at_once(config_path: Path, touches: Scope) -> list[str]:
     done = ran(config_path, whole, [*PATIENCE, *more])
     if done.report is None:
         return unreported(config_path.name, done)
-    changed = survivors(done.report, touches.mutate)
-    return changed + [line for line in below(done.report, touches.strict) if line not in changed]
+    changed = survivors(done.report, mutate)
+    return changed + [line for line in below(done.report, strict) if line not in changed]
 
 
-def check(config_path: Path, pace: Pace, *, is_whole: bool = False) -> list[str] | None:
+def begun_at(config_path: Path) -> tuple[str, str]:
+    """The commit a config of the package this runs in begins at when none is named, and why there."""
+    root = Path(git("rev-parse", "--show-toplevel").strip())
+    return begins(root, git("rev-parse", "--show-prefix").strip() + config_path.name)
+
+
+def check(config_path: Path, pace: Pace, asked: Asked) -> list[str] | None:
     """What fails under one Stryker config: a mutant no test kills on a changed line, a strict file, or no report.
     Nothing at all when the run lets its turn go with more to do."""
     config = CONFIG.validate_json(config_path.read_text())
-    touches = scope(config)
-    if not touches.mutate and not (is_whole and touches.strict):
+    since, why = (asked.since, "named by hand") if asked.since else begun_at(config_path)
+    print(f"{config_path.name}: the lines changed since {since[:12]} ({why})")
+    touches = scope(config, since)
+    strict = strict_ones(config, touches.touched) if asked.strict or asked.whole else []
+    if asked.strict:
+        touches = touches._replace(mutate=[t for t in touches.mutate if t.split(":")[0] in strict])
+    if not touches.mutate and not (asked.whole and strict):
         print(f"{config_path.name}: nothing to mutate")
         return []
-    if is_whole:
-        return at_once(config_path, touches)
-    tests = WholeSuite(listed(":/")) if config["testRunner"] == "command" else Suite(listed("."))
-    mutate: dict[str, list[str]] = {}
-    for target in touches.mutate:
-        mutate.setdefault(target.split(":")[0], []).append(target)
-    return in_pieces(Work(config_path, mutate, tests, [f for f in touches.touched if f in tests.digests]), pace)
+    if asked.whole:
+        return at_once(config_path, touches.mutate, strict)
+    return in_pieces(work_on(config_path, touches, is_part=asked.strict or bool(asked.since)), pace)
 
 
 def main(args: list[str]) -> int:
     """Check each Stryker config named; exit 1 when a mutant survives on a changed line or a strict file is too low,
     and with the code of HEAVY_TURN_AGAIN when there is more to do at another turn."""
+    parser = argparse.ArgumentParser(description="Mutate the lines changed since a commit.")
+    parser.add_argument("--whole", action="store_true", help="also every strict file, whole")
+    parser.add_argument("--strict", action="store_true", help="the strict files alone")
+    parser.add_argument("--since", metavar="COMMIT", help="where to begin, instead of where the last green run ended")
+    parser.add_argument("configs", nargs="*", type=Path)
+    asked = parser.parse_args(args, Asked())
+    if named_one := asked.since:
+        asked.since = git_in(Path.cwd(), "rev-parse", "--verify", "--end-of-options", f"{named_one}^{{commit}}")
+        if not asked.since:
+            parser.error(f"--since {named_one}: this copy knows no such commit")
     pace = Pace()
     found: list[str] = []
-    for config in [Path(name) for name in args if name != WHOLE]:
-        failed = check(config, pace, is_whole=WHOLE in args)
+    for config in asked.configs:
+        failed = check(config, pace, asked)
         if failed is None:
             print("mutation on changed lines: the turn goes to whoever waits; what is done is kept")
             return pace.code

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Every file about sign-in and rights is broken whole, and its tests catch as much of it as its floor says."""
+"""Every file about sign-in, rights and money is broken whole, and its tests catch as much of it as its floor says."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def make_found(*statuses: str) -> FileResult:
 def ran(package: Path, monkeypatch: pytest.MonkeyPatch, files: dict[str, FileResult]) -> tuple[list[str], list[str]]:
     """What the check finds when Stryker reports these files, and the files and lines Stryker was given."""
     calls = reporting(package, monkeypatch, {"files": files})
-    found = guard.check(Path("stryker.config.json"), Pace(), is_whole=True) or []
+    found = guard.check(Path("stryker.config.json"), Pace(), guard.Asked(whole=True)) or []
     return found, [place for args in calls for place in args[2].split(",")]
 
 
@@ -124,6 +124,35 @@ def test_a_whole_run_waits_for_a_mutant_as_long_as_a_run_by_pieces_so_that_a_bus
     guard.main(["--whole", "stryker.config.json"])
     guard.main(["stryker.config.json"])
     assert ["--timeoutMS 60000" in " ".join(args) for args in calls] == [True, True]
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        (["--strict"], ["src/interface/door.ts:5-5"]),
+        ([], ["src/interface/door.ts:5-5", "src/money.ts:2-2"]),
+        (["--whole", "--strict"], STRICT),
+    ],
+)
+def test_the_lines_of_the_strict_files_can_be_taken_without_the_ordinary_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, run: tuple[list[str], list[str]]
+) -> None:
+    asked, given = run
+    package = make_strict(tmp_path)
+    write_file(package, "src/interface/door.ts", DOOR + "export const c = 3;\n")
+    write_file(package, "src/money.ts", "export const a = 1;\nexport const b = a + 1;\n")
+    calls = reporting(package, monkeypatch, {"files": {}})
+    guard.main([*asked, "stryker.config.json"])
+    assert calls[0][2].split(",") == given
+
+
+def test_a_change_of_ordinary_files_alone_has_nothing_strict_to_try(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = make_strict(tmp_path)
+    write_file(package, "src/money.ts", "export const a = 1;\nexport const b = a + 1;\n")
+    calls = reporting(package, monkeypatch, {"files": {}})
+    assert (guard.main(["--strict", "stryker.config.json"]), calls) == (0, [])
 
 
 def test_nothing_changed_runs_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

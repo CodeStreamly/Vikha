@@ -12,6 +12,9 @@
  * Of the team only those the person is told of go to them (`domain/seatsSeen.ts`). Where the copy's environment sets a
  * value (a workspace drafted from it), the view shows the environment's value, the one the copy runs on, and names the
  * part as fixed.
+ *
+ * @security every member who reads the settings - of a token only whether there is one leaves, and a person or an
+ * automation they are not told of is left out
  */
 import {
   FIXED_PARTS,

@@ -1,6 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** Who says what a project is called: whoever may change its plan, or the workspace's settings. */
+/**
+ * Who says what a project is called: whoever may change its plan, or the workspace's settings.
+ *
+ * @security whoever calls a project anew - the one right to it, asked of the project itself, or of any for one who
+ * picks it later
+ */
 import type { Rights } from './rights.ts';
 
 /** Whether somebody may change what this project is called; of none, what every one is. */

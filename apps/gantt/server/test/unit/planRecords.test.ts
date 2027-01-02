@@ -5,7 +5,7 @@
  * nobody keeps them; how the plan says since when its money is known; and the statuses and types the workspace keeps.
  */
 import assert from 'node:assert/strict';
-import { USUAL_PRIORITIES, USUAL_WORK, type GanttPlan } from '@vikha/domain';
+import { moneyOf, USUAL_PRIORITIES, USUAL_WORK, type GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
 import { withRecords } from '../../src/application/planRecords.ts';
 import type { DecisionsStore } from '../../src/application/ports.ts';
@@ -58,6 +58,13 @@ test('the money is as of the last change of any payment, whichever payment comes
   changedAt('PL-1', '2026-12-05T09:00');
   changedAt('PL-2', '2026-12-04T09:00');
   assert.deepEqual([before, (await withMoney(payments)).paymentsAsOf], ['2026-12-01T10:00', '2026-12-05T09:00']);
+});
+
+test('a change of a payment nothing is to be received of leaves the day the money is as of', async () => {
+  const payments = await loadedPayments();
+  const log = [makeLogEntry('receipt.add', { at: '2026-12-06T09:00' })];
+  payments.stored.set('PL-1', { ...storedPayment('PL-1'), amount: moneyOf(0, 'EUR'), log });
+  assert.equal((await withMoney(payments)).paymentsAsOf, '2026-12-01T10:00');
 });
 
 test('a plan whose every payment is placed lists none off the chart', async () => {

@@ -12,10 +12,11 @@ paths:
 
 Every file at least **90 %** of its lines, statements, functions and branches; every file of a `domain/` folder (the
 server's, the page's, `packages/domain`) at **100 %**, since pure rules have no reason to go unrun; every file about
-sign-in and rights at **100 %** too, each by itself (`security/sign-in-and-rights-are-proved.md` says which). The total
-of a package is held at 90 % too, and 100 % elsewhere is not a goal: the uncovered rest is wiring, a browser or process
-edge, and its proof is a test that can fail, not a number. The floors live once, in `apps/gantt/web/lint/coverage.json`,
-read by the server's and the shared domain's `vitest.config.ts` (`thresholds.perFile`) and by the page's
+sign-in, rights and money at **100 %** too, each by itself (`security/sign-in-and-rights-are-proved.md` says which). The
+total of a package is held at 90 % too, and 100 % elsewhere is not a goal: the uncovered rest is wiring, a browser or
+process edge, and its proof is a test that can fail, not a number. The floors live once, in
+`apps/gantt/web/lint/coverage.json`, read by the server's and the shared domain's `vitest.config.ts`
+(`thresholds.perFile`) and by the page's
 `lint/coverage.ts` (Node's runner holds coverage only in total, so this check reads each file of the LCOV report;
 `--test-coverage-include-all` puts a file no test loads into it at zero); `server/test/architecture/coverage.test.ts`
 pins the numbers, that every package reads them and that the page's run lists every file. A file under its floor fails the package's test stage until its tests are written. Every one of these

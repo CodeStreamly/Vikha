@@ -3,6 +3,9 @@
 /**
  * What a project may be called, whether it is made or changed: the shape of a name and a code, how many former names
  * it takes, and that each is free (`projectClaims.ts`).
+ *
+ * @security what somebody asks a project to be called - a name or a code another project has is refused in words that
+ * tell of that project only to one who sees it
  */
 import type { FormerName } from '@vikha/domain';
 import { KeyShapeError } from './namingRefusals.ts';
