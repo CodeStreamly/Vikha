@@ -149,3 +149,29 @@ def test_a_commit_is_judged_only_where_the_cds_before_it_may_leave_it_here(
     answer = answer_beside(tmp_path / "other", line)
     assert judged or answer is None
     assert not judged or (answer or "").startswith("commit message:")
+
+
+# What a revision ends with, `^{commit}` or `@{push}`, is a part of its name and no command of git.
+REVISIONS = [
+    "git rev-parse v1.2.0^{commit}",
+    "git log -1 $(git describe)^{commit}",
+    'git cat-file -t "$(git describe)^{commit}"',
+    'git log -1 --format=%h; for c in HEAD HEAD~1; do echo "$(git diff $c | wc -l)"; done; git rev-parse v1^{commit}',
+    "git rev-list --count $(git merge-base HEAD main)..@{push}",
+]
+AFTER_A_REVISION = [
+    (f"git rev-parse $(git describe)^{{commit}} && {VERB_TEXT}", "commit"),
+    (f"git log $(git describe)^{{commit}}; cd /tmp/other; {PUSH}", "push"),
+    ("git $(git rev-parse v1^{commit}) commit", "commit"),
+    ("git $(true) {commit,}", "commit"),
+]
+
+
+@pytest.mark.parametrize("line", REVISIONS)
+def test_the_end_of_a_revision_is_no_call(line: str) -> None:
+    assert commit_gate.actions(line) == []
+
+
+@pytest.mark.parametrize(("line", "verb"), AFTER_A_REVISION)
+def test_a_call_beside_a_revision_is_still_one(line: str, verb: str) -> None:
+    assert [found for found, _ in commit_gate.actions(line)] == [verb]

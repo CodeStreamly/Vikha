@@ -24,7 +24,8 @@ WORD = r"""(?:'[^']*'|"[^"]*"|\$\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|`[^`]*`
 GIT_CALL = re.compile(rf"(?:^|[\s;&|(`'\"])git((?:\s+(?:-[Cc]\s+{WORD}|--?[\w-]+(?:=\S+)?))*)\s+(commit|push)(?![\w-])")
 # `git`, a `$(` before any `commit`/`push` word, then one: WORD may not read it (nested deeper than three), so it
 # counts as a call in this repository, which can only refuse, never let one through.
-VERB = r"(?<![\w-])(commit|push)(?![\w-])"
+# After `^{` or `@{` the word ends a revision's name (`v1^{commit}`, `@{push}`): git takes no command spelled so.
+VERB = r"(?<![\w-])(?<![\^@]\{)(commit|push)(?![\w-])"
 OPAQUE = re.compile(rf"(?<![\w-])git\s(?:(?!{VERB})[^$]|\$(?!\())*+\$\(.*?{VERB}", re.DOTALL)
 # Programs that only read their arguments: a quoted `git commit` they are given is text they search for, unless the
 # line also hands text to something that runs it (`| sh`, `| xargs bash`, `eval`).
