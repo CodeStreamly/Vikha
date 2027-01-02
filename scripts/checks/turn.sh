@@ -183,11 +183,12 @@ wait_by_the_file() {
   is_free "${file}" || printf 'Another heavy run goes on this machine (%s); waiting for its end...\n' "${holder}"
 }
 
-# take_turn <script> <its arguments>: starts the script once more, behind the programs of whoever works here and, when
-# it is heavy, at its turn. The second start comes back from here and goes on. A run by parts that ends with 75 has more
-# to do: the program starts it again at its next turn. A light lane of before, a queue for short runs, is no way past.
+# take_turn <script> <its arguments>: starts the script once more, when it is heavy at its turn. The second start comes
+# back from here and goes on. A run by parts that ends with 75 has more to do: the program starts it again at its next
+# turn. A light lane of before, a queue for short runs, is no way past. A run has the speed of any other program: what
+# is left to whoever works here is the cores the queue keeps free, never a lower priority: that doubles a run.
 take_turn() {
-  local file="${VIKHA_TURN:-${HEAVY_TURN:-/tmp/claude/heavy.turn}}" script="$1" polite=(nice -n 10) queue=()
+  local file="${VIKHA_TURN:-${HEAVY_TURN:-/tmp/claude/heavy.turn}}" script="$1" queue=()
   local python name minutes
   shift
   if [[ "${file}" == */light-[ab].turn ]]; then file="${file%/*}/heavy.turn"; fi
@@ -195,9 +196,14 @@ take_turn() {
   if [[ "${VIKHA_TURN_TAKEN:-}" == [nt]* ]]; then make_room; fi
   if [[ -n "${VIKHA_TURN_TAKEN:-}" ]]; then export VIKHA_TURN_TAKEN=before && return 0; fi
   export VIKHA_TURN_TAKEN=before
-  if command -v taskpolicy > /dev/null; then polite=(taskpolicy -c utility); fi
   # Each of these stages takes all the places of a long run (stryker_run.py), so they go one after another.
   if is_by_parts "$@"; then export VIKHA_GATE_JOBS="${VIKHA_GATE_JOBS:-1}"; fi
+  # A set of tests starts no more workers than the places it has when it goes alone: of itself each would take every
+  # core. Stryker counts its own, and these names would reach the runners it starts.
+  if [[ " $*" != *mutation* ]]; then
+    export VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-5}" PYTEST_XDIST_AUTO_NUM_WORKERS="${PYTEST_XDIST_AUTO_NUM_WORKERS:-5}"
+    export VIKHA_TEST_WORKERS="${VIKHA_TEST_WORKERS:-5}"
+  fi
   if is_heavy "$@"; then
     if [[ -n "${HEAVY_TURN_HELD:-}" ]]; then
       make_room
@@ -213,5 +219,5 @@ take_turn() {
       wait_by_the_file "${file}"
     fi
   fi
-  exec "${polite[@]}" ${queue[@]+"${queue[@]}"} bash "${script}" "$@"
+  exec ${queue[@]+"${queue[@]}"} bash "${script}" "$@"
 }

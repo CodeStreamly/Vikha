@@ -15,9 +15,11 @@ from turn_queue import end_all
 
 CHECKS = Path(__file__).resolve().parents[1]
 GOES = "runs, 4 stages at a time"
-# A run that says it goes, then goes on until its input is closed, or 15 seconds where a test never comes to that.
+# A run that says it goes, with its settings TOLD names before that, then goes on until its input is closed, or 15 seconds
+# where a test never comes to that.
 RUN = """is_somebody_here() { [[ "${HERE:-}" == yes ]]; }
 take_turn "$0" "$@"
+if [[ -n "${TOLD:-}" ]]; then env | grep -E "^(${TOLD})=" | sort; fi
 echo "runs, ${VIKHA_GATE_JOBS:-4} stages at a time"
 read -t 15 -r _
 exit "${EXIT:-3}"

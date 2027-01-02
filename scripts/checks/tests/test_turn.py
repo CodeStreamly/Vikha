@@ -76,6 +76,47 @@ def test_fewer_stages_go_at_a_time_while_somebody_works_here(gate: Gate, setting
     assert until_said(gate.start(**settings), "runs, ") == f"runs, {stages} stages at a time"
 
 
+@pytest.mark.parametrize("stages", [["ruff"], ["server:test"]], ids=["light", "heavy"])
+def test_a_run_goes_at_full_speed_and_not_behind_the_other_programs(
+    gate: Gate, tmp_path: Path, stages: list[str]
+) -> None:
+    slower = tmp_path / "slower"
+    slower.mkdir()
+    for name in ("taskpolicy", "nice"):
+        (slower / name).write_text('#!/bin/bash\necho slowed\nshift 2\nexec "$@"\n', encoding="utf-8")
+        (slower / name).chmod(0o755)
+    run = gate.start(*stages, PATH=f"{slower}:{gate.env['PATH']}")
+    told, _ = run.communicate("\n", timeout=20)
+    assert [line for line in told.splitlines() if line in {"slowed", GOES}] == [GOES]
+
+
+WORKERS = ("PYTEST_XDIST_AUTO_NUM_WORKERS", "VIKHA_TEST_WORKERS", "VITEST_MAX_WORKERS")
+
+
+@pytest.mark.parametrize(
+    ("asked", "workers"),
+    [
+        ([], ["5", "5", "5"]),
+        (["ruff"], ["5", "5", "5"]),
+        (["VITEST_MAX_WORKERS=2", "server:test"], ["5", "5", "2"]),
+        (["server:mutation-changed"], []),
+        (["server:test", "server:mutation-changed"], []),
+        (["--mutation"], []),
+    ],
+)
+def test_a_set_of_tests_starts_no_more_workers_than_its_places_in_the_queue(
+    alone: Gate, asked: list[str], workers: list[str]
+) -> None:
+    for name in WORKERS:
+        alone.env.pop(name, None)
+    settings = dict(word.split("=") for word in asked if "=" in word)
+    stages = [word for word in asked if "=" not in word]
+    run = alone.start(*stages, TOLD="|".join(WORKERS), **settings)
+    told, _ = run.communicate("\n", timeout=20)
+    said_so = [line.split("=") for line in told.splitlines() if line.startswith(WORKERS)]
+    assert said_so == [list(pair) for pair in zip(WORKERS[: len(workers)], workers, strict=True)]
+
+
 def test_a_light_lane_of_before_is_no_way_past_the_queue(gate: Gate) -> None:
     first = gate.going()
     heavy = gate.start("image", VIKHA_TURN=str(gate.queue.with_name("light-a.turn")))
