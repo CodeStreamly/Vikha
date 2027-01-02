@@ -88,17 +88,24 @@ function telling(left: Response, told: { readonly last: boolean }): Response {
 }
 
 /**
+ * That there is no calendar of the team's, for a page open from before it was gone, which reads no settings without
+ * these: they go no sooner than two weeks after the release that took the calendar away.
+ */
+const NO_CALENDAR = { calendar: '', teamCalendar: null, connectsCalendar: false };
+
+/**
  * The workspace's settings as the copy runs on them, as the person may see them.
  *
  * @remarks
  * The tracker's `project` beside its `projects` is for a page open from before `projects`, which reads no settings
- * without it: it goes no sooner than two weeks after the release that brings `projects`.
+ * without it: it goes no sooner than two weeks after the release that brings `projects`. {@link NO_CALENDAR} stands by
+ * the same rule.
  */
 async function viewed(c: Ctx, services: Services): Promise<Response> {
   const view = await workspaceView(services.workspace, askerIn(c, services));
   if (view === null) return json(c, 200, { workspace: null });
   const tracker = { ...view.tracker, project: oneProject(view.tracker.projects) };
-  return json(c, 200, { workspace: { ...view, tracker } });
+  return json(c, 200, { workspace: { ...view, ...NO_CALENDAR, tracker } });
 }
 
 /**
@@ -112,9 +119,7 @@ function saved(c: Ctx, services: Services): Promise<Response> {
     const person = askingPerson(c, services);
     if (person === null) return json(c, 401, { error: 'Enter first' });
     const [change, why] = workspaceSave(text);
-    const saver = { rights: rightsIn(c), given: services.calendar.given(person.email) };
-    await services.workspace.change(change, { by: person.email.toLowerCase(), ...why }, saver);
-    if (change.teamCalendar !== null) services.calendar.saved(person.email);
+    await services.workspace.change(change, { by: person.email.toLowerCase(), ...why }, rightsIn(c));
     return afterKept(() => viewed(c, services));
   });
 }

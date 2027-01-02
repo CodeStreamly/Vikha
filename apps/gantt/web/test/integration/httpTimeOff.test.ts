@@ -27,7 +27,6 @@ function makeKept(over: Partial<KeptTimeOff> = {}): KeptTimeOff {
     state: 'asked',
     asked: '2026-12-03',
     by: null,
-    source: null,
     log: [asked],
     ...over,
   };

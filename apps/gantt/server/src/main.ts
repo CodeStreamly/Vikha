@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The entry point: `node src/main.ts` serves the chart until SIGTERM or SIGINT; `import-payments` and
- * `authorize-calendar` are commands run once.
+ * The entry point: `node src/main.ts` serves the chart until SIGTERM or SIGINT; `import-payments` is a command run
+ * once.
  */
 import { text } from 'node:stream/consumers';
 import { main } from './commands.ts';

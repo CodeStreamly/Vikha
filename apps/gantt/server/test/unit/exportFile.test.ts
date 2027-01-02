@@ -128,7 +128,7 @@ function makeFullPlan(): GanttPlan {
     timeOff: [
       makeDayAway(),
       makeKeptTimeOff({ log: [asked] }),
-      makeKeptTimeOff({ state: 'approved', source: 'calendar', log: fromCalendar }),
+      makeKeptTimeOff({ state: 'approved', log: fromCalendar }),
     ],
     items: [
       makeMilestone({ loe: true, invoice: true, blockedBy: ['AC-9'], history: [moved, ...told], labels: ['launch'] }),

@@ -5,8 +5,7 @@
  * name.
  *
  * @remarks
- * The task source names only people, never an app account. What the team's calendar says of them is taken into the time
- * off kept in Vikha (`takingIn.ts`).
+ * The task source names only people, never an app account.
  */
 import type { GanttPerson, TimeOffEntry } from '@vikha/domain';
 import { byKeys, byText } from './days.ts';

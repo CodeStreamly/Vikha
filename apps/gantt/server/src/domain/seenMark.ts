@@ -73,14 +73,6 @@ function clientSeen({ grant, name, rights }: Connection): Pick<Connection, 'gran
   return { grant, name, rights };
 }
 
-/** What of the settings moves the mark: not when the team's calendar was last read, or every reading would read each open page again. */
-function settingsMarked(workspace: WorkspaceView | null): WorkspaceView | null {
-  const calendar = workspace?.teamCalendar ?? null;
-  return workspace === null || calendar === null
-    ? workspace
-    : { ...workspace, teamCalendar: { ...calendar, syncedAt: null } };
-}
-
 /** The built plan as the viewer's page is answered it, and the problems found in it where it does not tell of them all. */
 interface BuiltTold extends Built {
   readonly found: readonly string[];
@@ -120,7 +112,7 @@ export function seenMark(shown: Shown, viewer: Viewer, digest: (text: string) =>
   const seats = membersSeen(members, { roles, rights });
   const seen = {
     ...{ name, logo, settings: shared, problems, built: plan, agentKey },
-    workspace: rights.may('settings', 'see') ? settingsMarked(workspace) : null,
+    workspace: rights.may('settings', 'see') ? workspace : null,
     members: seats,
     roles: rolesSeen(roles, seats, rights),
     connections: connections.map(clientSeen),

@@ -42,21 +42,20 @@ test('a seed with nobody in it gets the newcomer alone', () => {
   });
 });
 
-test('the demo is named as asked, Demo when nobody named it, owned by the newcomer, made as a demo on its day, and connects to no tracker or calendar', () => {
+test('the demo is named as asked, Demo when nobody named it, owned by the newcomer, made as a demo on its day, and connects to no tracker', () => {
   const start = { name: 'Lumen Works', made: '2026-12-18', seat: 'pm-1' };
   const draft = demoDraft({}, makeNewcomer({ email: 'Pat@Acme.example' }), start);
   assert.deepEqual(draft, {
     name: 'Lumen Works',
     settings: {
       tracker: { site: '', projects: [], email: '', prioritiesPage: '' },
-      timeOff: { calendarId: '' },
       team: { person: [{ name: 'Pat Lee', account: 'person-7', email: 'pat@acme.example' }] },
       origin: 'demo',
       owner: 'pat@acme.example',
       madeOn: '2026-12-18',
       caughtUpTo: '2026-12-18',
     },
-    secrets: { trackerToken: '', timeOffAddress: '' },
+    secrets: { trackerToken: '' },
   });
   assert.equal(DEMO_NAME, 'Demo');
 });

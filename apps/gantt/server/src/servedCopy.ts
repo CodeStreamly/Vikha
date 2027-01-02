@@ -12,7 +12,7 @@ import type { OwnSignIn } from './application/ownSignIn.ts';
 import type { ChangeFeed, ErrorReporter } from './application/ports.ts';
 import type { RateService } from './application/rates.ts';
 import { CopyWorkspace } from './application/workspace.ts';
-import { accountsOver, membersOf, teamOver } from './copySignIn.ts';
+import { membersOf, teamOver } from './copySignIn.ts';
 import type { Workspace } from './domain/workspace.ts';
 import { settle, tasksRoot, type Env } from './environment.ts';
 import { DbBelonging } from './infrastructure/database/belonging.ts';
@@ -44,9 +44,8 @@ export async function copyOver(given: Env, db: Kysely<Database>, has: CopyHas): 
   const folders = new WorkspaceFolders(tasksRoot(given));
   if (workspace !== null) folders.moveOldTasks(workspace.id);
   const filed = { text: null };
-  const accounts = accountsOver(given, own);
   const stores = heldStoresOver(db);
-  const ground = { env: given, db, store, storesOf: stores.of, folders, accounts, rates, reporter, filed };
+  const ground = { env: given, db, store, storesOf: stores.of, folders, rates, reporter, filed };
   const belonging = new DbBelonging(db);
   const deps = {
     ...{ store, feed, reporter, moment: new SystemMoment() },

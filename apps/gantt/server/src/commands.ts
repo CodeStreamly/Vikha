@@ -8,12 +8,9 @@
  * `import-payments` fills the empty database from the PM's payments file; `agent-key [address]` issues the key an agent
  * connects to `/mcp` with (`interface/agentKeyCommand.ts`); `open-by-name <address> <name>` lets a name open a workspace
  * whose owner's account does not get in any more (`interface/openByNameCommand.ts`); `upgrade-plan <from> <to>` answers `deploy/upgrade.sh` the
- * steps a copy takes (`interface/upgradePlan.ts`); `authorize-calendar` asks the PM's
- * consent to read the team's calendars and saves it (compose service `calendar-auth`, which publishes the port).
+ * steps a copy takes (`interface/upgradePlan.ts`).
  */
 import type { ErrorReporter, PaymentsFile } from './application/ports.ts';
-import { authorize, localServerFlow, STANDARD_OUTPUT, type Flow } from './infrastructure/calendar/consent.ts';
-import { fetchSend } from './infrastructure/http.ts';
 import { closeWithin, servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
 import { reporterFrom } from './infrastructure/telemetry/reporters.ts';
 import { agentKeyCommand } from './interface/agentKeyCommand.ts';
@@ -28,7 +25,7 @@ import { CachedBuilds } from './infrastructure/imageBuilds.ts';
 import { CachedReleases, RegistryReleases } from './infrastructure/registry.ts';
 import { EnvFileVersion, ScriptUpgrade, type Script } from './infrastructure/upgradeScript.ts';
 import { serveUpdater } from './interface/updater.ts';
-import { isOnOwnMachine, tokenFile } from './copySignIn.ts';
+import { isOnOwnMachine } from './copySignIn.ts';
 import { value, type Env } from './environment.ts';
 import { imageBuild } from './updateEnvironment.ts';
 import { secretIn, start, VERSION_FILE, wire } from './wiring.ts';
@@ -80,15 +77,6 @@ export async function startUpdater(env: Env, reporter: ErrorReporter): Promise<S
 /** Where the commands say what they did: stderr; a test may read it instead. */
 type Say = (line: string) => void;
 
-/** The real consent flow: the address to open is said on stderr. */
-const CONSENT: Flow = (clientFile, port) =>
-  localServerFlow(clientFile, port, {
-    send: fetchSend,
-    say: (line) => {
-      process.stderr.write(`${line}\n`);
-    },
-  });
-
 /** The payments file into the books, and what was added or not placed said line by line. */
 async function importInto(services: Services, file: PaymentsFile, say: Say): Promise<void> {
   const gaps = await services.money.importFile(file);
@@ -128,19 +116,6 @@ function openByName(args: readonly string[], { env, say }: World): Promise<numbe
   return overCopy(env, (served) => openByNameCommand(args, served, { isOnOwnMachine: isOnOwnMachine(env), say }));
 }
 
-/** `authorize-calendar`: the PM's consent to read the calendars, once. */
-export async function authorizeCalendar(env: Env, say: Say, flow: Flow = CONSENT): Promise<number> {
-  const client = env['GOOGLE_OAUTH_CLIENT_FILE'] ?? '/secrets/google-oauth-client.json';
-  const token = tokenFile(env);
-  await authorize({ client, token }, Number(env['OAUTH_PORT'] ?? '8765'), flow);
-  say(
-    token === STANDARD_OUTPUT
-      ? 'Printed the token: keep it as secrets/google-calendar-token.json, then docker compose up -d'
-      : `Saved ${token}. Restart the chart: docker compose up -d`,
-  );
-  return 0;
-}
-
 /** What the hooks are installed on: the process, or a test's stand-in. */
 export interface Hooked {
   on(event: 'uncaughtException' | 'unhandledRejection', listener: (error: unknown) => void): unknown;
@@ -175,8 +150,6 @@ interface World {
   readonly say: Say;
   /** Aborted to stop serving (SIGTERM, SIGINT): the server closes and the run ends with 0. */
   readonly stop: AbortSignal;
-  /** The consent flow; the real one in the browser when absent. */
-  readonly flow?: Flow;
   /** Where the hooks of errors nobody caught go; the process when absent. */
   readonly events?: Hooked;
   /** What a command reads (the upgrade manifest): standard input, from `main.ts`. */
@@ -231,7 +204,6 @@ export async function main(argv: readonly string[], world: World): Promise<numbe
   if (command === 'import-payments') return importPayments(world.env, world.say);
   if (argv[0] === 'agent-key') return agentKey(argv.slice(1), world);
   if (argv[0] === 'open-by-name') return openByName(argv.slice(1), world);
-  if (command === 'authorize-calendar') return authorizeCalendar(world.env, world.say, world.flow ?? CONSENT);
   if (command === 'updater') return serveUntilStopped(world, updaterUntilClosed);
   return serveUntilStopped(world);
 }

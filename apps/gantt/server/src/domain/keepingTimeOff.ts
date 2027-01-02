@@ -37,7 +37,7 @@ const MAX_DAYS = 1830;
 const MAX_HOURS = 24;
 
 /** The longest note or reason. */
-export const MAX_TEXT = 2000;
+const MAX_TEXT = 2000;
 
 /** What a person enters of time off. */
 export interface TimeOffSent extends TimeOffTerms {
@@ -146,7 +146,7 @@ function hoursProblem({ from, to, hours }: TimeOffTerms): string | null {
 }
 
 /** What is wrong with the days, the hours or the note; null when nothing is. */
-export function termsProblem(terms: TimeOffTerms): string | null {
+function termsProblem(terms: TimeOffTerms): string | null {
   const { from, to, note } = terms;
   if (to < from) return 'the last day cannot be before the first';
   if (dayNumber(to) - dayNumber(from) >= MAX_DAYS) return 'time off is five years long at most';
@@ -155,7 +155,7 @@ export function termsProblem(terms: TimeOffTerms): string | null {
 }
 
 /** The days, the hours, the kind and the note, as kept: the hours to a hundredth, the note with no space around it. */
-export function termsOf({ from, to, hours, kind, note }: TimeOffBefore): TimeOffBefore {
+function termsOf({ from, to, hours, kind, note }: TimeOffBefore): TimeOffBefore {
   return { from, to, hours: hours === null ? null : roundHalfEven(hours, 2), kind, note: note.trim() };
 }
 
@@ -195,7 +195,7 @@ function begun(sent: TimeOffSent, making: TimeOffMaking): MovedTimeOff['off'] {
   if (!people.has(sent.person)) throw new RefusedError('who is away is not a person of the plan');
   const state = startOf(sent.person, making);
   const by = state === 'approved' ? change.by : null;
-  return { person: sent.person, ...termsSent(sent), state, reason: '', asked: dayOf(at), by, source: null };
+  return { person: sent.person, ...termsSent(sent), state, reason: '', asked: dayOf(at), by };
 }
 
 /** Kept time off as the action leaves it; one taken back still says who decided on it. */
@@ -204,8 +204,8 @@ function moved(held: KeptTimeOff, sent: TimeOffSent, { action, by }: TimeOffChan
   const terms = action === 'timeOff.edit' ? termsSent(sent) : termsOf(held);
   const reason = action === 'timeOff.decline' ? reasonOf(sent) : '';
   const decider = action === 'timeOff.withdraw' ? held.by : by;
-  const { person, asked, source } = held;
-  return { person, ...terms, state, reason, asked, by: decider, source };
+  const { person, asked } = held;
+  return { person, ...terms, state, reason, asked, by: decider };
 }
 
 /**

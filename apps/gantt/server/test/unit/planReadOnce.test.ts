@@ -145,7 +145,7 @@ test('a rate that comes late and cannot be kept is kept at the next reading, and
   assert.deepEqual([refused, payments.fin?.rates['PLN'], reads() - before], [undefined, 0.25, 0]);
 });
 
-test('what is to be done before a reading is done before each: of the plan, of what it is drawn from and of its people', async () => {
+test('what is to be done before a reading is done before each: of the plan and of what it is drawn from', async () => {
   const { server } = await readOnce(new HeldByMany());
   const opening = vi.fn<() => Promise<void>>(() => Promise.resolve());
   server.openWith(opening);
@@ -153,10 +153,6 @@ test('what is to be done before a reading is done before each: of the plan, of w
     await reading;
     return opening.mock.calls.length;
   };
-  const counts = [
-    await askedAfter(server.last()),
-    await askedAfter(server.ground()),
-    await askedAfter(server.namedPeople()),
-  ];
-  assert.deepEqual(counts, [1, 2, 3]);
+  const counts = [await askedAfter(server.last()), await askedAfter(server.ground())];
+  assert.deepEqual(counts, [1, 2]);
 });

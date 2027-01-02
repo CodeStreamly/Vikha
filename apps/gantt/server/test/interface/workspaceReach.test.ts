@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The workspace's settings saved over HTTP by a person limited to some projects who may edit the settings: they save
- * the automations of their own projects, and are refused 403 what belongs to the whole workspace, its settings and the
- * team's calendar.
+ * the automations of their own projects, and are refused 403 what belongs to the whole workspace and its settings.
  *
  * @remarks
  * Dana (`access-1`) is a manager of Nadia's workspace who edits its settings. It keeps an automation of the site, one of
@@ -12,12 +11,12 @@
 import assert from 'node:assert/strict';
 import { workspaceMember, type WorkspaceChange, type WorkspaceMember } from '@vikha/domain';
 import { test } from 'vitest';
-import { MemoryAccounts } from '../connecting.ts';
 import type { MemoryCopy } from '../copying.ts';
 import { MemoryMembers } from '../memoryMembers.ts';
 import { makeEmail } from '../factories.ts';
-import { makeSignedInApp, sendingAsDana, type Send } from '../signedIn.ts';
-import { makeAutomation, makeSaver, makeWindowLeft } from '../workspaces.ts';
+import { makeSignedInApp, sendingAsDana } from '../signedIn.ts';
+import { makeAutomation, makeWindowLeft } from '../workspaces.ts';
+import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 /** The automations the workspace keeps: of the site, of the app and for every project. */
 const [SITE, APP, EVERY] = [
@@ -31,15 +30,10 @@ function notTheirs(does: string): readonly [number, unknown] {
   return [403, { error: `Only a person who sees every project ${does}` }];
 }
 
-/** Where the team's calendar is connected. */
-const CALENDAR = '/api/workspace/calendar';
-
-/** A save of the settings' window, any request of Dana's, and the copy they are kept in, with its calendar service. */
+/** A save of the settings' window, and the copy they are kept in. */
 interface Window {
   readonly save: (change: WorkspaceChange) => Promise<readonly [number, unknown]>;
-  readonly send: Send;
   readonly memory: MemoryCopy;
-  readonly accounts: MemoryAccounts;
 }
 
 /** The window of Nadia's workspace open to Dana, who edits its settings and sees these projects. */
@@ -50,15 +44,12 @@ async function opened(projects: WorkspaceMember['access']['projects']): Promise<
   await members.keep('workspace-1', { member, by: makeEmail('nadia'), note: '' });
   const { app, memory } = await makeSignedInApp(makeEmail('nadia'), members);
   const entry = { by: makeEmail('nadia'), comment: '', summary: 'Automations' };
-  await memory.copy.change(makeWindowLeft({ automations: [SITE, APP, EVERY] }), entry, makeSaver());
-  const [send, accounts] = [sendingAsDana({ app }), new MemoryAccounts()];
-  memory.connecting.accounts = () => accounts;
+  await memory.copy.change(makeWindowLeft({ automations: [SITE, APP, EVERY] }), entry, OWNERS_RIGHTS);
+  const send = sendingAsDana({ app });
   const why = { comment: '', summary: 'Automations' };
   return {
     save: (workspace) => send('/api/workspace', 'PUT', JSON.stringify({ workspace, why })),
-    send,
     memory,
-    accounts,
   };
 }
 
@@ -98,9 +89,8 @@ test('a person limited to the site who changes the settings beside an automation
   const answers = [
     await save(makeWindowLeft({ automations, name: 'Lumen Works' })),
     await save(makeWindowLeft({ automations, token: 'token-1' })),
-    await save(makeWindowLeft({ automations, teamCalendar: 'off' })),
   ];
-  assert.deepEqual(answers, Array(3).fill(notTheirs("changes the workspace's settings")));
+  assert.deepEqual(answers, Array(2).fill(notTheirs("changes the workspace's settings")));
   assert.deepEqual([memory.store.kept, memory.store.log.length], [before, 1]);
 });
 
@@ -113,17 +103,4 @@ test('a person who sees every project and edits the settings changes those of th
     [status, name, settings?.problems, keptIn(memory)],
     [200, 'Lumen Works', { to: 'off' }, [automations, 2]],
   );
-});
-
-test('a person limited to the site connects no calendar of the team, and reads what waits for them as anybody', async () => {
-  const { send, accounts } = await opened(['acmewebsite']);
-  const [begun, read] = [await send(CALENDAR, 'POST'), await send(CALENDAR)];
-  assert.deepEqual([begun, accounts.begun], [notTheirs("connects the team's calendar"), []]);
-  assert.deepEqual(read, [404, { error: 'No calendar is being connected; start again' }]);
-});
-
-test('a person who sees every project and edits the settings begins connecting the team’s calendar', async () => {
-  const { send, accounts } = await opened(undefined);
-  const [status] = await send(CALENDAR, 'POST');
-  assert.deepEqual([status, accounts.begun.length], [200, 1]);
 });

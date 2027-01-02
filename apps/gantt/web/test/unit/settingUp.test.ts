@@ -8,21 +8,12 @@ import { makeAutomation, makeKeptSetup, makeWorkspaceChange, makeWorkspaceView }
 void test('a workspace is Acme on its tracker with a token set, Kyiv’s time, Dana on the team; fresh each call', () => {
   const view = makeWorkspaceView();
   assert.deepEqual(
-    [
-      view.name,
-      view.tracker.site,
-      view.tracker.projects,
-      view.tracker.tokenSet,
-      view.calendar,
-      view.timezone,
-      view.team,
-    ],
+    [view.name, view.tracker.site, view.tracker.projects, view.tracker.tokenSet, view.timezone, view.team],
     [
       'Acme',
       'https://acme.example',
       ['ACME'],
       true,
-      'time-off@acme.example',
       'Europe/Kyiv',
       [{ id: 'dev-1', name: 'Dana', email: 'dana@acme.example' }],
     ],

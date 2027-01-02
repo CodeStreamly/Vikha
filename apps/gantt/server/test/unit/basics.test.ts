@@ -9,8 +9,8 @@ import { test } from 'vitest';
 import { addDays, byKeys, byText, day, isDay } from '../../src/domain/days.ts';
 import { adfText, basics, histories } from '../../src/infrastructure/atlassian/basics.ts';
 import { teamFrom } from '../../src/domain/team.ts';
-import { dayRange, isFor } from '../../src/domain/timeOff.ts';
-import { makeFields, makeTimeOff } from '../factories.ts';
+import { dayRange } from '../../src/domain/timeOff.ts';
+import { makeFields } from '../factories.ts';
 import { team } from '../support.ts';
 
 test('the basics of a full issue', () => {
@@ -114,20 +114,6 @@ test('the text of a comment keeps its lines and drops empty parts', () => {
   assert.equal(adfText('plain'), 'plain');
   assert.equal(adfText(undefined), '');
   assert.equal(adfText({ type: 'text' }), '');
-});
-
-test('an event is for a person named by a whole word, any case, any alias', () => {
-  const event = makeTimeOff({ summary: 'Vacation — kym', first: '2026-12-01' });
-  assert.equal(isFor(event, ['Kim', 'Kym']), true);
-  assert.equal(isFor({ ...event, summary: 'Vacation — Kymberly' }, ['Kym']), false);
-  assert.equal(isFor(event, ['', 'Ray']), false);
-  assert.equal(
-    isFor({ ...event, summary: '\u0412\u0456\u0434\u043f\u0443\u0441\u0442\u043a\u0430 — \u0414\u0430\u043d\u0430' }, [
-      '\u0434\u0430\u043d\u0430',
-    ]),
-    true,
-  );
-  assert.equal(isFor({ ...event, summary: 'Day off (a.b+c)' }, ['a.b+c']), true);
 });
 
 test('days off read one day or an inclusive range', () => {

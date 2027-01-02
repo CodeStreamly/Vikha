@@ -27,9 +27,10 @@ const TASKS = '20261227090945_vikha_own_tasks.sql';
 /** Why its rollback stops. */
 const KEPT = 'tasks or task_numbers holds what a workspace keeps in Vikha; keep this migration while any does';
 
-/** A workspace with its lists, «Harbor» and the fixtures' payments. */
+/** A workspace with its lists, «Harbor» and the fixtures' payments, its settings as a later migration leaves them. */
 async function planted(db: Kysely<Database>, id: string): Promise<void> {
   const scope = scopeFor(id);
+  await sql`update workspaces set settings = '{"timeOff": {"calendarId": ""}}'`.execute(db);
   await startWork({ db, scope });
   await new DbProjects(db, scope).add(() => ({ project: makeHarbor(), step: makeMade() }), null);
   await new DbPayments(db, scope).load(importedDoc(), '2026-12-01T10:00');

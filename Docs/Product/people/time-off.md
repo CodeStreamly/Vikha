@@ -16,7 +16,7 @@ message: the request and its answer are seen on the page.
   the time off. Then «Approve», or «Decline…» with a reason, which is required. Vikha moves no work by itself.
 - **Approved.** The hours you can work go down. Omar works 40 hours a week, has 24 planned for the next one and asks
   for its Thursday and Friday: until the answer the week reads «24/40 h», once approved «24/24 h». Colleagues now see
-  who is away and when, not why. A connected team calendar that Vikha may write to gets the name and the days.
+  who is away and when, not why.
 - **Declined.** Nothing changes in the plan. Until its last day passes the request stays in your card, which your
   name in your row on «People» opens, with the reason inside. It is not reopened: ask again.
 - **Changing your mind.** «Withdraw» in the request takes it back, waiting or approved, until its last day has passed.

@@ -13,7 +13,7 @@ import { workspaceSetupProps } from '../../../src/presentation/workspaceSetup.ts
 import { makeDrawnWindow, openDesignSystem } from '../../designSystem.ts';
 import { makePageDeps } from '../../drawing.ts';
 import { plan } from '../../fixtures.ts';
-import { makeTeamCalendar, makeWorkspaceView } from '../../settingUp.ts';
+import { makeWorkspaceView } from '../../settingUp.ts';
 
 const design = await openDesignSystem();
 
@@ -41,11 +41,6 @@ void test('AC1, AC2: a connected tracker is under Connections, one not connected
       ['Workspace', 'People', 'Tasks', 'Connections*', 'AI and agents', 'Rules and automations', 'System'],
     ],
   );
-});
-
-void test('a calendar the time off is read from is no service of the workspace’s: it has no page under Connections', () => {
-  const held = makeWorkspaceView({ teamCalendar: makeTeamCalendar() });
-  assert.deepEqual(menu('connections', ANSWERED, held).slice(3, 6), ['Connections*', 'Jira', 'AI and agents']);
 });
 
 void test('AC2: a tracker whose key is not kept yet is not under Connections', () => {

@@ -14,13 +14,12 @@ import { makeAutomation, makeWorkspaceHolidays, makeWorkspaceSettings } from './
 
 /** Acme's settings as its owner reads them: Trackly's address with a token set, one automation, Dana on the team. */
 export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceView {
-  const { tracker, timeOff } = makeWorkspaceSettings();
+  const { tracker } = makeWorkspaceSettings();
   return {
     name: 'Acme',
     logo: null,
     address: 'acme',
     tracker: { ...tracker, tokenSet: true, fields: null, statuses: null },
-    ...{ calendar: timeOff.calendarId, teamCalendar: null, connectsCalendar: false },
     timezone: 'Europe/Kyiv',
     holidays: makeWorkspaceHolidays(),
     team: [

@@ -21,7 +21,7 @@ one violation per rule.
   interfaces). Every action of the page and of an agent is a use case here; the HTTP handler and the MCP tool both
   call it.
 - `infrastructure/`: adapters behind the ports (PostgreSQL through Kysely, with migrations in `supabase/migrations/`;
-  Jira, Confluence, the calendars, the exchange rates, files, telemetry).
+  Jira, Confluence, the exchange rates, files, telemetry).
 - `interface/`: HTTP (Hono) and MCP (`/mcp`, the official SDK): parse, call a use case, answer. No rules here.
 - `common/`: what infrastructure and interface share without depending on each other (JSON lines on stderr).
 - `wiring.ts`: the composition root, the only place that reads the environment and wires adapters; `commands.ts` the

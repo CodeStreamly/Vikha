@@ -17,7 +17,6 @@ import {
   makeAutomation,
   makeFixed,
   makeIcon,
-  makeSaver,
   makeWindowLeft,
   makeWorkspaceHolidays,
   makeWorkspaceSettings,
@@ -35,8 +34,6 @@ function makeChangedParts(): Readonly<Record<keyof Omit<WorkspaceChange, 'automa
     address: { address: 'lumen-works' },
     tracker: { tracker: { ...makeWindowLeft().tracker, statuses: { Doing: 'In Progress' } } },
     token: { token: 'token-1' },
-    calendar: { calendar: '' },
-    teamCalendar: { teamCalendar: 'off' },
     timezone: { timezone: 'Europe/Warsaw' },
     holidays: { holidays: makeWorkspaceHolidays() },
     ai: { ai: { ...USUAL_AI, sessions: 'own' } },
@@ -46,7 +43,7 @@ function makeChangedParts(): Readonly<Record<keyof Omit<WorkspaceChange, 'automa
 
 /** The workspace after this save by one limited to the site, over the one held in a copy whose environment sets these. */
 function savedBySite(change: WorkspaceChange, held = makeKeptWorkspace(), fixed: Fixed = {}): Workspace {
-  return settingsSaved(change, makeEmail(), makeSaver({ rights: rightsOn(['site']) }))(held, fixed);
+  return settingsSaved(change, makeEmail(), rightsOn(['site']))(held, fixed);
 }
 
 /** What the save by one limited to the site is refused with; null when it is kept. */
@@ -64,7 +61,7 @@ test('a person limited to the site who changes any part of the workspace’s set
   const refused = "Only a person who sees every project changes the workspace's settings";
   assert.deepEqual(
     parts.map((part) => refusalOf(makeWindowLeft({ automations: [SITE], ...part }))),
-    Array(11).fill(refused),
+    Array(9).fill(refused),
   );
 });
 
@@ -91,9 +88,9 @@ test('settings kept in full are left when sent as kept, whatever the order of th
 });
 
 test('settings the environment sets are left when sent as the copy runs on them', () => {
-  const { site = '', project = '', email = '', prioritiesPage = '', calendar = '', timezone = '' } = makeFixed();
+  const { site = '', project = '', email = '', prioritiesPage = '', timezone = '' } = makeFixed();
   const tracker = { ...makeWindowLeft().tracker, site, projects: [project], email, prioritiesPage };
-  const sent = { ...makeWindowLeft({ automations: [SITE] }), tracker, calendar, timezone };
+  const sent = { ...makeWindowLeft({ automations: [SITE] }), tracker, timezone };
   const held = makeKeptWorkspace();
   assert.deepEqual(savedBySite(sent, held, makeFixed()), {
     ...held,

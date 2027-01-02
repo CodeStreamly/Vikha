@@ -28,7 +28,6 @@ import type { Fixed } from '../src/domain/settingsRunning.ts';
 import { StoppedMoment } from './access.ts';
 import { deleteExample, makeRecords, type MemoryRecords } from './memoryRecords.ts';
 import { sourcedTasks } from './support.ts';
-import { MemoryConnecting } from './connecting.ts';
 import { isNamedIn, MemoryMembers } from './memoryMembers.ts';
 import { namingOver } from './projects.ts';
 import { MemoryBelonging, MemoryFolders, MemoryWorkspaces } from './memoryWorkspaces.ts';
@@ -85,8 +84,6 @@ export interface MemoryCopy extends MemoryRecords {
   readonly failed: string[];
   /** The second it is, which a test may move. */
   readonly moment: StoppedMoment;
-  /** The calendar service it asks, and what it took in. */
-  readonly connecting: MemoryConnecting;
   /** What the copy is kept with, for one held beside it. */
   readonly deps: CopyDeps;
   /** The copy as signing in meets it: its team, its members and the copy's belonging say who is in, and nobody is invited. */
@@ -96,12 +93,11 @@ export interface MemoryCopy extends MemoryRecords {
 /** What the parts of a workspace are made over: the records, the demo's today, and what the environment sets. */
 interface MadeOver extends MemoryRecords {
   readonly calendar: { readonly demo: string };
-  readonly connecting: MemoryConnecting;
   readonly fixed: Fixed;
 }
 
 /** The parts of this workspace (null: of a copy that holds none) over memory. */
-function partsOver({ calendar, connecting, fixed, ...records }: MadeOver, workspace: Workspace | null): Parts {
+function partsOver({ calendar, fixed, ...records }: MadeOver, workspace: Workspace | null): Parts {
   const { payments, costs, decisions, timeOff, cards, notes, projects: store, work, ownTasks } = records;
   const settings = workspace?.settings.team ?? {};
   const team = { read: () => Promise.resolve(teamFrom(settings)) };
@@ -119,14 +115,13 @@ function partsOver({ calendar, connecting, fixed, ...records }: MadeOver, worksp
     ownTasks,
     reporter: { report: () => undefined },
   };
-  const away = connecting.sourcesOf(workspace, zone);
-  const plans = new PlanService({ tasks: tasksOf(workspace), team, clock, calendar: away, projects: store, ...kept });
+  const plans = new PlanService({ tasks: tasksOf(workspace), team, clock, projects: store, ...kept });
   const books = { payments, plans, clock };
   const [money, bought] = [new PaymentsService(books), new CostsService(costs, { ...books, team })];
   const kinds = { projects: namingOver(store, books), tasks: tasksOver(ownTasks, books) };
   const parts = { money, costs: bought, ...kinds, decisions, work };
   const own = { profiles, team, zone, clock, tracker: trackerOf(workspace), fixed: workspace === null ? {} : fixed };
-  return { plans, timeOff, cards, notes, calendars: connecting, ...parts, ...own };
+  return { plans, timeOff, cards, notes, ...parts, ...own };
 }
 
 /** The copy as signing in meets it: who is named in its workspace or belongs to one is in, and nobody is invited. */
@@ -158,9 +153,9 @@ export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}
     members.changes.splice(0, members.changes.length, ...stay);
   };
   const [said, failed]: [string[], string[]] = [[], []];
-  const [calendar, connecting] = [{ demo: '2026-12-04' }, new MemoryConnecting(records.timeOff)];
+  const calendar = { demo: '2026-12-04' };
   const partsOf = (workspace: Workspace | null): Promise<Parts> =>
-    Promise.resolve(partsOver({ ...records, calendar, connecting, fixed }, workspace));
+    Promise.resolve(partsOver({ ...records, calendar, fixed }, workspace));
   const say = (line: string): number => said.push(line);
   const moment = new StoppedMoment();
   const reporter = { report: (error: unknown): number => failed.push(String(error)) };
@@ -169,7 +164,7 @@ export async function openCopy(store = new MemoryWorkspaces(), fixed: Fixed = {}
   const copy = await CopyWorkspace.open(deps, await store.first());
   const door = doorInto(copy, { store, members, belonging });
   const kept = { store, folders, studio, members, belonging, ...records };
-  return { copy, calendar, ...kept, ...{ said, failed, moment, connecting, deps, door } };
+  return { copy, calendar, ...kept, ...{ said, failed, moment, deps, door } };
 }
 
 /** The copy holding a kept workspace with the fixtures' team, which no one owns yet, its environment setting these. */

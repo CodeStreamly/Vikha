@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The page's test data for the workspace's settings window, invented: Acme's workspace as the server answers it. */
-import type { TeamCalendar, TrackerSeen, WorkspaceChange, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
+import type { TrackerSeen, WorkspaceChange, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
 import type { GanttAutomation } from '../../design-system/index.d.ts';
 import type { ProblemsSource } from '../src/application/problems.ts';
 import type { KeptSetup } from '../src/application/setupParts.ts';
@@ -17,8 +17,8 @@ export function fakeProblems(...answers: (WorkspaceProblems | Error)[]): Problem
 }
 
 /**
- * Acme's workspace as the copy runs on it: its tracker at acme.example with a token set, a calendar, Kyiv's time and
- * Dana on the team, no AI or automation saved, problems going to Vikha's developers, nothing set by the environment, no
+ * Acme's workspace as the copy runs on it: its tracker at acme.example with a token set, Kyiv's time and Dana on
+ * the team, no AI or automation saved, problems going to Vikha's developers, nothing set by the environment, no
  * example in it; Poland's public holidays, Epiphany of 2027 worked on and the Saturday before it off for everyone;
  * `over` changes some of it.
  */
@@ -34,7 +34,6 @@ export function makeWorkspaceView(over: Partial<WorkspaceView> = {}): WorkspaceV
       fields: null,
       statuses: null,
     },
-    ...{ calendar: 'time-off@acme.example', teamCalendar: null, connectsCalendar: false },
     timezone: 'Europe/Kyiv',
     holidays: { country: 'PL', off: ['2027-01-06'], own: [{ date: '2027-01-02', name: 'Bridge day' }] },
     team: [{ id: 'dev-1', name: 'Dana', email: 'dana@acme.example' }],
@@ -88,8 +87,7 @@ export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): Worksp
   const { tracker: shown, holidays } = makeWorkspaceView();
   const { site, email, projects, prioritiesPage, fields, statuses } = shown;
   const tracker = { site, email, projects, prioritiesPage, fields, statuses };
-  const calendars = { calendar: 'time-off@acme.example', teamCalendar: null };
-  const kept = { ...calendars, ai: null, automations: [], problems: { to: 'github' } as const };
+  const kept = { ai: null, automations: [], problems: { to: 'github' } as const };
   return {
     name: 'Lumen Works',
     logo: null,
@@ -101,14 +99,4 @@ export function makeWorkspaceChange(over: Partial<WorkspaceChange> = {}): Worksp
     ...kept,
     ...over,
   };
-}
-
-/** Dana's account connected, its calendar «Time off» chosen and read at 14:05 on 3 Dec; `over` changes some of it. */
-export function makeTeamCalendar(over: Partial<TeamCalendar> = {}): TeamCalendar {
-  const calendars = [
-    { id: 'team-calendar', name: 'Time off', right: 'write' as const },
-    { id: 'holidays', name: 'Holidays', right: 'read' as const },
-  ];
-  const read = { syncedAt: '2026-12-03T14:05', why: null, unwritten: 0 };
-  return { account: 'dana@acme.example', id: 'team-calendar', calendars, ...read, ...over };
 }

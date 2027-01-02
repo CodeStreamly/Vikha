@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { changeOf, viewAfter } from '../../../src/application/setupChange.ts';
 import { setupOf } from '../../../src/application/setupParts.ts';
 import { makeEmail } from '../../fixtures.ts';
-import { makeAutomation, makeTeamCalendar, makeWorkspaceChange, makeWorkspaceView } from '../../settingUp.ts';
+import { makeAutomation, makeWorkspaceChange, makeWorkspaceView } from '../../settingUp.ts';
 
 void test('the window’s setup as it opened asks for the settings as they run, its usual fields and statuses as none', () => {
   const view = makeWorkspaceView();
@@ -70,14 +70,10 @@ void test('a status in review stands in the column of its own, and a save that l
   );
 });
 
-void test('the calendars time off is read from are no part of the setup, and any save leaves them as they are', () => {
-  const view = makeWorkspaceView({ teamCalendar: makeTeamCalendar() });
-  const shown = setupOf(view, null);
-  const change = changeOf({ ...shown, name: 'Lumen Works' }, view);
-  const { calendar, teamCalendar } = viewAfter(view, change);
-  assert.deepEqual(['calendar' in shown, 'teamCalendar' in shown], [false, false]);
-  assert.deepEqual([change.calendar, change.teamCalendar], ['time-off@acme.example', null]);
-  assert.deepEqual([calendar, teamCalendar], ['time-off@acme.example', makeTeamCalendar()]);
+void test('AC1: a save names no calendar', () => {
+  const view = makeWorkspaceView();
+  const change = changeOf({ ...setupOf(view, null), name: 'Lumen Works' }, view);
+  assert.deepEqual(['calendar' in change, 'teamCalendar' in change], [false, false]);
 });
 
 void test('the fields are sent when both the server reads are chosen, else as they run', () => {

@@ -49,9 +49,9 @@ test('the owner is found by email whatever its case; anyone else, and everyone w
   );
 });
 
-test('a draft gives something by any one tracker value, calendar, token or team, and nothing when all are empty', () => {
+test('a draft gives something by any one tracker value, token or team, and nothing when all are empty', () => {
   const tracker = { site: '', projects: [], email: '', prioritiesPage: '' };
-  const empty = makeWorkspaceSettings({ tracker, timeOff: { calendarId: '' } });
+  const empty = makeWorkspaceSettings({ tracker });
   const none = makeWorkspaceSecrets({ trackerToken: '' });
   const drafts = [
     makeWorkspaceDraft({ settings: empty, secrets: none }),
@@ -62,12 +62,10 @@ test('a draft gives something by any one tracker value, calendar, token or team,
     makeWorkspaceDraft({ settings: { ...empty, tracker: { ...tracker, projects: ['ACME'] } }, secrets: none }),
     makeWorkspaceDraft({ settings: { ...empty, tracker: { ...tracker, email: makeEmail('pm') } }, secrets: none }),
     makeWorkspaceDraft({ settings: { ...empty, tracker: { ...tracker, prioritiesPage: '42' } }, secrets: none }),
-    makeWorkspaceDraft({ settings: { ...empty, timeOff: { calendarId: 'off' } }, secrets: none }),
     makeWorkspaceDraft({ settings: empty, secrets: makeWorkspaceSecrets() }),
-    makeWorkspaceDraft({ settings: empty, secrets: makeWorkspaceSecrets({ trackerToken: '', timeOffAddress: 'x' }) }),
     makeWorkspaceDraft({ settings: { ...empty, team: makeTeamToml() }, secrets: none }),
   ];
-  assert.deepEqual(drafts.map(givesAnything), [false, true, true, true, true, true, true, true, true]);
+  assert.deepEqual(drafts.map(givesAnything), [false, true, true, true, true, true, true]);
 });
 
 test('its owner deletes the workspace by its name, spaces around it allowed; so does the copy key', () => {
@@ -105,13 +103,12 @@ function madeAs(name: string): string {
 test('AC4: a workspace a person makes is connected to nothing, owned by them, with them alone on its team', () => {
   const maker = makeNewcomer({ email: makeEmail('Pat').toUpperCase() });
   const { settings, ...rest } = madeDraft({ maker, name: '  Studio ' });
-  assert.deepEqual(rest, { name: 'Studio', secrets: { trackerToken: '', timeOffAddress: '' } });
+  assert.deepEqual(rest, { name: 'Studio', secrets: { trackerToken: '' } });
   assert.deepEqual(settings, {
     origin: 'made',
     owner: 'pat@acme.example',
     team: { person: [{ name: 'Pat Lee', account: 'person-7', email: 'pat@acme.example' }] },
     tracker: { site: '', projects: [], email: '', prioritiesPage: '' },
-    timeOff: { calendarId: '' },
   });
 });
 

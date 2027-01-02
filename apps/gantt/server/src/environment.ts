@@ -108,24 +108,19 @@ export function draftOf(env: Env): WorkspaceDraft {
     prioritiesPage: value(env, 'PRIORITIES_PAGE_ID'),
     ...USUAL_SHAPE,
   };
-  const timeOff = { calendarId: value(env, 'TIME_OFF_CALENDAR_ID') };
-  const secrets = { trackerToken: tokenIn(env), timeOffAddress: value(env, 'TIME_OFF_ICS_URL') };
-  return { name: DRAFTED_NAME, settings: { tracker, timeOff }, secrets };
+  return { name: DRAFTED_NAME, settings: { tracker }, secrets: { trackerToken: tokenIn(env) } };
 }
 
 /** The environment with the workspace's settings wherever it leaves them unset; a value it sets wins. */
 export function envWith(env: Env, workspace: Workspace): Env {
-  const { tracker, timeOff } = workspace.settings;
-  const { trackerToken, timeOffAddress } = workspace.secrets;
+  const { tracker } = workspace.settings;
   return {
     ...env,
     ATLASSIAN_SITE: value(env, 'ATLASSIAN_SITE', tracker.site),
     JIRA_PROJECT: projectsNamed(env, projectsText(tracker.projects)),
     ATLASSIAN_EMAIL: emailIn(env, tracker.email),
-    ATLASSIAN_API_TOKEN: tokenIn(env, trackerToken),
+    ATLASSIAN_API_TOKEN: tokenIn(env, workspace.secrets.trackerToken),
     PRIORITIES_PAGE_ID: value(env, 'PRIORITIES_PAGE_ID', tracker.prioritiesPage),
-    TIME_OFF_CALENDAR_ID: value(env, 'TIME_OFF_CALENDAR_ID', timeOff.calendarId),
-    TIME_OFF_ICS_URL: value(env, 'TIME_OFF_ICS_URL', timeOffAddress),
   };
 }
 
@@ -138,8 +133,6 @@ const WORKSPACE_NAMES: readonly string[] = [
   'CONFLUENCE_EMAIL',
   'CONFLUENCE_TOKEN',
   'PRIORITIES_PAGE_ID',
-  'TIME_OFF_CALENDAR_ID',
-  'TIME_OFF_ICS_URL',
 ];
 
 /**
@@ -174,7 +167,6 @@ const FIXING: readonly (readonly [FixedPart, (env: Env) => string])[] = [
   ['email', (env) => emailIn(env)],
   ['token', (env) => tokenIn(env)],
   ['prioritiesPage', (env) => value(env, 'PRIORITIES_PAGE_ID')],
-  ['calendar', (env) => value(env, 'TIME_OFF_CALENDAR_ID')],
 ];
 
 /**

@@ -27,7 +27,7 @@ import {
 import type { KeptClient, NotSignedIn, SignInAnswer, SignInAsked, SignInProof } from '../../application/signInPorts.ts';
 
 /** Where Google gives a token for a code or for a key. */
-export const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
+const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 
 /** Where Google is asked. */
 const GOOGLE: ServerMetadata = {

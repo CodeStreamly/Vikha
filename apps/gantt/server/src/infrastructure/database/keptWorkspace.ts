@@ -8,6 +8,10 @@
  * reads, since an update that does not start goes back to that release on the same data. Settings kept with `project`
  * alone are that release's: one project, told by a field where its tasks carry it. Both go no sooner than two weeks after the release that
  * brings `projects`.
+ *
+ * That release also reads no workspace without what it keeps of the team's calendar, so each is written as one that has
+ * none: `timeOff` in the settings, `timeOffAddress` among the tokens. Nothing here reads either, and both go no sooner
+ * than two weeks after the release that took the calendar away.
  */
 import { oneProject, projectsIn } from '@vikha/domain';
 import { z } from 'zod';
@@ -24,15 +28,6 @@ import {
 import type { TrackerFields, TrackerSettings, WorkspaceSecrets, WorkspaceSettings } from '../../domain/workspace.ts';
 import { USUAL_SHAPE } from '../atlassian/shape.ts';
 import { TEAM } from '../parse.ts';
-
-/** The team's calendar an account connected; its key is among the tokens. */
-const CONNECTED = z.object({
-  account: z.string(),
-  client: z.string(),
-  calendars: z.array(z.object({ id: z.string(), name: z.string(), right: z.enum(['write', 'read']) })),
-  id: z.string(),
-  by: z.string(),
-});
 
 /** The owner's last pass of the test of the copy's sign-in. */
 const SIGN_IN_PASS = z.object({
@@ -65,7 +60,6 @@ export const TRACKER = z
 /** A workspace's settings as kept. */
 export const SETTINGS: z.ZodType<WorkspaceSettings> = z.object({
   tracker: TRACKER,
-  timeOff: z.object({ calendarId: z.string(), connected: CONNECTED.optional() }),
   team: TEAM.optional(),
   origin: z.enum(['environment', 'demo', 'made']).optional(),
   owner: z.string().optional(),
@@ -81,20 +75,22 @@ export const SETTINGS: z.ZodType<WorkspaceSettings> = z.object({
   logo: LOGO.optional(),
 });
 
-/** The text a workspace's settings are kept as, its projects also as the release before reads them. */
+/** The text a workspace's settings are kept as, its projects and its want of a calendar as the release before reads them. */
 export function settingsText({ tracker, ...settings }: WorkspaceSettings): string {
-  return JSON.stringify({ ...settings, tracker: { ...tracker, project: oneProject(tracker.projects) } });
+  const before = { timeOff: { calendarId: '' }, tracker: { ...tracker, project: oneProject(tracker.projects) } };
+  return JSON.stringify({ ...settings, ...before });
 }
 
 /** A workspace's tokens, once opened. */
-export const SECRETS: z.ZodType<WorkspaceSecrets> = z.object({
-  trackerToken: z.string(),
-  timeOffAddress: z.string(),
-  calendarKey: z.string().optional(),
-});
+export const SECRETS: z.ZodType<WorkspaceSecrets> = z.object({ trackerToken: z.string() });
+
+/** The text a workspace's tokens are sealed from, its want of a calendar as the release before reads it. */
+export function secretsText(secrets: WorkspaceSecrets): string {
+  return JSON.stringify({ ...secrets, timeOffAddress: '' });
+}
 
 /** No tokens at all. */
-export const NO_SECRETS: WorkspaceSecrets = { trackerToken: '', timeOffAddress: '' };
+export const NO_SECRETS: WorkspaceSecrets = { trackerToken: '' };
 
 /**
  * Whether none of these tokens is set.
@@ -104,5 +100,5 @@ export const NO_SECRETS: WorkspaceSecrets = { trackerToken: '', timeOffAddress: 
  * values come back as `any`.
  */
 export function isNone(secrets: WorkspaceSecrets): boolean {
-  return Object.values({ ...secrets }).every((secret) => secret === undefined || secret === '');
+  return Object.values({ ...secrets }).every((secret) => secret === '');
 }

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { httpWorkspaceView } from '../../src/infrastructure/httpWorkspaceView.ts';
 import { outcomesOf } from '../calls.ts';
 import { fakeServer, makeEmail } from '../fixtures.ts';
-import { makeTeamCalendar, makeWorkspaceChange, makeWorkspaceView } from '../settingUp.ts';
+import { makeWorkspaceChange, makeWorkspaceView } from '../settingUp.ts';
 
 void test('read is GET /api/workspace and answers the workspace as the server sends it', async () => {
   const fields = { project: 'customfield_1', start: 'customfield_2' };
@@ -60,25 +60,10 @@ void test('a field the page does not read is left out; a workspace it cannot rea
   assert.deepEqual(await outcomesOf(answers, read), Array<string>(18).fill('HTTP 200'));
 });
 
-void test('#427 AC1: the team’s calendar is read as the server holds it, and whether one can be connected here', async () => {
-  const read = (workspace: unknown) => httpWorkspaceView(fakeServer(200, { workspace }).fetchFn).read();
-  const held = [
-    makeWorkspaceView({ teamCalendar: makeTeamCalendar(), connectsCalendar: true }),
-    makeWorkspaceView({ teamCalendar: makeTeamCalendar({ syncedAt: null, why: 'down', unwritten: 2 }) }),
-  ];
-  assert.deepEqual(await Promise.all(held.map(read)), held);
-  const broken = [
-    { teamCalendar: { ...makeTeamCalendar(), account: null } },
-    { teamCalendar: { ...makeTeamCalendar(), id: 7 } },
-    { teamCalendar: { ...makeTeamCalendar(), calendars: [{ id: 'team-calendar', name: 'Time off' }] } },
-    { teamCalendar: { ...makeTeamCalendar(), syncedAt: 7 } },
-    { teamCalendar: { ...makeTeamCalendar(), why: 'asleep' } },
-    { teamCalendar: { ...makeTeamCalendar(), unwritten: 'two' } },
-    { teamCalendar: 'none' },
-    { connectsCalendar: 'yes' },
-  ];
-  const answers = broken.map((part) => ({ ...makeWorkspaceView(), ...part }));
-  assert.deepEqual(await outcomesOf(answers, read), Array<string>(8).fill('HTTP 200'));
+void test('AC1: what a server of the version before still tells of a calendar is not read, and its answer stands', async () => {
+  const told = { calendar: 'team-calendar', teamCalendar: { id: 'team-calendar' }, connectsCalendar: true };
+  const s = fakeServer(200, { workspace: { ...makeWorkspaceView(), ...told } });
+  assert.deepEqual(await httpWorkspaceView(s.fetchFn).read(), makeWorkspaceView());
 });
 
 void test("the server's other refusals are the rejection", async () => {

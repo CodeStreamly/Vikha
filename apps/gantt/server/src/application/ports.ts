@@ -11,7 +11,6 @@ import type { UpdateProgress } from '../domain/updates.ts';
 import type { Opened } from './paymentPorts.ts';
 
 export type { AgentAccessStore, AgentConnections, Moment, ReturnMarks, Secrets } from './accessPorts.ts';
-export type { CalendarAccounts, CalendarRefused, CalendarsGiven } from './calendarPorts.ts';
 export type { ChangeFeed } from './changePorts.ts';
 export type { DecisionsStore, KeptDecisions } from './decisionPorts.ts';
 export type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from './paymentPorts.ts';
@@ -23,7 +22,7 @@ export type { PriorityChanging, WorkChanging, WorkReason, WorkStore } from './wo
 export type { EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';
 export type { CopyClients, SignInTrials, TrialProvider } from './signInTrialPorts.ts';
 export type { InvitationsStore, SentInvitation } from './invitationPorts.ts';
-export type { CalendarReadAt, CalendarTaken, TakenEventsStore, TimeOffCalendar, TimeOffStore } from './timeOffPorts.ts';
+export type { TimeOffStore } from './timeOffPorts.ts';
 export type { CardsStore, NotesStore, PeopleStores, PersonNote } from './peoplePorts.ts';
 export type { BuildFeed, ChannelStore, NightSwitchStore } from './updatePorts.ts';
 export type {

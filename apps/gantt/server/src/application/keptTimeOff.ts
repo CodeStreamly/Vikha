@@ -15,17 +15,13 @@ import type { GanttPlan, KeptTimeOff, TimeOffChange, TimeOffEntry } from '@vikha
 import { movedTimeOff, type MovedTimeOff, type TimeOffSent } from '../domain/keepingTimeOff.ts';
 import { isPersonReached, planSeen } from '../domain/seen.ts';
 import { timeOffAnswered } from '../domain/seenTimeOff.ts';
-import { viewerOf, type AuthoredCopy, type Saver, type SavingAsker } from './author.ts';
+import { viewerOf, type Saver, type SavingAsker } from './author.ts';
 import { NotFoundError } from './money.ts';
-import { planToSave } from './planAsked.ts';
-import type { Clock, TimeOffStore } from './ports.ts';
-import type { PlanService } from './refresh.ts';
+import { planToSave, type SavingSources } from './planAsked.ts';
+import type { TimeOffStore } from './ports.ts';
 
-/** What time off is kept with: the plan as last built, the copy that knows who asks, the clock and the store. */
-export interface TimeOffSources {
-  readonly plans: Pick<PlanService, 'last' | 'timeOffKept'>;
-  readonly copy: AuthoredCopy;
-  readonly clock: Pick<Clock, 'minute'>;
+/** What time off is kept with. */
+export interface TimeOffSources extends SavingSources {
   readonly timeOff: TimeOffStore;
 }
 
@@ -43,15 +39,13 @@ interface TimeOffBy {
 }
 
 /**
- * Keep what this change makes of the time off; returns it as far as the one asking may see it, and the team's calendar
- * follows.
+ * Keep what this change makes of the time off; returns it as far as the one asking may see it.
  *
  * @throws NotFoundError for time off or a person the one asking does not see; ConflictError when it changed since it
  * was opened; DecisionRefusedError or RefusedError as `movedTimeOff`.
  */
 export async function keepTimeOff(sources: TimeOffSources, asked: TimeOffAsked, by: TimeOffBy): Promise<TimeOffEntry> {
   const { kept, rights } = await changed(sources, asked, by);
-  void sources.plans.timeOffKept();
   return timeOffAnswered(kept, rights);
 }
 

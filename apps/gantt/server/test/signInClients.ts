@@ -26,7 +26,6 @@ import type {
 } from '../src/application/signInTrialPorts.ts';
 import type { OwnersPass } from '../src/domain/ownersPass.ts';
 import { CountingSecrets } from './access.ts';
-import { MemoryAccounts } from './connecting.ts';
 import { makeCopyClient, makeGoogle, makeReturns } from './ownSignIn.ts';
 import { KeptReports } from './serving.ts';
 
@@ -261,10 +260,7 @@ export async function beginTrial(
 /** A copy that uses this client (none by default), nothing on trial, its answers coming to these addresses. */
 export async function openSettingUp(client: ClientInUse | null = null, returns = makeReturns()): Promise<SettingUp> {
   const [clients, provider] = [new MemoryClients(client), new MemoryTrialProvider()];
-  const own = await OwnSignIn.open(clients, (kept) => ({
-    identities: makeGoogle(undefined, { client: kept }).google,
-    calendars: new MemoryAccounts(kept.id),
-  }));
+  const own = await OwnSignIn.open(clients, (kept) => makeGoogle(undefined, { client: kept }).google);
   const { trials } = clients;
   return { ...setupOver({ own, trials, provider, returns }), own, clients, trials, provider };
 }

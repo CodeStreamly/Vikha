@@ -19,7 +19,7 @@ import { namedCopyApp } from '../serving.ts';
 import { makeNameCookie } from '../switching.ts';
 import { makeEntry } from '../naming.ts';
 import { asDana, makeSignedInApp } from '../signedIn.ts';
-import { makeIcon, makeWorkspaceChange, makeWorkspaceHolidays, makeWorkspaceSettings } from '../workspaces.ts';
+import { makeIcon, makeWorkspaceChange, makeWorkspaceHolidays } from '../workspaces.ts';
 
 /** Dana as a manager of Nadia's workspace, her rights changed by hand as given: her requests. */
 async function asManager(access: WorkspaceMember['access']): ReturnType<typeof asDana> {
@@ -159,14 +159,6 @@ test('on a copy without sign-in the one entered by name saves, and nobody entere
   assert.deepEqual([nobody, ola[0], memory.store.log.length], [[401, { error: 'Enter first' }], 200, 1]);
 });
 
-test('a manager given the settings edit right is refused 403 on another calendar, and it stays as it was', async () => {
-  const send = await asManager({ areas: { settings: 'edit' } });
-  assert.deepEqual(await send('/api/workspace', 'PUT', saveOf(makeWorkspaceChange({ token: 'token-2' }))), [
-    403,
-    { error: "Only the workspace's owner changes the calendar time off is read from" },
-  ]);
-});
-
 test('#387 AC6: the largest icon the page cuts is kept and read back, and taken away again', async () => {
   const send = await asDana(makeEmail());
   const icon = makeIcon(1_398_508);
@@ -193,8 +185,7 @@ test('#387 AC6: an icon that is no PNG, JPEG or WebP picture, or is too large, i
 
 test('#387 AC7: one who may edit the settings and is not the owner gives no other address; who may not edit saves nothing', async () => {
   const [editor, other] = [await asManager({ areas: { settings: 'edit' } }), await asManager({})];
-  const calendar = makeWorkspaceSettings().timeOff.calendarId;
-  const body = saveOf(makeWorkspaceChange({ address: 'lumen-works', token: 'token-2', calendar }));
+  const body = saveOf(makeWorkspaceChange({ address: 'lumen-works', token: 'token-2' }));
   const answers = [await editor('/api/workspace', 'PUT', body), await other('/api/workspace', 'PUT', body)];
   assert.deepEqual(answers, [
     [403, { error: "Only the workspace's owner changes its address" }],

@@ -32,18 +32,18 @@ test('a copy with no name of its own at the usual port is written as a browser w
   });
 });
 
-test('#427: an answer may go on to a sign-in or to a calendar being connected, at an address of the copy alone', () => {
+test('an answer may go on to a sign-in, at an address of the copy alone', () => {
   const addresses = returnAddresses(['vikha.local', '*.vikha.local'], '63300');
   const own = [
-    ...['https://vikha.local/auth/back', 'https://vikha.local/auth/calendar', 'https://acme.vikha.local/auth/calendar'],
-    'http://127.0.0.1:63300/auth/calendar',
+    ...['https://vikha.local/auth/back', 'https://acme.vikha.local/auth/back'],
+    'http://127.0.0.1:63300/auth/back',
   ];
   const others = [
-    ...['https://evil.example/auth/calendar', 'http://vikha.local/auth/calendar', 'https://vikha.local/auth/other'],
-    ...['https://vikha.local/auth/calendar?next=x', 'https://vikha.local:8443/auth/calendar', '/auth/calendar', ''],
+    ...['https://evil.example/auth/back', 'http://vikha.local/auth/back', 'https://vikha.local/auth/other'],
+    ...['https://vikha.local/auth/back?next=x', 'https://vikha.local:8443/auth/back', '/auth/back', ''],
   ];
   assert.deepEqual(
     [own.map((address) => isReturn(addresses, address)), others.filter((address) => isReturn(addresses, address))],
-    [[true, true, true, true], []],
+    [[true, true, true], []],
   );
 });

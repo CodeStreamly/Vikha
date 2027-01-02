@@ -25,7 +25,7 @@ export interface TrackerSignIn extends TrackerAsked {
 export function signInAsked(held: Workspace, asked: TrackerAsked, fixed: Fixed): TrackerSignIn {
   const { site, email, token: typed } = asked;
   const running = settingsRunning(held, fixed);
-  const unsaid = { address: null, teamCalendar: null, automations: [] };
+  const unsaid = { address: null, automations: [] };
   const tracker = { ...running.tracker, site, email };
   refuseTouched(held, { ...running, ...unsaid, tracker, token: typed }, fixed);
   const token = typed ?? fixed.token ?? held.secrets.trackerToken;

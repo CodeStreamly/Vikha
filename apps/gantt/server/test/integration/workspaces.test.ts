@@ -12,7 +12,6 @@ import { connect } from '../../src/infrastructure/database/connection.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { DbTeam } from '../../src/infrastructure/database/team.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
-import { keptCalendar } from '../../src/domain/connectedCalendar.ts';
 import { madeDraft, type Workspace, type WorkspaceDraft } from '../../src/domain/workspace.ts';
 import {
   makeWorkspaceChanging,
@@ -22,7 +21,6 @@ import {
   makeWorkspaceSecrets,
   makeWorkspaceSettings,
 } from '../workspaces.ts';
-import { makeConnected } from '../connecting.ts';
 import { makeNewcomer } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { withMigrated } from './databases.ts';
@@ -92,36 +90,12 @@ test('the tokens are kept sealed, never as they are', async () => {
   });
 });
 
-test('#427 AC1: the calendar an account connected is read back whole, its key sealed with the other tokens', async () => {
-  await withMigrated(async (db) => {
-    const settings = makeWorkspaceSettings({ timeOff: { calendarId: '', connected: makeConnected() } });
-    const draft = makeWorkspaceDraft({ settings, secrets: makeWorkspaceSecrets({ calendarKey: 'key-1' }) });
-    await keptFirst(new DbWorkspaces(db, new Sealer(makeKey())), draft);
-    const kept = await new DbWorkspaces(db, new Sealer(makeKey())).first();
-    const { rows } = await sql<{ row: string }>`SELECT workspaces::text AS row FROM workspaces`.execute(db);
-    assert.deepEqual(kept && keptCalendar(kept), { connected: makeConnected(), key: 'key-1' });
-    assert.deepEqual(
-      rows.map(({ row }) => row.includes('key-1')),
-      [false],
-    );
-  });
-});
-
 test('a workspace with no tokens keeps none', async () => {
   await withMigrated(async (db) => {
     const draft = makeWorkspaceDraft({ secrets: makeWorkspaceSecrets({ trackerToken: '' }) });
     const kept = await keptFirst(new DbWorkspaces(db, new Sealer(makeKey())), draft);
     const { rows } = await sql<{ secrets: string | null }>`SELECT secrets FROM workspaces`.execute(db);
-    assert.deepEqual([kept.secrets, rows], [{ trackerToken: '', timeOffAddress: '' }, [{ secrets: null }]]);
-  });
-});
-
-test('a calendar key there but not set counts as no token', async () => {
-  await withMigrated(async (db) => {
-    const secrets = makeWorkspaceSecrets({ trackerToken: '', calendarKey: undefined });
-    await keptFirst(new DbWorkspaces(db, new Sealer(makeKey())), makeWorkspaceDraft({ secrets }));
-    const { rows } = await sql<{ secrets: string | null }>`SELECT secrets FROM workspaces`.execute(db);
-    assert.deepEqual(rows, [{ secrets: null }]);
+    assert.deepEqual([kept.secrets, rows], [{ trackerToken: '' }, [{ secrets: null }]]);
   });
 });
 

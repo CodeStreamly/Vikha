@@ -174,7 +174,7 @@ test('#791: a file holds the rates with neither whose they are nor what is offer
   assert.deepEqual(held, [dollars, dollars, dollars, { ...own, rates: { USD: 1, EUR: 1.15 } }, null]);
 });
 
-test('AC1: the settings carry how the tracker is read, never its account, its token, the calendar or an address', () => {
+test('AC1: the settings carry how the tracker is read, never its account, its token or an address', () => {
   assert.deepEqual(fileOf(makeRights()).settings, {
     tracker: {
       site: 'https://acme.example',

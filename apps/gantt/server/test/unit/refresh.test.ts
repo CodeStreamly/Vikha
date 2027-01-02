@@ -17,8 +17,7 @@ import { messageOf, PlanService } from '../../src/application/refresh.ts';
 import { PrioritiesUnreadError } from '../../src/domain/pullFailure.ts';
 import type { SourcedTask } from '../../src/domain/tasks.ts';
 import type { Team } from '../../src/domain/team.ts';
-import { makeCalendar, makeCalendarSources } from '../calendars.ts';
-import { makeLogEntry, makeMember, makeTimeOff } from '../factories.ts';
+import { makeLogEntry, makeMember } from '../factories.ts';
 import { makeRanking } from '../memoryRanking.ts';
 import { MemoryTasks } from '../memoryTasks.ts';
 import { KeptReports } from '../serving.ts';
@@ -123,22 +122,14 @@ test('Jira failing is an error', async () => {
   await assert.rejects(service.refresh(), /source down/);
 });
 
-test('other sources failing cost only themselves', async () => {
-  const reporter = new KeptReports();
+test('priorities that cannot be read cost only themselves', async () => {
   const sources = {
     ...planSources(new FakeTasks(sourcedTasks())),
-    priorities: makeRanking(down, reporter),
-    calendar: makeCalendarSources({ ...makeCalendar(), events: down }),
+    priorities: makeRanking(down, new KeptReports()),
   };
   const built = await new PlanService(sources).refresh();
   assert.deepEqual(built.plan.items.map((item) => item.key).sort(), ['AC-1', 'AC-2', 'AC-3', 'AC-4', 'AC-5']);
-  assert.deepEqual(
-    [
-      built.notes.includes('Priorities not read: their page could not be read'),
-      built.notes.includes('Time off calendar not read: down'),
-    ],
-    [true, true],
-  );
+  assert.ok(built.notes.includes('Priorities not read: their page could not be read'));
 });
 
 test('why the priorities were not read is said by its kind; what their page answered goes to the error report alone', async () => {
@@ -152,16 +143,6 @@ test('why the priorities were not read is said by its kind; what their page answ
   const [note] = (await service.refresh()).notes;
   assert.equal(note, 'Priorities not read: the tracker account may not read their page');
   assert.deepEqual(reporter.reports, [[unread, { action: 'read the priorities' }]]);
-});
-
-test('a calendar that answers is read once and leaves no note', async () => {
-  const sources = planSources(new FakeTasks(sourcedTasks()));
-  let reads = 0;
-  const events = () => ((reads += 1), Promise.resolve([makeTimeOff()]));
-  const calendar = makeCalendarSources({ ...makeCalendar(), events });
-  const read = await new PlanService({ ...sources, calendar }).refresh();
-  const { notes } = await new PlanService(sources).refresh();
-  assert.deepEqual([reads, read.notes], [1, notes]);
 });
 
 test('payments are attached as of the import', async () => {

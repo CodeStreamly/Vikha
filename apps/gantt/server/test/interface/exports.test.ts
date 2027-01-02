@@ -94,7 +94,7 @@ test('AC3: one who sees neither the chart nor the tasks is given their own with 
 });
 
 test('AC3: the owner’s own file holds no token, no secret address and no account the workspace signs in with', async () => {
-  const secrets = makeWorkspaceSecrets({ trackerToken: 'token-1', timeOffAddress: 'https://cal.example/private-1' });
+  const secrets = makeWorkspaceSecrets({ trackerToken: 'token-1' });
   const { copy } = await openKeptCopy({ secrets });
   const { app } = await makeSignedInApp(makeEmail(), undefined, { swapped: { workspace: copy } });
   const text = await (await app.fetch(fromDana(toCopy('/api/export')))).text();

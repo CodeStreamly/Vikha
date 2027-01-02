@@ -11,7 +11,6 @@
  */
 import {
   projectsText,
-  type AccountCalendar,
   type TaskStatus,
   type TrackerProjects,
   type WorkspaceAi,
@@ -72,34 +71,10 @@ export interface TrackerSettings {
 /** Who each person, by their email in lower case, said they are among the tracker's people; null: nobody (#274). */
 export type TrackerMatches = Readonly<Record<string, string | null>>;
 
-/** The team's calendar as an account connected it, without the key it is reached with ({@link WorkspaceSecrets}). */
-export interface ConnectedCalendar {
-  /** The account's address. */
-  readonly account: string;
-  /** The id of the copy's client the account let in: its key opens nothing through another. */
-  readonly client: string;
-  /** The account's calendars when it was connected. */
-  readonly calendars: readonly AccountCalendar[];
-  /** The id of the one chosen. */
-  readonly id: string;
-  /** Who connected it, by their email in lower case. */
-  readonly by: string;
-}
-
-/** Where the team's time off comes from. */
-interface TimeOffSettings {
-  /** The calendar's id, read through its API once the PM has given consent; empty when none. */
-  readonly calendarId: string;
-  /** The calendar an account connected, read in place of it; absent while none is. */
-  readonly connected?: ConnectedCalendar | undefined;
-}
-
 /** What a workspace connects to. */
 export interface WorkspaceSettings {
   /** The task tracker. */
   readonly tracker: TrackerSettings;
-  /** The time off calendar. */
-  readonly timeOff: TimeOffSettings;
   /** The team: its people, their norms and the time zone; absent until it is moved in from the team file. */
   readonly team?: TeamToml | undefined;
   /** Where it came from; absent in one kept before this was recorded, which the environment drafted. */
@@ -138,10 +113,6 @@ export interface WorkspaceSettings {
 export interface WorkspaceSecrets {
   /** The tracker account's API token. */
   readonly trackerToken: string;
-  /** The time off calendar's secret address, when it is read without its API. */
-  readonly timeOffAddress: string;
-  /** The key of the account that connected the team's calendar; absent while none is connected. */
-  readonly calendarKey?: string | undefined;
 }
 
 /** A workspace before it is kept. */
@@ -187,8 +158,8 @@ export function madeDraft(made: { readonly maker: Newcomer; readonly name: strin
   const [name, owner] = [givenName(made.name), made.maker.email.toLowerCase()];
   const team = { person: [cardOf(made.maker, owner)] };
   const tracker = { site: '', projects: [], email: '', prioritiesPage: '' };
-  const settings = { tracker, timeOff: { calendarId: '' }, team, origin: 'made' as const, owner };
-  return { name, settings, secrets: { trackerToken: '', timeOffAddress: '' } };
+  const settings = { tracker, team, origin: 'made' as const, owner };
+  return { name, settings, secrets: { trackerToken: '' } };
 }
 
 /** Only the workspace's owner may do this. */
@@ -207,18 +178,11 @@ function isOwnedBy(settings: OwnerAddresses, email: string): boolean {
   return settings.owner === knownAs(settings, email);
 }
 
-/** Whether a draft connects to anything: a tracker, a calendar, a token or a team. */
+/** Whether a draft connects to anything: a tracker, a token or a team. */
 export function givesAnything(draft: WorkspaceDraft): boolean {
-  const { tracker, timeOff, team } = draft.settings;
-  const values = [
-    tracker.site,
-    projectsText(tracker.projects),
-    tracker.email,
-    tracker.prioritiesPage,
-    timeOff.calendarId,
-  ];
-  const secrets = [draft.secrets.trackerToken, draft.secrets.timeOffAddress];
-  return team !== undefined || [...values, ...secrets].some((value) => value !== '');
+  const { tracker, team } = draft.settings;
+  const values = [tracker.site, projectsText(tracker.projects), tracker.email, tracker.prioritiesPage];
+  return team !== undefined || [...values, draft.secrets.trackerToken].some((value) => value !== '');
 }
 
 /** A person's role in the workspace: its owner, or a member of its team. */

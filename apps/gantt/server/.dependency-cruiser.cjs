@@ -7,7 +7,7 @@
  *
  * - domain: pure rules; imports only itself and the shared types and rules of `@vikha/domain`.
  * - application: the use cases and their ports; imports the domain and `@vikha/domain`.
- * - infrastructure: implements the ports (PostgreSQL, Jira, Confluence, the calendars, the NBU, telemetry).
+ * - infrastructure: implements the ports (PostgreSQL, Jira, Confluence, the NBU, telemetry).
  * - interface: the HTTP server (Hono); it reaches the use cases and never an adapter: the composition root hands it
  *   what it needs.
  * - common: what infrastructure and interface share without depending on each other (JSON lines on stderr).

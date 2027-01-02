@@ -14,7 +14,6 @@ import type { TokenAsk } from '../src/application/tokens.ts';
 import type { AgentClient, Connection, Grant, GrantPerson, IssuedCode, IssuedToken } from '../src/domain/access.ts';
 import type { StoredCost, StoredReceipt } from '../src/domain/stored.ts';
 import type { Team } from '../src/domain/team.ts';
-import type { TimeOff } from '../src/domain/timeOff.ts';
 import type { ReleaseUpgrade, UpgradeStep } from '../src/domain/upgrades.ts';
 import type { RawFields, RawHistory } from '../src/infrastructure/atlassian/raw.ts';
 import type { HttpRequest } from '../src/infrastructure/http.ts';
@@ -35,12 +34,6 @@ export function makeEmail(name = 'dana', domain = 'acme.example'): string {
 /** Dana, developer `dev-1`: 40 hours a week, no aliases, no email, never away. */
 export function makeMember(over: Partial<Member> = {}): Member {
   return { id: 'dev-1', name: 'Dana', weekHours: 40, aliases: [], email: '', away: [], ...over };
-}
-
-/** An event of a whole day on 2 Dec 2026 that names Danka, put in by nobody known. */
-export function makeTimeOff(over: Partial<TimeOff> = {}): TimeOff {
-  const day = { first: '2026-12-02', last: '2026-12-02', hours: null };
-  return { id: 'event-1', summary: 'Vacation — Danka', ...day, creator: '', ...over };
 }
 
 /** Makes what is said of any action: a fresh one each time, with only the parts given in place of the usual ones. */

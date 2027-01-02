@@ -1,0 +1,37 @@
+{
+  "version": "0.28.0",
+  "breaking": true,
+  "min_from": null,
+  "stop": false,
+  "summary": "Vikha reads and writes the team's calendar no more: time off is kept in Vikha alone. Gone: the calendar connected in the settings with its account and key, the one named in `.env`, and the service `calendar-auth` with its command `authorize-calendar`. Every time off that came from it stays, with its person, days, state and history, and is changed, answered and withdrawn like any other; what is put into the calendar after the update is asked for in Vikha. The events Vikha wrote there stay in the calendar. Signing in with Google stays as it was. Nothing has to be done by hand, but where the copy's own `compose.override.yaml` names `calendar-auth`: take that part out before the update: where it names no image of its own, the new version does not start and the update goes back to the old one. What may be taken out of the copy's folder, since nothing reads it any more: the lines `TIME_OFF_CALENDAR_ID` and `TIME_OFF_ICS_URL` of `.env`, and the files `secrets/google-calendar-token.json` and `secrets/google-oauth-client.json`. To end the access given in the Google account itself, the person who connected the calendar opens https://myaccount.google.com/linkedapps, chooses «Access to your Google Account», then the app, and «Remove access» (https://support.google.com/accounts/answer/13533235, read on 1 January 2027).",
+  "steps": [
+    {
+      "id": "name-the-calendar-s-settings",
+      "runs": "shell",
+      "what": "Name the calendar's settings and files left in the copy's folder, for the person to take out; the step changes none of them.",
+      "applies_if": "grep -qE '^ *(export +)?TIME_OFF_(CALENDAR_ID|ICS_URL) *[=:]' .env || test -f secrets/google-calendar-token.json || test -f secrets/google-oauth-client.json",
+      "do": "echo 'Nothing reads these any more, they may be taken out:'; grep -ohE '^ *(export +)?TIME_OFF_(CALENDAR_ID|ICS_URL) *[=:]' .env; ls secrets/google-calendar-token.json secrets/google-oauth-client.json 2>/dev/null; true",
+      "verify": "test -f .env",
+      "undo": "true"
+    }
+  ],
+  "replace": {
+    "files": ["compose.yaml", ".env.example", "INSTALL.md"],
+    "updater": false
+  },
+  "post_checks": [
+    {
+      "id": "no-calendar-connected",
+      "runs": "sql",
+      "what": "Check that no workspace keeps a calendar's id or account.",
+      "check": "SELECT NOT EXISTS (SELECT 1 FROM workspaces WHERE settings -> 'timeOff' ->> 'calendarId' <> '' OR settings -> 'timeOff' -> 'connected' IS NOT NULL)"
+    }
+  ],
+  "rollback": [
+    "Stop the app: `docker compose stop gantt`.",
+    "Load the dump `upgrade.sh` took before the update: only it still holds the calendar's id, account and key, which no rollback brings back; where Vikha's access was taken away in Google, the calendar is connected anew.",
+    "Put back what was taken out of `.env` and `secrets/`, and the `compose.yaml` of the version before.",
+    "Set `VIKHA_VERSION` in `.env` back to the version the copy ran before, then run `docker compose up -d`."
+  ],
+  "answers": ["/api/plan plan.timeOff.source"]
+}

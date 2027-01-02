@@ -17,17 +17,13 @@ import { LackingRightError, OF_PEOPLE } from '../domain/needs.ts';
 import { peopleReached } from '../domain/seen.ts';
 import type { Rights } from '../domain/rights.ts';
 import { isAgreementTold, isCardSeen, withCardSeen } from '../domain/seenCards.ts';
-import { viewerOf, type AuthoredCopy, type SavingAsker } from './author.ts';
+import { viewerOf, type SavingAsker } from './author.ts';
 import { NotFoundError } from './money.ts';
-import { planToSave } from './planAsked.ts';
-import type { CardsStore, Clock } from './ports.ts';
-import type { PlanService } from './refresh.ts';
+import { planToSave, type SavingSources } from './planAsked.ts';
+import type { CardsStore } from './ports.ts';
 
-/** What cards are kept with: the plan as last built, the copy that knows who asks, the clock and the store. */
-export interface CardSources {
-  readonly plans: Pick<PlanService, 'last'>;
-  readonly copy: AuthoredCopy;
-  readonly clock: Pick<Clock, 'minute'>;
+/** What cards are kept with. */
+export interface CardSources extends SavingSources {
   readonly cards: CardsStore;
 }
 

@@ -7,10 +7,18 @@
 import type { GanttPlan } from '@vikha/domain';
 import { planSeen, type Built } from '../domain/seen.ts';
 import { viewerOf, type Asker, type AuthoredCopy, type ReadingAsker, type Saver } from './author.ts';
+import type { Clock } from './ports.ts';
 
 /** Where the plan as last built is read; `waited` runs once it has come, when a pull or a save had to end before it. */
 export interface LastPlan {
   last(waited?: () => Promise<void>): Promise<Built>;
+}
+
+/** What a save over the plan is made with: the plan as last built, the copy that knows who asks, and the clock. */
+export interface SavingSources {
+  readonly plans: LastPlan;
+  readonly copy: AuthoredCopy;
+  readonly clock: Pick<Clock, 'minute'>;
 }
 
 /**

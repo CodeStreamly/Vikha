@@ -7,14 +7,10 @@
 import assert from 'node:assert/strict';
 import type { GanttPlan } from '@vikha/domain';
 import { test } from 'vitest';
-import type { CalendarSources } from '../../src/application/calendarReading.ts';
-import { makeCalendarSources, MemoryCalendar, readAt } from '../calendars.ts';
-import { makeTimeOff } from '../factories.ts';
 import { HeldByMany, keeping, type Save } from '../heldByMany.ts';
 import { makePlanSources } from '../moneyServices.ts';
 import { makeHarbor } from '../ownProjects.ts';
 import { MemoryPayments } from '../support.ts';
-import { MemoryTimeOff } from '../timeOff.ts';
 import { BY_ITSELF } from '../../src/application/author.ts';
 
 /** The tasks of the plan kept in Vikha. */
@@ -130,48 +126,14 @@ test('a number that cannot be asked fails the read, the plan drawn before is not
   await assert.rejects(server.last(), /^Error: the database is away$/u);
 });
 
-/** Dana's days, put into the team's calendar after it was first read. */
-const DAYS = makeTimeOff({ first: '2026-12-07', last: '2026-12-09' });
-
-/** The team's calendar, read once while it held nothing. */
-async function readEmpty(): Promise<CalendarSources & { readonly calendar: MemoryCalendar }> {
-  const calendar = new MemoryCalendar();
-  const from = makeCalendarSources(calendar, new MemoryTimeOff());
-  await from.taken.take(calendar.key, [], readAt('2026-12-03T14:00'));
-  return { ...from, calendar };
-}
-
-/** The first day of each time off that came from the calendar, and how many lines its history has. */
-const cameFrom = async ({ timeOff }: CalendarSources): Promise<(readonly [string, number])[]> =>
-  (await timeOff.all()).map(({ from, log }) => [from, log.length]);
-
-test('a plan drawn for a change told elsewhere takes no earlier reading of the calendar in over a later one', async () => {
-  const [held, calendar] = [new HeldByMany(), await readEmpty()];
-  const [server, other] = [held.server({ calendar }), held.server({ calendar })];
-  calendar.calendar.holds = [DAYS];
-  await server.last();
-  calendar.calendar.holds = [{ ...DAYS, first: '2026-12-08' }];
-  await other.last();
-  await held.told();
-  await server.last();
-  assert.deepEqual([held.reads, await cameFrom(calendar)], [3, [['2026-12-08', 2]]]);
-});
-
-test('a plan drawn for the first pull, made elsewhere, takes in what the calendar held of the people it named', async () => {
-  const [held, calendar, first] = [
-    new HeldByMany(),
-    makeCalendarSources(new MemoryCalendar(DAYS)),
-    { pull: 0, at: '' },
-  ];
+test('a plan drawn before the first pull, made through another server, is drawn anew after it', async () => {
+  const [held, first] = [new HeldByMany(), { pull: 0 }];
   const { tasks } = makePlanSources(new MemoryPayments());
-  const said = {
-    pullState: () => Promise.resolve({ source: 'Board', failure: null }),
-    ...{ pulledAt: () => Promise.resolve(first.at), standing: () => Promise.resolve(first.pull) },
-  };
-  const server = held.server({ calendar, tasks: { ...tasks, ...said } });
+  const server = held.server({ tasks: { ...tasks, standing: () => Promise.resolve(first.pull) } });
   await server.last();
-  const before = await cameFrom(calendar);
-  Object.assign(first, { pull: 1, at: '2026-12-03T14:05' });
+  const before = held.reads;
   await server.last();
-  assert.deepEqual([before, await cameFrom(calendar)], [[], [['2026-12-07', 1]]]);
+  first.pull = 1;
+  await server.last();
+  assert.deepEqual([before, held.reads], [1, 2]);
 });

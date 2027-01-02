@@ -63,10 +63,10 @@ test('AC3: a picked project is kept with its source and key, the workspace readi
     const before = await settingsKept(db);
     const whole = { ...makeKeptPick(), log: [makeMade()] };
     assert.deepEqual([await projects.pick(pickHarbor, makeBeside()), await projects.all()], [whole, [whole]]);
-    const { timeOff, tracker } = makeWorkspaceSettings();
+    const { tracker } = makeWorkspaceSettings();
     const read = { ...tracker, projects: ['ACME', 'HRB'], project: 'ACME' };
     const after = await settingsKept(db);
-    assert.deepEqual(after.settings, { timeOff, tracker: read });
+    assert.deepEqual(after.settings, { timeOff: { calendarId: '' }, tracker: read });
     assert.deepEqual(after.lines, [...before.lines, makeBeside().entry]);
   });
 });
@@ -90,7 +90,8 @@ test('a workspace that reads every project of the tracker goes on reading every 
   const every = { ...tracker, projects: 'all' as const };
   await withAcme({ settings: { ...settings, tracker: every } }, async (db, projects) => {
     await projects.pick(() => ({ project: makeKeptPick(), step: makeMade() }), makeBeside());
-    assert.deepEqual((await settingsKept(db)).settings, { ...settings, tracker: { ...every, project: '' } });
+    const tracked = { ...every, project: '' };
+    assert.deepEqual((await settingsKept(db)).settings, { ...settings, timeOff: { calendarId: '' }, tracker: tracked });
   });
 });
 

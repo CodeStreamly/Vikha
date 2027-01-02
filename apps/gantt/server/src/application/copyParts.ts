@@ -9,28 +9,11 @@ import type { CostsService } from './costs.ts';
 import type { DemoContent } from './demoPorts.ts';
 import type { OwnTasksService } from './ownTasks.ts';
 import type { PaymentsService } from './money.ts';
-import type {
-  CalendarAccounts,
-  ChangeFeed,
-  Clock,
-  DecisionsStore,
-  ErrorReporter,
-  PeopleStores,
-  TakenEventsStore,
-  TeamSource,
-  WorkStore,
-} from './ports.ts';
+import type { ChangeFeed, Clock, DecisionsStore, ErrorReporter, PeopleStores, TeamSource, WorkStore } from './ports.ts';
 import type { ProfilesService } from './profiles.ts';
 import type { ProjectsService } from './projectChanges.ts';
 import type { PlanService } from './refresh.ts';
 import type { Belonging, MembersStore, WorkspaceFiles, Workspaces } from './workspacePorts.ts';
-
-/** What the team's calendar is connected with: the service asked now, and what was taken in from each calendar. */
-export interface CalendarParts {
-  /** The accounts that can be let in; null when none can: the copy has no client of its own, or its environment sets the calendar. */
-  accounts(): CalendarAccounts | null;
-  readonly taken: TakenEventsStore;
-}
 
 /**
  * The parts of the workspace a request is served with as they are (`interface/services.ts`): its money, procurements
@@ -63,7 +46,6 @@ export interface Parts extends ServedParts {
   readonly zone: string;
   readonly clock: Clock;
   readonly fixed: Fixed;
-  readonly calendars: CalendarParts;
 }
 
 /**

@@ -27,15 +27,15 @@ type Log = KeptTimeOff['log'];
 function timeOffOf(row: Selectable<Database['time_off']>, log: Log): KeptTimeOff {
   const { id, person, first_day: from, last_day: to, kind, note, state, reason } = row;
   const hours = row.hours === null ? null : Number(row.hours);
-  const { asked_on: asked, decided_by: by, source } = row;
-  return { id, person, from, to, hours, kind, note, state, reason, asked, by, source, log };
+  const { asked_on: asked, decided_by: by } = row;
+  return { id, person, from, to, hours, kind, note, state, reason, asked, by, log };
 }
 
 /** The columns of time off as a change leaves it. */
-export function timeOffRow({ off }: MovedTimeOff): Omit<Insertable<Database['time_off']>, 'workspace_id'> {
-  const { person, from, to, hours, kind, note, state, reason, asked, by, source } = off;
+function timeOffRow({ off }: MovedTimeOff): Omit<Insertable<Database['time_off']>, 'workspace_id'> {
+  const { person, from, to, hours, kind, note, state, reason, asked, by } = off;
   const days = { first_day: from, last_day: to, hours };
-  return { person, ...days, kind, note, state, reason, asked_on: asked, decided_by: by, source };
+  return { person, ...days, kind, note, state, reason, asked_on: asked, decided_by: by };
 }
 
 /** The line with what the team's calendar did in it, when it was the calendar's. */

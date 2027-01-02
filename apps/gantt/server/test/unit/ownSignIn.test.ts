@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { OwnSignIn } from '../../src/application/ownSignIn.ts';
-import { MemoryAccounts } from '../connecting.ts';
 import { makeCopyClient, makeGoogle } from '../ownSignIn.ts';
 import { makePassing, makeToTry, MemoryClients, takeIntoUse } from '../signInClients.ts';
 
@@ -17,10 +16,7 @@ function clientNow(own: OwnSignIn): string | null {
 
 /** The copy's own sign-in over these clients. */
 function openOver(clients: MemoryClients): Promise<OwnSignIn> {
-  return OwnSignIn.open(clients, (client) => ({
-    identities: makeGoogle(undefined, { client }).google,
-    calendars: new MemoryAccounts(client.id),
-  }));
+  return OwnSignIn.open(clients, (client) => makeGoogle(undefined, { client }).google);
 }
 
 test('a copy that keeps no client has no sign-in until one is kept, then the one kept last, then none once removed', async () => {
@@ -33,16 +29,6 @@ test('a copy that keeps no client has no sign-in until one is kept, then the one
   seen.push(clientNow(own));
   await own.remove();
   assert.deepEqual([...seen, clientNow(own)], [null, 'client-1', 'client-2', null]);
-});
-
-test('#427: calendars are connected with the client kept now, and with none once it is removed', async () => {
-  const clients = new MemoryClients(makeCopyClient());
-  const own: OwnSignIn = await openOver(clients);
-  const seen = [own.calendars()?.client];
-  await takeIntoUse(own, clients.trials, makeCopyClient({ id: 'client-2' }));
-  seen.push(own.calendars()?.client);
-  await own.remove();
-  assert.deepEqual([...seen, own.calendars()], ['client-1', 'client-2', null]);
 });
 
 test('a client kept before the start signs people in from the start', async () => {

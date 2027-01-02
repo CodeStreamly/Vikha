@@ -19,7 +19,6 @@ test('a workspace drafted from the environment has every value the environment s
     email: 'pm@acme.example',
     token: 'token-1',
     prioritiesPage: '42',
-    calendar: 'time-off@acme.example',
   });
 });
 

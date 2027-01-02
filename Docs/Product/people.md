@@ -16,8 +16,6 @@ away.
 - **Days of leave.** How many a person has this year, used, waiting for a decision and left.
 - **A person's card.** Role, contacts, working hours by day and the country of their public holidays. What was agreed
   with them is seen by the person and by those who see people's contracts. Your notes on a person are seen by you alone.
-- **The team's calendar.** A Google Calendar connected earlier still gets approved time off, by the name alone, and an
-  event made there comes in as a request. It can no longer be connected in the settings, and the next release ends it.
 
 More: [How the load of a week is worked out](people/load.md) ·
 [How to ask for time off, and what happens then](people/time-off.md)

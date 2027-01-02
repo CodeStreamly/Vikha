@@ -15,12 +15,10 @@ import type { Built } from '../domain/seen.ts';
 import { pullFailureWords } from '../domain/pullFailure.ts';
 import { filled } from '../domain/values.ts';
 import type { HeldStill } from './author.ts';
-import type { CalendarState } from './calendarExchange.ts';
 import { Serial, SharedStep } from '@vikha/domain';
 import { keysNow } from '../domain/keysNow.ts';
 import { idsKeptUnder, type CalledNow } from '../domain/stored.ts';
 import { PlanDrawing, type Drawn } from './planDrawing.ts';
-import { NotConnectedError } from './ports.ts';
 import type { PlanSources } from './planSources.ts';
 
 /** The message of anything thrown, as Python's `str(exc)` gives it. */
@@ -108,8 +106,6 @@ export class PlanService {
    * workspace; a pull that fails for another reason than the one before tells them too.
    *
    * @remarks
-   * With no tracker connected the team's calendar is still read, and the last plan is drawn with it.
-   *
    * @throws an Error saying why the source could not be read in Vikha's own words, its `cause` what the source said.
    */
   async refresh(): Promise<Built> {
@@ -123,18 +119,12 @@ export class PlanService {
     try {
       this.#last = await this.#drawing.build(true);
     } catch (error) {
-      if (error instanceof NotConnectedError) await this.#calendarRead();
       const failure = await this.#failure();
       if (failure !== before) await this.#src.tell?.();
       throw failure === null ? error : new Error(pullFailureWords(failure), { cause: error });
     }
     await this.#src.tell?.();
     return this.#synced(this.#last);
-  }
-
-  /** Where there is no tracker to pull: the team's calendar read again, if there is one, and the plan drawn with it. */
-  async #calendarRead(): Promise<void> {
-    if (this.#drawing.calendar !== null) this.#last = await this.#drawing.build(false);
   }
 
   /**
@@ -152,7 +142,7 @@ export class PlanService {
         const atHand: PlanAtHand = async () => (this.#last ?? (await this.#current())).plan;
         await heldStill(atHand);
         const [saved, held] = [await save(atHand), this.#last];
-        if (held !== null) await this.#drawnAfterSave(this.#drawing.anew(held.away));
+        if (held !== null) await this.#drawnAfterSave(this.#drawing.anew(held.unread));
         return saved;
       }),
     );
@@ -191,21 +181,6 @@ export class PlanService {
         if (this.#last !== null) await this.#drawnAfterSave(this.#drawing.current(this.#last));
       }),
     );
-  }
-
-  /** The people of the plan as the tracker and the team name them, whatever they chose to be known by. */
-  namedPeople(): Promise<GanttPlan['people']> {
-    return this.#opened(async () => (await this.#current()).named);
-  }
-
-  /** How the exchange with the team's calendar stands; null without one. */
-  async calendarState(): Promise<CalendarState | null> {
-    return (await this.#drawing.calendar?.state()) ?? null;
-  }
-
-  /** The time off kept changed: ends once the team's calendar shows it, or it is known why not. */
-  async timeOffKept(): Promise<void> {
-    await this.#drawing.calendar?.write(this.#last?.plan.people ?? []);
   }
 
   /** Another server told of a change, which may be a pull: the next read makes sure of the tasks. */

@@ -72,11 +72,15 @@ test('a copy already on 0.9.0 is given no step of it', async () => {
 
 test('AC3: an edge build is planned to every upgrade file newer than the copy, and to none past its own', async () => {
   const ids = (printed: string) => records(printed).map(([kind, id]) => `${kind ?? ''} ${id ?? ''}`);
-  const [eight, nine] = [await run(['0.8.0', 'edge'], manifest()), await run(['0.9.0', 'edge'], manifest())];
-  const expected = [...OLD_NAMES.map((name) => `step 0.9.0/rename-${name}`), 'check 0.9.0/no-old-migration-names'];
-  assert.deepEqual([eight.code, ids(eight.printed), nine], [0, expected, { code: 0, printed: '', said: [] }]);
+  const [eight, last] = [await run(['0.8.0', 'edge'], manifest()), await run(['0.28.0', 'edge'], manifest())];
+  const expected = [
+    ...OLD_NAMES.map((name) => `step 0.9.0/rename-${name}`),
+    ...['step 0.28.0/name-the-calendar-s-settings', 'check 0.9.0/no-old-migration-names'],
+    'check 0.28.0/no-calendar-connected',
+  ];
+  assert.deepEqual([eight.code, ids(eight.printed), last], [0, expected, { code: 0, printed: '', said: [] }]);
   assert.deepEqual((await run(['0.4.0', 'edge'], manifest())).said, [
-    'upgrade: 0.9.0 needs a copy on 0.4.1 or newer; this one runs 0.4.0: upgrade to 0.4.1 first',
+    'upgrade: 0.28.0 needs a copy on 0.4.1 or newer; this one runs 0.4.0: upgrade to 0.4.1 first',
   ]);
 });
 

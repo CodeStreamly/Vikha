@@ -4,12 +4,12 @@
  * HTTP for the adapters: one request shape, `fetch` behind it, and retries for temporary failures.
  *
  * @remarks
- * A short hiccup of Jira or the calendar must not cost a whole refresh, so a request that fails for a temporary
+ * A short hiccup of Jira must not cost a whole refresh, so a request that fails for a temporary
  * reason is sent again after a wait. A definite answer (401, 403, 400, 404, 500) is not retried: the server has
  * spoken, waiting only delays the real error.
  */
 
-/** Seconds before a call to Jira, Confluence or the calendar is given up. */
+/** Seconds before a call to Jira or Confluence is given up. */
 export const HTTP_TIMEOUT = 30;
 
 /** Seconds to wait before each repeat; the request is tried 1 + 3 times. */

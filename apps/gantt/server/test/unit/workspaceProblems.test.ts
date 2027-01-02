@@ -10,7 +10,7 @@ import { workspaceView } from '../../src/application/workspaceView.ts';
 import { changedWorkspace } from '../../src/domain/workspaceChange.ts';
 import { makeEmail } from '../factories.ts';
 import { makeKeptWorkspace, makeNewcomer, openCopy, openKeptCopy } from '../copying.ts';
-import { makeWorkspaceChange, makeWorkspaceSettings, makeSaver } from '../workspaces.ts';
+import { makeWorkspaceChange, makeWorkspaceSettings } from '../workspaces.ts';
 import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 
 /** Why the save was made, by Nadia. */
@@ -31,7 +31,7 @@ test('AC6: a save of an admin’s e-mail is kept with who and why, and the setti
   const draft = { settings: makeWorkspaceSettings({ owner: makeEmail('nadia') }) };
   const { copy, store } = await openKeptCopy(draft);
   const problems = { to: 'email', email: makeEmail('help') } as const;
-  await copy.change(makeWorkspaceChange({ token: 'token-2', problems }), makeEntry(), makeSaver());
+  await copy.change(makeWorkspaceChange({ token: 'token-2', problems }), makeEntry(), OWNERS_RIGHTS);
   const view = await workspaceView(copy, OWNER);
   assert.deepEqual([store.kept?.settings.problems, store.log, view?.problems], [problems, [makeEntry()], problems]);
 });

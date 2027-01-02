@@ -26,7 +26,6 @@ import type { Services } from '../src/interface/services.ts';
 import { CountingSecrets, type StoppedMoment } from './access.ts';
 import type { Fetch } from './agent.ts';
 import { KeptChannel, KeptNightSwitch } from './channelFakes.ts';
-import { calendarOver } from './connecting.ts';
 import { makeKeptWorkspace, makeSeedTeam } from './copying.ts';
 import type { MemoryMembers } from './memoryMembers.ts';
 import { makeEmail } from './factories.ts';
@@ -191,12 +190,7 @@ export async function sharedCopy(host = SERVER, shared: Partial<Services> = {}):
   const keys = keysOfAll();
   const over = async (workspace: CopyWorkspace): Promise<Services> => {
     const team = new TeamAccess(workspace, first.members);
-    const own = {
-      workspace,
-      team,
-      ...keyServed(workspace, keys.of(workspace), team),
-      calendar: calendarOver(workspace, reports),
-    };
+    const own = { workspace, team, ...keyServed(workspace, keys.of(workspace), team) };
     return { ...(await services(root, reports)), ...own, updates, signIn, ...shared };
   };
   const acme = await over(workspaces.first());

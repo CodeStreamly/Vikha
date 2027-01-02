@@ -5,8 +5,8 @@
  *
  * @remarks
  * The environment, as compose.yaml and README.md give it. The workspace's settings below (the tracker, its account and
- * priorities page, the time off calendar) are moved into the first workspace on the first start and read from it
- * after that; a value set here still wins (`environment.ts`). Its tokens are sealed with the copy's key, made on the
+ * priorities page) are moved into the first workspace on the first start and read from it after that; a value set here
+ * still wins (`environment.ts`). Its tokens are sealed with the copy's key, made on the
  * first start at `VIKHA_KEY_FILE` (`CACHE_DIR`/workspace.key by default) and never put in the database. Where no disk
  * lasts, `VIKHA_KEY` gives the key (32 bytes in base64) and `VIKHA_KEY_FILE` is `none`: a start without the key stops. A
  * copy whose environment and team file give nothing starts empty: the first person to come in makes its first workspace,
@@ -18,9 +18,6 @@
  * - `JIRA_PROJECT`: the keys of the Jira projects the chart reads, comma-separated, or `*` for every one the account
  *   may see; required with the account.
  * - `PRIORITIES_PAGE_ID`: the Confluence page whose table ranks the projects; without it no priorities.
- * - The team's time off: the Google Calendar API when `TIME_OFF_CALENDAR_ID` is set and `authorize-calendar` has
- *   saved the PM's consent (`GOOGLE_CALENDAR_TOKEN_FILE`, from the OAuth client in `GOOGLE_OAUTH_CLIENT_FILE`); else
- *   the secret iCal address `TIME_OFF_ICS_URL`; else only config.toml's `away` counts.
  * - `TEAM_FILE`: config.toml (people, norms, time zone), /team/config.toml by default; moved into the workspace on
  *   the first start, read from there after that.
  * - `PAYMENTS_FILE`: the PM's payments file (/finance/payments.json), read only by `import-payments`.
@@ -85,7 +82,8 @@ import { namedOver, servicesOf, type CopyWide } from './served.ts';
 import { copyOver, ServedCopy } from './servedCopy.ts';
 import { foundUp, JsonPaymentsFile } from './infrastructure/files.ts';
 import { FrankfurterRates } from './infrastructure/frankfurter.ts';
-import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
+import { forgetCalendars } from './infrastructure/database/forgottenCalendars.ts';
+import { SystemMoment } from './infrastructure/secrets.ts';
 import { repeat } from './infrastructure/repeat.ts';
 import { CachedBuilds } from './infrastructure/imageBuilds.ts';
 import { CachedReleases, COMMITS, RegistryReleases, RELEASE_NOTES, UPDATE_GUIDE } from './infrastructure/registry.ts';
@@ -95,7 +93,6 @@ import { logLine } from './interface/log.ts';
 import { serve } from './interface/server.ts';
 import type { Services } from './interface/services.ts';
 import { startFollowing } from './application/background.ts';
-import { CalendarConnecting } from './application/calendarConnecting.ts';
 import { Queues, startQueues } from './infrastructure/database/jobs.ts';
 import { channelBy, nightSwitchBy, runningBuild } from './updateEnvironment.ts';
 import { servingUntilClosed, type Serving } from './infrastructure/shutdown.ts';
@@ -205,6 +202,7 @@ function copyWide(
 export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> {
   if (value(given, 'DATABASE_URL') === '') throw new Error('DATABASE_URL is not set');
   const db = await database(given);
+  await forgetCalendars(db, sealerOf(given), reporter);
   const own = await ownSignIn(given, db, reporter);
   const rates = ratesOver(db, reporter, () => workspaces.first());
   const changes = new DbChanges(() => listenerAt(value(given, 'DATABASE_URL'), passwordOf(given)));
@@ -212,8 +210,7 @@ export async function wire(given: Env, reporter: ErrorReporter): Promise<Wired> 
   const signInSetup = signInSetupFor(given, db, { own, reporter });
   const wide = copyWide(given, db, { reporter, workspace: workspaces.first(), signInSetup, rates });
   const named = namedOver(db, workspaces);
-  const connecting = new CalendarConnecting({ secrets: new NodeSecrets(), moment: new SystemMoment(), reporter });
-  const around = { env: given, db, wide, named, feed: changes, own, connecting };
+  const around = { env: given, db, wide, named, feed: changes, own };
   const make = (workspace: CopyWorkspace): Services => servicesOf(around, workspace);
   const found = { agents: new DbAgentWorkspaces(db), addresses: new DbWorkspaceAddresses(db) };
   const served = new ServedCopy(workspaces, make, found);

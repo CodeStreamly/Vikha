@@ -76,8 +76,8 @@ test('#427: what the calendar did in a step is kept and read back, and a step a 
       makeAsking({ kind: 'cameFromCalendar' }),
       makeAsking({ action: 'timeOff.withdraw', kind: 'deletedInCalendar' }),
     ];
-    const { id, log } = await store.add({ off: makeKeptTimeOff({ source: 'calendar' }), step: came });
-    const off = makeKeptTimeOff({ source: 'calendar', state: 'withdrawn' });
+    const { id, log } = await store.add({ off: makeKeptTimeOff(), step: came });
+    const off = makeKeptTimeOff({ state: 'withdrawn' });
     const moved = await store.move({ id, seen: 1 }, () => ({ off, step: gone }));
     const byPerson = await store.add(makeBegun({ from: '2026-12-08' }));
     assert.deepEqual([log, moved.log, byPerson.log], [[came], [came, gone], [makeAsking()]]);
@@ -156,12 +156,11 @@ test('the database itself refuses days out of order, hours of many days and a de
       await refusedBy(db, { state: 'declined', by: 'pm-1' }),
       await refusedBy(db, { state: 'approved' }),
       await refusedBy(db, { by: 'pm-1' }),
-      await refusedBy(db, { state: 'approved', source: 'calendar' }),
     ];
     const byWhom = 'time_off_decided_by_somebody';
     assert.deepEqual(refused, [
       ...['time_off_days_in_order', 'time_off_hours_of_one_day', 'time_off_reason_of_a_decline'],
-      ...[byWhom, byWhom, 'kept'],
+      ...[byWhom, byWhom],
     ]);
   });
 });
@@ -187,7 +186,7 @@ async function logColumns(db: Kysely<Database>): Promise<string[]> {
 test('#427: the rollback of what the calendar did drops that column alone and keeps every line', async () => {
   await withWorkspace(async (db) => {
     const step = makeAsking({ kind: 'cameFromCalendar', summary: 'Came from the team calendar' });
-    await new DbTimeOff(db, COPY_WORKSPACE).add({ off: makeKeptTimeOff({ source: 'calendar' }), step });
+    await new DbTimeOff(db, COPY_WORKSPACE).add({ off: makeKeptTimeOff(), step });
     for (const file of newerThan(LINE_KINDS)) await rollBack(db, file);
     const before = await logColumns(db);
     await rollBack(db, LINE_KINDS);

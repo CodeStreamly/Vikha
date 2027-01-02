@@ -5,10 +5,10 @@
  * the database once per row (an N+1) unseen.
  *
  * @remarks
- * A method handles a list when a parameter or its answer is an array, or the imported payments, a team file, what was
- * taken in from a calendar or the tasks' statuses, types and priorities. It counts as tested when an integration test that counts
- * queries (`queriesOf`) calls it by name and names its class, or a class that extends it. Private (`#`) and protected
- * methods are reached through the public ones.
+ * A method handles a list when a parameter or its answer is an array, or the imported payments, a team file, or
+ * the tasks' statuses, types and priorities. It counts as tested when an integration test that counts queries
+ * (`queriesOf`) calls it by name and names its class, or a class that extends it. Private (`#`) and protected methods
+ * are reached through the public ones.
  */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ const STORES = join(MIGRATIONS, '../../server/src/infrastructure/database');
 const INTEGRATION = join(MIGRATIONS, '../../server/test/integration');
 
 /** A type that carries many rows though it is no array. */
-const LIST_TYPES = /\[\]|\bImported\b|\bTeamToml\b|\bCalendarTaken\b|\bWorkLists\b|\bKeptWork\b/u;
+const LIST_TYPES = /\[\]|\bImported\b|\bTeamToml\b|\bWorkLists\b|\bKeptWork\b/u;
 
 /** A public method of a class: the class, what it extends, the method. */
 interface Method {
@@ -125,8 +125,6 @@ const LISTED = [
   'DbProjects.keep',
   'DbRoles.kept',
   'DbSeats.among',
-  'DbTakenEvents.take',
-  'DbTakenEvents.taken',
   'DbTimeOff.all',
   'DbWork.change',
   'DbWork.rank',

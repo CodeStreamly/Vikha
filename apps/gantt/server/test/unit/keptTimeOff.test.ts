@@ -25,17 +25,13 @@ import { makeWorkspaceSettings } from '../workspaces.ts';
 import { makeRights } from '../rights.ts';
 import { askerWith } from '../savers.ts';
 
-/** The workspace's time off, its plan showing what is kept; `told` is called when the plan is told that it changed. */
-function makeSources(timeOff: MemoryTimeOff, told: () => void = () => undefined): TimeOffSources {
+/** The workspace's time off, its plan showing what is kept. */
+function makeSources(timeOff: MemoryTimeOff): TimeOffSources {
   const settings = makeWorkspaceSettings({ team: makeSeedTeam(), owner: makeEmail('pat') });
   const copy = { held: () => makeKeptWorkspace({ settings }), team: async () => teamFrom(makeSeedTeam()) };
   const { people } = makePeopleAway(['dev-1', 'pm-1']);
   const last = async () => ({ plan: makeEmptyPlan({ people, timeOff: [...(await timeOff.all())] }), notes: [] });
-  const timeOffKept = (): Promise<void> => {
-    told();
-    return Promise.resolve();
-  };
-  return { plans: { last, timeOffKept }, copy, clock: { minute: () => '2026-12-09T14:05' }, timeOff };
+  return { plans: { last }, copy, clock: { minute: () => '2026-12-09T14:05' }, timeOff };
 }
 
 /** Dana, a member, doing this to the time off with this id (null: it begins). */
@@ -83,17 +79,6 @@ test('days the plan tells with no history are changed as they are before its fir
   const who = { asker, change: makeTimeOffChange('timeOff.withdraw') };
   const back = await keepTimeOff(told, { id: 'own', seen: 7, off: makeSentTimeOff() }, who);
   assert.equal(back.state, 'withdrawn');
-});
-
-test('#427 AC1: the team’s calendar follows each change once it is kept, and none that was refused', async () => {
-  const [timeOff, told] = [new MemoryTimeOff(), [] as number[]];
-  const sources = makeSources(timeOff, () => told.push(timeOff.kept.size));
-  const asker = askerWith(makeRights({ role: 'member', person: 'dev-1' }), makeEmail());
-  const asking = { asker, change: makeTimeOffChange('timeOff.ask') };
-  await keepTimeOff(sources, { id: null, seen: 0, off: makeSentTimeOff() }, asking);
-  const unknown = { id: 'none', seen: 0, off: makeSentTimeOff() };
-  await assert.rejects(keepTimeOff(sources, unknown, asking), NotFoundError);
-  assert.deepEqual(told, [1]);
 });
 
 test('AC5: what a colleague asked for is not found by a member, and neither is what is not kept', async () => {

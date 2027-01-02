@@ -113,7 +113,7 @@ The page does the same in Settings → the workspace's settings; what is set her
 1. **The team's Jira.** Ask the person for their Atlassian site and the keys of the Jira projects to read, then set
    in the copy's `.env`: `ATLASSIAN_SITE=https://<site>.atlassian.net`, `JIRA_PROJECT=<KEY>` (several:
    `<KEY>,<KEY>`; every one the account may see: `*`). Optional, if the person uses them:
-   `PRIORITIES_PAGE_ID` (a Confluence page that ranks the projects), `TIME_OFF_CALENDAR_ID` or `TIME_OFF_ICS_URL`.
+   `PRIORITIES_PAGE_ID` (a Confluence page that ranks the projects).
 
 2. **The Atlassian account.** The person creates an API token at
    https://id.atlassian.com/manage-profile/security/api-tokens and writes `secrets/confluence.env` themselves:

@@ -12,8 +12,7 @@ import { NotFoundError } from '../../src/application/money.ts';
 import type { NamingAsked } from '../../src/domain/changingProjects.ts';
 import { knownWith, projectNamed, projectOf } from '../../src/domain/projects.ts';
 import { projectShown } from '../../src/domain/projectShown.ts';
-import { makeCalendar, makeCalendarSources } from '../calendars.ts';
-import { makeTimeOff } from '../factories.ts';
+import { makeRanking } from '../memoryRanking.ts';
 import {
   makeKnown,
   makeLumen,
@@ -26,7 +25,8 @@ import {
 import { makePlanSources } from '../moneyServices.ts';
 import { PlanService } from '../../src/application/refresh.ts';
 import { MemoryPayments, sourcedTasks } from '../support.ts';
-import { MemoryTimeOff } from '../timeOff.ts';
+import { KeptReports } from '../serving.ts';
+import { makeKeptTimeOff, MemoryTimeOff } from '../timeOff.ts';
 import { rightsOn } from '../rights.ts';
 import { BY_ITSELF } from '../../src/application/author.ts';
 import { saverOf } from '../savers.ts';
@@ -203,14 +203,14 @@ test('the projects known and shown are each there once', () => {
   assert.deepEqual(knownWith([makeKnown()], shown), [makeKnown(), makeKnown({ id: 'app', name: 'App', sources: [] })]);
 });
 
-test('the plan is built again after a rename with the days away as last read, and a refused one builds nothing', async () => {
+test('the plan is built again after a rename with what the last pull could not read, and a refused one builds nothing', async () => {
   const copy = await renamingCopy();
-  let [events, builds] = [0, 0];
+  let [reads, builds] = [0, 0];
   const read = (): Promise<never> => {
-    events += 1;
-    return Promise.reject(new Error('the calendar is away'));
+    reads += 1;
+    return Promise.reject(new Error('the page is away'));
   };
-  const calendar = makeCalendarSources({ ...makeCalendar(), events: read });
+  const priorities = makeRanking(read, new KeptReports());
   const sources = makePlanSources(copy.payments);
   const tasks = {
     ...sources.tasks,
@@ -219,24 +219,23 @@ test('the plan is built again after a rename with the days away as last read, an
       return sources.tasks.tasks();
     },
   };
-  const plans = new PlanService({ ...sources, tasks, calendar });
-  const { notes } = await plans.last();
+  const plans = new PlanService({ ...sources, tasks, priorities });
+  const { notes } = await plans.refresh();
   assert.equal(await plans.rebuiltAfter(() => Promise.resolve('saved'), BY_ITSELF.heldStill), 'saved');
   await assert.rejects(plans.rebuiltAfter(() => Promise.reject(new Error('refused')), BY_ITSELF.heldStill));
-  assert.deepEqual([(await plans.last()).notes, events, builds], [notes, 1, 2]);
-  assert.ok(notes.some((note) => note.endsWith('the calendar is away')));
+  assert.deepEqual([(await plans.last()).notes, reads, builds], [notes, 1, 2]);
+  assert.ok(notes.some((note) => note.startsWith('Priorities not read: ')));
 });
 
 test('the days away stay on the plan after a rename, one saved before the plan was ever read too', async () => {
   const daysAfter = async (isRead: boolean): Promise<string[]> => {
-    const timeOff = new MemoryTimeOff();
-    const calendar = makeCalendarSources(makeCalendar(makeTimeOff()), timeOff);
-    const plans = new PlanService({ ...makePlanSources(new MemoryPayments()), timeOff, calendar });
+    const timeOff = new MemoryTimeOff(makeKeptTimeOff());
+    const plans = new PlanService({ ...makePlanSources(new MemoryPayments()), timeOff });
     if (isRead) await plans.last();
     await plans.rebuiltAfter(() => Promise.resolve('saved'), BY_ITSELF.heldStill);
     return (await plans.last()).plan.timeOff.map(({ note }) => note);
   };
-  const days = ['Vacation — Danka', 'Day off'];
+  const days = ['Trip', 'Day off'];
   assert.deepEqual([await daysAfter(true), await daysAfter(false)], [days, days]);
 });
 

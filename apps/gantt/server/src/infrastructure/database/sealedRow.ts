@@ -6,7 +6,7 @@ import type { KeptWorkspace } from '../../application/workspacePorts.ts';
 import type { OwnedWorkspace } from '../../domain/ownerAddresses.ts';
 import type { Workspace, WorkspaceSecrets } from '../../domain/workspace.ts';
 import type { Sealer } from '../sealing.ts';
-import { isNone, NO_SECRETS, SECRETS, SETTINGS } from './keptWorkspace.ts';
+import { isNone, NO_SECRETS, SECRETS, secretsText, SETTINGS } from './keptWorkspace.ts';
 import type { Db } from './queries.ts';
 
 /** The columns a workspace is read from. */
@@ -52,7 +52,7 @@ interface Row extends Pick<Workspace, 'id' | 'name' | 'address'> {
 
 /** The tokens sealed; null when none is set. */
 export function sealedIn(sealer: Sealer, secrets: WorkspaceSecrets): string | null {
-  return isNone(secrets) ? null : sealer.seal(JSON.stringify(secrets));
+  return isNone(secrets) ? null : sealer.seal(secretsText(secrets));
 }
 
 /**
@@ -60,7 +60,7 @@ export function sealedIn(sealer: Sealer, secrets: WorkspaceSecrets): string | nu
  *
  * @throws Error naming the key file when the tokens were sealed with another key; the cause is the sealer's refusal.
  */
-function openedBy(sealer: Sealer, sealed: string): string {
+export function openedBy(sealer: Sealer, sealed: string): string {
   try {
     return sealer.open(sealed);
   } catch (error: unknown) {

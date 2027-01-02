@@ -18,9 +18,7 @@
 # The workspace: everything workspace-specific comes from .env here (git ignores it), never from the repository.
 # Development's .env is .env.example as it is: its folders in the ignored .workspace/, made by `bash scripts/seed.sh`,
 # and the demo studio, made by the first person to sign in; a team's own copy runs from deploy/compose.yaml instead. The keys:
-#   - VIKHA_SECRETS: a folder with confluence.env (CONFLUENCE_EMAIL, CONFLUENCE_TOKEN: the Atlassian account, read
-#     only) and, for the time off calendar through the Google Calendar API, google-oauth-client.json and the
-#     consent saved once by   docker compose run --rm --service-ports calendar-auth
+#   - VIKHA_SECRETS: a folder with confluence.env (CONFLUENCE_EMAIL, CONFLUENCE_TOKEN: the Atlassian account, read only)
 #   - VIKHA_TEAM: the folder holding config.toml (people, norms, timezone). The FOLDER is mounted, not the file:
 #     git replaces a changed file with a new one, and a single-file mount keeps pointing at the old, deleted one
 #   - VIKHA_FINANCE: the folder holding payments.json, read once by `import-payments`; from then on the database
@@ -29,10 +27,9 @@
 #     (wherever the workspace chooses). After Docker was cleaned (the volumes gone): bash scripts/restore.sh, which
 #     starts the stack on an empty volume and loads the newest dump. Stop this file's services before
 #     `supabase stop`, so the stop dump still finds the database
-#   - ATLASSIAN_SITE, JIRA_PROJECT, PRIORITIES_PAGE_ID, TIME_OFF_CALENDAR_ID (or TIME_OFF_ICS_URL): which Jira,
-#     which projects (their keys, comma-separated; * for every one), which page ranks the projects, which calendar
-#     holds time off. The first start moves them, the account and the team into the workspace in the database (tokens
-#     sealed with /data/workspace.key); a value still set here wins
+#   - ATLASSIAN_SITE, JIRA_PROJECT, PRIORITIES_PAGE_ID: which Jira, which projects (their keys, comma-separated;
+#     * for every one), which page ranks the projects. The first start moves them, the account and the team into the
+#     workspace in the database (tokens sealed with /data/workspace.key); a value still set here wins
 # The database: the local Supabase stack (VK-15), started by the Supabase CLI before this file, from the repository
 # root (supabase/config.jsonc here sets its ports and services):
 #       supabase start --workdir apps/gantt
@@ -149,7 +146,6 @@ services:
       ALLOWED_HOSTS: vikha-dev.local,*.vikha-dev.local
       DATABASE_URL: postgresql://vikha@host.docker.internal:63222/postgres
       DATABASE_PASSWORD_FILE: /run/secrets/db_password
-      GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
       # Sign-in through the local Supabase stack's Auth (supabase/config.jsonc → auth): the browser goes to it on this
       # Mac, the server reaches it from the container; the key is the stack's publishable key, the same public value
       # every local stack of the CLI answers in `supabase status`.
@@ -167,7 +163,6 @@ services:
         condition: service_started
     volumes:
       - ${VIKHA_FINANCE:?set VIKHA_FINANCE in .env}:/finance:ro
-      - ${VIKHA_SECRETS}:/secrets:ro
       - ${VIKHA_TEAM:?set VIKHA_TEAM in .env}:/team:ro
       - gantt-data:/data
       - ./server/src:/app/apps/gantt/server/src:ro
@@ -180,24 +175,6 @@ services:
     labels:
       - dev.orbstack.domains=vikha-dev.local,*.vikha-dev.local
       - dev.orbstack.http-port=8080
-
-  # Once, and again only if the consent is revoked: the PM's consent to read the time off calendar. Prints an
-  # address; open it in the browser, sign in as your work account, allow; Google comes back to localhost:8765,
-  # which this service publishes, and the token is saved in the desk's me/secrets. Then `docker compose up -d`.
-  calendar-auth:
-    image: vikha:local
-    profiles: [tools]
-    command: ["node", "src/main.ts", "authorize-calendar"]
-    environment:
-      GOOGLE_OAUTH_CLIENT_FILE: /secrets/google-oauth-client.json
-      GOOGLE_CALENDAR_TOKEN_FILE: /secrets/google-calendar-token.json
-      OAUTH_PORT: "8765"
-    volumes:
-      - ${VIKHA_SECRETS}:/secrets
-      - ./server/src:/app/apps/gantt/server/src:ro
-      - ../../packages/domain/src:/app/packages/domain/src:ro
-    ports:
-      - "127.0.0.1:8765:8765"
 
 volumes:
   gantt-data: {}

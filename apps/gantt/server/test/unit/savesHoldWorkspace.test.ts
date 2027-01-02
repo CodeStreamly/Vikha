@@ -25,9 +25,7 @@ import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbSettings } from '../../src/infrastructure/database/stores.ts';
-import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
-import { readAt } from '../calendars.ts';
 import { makeRoleChange } from '../changingRoles.ts';
 import { makeAgentClient, makeEmail, makeLogEntry, makeStoredTool } from '../factories.ts';
 import { scriptedDatabase } from '../scriptedDatabase.ts';
@@ -62,7 +60,6 @@ test.each<[string, (db: Kysely<Database>) => Promise<unknown>]>([
   ['a procurement brought back', (db) => new DbCosts(db, SCOPE).restore(OPENED, BOUGHT)],
   ['time off asked for', (db) => new DbTimeOff(db, SCOPE).add({ off: makeKeptTimeOff(), step: ASKED })],
   ['time off decided', (db) => new DbTimeOff(db, SCOPE).move(OPENED, neverMade)],
-  ['what a calendar held', (db) => new DbTakenEvents(db, SCOPE).take('team-calendar', [], readAt())],
   ['a card', (db) => new DbCards(db, SCOPE).change(OPENED, neverMade)],
   ['a project made', (db) => new DbProjects(db, SCOPE).add(neverMade, null)],
   ['a project changed', (db) => new DbProjects(db, SCOPE).change(OPENED, neverMade)],

@@ -40,19 +40,18 @@ export function demoTeam(seed: TeamToml, newcomer: Newcomer, seat: string): Team
   return { ...seed, person: [...people, cardOf(newcomer, email)] };
 }
 
-/** The demo workspace for this newcomer, its owner, over the seed's team, made on its day: no tracker, no calendar, no token. */
+/** The demo workspace for this newcomer, its owner, over the seed's team, made on its day: no tracker, no token. */
 export function demoDraft(seed: TeamToml, newcomer: Newcomer, start: DemoStart): WorkspaceDraft {
   const tracker = { site: '', projects: [], email: '', prioritiesPage: '' };
   const settings = {
     tracker,
-    timeOff: { calendarId: '' },
     team: demoTeam(seed, newcomer, start.seat),
     origin: 'demo' as const,
     owner: newcomer.email.toLowerCase(),
     madeOn: start.made,
     caughtUpTo: start.made,
   };
-  return { name: start.name, settings, secrets: { trackerToken: '', timeOffAddress: '' } };
+  return { name: start.name, settings, secrets: { trackerToken: '' } };
 }
 
 /**

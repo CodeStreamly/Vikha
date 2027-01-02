@@ -5,8 +5,8 @@
  *
  * @remarks
  * The team file (config.toml, `TEAM_FILE`) is moved into the workspace on the first start. `[[person]]` `account` is the person's id (their account in the task
- * source); `name` and `aliases` are the names shown and the names a time off title may use; `email` is their work calendar account (a
- * time off event naming nobody belongs to whoever created it); `week_hours` (40 by default) is the weekly norm;
+ * source); `name` is the name shown and `aliases` the others they go by; `email` is their work account;
+ * `week_hours` (40 by default) is the weekly norm;
  * `away` adds days off; `timezone` is where «today» is counted.
  */
 import { dayRange } from './timeOff.ts';
@@ -35,7 +35,7 @@ interface Member {
   readonly name: string;
   readonly weekHours: number;
   readonly aliases: readonly string[];
-  /** Their work calendar account, lower case; empty when not given. */
+  /** Their address at work, lower case; empty when not given. */
   readonly email: string;
   readonly away: readonly (readonly [string, string])[];
 }
@@ -48,11 +48,6 @@ export interface Team {
 
 /** The hours of a week when config.toml gives none. */
 export const DEFAULT_WEEK_HOURS = 40;
-
-/** Every name a person goes by: their name, then their aliases. */
-export function namesOf(member: Member): readonly string[] {
-  return [member.name, ...member.aliases];
-}
 
 /** The team's members by their id. */
 export function byId(team: Team): ReadonlyMap<string, Member> {

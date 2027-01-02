@@ -5,12 +5,11 @@
  * workspace's settings window shows them.
  *
  * @remarks
- * No token is in it: the tracker's only as whether one is set, the calendar's secret address not at all. A save
- * from the window sends a {@link WorkspaceChange} (`PUT /api/workspace`).
+ * No token is in it: the tracker's only as whether one is set. A save from the window sends a {@link WorkspaceChange}
+ * (`PUT /api/workspace`).
  */
 import type { WorkspaceHolidays } from './holidays.ts';
 import type { TaskStatus } from './plan.ts';
-import type { TeamCalendar, TeamCalendarAsked } from './teamCalendar.ts';
 import { projectsText, type TrackerProjects } from './trackerProjects.ts';
 
 /** A person of the team as the settings list them; the email is empty when none is known. */
@@ -84,7 +83,7 @@ export type WorkspaceProblems =
 export const USUAL_PROBLEMS: WorkspaceProblems = { to: 'github' };
 
 /** A setting the copy's environment (or its team file) sets for a workspace drafted from it: it wins over the kept one. */
-export type FixedPart = 'site' | 'project' | 'email' | 'token' | 'prioritiesPage' | 'calendar' | 'timezone';
+export type FixedPart = 'site' | 'project' | 'email' | 'token' | 'prioritiesPage' | 'timezone';
 
 /** The workspace's settings as the copy runs on them. */
 export interface WorkspaceView {
@@ -94,12 +93,6 @@ export interface WorkspaceView {
   /** The workspace's own part of its address: `acme` of https://acme.vikha.local. */
   readonly address: string;
   readonly tracker: WorkspaceTracker;
-  /** The time-off calendar's id; empty when none. */
-  readonly calendar: string;
-  /** The team's calendar an account connected; null when none did. */
-  readonly teamCalendar: TeamCalendar | null;
-  /** Whether an account's calendar can be connected here. */
-  readonly connectsCalendar: boolean;
   /** The time zone the team's days are counted in. */
   readonly timezone: string;
   /** Its country's public holidays, and what it changed of them. */
@@ -129,9 +122,6 @@ export interface WorkspaceChange {
   readonly tracker: TrackerChange;
   /** A new token for the tracker's account; null keeps the one set. */
   readonly token: string | null;
-  readonly calendar: string;
-  /** The calendar connected or chosen now, or `off` to let the connected one go; null keeps what is there. */
-  readonly teamCalendar: TeamCalendarAsked | 'off' | null;
   readonly timezone: string;
   readonly holidays: WorkspaceHolidays;
   readonly ai: WorkspaceAi | null;
@@ -146,15 +136,7 @@ export interface WorkspaceWhy {
 }
 
 /** The parts the copy's environment may set, in the window's order. */
-export const FIXED_PARTS: readonly FixedPart[] = [
-  'site',
-  'project',
-  'email',
-  'token',
-  'prioritiesPage',
-  'calendar',
-  'timezone',
-];
+export const FIXED_PARTS: readonly FixedPart[] = ['site', 'project', 'email', 'token', 'prioritiesPage', 'timezone'];
 
 /** Each part the environment may set, as a change asks for it. */
 const ASKED: Readonly<Record<FixedPart, (change: WorkspaceChange) => string | null>> = {
@@ -163,7 +145,6 @@ const ASKED: Readonly<Record<FixedPart, (change: WorkspaceChange) => string | nu
   email: (change) => change.tracker.email,
   token: (change) => change.token,
   prioritiesPage: (change) => change.tracker.prioritiesPage,
-  calendar: (change) => change.calendar,
   timezone: (change) => change.timezone,
 };
 

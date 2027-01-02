@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The boundary: every byte from Jira, Confluence, the calendar and the files on disk is validated here (zod).
+ * The boundary: every byte from Jira, Confluence and the files on disk is validated here (zod).
  *
  * @remarks
  * What does not match fails here, loudly, instead of reaching the domain as an untyped value. Keys the chart does not

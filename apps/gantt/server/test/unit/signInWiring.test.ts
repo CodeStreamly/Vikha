@@ -7,15 +7,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import {
-  accountsOver,
-  membersOf,
-  signInAuth,
-  signInFor,
-  signInNowOf,
-  signInSetupFor,
-  teamOver,
-} from '../../src/copySignIn.ts';
+import { membersOf, signInAuth, signInFor, signInNowOf, signInSetupFor, teamOver } from '../../src/copySignIn.ts';
 import type { Door } from '../../src/application/signInPorts.ts';
 import { SignInSetup } from '../../src/application/signInSetup.ts';
 import { openKeptCopy } from '../copying.ts';
@@ -44,14 +36,13 @@ test('a copy with no sign-in server signs in with its own client; one whose envi
   assert.deepEqual([byOwn?.ways(), byServer?.ways()], [['google'], ['apple']]);
 });
 
-test('the copy’s own client is set up in Settings and lets calendars in, unless a sign-in server signs people in', async () => {
+test('the copy’s own client is set up in Settings, unless a sign-in server signs people in', async () => {
   const { own } = await openSettingUp(makeCopyClient());
   const [db, reporter] = [openDatabase(() => undefined), new KeptReports()];
   const kept = { VIKHA_KEY_FILE: join(folder(), 'workspace.key') };
   const byServer = { ...kept, VIKHA_SIGN_IN_URL: 'http://127.0.0.1:63221/auth/v1' };
   const [setup, none] = [kept, byServer].map((env) => signInSetupFor(env, db, { own, reporter }));
   assert.deepEqual([setup instanceof SignInSetup, none], [true, null]);
-  assert.deepEqual([accountsOver(kept, own)()?.client, accountsOver(byServer, own)()], ['client-1', null]);
 });
 
 test('the ways are the comma-separated providers named, blanks dropped', async () => {

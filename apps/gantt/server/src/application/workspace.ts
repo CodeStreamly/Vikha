@@ -27,8 +27,9 @@ import { nameAsStored } from '../domain/ownersAccount.ts';
 import { deletable, roleIn, type Deleter, type Workspace } from '../domain/workspace.ts';
 import type { WorkspaceDraft, WorkspaceRole } from '../domain/workspace.ts';
 import type { SentChange } from '../domain/projectSent.ts';
+import type { Rights } from '../domain/rights.ts';
 import type { EditIfNeeded } from '../domain/teamPlace.ts';
-import { settingsSaved, type SettingsSaver } from '../domain/workspaceChange.ts';
+import { settingsSaved } from '../domain/workspaceChange.ts';
 import { afterKept } from './afterSave.ts';
 import type { CopyDeps, Parts, Watcher } from './copyParts.ts';
 import type { EntryDoor } from './entry.ts';
@@ -211,9 +212,9 @@ export class CopyWorkspace implements EntryDoor {
     });
   }
 
-  /** Keep the settings as a save from their window by this person sets them, as {@link edit} and {@link settingsSaved} do. */
-  change(change: SentChange, entry: WorkspaceEntry, saver: SettingsSaver): Promise<Workspace> {
-    return this.edit(settingsSaved(change, entry.by, saver), entry);
+  /** Keep the settings as a save from their window by this person, with these rights, sets them, as {@link edit} and {@link settingsSaved} do. */
+  change(change: SentChange, entry: WorkspaceEntry, rights: Rights): Promise<Workspace> {
+    return this.edit(settingsSaved(change, entry.by, rights), entry);
   }
 
   /**

@@ -9,8 +9,7 @@
  * the time zone, the public holidays, the AI, the automations and where problems go (`setupProblems.ts`). A part the
  * window shows in a shape the server has no word for (a status in the backlog's or the waiting column, a due or
  * estimate field, the AI turned on) is left as the server holds it, so the window's setup after the save differs there
- * and the save names it as not kept (`setupParts.ts`). The calendars time off is read from are no part of the window:
- * every save leaves them as they are.
+ * and the save names it as not kept (`setupParts.ts`).
  */
 import {
   canonical,
@@ -105,8 +104,6 @@ export function changeOf(next: WorkspaceSetup, view: WorkspaceView): WorkspaceCh
       statuses: statusesOf(next.statuses, view.tracker.statuses),
     },
     token: jira.token === undefined || jira.token === '' ? null : jira.token,
-    calendar: view.calendar,
-    teamCalendar: null,
     timezone: next.tz,
     holidays: holidaysOf(next, view.holidays),
     ai: aiOf(next.ai, view.ai),

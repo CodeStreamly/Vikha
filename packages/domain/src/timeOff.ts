@@ -34,7 +34,10 @@ export const TIME_OFF_ACTIONS = [
 /** One of {@link TIME_OFF_ACTIONS}. */
 export type TimeOffAction = (typeof TIME_OFF_ACTIONS)[number];
 
-/** What the team's calendar did in a step nobody made: it held the event first, got it later, moved it or lost it. */
+/**
+ * What the team's calendar did in a step nobody made, while Vikha still read one: it held the event first, got it later,
+ * moved it or lost it.
+ */
 export const TIME_OFF_LINE_KINDS = [
   'wasInCalendar',
   'cameFromCalendar',
@@ -74,8 +77,6 @@ export interface KeptTimeOff extends TimeOffTerms {
   asked: string;
   /** Who decided last; null while nobody did. */
   by: string | null;
-  /** Where it came from when nobody entered it in Vikha: the team's calendar; null for any other. */
-  source: 'calendar' | null;
   log: TimeOffLine[];
 }
 

@@ -20,7 +20,6 @@ import type {
 } from '@vikha/domain';
 import { RequestRefusedError, type WorkspaceViews } from '../application/ports.ts';
 import { AddressTakenError } from '../application/workspaces.ts';
-import { teamCalendarOf } from './calendarAnswer.ts';
 import {
   answered,
   everyOf,
@@ -82,7 +81,7 @@ function teamOf(value: unknown): WorkspacePerson[] | null {
 }
 
 /** What a value holds besides the tracker and the team. */
-type Extras = Omit<WorkspaceView, 'name' | 'tracker' | 'calendar' | 'timezone' | 'team'>;
+type Extras = Omit<WorkspaceView, 'name' | 'tracker' | 'timezone' | 'team'>;
 
 /** The icon, the address and the public holidays, as a value holds them; undefined when it does not. */
 function ownOf(value: unknown): Pick<Extras, 'logo' | 'address' | 'holidays'> | undefined {
@@ -91,40 +90,31 @@ function ownOf(value: unknown): Pick<Extras, 'logo' | 'address' | 'holidays'> | 
   return !isTextOrNull(logo) || address === null || holidays === null ? undefined : { logo, address, holidays };
 }
 
-/** The team's connected calendar and whether one can be connected here, as a value holds them; undefined when it does not. */
-function calendarsOf(value: unknown): Pick<Extras, 'teamCalendar' | 'connectsCalendar'> | undefined {
-  const [teamCalendar, connects] = [teamCalendarOf(fieldOf(value, 'teamCalendar')), fieldOf(value, 'connectsCalendar')];
-  return teamCalendar === undefined || typeof connects !== 'boolean'
-    ? undefined
-    : { teamCalendar, connectsCalendar: connects };
-}
-
 /**
- * What is the workspace's own, its connected calendar, the AI, the automations, where problems go, what the environment sets and whether the
+ * What is the workspace's own, the AI, the automations, where problems go, what the environment sets and whether the
  * example is there, as a value holds them; undefined when it does not.
  */
 function extrasOf(value: unknown): Extras | undefined {
   const [ai, automations] = [aiOf(fieldOf(value, 'ai')), automationsOf(fieldOf(value, 'automations'))];
   const [problems, fixed] = [problemsOf(fieldOf(value, 'problems')), fixedOf(fieldOf(value, 'fixed'))];
-  const [own, calendars, example] = [ownOf(value), calendarsOf(value), fieldOf(value, 'example')];
-  if (own === undefined || calendars === undefined) return undefined;
-  if (ai === undefined || automations === null || fixed === null) return undefined;
+  const [own, example] = [ownOf(value), fieldOf(value, 'example')];
+  if (own === undefined || ai === undefined || automations === null || fixed === null) return undefined;
   return problems === null || typeof example !== 'boolean'
     ? undefined
-    : { ...own, ...calendars, ai, automations, problems, fixed, example };
+    : { ...own, ai, automations, problems, fixed, example };
 }
 
 /** The workspace a value holds, null for none; undefined when it is not one. */
 function viewOf(value: unknown): WorkspaceView | null | undefined {
   if (value === null) return null;
-  const [name, calendar, timezone] = [textOf(value, 'name'), textOf(value, 'calendar'), textOf(value, 'timezone')];
+  const [name, timezone] = [textOf(value, 'name'), textOf(value, 'timezone')];
   const [tracker, team, extras] = [
     trackerOf(fieldOf(value, 'tracker')),
     teamOf(fieldOf(value, 'team')),
     extrasOf(value),
   ];
-  if (name === null || calendar === null || timezone === null || tracker === null) return undefined;
-  return team === null || extras === undefined ? undefined : { name, tracker, calendar, timezone, team, ...extras };
+  if (name === null || timezone === null || tracker === null) return undefined;
+  return team === null || extras === undefined ? undefined : { name, tracker, timezone, team, ...extras };
 }
 
 /** The server's answer: the workspace, or its reason for refusing. */

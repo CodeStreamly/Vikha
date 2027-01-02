@@ -21,7 +21,7 @@ import { USUAL_SHAPE } from '../../src/infrastructure/atlassian/shape.ts';
 import { makeEmail } from '../factories.ts';
 import { makeWorkspaceDraft, makeWorkspaceEnv, makeWorkspaceSettings } from '../workspaces.ts';
 
-test("the first workspace takes today's tracker, account, priorities page and calendar from the environment", () => {
+test("the first workspace takes today's tracker, account and priorities page from the environment", () => {
   const { settings, ...draft } = draftOf(makeWorkspaceEnv());
   const { fields, statuses, ...tracker } = settings.tracker;
   assert.deepEqual(
@@ -34,27 +34,16 @@ test("the first workspace takes today's tracker, account, priorities page and ca
   );
 });
 
-test('the account named the older way and the secret calendar address are taken too', () => {
-  const env = {
-    CONFLUENCE_EMAIL: makeEmail('pm'),
-    CONFLUENCE_TOKEN: 'token-2',
-    TIME_OFF_ICS_URL: 'https://cal.example/x.ics',
-  };
-  const { settings, secrets } = draftOf(env);
-  assert.deepEqual(
-    [settings.tracker.email, secrets],
-    ['pm@acme.example', { trackerToken: 'token-2', timeOffAddress: 'https://cal.example/x.ics' }],
-  );
+test('the account named the older way is taken too', () => {
+  const { settings, secrets } = draftOf({ CONFLUENCE_EMAIL: makeEmail('pm'), CONFLUENCE_TOKEN: 'token-2' });
+  assert.deepEqual([settings.tracker.email, secrets], ['pm@acme.example', { trackerToken: 'token-2' }]);
 });
 
 test('an environment that sets nothing drafts a workspace that connects to nothing', () => {
   assert.deepEqual(draftOf({}), {
     name: 'Workspace',
-    settings: {
-      tracker: { site: '', projects: [], email: '', prioritiesPage: '', ...USUAL_SHAPE },
-      timeOff: { calendarId: '' },
-    },
-    secrets: { trackerToken: '', timeOffAddress: '' },
+    settings: { tracker: { site: '', projects: [], email: '', prioritiesPage: '', ...USUAL_SHAPE } },
+    secrets: { trackerToken: '' },
   });
 });
 
@@ -67,8 +56,6 @@ test('the kept workspace fills every value the environment leaves unset or empty
     ATLASSIAN_EMAIL: 'pm@acme.example',
     ATLASSIAN_API_TOKEN: 'token-1',
     PRIORITIES_PAGE_ID: '42',
-    TIME_OFF_CALENDAR_ID: 'time-off@acme.example',
-    TIME_OFF_ICS_URL: '',
   });
 });
 
@@ -81,18 +68,10 @@ test('a value the environment sets wins over the kept one, the older names inclu
   );
 });
 
-test('a site, a priorities page and a calendar the environment sets win over the kept ones', () => {
-  const given = {
-    ATLASSIAN_SITE: 'https://lumen.example',
-    PRIORITIES_PAGE_ID: '7',
-    TIME_OFF_CALENDAR_ID: 'lumen-off',
-    TIME_OFF_ICS_URL: 'https://cal.example/lumen.ics',
-  };
+test('a site and a priorities page the environment sets win over the kept ones', () => {
+  const given = { ATLASSIAN_SITE: 'https://lumen.example', PRIORITIES_PAGE_ID: '7' };
   const env = envWith(given, { id: 'w-1', address: 'acme', ...makeWorkspaceDraft() });
-  assert.deepEqual(
-    [env['ATLASSIAN_SITE'], env['PRIORITIES_PAGE_ID'], env['TIME_OFF_CALENDAR_ID'], env['TIME_OFF_ICS_URL']],
-    ['https://lumen.example', '7', 'lumen-off', 'https://cal.example/lumen.ics'],
-  );
+  assert.deepEqual([env['ATLASSIAN_SITE'], env['PRIORITIES_PAGE_ID']], ['https://lumen.example', '7']);
 });
 
 test('JIRA_PROJECT takes several projects between commas: drafted, run on and read as a list', () => {
@@ -144,36 +123,23 @@ test("a workspace drafted from the environment, or one that does not say, runs w
   );
 });
 
-test("a demo runs with its own settings only: none of the environment's tracker, account or calendar", () => {
+test("a demo runs with its own settings only: none of the environment's tracker or account", () => {
   const given = { ...makeWorkspaceEnv(), CONFLUENCE_EMAIL: makeEmail('ops'), CONFLUENCE_TOKEN: 't', PORT: '8080' };
   const tracker = { site: '', projects: [], email: '', prioritiesPage: '' };
-  const settings = makeWorkspaceSettings({ origin: 'demo', tracker, timeOff: { calendarId: '' } });
-  const secrets = { trackerToken: '', timeOffAddress: '' };
-  assert.deepEqual(
-    envFor(
-      { ...given, TIME_OFF_ICS_URL: 'https://cal.example/x.ics' },
-      { id: 'w-2', address: 'demo', ...makeWorkspaceDraft({ settings, secrets }) },
-    ),
-    {
-      PORT: '8080',
-      ATLASSIAN_SITE: '',
-      JIRA_PROJECT: '',
-      ATLASSIAN_EMAIL: '',
-      ATLASSIAN_API_TOKEN: '',
-      PRIORITIES_PAGE_ID: '',
-      TIME_OFF_CALENDAR_ID: '',
-      TIME_OFF_ICS_URL: '',
-    },
-  );
+  const settings = makeWorkspaceSettings({ origin: 'demo', tracker });
+  const secrets = { trackerToken: '' };
+  assert.deepEqual(envFor(given, { id: 'w-2', address: 'demo', ...makeWorkspaceDraft({ settings, secrets }) }), {
+    PORT: '8080',
+    ATLASSIAN_SITE: '',
+    JIRA_PROJECT: '',
+    ATLASSIAN_EMAIL: '',
+    ATLASSIAN_API_TOKEN: '',
+    PRIORITIES_PAGE_ID: '',
+  });
 });
 
 test("an empty copy runs with none of the environment's names of a workspace's settings", () => {
-  assert.deepEqual(
-    envFor({ ...makeWorkspaceEnv(), TIME_OFF_ICS_URL: 'https://cal.example/x.ics', PORT: '8080' }, null),
-    {
-      PORT: '8080',
-    },
-  );
+  assert.deepEqual(envFor({ ...makeWorkspaceEnv(), PORT: '8080' }, null), { PORT: '8080' });
 });
 
 test("the tracker's shape is the workspace's, and the usual one in an empty copy", () => {

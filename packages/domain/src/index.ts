@@ -81,7 +81,6 @@ export { adds, assigns, beyond, changesRole, type RoleLack } from './rolesGiven.
 export { memberBack, memberGiven, memberMoved } from './membersKept.ts';
 export { alters, passes, removes, type AccessFinding } from './rolesPassed.ts';
 export type * from './settings.ts';
-export type * from './teamCalendar.ts';
 export { Serial, SharedStep } from './serial.ts';
 export { isTaken, TIME_OFF_ACTIONS, TIME_OFF_KINDS, TIME_OFF_LINE_KINDS, TIME_OFF_STATES } from './timeOff.ts';
 export type * from './timeOff.ts';

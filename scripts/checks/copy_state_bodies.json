@@ -39,8 +39,6 @@
         "statuses": null
       },
       "token": "the token, from the script",
-      "calendar": "",
-      "teamCalendar": null,
       "timezone": "Europe/Lisbon",
       "holidays": { "country": "none", "off": [], "own": [] },
       "ai": null,

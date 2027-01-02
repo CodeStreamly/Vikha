@@ -12,11 +12,9 @@ import {
   PostgresQueryCompiler,
   type LogEvent,
 } from 'kysely';
-import { CalendarConnecting } from '../src/application/calendarConnecting.ts';
 import type { Database } from '../src/infrastructure/database/schema.ts';
 import type { Services } from '../src/interface/services.ts';
 import { servicesOf } from '../src/served.ts';
-import { CountingSecrets, StoppedMoment } from './access.ts';
 import { MemoryFeed } from './changing.ts';
 import { openCopy, type MemoryCopy } from './copying.ts';
 import { MemoryEnteredNames } from './naming.ts';
@@ -70,7 +68,6 @@ export async function serveEmpty({
     },
     feed: new MemoryFeed(),
     own: signing.own,
-    connecting: new CalendarConnecting({ secrets: new CountingSecrets(), moment: new StoppedMoment(), reporter }),
   };
   const again = (): Services => servicesOf(around, memory.copy);
   return { memory, served: again(), again, read, signing };

@@ -39,7 +39,6 @@ import { without } from './recording.ts';
 import { withPeopleReached } from './seenPeople.ts';
 import { withPrioritiesSeen } from './seenPriorities.ts';
 import { LEFT_OUT_NOTE } from './taskPrefix.ts';
-import { TIME_OFF_NOTE } from './timeOff.ts';
 
 /** A plan, and what could not be read or placed while building it. */
 export interface Built {
@@ -114,7 +113,6 @@ export function builtSeen({ plan, notes }: Built, viewer: Viewer): Built {
   const telling = [
     { start: LEFT_OUT_NOTE, isTold: rights.sees(null) },
     { start: PAYMENTS_NOTE, isTold: rights.sees(null) && rights.may('payments', 'see', null) },
-    { start: TIME_OFF_NOTE, isTold: rights.mayFor('timeOff', 'see', null) },
   ];
   const seen = notes.filter((note) => telling.every(({ start, isTold }) => isTold || !note.startsWith(start)));
   return { plan: planSeen(plan, viewer), notes: seen };

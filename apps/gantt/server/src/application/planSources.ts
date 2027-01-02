@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** What the plan is built from, as the ports it is read through. */
-import type { CalendarSources } from './calendarReading.ts';
 import type { RecordSources } from './planRecords.ts';
 import type { Clock, ErrorReporter, OwnTasksStore, ProjectsStore, TaskSource, TeamSource } from './ports.ts';
 import type { RankingRead } from './projectRankingPorts.ts';
@@ -14,8 +13,6 @@ export interface PlanSources extends RecordSources {
   readonly team: TeamSource;
   readonly clock: Clock;
   readonly priorities?: RankingRead | null;
-  /** The team's calendar and what is taken in from it. */
-  readonly calendar?: CalendarSources | null;
   /** The projects known by their source's ids; without it a project is its name. */
   readonly projects?: ProjectsStore | null;
   readonly taskUrlBase?: string;

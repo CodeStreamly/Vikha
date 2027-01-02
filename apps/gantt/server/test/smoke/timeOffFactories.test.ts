@@ -26,7 +26,7 @@ test('time off is Dana’s three days of leave, waiting since Thursday, and sent
   assert.deepEqual(
     [makeKeptTimeOff(), makeSentTimeOff()],
     [
-      { id: FIRST_ID, ...LEAVE, state: 'asked', reason: '', asked: '2026-12-03', by: null, source: null, log: [] },
+      { id: FIRST_ID, ...LEAVE, state: 'asked', reason: '', asked: '2026-12-03', by: null, log: [] },
       { ...LEAVE, reason: '' },
     ],
   );

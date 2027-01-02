@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A save of the workspace's settings from its window: the name, the icon, the address, the tracker and its token, the
- * calendar, the time zone, the public holidays, the AI, the automations and where problems go, made into the workspace
- * kept next.
+ * time zone, the public holidays, the AI, the automations and where problems go, made into the workspace kept next.
  *
  * @remarks
  * In a workspace drafted from the copy's environment, a value the environment (or its team file, for the time zone)
@@ -29,7 +28,6 @@ import {
   type WorkspaceChange,
   type WorkspaceProblems,
 } from '@vikha/domain';
-import { withCalendar, type CalendarGrant } from './connectedCalendar.ts';
 import { holidaysIn, holidaysSaved } from './holidaysSaved.ts';
 import { asMeant, type SentChange } from './projectSent.ts';
 import { RefusedError } from './recording.ts';
@@ -50,17 +48,11 @@ import {
 /** A change of the workspace: the one kept next, made from the one held and what the copy's environment sets. */
 export type WorkspaceEdit = (held: Workspace, fixed: Fixed) => Workspace;
 
-/** Whether the change connects a calendar, which is read in place of any other. */
-function connectsCalendar({ teamCalendar }: WorkspaceChange): boolean {
-  return teamCalendar !== null && teamCalendar !== 'off';
-}
-
 /** The parts the change asks to set otherwise than the environment sets them. */
 export function touchedFixed(change: WorkspaceChange, fixed: Fixed): FixedPart[] {
   return FIXED_PARTS.filter((part) => {
     const asked = askedOf(change, part);
-    const isAnother = asked !== null && asked !== fixed[part];
-    return fixed[part] !== undefined && (isAnother || (part === 'calendar' && connectsCalendar(change)));
+    return fixed[part] !== undefined && asked !== null && asked !== fixed[part];
   });
 }
 
@@ -99,7 +91,6 @@ function settingsOf(change: WorkspaceChange, kept: WorkspaceSettings, fixed: Fix
     ...kept,
     logo: change.logo ?? undefined,
     tracker: trackerOf(change, kept.tracker, chosen),
-    timeOff: { ...kept.timeOff, calendarId: chosen('calendar', change.calendar, kept.timeOff.calendarId) },
     team,
     ...(change.ai === null ? {} : { ai: change.ai }),
     automations: change.automations,
@@ -108,7 +99,7 @@ function settingsOf(change: WorkspaceChange, kept: WorkspaceSettings, fixed: Fix
   };
 }
 
-/** The change with every part but its automations left as the window shows it: no token typed, no calendar chosen. */
+/** The change with every part but its automations left as the window shows it: no token typed. */
 function leftAsShown({ address, ai, automations }: WorkspaceChange, held: Workspace, fixed: Fixed): WorkspaceChange {
   const running = settingsRunning(held, fixed);
   return {
@@ -116,7 +107,6 @@ function leftAsShown({ address, ai, automations }: WorkspaceChange, held: Worksp
     ai: ai === null ? null : (running.ai ?? USUAL_AI),
     address: address === null ? null : held.address,
     token: null,
-    teamCalendar: null,
     automations,
   };
 }
@@ -137,14 +127,6 @@ function automationsSet(held: Workspace, change: WorkspaceChange, fixed: Fixed):
 /** Whether the change turns the AI on in a workspace where it is off. */
 function turnsAiOn(held: Workspace, change: WorkspaceChange): boolean {
   return change.ai?.on === true && held.settings.ai?.on !== true;
-}
-
-/**
- * Whether the change points time off at another calendar: the one read with the copy's own calendar key, so only the
- * workspace's owner may change it (#316).
- */
-function movesTheCalendar(held: Workspace, change: WorkspaceChange, fixed: Fixed): boolean {
-  return fixed.calendar === undefined && change.calendar !== held.settings.timeOff.calendarId;
 }
 
 /**
@@ -199,34 +181,20 @@ export function changedWorkspace(held: Workspace, change: WorkspaceChange, fixed
 }
 
 /**
- * What one who saves the settings brings: their rights, and what an account they have just let in gave of its
- * calendars (null: none waits for the save).
- */
-export interface SettingsSaver {
-  readonly rights: Rights;
-  readonly given: CalendarGrant | null;
-}
-
-/**
- * A save from the workspace's settings window by the person with this email, in lower case, as an edit of the workspace;
- * the automations of a project they do not see stay as they were.
+ * A save from the workspace's settings window by the person with this email, in lower case, and these rights, as an edit
+ * of the workspace; the automations of a project they do not see stay as they were.
  *
  * @throws OutOfReachError when one who does not see every project changes an automation for every project, or anything
- * but the automations; NotOwnerError when someone but the owner points time off at another calendar or gives another
- * address; AddressTakenError when the address is kept for Vikha; RefusedError as {@link changedWorkspace} and
- * {@link withCalendar} do, and when the address may not be one.
+ * but the automations; NotOwnerError when someone but the owner gives another address; AddressTakenError when the
+ * address is kept for Vikha; RefusedError as {@link changedWorkspace} does, and when the address may not be one.
  */
-export function settingsSaved(sent: SentChange, by: string, { rights, given }: SettingsSaver): WorkspaceEdit {
+export function settingsSaved(sent: SentChange, by: string, rights: Rights): WorkspaceEdit {
   return (held, fixed) => {
     const automations = automationsAsked(sent.automations, held.settings.automations ?? [], rights);
     const change = { ...asMeant(sent, held, fixed), automations };
     if (!rights.sees(null)) return automationsSet(held, change, fixed);
-    if (movesTheCalendar(held, change, fixed) && roleIn(held.settings, by) !== 'owner') {
-      throw new NotOwnerError("Only the workspace's owner changes the calendar time off is read from");
-    }
     const address = addressAfter(held, sent.address, by);
-    const changed = { ...changedWorkspace(held, change, fixed), address };
-    return withCalendar(changed, sent.teamCalendar, { by, given });
+    return { ...changedWorkspace(held, change, fixed), address };
   };
 }
 

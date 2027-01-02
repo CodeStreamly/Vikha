@@ -64,11 +64,11 @@ test('AC5: the workspace, its name, address, owner and settings stay, its owner 
   const memory = await withExample();
   const before = memory.store.kept;
   const cleared = await memory.copy.clearExample(makeEmail('pat'));
-  const { tracker, timeOff, problems } = before?.settings ?? {};
+  const { tracker, problems } = before?.settings ?? {};
   assert.deepEqual(cleared, {
     ...before,
     settings: {
-      ...{ tracker, timeOff, problems, origin: 'made', owner: 'pat@acme.example' },
+      ...{ tracker, problems, origin: 'made', owner: 'pat@acme.example' },
       team: {
         ...before?.settings.team,
         person: [{ ...before?.settings.team?.person?.find((person) => person.account === 'pm-1'), away: [] }],

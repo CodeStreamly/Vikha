@@ -1,12 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The tables of the time off kept in Vikha: each as it stands now, every step of its history, and what of it was taken
- * in from the team's calendars.
+ * The tables of the time off kept in Vikha: each as it stands now, and every step of its history.
+ *
+ * @remarks
+ * The team's calendar left a column and two tables behind it, which nothing here reads or writes: `time_off.source`,
+ * `calendars` and `calendar_events`. The release before does, so they stay until a later one drops them
+ * (the migration `team_calendar_gone`).
  */
 import type { TimeOffKind, TimeOffLineKind, TimeOffState } from '@vikha/domain';
 import type { ColumnType } from 'kysely';
-import type { ChangingColumns, HistoryColumns, OwnedColumns } from './updateTables.ts';
+import type { ChangingColumns, HistoryColumns } from './updateTables.ts';
 
 /** One time off of a person as it stands now. */
 interface TimeOffTable extends ChangingColumns {
@@ -20,8 +24,6 @@ interface TimeOffTable extends ChangingColumns {
   reason: string;
   asked_on: string;
   decided_by: string | null;
-  /** The team's calendar when it came from there; null when a person entered it. */
-  source: 'calendar' | null;
 }
 
 /** One step of a time off, at its place in its history. */
@@ -33,27 +35,8 @@ interface TimeOffLogTable extends HistoryColumns {
   kind: TimeOffLineKind | null;
 }
 
-/** One calendar the workspace's time off was read from. */
-interface CalendarsTable extends ChangingColumns {
-  calendar_key: string;
-  /** When it last answered, in the team's time; null when that was before it was kept. */
-  read_at: string | null;
-  /** The moment of that reading; null when that was before it was kept. */
-  read_moment: string | null;
-}
-
-/** One event of a calendar taken in for a person, and the time off it became. */
-interface CalendarEventsTable extends OwnedColumns {
-  calendar_id: string;
-  event: string;
-  person: string;
-  time_off_id: string;
-}
-
 /** The tables of the time off by name. */
 export interface TimeOffTables {
   time_off: TimeOffTable;
   time_off_log: TimeOffLogTable;
-  calendars: CalendarsTable;
-  calendar_events: CalendarEventsTable;
 }

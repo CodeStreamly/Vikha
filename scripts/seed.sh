@@ -113,8 +113,8 @@ check_empty() {
   held="$(docker exec "${CONTAINER}" psql -X -q -At -U supabase_admin -d postgres \
     -c 'SELECT count(*) FROM public.workspaces')"
   if [[ "${held}" == "0" ]]; then return 0; fi
-  echo "seed: the app made a workspace of its settings, so nobody makes the demo: take the tracker's and the" \
-    "calendar's values out of apps/gantt/.env and apps/gantt/.workspace/secrets/confluence.env, move" \
+  echo "seed: the app made a workspace of its settings, so nobody makes the demo: take the tracker's" \
+    "values out of apps/gantt/.env and apps/gantt/.workspace/secrets/confluence.env, move" \
     "apps/gantt/.workspace/team/config.toml away if it is there, then run this again" >&2
   return 1
 }

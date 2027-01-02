@@ -66,7 +66,8 @@ def test_the_bundle_and_the_release_carry_the_upgrade_files_joined_into_one_mani
     folder = bundled(tmp_path)
     manifest = (folder / "upgrade-manifest.json").read_text()
     assert manifest == (tmp_path / "out/upgrade-manifest.json").read_text()
-    assert read_manifest(manifest) == [read_upgrade((ROOT / "deploy/upgrades/0.9.0.json").read_text())]
+    kept = [(ROOT / f"deploy/upgrades/{version}.json").read_text() for version in ("0.9.0", "0.28.0")]
+    assert read_manifest(manifest) == [read_upgrade(text) for text in kept]
 
 
 def test_the_bundled_upgrade_reads_backups_beside_it_not_the_repository(tmp_path: Path) -> None:

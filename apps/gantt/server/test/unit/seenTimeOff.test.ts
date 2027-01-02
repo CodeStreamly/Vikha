@@ -5,7 +5,7 @@
  * a colleague only that somebody is away.
  *
  * @remarks
- * Dana (`dev-1`) has time off from the team's calendar approved by Pat (`pm-1`) and more days waiting; Lee (`dev-9`) was
+ * Dana (`dev-1`) has time off approved by Pat (`pm-1`) and more days waiting; Lee (`dev-9`) was
  * declined; the team's list marks Pat away.
  */
 import assert from 'node:assert/strict';
@@ -16,10 +16,9 @@ import { makeDayAway, makeEmptyPlan, makePeopleAway, makeViewer } from '../plann
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { type Access, ROLE_TEMPLATES } from '../setAreas.ts';
 
-/** Dana's approved time off, asked for by an event of the team's calendar, with the step it was approved by. */
+/** Dana's approved time off, with the step it was approved by. */
 const APPROVED = makeKeptTimeOff({
   id: 'approved',
-  source: 'calendar',
   state: 'approved',
   by: 'pm-1',
   log: [{ ...makeTimeOffChange('timeOff.approve', { by: 'pm-1' }), at: '2026-12-03T14:05' }],

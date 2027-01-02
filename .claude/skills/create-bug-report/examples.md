@@ -50,7 +50,7 @@ Related: VH-1268 (what Refresh says for a workspace with no tracker)
 
 ## A wrong result a test found
 
-Title: `A save that changes what the environment sets is refused only after the calendar check`
+Title: `A save that leaves the tracker as shown is refused as a move to another one`
 
 ### Version
 
@@ -58,19 +58,19 @@ Title: `A save that changes what the environment sets is refused only after the 
 
 ### What happened
 
-A member who saves the calendar exactly as the copy's environment sets it is refused as if they had moved it,
-when the calendar kept in the database differs from the environment's.
+A save that leaves the tracker's address exactly as the copy's environment sets it is refused as if it moved the
+tracker, when the address kept in the database differs from the environment's.
 
 ### What should happen
 
-A calendar the environment sets is the one the copy runs on; a save that asks for it changes nothing and is kept
+An address the environment sets is the one the copy runs on; a save that asks for it moves nothing and is kept
 (`apps/gantt/server/src/domain/workspaceChange.ts`, the environment wins).
 
 ### Steps to reproduce
 
-1. Set `TIME_OFF_CALENDAR_ID` in the copy's environment to another calendar than the one kept.
-2. As a member who is not the owner, save the settings with the calendar the environment sets.
-3. The save is refused with 403.
+1. Set `ATLASSIAN_SITE` in the copy's environment to another address than the one kept, a token being kept too.
+2. Save the workspace's settings as the window shows them, no token typed.
+3. The save is refused with 422: a new tracker address takes its token typed again.
 
 ### Where Vikha runs
 
@@ -78,7 +78,7 @@ Locally for development
 
 ### Where in Vikha
 
-`PUT /api/workspace`; `apps/gantt/server/src/domain/workspaceChange.ts` (`movesTheCalendar`)
+`PUT /api/workspace`; `apps/gantt/server/src/domain/workspaceChange.ts` (`movesTheToken`)
 
 ### Severity
 
@@ -90,7 +90,7 @@ a test
 
 ### Related issues
 
-Related: VH-1316 (who may move the calendar)
+Related: VH-1316 (when a token has to be typed again)
 
 ## A security hole not fixed yet (an invented one)
 

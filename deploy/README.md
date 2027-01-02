@@ -200,32 +200,6 @@ release newer than the running one. It runs the image's own `upgrade.sh` against
 the same absolute path (`VIKHA_FOLDER`), so the Docker daemon resolves the copy's bind mounts the same way. Without
 the three updater lines in `.env` the copy has no updater, and Settings says to update by command.
 
-## The time off calendar
-
-The team's Google calendar is connected on the page no more. One connected there earlier is still read and written until
-the next release, which ends it; the time off that came from it stays. The access itself is taken away in the Google
-account (myaccount.google.com → Security → third-party connections). What `.env` sets, below, wins over the settings.
-
-With `TIME_OFF_CALENDAR_ID` in `.env`, the app only reads the team's time off from that Google calendar with the PM's
-consent, given once:
-
-1. In Google Cloud, an OAuth client of the type «Desktop app»; its JSON saved as `secrets/google-oauth-client.json`.
-2. From the copy's folder, the consent, its token kept readable by the person only:
-
-   ```sh
-   (umask 077; docker compose run --rm -T --service-ports calendar-auth > secrets/google-calendar-token.part) &&
-     mv secrets/google-calendar-token.part secrets/google-calendar-token.json
-   ```
-
-   The address to open appears in the terminal; after the consent in the browser the command ends and
-   `secrets/google-calendar-token.json` holds the token.
-
-3. `docker compose up -d`: the start hands both files to the app (`secret-copy`, as every secret), on macOS and Linux
-   alike. Without them the chart shows no time off from the calendar (`TIME_OFF_ICS_URL` is the other source).
-
-This consent serves the copy's first workspace, while it is that of the person `VIKHA_COPY_OWNER` in `.env` names or,
-where it names nobody, the first the copy ever held.
-
 ## Connect an agent
 
 An AI agent works in the copy at `https://<VIKHA_DOMAIN>/mcp`, let in by a person on the copy's own window or with a

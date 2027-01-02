@@ -16,7 +16,6 @@ import { TeamAccess } from '../src/application/teamAccess.ts';
 import { makeApp } from '../src/interface/http.ts';
 import { CountingSecrets } from './access.ts';
 import { followedOver, type MemoryFeed } from './changing.ts';
-import { calendarOver, MemoryAccounts, type MemoryConnecting } from './connecting.ts';
 import { openKeptCopy, type MemoryCopy } from './copying.ts';
 import { makeEntry } from './naming.ts';
 import { makeClaims, makeGoogle, MemoryProvider, MemorySessions } from './ownSignIn.ts';
@@ -34,7 +33,7 @@ interface Sent {
 
 /**
  * The copy: its app and how it answers a request, its workspace, its own client, whom its provider signs for with it, the one on trial and the provider asked about it, the sessions it
- * gives, the feed its streams hear and its calendar.
+ * gives, and the feed its streams hear.
  */
 interface ChangingCopy {
   readonly app: ReturnType<typeof makeApp>;
@@ -46,7 +45,6 @@ interface ChangingCopy {
   readonly provider: MemoryTrialProvider;
   readonly sessions: MemorySessions;
   readonly feed: MemoryFeed;
-  readonly connecting: MemoryConnecting;
 }
 
 /** The sign-in of the client kept among these, its sessions, and whom its provider signs for. */
@@ -56,7 +54,7 @@ async function openOwn(clients: MemoryClients): Promise<Pick<ChangingCopy, 'own'
     const from = new MemoryProvider(makeClaims({ aud: kept.id, ...signs.claims }));
     sessions.client = kept.id;
     const { google } = makeGoogle(from, { client: kept, sessions });
-    return { identities: google, calendars: new MemoryAccounts(kept.id) };
+    return google;
   });
   return { own, sessions, signs };
 }
@@ -68,11 +66,10 @@ export async function openChangingCopy(
 ): Promise<ChangingCopy> {
   const [root, reports] = [folder(), new KeptReports()];
   const memory = await openKeptCopy();
-  const { copy: workspace, members, connecting } = memory;
+  const { copy: workspace, members } = memory;
   const [clients, provider] = [new MemoryClients(client), new MemoryTrialProvider()];
   const { trials } = clients;
   const { own, sessions, signs } = await openOwn(clients);
-  connecting.accounts = () => own.calendars();
   const over = await services(root, reports);
   const team = new TeamAccess(workspace, members);
   const belongs = async (email: string): Promise<boolean> => (await team.memberOf(email))?.state === 'active';
@@ -80,7 +77,7 @@ export async function openChangingCopy(
   const { changes, feed } = followedOver({ ...over, workspace, team });
   const running = {
     ...{ ...over, workspace, team, changes, entry: makeEntry(workspace) },
-    ...{ calendar: calendarOver(workspace, reports), signInSetup: setupOver({ own, trials, provider }).setup },
+    signInSetup: setupOver({ own, trials, provider }).setup,
     get signIn(): SignInService | null {
       const identities = own.identities();
       return identities === null ? null : new SignInService(identities, new CountingSecrets(), door);
@@ -95,5 +92,5 @@ export async function openChangingCopy(
     };
     return app.fetch(new Request(url, { method: method ?? (text === null ? 'GET' : 'POST'), headers, body: text }));
   };
-  return { app, send, memory, signs, own, trials, provider, sessions, feed, connecting };
+  return { app, send, memory, signs, own, trials, provider, sessions, feed };
 }

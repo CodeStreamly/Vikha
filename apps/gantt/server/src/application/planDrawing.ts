@@ -18,8 +18,6 @@ import type { DayRates } from '../domain/planningRates.ts';
 import { lastChanged, sourcedOwn } from '../domain/sourcedOwn.ts';
 import { besideOwn } from '../domain/taskPrefix.ts';
 import { filled } from '../domain/values.ts';
-import { CalendarExchange } from './calendarExchange.ts';
-import { NOT_READ, takeIn, type CalendarRead, type PlanRead } from './calendarReading.ts';
 import { withRecords, type Recorded } from './planRecords.ts';
 import type { PlanSources } from './planSources.ts';
 import { rankingKept, pullRanking } from './projectRanking.ts';
@@ -40,12 +38,12 @@ interface Standing {
 }
 
 /**
- * A plan as built, with what it takes to draw it again without reading its sources: the calendar as last read, with
- * what could not be read beside the tasks then, the people as the tracker and the team name them, the pull and the
- * change it is of, and the zone.
+ * A plan as built, with what it takes to draw it again without reading its sources: what could not be read beside the
+ * tasks then, the people as the tracker and the team name them, the pull and the change it is of, and the zone.
  */
 export interface Drawn extends Built {
-  readonly away: CalendarRead;
+  /** What could not be read beside the tasks when they were pulled, as the notes say it. */
+  readonly unread: readonly string[];
   readonly standing: Standing;
   readonly named: GanttPlan['people'];
   /** The time zone the plan's times are in. */
@@ -61,13 +59,10 @@ function drawnUpTo(standing: Standing, { hasKeptRates }: Recorded): Standing {
 export class PlanDrawing {
   readonly #src: PlanSources;
   #known: readonly KnownProject[] = [];
-  /** The exchange with the team's calendar; null without one. */
-  readonly calendar: CalendarExchange | null;
 
   /** Over these sources; nothing is read yet. */
   constructor(sources: PlanSources) {
     this.#src = sources;
-    this.calendar = sources.calendar ? new CalendarExchange(sources.calendar, sources.clock) : null;
   }
 
   /** The project a record kept under this one is of now: one of these, or the one that had its name. */
@@ -75,32 +70,24 @@ export class PlanDrawing {
     return projectNow(knownWith(this.#known, projects), kept);
   }
 
-  /** The plan from every source, pulling the tasks first when asked; the team's calendar is written after it. */
+  /** The plan from every source, pulling the tasks first when asked. */
   async build(pull: boolean): Promise<Drawn> {
-    const notes: string[] = [];
+    const unread: string[] = [];
     if (pull) {
       await this.#src.tasks.pull();
-      await pullRanking(this.#src.priorities, notes);
+      await pullRanking(this.#src.priorities, unread);
     }
-    const away = (await this.calendar?.read()) ?? NOT_READ;
-    const drawn = await this.anew({ ...away, notes: [...notes, ...away.notes] });
-    void this.calendar?.write(drawn.plan.people);
-    return drawn;
+    return this.anew(unread);
   }
 
   /**
    * The plan with what any server pulled and saved last, on today's day: as drawn when nothing was since, else drawn
    * anew.
-   *
-   * @remarks
-   * Only a pull, which may name people nobody knew, has the calendar's events taken in again. For a change they are not:
-   * of two servers that read the calendar before and after an event moved, each would move its request back, and tell
-   * the other to draw again, without end.
    */
   async standing(drawn: Drawn): Promise<Drawn> {
     const [was, now] = [drawn.standing, await this.#standing()];
-    if (now.pull !== was.pull) return this.anew(drawn.away);
-    return now.change === was.change && now.day === was.day ? drawn : this.anew(drawn.away, true);
+    const isSame = now.pull === was.pull && now.change === was.change && now.day === was.day;
+    return isSame ? drawn : this.anew(drawn.unread);
   }
 
   /**
@@ -116,14 +103,14 @@ export class PlanDrawing {
   }
 
   /**
-   * The plan from the tasks as last pulled, those kept in Vikha and the projects as known now, once what the calendar holds is
-   * taken in, unless it was already.
+   * The plan from the tasks as last pulled, those kept in Vikha and the projects as known now, with this that could not be
+   * read beside them.
    *
    * @remarks
    * Which pull and which change they are of is asked before they are read: one kept between the two is drawn at the next
    * read.
    */
-  async anew(away: CalendarRead, isTakenIn = false): Promise<Drawn> {
+  async anew(unread: readonly string[]): Promise<Drawn> {
     const { tasks: source, team: people, clock, projects } = this.#src;
     const standing = await this.#standing();
     const own = (await this.#src.ownTasks?.all()) ?? NONE_OWN;
@@ -142,11 +129,10 @@ export class PlanDrawing {
       asOf: filled(await source.pulledAt()) ?? lastChanged(own),
       taskUrlBase: this.#src.taskUrlBase ?? '',
     });
-    if (!isTakenIn) await this.#takeIn(away, { team, people: plan.people, tasks: source });
     const attached = await this.#attach(plan);
-    const notes = [...away.notes, ...beside.notes, ...attached.notes];
+    const notes = [...unread, ...beside.notes, ...attached.notes];
     const upTo = drawnUpTo(standing, attached);
-    return { plan: attached.plan, notes, away, standing: upTo, named: plan.people, timezone: team.timezone };
+    return { plan: attached.plan, notes, unread, standing: upTo, named: plan.people, timezone: team.timezone };
   }
 
   /** The built plan with the database's records read again, these rates offered. */
@@ -155,12 +141,6 @@ export class PlanDrawing {
     const attached = await this.#attach({ ...built.plan, people: built.named });
     const standing = drawnUpTo({ ...built.standing, rates }, attached);
     return { ...built, standing, plan: attached.plan, notes: [...notes, ...attached.notes] };
-  }
-
-  /** Take in what the calendar held when it was read, for these people of the plan; nothing without a calendar. */
-  async #takeIn(away: CalendarRead, read: PlanRead): Promise<void> {
-    const { calendar } = this.#src;
-    if (calendar) await takeIn(calendar, away, read);
   }
 
   /** The last pull and the last change by now, the day, and the rates offered on it. */

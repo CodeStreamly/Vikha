@@ -169,17 +169,6 @@ test('the notes about payments go only with the money of every project; one abou
   );
 });
 
-test('a note about time off goes only to one who may see time off', () => {
-  const built = {
-    plan: makeSeenPlan(),
-    notes: ['Time off calendar not read: down', 'Priorities not read: their page could not be read'],
-  };
-  assert.deepEqual(
-    [makeAccess(), makeAccess({}, { timeOff: 'none' })].map((access) => builtSeen(built, makeViewer(access)).notes),
-    [built.notes, ['Priorities not read: their page could not be read']],
-  );
-});
-
 test('a note that a tracker’s project is not shown goes only to one who sees every project', () => {
   const built = {
     plan: makeSeenPlan(),

@@ -12,7 +12,7 @@ import type { KeptTimeOff, TimeOffAction } from '@vikha/domain';
 import { test } from 'vitest';
 import { DecisionRefusedError } from '../../src/domain/deciding.ts';
 import { isArranging, movedTimeOff, type TimeOffMaking, type TimeOffSent } from '../../src/domain/keepingTimeOff.ts';
-import { RefusedError } from '../../src/domain/recording.ts';
+import { RefusedError, without } from '../../src/domain/recording.ts';
 import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { makeDeciding, makeKeptTimeOff, makeMaking, makeSentTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { only, type Tick } from '../oneRight.ts';
@@ -266,13 +266,22 @@ test('a change is by a person of the plan and says what it was', () => {
   );
 });
 
-test('#427: time off from the calendar says so once decided on and changed; what a person enters says nothing', () => {
-  const sent = makeSentTimeOff({ note: 'Later' });
-  const from = (held: KeptTimeOff | null, action: TimeOffAction): unknown =>
-    movedTimeOff(held, sent, makeDeciding(action)).off.source;
-  const [asked, approved] = [makeKeptTimeOff({ source: 'calendar' }), makeApproved({ source: 'calendar' })];
+test('AC4: time off the calendar brought in is decided on, changed and withdrawn as any other', () => {
+  const came = { ...makeTimeOffChange('timeOff.add'), at: '2026-12-01T09:00', kind: 'wasInCalendar' as const };
+  const off = (held: KeptTimeOff, making: TimeOffMaking): unknown =>
+    movedTimeOff(held, makeSentTimeOff({ note: 'Later' }), making).off;
+  const [waiting, standing] = [makeKeptTimeOff({ log: [came] }), makeApproved({ by: null, log: [came] })];
+  const kept = without(makeKeptTimeOff(), ['id', 'log']);
   assert.deepEqual(
-    [from(asked, 'timeOff.approve'), from(approved, 'timeOff.edit'), from(null, 'timeOff.add')],
-    ['calendar', 'calendar', null],
+    [
+      off(waiting, makeDeciding('timeOff.approve')),
+      off(standing, makeDeciding('timeOff.edit')),
+      off(standing, makeMaking('timeOff.withdraw')),
+    ],
+    [
+      { ...kept, state: 'approved', by: 'pm-1' },
+      { ...kept, state: 'approved', by: 'pm-1', note: 'Later' },
+      { ...kept, state: 'withdrawn', by: null },
+    ],
   );
 });

@@ -19,8 +19,7 @@ from parsing import firsts
 from repo import ROOT
 
 COPY = ROOT / "deploy/compose.yaml"
-READERS = ["db", "backup", "gantt", "calendar-auth"]
-GOOGLE = ["google-oauth-client.json", "google-calendar-token.json"]
+READERS = ["db", "backup", "gantt"]
 
 
 def written() -> str:
@@ -48,23 +47,23 @@ def test_each_secret_is_given_to_the_users_that_read_it() -> None:
 def test_the_app_s_own_files_are_given_to_it_when_present_and_taken_away_when_not() -> None:
     copier = service("secret-copy")
     owned = firsts(re.compile(r"^\s+for_app (\S+)$", re.MULTILINE), copier)
-    assert owned == ["updater_secret", *GOOGLE]
+    assert owned == ["updater_secret"]
     assert 'then give "$$1" 10001:10001 0400; else rm -f "/to/$$1"; fi' in copier
 
 
-def test_the_app_reads_the_google_files_from_the_volume_and_the_folder_is_not_mounted() -> None:
-    app = service("gantt")
-    assert "GOOGLE_CALENDAR_TOKEN_FILE: /run/secrets/google-calendar-token.json\n" in app
+def test_the_folder_of_secrets_is_not_mounted_into_the_app() -> None:
     assert "./secrets:/secrets" not in written()
 
 
-def test_the_consent_prints_its_token_for_the_person_to_keep_in_the_folder() -> None:
-    auth = service("calendar-auth")
-    assert 'GOOGLE_CALENDAR_TOKEN_FILE: "-"\n' in auth
-    assert "GOOGLE_OAUTH_CLIENT_FILE: /run/secrets/google-oauth-client.json\n" in auth
-    assert 'command: ["node", "src/main.ts", "authorize-calendar"]\n' in auth
-    assert "profiles: [tools]\n" in auth
-    assert '- "127.0.0.1:8765:8765"\n' in auth
+def test_ac3_the_calendar_s_key_and_client_given_by_the_version_before_are_taken_out_of_the_volume() -> None:
+    assert "        rm -f /to/google-oauth-client.json /to/google-calendar-token.json\n" in service("secret-copy")
+    assert "calendar" not in service("gantt").lower()
+
+
+def test_ac5_the_file_s_own_list_of_secrets_names_no_file_of_google_s() -> None:
+    opening, _, _ = written().partition("\nservices:\n")
+    assert "confluence.env when used" in opening
+    assert "Google" not in opening
 
 
 def test_the_copy_runs_as_root_and_reads_the_folder_read_only() -> None:
@@ -83,7 +82,7 @@ def test_a_reader_starts_after_the_copy_and_mounts_the_secrets_read_only(name: s
 
 @pytest.mark.parametrize("name", READERS)
 def test_every_secret_path_a_container_reads_is_the_volume_s(name: str) -> None:
-    names = r"db_password|db_admin_password|updater_secret|google-oauth-client\.json|google-calendar-token\.json"
+    names = r"db_password|db_admin_password|updater_secret"
     paths = set(firsts(re.compile(rf"(/[\w/]+)/(?:{names})"), service(name)))
     assert paths == {"/run/secrets"}
 

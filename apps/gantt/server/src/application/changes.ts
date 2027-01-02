@@ -136,7 +136,7 @@ export class ChangesService {
       built,
       today: clock.today(),
       settings: await settings.read(),
-      workspace: await workspaceView(workspace, { rights: allowed, email }),
+      workspace: await workspaceView(workspace, { rights: allowed }),
       problems: problemsIn(workspace),
       members: await team.members(),
       roles: await team.roles(),

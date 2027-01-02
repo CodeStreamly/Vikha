@@ -28,18 +28,17 @@ async function asDanaIn(owner: string, access?: MemberAccess): Promise<Send> {
   return asDana(owner, members);
 }
 
-test('the owner reads the workspace as the copy runs on it: its name, tracker, calendar, time zone and team', async () => {
+test('the owner reads the workspace as the copy runs on it: its name, tracker, time zone and team', async () => {
   const send = await asDanaIn(makeEmail());
   const [status, body] = await send('/api/workspace');
   const workspace = typeof body === 'object' && body !== null && 'workspace' in body ? body.workspace : null;
   const part = (key: string): unknown =>
     typeof workspace === 'object' && workspace !== null ? Reflect.get(workspace, key) : null;
   assert.deepEqual(
-    [status, part('name'), part('calendar'), part('timezone'), part('team')],
+    [status, part('name'), part('timezone'), part('team')],
     [
       200,
       'Acme',
-      'time-off@acme.example',
       'Europe/Kyiv',
       [
         { id: 'dev-1', name: 'Dana', email: makeEmail() },
@@ -58,13 +57,10 @@ test('the owner reads the workspace as the copy runs on it: its name, tracker, c
   });
 });
 
-test('the answer never carries the tracker’s token or the calendar’s secret address', async () => {
+test('the answer never carries the tracker’s token', async () => {
   const send = await asDanaIn(makeEmail());
   const text = JSON.stringify((await send('/api/workspace'))[1]);
-  assert.deepEqual(
-    [text.includes('token-1'), text.includes('trackerToken'), text.includes('timeOffAddress')],
-    [false, false, false],
-  );
+  assert.deepEqual([text.includes('token-1'), text.includes('trackerToken')], [false, false]);
 });
 
 test('one who may see the settings reads them and may not save them; a member may not even read them', async () => {

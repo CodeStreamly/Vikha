@@ -25,7 +25,6 @@ import {
   makeRequest,
   makeStoredFee,
   makeStoredTool,
-  makeTimeOff,
   makeUpgradeStep,
   makeWorld,
 } from '../factories.ts';
@@ -36,17 +35,6 @@ test('an email is invented, at Acme', () => {
 
 test('a member is Dana, full time, never away', () => {
   assert.deepEqual(makeMember(), { id: 'dev-1', name: 'Dana', weekHours: 40, aliases: [], email: '', away: [] });
-});
-
-test('a time off is one whole day that names Danka', () => {
-  assert.deepEqual(makeTimeOff(), {
-    id: 'event-1',
-    summary: 'Vacation — Danka',
-    first: '2026-12-02',
-    last: '2026-12-02',
-    creator: '',
-    hours: null,
-  });
 });
 
 test('a log entry is a change of Dana with its action and no comment', () => {
@@ -116,11 +104,7 @@ test('each call is a fresh object, so a test that changes one leaves the next un
 });
 
 test('an override changes only its own field', () => {
-  const half = makeTimeOff({ hours: 2 });
-  assert.deepEqual(
-    [half.hours, half.summary, half.first, half.last],
-    [2, 'Vacation — Danka', '2026-12-02', '2026-12-02'],
-  );
+  assert.deepEqual(makeMember({ weekHours: 20 }), { ...makeMember(), weekHours: 20 });
 });
 
 test('what an agent sends for a receipt is 100 on PL-1 for Dev One, and passes the tool’s schema', () => {

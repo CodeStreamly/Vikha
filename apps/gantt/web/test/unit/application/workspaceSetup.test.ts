@@ -207,7 +207,6 @@ function makeWorkspaceSetupShape() {
     fields: {},
     statuses: {},
     team: [],
-    calendar: '',
     priorities: '',
     currency: 'USD',
     tz: 'UTC',

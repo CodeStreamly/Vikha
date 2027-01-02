@@ -13,7 +13,7 @@ import type { TrackerSettings, Workspace } from './workspace.ts';
 export type Fixed = Readonly<Partial<Record<FixedPart, string>>>;
 
 /** The parts of a save the window sends back as shown: all but those only a change says, and the automations. */
-type Shown = Omit<WorkspaceChange, 'address' | 'token' | 'teamCalendar' | 'automations'>;
+type Shown = Omit<WorkspaceChange, 'address' | 'token' | 'automations'>;
 
 /** The tracker as the copy runs on it; null for the fields and the statuses when its usual ones are read. */
 function trackerRunning(tracker: TrackerSettings, fixed: Fixed): Shown['tracker'] {
@@ -33,7 +33,6 @@ export function settingsRunning({ name, settings }: Workspace, fixed: Fixed): Sh
     name,
     logo: settings.logo ?? null,
     tracker: trackerRunning(settings.tracker, fixed),
-    calendar: fixed.calendar ?? settings.timeOff.calendarId,
     timezone: fixed.timezone ?? teamFrom(settings.team ?? {}).timezone,
     holidays: holidaysIn(settings.holidays),
     ai: settings.ai ?? null,

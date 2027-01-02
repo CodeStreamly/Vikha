@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/**
- * Moments read in the team's time zone: the day and the minute a moment is there, and a wall time there as a moment.
- */
+/** Moments read in the team's time zone: the day and the minute a moment is there. */
 
 /** The parts of a moment in a zone, as numbers. */
 interface Parts {
@@ -53,12 +51,4 @@ export function dayIn(moment: Date, zone: string): string {
 export function minuteIn(moment: Date, zone: string): string {
   const parts = partsIn(moment, zone);
   return `${dayIn(moment, zone)}T${two(parts.hour)}:${two(parts.minute)}`;
-}
-
-/** The moment a wall time of a zone names (`2026-12-03T14:05:00` there). */
-export function wallTime(text: string, zone: string): Date {
-  const guess = new Date(`${text}Z`);
-  const shown = partsIn(guess, zone);
-  const asUtc = Date.UTC(shown.year, shown.month - 1, shown.day, shown.hour, shown.minute, shown.second);
-  return new Date(guess.getTime() - (asUtc - guess.getTime()));
 }

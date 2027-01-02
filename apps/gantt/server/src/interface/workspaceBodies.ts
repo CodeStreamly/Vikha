@@ -18,6 +18,7 @@ import {
 } from '../common/workspaceSettings.ts';
 import { FACE } from './profileBodies.ts';
 import type { SentChange } from '../domain/projectSent.ts';
+import { without } from '../domain/recording.ts';
 
 /** A setting's text: at most 500 characters, its spaces around trimmed. */
 export const TEXT = z.string().trim().max(500);
@@ -86,14 +87,19 @@ const TRACKER = z
     return z.NEVER;
   });
 
-/** The team's calendar as a save asks for it: one an account offers, `off`, or nothing said of it. */
-const CALENDAR = z
-  .union([z.literal('off'), z.object({ account: TEXT, id: TEXT, again: z.boolean() }).strict()])
-  .nullable()
-  .default(null);
-
 /** A tracker's token as it is typed; null for the one kept. */
 export const TOKEN = z.string().trim().min(1).max(2000).nullable();
+
+/**
+ * What a page opened before the team's calendar was gone still says of it: taken, whatever it is, and passed over.
+ *
+ * @remarks
+ * It goes no sooner than two weeks after the release that took the calendar away.
+ */
+const CALENDAR_BEFORE = { calendar: z.unknown().optional(), teamCalendar: z.unknown().optional() };
+
+/** What of a save is not {@link CALENDAR_BEFORE}: left in, it would read as a change only who sees every project makes. */
+const CALENDAR_NAMES = ['calendar', 'teamCalendar'] as const;
 
 /** The settings a save sets. */
 const CHANGE: z.ZodType<SentChange> = z
@@ -103,15 +109,15 @@ const CHANGE: z.ZodType<SentChange> = z
     address: z.string().max(200).nullable(),
     tracker: TRACKER,
     token: TOKEN,
-    calendar: TEXT,
-    teamCalendar: CALENDAR,
     timezone: ZONE,
     holidays: HOLIDAYS,
     ai: AI.nullable(),
     automations: AUTOMATIONS,
     problems: PROBLEMS,
+    ...CALENDAR_BEFORE,
   })
-  .strict();
+  .strict()
+  .transform((change) => without(change, CALENDAR_NAMES));
 
 /** A save: the settings, and why. */
 const SAVE = z
