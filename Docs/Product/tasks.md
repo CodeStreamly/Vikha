@@ -23,15 +23,16 @@ nothing in Jira.
 More: [How do I make and change a task in Vikha?](tasks/in-vikha.md),
 [When did the work on a task begin and close?](tasks/true-days.md),
 [What are a task's key and link?](tasks/key-and-link.md),
+[How do I link two tasks, and what does a link do?](tasks/links.md),
 [How do I find a task by its priority or label?](tasks/priority-and-labels.md),
+[How does my AI agent find a task?](tasks/found-by-an-agent.md),
 [How does a company set its own priorities?](tasks/company-priorities.md) and
 [What happens to the tasks of a status, a type or a priority that is removed?](tasks/removing.md)
 
 ## Not built yet
 
-- Tasks of your own (#6)
-- Moving a Jira task on the board (#14)
-- Writing time in Vikha (#29)
+- Tasks of your own (#6), and a task that waits blocked and freed by Vikha itself (VH-834)
+- Moving a Jira task on the board (#14), and writing time in Vikha (#29)
 - Jira's own statuses and types matched to the company's (#241)
 - Connecting Jira with fewer questions, and saying what could not be read (#410)
 - «My tasks» with every open task: it leaves out one with no project (#443)

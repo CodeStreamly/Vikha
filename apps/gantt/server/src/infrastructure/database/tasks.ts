@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The tasks kept in Vikha in the database: a row each, with its keys, the keys it blocks, a row a line of its history
- * and a row a comment.
+ * The tasks kept in Vikha in the database: a row each, with its keys, a row a line of its history and a row a comment;
+ * and the links between them, a row each.
  *
  * @remarks
  * Two saves of one workspace's tasks take turns on a lock of its tasks, so a task is checked against what the save
@@ -12,11 +12,10 @@
  * differ from what this server holds of them (`heldRecords.ts`).
  */
 import { randomUUID } from 'node:crypto';
-import type { TaskChange } from '@vikha/domain';
 import { sql, type Transaction } from 'kysely';
-import type { CommentSaid, OwnTasksStore, TaskMaking } from '../../application/ports.ts';
+import type { CommentKept, CommentSaid, OwnTasksStore, TaskMaking } from '../../application/ports.ts';
 import { threadOf } from '../../domain/commentThreads.ts';
-import type { OwnTask, OwnTasks, TasksHeld, TasksWritten } from '../../domain/ownTasks.ts';
+import type { OwnTasks, TasksHeld } from '../../domain/ownTasks.ts';
 import { isKey } from '../../domain/projectKeys.ts';
 import { NO_WORKSPACE, RefusedError } from '../../domain/recording.ts';
 import type { KeysBeside } from '../../domain/taskNumbers.ts';
@@ -25,69 +24,14 @@ import { changing } from './changes.ts';
 import { minuteOf } from './connection.ts';
 import { ownProjects } from './ownProjects.ts';
 import type { In } from './queries.ts';
-import { heldUnder, inPortions } from './rows.ts';
+import { heldUnder } from './rows.ts';
 import type { Database } from './schema.ts';
 import { holdTasks, keyedAnew, keyTaken } from './taskNumbers.ts';
-import { changedColumns, lineRow, rowOf } from './taskRows.ts';
 import { tasksHeld } from './tasksHeld.ts';
 import { TasksHeldStore, type TasksRead } from './tasksRead.ts';
-import { workHeld, type WorkHeld } from './workHeld.ts';
+import { writeTasks, type Over } from './tasksWrite.ts';
+import { workHeld } from './workHeld.ts';
 import { holdWorkspace } from './workspaceRow.ts';
-
-/** The rows a change of the tasks is written over: the tasks', the lists', and the minute it is made. */
-interface Over {
-  readonly ids: ReadonlyMap<string, string>;
-  readonly work: WorkHeld;
-  /** Absent when the lines of the change, or the tasks it makes, say it. */
-  readonly at?: string;
-  /** The id a new task was asked for with. */
-  readonly asked?: string | null;
-}
-
-/** Write the keys each of these tasks blocks, in place of those it did. */
-async function writeLinks({ db, scope }: In, tasks: readonly (readonly [string, OwnTask])[]): Promise<void> {
-  const ids = tasks.map(([id]) => id);
-  await sql`DELETE FROM task_links WHERE workspace_id = ${scope} AND task_id = ANY(${ids}::uuid[])`.execute(db);
-  const rows = tasks.flatMap(([id, { draft }]) =>
-    draft.blocks.map((key, position) => ({ workspace_id: scope, task_id: id, blocks_key: key, position })),
-  );
-  await inPortions(rows, (some) => db.insertInto('task_links').values(some).execute());
-}
-
-/** Write what a change keeps: each task, new or over its row, the keys it blocks, and the lines, each kind in as few statements as take them. */
-export async function writeTasks(
-  into: In,
-  { tasks, lines }: Pick<TasksWritten, 'tasks' | 'lines'>,
-  { ids, work, at, asked = null }: Over,
-): Promise<void> {
-  if (tasks.length === 0) return;
-  const { db, scope } = into;
-  const idOf = (key: string): string => heldUnder(ids, key);
-  const keyOf = (list: WorkHeld['rows']['statuses' | 'types'], id: string): string =>
-    heldUnder(new Map(list.map((row) => [row.id, row.key])), id);
-  const rows = tasks.map((task) => {
-    const { parent, kind, state } = task.draft;
-    const place = { type: keyOf(work.rows.types, kind), status: keyOf(work.rows.statuses, state) };
-    return rowOf(
-      task,
-      { id: idOf(task.key), parent: parent === null ? null : idOf(parent), ...place },
-      at ?? lines[0]?.change.at ?? task.made.at,
-    );
-  });
-  await inPortions(rows, (some) =>
-    db
-      .insertInto('tasks')
-      .values(some.map((row) => ({ ...row, workspace_id: scope, asked_as: asked })))
-      .onConflict((on) => on.column('id').doUpdateSet({ ...changedColumns(), updated_at: sql<string>`now()` }))
-      .execute(),
-  );
-  await writeLinks(
-    into,
-    tasks.map((task) => [idOf(task.key), task]),
-  );
-  const logged = lines.map(({ key, change }) => ({ ...lineRow(change, idOf(key)), workspace_id: scope }));
-  await inPortions(logged, (some) => db.insertInto('task_log').values(some).execute());
-}
 
 /** The key of the task already made for this id, by which it is called now. */
 async function madeBefore({ db, scope }: In, asked: string): Promise<string | undefined> {
@@ -107,20 +51,24 @@ interface Turn {
 
 /** The tasks of one workspace that are kept in Vikha. */
 export class DbTasks extends TasksHeldStore implements OwnTasksStore {
-  /** Every task with its history and its comments, and the lists they stand in, read at one moment. */
+  /**
+   * Every task with its history and its comments, the links between them and the lists they stand in, read at one
+   * moment.
+   */
   all(): Promise<OwnTasks> {
     return this.db
       .transaction()
       .setIsolationLevel('repeatable read')
+      .setAccessMode('read only')
       .execute(async (trx) => {
         const at = this.in(trx);
         const work = await workHeld(at);
-        const { tasks, ids, read } = await tasksHeld(at, work, this.held);
+        const { tasks, links, ids, read } = await tasksHeld(at, work, this.held);
         const told = tasks.map((task) => {
           const { history, comments, row } = heldUnder(read, heldUnder(ids, task.key));
           return { ...task, history, comments, changedAt: minuteOf(row.changed_at) };
         });
-        return { tasks: told, work: work.work };
+        return { tasks: told, links, work: work.work };
       });
   }
 
@@ -138,7 +86,7 @@ export class DbTasks extends TasksHeldStore implements OwnTasksStore {
       const before = asked === null ? undefined : await madeBefore(at, asked);
       if (before !== undefined) return before;
       const key = await keyTaken(at, { held, project: project(held), keys });
-      const [id, written] = [randomUUID(), make(held, key)];
+      const [id, written] = [randomUUID(), make(held, key, randomUUID)];
       const ids = new Map([...rows.ids, [key, id]]);
       await writeTasks(at, written, { ...rows, ids, asked });
       await at.db
@@ -150,29 +98,30 @@ export class DbTasks extends TasksHeldStore implements OwnTasksStore {
   }
 
   /**
-   * Keep what the change makes of the tasks held now, with the lines of their histories; the key its task is called by.
+   * Keep what the change makes of the tasks and the links held now, with the lines of the histories; the key its task is
+   * called by.
    *
    * @throws RefusedError in a copy that holds no workspace; what the change throws, nothing kept.
    */
-  change(change: (held: TasksHeld) => TasksWritten, keys: KeysBeside): Promise<string> {
+  change(change: Parameters<OwnTasksStore['change']>[0], keys: KeysBeside): Promise<string> {
     return this.#inTurn(async ({ at, held, rows }) => {
-      const written = change(held);
+      const written = change(held, randomUUID);
       await writeTasks(at, written, rows);
       return keyedAnew(at, written, { held, ids: rows.ids, keys });
     });
   }
 
   /**
-   * Keep the comment on its task, which changed with it; the key the task is called by.
+   * Keep the comment on its task, which changed with it; the key the task is called by, and the comment's id.
    *
    * @throws TaskUnseenError when the workspace is no more; what `find` throws, nothing kept.
    */
-  say({ key, find, text, by, at, to, agent }: CommentSaid): Promise<string> {
+  say({ key, find, text, by, at, to, agent }: CommentSaid): Promise<CommentKept> {
     return this.#inTurn(async ({ at: { db, scope }, held, rows, read }) => {
       const task = find(held);
       const id = heldUnder(rows.ids, task.key);
       const thread = threadOf(heldUnder(read, id).comments, to);
-      await db
+      const comment = await db
         .insertInto('task_comments')
         .values({
           workspace_id: scope,
@@ -183,10 +132,11 @@ export class DbTasks extends TasksHeldStore implements OwnTasksStore {
           at,
           agent: agent ?? null,
         })
-        .execute();
+        .returning('id')
+        .executeTakeFirstOrThrow();
       await sql`UPDATE tasks SET changed_at = greatest(changed_at, ${at}::timestamp), updated_at = now()
         WHERE workspace_id = ${scope} AND id = ${id}::uuid`.execute(db);
-      return task.key;
+      return { key: task.key, id: comment.id, to: thread };
     }, new TaskUnseenError(key));
   }
 
@@ -198,11 +148,11 @@ export class DbTasks extends TasksHeldStore implements OwnTasksStore {
       await sql`SELECT pg_advisory_xact_lock_shared(hashtext('work'), hashtext((${at.scope})::text))`.execute(trx);
       await holdTasks(at);
       const work = await workHeld(at);
-      const { tasks, ids, read } = await tasksHeld(at, work, this.held);
+      const { ids, read, ...rows } = await tasksHeld(at, work, this.held);
       const own = [...(await ownProjects(at))];
       const projects = new Map(own.map(([project, code]) => [project, code !== null && isKey(code) ? code : null]));
-      const historyOf = (key: string): readonly TaskChange[] => heldUnder(read, heldUnder(ids, key)).history;
-      const held = { tasks, work: work.work, projects, historyOf };
+      const historyOf: TasksHeld['historyOf'] = (key) => heldUnder(read, heldUnder(ids, key)).history;
+      const held = { ...rows, work: work.work, projects, historyOf };
       return save({ at, held, rows: { ids, work }, read });
     });
   }

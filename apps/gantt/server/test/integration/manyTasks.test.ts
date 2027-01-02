@@ -18,7 +18,7 @@ import { makeEmail } from '../factories.ts';
 import { makeSaid, makeTaskAdding, makeTaskChanging, NOW } from '../ownTasks.ts';
 import { makeMoving, makeStatusRemoved, statusCalled } from '../work.ts';
 import { COPY_WORKSPACE, withMigrated, withWorkspace } from './databases.ts';
-import { changed, harborIn, made, multiplied, waitsFor } from './savedTasks.ts';
+import { blocking, changed, harborIn, made, multiplied, waitsFor } from './savedTasks.ts';
 
 /** More tasks than the 65,535 parameters of one statement can name whole. */
 const MANY = 2500;
@@ -38,18 +38,16 @@ async function mostNamed(call: () => Promise<unknown>): Promise<number> {
 test('a status removed moves thousands of tasks with their lines, no statement over what PostgreSQL takes', async () => {
   await withWorkspace(async (db) => {
     const store = await harborIn(db);
-    await made(store, makeTaskAdding({ state: 'review', blocks: ['AC-1'] }));
+    await blocking(store, await made(store, makeTaskAdding({ state: 'review' })), ['AC-1']);
     await multiplied(db, MANY);
     const change = makeStatusRemoved(statusCalled(USUAL_WORK, 'review'), 'done');
     const why = { by: makeEmail(), comment: 'merged', moving: makeMoving() };
     const lists = new DbWork(db, COPY_WORKSPACE);
     const most = await mostNamed(() => lists.change((held, id) => workChanged(held, change, id), why));
-    assert.ok(most <= 65_535, `${String(most)} parameters`);
-    const { tasks } = await store.all();
-    const kept = tasks.filter(
-      ({ draft, history }) => draft.state === 'done' && draft.blocks.join(',') === 'AC-1' && history.length === 1,
-    );
-    assert.deepEqual([tasks.length, kept.length], [MANY, MANY]);
+    assert.ok(most > 0 && most <= 65_535, `${String(most)} parameters`);
+    const { tasks, links } = await store.all();
+    const kept = tasks.filter(({ draft, history }) => draft.state === 'done' && history.length === 1);
+    assert.deepEqual([tasks.length, kept.length, links.length], [MANY, MANY, MANY]);
   });
 }, 60_000);
 
@@ -82,12 +80,13 @@ test('AC4: a comment by a key the task had is kept on it, an answer to nobody’
     await sql`UPDATE task_keys SET is_present = false`.execute(db);
     await sql`INSERT INTO task_keys (workspace_id, task_id, task_key, is_present)
       SELECT workspace_id, task_id, 'OTHER-1', true FROM task_keys`.execute(db);
-    assert.equal(await store.say(makeSaid({ to: 'nobody’s' })), 'OTHER-1');
+    const kept = await store.say(makeSaid({ to: 'nobody’s' }));
     const [task] = (await store.all()).tasks;
     assert.deepEqual(
-      task?.comments.map(({ text, to }) => [text, to]),
-      [['Hi', undefined]],
+      task?.comments.map(({ id, text, to = null }) => [{ key: task.key, id, to }, text]),
+      [[kept, 'Hi']],
     );
+    assert.equal(kept.key, 'OTHER-1');
   });
 });
 

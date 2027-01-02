@@ -41,7 +41,7 @@ function priorityCalls(): ToolCall[] {
 
 /**
  * The tools of the projects and tasks kept in Vikha: a project made, the tracker's to pick from, the website coded anew, a task made, and the first
- * one read, changed and commented on.
+ * one found, read, changed and commented on.
  */
 function projectCalls(): ToolCall[] {
   const [task, by] = ['WORK-1', 'dev-1'];
@@ -49,6 +49,7 @@ function projectCalls(): ToolCall[] {
     ['create_project', { name: 'Pier', by, comment: 'agreed' }],
     ['read_tracker_projects', {}],
     ['change_project', { project: 'acmewebsite', code: 'STORE', by, comment: 'agreed' }],
+    ['find_tasks', { words: task }],
     ['read_task', { task }],
     ['create_task', { title: 'Cart', project: 'Harbor', by, comment: 'agreed' }],
     ['change_task', { task, status: 'In Progress', by, comment: 'agreed' }],

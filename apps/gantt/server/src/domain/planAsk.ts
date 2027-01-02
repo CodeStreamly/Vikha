@@ -46,8 +46,11 @@ const ABOUT_PAYMENT = new RegExp(`^${PAYMENTS_NOTE}([\\w.-]+): `, 'u');
 /** Why the asker has no tasks of their own. */
 const NOBODY = 'The person asking is not on the plan, so nothing on it is theirs';
 
+/** What can be asked for by a name or a key. */
+export type Askable = 'project' | 'person' | 'task' | 'milestone' | 'status' | 'type' | 'priority' | 'label';
+
 /** Why a name asked for keeps nothing: the same words for one that does not exist and one the asker may not see. */
-function notKnown(kind: 'project' | 'person' | 'task', asked: string): string {
+export function notKnown(kind: Askable, asked: string): string {
   return `No ${kind} «${asked}» among those that may be seen`;
 }
 

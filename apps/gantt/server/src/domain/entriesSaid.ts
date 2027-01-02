@@ -27,9 +27,14 @@ export function called({ id, name }: Entry): string {
   return name ?? WORDS.get(id) ?? id;
 }
 
+/** A word as it is compared, a letter with its mark one sign however it was typed. */
+function spelled(word: string): string {
+  return compared(word).normalize('NFC');
+}
+
 /** Whether this is the entry's id or what it is called. */
 export function answersTo(entry: Entry, said: string): boolean {
-  return [entry.id, called(entry)].some((word) => compared(word) === compared(said));
+  return [entry.id, called(entry)].some((word) => spelled(word) === spelled(said));
 }
 
 /** The entries as a refusal lists them. */

@@ -112,6 +112,7 @@ const LISTED = [
   ['create_project', 'Make a project', false, false, false, true],
   ['read_tracker_projects', 'Read the tracker’s projects', true, false, true, true],
   ['change_project', 'Change a project', false, true, true, false],
+  ['find_tasks', 'Find tasks', true, false, true, false],
   ['read_task', 'Read one task whole', true, false, true, false],
   ['create_task', 'Make a task', false, false, false, false],
   ['change_task', 'Change a task', false, true, true, false],
@@ -203,7 +204,7 @@ test('an agent is told to try again in a minute while the database is away, and 
   const away = new StoreAwayError('The database is away: refused');
   assert.deepEqual(await readOver(away), [
     {
-      content: [{ type: 'text', text: 'Vikha cannot reach its database right now: try again in a minute' }, OF_ACME],
+      content: [{ type: 'text', text: "Vikha's database did not answer in time: try again in a minute" }, OF_ACME],
       isError: true,
     },
     [[away, { source: 'mcp' }]],

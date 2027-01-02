@@ -13,7 +13,8 @@ Each person connects their own AI client, and it works in Vikha for them. Yours 
   itself. A client connected at a company's own address works in that company alone.
 - **What it can read.** The plan with its problems, the team with load and time off, the payments, the purchases and the
   company's other costs, the currency rates, the company's statuses, types and priorities with the tasks that have one of
-  them, the projects Jira shows, and one task whole, with its comments and history.
+  them, the projects Jira shows, the tasks [it looks for](tasks/found-by-an-agent.md), and one of them whole or only the
+  parts it asks for.
 - **What it can record.** Money received, a payment, a purchase, another cost of the company and time off: entered,
   changed, taken away and brought back. A person's card without what was agreed with them, a decision about a problem,
   the statuses, types and [priorities](tasks/priority-and-labels.md), a project made (in Vikha or from Jira) or changed,

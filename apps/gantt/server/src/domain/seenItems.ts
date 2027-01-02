@@ -15,6 +15,7 @@
 import { taskPlacesOf, type GanttItem, type GanttPlan, type PayDay, type TaskPlaces } from '@vikha/domain';
 import type { Rights } from './rights.ts';
 import { toldInProjects } from './seenHistory.ts';
+import { withLinksSeen, type StoodIn } from './seenLinks.ts';
 import { withTasks } from './seenTasks.ts';
 
 /** What tells how much of a task is sent. */
@@ -46,6 +47,14 @@ export function isEveryTaskWhole(rights: Rights): boolean {
   return isWorkOpen(rights, null) && rights.sees(null) && rights.may('payments', 'see', null);
 }
 
+/**
+ * Whether somebody would be sent a task that is gone, were it still where it stood: a milestone of a project they see,
+ * and any other task where everybody's work is open, since whose it was is not kept.
+ */
+function wouldBeSent(rights: Rights, { type, project }: StoodIn): boolean {
+  return type === 'epic' ? rights.sees(project) : isWorkOpen(rights, project);
+}
+
 /** The task by its name, its dates and where it stands; ongoing work is marked so, being no milestone. */
 function stoneOf(item: GanttItem): GanttItem {
   const { key, type, title, project, parent, epic, start, due, cat, status, began, closed } = item;
@@ -61,6 +70,30 @@ function stoneOf(item: GanttItem): GanttItem {
   };
   const told = { key, type, title, project, parent, epic, start, due, cat, status, began, closed, ...nothing };
   return item.loe === true ? { ...told, loe: true } : told;
+}
+
+/** The fields a task not sent whole still says ({@link stoneOf}), but that it is ongoing work. */
+const STILL_SAID: ReadonlySet<string> = new Set<keyof GanttItem>([
+  'key',
+  'type',
+  'title',
+  'project',
+  'parent',
+  'epic',
+  'start',
+  'due',
+  'cat',
+  'status',
+  'began',
+  'closed',
+]);
+
+/**
+ * Whether somebody is sent this field of a task kept in Vikha, by the task as they are sent it: one not sent whole has
+ * no status of the workspace's lists, and any field it does not say reads on it as one with nothing in it.
+ */
+export function isFieldSent({ state }: Pick<GanttItem, 'state'>, field: keyof GanttItem): boolean {
+  return state !== undefined || STILL_SAID.has(field);
 }
 
 /** The keys of what these tasks stand under, up to the top. */
@@ -131,9 +164,12 @@ export function withItemsSeen(
   rights: Rights,
   places: TaskPlaces = taskPlacesOf(plan.items),
 ): GanttPlan {
-  if (isEveryTaskWhole(rights)) return plan;
   const whole = plan.items.filter((item) => isItemWhole(rights, item));
-  const [wholeKeys, above] = [new Set(whole.map(({ key }) => key)), keysAbove(plan.items, whole)];
+  const wholeKeys = new Set(whole.map(({ key }) => key));
+  const { isKeptWithin } = rights;
+  const told = { whole: wholeKeys, wouldBeSent: (stood: StoodIn) => wouldBeSent(rights, stood), isKeptWithin };
+  if (isEveryTaskWhole(rights)) return withLinksSeen(plan, plan, told);
+  const above = keysAbove(plan.items, whole);
   const paid = keysPaid(plan, rights);
   const items = plan.items.flatMap((item) => {
     if (wholeKeys.has(item.key)) return item;
@@ -143,5 +179,6 @@ export function withItemsSeen(
     plan,
     toldInProjects(items, (project) => rights.sees(project)),
   );
-  return { ...seen, worklogs: hoursOpen({ ...plan, places }, new Set(items.map(({ key }) => key)), rights) };
+  const linked = withLinksSeen(plan, seen, told);
+  return { ...linked, worklogs: hoursOpen({ ...plan, places }, new Set(items.map(({ key }) => key)), rights) };
 }

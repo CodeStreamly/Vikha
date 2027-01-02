@@ -36,6 +36,8 @@ const BY_AGENT: Shared = [
   ['POST /api/projects', ['create_project']],
   ['POST /api/projects/:id', ['change_project', 'choose_priorities']],
   ['POST /api/refresh', ['refresh_plan']],
+  ['POST /api/task-links', ['change_task']],
+  ['POST /api/task-links/:id', ['change_task']],
   ['POST /api/tasks', ['create_task']],
   ['POST /api/tasks/:key', ['change_task']],
   ['POST /api/tasks/:key/comments', ['comment_task']],
@@ -114,7 +116,7 @@ test('AC7: each save of the page has the agent’s action for it, is a person’
 });
 
 test('AC7: the agent is offered every action named here, and no other that changes anything', async () => {
-  const reading = (name: string): boolean => name.startsWith('read_');
+  const reading = (name: string): boolean => name.startsWith('read_') || name === 'find_tasks';
   const changing = (await offered()).filter((name) => !reading(name));
-  assert.deepEqual(changing.sort(), namesOf(BY_AGENT).sort());
+  assert.deepEqual(changing.sort(), [...new Set(namesOf(BY_AGENT))].sort());
 });

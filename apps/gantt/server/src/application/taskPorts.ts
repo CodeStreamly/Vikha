@@ -19,21 +19,34 @@ export interface CommentSaid {
   readonly agent?: string | undefined;
 }
 
+/** A comment kept: the key the task it is on is called by, and its own id. */
+export interface CommentKept {
+  readonly key: string;
+  readonly id: string;
+  /** The first comment of the thread it answers in; null when it starts one. */
+  readonly to: string | null;
+}
+
 /** One making of a task. */
 export interface TaskMaking {
   /** What its key is made beside. */
   readonly keys: KeysBeside;
   /** The project it is asked for in, by its id. */
   readonly project: (held: TasksHeld) => string | null;
-  /** The task under this key, checked against the tasks held. */
-  readonly make: (held: TasksHeld, key: string) => TasksWritten;
+  /**
+   * The task under this key, checked against the tasks held; `fresh` gives an id no link has yet, for each it makes.
+   */
+  readonly make: (held: TasksHeld, key: string, fresh: () => string) => TasksWritten;
   /** The id the making was asked with; null when none was said, and then it is never taken for one before it. */
   readonly asked: string | null;
 }
 
 /** The tasks of one workspace that are kept in Vikha. */
 export interface OwnTasksStore {
-  /** Every task with its history and its comments, and the lists they stand in, read at one moment. */
+  /**
+   * Every task with its history and its comments, the links between them and the lists they stand in, read at one
+   * moment.
+   */
   all(): Promise<OwnTasks>;
   /**
    * Keep the task `make` makes, under the next key of its project (`domain/taskNumbers.ts`); its key, or that of the task already made for the same
@@ -47,18 +60,20 @@ export interface OwnTasksStore {
    */
   make(making: TaskMaking): Promise<string>;
   /**
-   * Keep what the change makes of the tasks held now, with the lines of their histories; the key its task is called by.
+   * Keep what the change makes of the tasks and the links held now, with the lines of the histories; the key its task is
+   * called by.
    *
    * @remarks
-   * Tasks that went to a project with a key take its next ones, and the keys they had still lead to them.
+   * `fresh` gives an id no link has yet, for each link the change makes. Tasks that went to a project with a key take its
+   * next ones, and the keys they had still lead to them, their links as well.
    *
    * @throws what the change throws, nothing kept.
    */
-  change(change: (held: TasksHeld) => TasksWritten, keys: KeysBeside): Promise<string>;
+  change(change: (held: TasksHeld, fresh: () => string) => TasksWritten, keys: KeysBeside): Promise<string>;
   /**
-   * Keep the comment, never changed afterwards, on its task found among those held now; the key the task is called by.
+   * Keep the comment, never changed afterwards, on its task found among those held now; where it is kept.
    *
    * @throws TaskUnseenError when the workspace is no more; what `find` throws, nothing kept.
    */
-  say(said: CommentSaid): Promise<string>;
+  say(said: CommentSaid): Promise<CommentKept>;
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A save of a record of a project somebody does not see is answered as one of a record there is not: the same words and
- * the same status, on the page and by an agent.
+ * the same status, on the page and by an agent, whom a reading and a search of it are answered so too.
  *
  * @remarks
  * Dana may do everything on the one project named; the workspace is `test/oneRight.ts`'s. An answer that names the
@@ -14,21 +14,26 @@ import { makeDecisionChange } from '../decisions.ts';
 import { makeLogEntry } from '../factories.ts';
 import { receiptChange, termsChange } from '../moneyServices.ts';
 import { makePaymentSent, standingChange } from '../openPayments.ts';
-import { answeredWithin, KEPT_RECEIPT, type Work } from '../oneRight.ts';
+import { answeredWithin, danaWithin, KEPT_RECEIPT, type DanaServed, type Work } from '../oneRight.ts';
 import { makeTaskAdding, makeTaskChanging } from '../ownTasks.ts';
 import { makePlanCost } from '../planning.ts';
 import { makeProjectChange } from '../projects.ts';
+import { makeSigned } from '../taskingAgent.ts';
+import { callerOf } from '../workingAgent.ts';
 
 /** What is asked of a record by its id. */
 type Asked = (id: string) => Work;
 
-/** What both doors answer to this work asked of the record that is hidden and of the one there is not. */
-async function bothAnswers(project: string, ids: readonly [string, string], work: Asked): Promise<unknown[]> {
-  const read = async (id: string): Promise<unknown> => {
-    const answers = JSON.stringify(await answeredWithin(project, work(id)));
-    return JSON.parse(answers.replaceAll(id, 'ID'));
-  };
+/** What is answered of the record that is hidden and of the one there is not, neither called by its id. */
+async function ofBoth(ids: readonly [string, string], answered: (id: string) => Promise<unknown>): Promise<unknown[]> {
+  const read = async (id: string): Promise<unknown> =>
+    JSON.parse(JSON.stringify(await answered(id)).replaceAll(id, 'ID'));
   return [await read(ids[0]), await read(ids[1])];
+}
+
+/** What both doors answer to this work asked of the record that is hidden and of the one there is not. */
+function bothAnswers(project: string, ids: readonly [string, string], work: Asked): Promise<unknown[]> {
+  return ofBoth(ids, (id) => answeredWithin(project, work(id)));
 }
 
 /** What a tool says of a task, a problem or a project it does not find. */
@@ -57,6 +62,71 @@ test.each(Object.entries(OF_TASK))('a %s of a hidden task is answered as one of 
     await bothAnswers('acmewebsite', ['HARB-2', 'HARB-9'], work),
     twice('no task or project ID on the chart', 'No task or project «ID» among those that may be seen'),
   );
+});
+
+/** What an agent is told by the tool of the record that is hidden from its person and of the one there is not. */
+function bothTold(
+  dana: DanaServed,
+  ids: readonly [string, string],
+  tool: (id: string) => Work['tool'],
+): Promise<unknown[]> {
+  return ofBoth(ids, (id) => {
+    const [name, args] = tool(id);
+    return callerOf(dana)(name, { ...args, ...makeSigned(name) });
+  });
+}
+
+test.each<Work['tool']>([
+  ['change_task', { title: 'Pay', answer: 'short' }],
+  ['comment_task', { text: 'Ready?', answer: 'short' }],
+  ['read_task', { parts: ['comments'] }],
+])('%s %j of a hidden task is answered as one of no task', async (name, args) => {
+  const dana = await danaWithin('acmewebsite');
+  const told = [true, 'No task or project «ID» among those that may be seen'];
+  assert.deepEqual(await bothTold(dana, ['HARB-2', 'HARB-9'], (task) => [name, { task, ...args }]), [told, told]);
+});
+
+/** What a search is answered that finds nothing, for this reason, and says this of what it does not know. */
+const nothingFound = (why: string, ...unknown: readonly string[]): object => ({
+  ...{ total: 0, nothing: `Nothing is found: no task that may be seen ${why}`, tasks: [] },
+  ...(unknown.length === 0 ? {} : { unknown }),
+});
+
+/** Why a search by what a task is finds none. */
+const NONE_FITS = 'fits all that is asked';
+
+test.each<[string, string, readonly [string, string], object]>([
+  ['the key of a task', 'words', ['HARB-2', 'HARB-9'], nothingFound('holds «ID»')],
+  ['a word of a task', 'words', ['Checkout', 'Mooring'], nothingFound('holds «ID»')],
+  [
+    'a project',
+    'projects',
+    ['harbor', 'nowhere'],
+    nothingFound(NONE_FITS, 'No project «ID» among those that may be seen'),
+  ],
+  [
+    'a milestone',
+    'epics',
+    ['HARB-1', 'HARB-9'],
+    nothingFound(NONE_FITS, 'No milestone «ID» among those that may be seen'),
+  ],
+])('a search by %s that is hidden is answered as one by what is not there', async (_by, field, ids, told) => {
+  const dana = await danaWithin('acmewebsite');
+  const asked = (id: string): Work['tool'] => ['find_tasks', { [field]: field === 'words' ? id : [id] }];
+  assert.deepEqual(await bothTold(dana, ids, asked), [
+    [false, told],
+    [false, told],
+  ]);
+});
+
+test('a search by a priority a client is not sent is answered as one by what is not there', async () => {
+  const dana = await danaWithin('harbor');
+  await dana.setDana({ role: 'client', access: { projects: ['harbor'] } });
+  const told = nothingFound(NONE_FITS, 'No priority «ID» among those that may be seen');
+  assert.deepEqual(await bothTold(dana, ['low', 'nowhere'], (id) => ['find_tasks', { priorities: [id] }]), [
+    [false, told],
+    [false, told],
+  ]);
 });
 
 test('a mark of a hidden task, and a check of a hidden project, are answered as those of none', async () => {

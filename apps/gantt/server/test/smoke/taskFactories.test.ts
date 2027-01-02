@@ -118,7 +118,7 @@ test('the store in memory keeps the lines of a change and what is said', async (
   const change = makeTaskChanging({ title: 'Checkout' }, { title: 'Pay' });
   await store.change((held) => changedTask(held, { ...change, key: 'ACME-1' }, makeTaskSaver()), await atAcme());
   await store.say(makeSaid());
-  await store.say(makeSaid({ text: 'Yes', to: 'said-1' }));
+  const kept = await store.say(makeSaid({ text: 'Yes', to: 'said-1' }));
   const [task] = (await store.all()).tasks;
   assert.deepEqual(
     [task?.key, task?.draft.title, task?.history.length, task?.comments.map(({ id, to }) => [id, to])],
@@ -132,5 +132,6 @@ test('the store in memory keeps the lines of a change and what is said', async (
       ],
     ],
   );
+  assert.deepEqual(kept, { key: 'ACME-1', id: 'said-2', to: 'said-1' });
   await assert.rejects(store.say(makeSaid({ key: 'ACME-9' })), { name: 'Error', message: 'No task or project ACME-9' });
 });

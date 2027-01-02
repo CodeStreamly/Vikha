@@ -32,7 +32,7 @@ function cleaned(word: string): string {
 }
 
 /** What every spelling of one label shares; a capital's small letter may come as two signs, put together once more. */
-function shared(word: string): string {
+export function commonSpelling(word: string): string {
   return cleaned(word).toLowerCase().normalize('NFC');
 }
 
@@ -51,7 +51,7 @@ export function labelsInUse(tasks: readonly (readonly string[] | null)[]): Label
   const times = new Map<string, number>();
   for (const word of tasks.flatMap((labels) => labels ?? [])) times.set(word, (times.get(word) ?? 0) + 1);
   const rising = [...times].sort(([one, less], [other, more]) => less - more || other.localeCompare(one));
-  return new Map(rising.map(([word]) => [shared(word), word]));
+  return new Map(rising.map(([word]) => [commonSpelling(word), word]));
 }
 
 /** Whether both lists hold the same words, whatever their order; neither says one twice. */
@@ -70,10 +70,10 @@ export function labelsKept(
   { had, inUse }: LabelsKnown = { had: null, inUse: new Map() },
 ): string[] | null {
   const words = (said ?? []).map(cleaned).filter((word) => word !== '');
-  const labels = words.map(shared);
+  const labels = words.map(commonSpelling);
   const now = words
-    .filter((word, at) => labels.indexOf(shared(word)) === at)
-    .map((word) => (had?.includes(word) === true ? word : (inUse.get(shared(word)) ?? word)));
+    .filter((word, at) => labels.indexOf(commonSpelling(word)) === at)
+    .map((word) => (had?.includes(word) === true ? word : (inUse.get(commonSpelling(word)) ?? word)));
   const kept = had !== null && isSameSet(had, now) ? [...had] : now;
   return kept.length === 0 ? null : kept;
 }

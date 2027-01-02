@@ -52,7 +52,15 @@ const SAID: readonly (readonly [tool: string, words: string, sent: Readonly<Reco
   ['read_plan', 'Unrecognized key: "priority"', { priority: 'high' }],
   ['read_people', 'Unrecognized key: "role"', { role: 'manager' }],
   ['read_costs', 'Unrecognized key: "category"', { category: 'tools' }],
-  ['read_task', 'Unrecognized key: "since"', { task: 'HARB-1', since: '2026-12-01' }],
+  ['read_task', 'Unrecognized key: "since"', { task: 'HARB-1', parts: ['comments'], since: '2026-12-01' }],
+  ['find_tasks', 'Unrecognized key: "priority"', { words: 'checkout', priority: ['high'] }],
+  [
+    'create_task',
+    'Unrecognized key: "parts"',
+    { title: 'Cart', project: 'Harbor', answer: 'short', parts: ['history'], ...WHY },
+  ],
+  ['change_task', 'Unrecognized key: "parts"', { task: 'HARB-1', due: null, answer: 'short', parts: [], ...WHY }],
+  ['comment_task', 'Unrecognized key: "comment"', { task: 'HARB-1', text: 'Ready?', answer: 'short', ...WHY }],
   ['refresh_plan', 'Unrecognized key: "project"', { project: 'Harbor' }],
   ['match_tracker_person', 'Unrecognized key: "name"', { person: null, name: 'Dana' }],
 ];

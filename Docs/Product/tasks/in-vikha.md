@@ -12,8 +12,8 @@ task may also stand under no milestone.
   what it was, what it is, who changed it, when and why.
 - **Two people at once.** If a colleague changed the same field first, Vikha says so and leaves what you entered in the
   form; close it to see the task as it is now. Changes of two different fields are both kept.
-- **Priority and labels.** What comes first and what belongs together:
-  [How do I find a task by its priority or label?](priority-and-labels.md)
+- **Links, priority and labels.** What [waits for what](links.md), what comes first and
+  [what belongs together](priority-and-labels.md).
 - **On the board.** «New task» makes one in the project shown or asks which. «Add» under a column takes a title and makes
   the task there, in the project of its lane; in other lanes it is there only while one project kept in Vikha is shown. A
   card is carried to any column its type goes through.
@@ -22,12 +22,12 @@ task may also stand under no milestone.
   [When did the work on a task begin and close?](true-days.md)
 - **Talking about it.** Comments and answers to them. Nobody changes them later.
 - **Cancelling it.** A cancelled task stays with its history and can be opened again. Nothing is deleted.
-- **Its key and its link.** `VH-12`, and the address it opens at:
-  [What are a task's key and link?](key-and-link.md)
-- **Who may.** A milestone is made and changed by whoever may change the plan; any other task by whoever may change
-  tasks.
-- **With an agent.** `create_task`, `change_task` and `comment_task` do the same under your rights, `read_task` gives a
-  task whole; each change and comment says that an agent made it for you.
+- **Its key and its link.** `VH-12`, and the address it opens at: [What are a task's key and link?](key-and-link.md)
+- **Who may.** Whoever may change the plan makes and changes a milestone; whoever may change tasks, any other task.
+- **With an agent.** `create_task`, `change_task` and `comment_task` do the same under your rights; each change and
+  comment says that an agent made it for you. The agent is given back the task whole or, when it asks for a short
+  answer, which task it is and what changed of what you may see, Vikha's own changes marked, or which comment it made
+  and in which thread. `read_task` gives a task whole or in parts, `find_tasks` [finds one](found-by-an-agent.md).
 
 ## Not yet
 

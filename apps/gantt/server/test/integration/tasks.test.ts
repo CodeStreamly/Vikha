@@ -142,10 +142,10 @@ test('AC3: a change keeps a line for each field, a status with what it meant, in
     const was = makeHarborDraft();
     const first = makeTaskChanging({ due: was.due, title: was.title }, { due: '2026-12-20', title: 'Pay' }, 'agreed');
     await changed(store, key, first);
-    const then = makeTaskChanging({ state: 'todo', blocks: [] }, { state: 'review', blocks: ['AC-1'] });
+    const then = makeTaskChanging({ state: 'todo', components: null }, { state: 'review', components: ['till'] });
     await changed(store, key, then);
     const { draft, history } = await told(store, key);
-    assert.deepEqual(draft, { ...was, due: '2026-12-20', title: 'Pay', state: 'review', blocks: ['AC-1'] });
+    assert.deepEqual(draft, { ...was, due: '2026-12-20', title: 'Pay', state: 'review', components: ['till'] });
     const [agreed, unsaid] = [
       { by: 'pm-1', at: NOW, comment: 'agreed' },
       { by: 'pm-1', at: NOW, comment: null },
@@ -154,7 +154,7 @@ test('AC3: a change keeps a line for each field, a status with what it meant, in
       { field: 'title', from: 'Checkout', to: 'Pay', ...agreed },
       { field: 'due', from: null, to: '2026-12-20', ...agreed },
       { field: 'status', from: 'To Do', to: 'In Review', fromMeans: 'todo', toMeans: 'review', ...unsaid },
-      { field: 'blocks', from: [], to: ['AC-1'], ...unsaid },
+      { field: 'components', from: null, to: ['till'], ...unsaid },
     ]);
   });
 });
@@ -163,17 +163,22 @@ test('AC4: a comment is kept with its author and its time, an answer with the me
   await withWorkspace(async (db) => {
     const store = await harborIn(db);
     const key = await made(store);
-    await store.say(makeSaid({ text: 'Ready?', at: '2026-12-04T10:00' }));
-    const [first] = (await told(store, key)).comments;
-    await store.say(makeSaid({ text: 'Yes', by: 'dev-1', at: '2026-12-04T10:05', to: first?.id, agent: 'Agent' }));
+    const first = await store.say(makeSaid({ text: 'Ready?', at: '2026-12-04T10:00' }));
+    const second = await store.say(
+      makeSaid({ text: 'Yes', by: 'dev-1', at: '2026-12-04T10:05', to: first.id, agent: 'Agent' }),
+    );
     const { comments, changedAt } = await told(store, key);
     assert.deepEqual(
-      comments.map(({ id, ...said }) => [id !== '', said]),
+      [first, second],
       [
-        [true, { at: '2026-12-04T10:00', by: 'pm-1', text: 'Ready?' }],
-        [true, { at: '2026-12-04T10:05', by: 'dev-1', agent: 'Agent', text: 'Yes', to: first?.id }],
+        { key, id: first.id, to: null },
+        { key, id: second.id, to: first.id },
       ],
     );
+    assert.deepEqual(comments, [
+      { id: first.id, at: '2026-12-04T10:00', by: 'pm-1', text: 'Ready?' },
+      { id: second.id, at: '2026-12-04T10:05', by: 'dev-1', agent: 'Agent', text: 'Yes', to: first.id },
+    ]);
     assert.equal(changedAt, '2026-12-04T10:05');
   });
 });

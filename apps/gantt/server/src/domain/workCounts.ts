@@ -43,7 +43,7 @@ export function nearestStatus(
 }
 
 /** The status the task stands in; when none is near what its own means, the first of the list, which work starts in. */
-function standsIn({ statuses }: WorkLists, { status, state }: GanttItem): WorkStatus | undefined {
+export function standsIn({ statuses }: WorkLists, { status, state }: GanttItem): WorkStatus | undefined {
   if (state !== undefined) return statuses.find(({ id }) => id === state);
   return nearestStatus(statuses, NEAREST[status]);
 }
@@ -55,7 +55,7 @@ function levelOf(type: GanttItem['type']): WorkLevel {
 }
 
 /** The type the task is of: the starting one of its word, else the first of its level. */
-function isOf({ types }: WorkLists, { type, kind }: GanttItem): WorkType | undefined {
+export function isOf({ types }: WorkLists, { type, kind }: GanttItem): WorkType | undefined {
   if (kind !== undefined) return types.find(({ id }) => id === kind);
   return types.find(({ id }) => id === type) ?? types.find(({ level }) => level === levelOf(type));
 }

@@ -110,6 +110,13 @@ export function allUnder(tasks: readonly OwnTask[], key: string): OwnTask[] {
   return under(key);
 }
 
+/** The key of the milestone over the task, however far up it is; null for a milestone and for a task under none. */
+export function milestoneOver(held: Pick<TasksHeld, 'tasks' | 'work'>, { draft }: OwnTask): string | null {
+  const over = held.tasks.find(({ key }) => key === draft.parent);
+  if (over === undefined) return null;
+  return standingOf(held.work, over.draft).type.level === 'over' ? over.key : milestoneOver(held, over);
+}
+
 /**
  * The task with this key, one kept in Vikha that the person sees.
  *

@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { isLabelLong, labelsInUse, labelsKept } from '../src/taskLabels.ts';
+import { commonSpelling, isLabelLong, labelsInUse, labelsKept } from '../src/taskLabels.ts';
 
 test('AC2: a label is counted in signs, without the spaces it is not kept with', () => {
   const words = ['x'.repeat(40), 'x'.repeat(41), ` ${'x'.repeat(40)} `, '\u{1F680}'.repeat(40), 'e\u0301'.repeat(40)];
@@ -69,4 +69,12 @@ for (const [name, had, said, kept] of KEPT) {
 
 test('labels nothing is known of are kept as they are typed', () => {
   assert.deepEqual(labelsKept(['Launch', 'launch ', 'Site']), ['Launch', 'Site']);
+});
+
+test('two words are one label whatever their capitals and spaces, and two when a sign of theirs differs', () => {
+  const others = [' CLIENT   feedback ', 'Client\u200B feedback', 'Clientfeedback', 'Client-feedback', 'Client'];
+  assert.deepEqual(
+    others.map((other) => commonSpelling(other) === commonSpelling('Client feedback')),
+    [true, true, false, false, false],
+  );
 });

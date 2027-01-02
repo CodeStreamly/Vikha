@@ -4,8 +4,8 @@
  * The types and rules the server and the page share: the plan's shapes, money, a person's load, a payment's expected
  * day, earned value, the critical path, what is overdue, the plan's problems, who a plan names, a filtered plan, a
  * workspace's statuses, types and priorities, what a role opens and who may give it, a task kept in Vikha, the day a
- * task's work began, product versions, the page a sign-in comes back to, steps run one after another and a value as text
- * to compare.
+ * task's work began, the links between tasks, product versions, the page a sign-in comes back to, steps run one after
+ * another and a value as text to compare.
  */
 export {
   decimal,
@@ -43,6 +43,12 @@ export { ITEM_MARKS } from './decisions.ts';
 export type * from './decisions.ts';
 export type * from './exported.ts';
 export type * from './history.ts';
+export type * from './links.ts';
+export { LINK_KINDS, linkKindOf, linkNote, linkSaid, type ReadyLinkKind } from './linkKinds.ts';
+export { linkCircle, linkRefusal, linkTwice, takesLinks } from './linkRefusal.ts';
+export type { AskedLink, LinkRefusal, LinkRights } from './linkRefusal.ts';
+export { holdsOf, isLinkOpen, isOver, keysAfter, keysBefore, linksAmong, linksIn, waitsOf } from './planLinks.ts';
+export type { HeldEnds, LinkedItem, LinkedPlan, LinkSeen, PlanLinks, ReadLink } from './planLinks.ts';
 export type * from './plan.ts';
 export { AGREEMENT_FIELDS, CONTRACT_KINDS } from './personCard.ts';
 export type * from './personCard.ts';
@@ -88,13 +94,13 @@ export type * from './access.ts';
 export { askedOf, FIXED_PARTS, USUAL_AI, USUAL_PROBLEMS } from './workspace.ts';
 export type * from './task.ts';
 export { dayBegan, isOfWork, isUnbegun, type StatusMove, type WorkKnown } from './taskDays.ts';
-export { labelsInUse, labelsKept } from './taskLabels.ts';
+export { isUnbegunNow, workBegan, type WorkStanding } from './workBegan.ts';
+export { commonSpelling, labelsInUse, labelsKept } from './taskLabels.ts';
 export {
   drawnMeaning,
   drawnType,
   EMPTY_TASK,
   hoursLeft,
-  isBeforeStart,
   isEstimateFixed,
   TASK_FIELDS,
   taskChanged,
@@ -130,6 +136,8 @@ export {
   meaningStuck,
   removalStuck,
   removalTargets,
+  STATUS_MEANS,
+  TASK_STATUSES,
   trimmedWork,
   USUAL_WORK,
   workInOrder,

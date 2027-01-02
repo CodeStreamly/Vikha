@@ -18,7 +18,7 @@ export type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from '
 export type { ProjectsStore, ProjectWriting } from './projectPorts.ts';
 export type { CopiedTask, PullDone, PullFound, PullKept } from './taskCopyPorts.ts';
 export type { ExchangeRates, RatesCache } from './ratePorts.ts';
-export type { CommentSaid, OwnTasksStore, TaskMaking } from './taskPorts.ts';
+export type { CommentKept, CommentSaid, OwnTasksStore, TaskMaking } from './taskPorts.ts';
 export type { PriorityChanging, WorkChanging, WorkReason, WorkStore } from './workPorts.ts';
 export type { EnteredNames, Identities, KeptName, SessionPerson, SignInSessions } from './signInPorts.ts';
 export type { CopyClients, SignInTrials, TrialProvider } from './signInTrialPorts.ts';
@@ -35,6 +35,7 @@ export type {
   DemoReceipt,
   DemoRequest,
   DemoSpan,
+  DemoLinkAsked,
   DemoTaskAsked,
 } from './demoPorts.ts';
 export type { RoleChange, RolesHeld, RolesStore } from './rolePorts.ts';
@@ -51,8 +52,11 @@ export class ReadOtherwiseError extends Error {
     super('the tracker was connected otherwise while its tasks were read: read them again');
   }
 }
-/** A read or a write that was not made because the database is away for a moment: restarting, or not up yet. */
+/** A read or a write that was not made because the database is away for a moment or too busy: nothing of it was kept. */
 export class StoreAwayError extends Error {}
+
+/** A save whose answer never came: whether it was kept is not known, so it is never told as one that was not. */
+export class LostAnswerError extends Error {}
 
 /** How the pulls of a task source go: what its people call it, and why the last one failed, null when it did not. */
 export interface PullState {

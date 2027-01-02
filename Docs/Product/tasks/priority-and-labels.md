@@ -26,7 +26,8 @@ on the board by that.
   whom and when.
 - **Who may.** Whoever may change tasks: from the start the owner, project managers, product owners
   and the team. Others only read both.
-- **With an agent.** `read_plan` and `read_task` give both; `create_task` and `change_task` set them under your rights.
+- **With an agent.** `read_plan` and `read_task` give both; `find_tasks`
+  [finds by a priority or a label](found-by-an-agent.md). `create_task` and `change_task` set them under your rights.
   The labels an agent sends take the place of all the task had. A priority the project does not work with is refused with
   those it does.
 

@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { KEY } from '../agent.ts';
 import { makeAskedOnce } from '../ownTasks.ts';
 import { tasking } from '../tasking.ts';
-import { AGREED, makeSigned } from '../taskingAgent.ts';
+import { AGREED, harborAgent, makeSigned } from '../taskingAgent.ts';
 import { callerOf, type Calling } from '../workingAgent.ts';
 
 /** A tool's answer with a task. */
@@ -31,11 +31,7 @@ async function saved(call: Calling, name: string, args: object): Promise<z.infer
 
 /** Dana's agent over «Harbor» with a milestone, a task under it and a sub-task under that. */
 async function harbor(): Promise<Calling> {
-  const call = callerOf(await tasking());
-  await saved(call, 'create_task', { title: 'Launch', project: 'Harbor', type: 'epic' });
-  await saved(call, 'create_task', { title: 'Cart', project: 'Harbor', parent: 'HARB-1' });
-  await saved(call, 'create_task', { title: 'Form', project: 'Harbor', parent: 'HARB-2' });
-  return call;
+  return harborAgent(await tasking());
 }
 
 test('AC2: a title and a project are enough: the task is to be started, and a sub-task when it is under a task', async () => {
@@ -59,8 +55,9 @@ test('AC2: a title and a project are enough: the task is to be started, and a su
 test('AC2: every field said is kept, a type and a status by the names people use', async () => {
   const call = await harbor();
   const said = { description: 'Both cards', criteria: ['A card is charged'], due: '2026-12-20', assignee: 'dev-1' };
-  const named = { project: 'harbor', type: 'Bug', status: ' in review ', blocks: ['harb-2'] };
-  const made = await saved(call, 'create_task', { title: 'Pay', ...said, ...named });
+  const named = { project: 'harbor', type: 'Bug', status: ' in review ' };
+  const links = { add: [{ kind: 'startAfterEnd', from: 'harb-2', to: 'self' }] };
+  const made = await saved(call, 'create_task', { title: 'Pay', ...said, ...named, links });
   assert.partialDeepStrictEqual(made, { ...said, kind: 'bug', state: 'review', status: 'In Review' });
   assert.deepEqual([made['blocks'], await saved(call, 'read_task', { task: 'harb-4' })], [['HARB-2'], made]);
 });
@@ -135,7 +132,7 @@ test.each<[string, string, object, string]>([
     { task: 'HARB-2', assignee: 'zed' },
     'assignee: Nobody on the plan has this id: read_people gives them',
   ],
-  ['a change of nothing', 'change_task', { task: 'HARB-2' }, 'Name at least one field to change'],
+  ['a change of nothing', 'change_task', { task: 'HARB-2' }, 'Name at least one field or link to change'],
   [
     'a task there is none of',
     'read_task',
