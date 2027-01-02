@@ -7,9 +7,15 @@
  * The mark (`domain/seenMark.ts`) is read again each time the feed says something may have changed in the workspace: a
  * change the person may not see leaves their mark as it was, and they are told nothing. Changes heard while a mark is
  * being read are read once more after it, together.
+ *
+ * A pull of the tasks is heard too, and most bring nothing: a follower who hears when the tasks were last read by itself
+ * has a mark without that moment, and any other a mark that moves with each pull.
+ *
+ * @security whoever follows a workspace - their rights are read again for each mark, and it says nothing of what they
+ * do not see
  */
 import { clientsSeen } from '../domain/clientsSeen.ts';
-import { seenMark } from '../domain/seenMark.ts';
+import { readingApart, seenMark } from '../domain/seenMark.ts';
 import { roleIn, type WorkspaceSettings } from '../domain/workspace.ts';
 import type { AgentKeys } from './agentKeyPorts.ts';
 import type { Rights } from '../domain/rights.ts';
@@ -42,7 +48,23 @@ interface Follower {
   readonly rights: () => Promise<Rights | null>;
   readonly email: string | null;
   readonly held: string | null;
+  /**
+   * Hears when the tasks were last read, each time the mark was read again and told; null where no source is read.
+   *
+   * @remarks
+   * Absent for one who learns it with the plan alone.
+   */
+  readonly hearReadAt?: (readAt: string | null) => void;
 }
+
+/** Where a follower stands: their mark (null: they may not follow any more), and when the tasks were last read. */
+interface Standing {
+  readonly mark: string | null;
+  readonly readAt: string | null;
+}
+
+/** Where one stands who may not follow any more. */
+const OUT: Standing = { mark: null, readAt: null };
 
 /** The marks of what a person may see in one workspace. */
 export class ChangesService {
@@ -51,6 +73,11 @@ export class ChangesService {
   /** Marks over these sources; nothing is read yet. */
   constructor(sources: ChangeSources) {
     this.#sources = sources;
+  }
+
+  /** Aborted once the server is closing: the marks end, and so does what is sent of them. */
+  get closing(): AbortSignal {
+    return this.#sources.feed.closing;
   }
 
   /**
@@ -77,10 +104,11 @@ export class ChangesService {
     try {
       for (let told = held; !over.aborted; await changed.promise) {
         changed = Promise.withResolvers<null>();
-        const mark = await this.#mark(follower);
+        const { mark, readAt } = await this.#standing(follower);
         if (mark !== told) yield mark;
         if (mark === null) return;
         told = mark;
+        follower.hearReadAt?.(readAt);
       }
     } finally {
       leave();
@@ -88,21 +116,24 @@ export class ChangesService {
   }
 
   /**
-   * The mark of what the follower may see now; null when they may not follow any more or the workspace is deleted.
+   * The mark of what the follower may see now, null when they may not follow any more or the workspace is deleted, and
+   * when the tasks were last read.
    *
    * @remarks
    * A change of the workspace's settings is heard as soon as it is kept, a moment before this server holds it, so the
    * mark waits until it does.
    */
-  async #mark({ rights, email }: Pick<Follower, 'rights' | 'email'>): Promise<string | null> {
+  async #standing({ rights, email, hearReadAt }: Omit<Follower, 'held'>): Promise<Standing> {
     const { workspace, plans, settings, team, connections, clock, secrets } = this.#sources;
     await workspace.settled();
     const [allowed, held] = [await rights(), workspace.held()];
-    if (allowed === null || held === null) return null;
+    if (allowed === null || held === null) return OUT;
+    const last = await plans.last();
+    const { built, readAt } = hearReadAt === undefined ? { built: last, readAt: null } : readingApart(last);
     const shown = {
       name: held.name,
       logo: held.settings.logo ?? null,
-      built: await plans.last(),
+      built,
       today: clock.today(),
       settings: await settings.read(),
       workspace: await workspaceView(workspace, { rights: allowed, email }),
@@ -112,7 +143,8 @@ export class ChangesService {
       connections: clientsSeen(await connections.list(), { rights: allowed, email }),
       agentKey: await this.#keyMark(held.settings, email),
     };
-    return seenMark(shown, await viewerOf(workspace, { rights: allowed }), (text) => secrets.digest(text));
+    const viewer = await viewerOf(workspace, { rights: allowed });
+    return { mark: seenMark(shown, viewer, (text) => secrets.digest(text)), readAt };
   }
 
   /** The mark of the agent key kept, read for the workspace's owner alone: nobody else is shown the key's part. */
