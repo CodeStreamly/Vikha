@@ -32,7 +32,7 @@ def test_a_changed_file_no_test_reads_fails_beside_one_that_is_tested(
         test.write_text(f"import '../{MONEY}';\n")
     standing(monkeypatch, package, Made(MONEY, 2, OWN, OWN), Made(RIGHTS, 1), Made(RIGHTS, 2))
     monkeypatch.setattr(mutation_pieces, "PIECE", 0)  # one file a piece
-    assert (guard.main([CONFIG]), capsys.readouterr().err) == (1, "src/rights.ts: no test runs its 2 mutants\n")
+    assert (guard.main([CONFIG]), capsys.readouterr().err) == (3, "src/rights.ts: no test runs its 2 mutants\n")
 
 
 def test_how_many_mutants_there_are_is_read_from_what_stryker_says(
@@ -46,7 +46,7 @@ def test_how_many_mutants_there_are_is_read_from_what_stryker_says(
     monkeypatch.chdir(package)
     monkeypatch.setattr(mutation_pieces, "PIECE", 0)
     code, said = guard.main([CONFIG]), capfd.readouterr()
-    assert (code, line in said.out) == (1, True)
+    assert (code, line in said.out) == (3, True)
     assert said.err.splitlines() == [f"{file}: no test runs its 12 mutants" for file in (MONEY, RIGHTS)]
 
 
@@ -94,7 +94,7 @@ def test_an_open_mutant_keeps_its_word_when_no_other_test_comes_to_its_file(
     write_file(package, OWN, "import '../src/third.ts';\n")
     stryker = standing(monkeypatch, package, Made("src/third.ts", 2, OWN))
     lives = "src/third.ts:2:7 Arithmetic Survived, replaced by { }\n"
-    assert (guard.main([CONFIG]), capsys.readouterr().err) == (1, lives)
+    assert (guard.main([CONFIG]), capsys.readouterr().err) == (3, lives)
     assert [call["--testFiles"] for call in stryker.calls] == [OWN, f"{NEAR},test/zfar.test.ts"]
 
 

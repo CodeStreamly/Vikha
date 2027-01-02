@@ -95,8 +95,16 @@ def test_ac2_a_run_with_no_gap_keeps_the_commit_it_came_to_and_the_next_one_begi
     assert gate.log.read_text().splitlines() == ["src/money.ts:2-3", "src/money.ts:4-4"]
 
 
-@pytest.mark.parametrize(("goes", "ends"), [("lives", 1), ("breaks", 1), ("stopped", -9)])
-def test_ac3_a_run_with_a_gap_a_broken_or_a_stopped_one_leaves_the_commit_and_what_was_looked_at(
+def test_a_run_that_looked_at_every_line_keeps_its_commit_with_its_finds_told_once_and_ends_red(gate: Gate) -> None:
+    write_file(gate.repo, RECORD, f"{gate.start} {CONFIG}\n")
+    code, told = gate.run("lives")
+    first = run_git(gate.repo, "rev-parse", "HEAD")
+    assert (code, "src/money.ts:2" in told, gate.kept()) == (1, True, f"{first} {CONFIG}\n"), told
+    assert gate.run("lives")[0] == 0
+
+
+@pytest.mark.parametrize(("goes", "ends"), [("breaks", 1), ("stopped", -9)])
+def test_ac3_a_broken_or_a_stopped_run_leaves_the_commit_and_what_was_looked_at(
     gate: Gate, goes: str, ends: int
 ) -> None:
     write_file(gate.repo, RECORD, f"{gate.start} {CONFIG}\n")

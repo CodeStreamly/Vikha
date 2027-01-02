@@ -29,8 +29,8 @@ never a line here.
   (`scripts/checks/image.sh`, `scripts/checks/restore_check.sh`). Before a release is merged, a copy of the last Stable
   goes to it and loses no record (`scripts/checks/from_stable.sh`): on GitHub, and here by name,
   `bash scripts/quality.sh from-stable`; it takes minutes, so it is no part of the everyday gate.
-- **The gates themselves.** `scripts/checks/tests/test_traps.py` runs the real gates on code that breaks a rule and
-  fails when one lets it through.
+- **The gates themselves.** `scripts/checks/tests/test_traps.py` and `test_traps_python.py` run the real gates on code
+  that breaks a rule and fail when one lets it through.
 
 ## Running the gate
 
@@ -53,7 +53,8 @@ command stops while a newer one of its line mends security (`scripts/checks/node
 
 **One queue for every check.** All checks of this machine, from any copy or project, stand in one queue that leaves a
 third of its cores free. A long run (the gate with a heavy stage, a whole set of tests, a browser) goes one at a time,
-in the order they came: `python3 -I scripts/checks/turns.py -- <command>`. A short one (a few test files, a type check,
+in the order they came: `python3 -I scripts/checks/turns.py -- <command>`. The last check before something goes out
+(`--first`; the gate takes a run of every stage for one) goes before those that have waited less than an hour. A short one (a few test files, a type check,
 a linter) is asked for with `--short` and goes beside it: as many at once as there is room for, one at least. One that
 takes longer than a short run may is ended and has to be asked for as a long one. `--list` tells who runs and who waits,
 since when and with what share; a place is free the moment its holder ends, also when it is killed. The numbers stand in
@@ -81,8 +82,7 @@ here. The aim is an empty baseline: a pair leaves it when the code it names chan
 
 Not a stage: a message is judged as the commit is made, by `scripts/checks/commit_message.py` (git's `commit-msg`
 hook, installed by `bash scripts/setup.sh`). The rule is `.claude/rules/workflow/commit-messages.md`; what the script
-refuses, and what it reads in the diff, is its docstring. The same hook lets no new feature in while too much of the
-long check waits (`scripts/checks/mutation_waits.py`).
+refuses, and what it reads in the diff, is its docstring.
 
 ## On GitHub
 

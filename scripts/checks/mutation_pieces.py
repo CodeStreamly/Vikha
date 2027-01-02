@@ -85,8 +85,7 @@ class Pace:
 
     def __init__(self) -> None:
         self.code = int(os.environ.get(AGAIN) or 0)
-        self.began = time.monotonic()
-        self.pieces = 0
+        self.began, self.pieces, self.is_cut = time.monotonic(), 0, False
 
     def is_over(self) -> bool:
         """Whether whoever waits goes next; never before a piece is done, so that each round comes nearer the end."""
@@ -245,6 +244,7 @@ def in_pieces(work: Work, pace: Pace) -> list[str] | None:
         if pace.is_over():
             return None
         if wrong := pieces.run(piece):
+            pace.is_cut = True
             return wrong
         pace.pieces += 1
     return pieces.verdict()

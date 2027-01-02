@@ -118,6 +118,7 @@ flowchart LR
     tests_by_layer["by-layer"]
     tests_coverage["coverage"]
     tests_every_assertion_can_fail["every-assertion-can-fail"]
+    tests_known_bugs["known-bugs"]
     tests_mutation["mutation"]
     tests_red_flags["red-flags"]
     tests_scope["scope"]
@@ -135,6 +136,7 @@ flowchart LR
     versioning_commit_messages["commit-messages"]
     versioning_compatibility["compatibility"]
     versioning_migrations["migrations"]
+    versioning_the_owners_site["the-owners-site"]
     versioning_upgrade_files["upgrade-files"]
     versioning_what_carries_a_version["what-carries-a-version"]
     versioning_what_is_a_major_change["what-is-a-major-change"]
@@ -156,8 +158,11 @@ flowchart LR
   errors["errors"]
   agents_cloud_sessions --> workflow_staged_pull_requests
   agents_context7 --> database_migrations_from_the_docs
+  agents_defects --> tests_known_bugs
+  agents_defects --> workflow_tasks
   agents_gate --> workflow_commit_messages
   agents_installed_copy --> agents_gate
+  agents_installed_copy --> versioning_the_owners_site
   agents_nearby_pattern --> agents_defects
   agents_one_source --> agents_technical_decisions
   agents_other_sessions --> agents_talking_to_the_owner
@@ -216,6 +221,7 @@ flowchart LR
   security_sessions --> security_sign_in_ends
   security_sign_in_and_rights_are_proved --> code_documentation_tags
   security_sign_in_and_rights_are_proved --> tests_mutation
+  security_sign_in_and_rights_are_proved --> workflow_finish_before_starting
   security_sign_in_ends --> security_account_in_none
   security_what_a_refusal_tells --> design_when_the_design_lacks_something
   security_what_a_refusal_tells --> security_invitations
@@ -223,23 +229,30 @@ flowchart LR
   tests_coverage --> security_sign_in_and_rights_are_proved
   tests_coverage --> tests_every_assertion_can_fail
   tests_coverage --> tests_mutation
+  tests_known_bugs --> agents_defects
+  tests_mutation --> agents_defects
   tests_mutation --> security_sign_in_and_rights_are_proved
   tests_scope --> architecture_tests
   tests_scope --> naming_tests
+  tests_strict_and_true --> tests_known_bugs
   tests_strict_and_true --> tests_mutation
   tests_test_data --> workflow_never
+  tests_test_first --> tests_known_bugs
   tests_test_first --> tests_mutation
+  tests_three_laws --> tests_known_bugs
   versioning_commit_messages --> versioning_what_is_a_major_change
   versioning_commit_messages --> workflow_commit_messages
   versioning_compatibility --> product_releases
   versioning_compatibility --> versioning_upgrade_files
   versioning_compatibility --> versioning_what_is_a_major_change
+  versioning_the_owners_site --> agents_installed_copy
+  versioning_the_owners_site --> tests_mutation
+  versioning_the_owners_site --> versioning_who_changes_a_version
   versioning_what_carries_a_version --> product_releases
   versioning_what_is_a_major_change --> versioning_compatibility
   versioning_what_is_a_major_change --> versioning_upgrade_files
-  versioning_who_changes_a_version --> agents_installed_copy
   versioning_who_changes_a_version --> architecture_dependencies
-  versioning_who_changes_a_version --> workflow_finish_before_starting
+  versioning_who_changes_a_version --> versioning_the_owners_site
   workflow_a_good_card --> design_ordered_drawn_built
   workflow_a_good_card --> design_what_stands_on_a_card
   workflow_a_good_card --> design_who_does_what
@@ -250,6 +263,7 @@ flowchart LR
   workflow_done_means --> agents_gate
   workflow_done_means --> workflow_staged_pull_requests
   workflow_finish_before_starting --> design_what_stands_on_a_card
+  workflow_finish_before_starting --> versioning_the_owners_site
   workflow_github_runs_only_short_work --> agents_cloud_sessions
   workflow_github_runs_only_short_work --> agents_gate
   workflow_github_runs_only_short_work --> versioning_who_changes_a_version

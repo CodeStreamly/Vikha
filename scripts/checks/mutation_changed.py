@@ -45,6 +45,7 @@ from strict_mutation import strict_files, under_floor
 from stryker_run import CAUGHT, CONFIG, FAILED, REPORT, Config, Report, in_scope, named, ran, unreported
 
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
+FOUND = 3  # the exit of a run that looked at every line and has finds: scripts/quality.sh moves the kept commit by it
 
 
 class Asked(argparse.Namespace):
@@ -211,8 +212,8 @@ def check(config_path: Path, pace: Pace, asked: Asked) -> list[str] | None:
 
 
 def main(args: list[str]) -> int:
-    """Check each Stryker config named; exit 1 when a mutant survives on a changed line or a strict file is too low,
-    and with the code of HEAVY_TURN_AGAIN when there is more to do at another turn."""
+    """Check each Stryker config named; exit FOUND when a mutant survives on a changed line, 1 when a run broke off or a
+    strict file is too low, and the code of HEAVY_TURN_AGAIN when there is more to do at another turn."""
     parser = argparse.ArgumentParser(description="Mutate the lines changed since a commit.")
     parser.add_argument("--whole", action="store_true", help="also every strict file, whole")
     parser.add_argument("--strict", action="store_true", help="the strict files alone")
@@ -231,7 +232,8 @@ def main(args: list[str]) -> int:
             print("mutation on changed lines: the turn goes to whoever waits; what is done is kept")
             return pace.code
         found += failed
-    return report(found, f"mutation on changed lines: {len(found)} failed (survived, run by no test, or no report)")
+    code = report(found, f"mutation on changed lines: {len(found)} failed (survived, run by no test, or no report)")
+    return FOUND if code and not pace.is_cut and not asked.whole else code
 
 
 if __name__ == "__main__":

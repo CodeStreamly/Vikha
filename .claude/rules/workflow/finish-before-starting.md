@@ -8,7 +8,8 @@
 - **Code follows the design.** What shows on a screen is ordered from the design session first; nothing of it is written
   here, the server's half included, until its design version is out. The design draws the two or three tasks Dev takes
   next and releases each as it is ready.
-- **A release is one task or two**, out the day its gate is green. Nothing joins one already put together: what is urgent
-  is the next one.
+- **One task or two go out at a time**, on his site the day their gate is green
+  (`versioning/the-owners-site.md`). Nothing joins what is already put together: what is urgent is next, and a bug found in
+  it is a card.
 - **One independent review a task**, where it touches rights, money or the database.
 - **The week's limit slows nothing down.** Only at 98 % the work stops in good order, everything saved.

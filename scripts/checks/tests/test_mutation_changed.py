@@ -138,7 +138,7 @@ def test_the_stage_s_output_names_the_changed_line_and_no_line_an_earlier_run_le
     )
     said = capfd.readouterr()
     named = [line for line in (said.out + said.err).splitlines() if "src/money.ts:" in line]
-    assert (done.returncode, named) == (1, ["src/money.ts:2:7 Arithmetic Survived, replaced by { }"])
+    assert (done.returncode, named) == (3, ["src/money.ts:2:7 Arithmetic Survived, replaced by { }"])
 
 
 ONLY_THE_SECOND_LINE = (["src/money.ts:2:7 Arithmetic Survived, replaced by { }"], ["src/money.ts:2-2"])

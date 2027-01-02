@@ -15,8 +15,9 @@ payments, costs, receipts and rates.
   (`strict` in `apps/gantt/web/lint/coverage.json`). A branch no real input reaches leaves the code.
 - **Each such file is broken whole, not only on the lines a change touches**, and its tests must notice: every break in
   a `domain/` folder, at least 95 of 100 in any other file, each file by itself. On a changed line none is missed, as
-  everywhere. Both are runs of their own, not the gate's (`tests/mutation.md`), of
+  everywhere. Both are runs of their own after the change is out (`tests/mutation.md`), of
   `scripts/checks/mutation_changed.py`: `--whole` breaks the whole files, `--strict` takes them without the ordinary.
+- **Before it is out, a session that did not write such a change reads it once** (`workflow/finish-before-starting.md`).
 - **Which files**: whatever carries the tag `@security` (`code-documentation/tags.md`), and those the patterns in
   `apps/gantt/web/lint/mutation.json` name. A new file about who gets in, who may what or what is sent to whom gets
   the tag with its first line of code; one about money gets a name the patterns know.

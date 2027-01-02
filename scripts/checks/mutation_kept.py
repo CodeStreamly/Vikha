@@ -5,9 +5,10 @@
 `mutation_changed.py` begins there when no commit is named, so a line that is on `main` already still has its turn. The
 record, `mutation-green`, lies in the git folder every copy shares, beside the commit gate's `quality-green`, a commit
 and a config a line. Like that one it is written by no shell command of an agent (`.claude/settings.json`) and by no
-stage (`stage_sandbox.py`), only by `scripts/quality.sh` after a stage `*:mutation-changed` that ended green, with the
-commit HEAD was before the stages began. So a run by hand moves nothing, be it of the strict files alone or from a
-commit named; and the configs of one stage move together, since what the stage itself says is no proof.
+stage (`stage_sandbox.py`), only by `scripts/quality.sh` after a stage `*:mutation-changed` that looked at every line,
+with the commit HEAD was before the stages began. What such a run found is a card's from then on, so it moves with finds
+too (`mutation_changed.py` → FOUND), and not after one that broke off. So a run by hand moves nothing, be it of the
+strict files alone or from a commit named; and the configs of one stage move together.
 
 The commit moves only to one of main whose lines were looked at:
 
@@ -19,7 +20,7 @@ The commit moves only to one of main whose lines were looked at:
 
 Standard library only: the gate runs it on the base Python, outside .venv.
 
-    python scripts/checks/mutation_kept.py <commit> <folder> "<configs>"    after a green stage (scripts/quality.sh)
+    python scripts/checks/mutation_kept.py <commit> <folder> "<configs>"    after such a stage (scripts/quality.sh)
 """
 
 from __future__ import annotations

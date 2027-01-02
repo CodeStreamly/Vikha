@@ -67,7 +67,7 @@ def test_ac1_it_lets_its_turn_go_after_a_piece_and_goes_on_from_there(
     by_turns(monkeypatch)
     monkeypatch.setattr(mutation_pieces, "TESTS", 1)
     rounds = [(guard.main([CONFIG]), len(stryker.calls)) for _ in range(3)]
-    assert (rounds, capsys.readouterr().err.splitlines()) == ([(75, 1), (75, 2), (1, 3)], FAILS)
+    assert (rounds, capsys.readouterr().err.splitlines()) == ([(75, 1), (75, 2), (3, 3)], FAILS)
 
 
 @pytest.mark.parametrize("other", ["", "short/000001", "000002"])
@@ -85,7 +85,7 @@ def test_it_lets_its_turn_go_only_when_another_long_run_waits_at_the_end_of_a_pi
     rounds = guard.main([CONFIG]), len(stryker.calls)
     for file in files:
         os.close(file)
-    assert rounds == ((75, 1) if other == "000002" else (1, 2))
+    assert rounds == ((75, 1) if other == "000002" else (3, 2))
 
 
 @pytest.mark.parametrize("is_awaited", [True, False])
@@ -140,7 +140,7 @@ def test_before_its_time_is_up_or_with_no_turn_to_ask_for_it_runs_to_the_end(
     code, seconds = case
     by_turns(monkeypatch, seconds)
     monkeypatch.setenv("HEAVY_TURN_AGAIN", code)
-    assert (guard.main([CONFIG]), len(stryker.calls)) == (1, 2)
+    assert (guard.main([CONFIG]), len(stryker.calls)) == (3, 2)
 
 
 def test_a_run_that_ended_red_tells_the_same_again_with_no_work(
@@ -152,7 +152,7 @@ def test_a_run_that_ended_red_tells_the_same_again_with_no_work(
     capsys.readouterr()
     code = guard.main([CONFIG])
     said = capsys.readouterr()
-    assert (code, said.err.splitlines(), stryker.calls) == (1, FAILS, [])
+    assert (code, said.err.splitlines(), stryker.calls) == (3, FAILS, [])
     assert said.out.splitlines()[1] == (
         "stryker.config.json: on the changed lines 1 CompileError, 1 Ignored, 2 Killed, 1 NoCoverage, 1 Survived"
     )
@@ -185,7 +185,7 @@ def test_what_a_test_caught_is_open_again_once_the_test_is_another(
     else:
         write_file(package, FAR if how == "edited" else "test/help.ts", f"{BOTH}// weaker\n")
     stryker.calls.clear()
-    assert (guard.main([CONFIG]), {call["--mutate"] for call in stryker.calls}) == (1, {"src/money.ts:2:6-2:8"})
+    assert (guard.main([CONFIG]), {call["--mutate"] for call in stryker.calls}) == (3, {"src/money.ts:2:6-2:8"})
 
 
 @pytest.mark.parametrize("change", [(MONEY, "export const a = 1;\nB\nc\nd\ne\n"), (CONFIG, None)])
@@ -209,7 +209,7 @@ def test_a_mutant_met_as_its_file_loads_and_let_live_by_a_later_test_fails(
     monkeypatch.setattr(mutation_pieces, "TESTS", 1)
     monkeypatch.setattr(mutation_pieces, "ALONE", 1)
     assert (guard.main([CONFIG]), capsys.readouterr().err) == (
-        1,
+        3,
         "src/money.ts:2:7 Arithmetic Survived, replaced by { }\n",
     )
 
@@ -222,4 +222,4 @@ def test_one_met_only_as_its_file_loads_is_asked_anew_when_the_test_that_ran_it_
     first = guard.main([CONFIG])
     stryker.mutants = [Made(MONEY, 2, is_static=True)]
     write_file(package, NEAR, f"{BOTH}// runs it no more\n")
-    assert (first, guard.main([CONFIG])) == (1, 0)
+    assert (first, guard.main([CONFIG])) == (3, 0)

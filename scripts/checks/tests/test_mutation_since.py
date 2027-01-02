@@ -164,7 +164,7 @@ def test_each_changed_line_is_counted_once_in_what_the_pieces_took(
 ) -> None:
     package = make_change(tmp_path)
     stryker = standing(monkeypatch, package, Made(MONEY, 2, OWN), Made(RIGHTS, 1, OWN, OWN))
-    assert guard.main([CONFIG]) == 1
+    assert guard.main([CONFIG]) == 3
     took = (package / "reports/mutation/took-stryker.config.txt").read_text().splitlines()
     assert [row.split()[0] for row in took] == ["6", "0"]
     assert len(stryker.calls) == 2
