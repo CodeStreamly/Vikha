@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.28.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.27.0...vikha-v0.28.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **VH-930:** a copy of your own whose `compose.override.yaml` names `calendar-auth` takes that part out before the update, or the new version does not start and the update goes back. `TIME_OFF_CALENDAR_ID`, `TIME_OFF_ICS_URL` and the calendar's two files in `secrets/` may be taken out: nothing reads them (`deploy/upgrades/0.28.0.json`).
+
+### Features
+
+* **VH-924:** an AI agent saves a copy of the data to a file itself, with no browser ([4a8d409](https://github.com/CodeStreamly/Vikha/commit/4a8d409721f2836fa1fb76003659bf455c78692b))
+* **VH-930:** time off is kept in Vikha alone, and no calendar is read or written ([15867d1](https://github.com/CodeStreamly/Vikha/commit/15867d1b95a0d6eee28c00f452dced7a742495dc))
+
+
+### Bug Fixes
+
+* **VH-953:** an open page offers to load another build of the version it runs ([ec62a90](https://github.com/CodeStreamly/Vikha/commit/ec62a90ecfbe6840db6b597058db1aa8d5e9a65b))
+
 ## [0.27.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.26.0...vikha-v0.27.0) (2027-01-02)
 
 
