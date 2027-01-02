@@ -1,14 +1,13 @@
-# A defect seen is fixed at once, test first; only one left for later is a card
+# A working feature goes out with its known bugs, each of them a card
 
-- **Fixed now, with no card**, when it is small (a few files, nothing to decide or draw): its test first, red on the
-  defect, then the code, the skill `check-a-fix`, and its own `fix` commit, which is the record. One that already has
-  a card closes it.
-- **Left for later: filed** by the skill `create-bug-report` the moment it is seen, one not yet judged a defect too,
-  **and marked at the spot**: `@knownIssue <category> - <what is wrong> (VH-n)`, held to an open card by
-  the stage `known-issues`. A chat and the session's list are never the record.
-- **A security hole is told nowhere in public** until its fix is released, fixed now or not: the repository is public
-  and users run the last release. Its card, labelled `Security`, holds all of it; no commit, document or mark in the
-  code tells that it was there, and it is fixed first in the queue.
-- A hook that refuses what it should not is a defect too: made simpler, or removed when it misfires again.
-- Never an offer to fix: the answer says "fixed" with its test, or "marked" at `file:line` with `VH-n`. Every report to
-  the owner ends with **Noticed along the way**: each defect seen and which of the two; «nothing» when there was none.
+- **A bug holds a release in four cases only**: the feature does not do what its card promises; data is lost or spoiled;
+  money is counted wrong; somebody outside a company reaches what is in it.
+- **Any other is a card the minute it is seen**, by the skill `create-bug-report`: linked to its feature, with its
+  priority, **and marked at the spot**, `@knownIssue <category> - <what is wrong> (VH-n)`, its test expected to
+  fail (`tests/known-bugs.md`). A chat is no record.
+- **Mended by priority**, most in the bug week (`workflow/tasks.md`), by the skill `check-a-fix`. At once, with no
+  card, only a few lines of what is being written, before its gate.
+- **A bug in what a person may see or do stands on its card alone**, labelled `Security`, until its fix is released: the
+  repository is public. No mark, test, commit or document tells of it.
+- A hook that refuses what it should not is a defect too: made simpler, then removed.
+- Every report to the owner ends with **Noticed along the way**: each defect seen with its `VH-n`, or «nothing».

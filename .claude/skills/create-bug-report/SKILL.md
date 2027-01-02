@@ -6,9 +6,8 @@ argument-hint: '[what is wrong, in a few words]'
 
 # Creating a bug report
 
-A defect left for later is one card; a small one is fixed at once with no card
-(`.claude/rules/agents/defects.md`), so this starts with the decision that it is not fixed now, or that it is a
-security hole.
+A bug found is one card, linked to its feature, and the feature goes out with it; which few hold a release, and which
+few lines are mended at once with no card: `.claude/rules/agents/defects.md`.
 
 Copy this checklist and tick it off:
 
@@ -35,12 +34,12 @@ Copy this checklist and tick it off:
 4. **Create it** with Vikha's tool, the file's text as the description:
 
    ```
-   create_task project: VH, type: bug, parent: <epic>, status: <To Do when it is mended now, else Backlog>, labels: [<product|infrastructure|guard>, <stage>], title: <the defect, in plain words>, description: <the file's text>, by: <git config --local vikha.person>, comment: <how it was found>
+   create_task project: VH, type: bug, parent: <epic>, status: <To Do when it is mended now, else Backlog>, priority: <by what a person loses>, labels: [<product|infrastructure|guard>, <stage>], title: <the defect, in plain words>, description: <the file's text>, by: <git config --local vikha.person>, comment: <how it was found>
    ```
 
    The title says what is wrong, never the fix; one left in Backlog says in its text what a person loses meanwhile, and
-   each criterion it has passes SMART (`.claude/rules/workflow/a-good-card.md`). The answer names its key. Then set the links [related.md](related.md)
-   names and run `.venv/bin/python scripts/checks/cards.py`, alone in its call, so that the checks know the key. A
+   each criterion it has passes SMART (`.claude/rules/workflow/a-good-card.md`). The answer names its key. Then link it
+   to the feature it was found in («Grew out of»), set the links [related.md](related.md) names and run `.venv/bin/python scripts/checks/cards.py`, alone in its call, so that the checks know the key. A
    session without Vikha's tools (a worker, a cloud session) hands the filled template back in its report, and the
    main session runs this step.
 
@@ -54,7 +53,8 @@ Copy this checklist and tick it off:
       last example in [examples.md](examples.md).
    2. Its links stand on its own card alone: a neighbour's card gets no comment about it, since that card's words are
       copied into commits and pages.
-   3. The code gets no mark. It goes ahead of every other task, guards too; its test and its commit say what the code
+   3. The code gets no mark and no test until the fix. One by which somebody outside a company reaches what is in it is
+      fixed before every other task; any other waits by its priority. The fix's test and its commit say what the code
       does now, never the word hole or how it was used:
       `fix(VH-n): a receipt's file is served only to its own workspace`.
    4. Once the release is out, those who run Vikha are told by an advisory, on the owner's yes, asked through
@@ -63,10 +63,9 @@ Copy this checklist and tick it off:
       root, `.venv/bin/python scripts/checks/advisory_draft.py <file>`, which prints its `GHSA-...` id. An agent
       never publishes it. A hole someone reported through GitHub has its advisory from the start: the card names it.
 
-5. **Then, in the same turn**: the mark at the spot, `@knownIssue <category> - <what is wrong> (VH-n)`, committed
-   alone as `chore(VH-n): <what is marked>` with `Refs VH-n`. A security hole gets no mark and is fixed at once: its
-   test first, red on the defect, then the code, the commit `fix(VH-n): ...` with `Closes VH-n` and the skill
-   `check-a-fix`.
+5. **Then, in the same turn**: the mark at the spot, `@knownIssue <category> - <what is wrong> (VH-n)`, and its test
+   expected to fail (`.claude/rules/tests/known-bugs.md`). They go with the feature's own commit, or as
+   `chore(VH-n): <what is marked>` with `Refs VH-n`. A security hole gets neither.
 6. **Report it** in the answer's **Noticed along the way**: `VH-n` and its links, and "fixed" with its test or
    "marked" at `file:line`.
 

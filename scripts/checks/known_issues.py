@@ -5,7 +5,9 @@
 A defect left in the code is marked at the spot, `@knownIssue <category> - <summary> (VH-<n>)`, and the card it names
 is open (`.claude/rules/agents/defects.md`); `#<n>`, the issue the card was, is found by the card's label. This reads
 every mark in TypeScript, `.mjs` and Python and fails one that names no card, one whose card is finished, one there is
-not, and one of the category `security`: a hole not fixed yet is told only on its card, never in the public code.
+not, and one of the category `security`: a hole not fixed yet is told only on its card, never in the public code. A test
+expected to fail (`test.fails`, `test.expectFailure`, `@pytest.mark.xfail`) stands right under such a mark
+(`.claude/rules/tests/known-bugs.md`), so none of them outlives its card.
 Where the cards are not known (`card_refs.py`: GitHub Actions, a contributor) a mark is held to its shape alone. A mark
 inside a string (a lint rule's test input) is not a mark.
 """
@@ -24,6 +26,12 @@ SUFFIXES = frozenset({".ts", ".mjs", ".py"})
 EXCLUDED: tuple[str, ...] = ("apps/gantt/design-system/",)
 MARK = re.compile(r"^\s*(/\*\*|\*|#|//)?\s*@knownIssue\b(.*)$")
 SECURITY = re.compile(r"^:?\s*security\b", re.IGNORECASE)
+TESTS = re.compile(r"\.test\.ts$|^test_.*\.py$")
+EXPECTED = re.compile(
+    r"^\s*(?:@pytest\.mark\.xfail\b|(?:fails|expectFailure):"
+    r"|(?:void )?(?:test|it)(?:\.(?:fails|expectFailure)\b|\(.*[{,]\s*(?:fails|expectFailure):))"
+)
+UNMARKED = "a test expected to fail stands right under the @knownIssue of its open card"
 
 
 def carried_on(after: str, lead: str) -> str | None:
@@ -57,6 +65,22 @@ def marks(text: str) -> list[tuple[int, str]]:
     return found
 
 
+def is_marked(above: list[str]) -> bool:
+    """Whether the comment that ends these lines, right above a test, holds a mark."""
+    for line in reversed(above):
+        if MARK.match(line):
+            return True
+        if not line.strip().startswith(("/**", "*", "#")):
+            return False
+    return False
+
+
+def unmarked(text: str) -> list[int]:
+    """The lines of the tests expected to fail with no mark right above them."""
+    lines = text.splitlines()
+    return [row for row, line in enumerate(lines, 1) if EXPECTED.match(line) and not is_marked(lines[: row - 1])]
+
+
 def problem(mark: str, cards: Cards | None) -> str | None:
     """Why the mark does not stand on an open card, or None when it does; None for `cards`: its shape alone."""
     if SECURITY.match(mark):
@@ -84,7 +108,11 @@ def findings(path: Path, root: Path, cards: Cards | None) -> list[str]:
     if text is None:
         return []
     found = [(row, problem(mark, cards)) for row, mark in marks(text)]
-    return [f"{relative}:{row}: @knownIssue {why}" for row, why in found if why is not None]
+    bare = unmarked(text) if TESTS.search(path.name) else []
+    return [
+        *(f"{relative}:{row}: @knownIssue {why}" for row, why in found if why is not None),
+        *(f"{relative}:{row}: {UNMARKED}" for row in bare),
+    ]
 
 
 def check(cards: Known) -> int:

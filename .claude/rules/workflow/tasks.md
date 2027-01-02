@@ -11,6 +11,7 @@
 - A new task is cut only from an agreed decision or a design record; anything else is a question to the owner.
 - A feature is written by the skill `create-business-requirements`, a defect by `create-bug-report`: no card is
   written by hand. Each criterion is checked by a test that carries its number (`test('AC2: ...')`), written first.
-- The order: first a security hole (`agents/defects.md`), then the tasks that guard the work itself (hooks, gates, the
-  rules agents follow), then infrastructure, then product. Within a group, the lowest-numbered card in To Do whose
-  blockers are done, unless the owner names one.
+- The order: first a bug that holds a release, then the tasks that guard the work itself (hooks, gates, rules), then
+  infrastructure, then product. Within a group, the lowest-numbered card in To Do whose blockers are done, unless the
+  owner names one.
+- **The bug week**, each month's first from February 2027: bugs alone, by priority.

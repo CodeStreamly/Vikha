@@ -19,7 +19,8 @@ that makes the reported case work and breaks the one next to it is not a fix.
    repository is partial and stale on its free plan: the local graph is the one asked.
 2. **The test first (confirmation).** A test at the lowest level that can see the defect (domain, then application,
    then interface, then the page: `architecture/tests.md`) fails on the old code, then passes on the fix. It stays as
-   the regression test, named for the behaviour, not the bug number.
+   the regression test, named for the behaviour, not the bug number. A bug that was marked has its test already: its
+   mark is taken off first (`.claude/rules/tests/known-bugs.md`).
 3. **The same mistake elsewhere (error guessing), before the fix.** Search for the same pattern near it and in other
    places: each one found gets its own failing test, then all are fixed together; one left for later becomes a task.
 4. **The way back (state transitions).** Every state the fix touches is entered and left again: collapse and expand,

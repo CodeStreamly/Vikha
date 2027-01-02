@@ -124,8 +124,14 @@ export function typeChecked(tsconfigRootDir: string): Linter.Config[] {
   );
 }
 
-/** The rules of tests on top of the source rules: one header per file, nothing inside a test, real assertions. */
+/**
+ * The rules of tests on top of the source rules: one header per file, nothing inside a test, real assertions.
+ *
+ * @remarks
+ * The mark of a known bug stands above its test alone: the test's name is its summary.
+ */
 const TEST_RULES: Linter.RulesRecord = {
+  'jsdoc/require-description': ['error', { contexts: ['any'], exemptedBy: ['inheritdoc', 'knownIssue'] }],
   'vikha/test-file-header': 'error',
   'vikha/no-comment-in-test': 'error',
   'vikha/no-assertionless-test': 'error',

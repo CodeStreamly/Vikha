@@ -129,6 +129,13 @@ for (const [what, code] of ACCEPTED) {
   });
 }
 
+void test('a test may carry the mark of its known bug alone, and source code may not', () => {
+  const mark = '/** @knownIssue defect - the day is lost (VH-24) */\n';
+  const code = `/** Days. */\nimport { test } from 'node:test';\n${mark}test('a', () => {\n  assert.equal(1, 2);\n});\n`;
+  const inTest = reported(testDocs(['**/*.ts']), code, 'test/probe.test.ts');
+  assert.deepEqual([inTest, inSource(`${mark}const a = 1;\n`)], [[], ['jsdoc/require-description']]);
+});
+
 void test('a test file gets the source rules and the test rules', () => {
   const code = "import { test } from 'node:test';\nexport const n = 1;\ntest('a', () => {\n  // why\n});\n";
   assert.deepEqual(reported(testDocs(['**/*.ts']), code, 'test/probe.test.ts'), [

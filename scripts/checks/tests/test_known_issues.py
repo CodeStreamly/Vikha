@@ -89,6 +89,39 @@ def test_only_code_files_outside_the_design_drop_are_read(tmp_path: Path) -> Non
     assert [*found, known_issues.findings(drop / "index.d.ts", tmp_path, None)] == [[], [], []]
 
 
+MARKED = "/** @knownIssue defect - a task is found by a key it never had (VH-24) */\n"
+BARE = "a test expected to fail stands right under the @knownIssue of its open card"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (f"{MARKED}test.fails('a', () => undefined);\n", []),
+        (f"{TSDOC.format(tail=' (VH-24)')}  it.expectFailure('a', () => undefined);\n", []),
+        ("# @knownIssue defect - a day is lost (VH-24)\n@pytest.mark.xfail(strict=True)\n", []),
+        ("test.fails('a', () => undefined);\n", [1]),
+        (f"{MARKED}test('b', () => undefined);\ntest.fails('a', () => undefined);\n", [3]),
+        ("/** Adds. */\nit.fails('a', () => undefined);\n", [2]),
+        ("test('a', { fails: true }, () => undefined);\n", [1]),
+        ("test('a', { timeout: 5, expectFailure: 'later' }, () => undefined);\n", [1]),
+        ("test(\n  'a',\n  {\n    fails: true,\n  },\n", [4]),
+        ("@pytest.mark.xfail(strict=True)\ndef test_a() -> None:\n", [1]),
+        ("test('a save that fails: told', () => undefined);\n", []),
+    ],
+)
+def test_a_test_expected_to_fail_stands_under_its_mark(text: str, expected: list[int]) -> None:
+    assert known_issues.unmarked(text) == expected
+
+
+def test_a_file_of_tests_reports_one_expected_to_fail_with_no_mark(tmp_path: Path) -> None:
+    for name in ("a.test.ts", "test_a.py", "a.ts"):
+        (tmp_path / name).write_text("test.fails('a', () => undefined);\n", encoding="utf-8")
+    found = [
+        known_issues.findings(tmp_path / name, tmp_path, make_cards()) for name in ("a.test.ts", "test_a.py", "a.ts")
+    ]
+    assert found == [[f"a.test.ts:1: {BARE}"], [f"test_a.py:1: {BARE}"], []]
+
+
 def one_finding(path: Path, _root: Path, _cards: card_refs.Cards | None) -> list[str]:
     """A finding on every file."""
     return [f"{path.name}:1: bad"]
