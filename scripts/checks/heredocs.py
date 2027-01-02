@@ -80,6 +80,7 @@ SHORT = r"-\w[\w=,.:/]*"
 PLAIN = r"(?!['\"]*[-*?])[^$]+"  # no option, also none in quotes or given by a file's name (`*`)
 CONVERSION = r"%(?:%|[-+ #0]*\d*(?:\.\d*)?[sbqc])"  # of text alone: zsh works out a number's argument, `x=1` too
 # printf sets any variable by `-v` or a `%n` of its format, which a variable or a file's name may hold too
+# @knownIssue defect - a letter of the format spelled by its number counts as sure (VH-986)
 SURE_FORMAT = re.compile(
     rf"""(?!['"]*-)(?:'(?:[^'%]|{CONVERSION})*'|"(?:[^"\\$%]|\\[^%]|{CONVERSION})*"|[^'"$%*?]|{CONVERSION})*"""
 )
