@@ -1,6 +1,6 @@
 # A technical decision is researched, then recorded
 
-A choice of stack, library, service, database or approach starts from the business facts it depends on, compares at
-least two candidates from their docs, their health and production reports read now, and is recorded in the task that
-brings it before the first line of code that uses it; then it is built towards without re-opening. The steps: the
-skill `make-a-technical-decision`.
+A choice of stack, library, service, database or approach starts from the business facts it depends on, compares two
+candidates or more from their docs, health and production reports read now, and, once recorded in its task before the
+code, is not re-opened. The one right for the architecture is taken, even if more is rewritten. The steps: the skill
+`make-a-technical-decision`.

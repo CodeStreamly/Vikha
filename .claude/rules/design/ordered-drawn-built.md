@@ -16,4 +16,5 @@ How the design session and Dev hand work to each other; the design repository po
 - **Dev builds from a released version only**, the server's half included, and takes it as
   `design/take-every-new-version.md` says.
 - **What is asked or decided about a task stands on its card**, never only in a message between sessions.
-- **Heavy runs on one machine go in the order they were asked for**, whichever session asked.
+- **Heavy runs on one machine go in the order they were asked for**, whichever session asked. A look in the browser and a
+  short check are not heavy and never wait for one: what can be looked at or tested short meanwhile is done then.

@@ -5,8 +5,8 @@ description: On the owner's Mac, hand a Vikha task to the worker subagent in its
 
 # Worktrees on the Mac
 
-On the owner's Mac, the main session hands each task to the `worker` subagent (`.claude/agents/worker.md`,
-`isolation: worktree`), which works in its own git worktree.
+On the owner's Mac, a card the main session does not write itself (`workflow/finish-before-starting.md`) goes to the
+`worker` subagent (`.claude/agents/worker.md`, `isolation: worktree`), which works in its own git worktree.
 
 1. **The worktree.** Claude Code names it and calls `scripts/worktree_create.sh`, which makes
    `.claude/worktrees/<name>` on branch `worktree-<name>` and runs `bash scripts/setup.sh` there. A name is never

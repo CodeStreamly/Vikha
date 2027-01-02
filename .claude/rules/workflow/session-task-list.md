@@ -9,5 +9,5 @@
   release, the night push) carry no key (`workflow/tasks.md`).
 - **`in_progress` is every item whose work runs now**, a worker's too; one that runs elsewhere ends with who runs it.
 - Every report to him names what is in progress and what comes next.
-- A question from the owner is answered and the work goes on in the same turn; a finished item is reported in a line or
-  two. A turn ends only when he says stop, wait or pause, or when all that is on the way is out or waits.
+- A question from the owner is answered and the work goes on in the same turn; a finished item is told and leaves
+  the list. A turn ends only when he says stop, wait or pause, or when all that is on the way is out or waits.
