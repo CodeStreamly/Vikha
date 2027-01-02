@@ -24,8 +24,8 @@ import type { Services } from './services.ts';
 export const AGENT = 'Agent';
 
 /** The words before a summary whose history keeps no agent of its own: on whose behalf, when a person allowed it. */
-export function byAgent(reach: Reach): string {
-  return reach.person === null ? 'Agent: ' : `Agent on behalf of ${reach.person.name}: `;
+export function byAgent({ person }: Pick<Reach, 'person'>): string {
+  return person === null ? 'Agent: ' : `Agent on behalf of ${person.name}: `;
 }
 
 /** On whose behalf, and why: what every change an agent records carries. */

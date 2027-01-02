@@ -33,7 +33,7 @@ test('a token called at a workspace’s own address is within that one alone, at
     services: served,
     reach: { ...BY_ITSELF, person: null },
     rights: 'read',
-    grant: null,
+    ...{ grant: null, through: { grant: null, key: 'sha:1' } },
   };
   const id = served.workspace.held()?.id ?? '';
   assert.deepEqual(

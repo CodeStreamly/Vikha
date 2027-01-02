@@ -16,7 +16,8 @@ A copy is a whole Vikha of your own, with its own data, on your computer or on y
   Edge gets each change the day it is ready, its faults included; Stable gathers them about once a week.
 - **A release that needs a person** is never installed by itself: the settings say what to do first.
 - **Backups.** The data is saved every day and at every stop, and kept for thirty days. The owner of the copy also saves
-  all of it to a file of their own, where they choose: Settings → Data and backups.
+  all of it to a file of their own, where they choose: Settings → Data and backups, or by
+  [their AI agent](agents/copies.md), before an update for instance.
 - **Who manages it.** On your own computer, whoever may change the settings of their company. On a server, the owner of
   the company it was installed with.
 - **How it all works:** [A team's own copy](https://github.com/CodeStreamly/Vikha/blob/main/deploy/README.md).
@@ -25,6 +26,6 @@ A copy is a whole Vikha of your own, with its own data, on your computer or on y
 
 - Administrators of a copy, named and changed on the page (#472)
 - A copy whose code your team changed, updated only with the team (#402)
-- Bringing the data back from such a file on the page, and a file of one project or one company alone (#260)
+- On the page: the data brought back from such a file, and a file of one project or one company (#260)
 - A way into a new copy on the internet: nobody can enter it to set Google up (#429)
 - Vikha hosted for you, with nothing to install (#235)

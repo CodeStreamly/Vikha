@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { isChallenge, isVerifier, redirectProblem } from '../../src/domain/access.ts';
 import { makeCodePlace, makeConnectionParts, makeVerified } from '../access.ts';
-import { makeCaller } from '../agent.ts';
+import { KEY, makeCaller } from '../agent.ts';
 import {
   makeAgentClient,
   makeAuthorizationAsk,
@@ -19,6 +19,7 @@ import {
   makeTokenAsk,
 } from '../factories.ts';
 import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
+import { keyDigest } from '../../src/interface/agentKey.ts';
 
 test('a registration is the Acme Agent with one callback on its own machine, which the domain lets it register', () => {
   const registration = makeRegistration();
@@ -113,19 +114,19 @@ test('the person who allowed a client is Dana by her email and name, fresh each 
 });
 
 test('a caller holds the key of the copy’s first workspace as its owner, unless a test changes a field', async () => {
-  const { ownsCopy, entry, again, heldStill, ...rest } = makeCaller();
+  const { ownsCopy, ownsAll, entry, again, heldStill, ...rest } = makeCaller();
   assert.deepEqual(
-    [await ownsCopy(), entry.href, rest],
+    [await ownsCopy(), await ownsAll(), entry.href, rest],
     [
-      true,
+      ...[true, true],
       'http://127.0.0.1/mcp',
       {
         ...{ mayPropose: true, isOwner: true, canReachCopy: true, person: null },
-        rights: OWNERS_RIGHTS,
+        ...{ rights: OWNERS_RIGHTS, through: { grant: null, key: keyDigest(KEY) } },
       },
     ],
   );
-  assert.deepEqual(await again(), { ...rest, ownsCopy, entry, again, heldStill });
+  assert.deepEqual(await again(), { ...rest, ownsCopy, ownsAll, entry, again, heldStill });
   assert.deepEqual([makeCaller({ canReachCopy: false }).canReachCopy, makeCaller().entry === entry], [false, false]);
 });
 

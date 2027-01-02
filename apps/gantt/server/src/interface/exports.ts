@@ -12,10 +12,13 @@
  */
 import type { Hono } from 'hono';
 import { z } from 'zod';
+import type { WorkspaceExport } from '@vikha/domain';
+import type { ReadingAsker } from '../application/author.ts';
 import { exportSources, exportWorkspace } from '../application/exporting.ts';
 import { UnknownProjectError } from '../domain/exporting.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { json, type Bound, type Ctx } from './answering.ts';
+import { heldIn, type Held } from './attached.ts';
 import { firstLine } from './bodies.ts';
 import { exportRead } from './exportFile.ts';
 import { servicesIn } from './requestWorkspace.ts';
@@ -30,12 +33,29 @@ const ASKED = z.strictObject({
     .exactOptional(),
 });
 
-/** The file of the project (null: of the workspace), named by what it is of and the day. */
-async function exportedFile(c: Ctx, services: Services, project: string | null): Promise<Response> {
+/** An exported file, its name, and how much it holds. */
+interface Exported {
+  readonly file: WorkspaceExport;
+  readonly name: string;
+  readonly held: Held;
+}
+
+/**
+ * The file of the project (null: of the workspace) for this reader, named by what it is of and the day.
+ *
+ * @throws RefusedError when the copy holds no workspace; UnknownProjectError for a project the reader does not see.
+ */
+export async function exportFor(services: Services, project: string | null, reader: ReadingAsker): Promise<Exported> {
   const sources = exportSources(services);
-  const file = await exportWorkspace(sources, project, askerIn(c, services));
-  const answer = json(c, 200, exportRead(JSON.stringify(file)));
+  const file = exportRead(JSON.stringify(await exportWorkspace(sources, project, reader)));
   const name = `vikha-${project ?? 'workspace'}-${sources.clock.today()}.json`;
+  return { file, name, held: heldIn(file) };
+}
+
+/** The file of the project (null: of the workspace) as an attachment. */
+async function exportedFile(c: Ctx, services: Services, project: string | null): Promise<Response> {
+  const { file, name } = await exportFor(services, project, askerIn(c, services));
+  const answer = json(c, 200, file);
   answer.headers.set('Content-Disposition', `attachment; filename="${name}"`);
   return answer;
 }

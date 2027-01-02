@@ -22,6 +22,7 @@ import { movedTimeOff, type MovedTimeOff } from '../../src/domain/keepingTimeOff
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
 import { DbAgentConnections } from '../../src/infrastructure/database/agentConnections.ts';
 import { DbDecisions } from '../../src/infrastructure/database/decisions.ts';
+import { DbFileLinks } from '../../src/infrastructure/database/fileLinks.ts';
 import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
 import { DbCards } from '../../src/infrastructure/database/personCards.ts';
 import { DbNotes } from '../../src/infrastructure/database/personNotes.ts';
@@ -31,7 +32,6 @@ import { DbProjects } from '../../src/infrastructure/database/projects.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbAgentKeys } from '../../src/infrastructure/database/agentKeys.ts';
-import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
 import { DbVisits } from '../../src/infrastructure/database/visits.ts';
 import { DbTaskCopies } from '../../src/infrastructure/database/taskCopies.ts';
@@ -46,19 +46,19 @@ import { makeKeySet } from '../agentKeys.ts';
 import { makeCardFields, makeCardStep } from '../cards.ts';
 import { makeCheckDecision, makeDismissed } from '../decisions.ts';
 import { CALLBACK, makeEmail, makeIssuedCode, makeIssuedToken, makeLogEntry } from '../factories.ts';
+import { makeFileLink } from '../fileLinks.ts';
 import { digestOf, makeSentInvitation } from '../inviting.ts';
 import { makeHarbor, makeMade } from '../ownProjects.ts';
 import { makeChoice, makePriorityAdded, makePriorityGiven } from '../priorities.ts';
 import { makeKnown, makeProjectStep } from '../projects.ts';
 import { makePull } from '../memoryTaskCopies.ts';
-import { readAt } from '../calendars.ts';
 import { makeDeciding, makeKeptTimeOff, makeSentTimeOff } from '../timeOff.ts';
 import { makeMoving, makeStatusAdded, makeTypeAdded } from '../work.ts';
 
 /** A write in a workspace, by what it does. */
 export type Write = readonly [string, () => Promise<unknown>];
 
-/** The minute the calendar was read and the note was written at. */
+/** The minute the note was written at. */
 const AT = '2026-12-03T14:05';
 
 /** The decisions about the workspace's problems, a mark on a task, and what the page that ranks the projects said. */
@@ -172,17 +172,15 @@ export function namesAndInvitations(db: Kysely<Database>, id: string): Write[] {
   ];
 }
 
-/** The time off kept: asked for, approved, and taken in from the team's calendar. */
+/** The time off kept: asked for, and approved. */
 function timeOffKept(db: Kysely<Database>, id: string): Write[] {
   const timeOff = new DbTimeOff(db, scopeFor(id));
   const step = makeLogEntry('timeOff.ask');
-  const event = { event: 'event-1', person: 'dev-1', off: { off: makeKeptTimeOff({ source: 'calendar' }), step } };
   const approved = (held: KeptTimeOff): MovedTimeOff =>
     movedTimeOff(held, makeSentTimeOff(), makeDeciding('timeOff.approve'));
   return [
     ['time off asked for', () => timeOff.add({ off: makeKeptTimeOff(), step })],
     ['time off approved', async () => timeOff.move({ id: (await timeOff.all())[0]?.id ?? '', seen: 1 }, approved)],
-    ['calendar taken in', () => new DbTakenEvents(db, scopeFor(id)).take('team-calendar', [event], readAt(AT))],
   ];
 }
 
@@ -204,7 +202,10 @@ export function peopleKept(db: Kysely<Database>, id: string): Write[] {
 /** The writes that tell nothing: one in each table no open page follows, in the order of the tables' names. */
 export function untold(db: Kysely<Database>, id: string): Write[] {
   const scope = scopeFor(id);
+  const link = makeFileLink({ workspace: id, grant: null, key: digestOf('key') });
+  const times = { now: 0, until: 600, remembered: 0 };
   return [
+    ['link to a file', () => new DbFileLinks(db).keep(digestOf('link'), link, times)],
     ['note on a person', () => new DbNotes(db, scope).keep(makeEmail(), 'dev-1', { text: 'Likes mornings', at: AT })],
     ['tasks pulled', () => new DbTaskCopies(db, scope).keep(makePull(['ACME-1'], { readFor: TRACKED }))],
     ['visit', () => new DbVisits(db).keep(id, makeEmail(), '2026-12-07')],

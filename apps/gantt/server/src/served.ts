@@ -11,12 +11,12 @@
 import type { Kysely } from 'kysely';
 import { AgentKeyService } from './application/agentKey.ts';
 import type { AgentKeys } from './application/agentKeyPorts.ts';
-import type { CalendarConnecting } from './application/calendarConnecting.ts';
 import { agentAccessOver } from './application/connections.ts';
 import { ChangesService } from './application/changes.ts';
 import type { CopyWorkspaces } from './application/copyWorkspaces.ts';
 import { EntryService, type NamedCopy } from './application/entry.ts';
 import { planEventsOver } from './application/planEvents.ts';
+import { FileLinks } from './application/fileLinks.ts';
 import { heldPeople } from './application/heldPeople.ts';
 import type { OwnSignIn } from './application/ownSignIn.ts';
 import type { ChangeFeed, PeopleStores, SettingsStore } from './application/ports.ts';
@@ -25,18 +25,18 @@ import type { TeamAccess } from './application/teamAccess.ts';
 import { trackerServed, type TrackerServed } from './application/trackerProjects.ts';
 import { heldParts } from './application/copyParts.ts';
 import type { CopyWorkspace } from './application/workspace.ts';
-import { WorkspaceCalendar } from './application/workspaceCalendar.ts';
 import { membersOf, signInFor, teamOver } from './copySignIn.ts';
 import type { Env } from './environment.ts';
 import { trackerAccounts } from './infrastructure/atlassian/sources.ts';
 import { DbEnteredNames } from './infrastructure/database/enteredNames.ts';
+import { DbFileLinks } from './infrastructure/database/fileLinks.ts';
 import { invitationsOver } from './infrastructure/database/invitations.ts';
 import { scopeFor } from './infrastructure/database/queries.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbAgentConnections } from './infrastructure/database/agentConnections.ts';
 import { workspaceStores } from './infrastructure/database/stores.ts';
 import { NodeSecrets, SystemMoment } from './infrastructure/secrets.ts';
-import type { Services } from './interface/services.ts';
+import type { AgentAccessServed, Services } from './interface/services.ts';
 
 /** What every workspace's services share: the version and build, the rates, updates, reporter and sign-in's setup. */
 export type CopyWide = Pick<
@@ -45,8 +45,8 @@ export type CopyWide = Pick<
   | ('reporter' | 'names' | 'moment' | 'signInSetup')
 >;
 
-/** A workspace's own stores: its settings, its agent key and its agents' access. */
-type Own = ReturnType<typeof workspaceStores> & { readonly whole: DbAgentConnections };
+/** A workspace's own stores: its settings, its agent key and its agents' access; and the copy's links to a file. */
+type Own = ReturnType<typeof workspaceStores> & { readonly whole: DbAgentConnections; readonly links: DbFileLinks };
 
 /**
  * The stores of the workspace the copy's workspace holds at each call.
@@ -55,8 +55,8 @@ type Own = ReturnType<typeof workspaceStores> & { readonly whole: DbAgentConnect
  * Made at each call: they keep no state but the database's, so the stores of a workspace held since are never missed.
  */
 function heldOwn(db: Kysely<Database>, workspace: CopyWorkspace): () => Own {
-  const whole = new DbAgentConnections(db);
-  return () => ({ ...workspaceStores(db, scopeFor(workspace.held()?.id ?? null)), whole });
+  const [whole, links] = [new DbAgentConnections(db), new DbFileLinks(db)];
+  return () => ({ ...workspaceStores(db, scopeFor(workspace.held()?.id ?? null)), whole, links });
 }
 
 /** The settings of the workspace the copy's workspace holds at each call. */
@@ -66,8 +66,8 @@ function settingsOf(db: Kysely<Database>, workspace: CopyWorkspace): SettingsSto
 }
 
 /**
- * What a workspace's services are built over: the environment, the database, what the copy shares, its names, its own
- * sign-in, the calendars being connected.
+ * What a workspace's services are built over: the environment, the database, what the copy shares, its names and its own
+ * sign-in.
  */
 interface Around {
   readonly env: Env;
@@ -76,7 +76,6 @@ interface Around {
   readonly named: NamedCopy;
   readonly feed: ChangeFeed;
   readonly own: OwnSignIn;
-  readonly connecting: CalendarConnecting;
 }
 
 /** The copy as entering by name meets it: the names kept in the database, and its workspaces (#379). */
@@ -100,9 +99,11 @@ interface Followed {
   readonly feed: ChangeFeed;
 }
 
-/** The use cases of the agents' access to the workspace with these stores, over the copy's connections. */
-function accessServed({ access: store, whole }: Own): Pick<Services, 'access' | 'tokens' | 'connections'> {
-  return agentAccessOver({ store, whole, secrets: new NodeSecrets(), moment: new SystemMoment() });
+/** The use cases of the agents' access to the workspace with these stores, over the copy's connections and links. */
+function accessServed(own: Own): AgentAccessServed {
+  const { access: store, whole, links } = own;
+  const around = { secrets: new NodeSecrets(), moment: new SystemMoment() };
+  return { ...agentAccessOver({ store, whole, ...around }), fileLinks: new FileLinks({ store: links, ...around }) };
 }
 
 /** Following what changes in the workspace, over its plan as last built and the connections it holds at each call. */
@@ -115,16 +116,7 @@ function followedOver(own: () => Own, followed: Followed): ChangesService {
 /** The services of a workspace that find what it holds at each call by themselves. */
 type Following = Pick<
   Services,
-  | 'planEvents'
-  | 'changes'
-  | 'settings'
-  | 'agentKeys'
-  | 'agentKey'
-  | 'team'
-  | 'invitations'
-  | 'entry'
-  | 'calendar'
-  | 'workspace'
+  'planEvents' | 'changes' | 'settings' | 'agentKeys' | 'agentKey' | 'team' | 'invitations' | 'entry' | 'workspace'
 > &
   PeopleStores &
   TrackerServed;
@@ -142,7 +134,7 @@ function keysOf(own: () => Own): AgentKeys {
 
 /** The services over the workspace and its own stores, each the same one whatever the workspace holds later. */
 function followingOf(around: Around, workspace: CopyWorkspace): Following {
-  const { env, db, wide, named, feed, own: ownIn, connecting } = around;
+  const { env, db, wide, named, feed, own: ownIn } = around;
   const [own, settings] = [heldOwn(db, workspace), settingsOf(db, workspace)];
   const keys = keysOf(own);
   const team = teamOver(env, { own: ownIn, reporter: wide.reporter }, membersOf(db))(workspace);
@@ -156,7 +148,6 @@ function followingOf(around: Around, workspace: CopyWorkspace): Following {
     invitations: invitationsOver(db, team),
     entry: new EntryService(workspace, named),
     ...trackerServed(workspace, { accounts: trackerAccounts(), reporter: wide.reporter }),
-    calendar: new WorkspaceCalendar(workspace, connecting),
     ...heldPeople(workspace),
     workspace,
   };

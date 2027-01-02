@@ -18,7 +18,8 @@ import { MemoryIdentities, teamDoor } from '../signingIn.ts';
 
 /**
  * What answers with no session: the pages and the way in, who is signed in, the switcher's list, what an invitation
- * opens, and the documents and the registration of an AI client, which has a token of its own.
+ * opens, and the documents and the registration of an AI client, which has a token of its own, and the link it is given
+ * to a file, which has a secret of its own.
  */
 const OPEN = [
   'GET /*',
@@ -28,12 +29,12 @@ const OPEN = [
   'GET /api/session',
   'GET /api/workspaces',
   'GET /auth/back',
-  'GET /auth/calendar',
   'GET /auth/start/:way{[a-z_]{1,32}}',
   'GET /connect',
   'GET /health',
   'GET /invite',
   'GET /mcp/authorize',
+  'GET /mcp/copy',
   'GET /workspace/delete',
   'POST /api/invitations/read',
   'POST /api/who',

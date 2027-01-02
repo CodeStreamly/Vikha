@@ -43,7 +43,7 @@ import { accessOver, CountingSecrets, StoppedMoment } from './access.ts';
 import { backupOver, MemoryBackupLog, MemoryDataFiles } from './backingUp.ts';
 import { invitationsIn } from './inviting.ts';
 import { followedOver } from './changing.ts';
-import { calendarOver } from './connecting.ts';
+import { fileLinksOver } from './fileLinks.ts';
 import { openKeptCopy, type MemoryCopy } from './copying.ts';
 import { copyOver, MemoryMembers } from './memoryMembers.ts';
 import { SignInService } from '../src/application/signIn.ts';
@@ -114,6 +114,7 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     updates: new UpdateService(RUNNING, new FakeReleases(), null),
     backup: backupOver(new MemoryDataFiles(), new MemoryBackupLog()),
     ...{ version: '1.4.0', build: 'abc1234', isSignUpOpen: false, namedOwner: null, reporter },
+    fileLinks: fileLinksOver(),
     ...{ ...keys, ...agents, signIn: null, signInSetup: null, workspace, team: members },
     invitations: invitationsIn(members, store),
     changes: followedOver(followed).changes,
@@ -121,7 +122,6 @@ export async function services(root: string, reporter: ErrorReporter, kept?: Mem
     names: new Sealer(makeKey()),
     moment: new StoppedMoment(),
     ...trackerServed(workspace, { accounts: trackerAccounts(), reporter }),
-    calendar: calendarOver(workspace, reporter),
   };
 }
 
@@ -269,8 +269,6 @@ export async function signedInCopy(): Promise<{ copy: CopyWorkspace; signIn: Sig
 export async function namedCopyApp(memory: MemoryCopy): Promise<ReturnType<typeof makeApp>> {
   const root = folder();
   const team = new TeamAccess(memory.copy, memory.members);
-  const reports = new KeptReports();
-  const calendar = calendarOver(memory.copy, reports);
-  const over = { workspace: memory.copy, entry: makeEntry(memory.copy), team, calendar };
-  return makeApp({ ...(await services(root, reports)), ...over }, { static: root, hosts: new Set() });
+  const over = { workspace: memory.copy, entry: makeEntry(memory.copy), team };
+  return makeApp({ ...(await services(root, new KeptReports())), ...over }, { static: root, hosts: new Set() });
 }

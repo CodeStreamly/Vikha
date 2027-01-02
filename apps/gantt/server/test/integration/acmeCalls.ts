@@ -43,7 +43,6 @@ const PLAIN = [
   '/api/updates',
   '/api/backup',
   '/api/workspace',
-  '/api/workspace/calendar',
   '/api/workspace/problems',
   '/api/workspaces',
   '/api/members',
@@ -60,7 +59,6 @@ const PLAIN = [
   '/workspace/delete',
   '/connect',
   '/invite',
-  '/auth/calendar',
 ];
 
 /** What every GET reads before anything is written: its route and the path asked. */
@@ -101,10 +99,10 @@ function makeOmarInvite(): Record<string, unknown> {
 /** The answer to an invitation sent: its link. */
 const SENT = z.object({ link: z.url() });
 
-/** Acme renamed, with no tracker or calendar and the team's own time zone, so nothing the copy runs on moves. */
+/** Acme renamed, with no tracker and the team's own time zone, so nothing the copy runs on moves. */
 function makeAcmeSave(): Record<string, unknown> {
   const tracker = { site: '', email: '', projects: [], prioritiesPage: '', fields: null, statuses: null };
-  const workspace = makeWorkspaceChange({ name: 'Acme Renamed', tracker, calendar: '', timezone: 'Europe/Kyiv' });
+  const workspace = makeWorkspaceChange({ name: 'Acme Renamed', tracker, timezone: 'Europe/Kyiv' });
   return { workspace, why: { comment: '', summary: 'Renamed' } };
 }
 
@@ -193,7 +191,6 @@ export async function writeEverything(browser: AcmeBrowser): Promise<void> {
   await browser.send('PUT /api/members', sent('PUT', '/api/members', makeOmarInvite()));
   await changeRoles(browser);
   await browser.send('PUT /api/match', sent('PUT', '/api/match', { person: null }));
-  await browser.send('POST /api/workspace/calendar', toCopy('/api/workspace/calendar', { method: 'POST' }));
   const account = { site: '', email: '', token: null };
   await browser.send('POST /api/workspace/tracker', posted('/api/workspace/tracker', account));
   const adding = { change: makeStatusAdded(), comment: '' };
@@ -223,10 +220,16 @@ export function messageOf(body: string): unknown {
   return JSON.parse(body.startsWith('{') ? body : (/^data: (.+)$/mu.exec(body)?.[1] ?? ''));
 }
 
-/** List the tools and call each with Acme's key; the tools listed, by name. */
+/** The link an answer of an agent's tool holds, as the copy is asked for it. */
+const GIVEN_LINK = /\/mcp\/copy\?key=[\w-]+/u;
+
+/** List the tools and call each with Acme's key, then open the link one of them gives; the tools listed, by name. */
 export async function callEveryTool(browser: AcmeBrowser): Promise<string[]> {
   const listed = await browser.send('ALL /mcp', toolsWith(ACME_KEY), 'tools/list');
-  for (const [name, args] of toolCalls()) await browser.send('ALL /mcp', callWith(ACME_KEY, name, args), name);
+  const answers: string[] = [];
+  for (const [name, args] of toolCalls())
+    answers.push(await browser.send('ALL /mcp', callWith(ACME_KEY, name, args), name));
+  await browser.send('GET /mcp/copy', toCopy(GIVEN_LINK.exec(answers.join('\n'))?.[0] ?? '/mcp/copy'));
   return LISTED.parse(messageOf(listed))
     .result.tools.map((tool) => tool.name)
     .sort();

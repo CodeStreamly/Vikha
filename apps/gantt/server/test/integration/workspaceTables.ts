@@ -14,6 +14,7 @@ export const WORKSPACE_TABLES = [
   'cost_log',
   'cost_payments',
   'costs',
+  'file_links',
   'finance',
   'invoices',
   'item_marks',
@@ -61,9 +62,13 @@ export const WORKSPACE_TABLES = [
  *
  * @remarks
  * The mark a page follows (`src/domain/seenMark.ts`) is read from none: a note on a person is its author's alone (#12),
- * a tracker's tasks are told once the plan is drawn from them (#235), a visit with the list of workspaces (#388).
+ * a tracker's tasks are told once the plan is drawn from them (#235), a visit with the list of workspaces (#388), a link
+ * to a file with the agent that asked for it.
  */
-export const SILENT = ['person_notes', 'tracker_pulls', 'tracker_tasks', 'workspace_visits'];
+export const SILENT = ['file_links', 'person_notes', 'tracker_pulls', 'tracker_tasks', 'workspace_visits'];
 
-/** The workspace tables nothing writes any more, by name: each keeps what a later migration was filled from. */
-export const UNWRITTEN = ['task_links'];
+/** The workspace tables a migration emptied and nothing fills again, by name: a later version drops them. */
+export const EMPTIED = ['calendar_events', 'calendars'];
+
+/** The workspace tables nothing writes any more, by name: the emptied ones, and what a later migration was filled from. */
+export const UNWRITTEN = ['task_links', ...EMPTIED];

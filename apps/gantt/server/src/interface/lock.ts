@@ -28,8 +28,8 @@ import { cookie, cookieOf } from './cookies.ts';
 import type { Lock } from './services.ts';
 import { reachOf } from './wideCookies.ts';
 
-/** What an AI client asks by itself, with no login. */
-const OPEN = /^\/(mcp|mcp\/register|mcp\/token|\.well-known\/.*)$/u;
+/** What an AI client asks by itself, with no login; a link it is given to a file brings its own secret (`fileLinks.ts`). */
+const OPEN = /^\/(mcp|mcp\/copy|mcp\/register|mcp\/token|\.well-known\/.*)$/u;
 
 /** What the browser is told to ask for. */
 const ASKING = 'Basic realm="Vikha", charset="UTF-8"';

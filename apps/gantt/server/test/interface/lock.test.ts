@@ -57,12 +57,16 @@ test('the browser is told to ask when a page is opened, never for what the page 
 });
 
 test('an address that only holds one an AI client asks by itself is closed as any other', async () => {
-  const paths = ['/api/mcp', '/mcp/tokens', '/api/.well-known/any', '/awell-known/any', '/.well-known'];
-  const answers = await answered(paths, null);
-  assert.deepEqual(
-    answers.map(([status]) => status),
-    [401, 401, 401, 401, 401],
-  );
+  const paths = [
+    '/api/mcp',
+    '/mcp/copy/any',
+    '/mcp/tokens',
+    '/api/.well-known/any',
+    '/awell-known/any',
+    '/.well-known',
+  ];
+  const closed = (await answered(paths, null)).filter(([status]) => status === 401);
+  assert.equal(closed.length, paths.length);
 });
 
 test('a wrong login, a wrong password and another way of asking open nothing', async () => {
@@ -83,7 +87,7 @@ test('with the login and the password the copy answers as it does without a lock
 });
 
 test('what an AI client asks by itself needs no login of the lock', async () => {
-  const paths = ['/mcp', '/mcp/register', '/mcp/token', '/.well-known/oauth-protected-resource'];
+  const paths = ['/mcp', '/mcp/copy', '/mcp/register', '/mcp/token', '/.well-known/oauth-protected-resource'];
   const asked = await answered(paths, null);
   assert.deepEqual(
     asked.filter(([, asks]) => asks?.startsWith('Basic') === true),
@@ -141,6 +145,7 @@ test('without the login an AI client is answered alike at an address of a worksp
       at(name, '/.well-known/oauth-authorization-server'),
       at(name, '/.well-known/other'),
       at(name, '/mcp', '{}'),
+      at(name, '/mcp/copy?key=secret-1'),
       at(name, '/mcp/register', '{}'),
       at(name, '/mcp/token', 'grant_type=none'),
     ]);

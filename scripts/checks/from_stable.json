@@ -636,8 +636,9 @@
     "/api/connections clients.lastUsedAt": "the check's own agent calls"
   },
   "empty": {
-    "calendars": "a calendar's answers, which only its service gives",
-    "calendar_events": "a calendar's answers, which only its service gives",
+    "calendars": "emptied by a migration, and nothing fills it again",
+    "calendar_events": "emptied by a migration, and nothing fills it again",
+    "file_links": "a link an agent asked for, gone in minutes or a day",
     "tracker_pulls": "a tracker's answers, which only its service gives",
     "tracker_tasks": "a tracker's answers, which only its service gives",
     "project_rankings": "read from a page outside Vikha",

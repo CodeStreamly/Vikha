@@ -26,7 +26,7 @@ export function makeCaller(over: Partial<Caller> = {}): Caller {
     mayPropose: true,
     isOwner: true,
     canReachCopy: true,
-    ownsCopy,
+    ...{ ownsCopy, ownsAll: ownsCopy, through: { grant: null, key: keyDigest(KEY) } },
     entry,
     ...BY_ITSELF,
     person: null,

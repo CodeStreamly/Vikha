@@ -26,6 +26,7 @@ const WORKSPACE_TABLES = [
   'invoices',
   'payments',
   'settings',
+  'file_links',
   'agent_tokens',
   'agent_codes',
   'agent_grants',

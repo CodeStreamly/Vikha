@@ -26,6 +26,8 @@ interface ToolSpec<S extends z.ZodObject> {
   readonly title: string;
   readonly description: string;
   readonly hints: Hints;
+  /** Whether a client allowed only to read may call it, though it records: the use case refuses what is not theirs. */
+  readonly isForReaders?: boolean;
   readonly need?: Need;
   /** Whether it acts on the whole copy: on a server only an agent of the copy's first workspace may run it. */
   readonly isCopyWide?: boolean;

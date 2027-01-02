@@ -54,7 +54,8 @@ export class MemoryDataFiles implements DataFiles {
     const pieces = PIECES.map((piece) => new TextEncoder().encode(piece));
     const content = new ReadableStream<Uint8Array>(
       {
-        pull: (controller) => {
+        pull: async (controller) => {
+          await Promise.resolve();
           const piece = pieces.shift();
           if (piece === undefined) controller.close();
           else controller.enqueue(piece);

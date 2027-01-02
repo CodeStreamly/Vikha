@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 import { pgDump } from '../pgDumping.ts';
 import { crossed } from './crossing.ts';
-import { WORKSPACE_TABLES } from './workspaceTables.ts';
+import { EMPTIED, WORKSPACE_TABLES } from './workspaceTables.ts';
 
 vi.mock('../../src/infrastructure/http.ts', async (original) => (await import('./offline.ts')).offline(original));
 vi.stubEnv('PATH', `${pgDump().folder}:/usr/bin:/bin`);
@@ -54,13 +54,11 @@ const ROUTES = [
   'GET /api/tracker/projects',
   'GET /api/updates',
   'GET /api/workspace',
-  'GET /api/workspace/calendar',
   'GET /api/workspace/problems',
   'GET /api/workspaces',
   'GET /api/workspaces/:id{[A-Za-z0-9-]{1,64}}/agent-key',
   'GET /api/workspaces/address',
   'GET /auth/back',
-  'GET /auth/calendar',
   'GET /auth/start/:way{[a-z_]{1,32}}',
   'GET /auth/trial',
   'GET /connect',
@@ -68,6 +66,7 @@ const ROUTES = [
   'GET /invite',
   'GET /mcp/authorize',
   'GET /mcp/consent',
+  'GET /mcp/copy',
   'GET /workspace/delete',
   'POST /api/backup',
   'POST /api/costs',
@@ -95,7 +94,6 @@ const ROUTES = [
   'POST /api/updates',
   'POST /api/updates/check',
   'POST /api/who',
-  'POST /api/workspace/calendar',
   'POST /api/workspace/delete',
   'POST /api/workspace/roles',
   'POST /api/workspace/tracker',
@@ -172,6 +170,7 @@ const TOOL_NAMES = [
   'restore_cost',
   'restore_payment',
   'restore_receipt',
+  'save_copy',
   'say_money_not_come',
   'start_update',
   'switch_check',
@@ -215,7 +214,7 @@ function makeAcmeStatuses(): Record<string, number> {
     ...{ 'PUT places with Quillbrook': 409 },
     ...{ 'DELETE /api/connections/:grant{[A-Za-z0-9-]{1,64}}/everywhere': 200 },
     ...{ 'POST /api/sign-out': 204, 'POST /api/workspace/delete': 204, 'DELETE /api/workspace/example': 422 },
-    ...{ 'POST /api/workspace/calendar': 409, 'GET /api/workspace/calendar': 404, 'POST /api/workspace/tracker': 422 },
+    'POST /api/workspace/tracker': 422,
     ...{ 'POST /api/workspace/roles': 200, "POST Quillbrook's role": 409, 'POST /api/workspace/work': 200 },
     ...{ 'POST /api/tasks': 200, 'POST /api/tasks/:key': 200, 'POST /api/tasks/:key/comments': 200 },
     ...{ 'POST /api/task-links': 200, 'POST /api/task-links/:id': 200, "POST Quillbrook's link": 404 },
@@ -244,7 +243,7 @@ test(
   "no answer to Acme's person or agent holds anything of Quillbrook's, planted in every workspace table, but its app's name",
   async () => {
     const run = await crossed();
-    assert.deepEqual([run.tables, run.emptyBefore], [WORKSPACE_TABLES, []]);
+    assert.deepEqual([run.tables, run.emptyBefore], [WORKSPACE_TABLES, EMPTIED]);
     assert.deepEqual(run.leaks, [NAMED_CLIENT]);
   },
   RUN,
@@ -254,7 +253,7 @@ test(
   "Quillbrook's rows stay as they were through Acme's writes and its delete, and Acme's writes land in Acme",
   async () => {
     const run = await crossed();
-    assert.deepEqual([run.emptyBefore, run.after], [[], run.before]);
+    assert.deepEqual([run.emptyBefore, run.after], [EMPTIED, run.before]);
     assert.deepEqual(run.acme, {
       received: ['100.00', '1000.00', '150.00'],
       costs: ['CO-001', 'CO-002'],

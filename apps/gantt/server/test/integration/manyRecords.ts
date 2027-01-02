@@ -40,8 +40,9 @@ const COPIED: Readonly<Record<string, RawBuilder<unknown>>> = {
 export const FEW: Readonly<Record<string, string>> = {
   ...{ agent_clients: 'a client is looked for by its id', agent_codes: 'a code is looked for by its digest' },
   ...{ agent_grants: 'one a person and a client', agent_key: 'one', agent_tokens: 'looked for by their digests' },
-  ...{ calendars: 'one', calendar_events: 'read when the calendar is, never by a call' },
+  ...{ calendars: 'empty, never read', calendar_events: 'empty, never read' },
   ...{ cost_payments: 'the payments of one fee', finance: 'one', settings: 'one' },
+  file_links: 'looked for by their digests, and dropped after ten minutes, the ones of everything after a day',
   ...{ person_cards: 'one a person', person_card_log: 'a few a person', person_notes: 'one a person and an author' },
   ...{ problem_checks: 'one a check and a project', profiles: 'one a person' },
   ...{ projects: 'one a project', project_log: 'a few a project', project_priorities: 'a few a project' },

@@ -102,7 +102,7 @@
           {
             "group": "AI agents",
             "root": "Docs/Product/agents",
-            "pages": []
+            "pages": ["Docs/Product/agents/copies"]
           },
           {
             "group": "Your own copy",

@@ -4,12 +4,13 @@
  * The agents' tables, as the migrations make them, typed for Kysely.
  *
  * @remarks
- * The workspaces' agent keys and the outside AI clients with their grants, codes and tokens; `schema.ts` joins them
- * into the database. A grant is read the same way over one workspace and over all of the copy's: a moment as seconds
- * since the epoch, a person as one JSON object.
+ * The workspaces' agent keys, the outside AI clients with their grants, codes and tokens and the links to a file they
+ * are given; `schema.ts` joins them into the database. A grant is read the same way over one workspace and over all of
+ * the copy's: a moment as seconds since the epoch, a person as one JSON object.
  */
 import { sql, type ColumnType, type Generated, type RawBuilder } from 'kysely';
 import { RENEWED_AGAIN_SECONDS, type Grant, type GrantPerson } from '../../domain/access.ts';
+import type { ChangingColumns } from './updateTables.ts';
 
 /** A column the database fills unless given. */
 type Defaulted<T> = ColumnType<T, T | undefined, T>;
@@ -96,13 +97,29 @@ interface AgentTokensTable {
   revoked_at: Defaulted<string | null>;
 }
 
-/** The agents' tables: the workspaces' keys, the clients, their grants, codes and tokens. */
+/** A link to a file of the data an agent was given, as the SHA-256 of its secret: it gives the file once. */
+interface FileLinksTable extends ChangingColumns {
+  digest: string;
+  file_of: 'workspace' | 'project' | 'everything';
+  /** The project's id, for a file of one alone. */
+  project: string | null;
+  /** The client's grant it was asked for through; null for the workspace's key, kept as its SHA-256 beside. */
+  agent_grant_id: string | null;
+  key_digest: string | null;
+  expires_at: string;
+  used_at: string | null;
+  /** The moment of the file of everything it gave; null for any other file, and until it is given. */
+  dump_at: string | null;
+}
+
+/** The agents' tables: the workspaces' keys, the clients, their grants, codes and tokens, and the links they are given. */
 export interface AgentTables {
   agent_key: AgentKeyTable;
   agent_clients: AgentClientsTable;
   agent_grants: AgentGrantsTable;
   agent_codes: AgentCodesTable;
   agent_tokens: AgentTokensTable;
+  file_links: FileLinksTable;
 }
 
 /** Whether the text is a UUID, the form every id in these tables has. */

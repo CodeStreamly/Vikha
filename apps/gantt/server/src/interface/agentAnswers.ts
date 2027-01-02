@@ -10,6 +10,7 @@
  */
 import { OutOfReachError } from '../domain/seen.ts';
 import { NoLongerInError, type ReadingAsker } from '../application/author.ts';
+import type { AskedThrough } from '../application/fileLinkPorts.ts';
 import { NotFoundError } from '../application/money.ts';
 import { NotConnectedError } from '../application/ports.ts';
 import { ConflictError } from '../domain/conflict.ts';
@@ -20,7 +21,7 @@ import { RefusedError } from '../domain/recording.ts';
 import { NotTheirsError } from '../domain/taskRights.ts';
 import { NotOwnerError } from '../domain/workspace.ts';
 import { askerOf, READ_ONLY, type Reach } from './agentReach.ts';
-import { toldAs } from './answering.ts';
+import { toldAs, UNEXPECTED } from './answering.ts';
 import type { Services } from './services.ts';
 
 /** A tool's answer. */
@@ -75,7 +76,7 @@ export async function settled<T>(services: Services, work: () => Promise<T>): Pr
     const said = readable(error);
     if (said !== null) return refusal(said);
     services.reporter.report(error, { source: 'mcp' });
-    return refusal(toldAs({ error, status: 500, message: 'Something went wrong on the server' }).message);
+    return refusal(toldAs({ error, status: 500, message: UNEXPECTED }).message);
   }
 }
 
@@ -99,6 +100,10 @@ export interface Caller extends Reach {
   readonly canReachCopy: boolean;
   /** Whether the person they act for is the copy's owner, asked of the store when a tool changes what the copy shares. */
   readonly ownsCopy: () => Promise<boolean>;
+  /** Whether all of the copy's data is theirs to take away, asked of the store too. */
+  readonly ownsAll: () => Promise<boolean>;
+  /** What a link they are given is kept with, to be judged by when it is opened. */
+  readonly through: AskedThrough;
   readonly entry: URL;
   /**
    * Who calls once a wait is over, by what the credential opens then.
@@ -126,6 +131,8 @@ const FIRSTS_ONLY =
  */
 interface Allowed {
   readonly hints: Pick<Hints, 'readOnlyHint'>;
+  /** Whether a client allowed only to read may call one that records: what it may not, the use case refuses. */
+  readonly isForReaders?: boolean;
   /** Only for the workspace's owner: whoever holds its agent key. */
   readonly isOwnersOnly?: boolean;
   /** Only from where the whole copy is reached: it acts on all of it, as the page's updates do. */
@@ -146,7 +153,7 @@ function beyondReach(need: Need | undefined, { rights }: Caller): string | null 
 
 /** Why this caller may not run the tool; null when it may. */
 export function refusedFor(allowed: Allowed, caller: Caller): string | null {
-  if (!caller.mayPropose && !allowed.hints.readOnlyHint) return READ_ONLY;
+  if (!caller.mayPropose && !allowed.hints.readOnlyHint && allowed.isForReaders !== true) return READ_ONLY;
   if (allowed.isOwnersOnly === true && !caller.isOwner) return OWNERS_ONLY;
   if (allowed.isCopyWide === true && !caller.canReachCopy) return FIRSTS_ONLY;
   return beyondReach(allowed.need, caller);

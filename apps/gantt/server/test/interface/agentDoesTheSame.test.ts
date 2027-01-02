@@ -20,6 +20,7 @@ type Shared = readonly (readonly [string, readonly string[]])[];
 
 /** The agent's actions, by the save of the page each stands for. */
 const BY_AGENT: Shared = [
+  ['POST /api/backup', ['save_copy']],
   ['POST /api/costs', ['record_cost', 'change_cost', 'remove_cost', 'restore_cost']],
   ['POST /api/payments', ['add_payment']],
   [
@@ -51,6 +52,7 @@ const BY_AGENT: Shared = [
       ...['add_priority', 'change_priority', 'order_priorities', 'remove_priority'],
     ],
   ],
+  ['PUT /api/backup', ['save_copy']],
   ['PUT /api/match', ['match_tracker_person']],
 ];
 
@@ -76,11 +78,10 @@ const BY_PERSON: Shared = [
     [
       ...['DELETE /api/copy/sign-in', 'DELETE /api/copy/sign-in/trial', 'PUT /api/copy/sign-in'],
       ...['DELETE /api/workspaces/:id/agent-key', 'POST /api/workspaces/:id/agent-key'],
-      ...['PUT /api/workspaces/:id/agent-key', 'POST /api/workspace/calendar', 'POST /api/workspace/tracker'],
+      ...['PUT /api/workspaces/:id/agent-key', 'POST /api/workspace/tracker'],
     ],
   ],
   ['their own name and photo, and the notes that nobody else reads', ['PUT /api/notes', 'PUT /api/profile']],
-  ['all of the copy’s data, as a file its owner keeps', ['POST /api/backup', 'PUT /api/backup']],
   ['no act of a person: the page reports its own error', ['POST /api/errors']],
 ];
 

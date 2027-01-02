@@ -24,6 +24,7 @@ import { updatesTold } from '../application/updateStatus.ts';
 import { isMet, MONEY_SEEN, OF_SETTINGS } from '../domain/needs.ts';
 import { answered, readerOf } from './agentAnswers.ts';
 import { ASKS } from './agentAsks.ts';
+import { COPIES } from './agentCopies.ts';
 import { COSTS } from './agentCosts.ts';
 import { DECISIONS } from './agentDecisions.ts';
 import { placesTold, type AgentPlaces, type Registering } from './agentPlaces.ts';
@@ -144,6 +145,7 @@ const TOOLS: readonly Registering[] = [
   ...PAYMENTS,
   ...STANDING,
   ...COSTS,
+  COPIES,
   ...ASKS,
 ];
 

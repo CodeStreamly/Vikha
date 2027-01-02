@@ -16,45 +16,64 @@
  *   and nobody else is told of it
  */
 import type { Hono } from 'hono';
+import { NoLongerInError } from '../application/author.ts';
 import type { Backup } from '../application/backup.ts';
 import { RefusedError } from '../domain/recording.ts';
 import { failed, json, withBody, type Bound, type Ctx } from './answering.ts';
+import { attached } from './attached.ts';
 import { firstLine, invalid, isMalformed, MAX_BODY, savedMoment } from './bodies.ts';
 import { mayTouchCopy, refusedByNow } from './rights.ts';
 import type { Services } from './services.ts';
 
-/** The file as an answer, what is told of it in a header beside it. */
-function attached(c: Ctx, { content, at, bytes, items, payments, people }: Backup): Response {
-  const headers = {
-    'Content-Type': 'application/octet-stream',
-    'Content-Length': String(bytes),
-    'Content-Disposition': 'attachment',
-    'Cache-Control': 'no-store',
-    'X-Request-Id': c.get('requestId'),
-    'X-Vikha-Backup': JSON.stringify({ at, bytes, items, payments, people }),
-  };
-  return new Response(content, { headers });
-}
-
 /** The status of an answer that nobody is there to read: whoever asked left before it, which only the log shows. */
 const LEFT = 499;
 
-/** Whether a file was not made because its making was called off. */
-const isCalledOff = (error: unknown): boolean => error instanceof Error && error.name === 'AbortError';
+/** Whether a file was not made, or not given, because whoever asked for it left. */
+export const isCalledOff = (error: unknown): boolean => error instanceof Error && error.name === 'AbortError';
 
-/** The file made and given, or why it is not; one whose asker left is no failure of the server's. */
+/**
+ * All of the data made into a file, and answered as `give` does, which asks once more whose it is; what it refuses is let
+ * go.
+ *
+ * @throws what the making and `give` throw.
+ */
+export async function allDataTo(
+  c: Ctx,
+  services: Services,
+  give: (made: Backup) => Promise<Response>,
+): Promise<Response> {
+  const made = await services.backup.take(c.req.raw.signal);
+  try {
+    return await give(made);
+  } catch (error: unknown) {
+    await made.content.cancel();
+    throw error;
+  }
+}
+
+/** Why the file was not made, `after` the reason what to do then; one whose asker left is no failure of the server's. */
+export function whyNotMade(
+  c: Ctx,
+  services: Services,
+  { error, ...then }: { readonly error: unknown; readonly after?: string },
+): Response {
+  if (isCalledOff(error)) return new Response(null, { status: LEFT });
+  if (error instanceof RefusedError) return json(c, 422, { error: `${error.message}${then.after ?? ''}` });
+  const message = `The data could not be saved to a file: ${firstLine(error)}`;
+  return failed(c, services, { error, status: 502, message, ...then });
+}
+
+/** The file made and given, or why it is not. */
 async function saved(c: Ctx, services: Services): Promise<Response> {
   try {
-    const made = await services.backup.take(c.req.raw.signal);
-    const refused = await refusedByNow(c);
-    if (refused === null) return attached(c, made);
-    await made.content.cancel();
-    return json(c, 403, { error: refused });
+    return await allDataTo(c, services, async (made) => {
+      const refused = await refusedByNow(c);
+      if (refused !== null) throw new NoLongerInError(refused);
+      return attached(c, { ...made, type: 'application/octet-stream' });
+    });
   } catch (error: unknown) {
-    if (isCalledOff(error)) return new Response(null, { status: LEFT });
-    if (error instanceof RefusedError) return json(c, 422, { error: error.message });
-    const message = `The data could not be saved to a file: ${firstLine(error)}`;
-    return failed(c, services, { error, status: 502, message });
+    if (error instanceof NoLongerInError) return json(c, 403, { error: error.message });
+    return whyNotMade(c, services, { error });
   }
 }
 

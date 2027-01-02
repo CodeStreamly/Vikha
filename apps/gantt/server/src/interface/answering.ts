@@ -200,10 +200,18 @@ interface Failure {
   readonly error: unknown;
   readonly status: number;
   readonly message: string;
+  /** What to do after it where the same request is never answered again: `. Ask for a new link`. */
+  readonly after?: string;
 }
 
+/** The answer to what nobody expected. */
+export const UNEXPECTED = 'Something went wrong on the server';
+
 /** What is said while the database is away for a moment, or too busy to answer in time. */
-const AWAY = "Vikha's database did not answer in time: try again in a minute";
+const AWAY = "Vikha's database did not answer in time";
+
+/** What to do then, where the same request may be sent again. */
+const TRY_AGAIN = ': try again in a minute';
 
 /** What is said of a save whose answer was lost: the page's own words for one (`web/src/infrastructure/httpOwnTasks.ts`). */
 const NOT_KNOWN = 'no answer from the server, so it is not known whether it was kept';
@@ -211,11 +219,11 @@ const NOT_KNOWN = 'no answer from the server, so it is not known whether it was 
 /** The seconds after which a request is worth sending again. */
 const AGAIN = '60';
 
-/** The failure as it is told: one of the database in its own words, whatever was asked for, any other as it is given. */
-export function toldAs({ error, status, message }: Failure): Omit<Failure, 'error'> {
-  if (error instanceof StoreAwayError) return { status: 503, message: AWAY };
-  if (error instanceof LostAnswerError) return { status: 500, message: NOT_KNOWN };
-  return { status, message };
+/** The failure as it is told: one of the database in its own words, any other as it is given, and what to do after it. */
+export function toldAs({ error, status, message, after }: Failure): Pick<Failure, 'status' | 'message'> {
+  if (error instanceof StoreAwayError) return { status: 503, message: `${AWAY}${after ?? TRY_AGAIN}` };
+  if (error instanceof LostAnswerError) return { status: 500, message: `${NOT_KNOWN}${after ?? ''}` };
+  return { status, message: `${message}${after ?? ''}` };
 }
 
 /**
@@ -223,7 +231,8 @@ export function toldAs({ error, status, message }: Failure): Omit<Failure, 'erro
  *
  * @remarks
  * A database that is away for a moment is never the failure given but a 503 that says when to try again
- * (RFC 9110, 15.6.4), whatever was asked for. A save that may have been kept says neither.
+ * (RFC 9110, 15.6.4), whatever was asked for, but to what is never answered again: that says what to do instead. A save
+ * that may have been kept says neither.
  */
 export function failed(c: Ctx, services: Pick<Services, 'reporter'>, failure: Failure): Response {
   const fields = requestFields(c);
@@ -234,6 +243,6 @@ export function failed(c: Ctx, services: Pick<Services, 'reporter'>, failure: Fa
   const code = c.get('requestId');
   if (!(failure.error instanceof StoreAwayError)) return json(c, status, { error: message, code });
   const answer = json(c, status, { error: message, code, reason: 'database-away' });
-  answer.headers.set('Retry-After', AGAIN);
+  if (failure.after === undefined) answer.headers.set('Retry-After', AGAIN);
   return answer;
 }

@@ -15,6 +15,7 @@ import type { PlanEventsService } from '../application/planEvents.ts';
 import type { PlanService } from '../application/refresh.ts';
 import type { TokenService } from '../application/tokens.ts';
 import type { Connections } from '../application/connections.ts';
+import type { FileLinks } from '../application/fileLinks.ts';
 import type { InvitationService } from '../application/invitations.ts';
 import type { EntryService } from '../application/entry.ts';
 import type { SignInService } from '../application/signIn.ts';
@@ -27,14 +28,25 @@ import type { TrackerMatchService } from '../application/trackerMatch.ts';
 import type { TrackerProjectsService } from '../application/trackerProjects.ts';
 import type { UpdateService } from '../application/updates.ts';
 import type { CopyWorkspace } from '../application/workspace.ts';
-import type { WorkspaceCalendar } from '../application/workspaceCalendar.ts';
 import type { Addressed } from '../application/workspacePorts.ts';
+
+/** The use cases of the outside AI clients: how they are let in, and what they are given. */
+export interface AgentAccessServed {
+  /** Outside AI clients: registration, the request a person allows or cancels. */
+  readonly access: AgentAccess;
+  /** Outside AI clients' tokens: issued, refreshed, checked, over all of the copy's workspaces. */
+  readonly tokens: TokenService;
+  /** The connected AI clients: listed, given other rights, disconnected. */
+  readonly connections: Connections;
+  /** The links an agent is given to a file of the data, over all of the copy's workspaces. */
+  readonly fileLinks: FileLinks;
+}
 
 /**
  * The use cases and stores of one workspace the routes call, its parts served as they are among them, the product's
  * version and build, and the reporter of what fails.
  */
-export interface Services extends ServedParts {
+export interface Services extends ServedParts, AgentAccessServed {
   readonly plan: PlanService;
   /** What happened in the plan since a follower's mark: the agents' events. */
   readonly planEvents: PlanEventsService;
@@ -59,12 +71,6 @@ export interface Services extends ServedParts {
   readonly agentKeys: AgentKeys;
   /** The agent key in its owner's hands: issued, replaced, removed. */
   readonly agentKey: AgentKeyService;
-  /** Outside AI clients: registration, the request a person allows or cancels. */
-  readonly access: AgentAccess;
-  /** Outside AI clients' tokens: issued, refreshed, checked, over all of the copy's workspaces. */
-  readonly tokens: TokenService;
-  /** The connected AI clients: listed, given other rights, disconnected. */
-  readonly connections: Connections;
   /**
    * Signing people in and out, as it is set up at each read; null while the copy has no sign-in and is served on its
    * own host names only.
@@ -91,8 +97,6 @@ export interface Services extends ServedParts {
   readonly tracker: TrackerCheck;
   /** The tracker's projects as one is picked for a new project. */
   readonly trackerProjects: TrackerProjectsService;
-  /** Connecting the team's calendar. */
-  readonly calendar: WorkspaceCalendar;
   /** The copy's workspace these are of: whether it holds one, and its delete. */
   readonly workspace: CopyWorkspace;
 }

@@ -17,6 +17,7 @@ import { workChanged } from '../../src/domain/changingWork.ts';
 import type { RawPaymentsDoc } from '../../src/domain/raw.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import { DbDecisions } from '../../src/infrastructure/database/decisions.ts';
+import { DbFileLinks } from '../../src/infrastructure/database/fileLinks.ts';
 import { DbInvitations } from '../../src/infrastructure/database/invitations.ts';
 import { DbMembers } from '../../src/infrastructure/database/members.ts';
 import { DbCards } from '../../src/infrastructure/database/personCards.ts';
@@ -29,7 +30,6 @@ import { scopeFor, type Scope } from '../../src/infrastructure/database/queries.
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbAgentConnections } from '../../src/infrastructure/database/agentConnections.ts';
 import { workspaceStores } from '../../src/infrastructure/database/stores.ts';
-import { DbTakenEvents } from '../../src/infrastructure/database/takenEvents.ts';
 import { DbTaskCopies } from '../../src/infrastructure/database/taskCopies.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
 import { startWork } from '../../src/infrastructure/database/startingWork.ts';
@@ -55,7 +55,7 @@ import { makeCardFields, makeCardStep } from '../cards.ts';
 import { makeDecisionChange, makeDismissed } from '../decisions.ts';
 import { makeKnown } from '../projects.ts';
 import { importedDoc, paymentsDoc, rawItems } from '../support.ts';
-import { readAt } from '../calendars.ts';
+import { makeFileLink } from '../fileLinks.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
 import { makeMoving, makeStatusAdded, makeTypeAdded } from '../work.ts';
 import { makeWorkspaceChanging, makeKey, makeWorkspaceSecrets, makeWorkspaceSettings } from '../workspaces.ts';
@@ -138,13 +138,11 @@ async function quillbrookProject(db: Kysely<Database>, scope: Scope): Promise<vo
   await new DbProjects(db, scope).change({ id: 'acmewebsite', seen: 0 }, () => change);
 }
 
-/** The leave Quillbrook's person under the id of the copy's Dana asked for, an event of its calendar beside it. */
+/** The leave Quillbrook's person under the id of the copy's Dana asked for. */
 async function quillbrookLeave(db: Kysely<Database>, scope: Scope): Promise<void> {
   const change = makeTimeOffChange('timeOff.ask', { comment: 'quillbrook reason', summary: 'Quillbrook asked' });
   const step = { ...change, at: '2026-12-03T14:05' };
-  const { id } = await new DbTimeOff(db, scope).add({ off: makeKeptTimeOff({ note: 'Quillbrook trip' }), step });
-  const taken = [{ event: 'event-1', person: 'dev-1', off: id }];
-  await new DbTakenEvents(db, scope).take('quillbrook-calendar', taken, readAt());
+  await new DbTimeOff(db, scope).add({ off: makeKeptTimeOff({ note: 'Quillbrook trip' }), step });
 }
 
 /** The card of Quillbrook's person under the id of the copy's Dana, and a note on them by the address Acme's Dana has. */
@@ -211,6 +209,8 @@ async function quillbrookAgents(db: Kysely<Database>, id: string): Promise<Omit<
   const exchange = makeTokenAsk({ clientId: client, code, verifier: PAIR.verifier, resource: COPY_ENTRY });
   await new TokenService(parts).exchange(exchange);
   const grant = (await stores.access.connections())[0]?.grant ?? '';
+  const link = makeFileLink({ workspace: id, grant });
+  await new DbFileLinks(db).keep(keyDigest('quillbrook-link'), link, { now: 0, until: 4_000_000_000, remembered: 0 });
   return { key: QUILLBROOK_KEY, client, grant };
 }
 

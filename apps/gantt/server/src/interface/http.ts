@@ -17,7 +17,7 @@ import { etag, RETAINED_304_HEADERS } from 'hono/etag';
 import { NoLongerInError } from '../application/author.ts';
 import { planSources, refreshPlan, wholePlan } from '../application/planReading.ts';
 import { NotConnectedError } from '../application/ports.ts';
-import { answering, failed, json, pathOf, sent, type Ctx, type Bound } from './answering.ts';
+import { answering, failed, json, pathOf, sent, UNEXPECTED, type Ctx, type Bound } from './answering.ts';
 import { firstLine } from './bodies.ts';
 import { agentKeyRoutes } from './agentKeys.ts';
 import { backupRoutes } from './backups.ts';
@@ -25,6 +25,7 @@ import { changeRoutes } from './changes.ts';
 import { connectionRoutes } from './connections.ts';
 import { consentRoutes } from './consent.ts';
 import { exportRoutes } from './exports.ts';
+import { fileLinkRoutes } from './fileLinks.ts';
 import { invitationRoutes, joiningRoutes } from './invitations.ts';
 import { makingGuard } from './makingWorkspaces.ts';
 import { mcpRoutes } from './mcp.ts';
@@ -50,7 +51,6 @@ import { pageText } from './pages.ts';
 import { placeRoutes } from './places.ts';
 import { contentType, staticFile, taskPage } from './static.ts';
 import { updateRoutes } from './updates.ts';
-import { calendarRoutes } from './teamCalendar.ts';
 import { trackerRoutes } from './trackerCheck.ts';
 import { taskRoutes } from './tasks.ts';
 import { projectRoutes } from './projects.ts';
@@ -59,9 +59,6 @@ import { workRoutes } from './work.ts';
 import { workspaceRoutes } from './workspace.ts';
 import { localCopy } from './hosts.ts';
 import { oneWorkspace, requestWorkspaceRoutes, servicesIn } from './requestWorkspace.ts';
-
-/** The answer to what nobody expected. */
-const UNEXPECTED = 'Something went wrong on the server';
 
 /** The answer to an error no route answers: one let in no more once a wait was over is told so, any other is reported. */
 function unanswered(c: Ctx, services: Services, error: Error): Response {
@@ -151,13 +148,13 @@ export function makeApp(services: Services, site: Site, served = oneWorkspace(se
   oauthRoutes(app, served);
   consentRoutes(app, served, site);
   workspaceRoutes(app, site);
-  calendarRoutes(app, served, site);
   trackerRoutes(app);
   workRoutes(app);
   projectRoutes(app);
   roleRoutes(app);
   taskRoutes(app);
   mcpRoutes(app, served);
+  fileLinkRoutes(app, served);
   staticRoutes(app, site);
   app.notFound((c: Ctx) => json(c, 404, { error: 'Not Found' }));
   app.onError((error, c: Ctx) => unanswered(c, services, error));

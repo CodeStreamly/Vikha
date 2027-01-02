@@ -135,6 +135,7 @@ const LISTED = [
   ['change_cost', 'Change a procurement', false, true, true, false],
   ['remove_cost', 'Remove a procurement', false, true, true, false],
   ['restore_cost', 'Bring a procurement back', false, true, true, false],
+  ['save_copy', 'Save a copy of the data to a file', false, false, false, false],
   ['start_update', 'Update the copy to a newer version', false, true, true, true],
   ['delete_workspace', 'Delete the workspace and all its data for good', false, true, false, false],
 ];

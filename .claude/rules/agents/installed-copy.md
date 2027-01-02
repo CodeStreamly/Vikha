@@ -16,5 +16,6 @@ The copy he works in runs on the internet and holds real data; there is none for
   keys are entered by the owner. Trials run on `https://vikha-dev.local`.
 - Code reaches it from `main` only, after the full gate (`agents/gate.md`), the day it is finished:
   `versioning/the-owners-site.md`.
-- Before an update that holds a migration its data is saved to a file by the owner: a migration there is gone back over
-  only with that file.
+- Before an update that holds a migration the agent saves everything it holds to a file git does not hold (`save_copy`),
+  sees by its size that it is whole, says so, and reads no row of it; refused, it asks the owner for «Save backup». A
+  migration there is gone back over only with that file.

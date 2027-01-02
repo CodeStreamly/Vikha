@@ -75,6 +75,11 @@ export class BackupService {
     return this.#saving.log.last();
   }
 
+  /** How much there is to save now. */
+  counts(): Promise<DataCounts> {
+    return this.#saving.log.counts();
+  }
+
   /**
    * A new file of all the data, its making ended once the signal is aborted; the data counts as saved only once whoever
    * asked for it says that they have it ({@link kept}).

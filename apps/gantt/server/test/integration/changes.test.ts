@@ -163,6 +163,7 @@ test('a write in a table no open page follows tells nothing, and each such table
       await connectTrackers(db);
       const [told, touched] = await made({ db, changes }, ids, untold(db, ids[0]));
       const none = [
+        ['link to a file', 0],
         ['note on a person', 0],
         ['tasks pulled', 0],
         ['visit', 0],

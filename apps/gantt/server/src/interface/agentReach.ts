@@ -28,6 +28,7 @@ import {
   type Saver,
   type SavingAsker,
 } from '../application/author.ts';
+import type { AskedThrough } from '../application/fileLinkPorts.ts';
 import type { AgentRights, Grant, GrantPerson } from '../domain/access.ts';
 import type { Rights } from '../domain/rights.ts';
 import type { Viewer } from '../domain/seen.ts';
@@ -62,14 +63,15 @@ export function viewerIn(services: Services, reach: Reach): Promise<Viewer> {
 }
 
 /**
- * Where a credential lets its agent in now: the services of a workspace, the reach there, what it may do, and the grant
- * that lets it in (null: the workspace's key).
+ * Where a credential lets its agent in now: the services of a workspace, the reach there, what it may do, the grant
+ * that lets it in (null: the workspace's key), and what the credential is known by later, without the token it came with.
  */
 export interface OpenedWorkspace {
   readonly services: Services;
   readonly reach: Reach;
   readonly rights: AgentRights;
   readonly grant: Grant | null;
+  readonly through: AskedThrough;
 }
 
 /** The start of a principal that holds a workspace's key. */
@@ -113,7 +115,7 @@ async function openedByKey(served: ServedWorkspaces, digest: string): Promise<re
     if (!(await isKeyKept(services, digest))) throw new NoLongerInError(WORN);
   };
   const reach = { rights: await services.team.ownersRights(), heldStill, person: null };
-  return [{ services, reach, rights: 'propose', grant: null }];
+  return [{ services, reach, rights: 'propose', grant: null, through: { grant: null, key: digest } }];
 }
 
 /**
@@ -163,7 +165,8 @@ function openedByGrant(
     if (refused !== null) throw new NoLongerInError(refused);
     await placeHeld(ground);
   };
-  return { services, reach: { rights, heldStill, person: grant.person }, rights: grant.rights, grant };
+  const through = { grant: grant.id, key: null };
+  return { services, reach: { rights, heldStill, person: grant.person }, rights: grant.rights, grant, through };
 }
 
 /**
@@ -195,6 +198,36 @@ export async function openedBy(
   if (principal?.startsWith(KEY) === true) return openedByKey(served, principal.slice(KEY.length));
   const digest = principal?.match(TOKEN)?.[2];
   return digest === undefined ? [] : openedByToken(served, digest);
+}
+
+/** Where a client or a key is let in, whoever it reads for, and with what: with no token at hand it saves nothing. */
+export interface StandingIn extends Pick<OpenedWorkspace, 'services' | 'rights'> {
+  readonly reach: Pick<Reach, 'rights' | 'person'>;
+}
+
+/** The grant of this id as it is now; null once its client was disconnected, and for none. */
+async function liveGrant(served: ServedWorkspaces, id: string | null): Promise<Grant | null> {
+  const live = await served.first().connections.beside([id].filter((one) => one !== null));
+  return live.find((grant) => grant.id === id) ?? null;
+}
+
+/**
+ * Where what asked through this grant or key is let in now; null once the client was disconnected, its person left or
+ * the key was replaced.
+ *
+ * @remarks
+ * The hour of an access token may end before a link asked for with it does; the client is let in still. The person's
+ * rights may wait for a pull, so the grant is read again after them.
+ */
+export async function openedThrough(served: ServedWorkspaces, asked: AskedThrough): Promise<StandingIn | null> {
+  if (asked.key !== null) return (await openedByKey(served, asked.key))[0] ?? null;
+  const before = await liveGrant(served, asked.grant);
+  const services = before === null ? null : await served.of(before.workspace);
+  if (before === null || services === null) return null;
+  const rights = await rightsOfGrant(services, before);
+  const grant = await liveGrant(served, before.id);
+  if (rights === null || grant === null) return null;
+  return { services, rights: grant.rights, reach: { rights, person: grant.person } };
 }
 
 /** Why the credential of this principal opens no workspace: it works no longer itself, or those it was let in by left. */

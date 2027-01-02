@@ -114,6 +114,7 @@ export function toolCalls(): ToolCall[] {
     ...priorityCalls(),
     ...projectCalls(),
     ...peopleCalls(),
+    ['save_copy', { of: 'workspace' }],
     ['start_update', { version: '9.9.9' }],
     ['delete_workspace', {}],
   ];

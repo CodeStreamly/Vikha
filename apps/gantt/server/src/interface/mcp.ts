@@ -11,8 +11,7 @@
  * challenge naming the protected-resource metadata, so a client finds the copy's sign-in by itself, and no tool runs.
  * Any token that works is let in while the person who allowed its grant is in the workspace; the tools then follow that
  * grant's rights and that person's access now ({@link agentServer}, `agentReach.ts`): a client allowed to read only is refused
- * every tool that records, and one allowed by a person without the money right reads no money. The workspace's agent
- * key stays the owner's access.
+ * every tool that records; one allowed by a person without the money right reads no money. The key stays the owner's.
  *
  * Every call is served from a workspace its credential is of (`agentReach.ts`): one of those a person allowed the client
  * in, which the call names when there are several (`agentPlaces.ts`), or the one the key was issued for. The workspace
@@ -49,9 +48,9 @@ import {
   whyOpensNone,
   type OpenedWorkspace,
 } from './agentReach.ts';
+import { ownershipOf } from './agentOwnership.ts';
 import { agentServer } from './agentTools.ts';
 import type { Bound, Ctx } from './answering.ts';
-import { isOwnerOfCopy } from './copyOwner.ts';
 import { isLocalCopy } from './hosts.ts';
 import { resourceOf } from './oauth.ts';
 import { isOfAnother } from './places.ts';
@@ -151,24 +150,24 @@ function isCopyReachedFrom(c: Ctx, served: ServedWorkspaces, { services }: Opene
 
 /**
  * A workspace opened to the credential, and who calls there: their rights, whether they hold the workspace's own key (which only its owner can issue), whether what the
- * whole copy shares is reached from their workspace, whether their person is the copy's owner, the entry they reached,
+ * whole copy shares is reached from their workspace, whether their person is the copy's owner, the entry reached,
  * and the access and person they act with.
  *
  * @remarks
  * A key carries no person, so on a server its holder is never the copy's owner.
  */
 function placeOf(c: Ctx, served: ServedWorkspaces, [authInfo, opened]: [AuthInfo, OpenedWorkspace]): AgentPlace {
-  const { services, reach, rights, grant } = opened;
+  const { services, reach, rights, grant, through } = opened;
   const noteUse = async (): Promise<void> => {
     const tokens: TokenService = services.tokens;
     if (grant !== null) await tokens.called(grant);
   };
-  const asking = { email: reach.person?.email ?? null, isAllowedHere: true };
   const caller: Caller = {
     mayPropose: rights === 'propose',
     isOwner: authInfo.clientId === KEY_CLIENT,
     canReachCopy: isCopyReachedFrom(c, served, opened),
-    ownsCopy: () => isOwnerOfCopy(c, served.first(), asking),
+    ...ownershipOf(c, served.first(), opened),
+    through,
     entry: resourceOf(c),
     again: callingAgain(c, served, [authInfo, opened]),
     ...reach,
@@ -200,6 +199,7 @@ interface Serving {
  *
  * @security a call that takes its time - the SDK makes the server once the whole call has come, and only then is it
  *   asked where the credential works and with whose rights
+ * @knownIssue defect - a stream an agent keeps open is never ended here, so a host that bounds a request cuts it (VH-987)
  *
  * @throws OAuthError when it works nowhere, and what asking fails with: neither is a failure of the SDK's.
  */
