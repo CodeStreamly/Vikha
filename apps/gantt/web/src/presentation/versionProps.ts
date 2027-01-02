@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What GanttApp is given about the copy's version: «About Vikha» and «Updates» in Settings, the update button, and
- * the strip that offers a reload when the server runs a newer version than the page.
+ * the strip that offers a reload when the server runs a newer version than the page, or another build of it.
  */
 import type { Presence, Pulse } from '../application/changes.ts';
 import { availableOver, type UpdateActions } from '../application/updates.ts';
@@ -47,9 +47,9 @@ function actionProps({ onUpdate, onCheck, onChannel }: UpdateActions, isOffered:
  *
  * @remarks
  * `version.current` is the page's own version, the one GanttApp shows in «About Vikha» and compares `available`
- * with: a server upgraded under an open page runs a newer one, and the strip offers the reload onto it. The build
- * and date beside it are the page's too, so «About Vikha» never puts one version's number beside another's commit;
- * a page built without a stamp (development) shows the server's.
+ * with: a server upgraded under an open page runs a newer one, or another build of it, and the strip offers the reload
+ * onto that. The build and date beside it are the page's too, so «About Vikha» never puts one version's number beside
+ * another's commit; a page built without a stamp (development) shows the server's.
  */
 export function versionProps(
   updates: ServerUpdates | null,
@@ -59,9 +59,9 @@ export function versionProps(
   if (updates === null) return { version: null, ...(actions === null ? NOT_THEIRS : NOTHING_TO_DO), available: null };
   const isOffered = updates.by === 'button' && updates.latest !== null && updates.latest !== undefined;
   return {
-    version: { ...shownVersion(updates), ...ownStamp(page, updates.current) },
+    version: { ...shownVersion(updates), ...ownStamp(page) },
     ...(actions === null ? NOT_THEIRS : actionProps(actions, isOffered)),
-    available: availableOver(page.version, updates),
+    available: availableOver({ current: page.version, build: page.build }, updates),
   };
 }
 
@@ -87,9 +87,10 @@ export function followVersions(
   });
 }
 
-/** What of «About Vikha» the page tells itself: its version, and its build and date when it differs and has them. */
-function ownStamp(page: PageBuild, server: string): Partial<VikhaVersion> {
+/** What of «About Vikha» the page tells itself: its version, and its build and date when it has them. */
+function ownStamp(page: PageBuild): Partial<VikhaVersion> {
   if (page.version === '') return {};
-  const isOwnBuild = page.build !== '' && page.version !== server;
-  return isOwnBuild ? { current: page.version, build: page.build, builtAt: page.builtAt } : { current: page.version };
+  return page.build !== ''
+    ? { current: page.version, build: page.build, builtAt: page.builtAt }
+    : { current: page.version };
 }

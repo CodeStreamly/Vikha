@@ -10,7 +10,10 @@ A copy is a whole Vikha of your own, with its own data, on your computer or on y
   only. An owner sets Google up once, for all the companies of the copy.
 - **Updates.** The settings show the version that runs and the newest one. With the update service «Update to …» installs
   it, or the night does, from two to five, if the machine is awake. The data is saved first, and if the new version does
-  not start, the old one comes back.
+  not start, the old one comes back. A page left open over an update says that a newer Vikha is ready, and reloads onto
+  it with one press.
+- **Stable or Edge.** A copy takes released versions, Stable, until whoever updates it picks Edge in Settings → Updates.
+  Edge gets each change the day it is ready, its faults included; Stable gathers them about once a week.
 - **A release that needs a person** is never installed by itself: the settings say what to do first.
 - **Backups.** The data is saved every day and at every stop, and kept for thirty days. The owner of the copy also saves
   all of it to a file of their own, where they choose: Settings → Data and backups.

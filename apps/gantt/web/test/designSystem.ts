@@ -43,6 +43,7 @@ interface DesignSystem
       | 'SIGNIN_ERRORS'
       | 'ToneText'
       | 'useI18n'
+      | 'VersionPart'
     > {
   readonly GanttSettings: Host['Vikha']['GanttSettings'] & {
     readonly load: LookHost['Vikha']['GanttSettings']['load'];

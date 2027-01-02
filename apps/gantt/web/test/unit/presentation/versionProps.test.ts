@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * GanttApp's version props: nothing before the server answered, the update button only for a copy with an updater
- * and a newer release, and the reload strip only when the server runs a newer version than the page.
+ * and a newer release, and the reload strip only when the server runs a newer version than the page, or another build
+ * of the same one.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -74,7 +75,17 @@ void test('«About Vikha» names the build and date of the page itself while the
   assert.deepEqual([current, build, builtAt], ['0.7.0', '0047e95', '2026-12-16T09:10:00Z']);
 });
 
-void test('the build and date of the server stand when the page has no version, no stamp, or the same version', () => {
+void test('AC4: an update to another build of the same version offers the reload, and «System» names the page’s own build until then', () => {
+  const server = serverUpdates({ current: '0.9.0', build: 'b242f15', builtAt: '2026-12-17T14:22:06Z' });
+  const page = { version: '0.9.0', build: '0047e95', builtAt: '2026-12-16T09:10:00Z' };
+  const { version, available } = versionProps(server, page, actions);
+  assert.deepEqual([version?.current, version?.build, version?.builtAt], ['0.9.0', page.build, page.builtAt]);
+  assert.deepEqual(available, { version: 'edge-b242f15', notesUrl: null });
+  const loaded = versionProps(server, { version: '0.9.0', build: server.build, builtAt: '' }, actions);
+  assert.equal(loaded.available, null);
+});
+
+void test('the build and date of the server stand when the page has no version or no stamp', () => {
   const server = serverUpdates({ current: '0.9.0', build: 'b242f15', builtAt: '2026-12-17T14:22:06Z' });
   const shown = (page: PageBuild): (string | null)[] => {
     const { current = '', build = '', builtAt = '' } = versionProps(server, page, actions).version ?? {};
@@ -84,13 +95,11 @@ void test('the build and date of the server stand when the page has no version, 
     [
       shown(built('')),
       shown(built('0.7.0')),
-      shown({ version: '0.9.0', build: '1a2b3c4', builtAt: '2026-12-16T09:10:00Z' }),
       shown({ version: '', build: '1a2b3c4', builtAt: '2026-12-16T09:10:00Z' }),
     ],
     [
       ['0.9.0', 'b242f15', '2026-12-17T14:22:06Z'],
       ['0.7.0', 'b242f15', '2026-12-17T14:22:06Z'],
-      ['0.9.0', 'b242f15', '2026-12-17T14:22:06Z'],
       ['0.9.0', 'b242f15', '2026-12-17T14:22:06Z'],
     ],
   );

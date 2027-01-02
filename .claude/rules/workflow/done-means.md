@@ -10,6 +10,7 @@
    (the skill `write-a-product-page`), nothing else the code says. Something a person keeps in Vikha (a new table, a new
    screen's records) is also added to the demo studio (`server/src/infrastructure/demo/`), through its own use case.
 5. One commit per task, or per stage when the task ships in stages (`workflow/staged-pull-requests.md`), pushed to
-   `origin main` (a cloud session: `agents/cloud-sessions.md`). Never force-push or rewrite history.
+   `origin main` (a cloud session: `agents/cloud-sessions.md`), then on the owner's site. Never force-push or
+   rewrite history.
 6. A merged branch is deleted at once, on GitHub too; only `main`, release-please's branch and branches with unmerged
    work stay.

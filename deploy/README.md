@@ -109,9 +109,10 @@ the night updates, starts an update and changes the channel.
 **The channel: Stable or Edge.** A copy on Stable, the default, is offered and installs released versions only. A
 copy on Edge follows every commit that lands on `main`: each is built and published as `edge-<short commit>` (and
 `edge` names the newest), and Settings offers «Update to edge (<short commit>)» whenever that build is newer than the
-running one (another commit, built later, from a product version not older). The night update installs an edge build
-the same way, but only one no breaking commit since the last release reaches (its image is also tagged
-`edge-<short commit>-night`); past a breaking commit, the edge builds wait for the button until the next release, and
+running one (another commit, built later, from a product version not older). Edge brings each change the day it is
+ready, its faults too; Stable gathers them about once a week, after a copy of the last Stable was taken to it and lost
+no record. The night update installs an edge build the same way, but only one no breaking commit since the last release
+reaches (its image is also tagged `edge-<short commit>-night`); past a breaking commit, the edge builds wait for the button until the next release, and
 a copy older than a breaking release always waits for it. On Stable the button starts no edge build.
 The owner switches the channel in Settings → Updates, which keeps who chose it and when; switching back to Stable
 offers the newest release. `VIKHA_CHANNEL=stable` or `edge` in `.env` decides it over the page's choice: Settings then

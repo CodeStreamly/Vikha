@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The page's version and updates: read what the server runs, offer a reload when it runs a newer version than the
- * page, and follow an update the person started until the page can reload onto the new version.
+ * page or another build of the same one, and follow an update the person started until the page can reload onto the new
+ * version.
  *
  * @remarks
  * The page's own version is the one it was built from (`version.txt`, put in by the build), so a page the browser
- * kept from before an upgrade knows it is older than the server from the first answer on.
+ * kept from before an upgrade knows it is older than the server from the first answer on. Between two releases every
+ * build of the main line carries the same version, so there the commit tells the page from the server. Two commits have
+ * no order, and the page is the one that is behind: it is the server that was updated, or taken back.
  * While an update restarts the app the server does not answer; those failures are expected and only the last one
  * is reported if the update is never seen to end.
  */
@@ -82,16 +85,39 @@ async function chooseChannel(
   if (now !== null) following.draw(now);
 }
 
-/** The release the strip offers a reload onto: what the server runs, when it is newer than the page; else null. */
-export function availableOver(page: string, updates: ServerUpdates): Release | null {
-  return isNewer(updates.current, page) ? { version: updates.current, notesUrl: updates.notesUrl ?? null } : null;
+/** A build of Vikha: the product's version, and the short commit, empty when it was not built from one. */
+type Build = Pick<ServerUpdates, 'current' | 'build'>;
+
+/** An Edge build by the name its image and an update to it go by. */
+function edgeName(build: string): string {
+  return `edge-${build}`;
+}
+
+/** Whether the page is of the version the server runs, and built from another commit; false when either names none. */
+function isOtherBuild(page: Build, server: Build): boolean {
+  return page.current === server.current && page.build !== '' && server.build !== '' && page.build !== server.build;
+}
+
+/**
+ * What the strip offers a reload onto: what the server runs, when it is newer than the page or another build of the
+ * page's own version; else null.
+ *
+ * @remarks
+ * Another build is named by its commit, as on the Edge channel; the notes are the release's, which the page has, so
+ * none are offered with it.
+ */
+export function availableOver(page: Build, updates: ServerUpdates): Release | null {
+  if (isOtherBuild(page, updates)) return { version: edgeName(updates.build), notesUrl: null };
+  return isNewer(updates.current, page.current)
+    ? { version: updates.current, notesUrl: updates.notesUrl ?? null }
+    : null;
 }
 
 /** One look at a running update: true once it is over (the page reloads, or its end is drawn), else false. */
 async function looked(following: Following, target: string, failures: unknown[]): Promise<boolean> {
   try {
     const updates = await following.source.status();
-    if (updates.current === target) {
+    if (target === updates.current || target === edgeName(updates.build)) {
       following.reload();
       return true;
     }

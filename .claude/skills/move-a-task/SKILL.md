@@ -19,7 +19,9 @@ behind, so a change not in it yet is looked for once more.
 3. **Work**: every `feat` or `perf` commit, and a `fix` of a card, says `Refs VH-<n>`; the last one `Closes VH-<n>`.
 4. **Done**: after the push to `main`, `change_task` with `status` Done, the comment naming the commit. Nothing does
    it by itself. An outside person's issue the commit also names (`Closes #<n>`) is closed by the workflow `commits`.
-5. **Released**: once a release carries it, `status` Released, the comment naming the version. A card not to be done
+5. **On the owner's site** before any release carries it (`versioning/the-owners-site.md`): it stays Done, with
+   `comment_task`: "On the owner's site since <day>, in no release yet".
+6. **Released**: once a release carries it, `status` Released, the comment naming the version. A card not to be done
    goes to Canceled, the comment saying why; nothing is deleted.
 
 - **Backlog** is what is kept for later: when its turn comes it is held to `.claude/rules/workflow/a-good-card.md` again and

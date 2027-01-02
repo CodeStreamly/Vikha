@@ -74,17 +74,49 @@ void test('a server that cannot be reached reads as null, reported', async () =>
   assert.deepEqual(kept.reports, [['offline', { action: 'read the updates' }]]);
 });
 
-void test('a reload is offered only when the server runs a newer version than the page', () => {
-  assert.deepEqual(availableOver('1.4.0', serverUpdates({ current: '1.10.0', notesUrl: 'https://n.test/1.10.0' })), {
-    version: '1.10.0',
-    notesUrl: 'https://n.test/1.10.0',
-  });
-  assert.deepEqual(availableOver('1.4.0', serverUpdates({ current: '1.5.0', notesUrl: null })), {
+/** A page of this version, built from the commit the server is, or from another. */
+function pageOf(current: string, build = 'abc1234'): { readonly current: string; readonly build: string } {
+  return { current, build };
+}
+
+void test('a reload is offered when the server runs a newer version than the page, and not an older one', () => {
+  assert.deepEqual(
+    availableOver(pageOf('1.4.0'), serverUpdates({ current: '1.10.0', notesUrl: 'https://n.test/1.10.0' })),
+    {
+      version: '1.10.0',
+      notesUrl: 'https://n.test/1.10.0',
+    },
+  );
+  assert.deepEqual(availableOver(pageOf('1.4.0'), serverUpdates({ current: '1.5.0', notesUrl: null })), {
     version: '1.5.0',
     notesUrl: null,
   });
-  assert.equal(availableOver('1.10.0', serverUpdates({ current: '1.9.0' })), null);
-  assert.equal(availableOver('1.4.0', serverUpdates()), null);
+  assert.equal(availableOver(pageOf('1.10.0'), serverUpdates({ current: '1.9.0' })), null);
+  assert.equal(availableOver(pageOf('1.4.0'), serverUpdates()), null);
+});
+
+void test('AC4: a page of the version the server runs, built from another commit, is offered the build of the server by its name', () => {
+  const server = serverUpdates({ notesUrl: 'https://n.test/1.4.0' });
+  assert.deepEqual(availableOver(pageOf('1.4.0', '1a2b3c4'), server), { version: 'edge-abc1234', notesUrl: null });
+});
+
+void test('no reload is offered over a build that one of the two does not say, or over a newer version than the server runs', () => {
+  const server = serverUpdates();
+  assert.equal(availableOver(pageOf('1.4.0', ''), server), null);
+  assert.equal(availableOver(pageOf('1.4.0', '1a2b3c4'), { ...server, build: '' }), null);
+  assert.equal(availableOver(pageOf('1.5.0', '1a2b3c4'), server), null);
+  assert.equal(availableOver(pageOf('', '1a2b3c4'), server), null);
+});
+
+void test('the button starts a newer Edge build, and the page reloads once the server runs that build of its version', async () => {
+  const latest = { version: 'edge-1a2b3c4' };
+  const server = source([serverUpdates({ latest }), serverUpdates({ build: '1a2b3c4' })]);
+  const { f, events } = makeFollowing(server.s);
+  await startUpdate(f, serverUpdates({ latest }));
+  assert.deepEqual(
+    [server.started, events],
+    [['edge-1a2b3c4'], ['wait 2000', 'draw 1.4.0 null', 'wait 2000', 'reload']],
+  );
 });
 
 void test('the button starts the newest release, each step is drawn, and the page reloads once the server runs it', async () => {

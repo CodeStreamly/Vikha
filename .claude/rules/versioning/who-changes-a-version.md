@@ -35,6 +35,5 @@ paths:
   variable `RELEASE_APP_CLIENT_ID`, its key in the secret `RELEASE_APP_PRIVATE_KEY`; `.github/workflows/release.yml`),
   so the release pull request's checks run with no person's approval (#363). Checks that wait for approval there mean
   the app's variable or key is gone: the owner makes a new key on the app's Credentials page.
-- **A release is one task or two** (`workflow/finish-before-starting.md`): the agent merges it the day they are on `main`
-  and green, and does not wait on GitHub's checks between tasks. One that changes the database goes at most once a day,
-  since the owner saves the hosted copy's data by hand before it (`agents/installed-copy.md`).
+- **A release goes out once a week, on Thursday**, with what the owner's site has run meanwhile
+  (`versioning/the-owners-site.md`); one missed goes out on Friday, and a security fix the same day.
