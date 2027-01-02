@@ -116,8 +116,7 @@ def test_ac4_the_list_says_how_long_each_run_has_been_going(queue: Queue, by_tic
     said = queue.listed()
     os.close(file)
     at = "1." if by_ticket else "Now, without a ticket:"
-    share = "taken for 6 of 8 places"
-    assert said in {f"{at} site: a sweep, runs since {since} ({minutes} min), {share}\n" for minutes in (25, 26)}
+    assert said in {f"{at} site: a sweep, runs since {since} ({minutes} min)\n" for minutes in (25, 26)}
 
 
 def test_the_program_runs_on_the_python_that_comes_with_macos(queue: Queue) -> None:

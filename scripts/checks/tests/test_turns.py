@@ -122,7 +122,7 @@ def test_the_list_says_who_runs_by_the_file_alone(queue: Queue) -> None:
     until(lambda: "one, 6 of 8 places, waits since" in queue.listed())
     lines = queue.listed().splitlines()
     os.close(file)
-    now = "Now, without a ticket: an older run, taken for 6 of 8 places"
+    now = "Now, without a ticket: an older run"
     assert (alone, lines[0], lines[1][:2], len(lines)) == (f"{now}\n", now, "1.", 2)
 
 

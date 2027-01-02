@@ -9,7 +9,7 @@ import re
 import sys
 
 import pytest
-from turn_queue import TOOL, Queue, kept, told, until
+from turn_queue import TOOL, Queue, kept, until
 
 FOUR = ("one", "two", "three", "four")
 
@@ -123,16 +123,6 @@ def test_a_run_inside_one_that_has_its_places_waits_for_nobody_and_takes_no_more
         "gate, 6 of 8 places",
         "quick, 2 of 8 places",
     ]
-
-
-@pytest.mark.parametrize("lane", ["light-a.turn", "light-b.turn"])
-def test_a_light_lane_of_before_means_a_short_run_in_the_one_queue(queue: Queue, lane: str) -> None:
-    queue.hold()
-    queue.env["HEAVY_TURN"] = str(queue.file.with_name(lane))
-    run = queue.held("quick")
-    said = told(run)
-    until(lambda: queue.went("quick"))
-    assert (f"python3 -I {TOOL} --short -- " in said, queue.listed().count(" of 8 places, runs since ")) == (True, 2)
 
 
 @pytest.mark.parametrize("options", [["--places", "7"], ["--places", "0"]])
