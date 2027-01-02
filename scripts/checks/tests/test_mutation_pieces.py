@@ -153,8 +153,8 @@ def test_a_run_that_ended_red_tells_the_same_again_with_no_work(
     code = guard.main([CONFIG])
     said = capsys.readouterr()
     assert (code, said.err.splitlines(), stryker.calls) == (1, FAILS, [])
-    assert said.out.startswith(
-        "stryker.config.json: on the changed lines 1 CompileError, 1 Ignored, 2 Killed, 1 NoCoverage, 1 Survived\n"
+    assert said.out.splitlines()[1] == (
+        "stryker.config.json: on the changed lines 1 CompileError, 1 Ignored, 2 Killed, 1 NoCoverage, 1 Survived"
     )
 
 

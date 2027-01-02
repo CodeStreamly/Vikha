@@ -14,7 +14,7 @@ import pytest
 from gitrepo import run_git, write_file
 from mutation_tests import Suite
 from stryker_stand_in import CONFIG, Made, Stryker, make_package, standing
-from test_mutation_pieces import BOTH, MONEY, NEAR, OWN, RIGHTS, by_turns, make_change
+from test_mutation_pieces import BOTH, FAR, MONEY, NEAR, OWN, RIGHTS, asked, by_turns, make_change
 
 BOOK = "reports/mutation/pieces-stryker.config.json"
 
@@ -81,7 +81,7 @@ def test_an_open_mutant_that_does_not_come_back_fails_and_is_named(
     by_turns(monkeypatch)
     first = guard.main([CONFIG])
     stryker.mutants.clear()
-    found = [guard.check(Path(CONFIG), mutation_pieces.Pace()) for _ in range(2)]
+    found = [guard.check(Path(CONFIG), mutation_pieces.Pace(), guard.Asked()) for _ in range(2)]
     lost = f"{file}:3:7 Arithmetic NoCoverage, replaced by {{ }}: Stryker was given it again and did not say what"
     assert (first, found) == (75, [[f"{lost} became of it"]] * 2)
 
@@ -119,6 +119,35 @@ def test_what_is_open_everywhere_is_tried_together_once_the_change_s_own_tests_a
     write_file(Path.cwd(), "src/more.ts", "x\n" * 6)
     guard.main([CONFIG])
     assert first_entries(stryker)[2:] == ["src/money.ts:2:6-2:8,src/rights.ts:1:6-1:8"]
+
+
+@pytest.mark.usefixtures("awaited")
+def test_files_that_tried_other_tests_share_a_piece_that_holds_a_new_one_for_each(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = make_change(tmp_path)
+    stryker = standing(monkeypatch, package, Made(MONEY, 2), Made(RIGHTS, 1))
+    by_turns(monkeypatch)
+    monkeypatch.setattr(mutation_pieces, "PIECE", 0)  # one file a piece
+    for late in ("test/late1.test.ts", "test/late2.test.ts"):
+        guard.main([CONFIG])
+        write_file(package, late, BOTH)
+    monkeypatch.setattr(mutation_pieces, "PIECE", 500)
+    guard.main([CONFIG])
+    both = ("src/money.ts:2:6-2:8,src/rights.ts:1:6-1:8", "test/late1.test.ts,test/late2.test.ts")
+    assert asked(stryker)[2:] == [both]
+
+
+def test_the_tests_no_import_leads_to_go_in_the_piece_of_the_last_near_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package = make_change(tmp_path)
+    write_file(package, FAR, "// reads src/money.ts by its name\n")
+    run_git(package, "commit", "-q", "-m", "far", "--only", FAR)
+    run_git(package, "update-ref", "refs/remotes/origin/main", "HEAD")
+    stryker = standing(monkeypatch, package, Made(MONEY, 2))
+    guard.main([CONFIG])
+    assert [tests for _, tests in asked(stryker)] == [OWN, f"{NEAR},{FAR}"]
 
 
 def test_a_book_that_cannot_be_read_is_told_of_and_started_anew(

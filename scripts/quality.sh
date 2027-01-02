@@ -16,21 +16,18 @@
 #   scripts/quality.sh --mutation       also every mutation stage (many minutes)
 #   scripts/quality.sh --list           the stage names
 # No mutation stage is part of the gate: each runs by its name, or with --mutation. The `*:mutation-changed` ones are
-# Stryker on the lines the change adds or edits since origin/main only (scripts/checks/mutation_changed.py); a mutant
-# that survives there fails them; alone, they let a long run that waits go between two. `mutation:*`: a whole package.
+# Stryker on the lines changed since the commit the last green run came to (scripts/checks/mutation_changed.py); a
+# mutant that survives there fails them; alone, they let a long run go between two. `mutation:*`: a whole package.
 # A run of every stage (no stage named, no --node) that ends all green records the working tree's fingerprint in
 # .quality-reports/green (scripts/checks/commit_gate.py); the agent's commit gate (.claude/settings.json) lets a
 # `git commit` or `git push` through only for that tree.
-#
 # Each duplicate stage first checks that jscpd will read every file its config covers (scripts/checks/
 # jscpd_files.py): jscpd drops a file it cannot take without a word, and a clean scan would hide it.
-#
 # The semantic duplicate scan runs only where its embedding model is (pnpm exec jscpd --semantic-download, 548 MB).
 # `image` builds the production image and runs it against a throwaway PostgreSQL until /health answers (Docker).
 # `restore` loads the newest dump of VIKHA_BACKUPS into a throwaway PostgreSQL and counts its tables
 # (scripts/checks/restore_check.sh; Docker); it skips, saying why, where no dump folder is set or Docker is down.
 # `from-stable`, by its name only, takes a copy of the last Stable to this version (from_stable.sh; Docker, minutes).
-#
 # The server's database tests need a PostgreSQL: TEST_DATABASE_URL if set, else the local Supabase stack's
 # (`supabase start --workdir apps/gantt`). Without either, server:test fails rather than skip them.
 set -uo pipefail
@@ -214,7 +211,7 @@ refill() {
     next=$((next + 1)) count=$((count + 1))
   done
 }
-failed=0 again=""
+failed=0 again="" came=$(git rev-parse HEAD 2> /dev/null || true)
 for i in "${!run[@]}"; do
   IFS='|' read -r name folder command <<< "${run[${i}]}"
   following="${run[$((i + 1))]:-}"
@@ -232,6 +229,9 @@ for i in "${!run[@]}"; do
   [[ ${code} -ne 0 ]] && failed=$((failed + 1))
   report stage "${name}" "${code}" "${seconds}" "${following%%|*}" \
     || printf '  ! %s: exit %s; the report failed to show it (log: %s)\n' "${name}" "${code}" "${log}"
+  # The commit a green run of the changed lines' mutants came to is kept by the gate itself: no stage can write it.
+  [[ "${name}:${code}:${#sandbox[@]}" == *:mutation-changed:0:[1-9]* ]] \
+    && trusted scripts/checks/mutation_kept.py "${came}" "${folder}" "${command##*mutation_changed.py }"
 done
 if [[ -n "${again}" ]]; then printf 'The run is not over: the turn goes to whoever waits, and it goes on at the next one.\n'; exit "${again}"; fi
 # The closing gets what this loop counted, so a stage the report lost cannot read as green.

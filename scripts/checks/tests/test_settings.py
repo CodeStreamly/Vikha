@@ -10,6 +10,8 @@ from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 from typing import NotRequired, TypedDict
 
+import commit_gate
+import mutation_kept
 import pytest
 from guarded import APPROVALS, GUARDS
 from modulegraph import modules_run
@@ -171,6 +173,12 @@ def test_no_shell_command_writes_a_guard_file() -> None:
     guards = [file for file in files if any(fnmatchcase(str(file), glob) for glob in globs)]
     assert PurePosixPath("apps/gantt/server/tsconfig.json") in guards
     assert [str(guard) for guard in guards if not any(guard.is_relative_to(path) for path in closed)] == []
+
+
+def test_no_shell_command_writes_what_a_green_run_keeps_in_git_s_folder() -> None:
+    sandbox = TypeAdapter(Sandboxed).validate_json((ROOT / ".claude/settings.json").read_bytes())["sandbox"]
+    records = {f"./.git/{name}" for name in (commit_gate.SHARED, mutation_kept.RECORD)}
+    assert records - set(sandbox["filesystem"]["denyWrite"]) == set()
 
 
 def test_every_hook_script_is_measured_by_coverage() -> None:

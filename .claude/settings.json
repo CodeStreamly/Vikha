@@ -81,6 +81,7 @@
         "~/Projects/CodeStreamly/Web/codestreamly/.git/hooks",
         "~/Projects/CodeStreamly/Web/codestreamly/.git/info",
         "./.git/quality-green",
+        "./.git/mutation-green",
         "./.quality-reports/green",
         "./.claude/worktrees/*/.quality-reports/green",
         "./.githooks",

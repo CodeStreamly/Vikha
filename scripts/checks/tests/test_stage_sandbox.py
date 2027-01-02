@@ -43,6 +43,7 @@ def test_the_profile_allows_all_and_then_denies_the_guarded_writes() -> None:
         "/work/vikha/scripts/checks",
         "/work/vikha/.githooks",
         "/work/vikha/.git/quality-green",
+        "/work/vikha/.git/mutation-green",
         "/work/vikha/.git/config",
         "/work/vikha/.git/config.worktree",
         "/work/vikha/.git/hooks",

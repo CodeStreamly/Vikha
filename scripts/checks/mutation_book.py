@@ -9,8 +9,9 @@ static): another test may still catch it, so only when every test was tried does
 the one Stryker gives with all the tests at once.
 
 Kept only while it is true: a source file, its changed lines or the config changed, and its mutants are made anew; a
-test changed or removed, and what it settled is open again. Like Stryker's own incremental run it does not see that a
-test passes through another source file that changed.
+test changed or removed, and what it settled is open again. A run of a part of the change leaves what is
+kept of the other files as it is. Like Stryker's own incremental run it does not see that a test passes through another
+source file that changed.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from typing import NotRequired, TypedDict
 from pydantic import TypeAdapter, ValidationError
 from stryker_run import Mutant, Report
 
+LATEST = 50  # pieces an estimate goes by: some runs, so that it follows the tests as they grow
 WORDS = ("NoCoverage", "Ignored", "Survived")  # of an open mutant, each one stronger than those before it
 
 
@@ -67,13 +69,17 @@ def still_true(kept: Kept, tests: dict[str, str]) -> Kept:
     return {"key": kept["key"], "found": kept["found"], "tried": tried}
 
 
-def opened(path: Path, keys: dict[str, str], tests: dict[str, str]) -> Book:
-    """The book of these source files, each with what it is now: what is kept of it and still true, else nothing."""
+def kept_in(path: Path) -> Book:
+    """Everything the book on the disk holds; nothing when there is none, or when it is no book of this check."""
     try:
-        kept = BOOK.validate_json(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        return BOOK.validate_json(path.read_text(encoding="utf-8")) if path.is_file() else {}
     except ValidationError as error:
         print(f"{path} is not a book of this check and starts anew ({error.error_count()} errors)")
-        kept = {}
+        return {}
+
+
+def opened(kept: Book, keys: dict[str, str], tests: dict[str, str]) -> Book:
+    """The book of these source files, each with what it is now: what is kept of it and still true, else nothing."""
     book: Book = {}
     for file, key in keys.items():
         old = kept.get(file)
@@ -118,3 +124,16 @@ def settled_by(mutant: Mutant, report: Report, tried: dict[str, str]) -> dict[st
     ids = set(mutant.get("killedBy") or mutant.get("coveredBy") or [])
     files = [file for file, of in report.get("testFiles", {}).items() if ids & {test["id"] for test in of["tests"]}]
     return {file: tried[file] for file in files if file in tried} or tried
+
+
+def timed(path: Path, lines: int, seconds: float) -> None:
+    """Notes how long a piece took, and how many changed lines it was the first to look at."""
+    with path.open("a", encoding="utf-8") as file:
+        file.write(f"{lines} {seconds:.1f}\n")
+
+
+def per_line(path: Path) -> float | None:
+    """How many seconds a changed line took in the last pieces that ended here; None when they looked at none."""
+    pieces = [row.split() for row in path.read_text(encoding="utf-8").splitlines()[-LATEST:]] if path.is_file() else []
+    lines = sum(int(row[0]) for row in pieces)
+    return sum(float(row[1]) for row in pieces) / lines if lines else None

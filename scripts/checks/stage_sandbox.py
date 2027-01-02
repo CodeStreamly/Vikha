@@ -4,14 +4,14 @@
 
 A stage runs the working tree's code (its tests, its scripts) outside Claude Code's sandbox, to reach Docker and local
 ports. The profile allows everything a stage did before, and denies writes to what the gate trusts after the stages:
-the green record (`.quality-reports/green`), the shared one in git's folder and what configures git or runs its hooks
-there; the gate and the checks it runs (`scripts/quality.sh`, `scripts/checks/`, `.githooks/`); the Python the
-trusted steps run on (its whole prefix, and the `.venv` link the next run finds it by); git's own configuration in
-the home folder; Claude Code's settings, the project's and the home folder's, which hold a session's hooks and sandbox;
-a green record in any copy. Every folder above a guarded
-path, and the copy's `.git`, is denied too, as itself, so a stage cannot rename one away and put its own in its
-place; a worktree's pointers to its git folder are denied the same way. Seatbelt takes the last rule that
-matches, so the denials come after `(allow default)`. Standard library only: the base Python runs it, outside `.venv`.
+the green record (`.quality-reports/green`), the shared ones in git's folder (the gate's, and where the long check came
+to) and what configures git or runs its hooks there; the gate and the checks it runs (`scripts/quality.sh`,
+`scripts/checks/`, `.githooks/`); the Python the trusted steps run on (its whole prefix, and the `.venv` link the next
+run finds it by); git's own configuration in the home folder; Claude Code's settings, the project's and the home
+folder's, which hold a session's hooks and sandbox; a green record in any copy. Every folder above a guarded path, and
+the copy's `.git`, is denied too, as itself, so a stage cannot rename one away and put its own in its place; a
+worktree's pointers to its git folder are denied the same way. Seatbelt takes the last rule that matches, so the denials
+come after `(allow default)`. Standard library only: the base Python runs it, outside `.venv`.
 
     python -E -s -S scripts/checks/stage_sandbox.py <root> <git common dir> <python prefix> <home>
 """
@@ -36,7 +36,7 @@ GUARDED_IN_ROOT = (
     ".venv/pyvenv.cfg",
     *CLAUDE_SETTINGS,
 )
-GUARDED_IN_GIT = ("quality-green", "config", "config.worktree", "hooks", "info")
+GUARDED_IN_GIT = ("quality-green", "mutation-green", "config", "config.worktree", "hooks", "info")
 GUARDED_IN_HOME = (".gitconfig", ".config/git", *CLAUDE_SETTINGS)
 PINNED_IN_ROOT = (".git", ".venv/bin")  # where git looks, and the folder of the link to the trusted Python
 WORKTREE_POINTERS = "(commondir|gitdir|config\\.worktree)"  # what sends a worktree's git elsewhere, or configures it

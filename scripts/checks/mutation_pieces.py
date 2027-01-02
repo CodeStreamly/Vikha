@@ -21,7 +21,7 @@ from collections import Counter
 from pathlib import Path
 from typing import NamedTuple
 
-from mutation_book import noted, opened, place, save, settled_by, still_open
+from mutation_book import kept_in, noted, opened, place, save, settled_by, still_open, timed
 from mutation_tests import Suite, WholeSuite, digest
 from stryker_run import FAILED, Mutant, Ran, Report, in_scope, named, ran, unreported
 from turns import PLACE, RUNS, held
@@ -43,12 +43,14 @@ PATIENCE = ["--timeoutMS", "60000"]
 
 
 class Work(NamedTuple):
-    """What a run is asked for: the config, its `--mutate` entries by source file, and the package's tests."""
+    """What a run is asked for: the config, its `--mutate` entries by source file, the package's tests, those of them
+    the change touches, and whether it is a part of all that changed."""
 
     config: Path
     mutate: dict[str, list[str]]
     tests: Suite
     changed: list[str]
+    is_part: bool
 
 
 class Piece(NamedTuple):
@@ -70,6 +72,11 @@ def length(entry: str) -> int:
     file, _, span = entry.partition(":")
     first, _, last = span.partition("-")
     return int(last) - int(first) + 1 if last else len(Path(file).read_bytes().splitlines())
+
+
+def spanned(entry: str) -> str:
+    """An entry with its lines written out: a new file is named whole, and once committed by its lines."""
+    return entry if ":" in entry else f"{entry}:1-{length(entry)}"
 
 
 class Pace:
@@ -97,12 +104,15 @@ class Pieces:
     def __init__(self, work: Work) -> None:
         self.work = work
         self.path = Path(f"reports/mutation/pieces-{work.config.stem}.json")
+        self.took = Path(f"reports/mutation/took-{work.config.stem}.txt")
         config = work.config.read_bytes()
         keys = {
-            file: digest(config, Path(file).read_bytes(), *(entry.encode() for entry in entries))
+            file: digest(config, Path(file).read_bytes(), *(spanned(entry).encode() for entry in entries))
             for file, entries in work.mutate.items()
         }
-        self.book = opened(self.path, keys, work.tests.digests)
+        before = kept_in(self.path)
+        self.others = {file: of for file, of in before.items() if work.is_part and file not in keys}
+        self.book = opened(before, keys, work.tests.digests)
         self.near = work.tests.nearest(list(work.mutate))  # one order for all the files, so they stay together
 
     def untried(self, file: str) -> set[str]:
@@ -122,13 +132,16 @@ class Pieces:
             return sum(PER_LINE * length(entry) for entry in self.work.mutate[file])
         return sum(PER_MUTANT for one in still_open(self.book[file]) if one["mutant"]["status"] != "Ignored")
 
-    def like(self, first: str) -> list[str]:
-        """The open files that are as far as this one, itself first: as known, and with the same tests tried."""
-        if not self.untried(first):
-            return [first]
-        known, left = self.book[first]["found"] is None, self.untried(first)
-        others = [file for file in self.book if file != first and self.is_open(file) and self.untried(file) == left]
-        return [first, *(file for file in others if (self.book[file]["found"] is None) == known)]
+    def beside(self, first: str, tests: list[str]) -> list[str]:
+        """The open files these tests have something new for, this one first and then by how much: files as known as it
+        is. A test tried again on a file costs less than a piece of its own for the rest would."""
+        known = self.book[first]["found"] is None
+        new = {
+            file: len(self.untried(file).intersection(tests))
+            for file in self.book
+            if file != first and self.is_open(file) and (self.book[file]["found"] is None) == known
+        }
+        return [first, *(file for file in sorted(new, key=new.__getitem__, reverse=True) if new[file])]
 
     def entries(self, file: str) -> list[str]:
         """What of this file to mutate: its changed lines, or once they are known each mutant still open."""
@@ -138,26 +151,30 @@ class Pieces:
 
     def next(self, times: int) -> Piece | None:
         """The piece to run now, so many times the usual size, for the files the fewest tests were tried on: the
-        change's own tests, then the nearest, then those no import leads to. Nothing when all is settled or was tried
-        with every test."""
+        change's own tests, then the nearest, then the rest. Nothing when all is settled or tried with every test."""
         waiting = [(-len(self.untried(file)), at, file) for at, file in enumerate(self.book) if self.is_open(file)]
         if not waiting:
             return None
-        like = self.like(min(waiting)[2])
-        left = self.untried(like[0])
+        first = min(waiting)[2]
+        left = self.untried(first)
         own = [test for test in self.work.changed if test in left]
-        tests = (own or [test for test in self.near if test in left])[: TESTS * times]
+        near = [test for test in self.near if test in left]
+        tests = (own or [*near, *sorted(left.difference(near))])[: TESTS * times]
         room = PIECE * times - PER_TEST * len(tests)
         files: list[str] = []
-        for file in like:
+        for file in self.beside(first, tests):
             if not files or self.weight(file) <= room:
                 files.append(file)
                 room -= self.weight(file)
-        return Piece(files, [entry for file in files for entry in self.entries(file)], tests or sorted(left))
+        return Piece(files, [entry for file in files for entry in self.entries(file)], tests)
 
     def run(self, piece: Piece) -> list[str]:
         """Runs a piece and keeps what it found; what is wrong when it cannot be relied on, and then nothing is kept."""
         config, digests = self.work.config, self.work.tests.digests
+        begun = sum(
+            length(one) for file in piece.files if not self.book[file]["tried"] for one in self.work.mutate[file]
+        )
+        since = time.monotonic()
         named_ones = [] if isinstance(self.work.tests, WholeSuite) else piece.tests
         done = ran(config, piece.mutate, [*PATIENCE, *(["--testFiles", ",".join(named_ones)] if named_ones else [])])
         if done.report is None and done.code:
@@ -165,7 +182,8 @@ class Pieces:
         tried = {test: digests[test] for test in piece.tests or digests}
         lost = [line for file in piece.files for line in self.keep(file, done, tried)]
         if not lost:
-            save(self.path, self.book)
+            save(self.path, self.others | self.book)
+            timed(self.took, begun, time.monotonic() - since)
             self.say(piece)
         return lost
 
