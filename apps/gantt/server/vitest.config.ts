@@ -12,12 +12,17 @@
  * default value as a branch.
  * The entry point (`src/main.ts`, a few lines that hand the process to `commands.ts`) is proven by the stage `image`
  * (the image starts and answers /health), not counted here.
+ *
+ * The files of one worker share the modules they load (`isolate: false`), so the program is read once in a worker and
+ * not once in a file. A file that puts something else in a module's place is found by that and run apart, and a file that
+ * leaves the process changed for the next one fails (`test/leftBehind.ts`).
  */
 import { execFileSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { defineConfig } from 'vitest/config';
+import { defineConfig, type ViteUserConfig } from 'vitest/config';
 import { z } from 'zod';
+import { replacesModule } from './test/replacing.ts';
 
 /** The repository's root, as git names it: the same for this package and for a copy of it inside the repository. */
 const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
@@ -56,10 +61,41 @@ interface Floors {
 /** Every metric at one floor. */
 const at = (floor: number): Floors => ({ lines: floor, statements: floor, functions: floor, branches: floor });
 
+/** Every test file. */
+const EVERY = ['test/**/*.test.ts'];
+
+/** The test files that put something else in a module's place: each gets modules of its own. */
+const apart = globSync(EVERY, { cwd: import.meta.dirname }).filter((file) =>
+  replacesModule(readFileSync(join(import.meta.dirname, file), 'utf8')),
+);
+
+/**
+ * How the files are grouped: those that share their modules, and those run apart.
+ *
+ * @remarks
+ * A mutation run (Stryker names its workers in `STRYKER_MUTATOR_WORKER`) has one group, every file with modules of its
+ * own: it learns which test reaches a line, and a module read once is seen by the first file alone.
+ */
+const grouped: ViteUserConfig['test'] =
+  process.env['STRYKER_MUTATOR_WORKER'] === undefined
+    ? {
+        projects: [
+          {
+            test: {
+              ...{ name: 'shared', include: EVERY, exclude: apart, isolate: false },
+              setupFiles: [new URL('./test/leftBehind.ts', import.meta.url).pathname],
+            },
+          },
+          { test: { name: 'apart', include: apart, isolate: true } },
+        ],
+      }
+    : { include: EVERY };
+
 export default defineConfig({
   test: {
-    include: ['test/**/*.test.ts'],
+    ...grouped,
     sequence: { shuffle: true },
+    globalSetup: [join(import.meta.dirname, 'test/ownFolder.ts')],
     setupFiles: [join(ROOT, 'packages/domain/test/properties.ts'), join(ROOT, 'packages/domain/test/inventedSeed.ts')],
     testTimeout: 20_000,
     coverage: {
