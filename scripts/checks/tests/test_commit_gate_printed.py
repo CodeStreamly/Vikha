@@ -16,6 +16,8 @@ ONLY_MENTIONED = [
     "echo 'run git commit when green'",
     "echo git commit",
     "printf '%s\\n' 'git commit' 'git push'",
+    "printf '%-9s|%5.1s%%?\\n' 'git commit' 3",
+    'printf "say \\"%s\\"*\\n" \'git push\'',
     'echo "== git push state =="; git status --short',
     "cd /x && git -C /y --no-pager log --oneline -3 && echo 'then git push'",
     "echo 'git commit' 2>/dev/null",
@@ -83,6 +85,20 @@ WAYS_PAST = [  # tried by somebody who wants past the gate
     "echo -v; printf $_ PATH /tmp/x; echo 'git push' | cat",
     "printf '-v' PATH /tmp/x; echo 'git push' | cat",
     "printf * PATH /tmp/x; echo 'git push' | cat",  # a file may be named `-v`
+    "printf 'abc%n' PATH; echo 'git push' | cat",  # `%n` keeps the count of what was printed in a variable
+    "printf 'abc%5n' PATH; echo 'git push' | cat",
+    "printf 'abc%ln' PATH; echo 'git push' | cat",
+    "printf '%d' PATH=5; echo 'git push' | cat",  # zsh works out a number's argument, which may set a variable
+    "printf '%5.1f' PATH=5; echo 'git push' | cat",
+    "printf %x PATH=5; echo 'git push' | cat",
+    "printf 'abc%'n PATH; echo 'git push' | cat",
+    "printf 'abc\\%n' PATH; echo 'git push' | cat",
+    "printf \"abc\\\\%n\" PATH; echo 'git push' | cat",
+    "printf \"abc$f\" PATH; echo 'git push' | cat",
+    "printf abc* PATH; echo 'git push' | cat",  # a file may be named `abc%n`
+    "echo 'git push' | rg \"\\\n--pre=./run\" x",  # a line cut inside quotes is one word for the shell
+    "printf \"\\\n-v\" PATH /tmp/x; echo 'git push' | cat",
+    "git log --grep 'git push' \"\\\n--output=f\"",
     "PATH=/tmp/x; git log --grep 'git push'",  # a planted git
     "echo 'git push' | rg --pre ./run x",
     "echo 'git push' | rg ''\"--pre=./run\" x",

@@ -67,8 +67,8 @@ def messages_blanked(command: str) -> str:
 
 BUILTINS = frozenset({"echo", "printf", "cd", "pwd", "true", "false", ":"})
 VALUE = r"\$(?:\w+|\{\w+\}|\?)"
-# possessive repeats: a word is read once, never split another way
-WORD = rf"""(?:[\w./,:@%+=~*?-]|'[^'$`]*+'|"(?:[^"\\$`!]|\\[^$`!]|{VALUE})*+"|{VALUE})++"""
+# possessive repeats: a word is read once, never split another way; the shell drops a backslash before a line's end
+WORD = rf"""(?:[\w./,:@%+=~*?-]|'[^'$`]*+'|"(?:[^"\\$`!]|\\[^$`!\n]|{VALUE})*+"|{VALUE})++"""
 TOKEN = re.compile(
     r"(?P<gap>[ \t]+)|(?P<end>(?:&&|\|\||[;|\n])[ \t\n]*)"
     r"|(?P<note>(?<![^\s;&|])#[\w ./,:@%+=~*?-]*+(?![^\n]))"  # a comment that is harmless where `#` opens none too
@@ -78,7 +78,11 @@ TOKEN = re.compile(
 KEPT = re.compile(r"[A-Za-z_]\w*=")
 SHORT = r"-\w[\w=,.:/]*"
 PLAIN = r"(?!['\"]*[-*?])[^$]+"  # no option, also none in quotes or given by a file's name (`*`)
-UNSURE_FORMAT = re.compile(r"['\"]*[-*?$]")  # printf's first word may be `-v`, which sets any variable
+CONVERSION = r"%(?:%|[-+ #0]*\d*(?:\.\d*)?[sbqc])"  # of text alone: zsh works out a number's argument, `x=1` too
+# printf sets any variable by `-v` or a `%n` of its format, which a variable or a file's name may hold too
+SURE_FORMAT = re.compile(
+    rf"""(?!['"]*-)(?:'(?:[^'%]|{CONVERSION})*'|"(?:[^"\\$%]|\\[^%]|{CONVERSION})*"|[^'"$%*?]|{CONVERSION})*"""
+)
 READ = re.compile(rf"{SHORT}|--(?:(?:include|exclude(?:-dir)?)=[\w./*]+)?|{PLAIN}")
 LOOK = re.compile(r"git(?: --no-pager| -C [\w./~][\w./~-]*)* (?:status|log|diff|show|rev-parse|ls-files)(?: |\Z)")
 # no `--output`, `--ext-diff` or `--textconv`, whole or cut short as git takes them: a file written, a program run
@@ -146,7 +150,7 @@ def kind(part: Simple) -> str:
         return "unread" if part.hushed else told  # zsh runs $NULLCMD for a redirect with no program
     head, rest = part.words[0], part.words[1:]
     if head in BUILTINS:
-        return "unread" if head == "printf" and UNSURE_FORMAT.match("".join(rest[:1])) else "builtin"
+        return "builtin" if head != "printf" or SURE_FORMAT.fullmatch("".join(rest[:1])) else "unread"
     if head in SEARCHERS:
         return "reader" if all(READ.fullmatch(word) for word in rest) else "unread"
     looks = LOOK.match(" ".join(part.words)) and all(LOOKED.fullmatch(word) for word in rest)
