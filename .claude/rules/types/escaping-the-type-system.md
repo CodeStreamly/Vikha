@@ -28,6 +28,6 @@ a hidden `any` in TypeScript; mypy's `disallow_any_expr` refuses every expressio
 boundary modules listed in `pyproject.toml`'s `[[tool.mypy.overrides]]`. Of the repository checks only
 `scripts/checks/parsing.py` is there: JSON, TOML and regular-expression groups become `Json` and `str` in it, and
 every other check reads them through it; that list does not grow, and
-`scripts/checks/tests/test_traps.py` proves each gate still refuses its violation.
+`scripts/checks/tests/test_traps.py` and `test_traps_python.py` prove each gate still refuses its violation.
 
 A fake for a port satisfies the port (`satisfies Port` in TypeScript, the Protocol in Python), so it needs no cast.

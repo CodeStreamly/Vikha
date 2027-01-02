@@ -12,8 +12,10 @@ import pytest
 from gate_starts import GOES, Gate, ended, let_on, until_said
 from turn_queue import Queue, until
 
-# A whole run as the gate writes it: 30 minutes of stages side by side, the longest 20, then 10 minutes one by one.
-WHOLE = "web:test\t0\t600\nserver:test\t1\t1200\ntest:scripts\t0\t300\nimage\t0\t240\nrestore\t0\t60\n"
+# A whole run as the gate writes it: 35 minutes of stages side by side, the longest 20, then 8 minutes one by one.
+WHOLE = (
+    "web:test\t0\t600\nserver:test\t1\t1200\ntest:scripts\t0\t300\ntest:traps\t0\t180\nimage\t0\t240\nrestore\t0\t60\n"
+)
 
 
 @pytest.fixture(name="gate")
@@ -36,7 +38,7 @@ def named(queue: Queue) -> list[str]:
 def test_ac1_it_stands_in_the_list_with_its_place_and_starts_when_its_turn_comes(gate: Gate, queue: Queue) -> None:
     queue.hold()
     run = gate.waiting()
-    assert named(queue)[1] == "2. app: full check"
+    assert named(queue)[1] == "2. app: full check, goes first"
     queue.release()
     assert until_said(run, GOES) == GOES
 
@@ -60,18 +62,30 @@ def test_ac3_one_stopped_while_it_waits_is_gone_and_the_next_moves_up(gate: Gate
     run.terminate()
     run.wait(10)
     assert (before, [line.split(": ")[1] for line in named(queue)]) == (
-        ["holder", "full check", "late"],
+        ["holder", "full check, goes first", "late"],
         ["holder", "late"],
     )
     queue.release()
     assert late.wait(10) == 0
 
 
+def test_a_full_check_the_last_before_a_release_goes_before_those_that_wait(gate: Gate, queue: Queue) -> None:
+    queue.hold()
+    early = queue.waiting("early")
+    run = gate.waiting()
+    assert [line.split(": ")[1] for line in named(queue)] == ["holder", "full check, goes first", "early"]
+    queue.release()
+    assert until_said(run, GOES) == GOES
+    assert "early in" not in queue.said()
+    ended(run)
+    assert early.wait(10) == 0
+
+
 @pytest.mark.parametrize(
     "case",
     [
-        ([], "full check"),
-        (["--full"], "full check"),
+        ([], "full check, goes first"),
+        (["--full"], "full check, goes first"),
         (["--mutation"], "full check --mutation"),
         (["--full", "image"], "image"),
     ],
@@ -85,7 +99,7 @@ def test_it_is_named_by_the_stages_asked_for(gate: Gate, queue: Queue, case: tup
 @pytest.mark.parametrize(
     "case",
     [
-        ([], WHOLE, "30 min"),
+        ([], WHOLE, "28 min"),
         (["server:test"], WHOLE, "20 min"),
         (["image", "restore"], WHOLE, "5 min"),
         ([], "web:test\t0\t600\n", ""),  # the last run was of one stage: it tells nothing of a whole one

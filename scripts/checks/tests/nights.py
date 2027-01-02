@@ -26,7 +26,6 @@ from worktrees import NAME, make_copies
 
 DAY = "2026-12-24"
 ZERO = "0" * 40
-GIT_FOLDER = run_git(ROOT, "--exec-path")
 ONE_STAYS = "Night branches: 0 removed, 1 stays."
 TOKEN = "ghp_" + "a1B2" * 9
 OUTSIDE = "dana" + "@" + "lumen-works.io"
@@ -44,11 +43,9 @@ type Files = Mapping[str, str | None]
 
 def own_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A home folder of the test's own, whose global git config names who commits; no GIT_* variable of the caller's
-    and no private word list. Git is called from its own folder: `/usr/bin/git` of a Mac is Apple's launcher, which
-    takes a third of a second to find git again on every call once HOME is another folder."""
+    and no private word list."""
     for name in [name for name in os.environ if name.startswith("GIT_")]:
         monkeypatch.delenv(name)
-    monkeypatch.setenv("PATH", GIT_FOLDER, prepend=os.pathsep)
     monkeypatch.setenv("GIT_TERMINAL_PROMPT", "0")
     monkeypatch.delenv("VIKHA_PRIVATE_WORDS", raising=False)
     write_file(tmp_path, "home/.gitconfig", "[user]\n\tname = Dev\n\temail = dev@acme.example\n")

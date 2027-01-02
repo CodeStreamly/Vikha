@@ -7,7 +7,8 @@
 # Every check of this machine stands in one queue, whoever starts it and in whichever copy or project: beside another
 # one the server's first mutation run took 40 minutes for 11 of work. A run with a heavy stage is a long one there: it
 # takes a ticket of the queue's program, the turns.py beside this file, and the long ones go one at a time, in the order
-# they came. Any other command takes its place in the same queue, a check of a few minutes as a short one, which goes
+# they came; a run of every stage, the last check before a change goes out, goes before those that have not waited an
+# hour yet. Any other command takes its place in the same queue, a check of a few minutes as a short one, which goes
 # beside a long one; everybody may ask who runs and who waits:
 #   python3 -I scripts/checks/turns.py [--short] -- <command>
 #   python3 -I scripts/checks/turns.py --list
@@ -15,7 +16,7 @@
 # or `flock` on Linux. The system frees both the moment their holder ends, however it ends.
 # The file lies where a sandboxed command of Claude Code may write; VIKHA_TURN names another.
 HEAVY=" server:test server:mutation-changed web:mutation-changed domain:mutation-changed mutation:domain
- mutation:server mutation:web test:scripts image restore from-stable "
+ mutation:server mutation:web test:scripts test:traps image restore from-stable "
 
 # node_says <a node>: its release, its OpenSSL, whether that is the machine's own, and its place; nothing when it does
 # not answer.
@@ -129,7 +130,7 @@ minutes_of() {
     }
     $1 in asked { had++ }
     !is_full && !($1 in asked) { next }
-    $1 ~ /^(test:scripts|image|restore)$/ { apart += $3; next }
+    $1 ~ /^(test:traps|image|restore)$/ { apart += $3; next }
     { beside += $3 / jobs; if ($3 > longest) longest = $3 }
     END { if (had == needed) print int((apart + (beside > longest ? beside : longest)) / 60 + 0.5) }
   ' .quality-reports/run.tsv
@@ -214,6 +215,7 @@ take_turn() {
       queue=("${python}" -I -S "${BASH_SOURCE[0]%/*}/turns.py" --what "${name}" ${minutes:+--minutes "${minutes}"})
       if is_by_parts "$@"; then queue+=(--again 75); fi
       if is_one_set "$@"; then queue+=(--places 5); fi
+      if [[ "${name}" == "full check" ]]; then queue+=(--first); fi
       queue+=(--)
     else
       wait_by_the_file "${file}"

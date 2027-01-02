@@ -5,9 +5,8 @@
 # This is the gate: run it before every push. GitHub Actions runs it on Linux only when started by hand
 # (.github/workflows/quality.yml), and only a local run records the green tree a commit needs.
 #
-# No fail-fast on purpose: a chain of `&&` stops at the first red stage and hides every stage after it, so the
-# log looks like one problem when there may be five. Each stage's output goes to .quality-reports/<stage>.log; the
-# run's report for agents to .quality-reports/report.json (scripts/checks/gate_report.py).
+# No fail-fast on purpose: a chain of `&&` stops at the first red stage and hides every stage after it. Each stage's
+# output goes to .quality-reports/<stage>.log; the run's report for agents to .quality-reports/report.json.
 #
 #   scripts/quality.sh                  every stage (the documents' stages alone when only documents changed)
 #   scripts/quality.sh --full           every stage, whatever changed
@@ -16,7 +15,7 @@
 #   scripts/quality.sh --mutation       also every mutation stage (many minutes)
 #   scripts/quality.sh --list           the stage names
 # No mutation stage is part of the gate: each runs by its name, or with --mutation. The `*:mutation-changed` ones are
-# Stryker on the lines changed since the commit the last green run came to (scripts/checks/mutation_changed.py); a
+# Stryker on the lines changed since the commit their last whole run came to (scripts/checks/mutation_changed.py); a
 # mutant that survives there fails them; alone, they let a long run go between two. `mutation:*`: a whole package.
 # A run of every stage (no stage named, no --node) that ends all green records the working tree's fingerprint in
 # .quality-reports/green (scripts/checks/commit_gate.py); the agent's commit gate (.claude/settings.json) lets a
@@ -82,13 +81,14 @@ STAGES=(
   "server:lint|apps/gantt/server|pnpm run lint"
   "server:depcruise|apps/gantt/server|pnpm run depcruise"
   "server:test|apps/gantt/server|pnpm test"
-  "test:scripts|scripts/checks|export COVERAGE_FILE=../../.quality-reports/coverage-scripts; uv run pytest -q -p no:cacheprovider -n auto --ignore=tests/test_traps.py --cov-fail-under=0; spread=\$?; uv run pytest -q -p no:cacheprovider --cov-append tests/test_traps.py; exit \$((spread || \$?))"
+  "test:scripts|scripts/checks|export COVERAGE_FILE=../../.quality-reports/coverage-scripts; uv run pytest -q -p no:cacheprovider -n auto --ignore=tests/test_traps.py"
+  "test:traps|scripts/checks|uv run pytest -q -p no:cacheprovider --no-cov tests/test_traps.py"
   "image|.|bash scripts/checks/image.sh"
   "restore|.|bash scripts/checks/restore_check.sh"
 )
 # The stages that read text: what a change of documents only can turn red (scripts/checks/docs_run.py).
 DOCS=(catalog unicode english known-issues rules assertions size swallowed content dev-env vendor-names hooks
-  docs-site open-core licence-headers footprint format:prettier test:scripts)
+  docs-site open-core licence-headers footprint format:prettier test:scripts test:traps)
 SEMANTIC="dup:semantic|.|uv run python scripts/checks/jscpd_files.py .jscpd.code.json && uv run python scripts/checks/jscpd_files.py .jscpd.tests.json; files=\$?; pnpm run dup:semantic && exit \${files}"
 # Run by name only: before the repository goes public (Docs/Going-public.md; needs VIKHA_PRIVATE_WORDS), and a release.
 NAMED=("public-ready|.|uv run python scripts/checks/public_ready.py" "from-stable|.|bash scripts/checks/from_stable.sh")
@@ -180,36 +180,15 @@ for stage in "${STAGES[@]}"; do
   run+=("${stage}")
 done
 report start
-# The stages run JOBS at a time (VIKHA_GATE_JOBS, 4 by default), then the ones in ALONE one by one with nothing
-# beside them: test:scripts plants probe files in the page's folders that every scan beside it would read, and the
-# Docker stages copy the whole checkout. Each stage is a child of this shell, which takes its exit with `wait`: no
-# stage can write the verdict of another. The report gets the stages in their order, each once it has ended.
-JOBS="${VIKHA_GATE_JOBS:-4}"
-ALONE=" test:scripts image restore from-stable "
-together=() apart=()
-for stage in ${run[@]+"${run[@]}"}; do
-  if [[ "${ALONE}" == *" ${stage%%|*} "* ]]; then apart+=("${stage}"); else together+=("${stage}"); fi
-done
+# Which stages go beside each other, which start first and which go alone: side_by_side.sh. Each is a child of this
+# shell, which takes its exit with `wait`: no stage can write the verdict of another. The report gets them in the order
+# of the list, the ones that go alone last, each once it has ended.
+. scripts/checks/side_by_side.sh
+in_order ${run[@]+"${run[@]}"} || exit 2
 run=(${together[@]+"${together[@]}"} ${apart[@]+"${apart[@]}"})
 launch() {
   IFS='|' read -r name folder command <<< "$1"
   (cd "${ROOT}/${folder}" && CI=true ${sandbox[@]+"${sandbox[@]}"} bash -c "${command}") > "${LOGS}/${name//:/-}.log" 2>&1
-}
-pids=() starts=() ends=() codes=() next=0
-# Note when each started stage ended and take its exit there and then: in a long run its number is given to another
-# process, and this shell forgets the exit with it. Then start more until JOBS run.
-refill() {
-  local live k count=0
-  live=" $(jobs -rp | tr '\n' ' ' || true) "
-  for ((k = 0; k < next; k++)); do
-    if [[ -n "${ends[k]:-}" ]]; then continue; fi
-    if [[ "${live}" == *" ${pids[k]} "* ]]; then count=$((count + 1)); else wait "${pids[k]}"; codes[k]=$?; ends[k]=$(date +%s); fi
-  done
-  while ((next < ${#together[@]} && count < JOBS)); do
-    launch "${together[next]}" &
-    pids[next]=$! starts[next]=$(date +%s)
-    next=$((next + 1)) count=$((count + 1))
-  done
 }
 failed=0 again="" came=$(git rev-parse HEAD 2> /dev/null || true)
 for i in "${!run[@]}"; do
@@ -229,8 +208,9 @@ for i in "${!run[@]}"; do
   [[ ${code} -ne 0 ]] && failed=$((failed + 1))
   report stage "${name}" "${code}" "${seconds}" "${following%%|*}" \
     || printf '  ! %s: exit %s; the report failed to show it (log: %s)\n' "${name}" "${code}" "${log}"
-  # The commit a green run of the changed lines' mutants came to is kept by the gate itself: no stage can write it.
-  [[ "${name}:${code}:${#sandbox[@]}" == *:mutation-changed:0:[1-9]* ]] \
+  # The commit a run of the changed lines' mutants came to, once it looked at every line (0, or 3 with finds), is kept by
+  # the gate itself: no stage can write it.
+  [[ "${name}:${code}:${#sandbox[@]}" == *:mutation-changed:[03]:[1-9]* ]] \
     && trusted scripts/checks/mutation_kept.py "${came}" "${folder}" "${command##*mutation_changed.py }"
 done
 if [[ -n "${again}" ]]; then printf 'The run is not over: the turn goes to whoever waits, and it goes on at the next one.\n'; exit "${again}"; fi

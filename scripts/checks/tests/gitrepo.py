@@ -16,6 +16,21 @@ LISTED = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output
 LOCAL_TO_A_REPOSITORY = frozenset(LISTED.stdout.split())
 
 
+def own_git_first(path: str) -> str:
+    """This PATH with git's own folder before the others, where git names one that holds it.
+
+    `/usr/bin/git` of a Mac is Apple's launcher: on each call it looks for git again, which takes a third of a second
+    once HOME is another folder, as in many tests. The git it then starts is this one. Elsewhere git names its folder
+    too; where it names none with a git in it, git is found as before.
+    """
+    asked = subprocess.run(
+        ["git", "--exec-path"], capture_output=True, check=False, text=True, env={**os.environ, "PATH": path}
+    )
+    folder = asked.stdout.strip()
+    is_first = path.split(os.pathsep, maxsplit=1)[0] == folder
+    return path if is_first or shutil.which("git", path=folder) is None else f"{folder}{os.pathsep}{path}"
+
+
 def run_git(repo: Path, *args: str) -> str:
     """What git printed, run in `repo` whatever repository the caller's own git variables name."""
     done = subprocess.run(
