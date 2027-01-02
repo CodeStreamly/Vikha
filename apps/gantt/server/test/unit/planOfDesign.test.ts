@@ -11,8 +11,9 @@
  */
 import assert from 'node:assert/strict';
 import { test } from '@fast-check/vitest';
-import type { GanttItem, GanttPlan } from '@vikha/domain';
+import type { GanttItem, GanttPlan, TaskChange } from '@vikha/domain';
 import { z } from 'zod';
+import { without } from '../../src/domain/recording.ts';
 import { planSeen } from '../../src/domain/seen.ts';
 import { crossed, designed } from '../design.ts';
 import { plans as drawn } from '../drawnPlans.ts';
@@ -130,5 +131,30 @@ test.prop([worked, ticked])(
       Object.fromEntries(hours),
       Object.fromEntries(z.array(z.tuple([z.string(), z.number()])).parse(cutHours)),
     );
+  },
+);
+
+/** Where the plan names an invoice's task: one the design system sends by its name to whoever reads the tasks. */
+const isOfWork = (key: string | null): boolean => !String(key).endsWith(':money');
+
+/** Any plan with links between tasks that are no invoice's alone, and the histories that tell of such. */
+const linked = plans.map((plan) => ({
+  ...plan,
+  links: plan.links.filter(({ from, to }) => isOfWork(from) && isOfWork(to)),
+  items: plan.items.map((item) => ({
+    ...item,
+    history: item.history.filter((line) => line.field === 'link' && isOfWork(String(line.from ?? line.to))),
+  })),
+}));
+
+test.prop([linked, ticked])(
+  'AC2, AC6: the links sent and the lines of the histories about them are the design system’s, one of a closed task too',
+  (plan, one) => {
+    const { links, items } = seenBy(plan, one);
+    const script = `const told = ({ link, comment, ...h }) => h;
+      return { links: out.links, lines: out.items.filter((i) => !isShut(i.key)).map((i) => [i.key, i.history.map(told)]).sort() };`;
+    const said = (line: TaskChange): unknown => without({ link: undefined, ...line }, ['link', 'comment']);
+    const lines = items.map(({ key, history }) => [key, history.map(said)]);
+    assert.deepEqual(crossed({ links, lines: lines.toSorted() }), cut(script, plan, one));
   },
 );

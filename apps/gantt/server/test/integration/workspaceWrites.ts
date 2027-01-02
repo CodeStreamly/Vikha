@@ -38,7 +38,7 @@ import { DbTaskCopies } from '../../src/infrastructure/database/taskCopies.ts';
 import { DbTasks } from '../../src/infrastructure/database/tasks.ts';
 import { DbWork } from '../../src/infrastructure/database/work.ts';
 import { makeSaid, makeTaskAdding, makeTaskChanging } from '../ownTasks.ts';
-import { changed, made } from './savedTasks.ts';
+import { blocking, changed, made } from './savedTasks.ts';
 import { TRACKED } from './trackedWorkspaces.ts';
 import { GIVING } from '../rights.ts';
 import { makeCodePlace } from '../access.ts';
@@ -127,17 +127,18 @@ function listsChanged(db: Kysely<Database>, id: string): Write[] {
   ]);
 }
 
-/** The writes of the workspace's own tasks, in the first of its lists' entries: one made, changed and commented on. */
+/** The writes of the workspace's own tasks, in the first of its lists' entries: one made, linked, changed and commented on. */
 function tasksKept(db: Kysely<Database>, id: string): Write[] {
   const store = new DbTasks(db, scopeFor(id));
   const making = async (): Promise<string> => {
     const { statuses, types } = await new DbWork(db, scopeFor(id)).read();
     const [kind, state] = [types[0]?.id ?? '', statuses[0]?.id ?? ''];
-    return made(store, makeTaskAdding({ kind, state, blocks: ['AC-1'] }));
+    return made(store, makeTaskAdding({ kind, state }));
   };
   const change = makeTaskChanging({ title: 'Checkout' }, { title: 'Pay' });
   return [
     ['task made', making],
+    ['task linked', () => blocking(store, 'ACME-1', ['AC-1'])],
     ['task changed', () => changed(store, 'ACME-1', change)],
     ['task commented on', () => store.say(makeSaid())],
   ];

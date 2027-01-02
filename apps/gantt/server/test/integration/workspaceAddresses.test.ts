@@ -15,7 +15,8 @@ import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { makeKey, makeWorkspaceDraft } from '../workspaces.ts';
-import { newerThan, rollBack, runFile, twoWorkspaces, whileAcmeIsKept, withMigrated } from './databases.ts';
+import { newerThan, rollBack, runFile, twoWorkspaces, withMigrated } from './databases.ts';
+import { whileAcmeIsKept } from './startedBeside.ts';
 
 /** The migration that gives each workspace its address. */
 const ADDRESSES = '20261222130833_workspace_addresses.sql';

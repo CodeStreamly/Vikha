@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** Every table that holds a workspace's rows, written out by hand, so a new one is noticed. */
+/**
+ * Every table that holds a workspace's rows, written out by hand, so a new one is noticed; and those no page follows.
+ */
 export const WORKSPACE_TABLES = [
   'agent_clients',
   'agent_codes',
@@ -15,6 +17,7 @@ export const WORKSPACE_TABLES = [
   'finance',
   'invoices',
   'item_marks',
+  'kept_links',
   'payment_log',
   'payments',
   'person_card_log',
@@ -52,3 +55,15 @@ export const WORKSPACE_TABLES = [
   'workspace_roles',
   'workspace_visits',
 ];
+
+/**
+ * The workspace tables no open page follows, by name: a write in them tells nothing.
+ *
+ * @remarks
+ * The mark a page follows (`src/domain/seenMark.ts`) is read from none: a note on a person is its author's alone (#12),
+ * a tracker's tasks are told once the plan is drawn from them (#235), a visit with the list of workspaces (#388).
+ */
+export const SILENT = ['person_notes', 'tracker_pulls', 'tracker_tasks', 'workspace_visits'];
+
+/** The workspace tables nothing writes any more, by name: each keeps what a later migration was filled from. */
+export const UNWRITTEN = ['task_links'];

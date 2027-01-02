@@ -8,15 +8,14 @@
  * The copy holds Acme, its first workspace, and Lumen Works beside it.
  */
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
 import type { Settings } from '@vikha/domain';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
-import { connect, MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
+import { connect } from '../../src/infrastructure/database/connection.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbNightSwitch, DbSettings } from '../../src/infrastructure/database/stores.ts';
-import { newerThan, rollBack, runFile, twoWorkspaces, withMigrated } from './databases.ts';
+import { newerThan, rollBack, rollBackThrough, runThrough, twoWorkspaces, withMigrated } from './databases.ts';
 
 /** The migration that brings the switch. */
 const SWITCH = '20261224103621_night_switch.sql';
@@ -26,16 +25,6 @@ type Saved = readonly [acme: Settings | null, lumen: Settings | null];
 
 /** How long a test that undoes migrations and runs them again may take. */
 const LONG = 120_000;
-
-/** Undo the switch's migration, and every newer one before it. */
-async function goBack(db: Kysely<Database>): Promise<void> {
-  for (const file of [...newerThan(SWITCH), SWITCH]) await rollBack(db, file);
-}
-
-/** Run the switch's migration again, and every newer one after it. */
-async function upgrade(db: Kysely<Database>): Promise<void> {
-  for (const file of [SWITCH, ...newerThan(SWITCH).reverse()]) await runFile(db, join(MIGRATIONS, file));
-}
 
 /** The copy's two workspaces by id, Acme named as its first. */
 async function acmeAndLumen(db: Kysely<Database>): Promise<[string, string]> {
@@ -90,13 +79,13 @@ test.each(UPGRADED)(
   async (_said, settings, isOn) => {
     await withMigrated(async (db) => {
       const ids = await acmeAndLumen(db);
-      await goBack(db);
+      await rollBackThrough(db, SWITCH);
       const saved = ids.flatMap((id, at) => {
         const value = settings[at] ?? null;
         return value === null ? [] : [{ id: 1, workspace_id: id, value: JSON.stringify(value) }];
       });
       if (saved.length > 0) await db.insertInto('settings').values(saved).execute();
-      await upgrade(db);
+      await runThrough(db, SWITCH);
       assert.deepEqual(await kept(db), isOn === null ? null : { is_on: isOn, chosen_by: null });
     });
   },
@@ -145,8 +134,8 @@ test.each(WENT_BACK)(
         if (settings !== null) await new DbSettings(db, scopeFor(id)).keep(JSON.stringify(settings), null);
       }
       if (isOn !== null) await new DbNightSwitch(db).keep(isOn, 'Lee');
-      await goBack(db);
-      await upgrade(db);
+      await rollBackThrough(db, SWITCH);
+      await runThrough(db, SWITCH);
       assert.deepEqual(await settingsOf(db, ids), after);
     });
   },
@@ -159,8 +148,8 @@ test(
     await withMigrated(async (db) => {
       await acmeAndLumen(db);
       await new DbNightSwitch(db).keep(false, 'Lee');
-      await goBack(db);
-      await upgrade(db);
+      await rollBackThrough(db, SWITCH);
+      await runThrough(db, SWITCH);
       assert.deepEqual(await kept(db), { is_on: false, chosen_by: null });
     });
   },

@@ -12,6 +12,7 @@ import type {
   PriorityMove,
   WorkPriority,
 } from '@vikha/domain';
+import type { WorkMove } from '../../../design-system/index.d.ts';
 import {
   entrySeen,
   idsSeen,
@@ -26,10 +27,16 @@ import {
 /** Where the tasks of a priority a project works with no more go, as GanttApp tells it. */
 type WindowMove = Omit<PriorityMove, 'n'> & Partial<Pick<PriorityMove, 'n'>>;
 
-/** What GanttApp tells of a project's choice beside the choice: the one it had, and where the tasks of the rest go. */
+/**
+ * What GanttApp tells of a project's choice beside the choice: the one it had, and where the tasks of the rest go.
+ *
+ * @remarks
+ * A set of types and statuses given to a project is told in the same fields: the id of the one it had, and moves of its
+ * own.
+ */
 export interface WindowGiving {
-  readonly seen?: PriorityChoice | null;
-  readonly moves?: readonly WindowMove[];
+  readonly seen?: PriorityChoice | string | null;
+  readonly moves?: readonly (WindowMove | WorkMove)[];
 }
 
 /** The priority an entry is; null when it is another. */
@@ -41,19 +48,19 @@ function priorityIn(entry: WindowEntry): WorkPriority | null {
  * A priority as it is to be kept; null when the lists have none.
  *
  * @remarks
- * It is said to be the one a new task gets only where this change makes it that: the lists say so of one that was it
+ * It is said to be the one a new task gets only where the person said so in this form: the lists say it of one that was it
  * already too, and saying it again would take back the one somebody chose since.
  */
-function draftIn({ priorities = [], priority }: WindowWork, id: string, first: string | null): PriorityDraft | null {
+function draftIn({ priorities = [] }: WindowWork, { id, first }: WindowWorkChange): PriorityDraft | null {
   const wanted = wantedIn(priorities, id);
   if (wanted === undefined) return null;
   const { name, color, note } = wanted;
-  return { name, color, note, ...(priority === id && first !== id ? { first: true } : {}) };
+  return { name, color, note, ...(first && { first }) };
 }
 
 /** A priority added, or changed from what it was. */
-function keptAsked(work: WindowWork, change: WindowWorkChange, first: string | null): PriorityAsked | null {
-  const entry = draftIn(work, change.id, first);
+function keptAsked(work: WindowWork, change: WindowWorkChange): PriorityAsked | null {
+  const entry = draftIn(work, change);
   if (entry === null) return null;
   if (change.action === 'priority.add') return { action: change.action, entry };
   const seen = entrySeen(change);
@@ -78,19 +85,15 @@ function removalAsked(change: WindowWorkChange): PriorityAsked | null {
 /**
  * The change of the workspace's priorities to ask the server for; null when there is nothing to ask: no such priority,
  * or a change that does not say what was there.
- *
- * @remarks
- * `first` is the one the page was last told a new task gets, null when it was told of none: a form says it only where
- * it makes another one the first, so a colleague's choice stays.
  */
-export function priorityAsked(work: WindowWork, change: WindowWorkChange, first: string | null): PriorityAsked | null {
+export function priorityAsked(work: WindowWork, change: WindowWorkChange): PriorityAsked | null {
   if (change.action === 'priority.move') return moveAsked(change);
-  return change.action === 'priority.remove' ? removalAsked(change) : keptAsked(work, change, first);
+  return change.action === 'priority.remove' ? removalAsked(change) : keptAsked(work, change);
 }
 
-/** A project's choice as the server takes it; null for all of the workspace's. */
-function choiceIn(choice: PriorityChoice | null | undefined): PriorityChoice | null {
-  return choice ? { ids: choice.ids, first: choice.first, notes: choice.notes } : null;
+/** A project's choice as the server takes it; null for all of the workspace's, and for what is the id of a set. */
+function choiceIn(choice: WindowGiving['seen']): PriorityChoice | null {
+  return choice && typeof choice !== 'string' ? { ids: choice.ids, first: choice.first, notes: choice.notes } : null;
 }
 
 /** The priorities a project is given to ask the server for, over the choice it had. */
@@ -102,6 +105,8 @@ export function givingAsked(
     action: 'priority.give',
     seen: choiceIn(seen),
     priorities: choiceIn(priorities),
-    moves: moves.map((move) => ({ from: move.from, to: move.to, n: move.n ?? 0, ...shownIn(move, toAlone) })),
+    moves: moves.flatMap((move) =>
+      'from' in move ? [{ from: move.from, to: move.to, n: move.n ?? 0, ...shownIn(move, toAlone) }] : [],
+    ),
   };
 }

@@ -22,7 +22,7 @@ import {
   type GanttPlan,
   type Settings,
 } from '@vikha/domain';
-import { buildStudioPlan, crossed, day, designed, key, parentIn, someDay, tenths } from '../design.ts';
+import { buildStudioPlan, crossed, day, designed, key, linksOver, parentIn, someDay, tenths } from '../design.ts';
 import { besideDesigned, CHECKS_AHEAD } from '../designAhead.ts';
 import { person } from '../drawnPeople.ts';
 import { makeEmptyPlan, makeMilestone, makePlanPayment } from '../planning.ts';
@@ -48,10 +48,10 @@ function makeDrawnItems() {
     status: fc.constantFrom<GanttItem['status']>('To Do', 'In Progress', 'Blocked', 'Done', 'Canceled'),
     assignee: fc.option(fc.constantFrom('p0', 'p1'), { nil: null }),
     estimate: fc.option(fc.oneof(tenths(80), fc.constantFrom(8, 40)), { nil: null }),
-    blocks: fc.array(fc.constantFrom('K-0', 'K-1', 'K-2'), { maxLength: 3 }),
     invoice: fc.constantFrom(false, false, false, true),
     isEndless: fc.constantFrom(false, false, true),
     blockedSince: fc.option(day, { nil: undefined }),
+    blockedNote: fc.constantFrom(null, null, '', 'The bank'),
   });
 }
 
@@ -136,13 +136,14 @@ function makeDrawnPlans() {
       away: fc.array(fc.tuple(fc.constantFrom('p0', 'p1'), day, fc.constantFrom(null, 3)), { maxLength: 4 }),
       staff: fc.tuple(person, person),
       logs: fc.array(makeDrawnLogs(), { maxLength: 8 }),
+      links: linksOver(['K-0', 'K-1', 'K-2', 'K-3', 'ZZ-1'], 8),
       payments: makeDrawnPayments(),
       charters: makeDrawnCharters(),
       marks: makeDrawnMarks(),
     })
-    .map(({ today, taskUrlBase, items, away, staff, logs, payments, charters, marks }) =>
+    .map(({ today, taskUrlBase, items, away, staff, logs, links, payments, charters, marks }) =>
       makeEmptyPlan({
-        ...{ today, taskUrlBase, ...saidOf({ charters, marks }) },
+        ...{ today, taskUrlBase, links, ...saidOf({ charters, marks }) },
         projects: ['site', 'app'].map((id) => ({ id, name: `The ${id}`, priority: 1, team: [] })),
         people: [...staff.map(({ known }) => known), { norm: 40 }].map((known, place) => {
           const id = `p${String(place)}`;
@@ -225,7 +226,7 @@ test('AC3: on the demo’s plan the server finds as many problems as the page, a
   const plan = buildStudioPlan();
   const { ours, designed: theirs } = foundIn(plan, {});
   assert.deepEqual(ours, theirs);
-  assert.equal(problemsOf(plan, problemSettingsOf({})).length, 24);
+  assert.equal(problemsOf(plan, problemSettingsOf({})).length, 23);
 });
 
 test('AC3: on the fixtures’ plan the server finds as many problems as the page, and the same ones', () => {

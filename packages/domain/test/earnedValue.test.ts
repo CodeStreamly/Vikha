@@ -77,17 +77,22 @@ test('done work is earned in full from the day it closed, else from its last day
   assert.deepEqual(earned, [40, 8, 8, 40, 40, 8]);
 });
 
-test('work has begun by its first hour logged, else by its status, blocked included', () => {
+test('work has begun by its first hour logged, else by its status, and blocked only where it was begun before', () => {
   const todo = makeBuilding({ cat: 'todo', status: 'To Do' });
+  const began = '2026-12-02';
   const logged = (...dates: string[]): Partial<GanttPlan> => ({ worklogs: dates.map((date) => makeWorklog({ date })) });
   const earned = [
     hoursOf(todo),
-    hoursOf({ ...todo, status: 'Blocked' }),
+    hoursOf({ ...todo, began }),
+    hoursOf(makeBuilding({ status: 'Blocked' })),
+    hoursOf(makeBuilding({ status: 'Blocked', began })),
+    hoursOf({ ...todo, status: 'Blocked', began }),
+    hoursOf(makeBuilding({ status: 'Blocked' }), logged('2026-12-03')),
     hoursOf(todo, logged('2026-12-04', '2026-12-03')),
     hoursOf(makeBuilding(), logged('2026-12-04')),
     hoursOf(todo, { worklogs: [makeWorklog({ key: 'AC-2' })] }),
   ].map(([, hours]) => hours);
-  assert.deepEqual(earned, [0, 8, 8, 0, 0]);
+  assert.deepEqual(earned, [0, 0, 0, 8, 8, 8, 8, 0, 0]);
 });
 
 test('an hour logged on one task begins that task alone, not another of the milestone', () => {

@@ -4,8 +4,8 @@
  * The workspace's settings window: the copy's real values, with the parts the page keeps itself over them.
  *
  * @remarks
- * The server keeps and runs on the name, the icon, the address, the tracker, its fields and statuses, the calendars, the priorities page, the
- * time zone, the public holidays, the AI's settings and the automations (`setupChange.ts`); the window shows them as they are, and a part
+ * The server keeps and runs on the name, the icon, the address, the tracker, its fields and statuses, the priorities
+ * page, the time zone, the public holidays, the AI's settings and the automations (`setupChange.ts`); the window shows them as they are, and a part
  * the copy's environment sets as the environment sets it, refused when a save sets it otherwise. The page keeps for
  * everyone, in the shared settings, the parts the server does not run on: the currency, how
  * long the log keeps, whether people may connect a transcript source. Any other change is not kept, and a save that
@@ -18,7 +18,6 @@
  */
 import { askedOf, canonical, USUAL_AI, type FixedPart, type WorkspaceChange, type WorkspaceView } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';
-import { calendarChosen, calendarShown } from './setupCalendar.ts';
 import { changeOf, columnsOf, viewAfter } from './setupChange.ts';
 import { problemsAsked, problemsShown } from './setupProblems.ts';
 
@@ -54,8 +53,6 @@ export function setupOf(view: WorkspaceView, kept: KeptSetup | null): WorkspaceS
     statuses: columnsOf(tracker.statuses),
     resolutions: {},
     team: view.team.map(({ id, name, email }) => ({ id, name, email, on: true, accounts: null })),
-    calendar: view.calendar,
-    teamCalendar: calendarShown(view.teamCalendar),
     priorities: tracker.prioritiesPage,
     tz: view.timezone,
     currency: 'USD',
@@ -80,13 +77,11 @@ export function keptOf(next: WorkspaceSetup): KeptSetup {
 
 /**
  * The setup's parts as text, compared one by one: the tracker without its token, which is never shown back, and
- * without the single project the settings empty when they list the projects; the team's calendar by which it is; where
- * problems go as the server keeps it.
+ * without the single project the settings empty when they list the projects; where problems go as the server keeps it.
  */
 function comparable(setup: WorkspaceSetup): Record<string, string> {
   const { token: _token, project: _project, ...jira } = setup.jira;
-  const teamCalendar = calendarChosen(setup.teamCalendar);
-  const parts = { ...setup, jira, teamCalendar, problems: problemsAsked(setup.problems) };
+  const parts = { ...setup, jira, problems: problemsAsked(setup.problems) };
   return Object.fromEntries(Object.entries(parts).map(([part, value]) => [part, canonical(value)]));
 }
 

@@ -9,14 +9,7 @@
  * `PUT /api/settings` take the settings' edit right). The server's parts go to it, logged with who and why; the
  * page's own to the shared settings. The rules of what is kept: `setupParts.ts`, `setupChange.ts`.
  */
-import {
-  canonical,
-  type OfferedCalendars,
-  type TrackerAsked,
-  type TrackerSeen,
-  type WorkspaceView,
-  type WorkspaceWhy,
-} from '@vikha/domain';
+import { canonical, type TrackerAsked, type TrackerSeen, type WorkspaceView, type WorkspaceWhy } from '@vikha/domain';
 import type { WorkspaceSetup } from '../../../design-system/index.d.ts';
 import { LastRead } from './again.ts';
 import { changeOf } from './setupChange.ts';
@@ -44,8 +37,6 @@ export class WorkspaceSetupKeeper {
   readonly #views: WorkspaceViews;
   readonly #view: LastRead<WorkspaceView | null>;
   #shown: { readonly key: string; readonly setup: WorkspaceSetup } | null = null;
-  /** The account let in to its calendars since the last save; null when none was. */
-  #letIn: string | null = null;
 
   /** A keeper over the server's workspace and the shared settings. */
   constructor(views: WorkspaceViews, ports: SetupPorts) {
@@ -95,7 +86,7 @@ export class WorkspaceSetupKeeper {
   async save(next: WorkspaceSetup, why: WorkspaceWhy): Promise<WorkspaceSetup> {
     const view = this.#view.value();
     if (view === null) throw new NotKeptError('The workspace’s settings were not read; reload the page');
-    const change = changeOf(next, view, this.#letIn);
+    const change = changeOf(next, view);
     refuseUnkept(unkeptParts(next, view), 'Vikha does not keep a change to these settings here');
     refuseUnkept(fixedTouched(change, view), 'The copy’s environment sets these settings; change them there');
     const { settings, reporter } = this.#ports;
@@ -105,30 +96,11 @@ export class WorkspaceSetupKeeper {
       await reportedUnless(reporter, refusal, async () => {
         after = await this.#views.save(change, why);
         this.#view.keep(after);
-        this.#letIn = null;
       });
     }
     const conflict = { kind: ConflictError, action: 'save the workspace’s settings' };
     await reportedUnless(reporter, conflict, () => settings.keepWorkspace(keptOf(next)));
     return this.#setupOver(after);
-  }
-
-  /** Whether an account can be let in to connect the team's calendar here, as last read. */
-  connectsCalendar(): boolean {
-    return this.#view.value()?.connectsCalendar ?? false;
-  }
-
-  /**
-   * Let an account in to its calendars; the next save then takes what it gave now, also for the one held already.
-   *
-   * @remarks
-   * Rejects when nothing was given; a refusal is the person's to read, any other failure is reported.
-   */
-  async connectCalendar(connect: () => Promise<OfferedCalendars>): Promise<OfferedCalendars> {
-    const refusal = { kind: RequestRefusedError, action: 'connect the team’s calendar' };
-    const offered = await reportedUnless(this.#ports.reporter, refusal, connect);
-    this.#letIn = offered.account;
-    return offered;
   }
 
   /**

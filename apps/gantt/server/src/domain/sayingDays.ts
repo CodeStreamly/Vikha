@@ -8,17 +8,10 @@
  * A day said is asked of the task as it stands once the rest of the same save is made, so a task may be closed and its
  * true day said at once. Null gives the day back to Vikha's count.
  */
-import {
-  isUnbegun,
-  type IsoDate,
-  type TaskChange,
-  type TaskChanging,
-  type WorkDays,
-  type WorkMeaning,
-} from '@vikha/domain';
+import { isUnbegun, type IsoDate, type TaskChanging, type WorkDays, type WorkMeaning } from '@vikha/domain';
 import { dayOf } from './days.ts';
 import { closedCounted, isOver, ownBeginning } from './daysOfWork.ts';
-import type { OwnTask, TaskLine } from './ownTasks.ts';
+import type { KeptLine, OwnTask, TaskLine } from './ownTasks.ts';
 import type { ChangeMade } from './taskLines.ts';
 import { TaskRefusedError } from './taskRefusals.ts';
 import { beganBy } from './tasks.ts';
@@ -32,7 +25,7 @@ export type DaysAsked = { readonly [Day in keyof WorkDays]?: WorkDays[Day] | und
 /** A task at one moment of a save: with everything done to it by then, and what its status means then. */
 export interface TaskThen {
   readonly task: OwnTask;
-  readonly history: readonly TaskChange[];
+  readonly history: readonly KeptLine[];
   readonly means: WorkMeaning;
 }
 

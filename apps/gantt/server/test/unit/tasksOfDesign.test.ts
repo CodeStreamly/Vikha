@@ -5,9 +5,9 @@
  * (`GanttItems`, `GanttWork`), for any form, with types and statuses of a workspace's own among the usual ones.
  *
  * @remarks
- * Two things the design system tells in a history are ours otherwise, each left out at one named place here: it tells a
- * change of the milestone twice, and of work cancelled before it began it takes the hours left for the whole estimate,
- * where we say that there were none.
+ * Three things are ours otherwise, each left out at one named place here: the design system tells a change of the milestone
+ * twice, of work cancelled before it began it takes the hours left for the whole estimate, where we say that there were
+ * none, and it fixes the estimate of work held back before it began, which ours does not.
  * Nothing is spent on a task of Vikha's own.
  */
 import assert from 'node:assert/strict';
@@ -15,10 +15,23 @@ import { fc, test } from '@fast-check/vitest';
 import { labelsInUse, labelsKept, taskProblems, WORK_LEVELS } from '@vikha/domain';
 import { z } from 'zod';
 import { movedTasks } from '../../src/domain/movedTasks.ts';
+import type { OwnTask } from '../../src/domain/ownTasks.ts';
 import { linesOf } from '../../src/domain/taskLines.ts';
 import { crossed, designed, tenths } from '../design.ts';
 import { makeChangeMade, makeHarborDraft, makeOwnTask } from '../ownTasks.ts';
-import { changed, drawn, isGivenUp, kept, labels, LISTS, planOf, typed, typeOf, WORDS } from '../typedTasks.ts';
+import {
+  changed,
+  drawn,
+  isGivenUp,
+  isHeldBack,
+  kept,
+  labels,
+  LISTS,
+  planOf,
+  typed,
+  typeOf,
+  WORDS,
+} from '../typedTasks.ts';
 
 /** The form as the design system's window holds it: the words the rules read beside the ids. */
 const AS_TYPED = `const W = NS.GanttWork, data = { ...input.plan, byKey: Object.fromEntries(input.plan.items.map((i) => [i.key, i])) };
@@ -33,8 +46,16 @@ const SHOWN = [
   ...['title', 'type', 'kind', 'kindName', 'state', 'status', 'statusName', 'column', 'cat', 'closed', 'project'],
   ...['blockedNote', 'priority', 'labels', 'assignee', 'start', 'due', 'notBefore', 'notAfter'],
   ...['estimate', 'estimateAt', 'remaining'],
-  ...['blocks', 'ai', 'description', 'criteria', 'repo', 'components', 'agents', 'agentsBy', 'parent', 'owner'],
+  ...['ai', 'description', 'criteria', 'repo', 'components', 'agents', 'agentsBy', 'parent', 'owner'],
 ];
+
+/** What a fixed estimate decides. */
+const HOURS = ['estimate', 'estimateAt', 'remaining'];
+
+/** What of a task is compared, for it as it was and as it is: nothing of its hours where it was held back before it began. */
+function comparedOf(...tasks: OwnTask[]): string[] {
+  return tasks.some(isHeldBack) ? SHOWN.filter((name) => !HOURS.includes(name)) : SHOWN;
+}
 
 /** A task the design system changed, by what is asked of it here: its type and the lines of its history. */
 const CHANGED = z.looseObject({
@@ -43,9 +64,9 @@ const CHANGED = z.looseObject({
 });
 
 /** These fields of a task as they are compared: one that says nothing is null. */
-function shownOf(task: unknown): [string, unknown][] {
+function shownOf(task: unknown, names: readonly string[]): [string, unknown][] {
   const all = Object.entries(z.record(z.string(), z.unknown()).parse(task));
-  return SHOWN.map((name) => {
+  return names.map((name) => {
     const [, value] = all.find(([field]) => field === name) ?? [];
     return [name, value === undefined || value === '' ? null : value];
   });
@@ -56,7 +77,7 @@ test.prop([typed(true)])('what is wrong with a form is what the design system fi
     const isOver = G.takes(v.type) && (v.labels || []).some((word) => G.over(word) > 0);
     return Object.entries({ ...NS.GanttItems.check(data, v), ...(isOver ? { labels: 'it.err.label' } : {}) });`;
   const theirs = z.array(z.tuple([z.string(), z.string()])).parse(designed(script, { plan: planOf([]), draft }));
-  const ours = Object.entries(taskProblems(draft, typeOf(draft.kind).level, 'ACME-1'));
+  const ours = Object.entries(taskProblems(draft, typeOf(draft.kind).level));
   const expected = theirs.map(([field, word]) => [field, WORDS[word]]);
   assert.deepEqual(ours.toSorted(), expected.toSorted());
 });
@@ -64,7 +85,9 @@ test.prop([typed(true)])('what is wrong with a form is what the design system fi
 test.prop([typed(false)])('a task made is kept and drawn as the design system draws it', (draft) => {
   const script = `${AS_TYPED} return shown(NS.GanttItems.apply(data, null, formOf(input.draft), { by: 'pm-1', at: '2026-12-03T14:05' }));`;
   const theirs = designed(script, { plan: planOf([]), draft });
-  assert.deepEqual(shownOf(crossed(drawn(kept(makeOwnTask('ACME-1'), draft)))), shownOf(theirs));
+  const made = kept(makeOwnTask('ACME-1'), draft);
+  const names = comparedOf(made);
+  assert.deepEqual(shownOf(crossed(drawn(made)), names), shownOf(theirs, names));
 });
 
 /** A sub-task nobody estimated, then the same begun with this estimate and these hours said to be left. */
@@ -91,12 +114,14 @@ test.prop([fc.oneof(changed, begun)])(
     assert.ok(was !== undefined && now !== undefined);
     const lines = linesOf(was, now, makeChangeMade({ comment: 'agreed' })).map(({ change }) => change);
     const isTwice = ({ field }: { field: string }): boolean => field === 'parent' && theirs.type !== 'subtask';
-    const isUntold = ({ field }: { field: string }): boolean => field === 'remaining' && isGivenUp(before);
+    const names = comparedOf(before, after);
+    const isUntold = ({ field }: { field: string }): boolean =>
+      (field === 'remaining' && isGivenUp(before)) || (HOURS.includes(field) && !names.includes(field));
     const told = theirs.history.filter((line) => !isTwice(line) && !isUntold(line));
     const ours = lines.filter((line) => !isUntold(line));
     assert.deepEqual(
-      [shownOf(crossed(drawn(after))), crossed(ours)],
-      [shownOf(theirs), told.map((line) => ({ ...line, to: line.to === '' ? null : line.to }))],
+      [shownOf(crossed(drawn(after)), names), crossed(ours)],
+      [shownOf(theirs, names), told.map((line) => ({ ...line, to: line.to === '' ? null : line.to }))],
     );
   },
 );

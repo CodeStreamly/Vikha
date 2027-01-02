@@ -10,18 +10,11 @@
  * A task given another type goes on in its status while tasks of that type go through it, else in the one nearest to it
  * in what it means. The order is the design system's own, held by a test.
  */
-import {
-  canonical,
-  type TaskDraft,
-  type TaskHistoryField,
-  type WorkLists,
-  type WorkMeaning,
-  type WorkStatus,
-} from '@vikha/domain';
+import { canonical, type TaskDraft, type WorkLists, type WorkMeaning, type WorkStatus } from '@vikha/domain';
 import { isShown, refuseLacking, tasksAnswered, type AnsweredTask, type Answering } from './answeredTasks.ts';
 import { ListChangedError } from './conflict.ts';
 import type { RankedWork } from './keptWork.ts';
-import { standingOf, type OwnTask, type TasksWritten } from './ownTasks.ts';
+import { standingOf, type OwnTask, type TaskLine, type TasksWritten } from './ownTasks.ts';
 import { settled } from './settlingTasks.ts';
 import { linesOf, type ChangeMade } from './taskLines.ts';
 import { TasksLeftError } from './taskRefusals.ts';
@@ -111,7 +104,7 @@ function answersFor(tasks: readonly OwnTask[], lists: ListsChanged): readonly An
 }
 
 /** The fields told of a task that stays in its status when that one comes to mean something else. */
-const OF_MEANING: ReadonlySet<TaskHistoryField> = new Set(['status', 'blockedNote']);
+const OF_MEANING: ReadonlySet<TaskLine['change']['field']> = new Set(['status', 'blockedNote']);
 
 /** Whether the task went to another type or status. */
 function isMoved(was: OwnTask, now: OwnTask): boolean {

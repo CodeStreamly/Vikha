@@ -12,6 +12,7 @@ import { USUAL_PRIORITIES } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { USUAL_KEPT } from '../../src/domain/keptWork.ts';
+import { without } from '../../src/domain/recording.ts';
 import { app, tool } from '../agent.ts';
 import { answerIn, makePlaces } from '../agentPlaces.ts';
 import { danasClient, toldBy } from '../grantPeople.ts';
@@ -26,6 +27,9 @@ function lines(work: MemoryWork): string[] {
   return work.lines.map(({ summary }) => summary);
 }
 
+/** What the lists are read as, the kinds of links beside them. */
+const LISTS_READ = z.looseObject({ links: z.array(z.unknown()).length(8) });
+
 test('AC1 AC2: the lists are read with how many of the tasks the person sees each entry has', async () => {
   const [all, some] = [
     await makeWorkingAgent({ dana: {} }),
@@ -38,12 +42,11 @@ test('AC1 AC2: the lists are read with how many of the tasks the person sees eac
     priorities: USUAL_PRIORITIES.priorities.map((one) => ({ ...one, tasks: 0 })),
     ...{ priority: 'normal', projects: [] },
   });
+  const listsOf = async ({ call }: typeof all): Promise<unknown> =>
+    without(LISTS_READ.parse((await call('read_statuses_and_types'))[1]), ['links']);
   assert.deepEqual(
-    [await all.call('read_statuses_and_types'), await some.call('read_statuses_and_types')],
-    [
-      [false, counted([2, 0, 2], [1, 2, 1])],
-      [false, counted([2, 0, 1], [1, 2, 0])],
-    ],
+    [await listsOf(all), await listsOf(some)],
+    [counted([2, 0, 2], [1, 2, 1]), counted([2, 0, 1], [1, 2, 0])],
   );
 });
 

@@ -16,6 +16,7 @@ import {
   type GanttPlan,
   type TimeOffEntry,
 } from '@vikha/domain';
+import { makeTrackedLink } from './links.ts';
 import { rightsTo } from './rights.ts';
 import type { PlanReading } from '../src/domain/planEvents.ts';
 import { planSeen, type Viewer } from '../src/domain/seen.ts';
@@ -32,6 +33,7 @@ export function makeEmptyPlan(over: Partial<GanttPlan> = {}): GanttPlan {
     timeOff: [],
     projects: [{ id: 'site', name: 'Site', priority: 1, team: [] }],
     items: [],
+    links: [],
     worklogs: [],
     payments: [],
     costs: [],
@@ -93,6 +95,7 @@ export function makeInvoicedPlan(over: Partial<GanttPlan> = {}): GanttPlan {
       makeMilestone({ key: invoice, type: 'task', epic: milestone, assignee: 'dev-9', invoice: true }),
       makeMilestone({ key: milestone, title: 'Invoiced', due: '2026-12-01', invoice: true }),
     ],
+    links: [invoice, 'AC-2'].map((from) => makeTrackedLink(from, 'AC-1')),
     worklogs: [
       { person: 'dev-1', date: '2026-12-01', hours: 1, key: 'AC-1' },
       { person: 'dev-9', date: '2026-12-01', hours: 1, key: invoice },

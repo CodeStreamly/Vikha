@@ -13,6 +13,7 @@ import { overdueSince } from '../src/overdue.ts';
 import { expectedDue } from '../src/paymentDue.ts';
 import type { GanttItem, GanttPlan } from '../src/plan.ts';
 import { problemsOf } from '../src/problems.ts';
+import { makeLinks } from './links.ts';
 import {
   makeBuilding,
   makeLoadRules,
@@ -24,17 +25,24 @@ import {
   makeWorklog,
 } from './plans.ts';
 
-/** A milestone with work under way, a task finished late, one blocked and overdue, and one to come, these days begun. */
+/** A milestone with work under way, a task finished late, one blocked and overdue, and one to come, all begun this day; none said, the blocked one alone. */
 function makeLaunchPlan(began: GanttItem['began']): GanttPlan {
   const items = [
     makeWork({ key: 'AC-9', type: 'epic', title: 'Launch', start: '2026-11-23', due: '2026-12-11' }),
     makeBuilding(),
-    makeBuilding({ key: 'AC-2', status: 'Done', cat: 'done', closed: '2026-12-02', blocks: ['AC-1'] }),
-    makeBuilding({ key: 'AC-3', status: 'Blocked', due: '2026-12-01', blockedSince: '2026-11-24' }),
+    makeBuilding({ key: 'AC-2', status: 'Done', cat: 'done', closed: '2026-12-02' }),
+    makeBuilding({
+      key: 'AC-3',
+      status: 'Blocked',
+      due: '2026-12-01',
+      blockedSince: '2026-11-24',
+      began: '2026-11-23',
+    }),
     makeBuilding({ key: 'AC-4', status: 'To Do', cat: 'todo', start: '2026-12-10' }),
   ];
   const [people, worklogs] = [[makePerson()], [makeWorklog({ hours: 10 })]];
-  return makePlan({ people, worklogs, items: items.map((item) => ({ ...item, began })) });
+  const links = makeLinks(['AC-1', 'startAfterEnd', 'AC-2']);
+  return makePlan({ people, worklogs, links, items: items.map((item) => ({ ...item, began: began ?? item.began })) });
 }
 
 /** Every figure of the plan: what is late, the path, the earned value, the load of two weeks and the problems. */
@@ -43,7 +51,7 @@ function figuresOf(plan: GanttPlan): unknown[] {
   const late = plan.items.map((item) => overdueSince(item, plan.today, find));
   const load = ['2026-11-30', '2026-12-07'].map(loadOf(plan, makeLoadRules())(makePerson()));
   const earned = earnedFiguresOf(plan, new Set())({ milestone: 'AC-9' });
-  return [late, [...criticalPathOf(plan.items, 'AC-9')], earned, load, problemsOf(plan, makeProblemSettings())];
+  return [late, [...criticalPathOf(plan, 'AC-9')], earned, load, problemsOf(plan, makeProblemSettings())];
 }
 
 test('AC5: lateness, the critical path, load, earned value and the problems are the same whatever day work began', () => {

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The problems of a task's days: past its milestone, its parent or its own due day, before what blocks it, with no day
+ * The problems of a task's days: past its milestone, its parent or its own due day, before what it waits for, with no day
  * at all, with nobody assigned while it runs or its milestone nears, on its assignee's day off, or blocked too long.
  *
  * @remarks
@@ -13,6 +13,7 @@ import { dayNumber, isoDay, workingDays } from './days.ts';
 import { milestoneDay, milestoneOf, overdueSince } from './overdue.ts';
 import type { GanttItem, GanttPlan } from './plan.ts';
 import type { PlanFacts } from './planFacts.ts';
+import { waitsOf } from './planLinks.ts';
 import { isLater, itemProblem, type Problem } from './problem.ts';
 import type { ProblemSettings } from './problemSettings.ts';
 import { workdaysOf } from './workingWeek.ts';
@@ -37,7 +38,7 @@ function afterParent(item: GanttItem, [facts]: Within): Problem[] {
 }
 
 /**
- * `beforeBlocker`: open work starts before a task that blocks it and is still open has ended, once for each.
+ * `beforeBlocker`: open work starts before an open task it begins after the end of has ended, once for each.
  *
  * @remarks
  * Its id names the blocker too, so each of a task's several can be said not to be a problem by itself.
@@ -130,10 +131,22 @@ function dayOff(item: GanttItem, within: Within): Problem[] {
   return [itemProblem(item, 'dayOff', off.length > 1 ? { args, msg: 'dayOffMany' } : { args })];
 }
 
-/** `blockedLong`: it has been blocked for more working days than Settings allows, the day it was blocked not counted. */
-function blockedLong(item: GanttItem, [{ plan }, { blockedLimit: limit }]: Within): Problem[] {
-  const { status, type, blockedSince: since, blockedNote: note = null } = item;
+/** The word somebody left on why the task is blocked; null when there is none. */
+function reasonOf({ blockedNote }: GanttItem): string | null {
+  return (blockedNote ?? '') || null;
+}
+
+/**
+ * `blockedLong`: it has been blocked for more working days than Settings allows, the day it was blocked not counted.
+ *
+ * @remarks
+ * Not of a task that only waits for its turn: blocked with no word why, while an open link holds its start.
+ */
+function blockedLong(item: GanttItem, [{ plan, links }, { blockedLimit: limit }]: Within): Problem[] {
+  const { key, status, type, blockedSince: since } = item;
   if (status !== 'Blocked' || type === 'subtask' || since === undefined) return [];
+  const note = reasonOf(item);
+  if (note === null && waitsOf(links, key, 'start').length > 0) return [];
   const days = workingDays(dayNumber(since) + 1, dayNumber(plan.today));
   return days > limit ? [itemProblem(item, 'blockedLong', { args: { n: days, limit, since, note } })] : [];
 }

@@ -4,14 +4,14 @@
  * What the server alone says of a task kept in Vikha once its form is as asked: what of the form its level keeps, the day
  * its estimate was fixed, the day it closed, and who took it off the agents.
  */
-import { drawnMeaning, isBeforeStart, taskKept, type IsoDate, type TaskDraft } from '@vikha/domain';
+import { drawnMeaning, isUnbegun, taskKept, type IsoDate, type TaskDraft } from '@vikha/domain';
 import { dayOf } from './days.ts';
 import type { OwnTask, Standing } from './ownTasks.ts';
 import type { ChangeMade } from './taskLines.ts';
 
 /** This day when work with an estimate is going on, which fixes it; null when it is not. */
 function fixedOn({ estimate }: TaskDraft, { status }: Standing, day: IsoDate): IsoDate | null {
-  const isGoing = estimate !== null && !isBeforeStart(status.means) && status.means !== 'canceled';
+  const isGoing = estimate !== null && !isUnbegun(status.means) && status.means !== 'canceled';
   return isGoing ? day : null;
 }
 

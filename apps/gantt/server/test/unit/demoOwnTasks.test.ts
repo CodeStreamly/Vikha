@@ -6,7 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { studioOwnTasks } from '../../src/infrastructure/demo/ownTasks.ts';
+import { STUDIO_LINKS, studioOwnTasks } from '../../src/infrastructure/demo/ownTasks.ts';
+import { workOn } from '../../src/infrastructure/demo/work.ts';
 
 /** Why the days of work older than the project's tasks are said. */
 const BEFORE = 'It was under way before we kept it here';
@@ -43,7 +44,7 @@ test('AC4: the studio’s first milestone and the pages under it, with what was 
   });
 });
 
-test('the other work of the first milestone: a call not started, and a defect in review that holds it up', () => {
+test('the other work of the first milestone: a call not started, and a defect in review', () => {
   const tasks = onFriday();
   const under = { project: 'Studio website', parent: 'New portfolio is online' };
   assert.deepEqual(tasks.get('A visitor books a call'), {
@@ -58,7 +59,7 @@ test('the other work of the first milestone: a call not started, and a defect in
     by: 'acct-theo',
     task: {
       ...{ ...under, state: 'review', title: 'Contact form loses the phone number', kind: 'bug' },
-      ...{ assignee: 'acct-theo', blocks: ['A visitor books a call'], start: '2026-12-11', due: '2026-12-18' },
+      ...{ assignee: 'acct-theo', start: '2026-12-11', due: '2026-12-18' },
       ...{ priority: 'high', labels: ['Client feedback'] },
       description: 'The phone number a visitor types is not in the letter we get.',
     },
@@ -66,7 +67,7 @@ test('the other work of the first milestone: a call not started, and a defect in
   });
 });
 
-test('AC4: the pieces of the pages: one under way, one done last week that held it up, one ahead', () => {
+test('AC4: the pieces of the pages: one under way, one done last week, one ahead', () => {
   const tasks = onFriday();
   const piece = { project: 'Studio website', kind: 'subtask', parent: 'Case study pages' };
   assert.deepEqual(tasks.get('The page itself'), {
@@ -81,7 +82,7 @@ test('AC4: the pieces of the pages: one under way, one done last week that held 
     by: 'acct-lee',
     task: {
       ...{ ...piece, state: 'done', title: 'Page layout', assignee: 'acct-lee', estimate: 12, remaining: 0 },
-      ...{ blocks: ['The page itself'], start: '2026-12-07', due: '2026-12-11' },
+      ...{ start: '2026-12-07', due: '2026-12-11' },
     },
     ...{ said: [], moved: null, days: { began: '2026-12-07', closed: '2026-12-11', comment: BEFORE } },
   });
@@ -130,6 +131,31 @@ test('the work of the second milestone given up says why, and is of the lowest p
     ...{ said: [], moved: { state: 'canceled', comment } },
   });
 });
+
+test('a call waits for a defect and ends with the page, which waited for its layout; an article came from a client’s book', () => {
+  const [call, defect] = ['A visitor books a call', 'Contact form loses the phone number'];
+  const [page, article] = ['The page itself', 'First article: how a brand book is made'];
+  assert.deepEqual(STUDIO_LINKS, [
+    { by: 'acct-theo', kind: 'startAfterEnd', from: call, to: defect },
+    { by: 'acct-lee', kind: 'startAfterEnd', from: page, to: 'Page layout' },
+    { by: 'acct-omar', kind: 'endAfterEnd', from: call, to: page },
+    { by: 'acct-sofia', kind: 'cameFrom', from: article, to: 'DEMO-210' },
+    { by: 'acct-pm', kind: 'related', from: 'Newsletter sign-up', to: defect },
+  ]);
+});
+
+test.each(['2026-12-18', '2027-06-01', '2029-03-15'])(
+  'VH-834: on %s every link of the studio is between two of its tasks, but for one to a client’s finished brand book',
+  (day) => {
+    const own = studioOwnTasks(day).flatMap(({ task }) => (task.kind === 'epic' ? [] : [task.title]));
+    const others = STUDIO_LINKS.flatMap(({ from, to }) => [from, to]).filter((name) => !own.includes(name));
+    const books = workOn(day).filter(({ item }) => others.includes(item.key));
+    assert.deepEqual(
+      [others, books.map(({ item }) => [item.title, item.type, item.cat])],
+      [['DEMO-210'], [['Brand book', 'task', 'done']]],
+    );
+  },
+);
 
 test('the days are counted from the Monday of the week the day is in, a Sunday’s the one before it', () => {
   const starts = ['2026-12-20', '2026-12-21'].map(

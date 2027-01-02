@@ -16,6 +16,7 @@ import type { GanttCharter } from './charter.ts';
 import type { GanttCost } from './cost.ts';
 import type { IsoDate } from './days.ts';
 import type { PublicHolidays } from './holidays.ts';
+import type { PlannedLinks } from './links.ts';
 import type { RateSource } from './money.ts';
 import type { PersonCard, PersonSet } from './personCard.ts';
 import type { PlanSync } from './planSync.ts';
@@ -219,7 +220,7 @@ export interface UnplacedPayment extends OpenTerms {
 }
 
 /** The plan the server sends. */
-export interface GanttPlan extends PlannedWork {
+export interface GanttPlan extends PlannedWork, PlannedLinks {
   today: IsoDate;
   asOf: string;
   sync?: PlanSync;

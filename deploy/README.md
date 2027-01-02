@@ -201,18 +201,9 @@ the three updater lines in `.env` the copy has no updater, and Settings says to 
 
 ## The time off calendar
 
-In a copy that signs in with a Google client of its own, the team's calendar is connected on the page, in the workspace's
-settings → Connections → Team calendar, by one who may edit the settings. In that client's Google Cloud project:
-
-- turn on the Google Calendar API; until it is on, the settings say so when somebody connects;
-- set the consent screen's publishing status to «In production», unless its users are «Internal»: Google ends a consent
-  given to an app in «Testing» after seven days, and the calendar then has to be connected again.
-
-Vikha then writes approved time off into that calendar and takes in what others put there, so the account needs the right
-to make changes to its events; with a calendar it may only read, Vikha only reads it, and the settings say so.
-
-Disconnecting there forgets the key and keeps the time off, and leaves the events Vikha wrote where they are; the access itself is taken away in the Google account
-(myaccount.google.com → Security → third-party connections). What `.env` sets, below, wins over the settings.
+The team's Google calendar is connected on the page no more. One connected there earlier is still read and written until
+the next release, which ends it; the time off that came from it stays. The access itself is taken away in the Google
+account (myaccount.google.com → Security → third-party connections). What `.env` sets, below, wins over the settings.
 
 With `TIME_OFF_CALENDAR_ID` in `.env`, the app only reads the team's time off from that Google calendar with the PM's
 consent, given once:
@@ -232,7 +223,7 @@ consent, given once:
    alike. Without them the chart shows no time off from the calendar (`TIME_OFF_ICS_URL` is the other source).
 
 This consent serves the copy's first workspace, while it is that of the person `VIKHA_COPY_OWNER` in `.env` names or,
-where it names nobody, the first the copy ever held. Any other connects its calendar in its settings.
+where it names nobody, the first the copy ever held.
 
 ## Connect an agent
 

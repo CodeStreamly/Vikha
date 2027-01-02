@@ -6,13 +6,15 @@
  * @remarks
  * Each estimate counts once, as in the load. Planned: an estimate spread evenly over the working days where the work
  * stands, the whole of it once they have passed; work nobody gave a day is planned for none, so it is never behind.
- * Earned: a fifth once the work has started (its first logged hour, else its status), the whole once it is done.
+ * Earned: a fifth once the work has started (its first logged hour, else its status; blocked, only if it was begun
+ * before), the whole once it is done.
  * Spent: every hour logged on the scope's tasks, estimated or not.
  */
 import { tenth } from './capacity.ts';
 import { dayNumber, workingDays } from './days.ts';
 import type { GanttItem, GanttPlan, Worklog } from './plan.ts';
 import type { ProblemSettings } from './problemSettings.ts';
+import { workBegan, type WorkStanding } from './workBegan.ts';
 import { indexOf, placeOf, type PlanIndex, type WorkItem } from './workload.ts';
 
 /** What earned value is asked of: the company, these projects, a milestone, or a task with those right under it. */
@@ -23,7 +25,7 @@ export type ValueScope =
   | { readonly task: string };
 
 /** What of a plan's item earned value reads. */
-type ValueItem = WorkItem & Pick<GanttItem, 'title' | 'project' | 'closed'>;
+type ValueItem = WorkItem & WorkStanding & Pick<GanttItem, 'title' | 'project' | 'closed'>;
 
 /**
  * What of a plan earned value reads.
@@ -126,8 +128,9 @@ interface Read {
 }
 
 /** The day work with no hour logged started, by its status: its first planned day, today at the latest. */
-function startedByStatus({ cat, status }: ValueItem, from: number, today: number): number {
-  return cat === 'todo' && status !== 'Blocked' ? Infinity : Math.min(today, from);
+function startedByStatus(item: ValueItem, from: number, today: number): number {
+  const hasStarted = item.status === 'Blocked' ? workBegan(item) : item.cat !== 'todo';
+  return hasStarted ? Math.min(today, from) : Infinity;
 }
 
 /** The estimate of a task as a piece of work; none without one, or when a task under it has its own. */

@@ -13,6 +13,7 @@
 import type { WorkspaceHolidays } from './holidays.ts';
 import type { GanttCost } from './cost.ts';
 import type { GanttFinance, GanttItem, GanttPayment, GanttPerson, IsoDate, UnplacedPayment, Worklog } from './plan.ts';
+import type { PlannedLinks } from './links.ts';
 import type { GanttProject } from './project.ts';
 import type { TimeOffEntry } from './timeOff.ts';
 import type { PlannedWork } from './work.ts';
@@ -41,13 +42,13 @@ interface ExportedProject extends Pick<
 }
 
 /**
- * The work: the projects with their tasks and hours, the tasks' statuses, types and priorities, the people and their
- * days away.
+ * The work: the projects with their tasks, the links between them and the hours, the tasks' statuses, types and
+ * priorities, the people and their days away.
  *
  * @remarks
- * A file written before a workspace kept its own statuses and types, or its own priorities, has none of them.
+ * A file written before a workspace kept its own statuses and types, its own priorities or links has none of them.
  */
-interface ExportedPlan extends PlannedWork {
+interface ExportedPlan extends PlannedWork, PlannedLinks {
   /** When the tasks were read from their source, in the team's time; empty before the first reading. */
   asOf: string;
   /** The address a task's key is appended to; empty when there is none. */

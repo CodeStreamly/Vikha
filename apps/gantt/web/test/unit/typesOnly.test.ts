@@ -10,6 +10,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import * as changePorts from '../../src/application/changePorts.ts';
 import * as personCards from '../../src/application/personCards.ts';
 import * as savingStores from '../../src/application/savingStores.ts';
 import * as teamPorts from '../../src/application/teamPorts.ts';
@@ -18,6 +19,7 @@ import * as host from '../../src/presentation/host.ts';
 
 /** Each module by its path in the page's source. */
 const MODULES: readonly [string, object][] = [
+  ['application/changePorts.ts', changePorts],
   ['application/personCards.ts', personCards],
   ['application/savingStores.ts', savingStores],
   ['application/teamPorts.ts', teamPorts],

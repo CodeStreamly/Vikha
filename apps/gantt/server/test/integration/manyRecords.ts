@@ -17,7 +17,7 @@ import { makeTaskAdding } from '../ownTasks.ts';
 import { described, made, multiplied } from './savedTasks.ts';
 
 /** The tables a workspace's tasks lie in. */
-const OF_TASKS = ['tasks', 'task_keys', 'task_links', 'task_log', 'task_comments'];
+const OF_TASKS = ['tasks', 'task_keys', 'kept_links', 'task_log', 'task_comments'];
 
 /** The places of a table numbered by the database, past those it gave. */
 const PLACE = sql`1000000 + n`;
@@ -45,7 +45,7 @@ export const FEW: Readonly<Record<string, string>> = {
   ...{ person_cards: 'one a person', person_card_log: 'a few a person', person_notes: 'one a person and an author' },
   ...{ problem_checks: 'one a check and a project', profiles: 'one a person' },
   ...{ projects: 'one a project', project_log: 'a few a project', project_priorities: 'a few a project' },
-  project_rankings: 'one',
+  ...{ project_rankings: 'one', task_links: 'kept from before, never read' },
   ...{ task_numbers: 'one a project', task_statuses: 'a dozen', task_types: 'a dozen', task_type_statuses: 'a dozen' },
   task_priorities: 'a dozen',
   ...{ tracker_pulls: 'one', tracker_tasks: 'read as a server starts, never by a call' },

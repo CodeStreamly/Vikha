@@ -11,7 +11,7 @@ import { workAsked } from '../../../src/application/workChange.ts';
 
 /** What is asked of the server for this change, Lumen Works' lists having these after it. */
 function askedFor(change: Omit<WindowWorkChange, 'comment' | 'summary'>, lists: Partial<WindowWork> = {}): unknown {
-  return workAsked({ ...makeLumenWork(), ...lists }, { comment: '', summary: 's', ...change }, null);
+  return workAsked({ ...makeLumenWork(), ...lists }, { comment: '', summary: 's', ...change });
 }
 
 void test('AC1: an added status is asked for by its name and meaning alone, an accented letter spelt one way', () => {
@@ -131,7 +131,7 @@ void test('nothing is asked for an entry the lists do not hold, or a change that
   );
 });
 
-void test('a field or a set of the workspace’s own, which the server does not keep, is refused as coming later', () => {
+void test('a field, a set or a kind of links of the workspace’s own, which the server does not keep, is refused as coming later', () => {
   const was = { id: 'cut', name: 'Client', types: null };
   assert.throws(
     () => askedFor({ action: 'work.remove', list: 'fields', id: 'cut', was }),
@@ -140,5 +140,9 @@ void test('a field or a set of the workspace’s own, which the server does not 
   assert.throws(
     () => askedFor({ action: 'set.add', list: 'sets', id: 'cut', seen: null }),
     new ComingLaterError('Vikha does not keep sets of types and statuses yet'),
+  );
+  assert.throws(
+    () => askedFor({ action: 'linkKind.add', list: 'links', id: 'cut', seen: null }),
+    new ComingLaterError('Vikha does not keep kinds of links of a workspace’s own yet'),
   );
 });

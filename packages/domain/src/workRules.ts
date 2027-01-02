@@ -7,6 +7,7 @@
  * @remarks
  * The rules answer with kinds; the page says them in its reader's language. They are the design system's `GanttWork`.
  */
+import type { TaskStatus } from './plan.ts';
 import {
   WORK_LEVELS,
   WORK_MEANINGS,
@@ -32,6 +33,19 @@ export const USUAL_WORK: WorkLists = {
       ['subtask', 'sub'],
     ] as const
   ).map(([id, level]) => ({ id, name: null, level, statuses: null })),
+};
+
+/** The statuses the chart names. */
+export const TASK_STATUSES = ['To Do', 'In Progress', 'In Review', 'Blocked', 'Done', 'Canceled'] as const;
+
+/** What each status of the chart means. */
+export const STATUS_MEANS: Readonly<Record<TaskStatus, WorkMeaning>> = {
+  'To Do': 'todo',
+  'In Progress': 'progress',
+  'In Review': 'review',
+  Blocked: 'blocked',
+  Done: 'done',
+  Canceled: 'canceled',
 };
 
 /** The meanings a new task can start with. */

@@ -15,6 +15,16 @@ import type { SoonName } from '../../../design-system/index.d.ts';
  */
 export const SOON: SoonName[] = [
   'onStageSave',
+  'onWaitSave',
+  'links.waiting',
+  'item.move',
+  'project.pages',
+  'project.presale',
+  'timeOff.end',
+  'timeOff.open',
+  'timeOff.sickSelf',
+  'work.links',
+  'work.typeNote',
   'payment.forecast',
   'invoice.add',
   'invoice.edit',
@@ -28,4 +38,6 @@ export const SOON: SoonName[] = [
   'settings.connectors',
   'settings.code',
   'settings.assistant',
+  'settings.openAway',
+  'settings.offChain',
 ];

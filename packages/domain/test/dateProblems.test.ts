@@ -80,37 +80,6 @@ test('a task under a parent, a sub-task due with its parent, and one whose paren
   );
 });
 
-test('AC3: a task that starts before each open blocker has ended is beforeBlocker, a problem of its own for each', () => {
-  const blockers = [
-    makeWork({ key: 'AC-2', due: '2026-12-07', blocks: ['AC-1'] }),
-    makeWork({ key: 'AC-3', due: '2026-12-09', blocks: ['AC-4', 'AC-1'] }),
-  ];
-  const late = (blocker: string, blockerDue: string): Problem =>
-    makeProblem('beforeBlocker', {
-      ...{ id: `beforeBlocker:AC-1:${blocker}`, args: { start: '2026-12-07', blocker, blockerDue } },
-    });
-  assert.deepEqual(problemsAmong([makeWork(), ...blockers]), [late('AC-2', '2026-12-07'), late('AC-3', '2026-12-09')]);
-});
-
-test('a blocker ended before the start, with no due day, done or canceled holds nobody', () => {
-  const blockers = [
-    { due: '2026-12-06' },
-    { due: null },
-    { cat: 'done', status: 'Done' },
-    { status: 'Canceled' },
-    { blocks: ['AC-3'] },
-  ] satisfies Partial<GanttItem>[];
-  const counts = blockers.map((over) =>
-    problemsAmong([makeWork(), makeWork({ key: 'AC-2', blocks: ['AC-1'], ...over })]),
-  );
-  assert.deepEqual(counts, [[], [], [], [], []]);
-});
-
-test('a sub-task and a task with no start are never before their blocker', () => {
-  const blocker = makeWork({ key: 'AC-2', blocks: ['AC-1'] });
-  assert.deepEqual(countsOf([makeWork({ type: 'subtask' }), makeWork({ start: null })], [blocker]), [0, 0]);
-});
-
 test('#444 AC8: a milestone renamed is told under its present name, and stays the same problem', () => {
   const told = ['Launch', 'Go live'].map((title) => problemsAmong([makeLaunch({ due: null, title })])[0]);
   assert.deepEqual(
@@ -133,15 +102,13 @@ test('AC3: a milestone with no due day is noMilestoneDate', () => {
 test('#444 AC1: work and a milestone that are done raise nothing about their days', () => {
   const done = { cat: 'done', status: 'Done' } as const;
   const [milestone, parent] = [makeLaunch(), makeWork({ key: 'AC-3', due: '2026-12-08' })];
-  const blocker = makeWork({ key: 'AC-2', blocks: ['AC-1'] });
   assert.deepEqual(
     [
       countsOf([makeWork({ epic: 'AC-9', ...done })], [milestone]),
       countsOf([makeWork({ type: 'subtask', parent: 'AC-3', ...done })], [parent]),
-      countsOf([makeWork(done)], [blocker]),
       countsOf([makeLaunch({ due: null, ...done })]),
     ],
-    [[0], [0], [0], [0]],
+    [[0], [0], [0]],
   );
 });
 

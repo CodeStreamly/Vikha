@@ -10,19 +10,7 @@ import { askedApart, daysWith, WORK_DAYS, type DaysAsked, type TaskThen } from '
 import { labelled } from './taskMarks.ts';
 import type { TaskSight } from './taskPlaces.ts';
 import { ranked } from './taskPriorities.ts';
-import { TaskMovedOnError, TaskUnseenError } from './taskRefusals.ts';
-
-/** Refuses keys asked to be blocked when the person does not see one of them. */
-export function refuseUnseen(asked: readonly string[], sight: TaskSight): void {
-  const unseen = asked.find((key) => !sight.isSeen(key));
-  if (unseen !== undefined) throw new TaskUnseenError(unseen);
-}
-
-/** The keys asked to be blocked, with those there already that the person does not see. */
-function blocksAsked(asked: readonly string[], had: readonly string[], sight: TaskSight): string[] {
-  refuseUnseen(asked, sight);
-  return [...asked, ...had.filter((key) => !sight.isSeen(key))];
-}
+import { TaskMovedOnError } from './taskRefusals.ts';
 
 /** Every field a change may be asked of. */
 const FIELDS = [...TASK_FIELDS, ...WORK_DAYS] as const;
@@ -57,13 +45,11 @@ function refuseMovedOn(key: string, { shown, kept }: Asking, { was, task }: Aske
 function draftAsked(
   { draft }: OwnTask,
   { shown, asked }: { readonly shown: TaskDraft; readonly asked: Partial<TaskDraft> },
-  sight: TaskSight,
 ): TaskDraft {
-  const { blocks, remaining } = draft;
+  const { remaining } = draft;
   return {
     ...draft,
     ...asked,
-    blocks: asked.blocks === undefined ? blocks : blocksAsked(asked.blocks, blocks, sight),
     remaining: asked.remaining === undefined || asked.remaining === shown.remaining ? remaining : asked.remaining,
   };
 }
@@ -86,11 +72,10 @@ export function askedOver(
   const said = labelled(form, { tasks: held.tasks, sight, task });
   const { type, status } = standingOf(held.work, task.draft);
   const shown = draftShown(task, status);
-  const seen = { ...shown, blocks: shown.blocks.filter(sight.isSeen) };
-  const again = ranked(held.work, { ...seen, ...said }, { level: type.level, was: seen });
+  const again = ranked(held.work, { ...shown, ...said }, { level: type.level, was: shown });
   const kept = taskKept(again, type.level, status.means);
   const before = { task, history: held.historyOf(task.key), means: status.means };
-  const asking = { shown: { ...seen, ...daysWith(before) }, kept: { ...kept, ...daysWith(before, days) } };
+  const asking = { shown: { ...shown, ...daysWith(before) }, kept: { ...kept, ...daysWith(before, days) } };
   refuseMovedOn(task.key, asking, { was, task: { ...said, ...days } });
-  return { before, said, draft: draftAsked(task, { shown, asked: said }, sight), days };
+  return { before, said, draft: draftAsked(task, { shown, asked: said }), days };
 }

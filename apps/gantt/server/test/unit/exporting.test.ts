@@ -12,6 +12,7 @@ import { exportRead } from '../../src/interface/exportFile.ts';
 import { makeMovedFrom, makeTwoProjectPlan, makeUnplaced, makeWorkspaceView } from '../exporting.ts';
 import { withCard } from '../../src/domain/keepingCards.ts';
 import { makeAgreement, makeCardSent, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
+import { makeKeptLink } from '../links.ts';
 import { makeLumenWork } from '../work.ts';
 import { makeWorkspaceHolidays } from '../workspaces.ts';
 import { makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
@@ -200,6 +201,12 @@ test('AC2: a project’s file holds that project’s work, money and people alon
   assert.deepEqual([task?.parent, task?.blockedBy], [null, undefined]);
 });
 
+test('AC2: a project’s file holds the links of its tasks, a task of another project closed in them', () => {
+  const links = [makeKeptLink({ from: 'AC-9', to: 'AC-1' }), makeKeptLink({ id: 'link-2', from: 'AC-9', to: 'AC-9' })];
+  const { plan } = fileOf(makeRights(), 'site', makeTwoProjectPlan({ links }));
+  assert.deepEqual(plan.links, [{ ...makeKeptLink({ to: 'AC-1' }), from: null, closed: true, open: true }]);
+});
+
 test('AC2: a receivable moved from another project says in the project’s file only who changed it and when', () => {
   const [moved] = fileOf(makeRights(), 'site').money?.unplaced ?? [];
   assert.deepEqual(moved?.log, [
@@ -280,9 +287,8 @@ test('AC3: a project’s file says why somebody is away only to one who may know
 test('AC3: a part added to the plan with no rule of its own reaches no file', () => {
   const plan = Object.assign(makeTwoProjectPlan(), { charters: [{ project: 'site', state: 'draft' as const }] });
   const file = fileOf(makeRights(), null, plan);
-  assert.deepEqual(Object.keys(file.plan).sort(), [
-    ...['asOf', 'items', 'people', 'projects', 'taskUrlBase', 'timeOff', 'worklogs'],
-  ]);
+  const parts = ['asOf', 'items', 'links', 'people', 'projects', 'taskUrlBase', 'timeOff', 'worklogs'];
+  assert.deepEqual(Object.keys(file.plan).sort(), parts);
 });
 
 test('a person of whom nothing was set has no empty card, weeks, countries or leave in the file', () => {

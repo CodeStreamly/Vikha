@@ -9,11 +9,10 @@ import type { ErrorReporter } from '../application/ports.ts';
 import type { VersionWatch } from '../application/versionWatch.ts';
 import { versionProps, type PageBuild, type VersionProps } from './versionProps.ts';
 
-/** What the page needs: the data at the server, the person's places for files, the design system's words, the clock. */
+/** What the page needs: the data at the server, the person's places for files, the clock. */
 interface Around {
   readonly source: BackupSource;
   readonly places: FilePlaces;
-  readonly words: Pick<Window['Vikha'], 'GanttI18n' | 'GanttSettings'>;
   readonly clock: () => Date;
   readonly reporter: ErrorReporter;
 }
@@ -30,12 +29,11 @@ interface CopyPart {
 }
 
 /** The part, the last saving read only for one the copy may be theirs. */
-export function openBackup({ words, clock, ...around }: Around, isOwner: boolean): CopyPart {
+export function openBackup({ clock, ...around }: Around, isOwner: boolean): CopyPart {
   const { timeZone: zone } = new Intl.DateTimeFormat().resolvedOptions();
   const keeper = new BackupKeeper({
     ...around,
     now: () => ({ at: clock(), zone }),
-    calledOff: () => words.GanttI18n.make(words.GanttSettings.load().lang).t('src.state.cancelled'),
   });
   return {
     opened: isOwner ? keeper.open() : Promise.resolve(),

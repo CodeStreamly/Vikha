@@ -19,7 +19,8 @@ import { wire } from '../../src/wiring.ts';
 import { folder, KeptReports } from '../serving.ts';
 import { FIXTURES } from '../support.ts';
 import { makeTeamToml, makeWorkspaceEnv } from '../workspaces.ts';
-import { whileAcmeIsKept, withDatabase, withMigrated } from './databases.ts';
+import { withDatabase, withMigrated } from './databases.ts';
+import { whileAcmeIsKept } from './startedBeside.ts';
 
 /** The tracker's settings, as the environment names them. */
 const MOVED = ['ATLASSIAN_SITE', 'JIRA_PROJECT', 'ATLASSIAN_EMAIL', 'ATLASSIAN_API_TOKEN', 'PRIORITIES_PAGE_ID'];

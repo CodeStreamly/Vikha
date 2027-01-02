@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * «Data and backups» in Settings (#260), drawn by the vendored design: offered to the copy's owner alone, beside the
- * version's props, and a window closed without choosing said in the viewer's language.
+ * version's props, and a window closed without choosing calls it off.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Lang } from '../../../../design-system/index.d.ts';
 import type { BackupSource } from '../../../src/application/backup.ts';
 import { setupOf } from '../../../src/application/setupParts.ts';
 import { openBackup } from '../../../src/presentation/backup.ts';
@@ -32,17 +31,14 @@ const VERSIONS = {
 /** Whom the part is for, and where its data comes from. */
 interface Opening {
   readonly isOwner?: boolean;
-  readonly lang?: Lang;
   readonly source?: BackupSource;
 }
 
-/** The part for the copy's owner or for another, who reads in this language, with the person's places. */
-function opening({ isOwner = true, lang = 'en', source = backupSource() }: Opening = {}) {
+/** The part for the copy's owner or for another, with the person's places. */
+function opening({ isOwner = true, source = backupSource() }: Opening = {}) {
   const places = new MemoryPlaces();
-  const words = { GanttI18n: window.Vikha.GanttI18n, GanttSettings: { ...window.Vikha.GanttSettings } };
-  words.GanttSettings.load = () => ({ ...window.Vikha.GanttSettings.load(), lang });
   const clock = (): Date => new Date('2026-12-30T08:31:00Z');
-  return { places, part: openBackup({ ...{ source, places, words }, clock, reporter: reporter() }, isOwner) };
+  return { places, part: openBackup({ source, places, clock, reporter: reporter() }, isOwner) };
 }
 
 /** The buttons of «Data and backups» for whoever is handed this part. */
@@ -57,18 +53,6 @@ async function buttonsFor(isOwner: boolean): Promise<string[]> {
   };
   mountPage(deps)({ plan: plan(), strip: '', state: 'ready' }, {});
   return buttons();
-}
-
-/** Why nothing was saved, as one who reads in this language and closed the browser's window is told. */
-async function closedIn(lang: Lang): Promise<string> {
-  const { part, places } = opening({ lang });
-  places.named = null;
-  await part.opened;
-  const saving = part
-    .beside(VERSIONS, PAGE)
-    .onBackup?.()
-    .then(() => 'saved');
-  return (await saving?.catch((error: unknown) => (error instanceof Error ? error.message : 'odd'))) ?? 'not offered';
 }
 
 void test('Settings offer to save the data to the copy’s owner, and to nobody else', async () => {
@@ -96,8 +80,10 @@ void test('one who does not own the copy is shown the version alone, and the ser
   assert.deepEqual([part.beside(VERSIONS, PAGE), asked], [versionProps(RUNNING, PAGE, null), []]);
 });
 
-void test('a window closed without choosing is said in the viewer’s language', async () => {
-  const ukrainian = window.Vikha.GanttI18n.make('uk').t('src.state.cancelled');
-  assert.deepEqual([await closedIn('en'), await closedIn('uk')], ['Cancelled', ukrainian]);
-  assert.notEqual(ukrainian, 'Cancelled');
+void test('a window closed without choosing is no failure, and the last saving stays the one told', async () => {
+  const { part, places } = opening();
+  places.named = null;
+  await part.opened;
+  assert.equal(await part.beside(VERSIONS, PAGE).onBackup?.(), null);
+  assert.equal(part.beside(VERSIONS, PAGE).backupAt, '2026-12-29T21:05:00Z');
 });

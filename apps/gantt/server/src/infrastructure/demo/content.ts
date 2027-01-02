@@ -17,7 +17,7 @@ import { ahead } from './calendar.ts';
 import { studioCards } from './cards.ts';
 import { moneyOf, studioOverheads, studioTools } from './ledger.ts';
 import { OWN_PROJECT, studioOwnProjects } from './ownProjects.ts';
-import { studioOwnTasks } from './ownTasks.ts';
+import { STUDIO_LINKS, studioOwnTasks } from './ownTasks.ts';
 import { studioTeam } from './people.ts';
 import { projectsUntil } from './projects.ts';
 import { studioRequests } from './requests.ts';
@@ -81,6 +81,7 @@ export const STUDIO: DemoContent = {
   cards: studioCards,
   projects: studioOwnProjects,
   tasks: studioOwnTasks,
+  links: STUDIO_LINKS,
   unsettled: studioUnsettled,
   decided: { off: 'dayOff', dismissed: 'duplicate' },
   work: [

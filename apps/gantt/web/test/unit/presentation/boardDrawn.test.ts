@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as React from 'react';
-import { TaskRefusedError } from '../../../src/application/ownTasks.ts';
+import { TaskRefusedError } from '../../../src/application/taskRefusals.ts';
 import { openDesignSystem } from '../../designSystem.ts';
 import { openDrawnShop } from '../../drawnShop.ts';
 import { makeOwnTask, makeTaskAsked } from '../../ownTasks.ts';

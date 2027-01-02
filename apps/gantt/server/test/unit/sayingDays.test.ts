@@ -5,18 +5,18 @@
  * refused by the field and its kind when they cannot be.
  */
 import assert from 'node:assert/strict';
-import type { TaskChange, TaskChanging, WorkDays } from '@vikha/domain';
+import type { TaskChanging, WorkDays } from '@vikha/domain';
 import { test } from 'vitest';
-import type { OwnTask, TasksWritten } from '../../src/domain/ownTasks.ts';
+import type { KeptLine, OwnTask, TasksWritten } from '../../src/domain/ownTasks.ts';
 import { changedTask } from '../../src/domain/savingTasks.ts';
 import { TaskMovedOnError } from '../../src/domain/taskRefusals.ts';
 import { makeChangeMade, makeHeldTasks, makeMoved, makeOwnTask, makeTaskChanging, makeTaskSaver } from '../ownTasks.ts';
 
 /** A task with what was done to it. */
-type Told = readonly [task: OwnTask, history: readonly TaskChange[]];
+type Told = readonly [task: OwnTask, history: readonly KeptLine[]];
 
 /** A task taken on 2 Dec 2026 and finished today, the 3rd, as Vikha counts it. */
-const makeFinished = (over: Partial<OwnTask> = {}, more: readonly TaskChange[] = []): Told => [
+const makeFinished = (over: Partial<OwnTask> = {}, more: readonly KeptLine[] = []): Told => [
   makeOwnTask('ACME-1', { state: 'done' }, { closed: '2026-12-03', ...over }),
   [makeMoved('todo', 'progress', '2026-12-02T10:00'), makeMoved('progress', 'done'), ...more],
 ];
@@ -25,7 +25,7 @@ const makeFinished = (over: Partial<OwnTask> = {}, more: readonly TaskChange[] =
 const makeUntouched = (over: Partial<OwnTask> = {}): Told => [makeOwnTask('ACME-1', {}, over), []];
 
 /** The line of a day of the work changed by pm-1 now. */
-function makeDayLine(field: keyof WorkDays, from: string | null, to: string | null): TaskChange {
+function makeDayLine(field: keyof WorkDays, from: string | null, to: string | null): KeptLine {
   return { field, from, to, ...makeChangeMade() };
 }
 

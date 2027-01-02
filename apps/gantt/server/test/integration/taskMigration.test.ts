@@ -60,7 +60,7 @@ test('its rollback stops while a task is kept, and once none is while a number w
     await sql`delete from tasks`.execute(db);
     await assert.rejects(rollBack(db, TASKS), { message: KEPT });
     await sql`delete from task_numbers`.execute(db);
-    await rollBack(db, TASKS);
+    await rollBackThrough(db, TASKS);
     const { rows } = await sql<{ gone: boolean }>`select to_regclass('public.tasks') is null as gone`.execute(db);
     assert.deepEqual(rows, [{ gone: true }]);
   });

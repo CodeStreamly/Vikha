@@ -14,6 +14,7 @@
 import type { GanttItem, GanttPlan, TaskAdding, TaskDraft, WorkLevel, WorkLists, WorkStatus } from '@vikha/domain';
 import { prioritiesIn, type KeptWork } from './keptWork.ts';
 import { standingOf, type TasksHeld } from './ownTasks.ts';
+import type { LinksAsked } from './savingLinks.ts';
 import { projectNamed } from './projects.ts';
 import { RefusedError } from './recording.ts';
 import { TaskRefusedError } from './taskRefusals.ts';
@@ -66,12 +67,11 @@ interface SaidOver {
   readonly project: string | null;
 }
 
-/** The place said: its project by the id, the task over it and those it blocks by the keys they have now. */
-function placeMeant(seen: Seen, { project, parent, blocks }: Partial<TaskDraft>): Partial<TaskDraft> {
+/** The place said: its project by the id, the task over it by the key it has now. */
+function placeMeant(seen: Seen, { project, parent }: Partial<TaskDraft>): Partial<TaskDraft> {
   return {
     ...(typeof project === 'string' ? { project: projectMeant(seen, project) } : {}),
     ...(typeof parent === 'string' ? { parent: keyMeant(seen, parent) } : {}),
-    ...(blocks === undefined ? {} : { blocks: blocks.map((key) => keyMeant(seen, key)) }),
   };
 }
 
@@ -95,6 +95,16 @@ export function fieldsMeant<Said extends Partial<TaskDraft>>(
     ...(kind === undefined ? {} : { kind: meant(work.types, kind, 'type').id }),
     ...(state === undefined ? {} : { state: meant(work.statuses, state, 'status').id }),
     ...(typeof priority === 'string' ? { priority: meant(priorities, priority, 'priority of this project').id } : {}),
+  };
+}
+
+/** The links said, their tasks by the keys they have now. */
+export function linksMeant(seen: Seen, { blocks, ...said }: LinksAsked): LinksAsked {
+  const meantBy = (key: string): string => keyMeant(seen, key);
+  return {
+    ...said,
+    ...(said.add && { add: said.add.map(({ kind, from, to }) => ({ kind, from: meantBy(from), to: meantBy(to) })) }),
+    ...(blocks && { blocks: { ...blocks, now: blocks.now.map(meantBy) } }),
   };
 }
 

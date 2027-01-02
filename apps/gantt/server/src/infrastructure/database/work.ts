@@ -18,12 +18,11 @@ import type { KeptWork } from '../../domain/keptWork.ts';
 import { movedTasks } from '../../domain/movedTasks.ts';
 import type { ChangeMade } from '../../domain/taskLines.ts';
 import { filled } from '../../domain/values.ts';
-import type { HeldRecords } from './heldRecords.ts';
 import { rankWork } from './priorities.ts';
 import type { In } from './queries.ts';
-import { writeTasks } from './tasks.ts';
 import { tasksHeld } from './tasksHeld.ts';
-import { TasksHeldStore, type TaskRead } from './tasksRead.ts';
+import { TasksHeldStore, type TasksKept } from './tasksRead.ts';
+import { writeTasks } from './tasksWrite.ts';
 import { workHeld, workHeldInTurn, type WorkHeld } from './workHeld.ts';
 import { keepLine } from './workspaceLog.ts';
 import { changingKept } from './workspaceRow.ts';
@@ -171,7 +170,7 @@ interface Moving extends Answering {
   readonly after: KeptWork;
   readonly made: ChangeMade;
   /** The tasks as this server holds them. */
-  readonly held: HeldRecords<TaskRead>;
+  readonly held: TasksKept;
 }
 
 /** Whether tasks may have to move, or to close or open: an entry is gone, or a status means something else. */

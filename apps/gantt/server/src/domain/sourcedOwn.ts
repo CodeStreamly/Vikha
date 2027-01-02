@@ -5,20 +5,39 @@
  *
  * @remarks
  * A task names its people by their ids alone, so whoever is on it stays on the plan once the team's list lets them go,
- * under what else is known of them, else under the id.
+ * under what else is known of them, else under the id. What a task blocks is said by the links kept in Vikha alone
+ * (`plannedLinks.ts`).
  */
-import { drawnMeaning, drawnType, type FieldChange, type GanttItem, type WorkPriorities } from '@vikha/domain';
+import {
+  drawnMeaning,
+  drawnType,
+  type FieldChange,
+  type GanttItem,
+  type IsoDate,
+  type TaskChange,
+  type WorkMeaning,
+  type WorkPriorities,
+} from '@vikha/domain';
 import { dayOf } from './days.ts';
 import { ownBeginning } from './daysOfWork.ts';
 import type { RankedWork } from './keptWork.ts';
-import { draftShown, standingOf, type OwnTasks, type OwnTaskTold, type Standing } from './ownTasks.ts';
+import { draftShown, standingOf, type KeptLine, type OwnTasks, type OwnTaskTold, type Standing } from './ownTasks.ts';
 import type { SourcedItem, SourcedTask, TaskPerson } from './tasks.ts';
+
+/** Since when a task of this history is blocked; undefined while its status means anything else. */
+export function sinceBlocked(
+  { made, history }: Pick<OwnTaskTold, 'made' | 'history'>,
+  means: WorkMeaning,
+): IsoDate | undefined {
+  if (means !== 'blocked') return undefined;
+  const since = history.findLast((line) => line.field === 'status' && line.fromMeans !== 'blocked');
+  return dayOf(since?.at ?? made.at);
+}
 
 /** Since when it is blocked and by what; nothing while its status means anything else. */
 function blocked(task: OwnTaskTold, { status }: Standing): Partial<GanttItem> {
-  if (status.means !== 'blocked') return {};
-  const since = task.history.findLast((line) => line.field === 'status' && line.fromMeans !== 'blocked');
-  return { blockedSince: dayOf(since?.at ?? task.made.at), blockedNote: task.draft.blockedNote };
+  const blockedSince = sinceBlocked(task, status.means);
+  return blockedSince === undefined ? {} : { blockedSince, blockedNote: task.draft.blockedNote };
 }
 
 /**
@@ -27,6 +46,11 @@ function blocked(task: OwnTaskTold, { status }: Standing): Partial<GanttItem> {
  */
 function isSaid({ from, to, fromMeans, toMeans }: Pick<FieldChange, 'from' | 'to' | 'fromMeans' | 'toMeans'>): boolean {
   return from !== to || fromMeans === toMeans;
+}
+
+/** The changes that read as changes; one of a link always does, and keeps where its other task stood, by which it is cut for its reader. */
+function saidOf(history: readonly KeptLine[]): TaskChange[] {
+  return history.filter((line) => isSaid(line));
 }
 
 /** Where a task stands, and what its priority is among. */
@@ -56,13 +80,13 @@ function keptFields(
 /** The task as the chart draws it, its milestone not yet known. */
 function itemOf(task: OwnTaskTold, standing: Placed): SourcedItem {
   const { type, status } = standing;
-  const { title, project, parent, start, due, assignee, estimate, blocks } = task.draft;
+  const { title, project, parent, start, due, assignee, estimate } = task.draft;
   const drawn = drawnMeaning(status.means);
   return {
     ...keptFields(task, standing),
     ...{ key: task.key, type: drawnType(type.id, type.level), title, project, parent, epic: null, start, due },
-    ...{ status: drawn.status, cat: drawn.cat, assignee, estimate, spent: null, blocks: [...blocks] },
-    ...{ created: dayOf(task.made.at), closed: task.closed, history: task.history.filter(isSaid), made: task.made },
+    ...{ status: drawn.status, cat: drawn.cat, assignee, estimate, spent: null, blocks: [] },
+    ...{ created: dayOf(task.made.at), closed: task.closed, history: saidOf(task.history), made: task.made },
     ...blocked(task, standing),
     ...(task.formerKeys.length === 0 ? {} : { formerKeys: [...task.formerKeys] }),
   };
@@ -79,7 +103,7 @@ function placedIn(work: RankedWork, { draft }: OwnTaskTold): Placed {
 }
 
 /** Each task as the plan is built from it. */
-export function sourcedOwn({ tasks, work }: OwnTasks): SourcedTask[] {
+export function sourcedOwn({ tasks, work }: Omit<OwnTasks, 'links'>): SourcedTask[] {
   return tasks.map((task) => {
     const standing = placedIn(work, task);
     return {
@@ -91,7 +115,7 @@ export function sourcedOwn({ tasks, work }: OwnTasks): SourcedTask[] {
 }
 
 /** When any of these tasks last changed; empty when there is none. */
-export function lastChanged({ tasks }: OwnTasks): string {
+export function lastChanged({ tasks }: Omit<OwnTasks, 'links'>): string {
   return (
     tasks
       .map(({ changedAt }) => changedAt)

@@ -16,7 +16,7 @@ function askedFor(
   lists: Partial<WindowWork> = {},
 ): unknown {
   const told = { list: 'priorities', comment: '', summary: 's', ...change } as const;
-  return workAsked({ ...makeKeptLists(), ...lists }, told, 'normal');
+  return workAsked({ ...makeKeptLists(), ...lists }, told);
 }
 
 /** The starting priorities with this one after them. */
@@ -24,13 +24,14 @@ function makeWith(priority = makePriority()): Pick<WindowWork, 'priorities'> {
   return { priorities: [...USUAL_PRIORITIES.priorities, priority] };
 }
 
-void test('AC1: an added priority is asked for by what it says, and as the one a new task gets where it is that one', () => {
-  const lists = makeWith(makePriority({ id: 'p1', name: 'Prépa'.normalize('NFD') }));
+void test('AC1: an added priority is asked for by what it says, and as the one a new task gets only where the person said so', () => {
+  const added = makeWith(makePriority({ id: 'p1', name: 'Prépa'.normalize('NFD') }));
+  const lists = { ...added, priority: 'p1' };
   const entry = { name: 'Prépa'.normalize('NFC'), color: 'red', note: 'The shop cannot sell' };
   assert.deepEqual(
     [
       askedFor({ action: 'priority.add', id: 'p1', seen: null }, lists),
-      askedFor({ action: 'priority.add', id: 'p1', seen: null }, { ...lists, priority: 'p1' }),
+      askedFor({ action: 'priority.add', id: 'p1', seen: null, first: true }, lists),
     ],
     [
       { action: 'priority.add', entry },
@@ -81,7 +82,7 @@ void test('nothing is asked for a priority the lists do not hold, or a change th
   const unlisted = { list: 'priorities', comment: '', summary: 's' } as const;
   const asked = [
     askedFor({ action: 'priority.add', id: 'nowhere', seen: null }),
-    workAsked({ statuses: [], types: [] }, { action: 'priority.add', id, ...unlisted }, null),
+    workAsked({ statuses: [], types: [] }, { action: 'priority.add', id, ...unlisted }),
     askedFor({ action: 'priority.edit', id, seen: null }, lists),
     askedFor({ action: 'priority.edit', id, seen: makeWorkStatus() }, lists),
     askedFor({ action: 'priority.edit', id, seen: order }, lists),
@@ -119,4 +120,15 @@ void test('AC2: a project’s choice is asked for over the one it had, with wher
 void test('AC2: a project given all of the workspace’s again says so, as one that had no choice of its own does', () => {
   const all = { action: 'priority.give', seen: null, priorities: null, moves: [] };
   assert.deepEqual([givingAsked(null, { seen: null }), givingAsked(undefined, {})], [all, all]);
+});
+
+void test('a set of types and statuses given to a project is no choice of its priorities, nor are its tasks’ moves', () => {
+  const kinds = { kind: 'task', toKind: 'bug' };
+  const move = { project: 'acme', ...kinds, state: null, toState: null };
+  assert.deepEqual(givingAsked(null, { seen: 'set-1', moves: [move, { from: 'normal', to: 'high' }] }), {
+    action: 'priority.give',
+    seen: null,
+    priorities: null,
+    moves: [{ from: 'normal', to: 'high', n: 0 }],
+  });
 });

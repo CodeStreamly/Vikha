@@ -16,8 +16,8 @@ away.
 - **Days of leave.** How many a person has this year, used, waiting for a decision and left.
 - **A person's card.** Role, contacts, working hours by day and the country of their public holidays. What was agreed
   with them is seen by the person and by those who see people's contracts. Your notes on a person are seen by you alone.
-- **The team's calendar.** Google Calendar can be connected in the company's settings: approved time off is written
-  there by the name alone, and an event made there comes in as a request.
+- **The team's calendar.** A Google Calendar connected earlier still gets approved time off, by the name alone, and an
+  event made there comes in as a request. It can no longer be connected in the settings, and the next release ends it.
 
 More: [How the load of a week is worked out](people/load.md) ·
 [How to ask for time off, and what happens then](people/time-off.md)
@@ -27,6 +27,5 @@ More: [How the load of a week is worked out](people/load.md) ·
 - What each person costs, and what they are owed for a month (#23)
 - People added and removed on the page, and who left (#577)
 - A free person proposed for a role a project needs (#533)
-- A calendar given by its address: the field is there, and Vikha never reads it (VH-930)
 - «Add time off» without the people it cannot be saved for (#711)
 - A person who is on the team here and in the tracker shown once: today they may stand on the chart twice (#545)

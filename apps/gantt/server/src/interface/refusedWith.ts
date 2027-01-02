@@ -5,6 +5,7 @@ import { NotConnectedError } from '../application/ports.ts';
 import { AnswersLackingError } from '../domain/answeredTasks.ts';
 import { WorkRefusedError } from '../domain/changingWork.ts';
 import { EntryChangedError } from '../domain/conflict.ts';
+import { LinkRefusedError } from '../domain/linkRefusals.ts';
 import { NameTakenError } from '../domain/namingRefusals.ts';
 import { TrackerProjectTakenError } from '../domain/pickedProjects.ts';
 import { PriorityStuckError } from '../domain/priorityRefusals.ts';
@@ -56,5 +57,6 @@ export function refusedWith(error: Error): Record<string, unknown> {
     ...kindOf(error),
     ...roleKindOf(error),
     ...listKindOf(error),
+    ...(error instanceof LinkRefusedError ? error.told : {}),
   };
 }

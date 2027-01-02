@@ -25,7 +25,8 @@ import {
 import { makeConnected } from '../connecting.ts';
 import { makeNewcomer } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
-import { whileAcmeIsKept, withMigrated } from './databases.ts';
+import { withMigrated } from './databases.ts';
+import { whileAcmeIsKept } from './startedBeside.ts';
 
 /** Keep the draft as the first workspace of an empty copy; fails when the copy already held one. */
 async function keptFirst(store: DbWorkspaces, draft: WorkspaceDraft = makeWorkspaceDraft()): Promise<Workspace> {

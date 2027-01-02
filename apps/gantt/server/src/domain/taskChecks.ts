@@ -12,13 +12,11 @@ export interface Checking {
   readonly draft: TaskDraft;
   readonly standing: Standing;
   readonly asked: ReadonlySet<TaskField>;
-  /** The key it has or is to have. */
-  readonly key: string;
 }
 
 /** Refuses what the form finds wrong by itself, the first field of it. */
-function refuseProblems({ draft, standing, key }: Checking): void {
-  const problems = taskProblems(draft, standing.type.level, key);
+function refuseProblems({ draft, standing }: Checking): void {
+  const problems = taskProblems(draft, standing.type.level);
   for (const field of TASK_FIELDS) {
     const wrong = problems[field];
     if (wrong !== undefined) throw new TaskRefusedError(field, wrong);

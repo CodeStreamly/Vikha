@@ -5,7 +5,13 @@
  * of another format or version is refused.
  */
 import assert from 'node:assert/strict';
-import { TIME_OFF_LINE_KINDS, type GanttPlan, type WorkspaceExport } from '@vikha/domain';
+import {
+  TIME_OFF_LINE_KINDS,
+  type GanttPayment,
+  type GanttPlan,
+  type LinkChange,
+  type WorkspaceExport,
+} from '@vikha/domain';
 import { test } from 'vitest';
 import { USUAL_KEPT } from '../../src/domain/keptWork.ts';
 import { exported } from '../../src/domain/exporting.ts';
@@ -17,6 +23,7 @@ import { makeMovedFrom, makeTwoProjectPlan, makeWorkspaceView } from '../exporti
 import { withCard } from '../../src/domain/keepingCards.ts';
 import { makeCardStep, makeCountry, makeKeptCard, makeWeek } from '../cards.ts';
 import { makeLogEntry } from '../factories.ts';
+import { makeKeptLink, makeLinkLine } from '../links.ts';
 import { makeDayAway, makeMilestone, makePlanCost, makePlanPayment, makeViewer } from '../planning.ts';
 import { makeOut, makeQuestion } from '../openPayments.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
@@ -67,14 +74,54 @@ function makeFullCosts(): NonNullable<GanttPlan['costs']> {
 /** What each project works with, in words of its own. */
 const CHOICE = makeChoice({ notes: { high: 'A client waits' } });
 
-/** A plan whose people, task, payment, costs and time off have every field one may have. */
-function makeFullPlan(): GanttPlan {
-  const moved = { field: 'due', from: null, to: '2026-12-10', by: 'pm-1', at: '2026-12-01' } as const;
+/** A link of every shape the plan may send, and a task's lines about two: one that names its task and one closed. */
+function makeEveryLink(): Pick<GanttPlan, 'links'> & { readonly told: LinkChange[] } {
+  const tracked = { ...makeKeptLink({ id: 'AC-2>AC-9', from: 'AC-2', to: 'AC-9' }), by: null, at: null, tracker: true };
+  const line = without(makeLinkLine({ agent: 'Claude', to: 'AC-9' }), ['stood']);
+  return {
+    links: [
+      makeKeptLink({ agent: 'Claude', from: 'AC-1', to: 'AC-2' }),
+      { ...tracked, tracker: true },
+      { ...tracked, tracker: true, id: null, to: null, closed: true, open: false },
+      { ...makeKeptLink({ id: 'link-2', to: 'AC-1' }), from: null, closed: true, open: true },
+    ],
+    told: [
+      { ...line, known: true },
+      { ...line, to: null, closed: true, comment: null },
+      { ...line, side: 'to', from: 'AC-9', to: null },
+    ],
+  };
+}
+
+/** A payment with two invoices, a receipt on one, and a history of its project and its money. */
+function makeFullPayment(): GanttPayment {
   const receipt = { date: '2026-12-02', amount: 400, invoice: 'A-1', rate: 1.1, rateSource: 'nbu' } as const;
   const logged = { ...receipt, currency: 'EUR' };
+  return makePlanPayment({
+    invoices: [
+      { id: 'A-1', number: 'A-1', date: '2026-12-01', amount: 600 },
+      { id: '#2', number: null, date: '2026-12-01', amount: 400 },
+    ],
+    received: [receipt],
+    trigger: 'after',
+    log: [
+      makeMovedFrom('app'),
+      {
+        ...makeLogEntry('receipt.edit', { agent: 'Agent', closed: true }),
+        receipt: { before: logged, after: logged },
+      },
+    ],
+  });
+}
+
+/** A plan whose people, tasks, links, payment, costs and time off have every field one may have. */
+function makeFullPlan(): GanttPlan {
+  const moved = { field: 'due', from: null, to: '2026-12-10', by: 'pm-1', at: '2026-12-01' } as const;
   const asked = { ...makeTimeOffChange('timeOff.ask', { agent: 'Agent' }), at: '2026-12-01T10:00' };
   const fromCalendar = TIME_OFF_LINE_KINDS.map((kind) => ({ ...asked, kind }));
+  const { links, told } = makeEveryLink();
   return makeTwoProjectPlan({
+    links,
     people: makeCarded(),
     projects: makeTwoProjectPlan().projects.map((one) => ({ ...one, priorities: CHOICE })),
     work: { ...makeLumenWork(), ...makeRanked() },
@@ -84,27 +131,11 @@ function makeFullPlan(): GanttPlan {
       makeKeptTimeOff({ state: 'approved', source: 'calendar', log: fromCalendar }),
     ],
     items: [
-      makeMilestone({ loe: true, invoice: true, blockedBy: ['AC-9'], history: [moved], labels: ['launch'] }),
+      makeMilestone({ loe: true, invoice: true, blockedBy: ['AC-9'], history: [moved, ...told], labels: ['launch'] }),
       makeMilestone({ key: 'AC-2', blockedSince: '2026-12-01', blockedNote: 'Waits for the client' }),
       ...makeKeptItems(),
     ],
-    payments: [
-      makePlanPayment({
-        invoices: [
-          { id: 'A-1', number: 'A-1', date: '2026-12-01', amount: 600 },
-          { id: '#2', number: null, date: '2026-12-01', amount: 400 },
-        ],
-        received: [receipt],
-        trigger: 'after',
-        log: [
-          makeMovedFrom('app'),
-          {
-            ...makeLogEntry('receipt.edit', { agent: 'Agent', closed: true }),
-            receipt: { before: logged, after: logged },
-          },
-        ],
-      }),
-    ],
+    payments: [makeFullPayment()],
     costs: makeFullCosts(),
   });
 }
@@ -199,6 +230,12 @@ test('AC4: a file written before the plan told the day work began reads back wit
     read.plan.items,
     file.plan.items.map((item) => ({ ...item, began: null })),
   );
+});
+
+test('AC2: a file written before a plan had links reads back with none', () => {
+  const { plan, ...file } = fileOf(makeTwoProjectPlan());
+  const older = { ...file, plan: without(plan, ['links']) };
+  assert.deepEqual(exportRead(JSON.stringify(older)), { ...file, plan: { ...plan, links: [] } });
 });
 
 test('AC1: a file with no money and no settings reads back as one', () => {

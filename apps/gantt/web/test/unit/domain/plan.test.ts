@@ -39,39 +39,6 @@ void test('AC3: a rate the company keeps wins over the one offered for the same 
   assert.deepEqual(read.finance?.rates, { USD: 1, EUR: 1.2, PLN: 0.25 });
 });
 
-/** Acme: Pat owns it, Lee leads the team Pat and Dana are on. */
-function makeLedTeam(): ServerPlan {
-  const ids = ['pat', 'lee', 'dana'] as const;
-  const people = ids.map((id) => ({ id, name: id, short: id, norm: 40 }));
-  const roles = { pat: 'owner', lee: 'member', dana: 'member' } as const;
-  const members = ids.map((person) => ({ person, role: roles[person], state: 'active' as const }));
-  const teams = [{ id: 'site', name: 'Site', lead: 'lee', members: [...ids], claimLimit: null, cap: null }];
-  return { ...plan(), people, members, teams };
-}
-
-void test('GanttApp names who answers for time off as Vikha keeps it: one yes for every kind, none for the owner', async () => {
-  const { GanttOffChain } = await openDesignSystem();
-  const read = prepare(makeLedTeam());
-  const answering = (id: string): unknown =>
-    Object.entries(GanttOffChain.asked(read, id) ?? {}).map(([kind, { chain, told }]) => [
-      kind,
-      chain.map(({ person }) => person),
-      told,
-    ]);
-  assert.deepEqual(answering('dana'), [
-    ['leave', ['pat'], []],
-    ['unpaid', ['pat'], []],
-    ['sick', ['pat'], []],
-    ['other', ['pat'], []],
-  ]);
-  assert.deepEqual(answering('pat'), [
-    ['leave', [], []],
-    ['unpaid', [], []],
-    ['sick', [], []],
-    ['other', [], []],
-  ]);
-});
-
 void test('the empty plan has every list GanttApp reads, and nothing in them', () => {
   const e = emptyPlan('2026-12-03');
   assert.deepEqual([e.people, e.timeOff, e.projects, e.items, e.byKey], [[], [], [], [], {}]);

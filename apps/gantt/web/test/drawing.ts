@@ -82,7 +82,7 @@ export function makePropDeps(heard: unknown[] = []): PropDeps {
     clock: () => new Date('2026-12-03T18:00:00Z'),
     problems: () => ({ to: 'github' }),
     onRefresh: unused,
-    onItemSave: unused,
+    ...{ onItemSave: unused, onLinkSave: unused },
     onSettings: (s) => {
       heard.push(s);
       return Promise.resolve();

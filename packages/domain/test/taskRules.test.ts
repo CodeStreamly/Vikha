@@ -12,7 +12,6 @@ import {
   drawnType,
   EMPTY_TASK,
   hoursLeft,
-  isBeforeStart,
   isEstimateFixed,
   TASK_FIELDS,
   taskChanged,
@@ -49,14 +48,13 @@ const WRONG: readonly (readonly [string, Partial<TaskDraft>, WorkLevel, TaskProb
   ['fewer hours than none', { estimate: -1, parent: 'AC-2' }, 'sub', { estimate: 'number' }],
   ['hours that are no number', { estimate: Number.NaN, parent: 'AC-2' }, 'sub', { estimate: 'number' }],
   ['fewer hours left than none', { remaining: -0.5, parent: 'AC-2' }, 'sub', { remaining: 'number' }],
-  ['a block of itself', { blocks: ['AC-3', 'AC-1'] }, 'task', { blocks: 'self' }],
   ['a label longer than one may be', { labels: ['Launch', 'x'.repeat(41)] }, 'task', { labels: 'long' }],
   ['two things at once', { title: '', project: null }, 'over', { title: 'empty', project: 'empty' }],
 ];
 
 for (const [name, said, level, found] of WRONG) {
   test(`AC6: ${name} is told by its field`, () => {
-    assert.deepEqual(taskProblems(makeDraft(said), level, 'AC-1'), found);
+    assert.deepEqual(taskProblems(makeDraft(said), level), found);
   });
 }
 
@@ -69,20 +67,15 @@ const RIGHT: readonly (readonly [string, Partial<TaskDraft>, WorkLevel])[] = [
   ['limits of one day', { notBefore: '2026-12-07', notAfter: '2026-12-07' }, 'task'],
   ['a start alone', { start: '2026-12-07' }, 'task'],
   ['no hours at all', { estimate: 0, remaining: 0, parent: 'AC-2' }, 'sub'],
-  ['a block of another', { blocks: ['AC-3'] }, 'task'],
   ['a long label where none is kept', { labels: ['x'.repeat(41)] }, 'over'],
   ['a label as long as one may be', { labels: ['x'.repeat(40)] }, 'task'],
 ];
 
 for (const [name, said, level] of RIGHT) {
   test(`${name} may be kept`, () => {
-    assert.deepEqual(taskProblems(makeDraft(said), level, 'AC-1'), {});
+    assert.deepEqual(taskProblems(makeDraft(said), level), {});
   });
 }
-
-test('a task to make blocks no key of its own', () => {
-  assert.deepEqual(taskProblems(makeDraft({ blocks: ['AC-1'] }), 'task', null), {});
-});
 
 /** The fields each level has no place for. */
 const LEFT_OUT: Readonly<Record<WorkLevel, readonly (keyof TaskDraft)[]>> = {
@@ -128,13 +121,9 @@ test('#492 AC2: a label is kept once, without the spaces around it, and no label
   assert.deepEqual(kept, [['Client feedback'], null, null]);
 });
 
-test('a task blocks another once, however often it is said', () => {
-  assert.deepEqual(taskKept(makeDraft({ blocks: ['AC-3', 'AC-2', 'AC-3'] }), 'task', 'todo').blocks, ['AC-3', 'AC-2']);
-});
-
 test('AC3: what a change differs in is told in the order of a history', () => {
-  const now = makeDraft({ due: '2026-12-11', title: 'Pay', state: 'done', blocks: ['AC-3'] });
-  assert.deepEqual(taskChanged(makeDraft(), now), ['title', 'state', 'due', 'blocks']);
+  const now = makeDraft({ due: '2026-12-11', title: 'Pay', state: 'done' });
+  assert.deepEqual(taskChanged(makeDraft(), now), ['title', 'state', 'due']);
   assert.deepEqual(taskChanged(now, now), []);
 });
 
@@ -160,7 +149,6 @@ test('AC5: every meaning is drawn', () => {
 for (const [means, status, cat, column] of DRAWN) {
   test(`AC5: a status that means ${means} is drawn by its meaning`, () => {
     assert.deepEqual(drawnMeaning(means), { status, cat, column });
-    assert.equal(isBeforeStart(means), cat === 'todo');
   });
 }
 
@@ -179,9 +167,11 @@ test('a type of the workspace’s own is drawn by its level, one it started with
 const FIXED: readonly (readonly [number | null, string | null, WorkMeaning, boolean])[] = [
   [8, null, 'todo', false],
   [8, null, 'backlog', false],
+  [8, null, 'blocked', false],
   [8, null, 'progress', true],
   [null, null, 'progress', false],
   [8, '2026-12-03', 'todo', true],
+  [8, '2026-12-03', 'blocked', true],
 ];
 
 for (const [estimate, estimateAt, means, isFixed] of FIXED) {
@@ -198,6 +188,7 @@ const LEFT: readonly (readonly [number | null, number | null, number | null, Wor
   [8, null, 1.25, 'progress', 6.8],
   [8, null, 9, 'done', 0],
   [8, null, null, 'todo', null],
+  [8, null, 2, 'blocked', null],
   [null, null, 2, 'progress', null],
 ];
 

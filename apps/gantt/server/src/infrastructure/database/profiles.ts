@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { sql, type Selectable } from 'kysely';
 import type { KeptChange, ProfilesStore } from '../../application/profilePorts.ts';
 import type { KeptPicture, Picture, Profile } from '../../domain/profile.ts';
-import type { ProfilesTable } from './decisionTables.ts';
+import type { ProfilesTable } from './cardTables.ts';
 import { WorkspaceStore } from './queries.ts';
 import { changingKept } from './workspaceRow.ts';
 

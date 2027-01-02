@@ -56,6 +56,10 @@ void test('#260: data never saved has no moment, and why it is not saved now sta
   assert.equal(told.backupAt, null);
 });
 
+void test('#260: a saving called off is told as it is, with no moment', async () => {
+  assert.equal(await momentsIn({ backupAt: LATE, onBackup: () => Promise.resolve(null) }).onBackup?.(), null);
+});
+
 void test('two failures of one minute stay two', async () => {
   const [first, second] = ['2026-12-25T23:40:09Z', '2026-12-25T23:40:51Z'].map(
     (at) => momentsIn(makeMoments(at)).googleSignIn?.failed?.at,

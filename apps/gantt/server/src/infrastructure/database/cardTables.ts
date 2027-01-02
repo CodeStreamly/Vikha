@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The tables of what is kept on people: who is in a workspace and the roles it has, their cards, every change of one, and
- * the notes on them.
+ * The tables of what is kept on people: who is in a workspace, what each chose to be known by, the roles it has, their
+ * cards, every change of one, and the notes on them.
  */
 import type { CardAgreement } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
+import type { Picture } from '../../domain/profile.ts';
 import type { ChangingColumns, HistoryColumns, LogColumns, OwnedColumns } from './updateTables.ts';
 
 /** A jsonb column: any value read (validated by its reader), JSON text written. */
@@ -93,7 +94,22 @@ interface PersonCardLogTable extends HistoryColumns {
   fields_before: ColumnType<unknown, string, string>;
 }
 
-/** The tables of the members, the roles, the cards and the notes by name. */
+/** What one person chose to be known by in one workspace, by the address they sign in with. */
+export interface ProfilesTable {
+  /** The workspace the row belongs to. */
+  workspace_id: string;
+  email: string;
+  name: string | null;
+  picture_choice: ColumnType<'account' | 'none' | 'own', 'account' | 'none' | 'own' | undefined>;
+  picture: Buffer | null;
+  picture_type: Picture['type'] | null;
+  picture_version: string | null;
+  account_picture: string | null;
+  created_at: Generated<string>;
+  updated_at: string | null;
+}
+
+/** The tables of the members, what they are known by, the roles, the cards and the notes, by name. */
 export interface CardTables {
   workspace_members: WorkspaceMembersTable;
   workspace_roles: WorkspaceRolesTable;
@@ -101,4 +117,5 @@ export interface CardTables {
   person_cards: PersonCardsTable;
   person_card_log: PersonCardLogTable;
   person_notes: PersonNotesTable;
+  profiles: ProfilesTable;
 }

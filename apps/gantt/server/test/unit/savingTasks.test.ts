@@ -71,7 +71,6 @@ test.each<[Partial<TaskDraft>, string, string]>([
   [{ state: 'nothing' }, 'state', 'gone'],
   [{ start: '2026-12-10', due: '2026-12-09' }, 'due', 'beforeStart'],
   [{ notBefore: '2026-12-10', notAfter: '2026-12-09' }, 'notAfter', 'beforeNotBefore'],
-  [{ blocks: ['ACME-9'] }, 'blocks', 'self'],
   [{ assignee: 'nobody' }, 'assignee', 'gone'],
   [{ kind: 'epic', owner: 'nobody' }, 'owner', 'gone'],
   [{ kind: 'subtask', parent: 'ACME-2', estimate: -1 }, 'estimate', 'number'],
@@ -97,9 +96,7 @@ test('AC6: a status tasks of the type do not go through is refused', () => {
 
 test('AC6: a project and a task the person does not see are told as ones there are none of', () => {
   assert.throws(refusedNew({ project: 'pier' }, ['pier']), new TaskUnseenError('pier'));
-  assert.throws(refusedNew({ blocks: ['AC-1', 'AC-2'] }, ['AC-2']), new TaskUnseenError('AC-2'));
   assert.throws(() => changing('ACME-2', { title: 'Pay' }, makeHeldTasks(), ['harbor']), new TaskUnseenError('ACME-2'));
-  assert.throws(() => changing('ACME-2', { blocks: ['AC-2'] }, makeHeldTasks(), ['AC-2']), new TaskUnseenError('AC-2'));
   assert.throws(
     () => changing('ACME-404', { title: 'Pay' }, makeHeldTasks(), ['ACME-404']),
     new TaskUnseenError('ACME-404'),
@@ -204,7 +201,7 @@ test('AC5: a task cancelled leaves the tasks under it as they were', () => {
 });
 
 test.each<[WorkMeaning, string | null]>([
-  ['blocked', '2026-12-03'],
+  ['blocked', null],
   ['progress', '2026-12-03'],
   ['canceled', null],
 ])(
@@ -253,13 +250,6 @@ test('hours left nobody said are compared as shown, stay unsaid when sent back s
       [2, [title, ['remaining', 5, 2]]],
     ],
   );
-});
-
-test('AC6: what a task blocks that its person does not see is neither compared nor lost', () => {
-  const held = makeHeldTasks([makeOwnTask('ACME-1', { blocks: ['AC-1', 'AC-2'] })]);
-  const asked = makeTaskChanging({ blocks: ['AC-1'] }, { blocks: ['AC-3'] });
-  const { tasks } = changedTask(held, { ...asked, key: 'ACME-1' }, makeTaskSaver(['AC-2']));
-  assert.deepEqual(tasks[0]?.draft.blocks, ['AC-3', 'AC-2']);
 });
 
 test('AC1: a task sent to another project takes every task under it along, each with its line', () => {

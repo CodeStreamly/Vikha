@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import { fc } from '@fast-check/vitest';
-import { addDays, type GanttPlan } from '@vikha/domain';
+import { addDays, LINK_KINDS, type GanttPlan, type TaskLink } from '@vikha/domain';
 import { buildPlan } from '../src/domain/plan.ts';
 import { teamFrom } from '../src/domain/team.ts';
 import { STUDIO } from '../src/infrastructure/demo/content.ts';
@@ -66,6 +66,17 @@ export const tenths = (most: number): fc.Arbitrary<number> => fc.nat({ max: most
 export function parentIn(items: readonly { type: string }[], drawn: { parent: string | null }): string | null {
   const parent = drawn.parent === null ? undefined : items[Number(drawn.parent.slice(2))];
   return parent === undefined || parent.type === 'subtask' ? null : drawn.parent;
+}
+
+/** Up to this many links between tasks of these keys, more than half of them of the kind a plan's days are read by. */
+export function linksOver(keys: readonly string[], most: number): fc.Arbitrary<TaskLink[]> {
+  const kind = fc.oneof(fc.constant('startAfterEnd'), fc.constantFrom(...LINK_KINDS.map(({ id }) => id)));
+  const link = fc.tuple(kind, fc.constantFrom(...keys), fc.constantFrom(...keys)).filter(([, from, to]) => from !== to);
+  return fc
+    .array(link, { maxLength: most })
+    .map((all) =>
+      all.map(([id, from, to], place) => ({ id: `L-${String(place)}`, kind: id, from, to, by: null, at: null })),
+    );
 }
 
 /** The demo studio's plan on Friday 18 Dec 2026, as the server builds it from its invented tracker and team. */

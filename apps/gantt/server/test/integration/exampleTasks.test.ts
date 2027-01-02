@@ -17,13 +17,14 @@ import { DbWork } from '../../src/infrastructure/database/work.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { makeEmail } from '../factories.ts';
+import { makeLinkLine } from '../links.ts';
 import { makeHarbor, makeMade } from '../ownProjects.ts';
 import { makeSaid, makeTaskAdding, makeTaskChanging } from '../ownTasks.ts';
 import { makeMoving, makeStatusAdded, statusCalled } from '../work.ts';
 import { makeKey } from '../workspaces.ts';
 import { clearExample } from './clearedExample.ts';
 import { queriesOf, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
-import { changed, made, waitsFor } from './savedTasks.ts';
+import { blocking, changed, linked, made, waitsFor } from './savedTasks.ts';
 
 /** The example's «Harbor» with this many tasks and one under the first, and a person's «Pier», empty; the tasks' store. */
 async function planted(db: Kysely<Database>, id: string, many = 2): Promise<DbTasks> {
@@ -44,7 +45,7 @@ async function planted(db: Kysely<Database>, id: string, many = 2): Promise<DbTa
 /** How many rows of the tasks the database keeps, table by table. */
 async function rowsLeft(db: Kysely<Database>): Promise<string | undefined> {
   const { rows } = await sql<{ left: string }>`SELECT concat_ws(',', (SELECT count(*) FROM tasks),
-    (SELECT count(*) FROM task_keys), (SELECT count(*) FROM task_links), (SELECT count(*) FROM task_log),
+    (SELECT count(*) FROM task_keys), (SELECT count(*) FROM kept_links), (SELECT count(*) FROM task_log),
     (SELECT count(*) FROM task_comments), (SELECT count(*) FROM task_numbers)) AS left`.execute(db);
   return rows[0]?.left;
 }
@@ -53,15 +54,30 @@ test('the example’s tasks go with all of theirs, a person’s waits for none o
   await withMigrated(async (db) => {
     const [acme] = await twoWorkspaces(db);
     const store = await planted(db, acme);
-    await made(store, makeTaskAdding({ project: 'pier', blocks: ['ACME-1', 'AC-1'] }));
+    await blocking(store, await made(store, makeTaskAdding({ project: 'pier' })), ['ACME-1', 'AC-1']);
     await clearExample(db, acme);
-    const { tasks } = await store.all();
+    const { tasks, links } = await store.all();
     assert.deepEqual(
-      tasks.map(({ key, draft }) => [key, draft.project, draft.blocks]),
-      [['ACME-4', 'pier', ['AC-1']]],
+      [tasks.map(({ key, draft }) => [key, draft.project]), links.map(({ from, to }) => [from, to])],
+      [[['ACME-4', 'pier']], [['AC-1', 'ACME-4']]],
     );
     assert.equal(await rowsLeft(db), '1,1,1,0,0,1');
     assert.equal(await made(store, makeTaskAdding({ project: 'pier' })), 'ACME-5');
+  });
+});
+
+test('a link with a task of the example goes, and the history of the one that stays says where that one stood last', async () => {
+  await withMigrated(async (db) => {
+    const [acme] = await twoWorkspaces(db);
+    const store = await planted(db, acme);
+    await made(store, makeTaskAdding({ project: 'pier' }));
+    await linked(store, { kind: 'related', from: 'ACME-4', to: 'ACME-1' });
+    await sql`UPDATE task_log SET stood = '{"type":"task","project":"elsewhere"}' WHERE field = 'link'`.execute(db);
+    await clearExample(db, acme);
+    const { tasks, links } = await store.all();
+    const lines = tasks.flatMap(({ history }) => history.filter(({ field }) => field === 'link'));
+    const told = { kind: 'related', to: 'ACME-1', stood: { type: 'task', project: 'harbor' } };
+    assert.deepEqual([links, lines.map((line) => ({ ...line, link: 'link-1' }))], [[], [makeLinkLine(told)]]);
   });
 });
 

@@ -162,6 +162,7 @@ flowchart LR
   agents_one_source --> agents_technical_decisions
   agents_other_sessions --> agents_talking_to_the_owner
   agents_parallel_work --> workflow_finish_before_starting
+  agents_talking_to_the_owner --> versioning_compatibility
   agents_writing_rules --> agents_hooks
   architecture_surfaces_and_packages --> architecture_duplication_and_dead_code
   architecture_tests --> tests_coverage
@@ -231,6 +232,7 @@ flowchart LR
   versioning_commit_messages --> versioning_what_is_a_major_change
   versioning_commit_messages --> workflow_commit_messages
   versioning_compatibility --> product_releases
+  versioning_compatibility --> versioning_upgrade_files
   versioning_compatibility --> versioning_what_is_a_major_change
   versioning_what_carries_a_version --> product_releases
   versioning_what_is_a_major_change --> versioning_compatibility

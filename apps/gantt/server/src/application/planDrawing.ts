@@ -26,7 +26,7 @@ import { rankingKept, pullRanking } from './projectRanking.ts';
 import { projectsLearned } from './projects.ts';
 
 /** No task kept in Vikha. */
-const NONE_OWN: OwnTasks = { tasks: [], work: listsOf(USUAL_KEPT) };
+const NONE_OWN: OwnTasks = { tasks: [], links: [], work: listsOf(USUAL_KEPT) };
 
 /**
  * Up to where a plan was drawn: by numbers any server moves, of the last pull and the last change (null where none
@@ -134,6 +134,7 @@ export class PlanDrawing {
     const team = await people.read();
     const plan = buildPlan({
       tasks,
+      links: own.links,
       known: this.#known,
       team,
       priorities: await rankingKept(this.#src.priorities),

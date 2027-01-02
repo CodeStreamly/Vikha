@@ -39,7 +39,7 @@ export const makeHarborDraft = (over: Partial<TaskDraft> = {}): TaskDraft => ({
 export const makeWholeDraft = (over: Partial<TaskDraft> = {}): TaskDraft => ({
   ...{ title: 'Pay by card', project: 'harbor', kind: 'task', state: 'blocked', blockedNote: 'No contract yet' },
   ...{ priority: 'high', labels: ['Launch'] },
-  ...{ assignee: 'dev-1', owner: 'pm-1', parent: null, blocks: ['AC-9', 'AC-3'], components: ['till'] },
+  ...{ assignee: 'dev-1', owner: 'pm-1', parent: null, components: ['till'] },
   ...{ estimate: 12, remaining: 5, notAfter: '2027-01-29', due: '2027-01-15', start: '2027-01-11' },
   ...{ notBefore: '2027-01-04', repo: 'acme/harbor', criteria: ['A card is charged'], description: 'Both cards' },
   ...{ agents: false, ai: true },
@@ -72,10 +72,14 @@ export function makeFamily(): OwnTask[] {
   ];
 }
 
-/** These tasks with the usual lists, or any of them others, «Harbor» and «Pier» kept in Vikha, nothing done to any of them. */
+/**
+ * These tasks with no link and the usual lists, or any of them others, «Harbor» and «Pier» kept in Vikha, nothing done
+ * to any of them.
+ */
 export function makeHeldTasks(tasks: readonly OwnTask[] = makeFamily(), work: Partial<KeptWork> = {}): TasksHeld {
   const projects = new Map(['harbor', 'pier'].map((id) => [id, null]));
-  return { tasks, work: { ...USUAL_KEPT, ...work }, projects, historyOf: () => [] };
+  const links = { links: [], linkGone: () => undefined };
+  return { tasks, ...links, work: { ...USUAL_KEPT, ...work }, projects, historyOf: () => [] };
 }
 
 /** One who sees everything but what is named here, each task under another key than ACME's a tracker's. */
@@ -98,6 +102,7 @@ export const makeTaskSaver = (hidden: readonly string[] = [], rights: Rights = m
   at: NOW,
   sight: makeSight(hidden),
   rights,
+  plan: { items: [], links: [] },
 });
 
 /** A change by pm-1 now, for no reason said. */

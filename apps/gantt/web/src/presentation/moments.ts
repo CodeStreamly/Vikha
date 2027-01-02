@@ -70,7 +70,7 @@ function savedBy(clock: Clock, { backupAt, onBackup }: Saved): Saved {
   if (!onBackup) return {};
   const save = async (): ReturnType<typeof onBackup> => {
     const saved = await onBackup();
-    return { ...saved, at: clock(saved.at) };
+    return saved && { ...saved, at: clock(saved.at) };
   };
   return { backupAt: backupAt ? clock(backupAt) : null, onBackup: save };
 }

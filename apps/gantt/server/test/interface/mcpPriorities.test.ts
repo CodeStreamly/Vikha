@@ -123,5 +123,5 @@ test('#808 AC7: the agent of a client reads neither the priorities nor what a pr
   await dana.setDana({ role: 'client', access: { projects: ['harbor'] } });
   const [isError, answer] = await call('read_statuses_and_types');
   const told = Object.keys(z.record(z.string(), z.unknown()).parse(answer));
-  assert.deepEqual([isError, told], [false, ['statuses', 'types']]);
+  assert.deepEqual([isError, told], [false, ['statuses', 'types', 'links']]);
 });

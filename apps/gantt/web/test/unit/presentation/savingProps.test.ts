@@ -14,6 +14,7 @@ import type { ProfileStore } from '../../../src/application/profile.ts';
 import { savingProps, type SavingProps } from '../../../src/presentation/savingProps.ts';
 import { fee, makePayment, makePaymentLogEntry, reporter } from '../../fixtures.ts';
 import { makeOwnTask } from '../../ownTasks.ts';
+import { makeLink } from '../../taskLinks.ts';
 import { makeKeptTimeOff } from '../../timeOff.ts';
 import { makeKeptLists } from '../../workLists.ts';
 
@@ -38,7 +39,7 @@ function makeStores(over: Partial<Stores>): Stores {
     cards: { save: unused },
     profile: { picture: unused, keep: unused },
     work: { save: unused },
-    tasks: { save: unused },
+    tasks: { save: unused, saveLink: unused },
     reporter: reporter(),
     ...over,
   };
@@ -139,10 +140,18 @@ void test('the viewer’s photo taken away reaches the profile store as none, an
 void test('a change of the statuses and types, or of a task kept in Vikha, reaches its keeper and comes back as kept', async () => {
   const [lists, work, next, task] = [{ statuses: [], types: [] }, makeKeptLists(), makeOwnTask(), makeOwnTask()];
   const [toWork, toTasks] = [fakeSave(work), fakeSave(task)];
-  const props = saving({ work: { save: toWork.save }, tasks: { save: toTasks.save } });
+  const props = saving({ work: { save: toWork.save }, tasks: { save: toTasks.save, saveLink: unused } });
   const removal = { action: 'work.remove', list: 'statuses', id: 'hold', to: null, ...SAID } as const;
   const edit = { action: 'item.edit', ...SAID } as const;
   assert.equal(await props.onWorkSave(lists, removal), work);
   assert.equal(await props.onItemSave(next, edit), task);
   assert.deepEqual([toWork.handed, toTasks.handed], [[[lists, removal]], [[next, edit]]]);
+});
+
+void test('a link made in a task’s window reaches the tasks’ keeper with its change, and comes back with the tasks it changed', async () => {
+  const [link, saved] = [makeLink(), { link: makeLink(), moved: [makeOwnTask()] }];
+  const { handed, save } = fakeSave(saved);
+  const change = { action: 'link.add', seen: null, ...SAID } as const;
+  assert.equal(await saving({ tasks: { save: unused, saveLink: save } }).onLinkSave?.(link, change), saved);
+  assert.deepEqual(handed, [[link, change]]);
 });

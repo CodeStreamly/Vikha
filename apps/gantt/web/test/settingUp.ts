@@ -1,14 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The page's test data for the workspace's settings window, invented: Acme's workspace as the server answers it. */
-import type {
-  OfferedCalendars,
-  TeamCalendar,
-  TrackerSeen,
-  WorkspaceChange,
-  WorkspaceProblems,
-  WorkspaceView,
-} from '@vikha/domain';
+import type { TeamCalendar, TrackerSeen, WorkspaceChange, WorkspaceProblems, WorkspaceView } from '@vikha/domain';
 import type { GanttAutomation } from '../../design-system/index.d.ts';
 import type { ProblemsSource } from '../src/application/problems.ts';
 import type { KeptSetup } from '../src/application/setupParts.ts';
@@ -118,10 +111,4 @@ export function makeTeamCalendar(over: Partial<TeamCalendar> = {}): TeamCalendar
   ];
   const read = { syncedAt: '2026-12-03T14:05', why: null, unwritten: 0 };
   return { account: 'dana@acme.example', id: 'team-calendar', calendars, ...read, ...over };
-}
-
-/** What Dana's account offers once it let Vikha in: both its calendars, with how much time off each would begin. */
-export function makeOffered(): OfferedCalendars {
-  const { account, calendars } = makeTeamCalendar();
-  return { account, calendars: calendars.map((calendar) => ({ ...calendar, events: 4 })) };
 }

@@ -64,6 +64,7 @@ export function team(): Team {
 export function sources(over: Partial<Sources> = {}): Sources {
   return {
     tasks: sourcedTasks(),
+    links: [],
     team: team(),
     priorities: { 'Acme — Website': 9 },
     today: '2026-12-03',

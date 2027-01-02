@@ -7,7 +7,7 @@
  * A record is kept when it meets every filter given; within one filter any of its values will do. One that has
  * nothing a filter asks about never meets it: a payment has no person and no status, a task without dates is in no
  * period. A task is judged by itself, so a parent does not come with its children, nor they with it, nor a task with
- * those that block it: the kept task still names them.
+ * those it is linked to: a link goes with either of its tasks.
  *
  * A period includes both its days, and either end may be open. A record is in it when any of its days are: a task
  * from its start to its due day (the one it has, when it has one), a payment on the day it is expected and each day
@@ -29,6 +29,7 @@ import { peopleHolding, withAuthors } from './peopleNamed.ts';
 import type { GanttCost } from './cost.ts';
 import type { GanttItem, GanttPayment, GanttPerson, GanttPlan, IsoDate, TaskStatus, UnplacedPayment } from './plan.ts';
 import { itemByKey } from './planFacts.ts';
+import { linksAmong } from './planLinks.ts';
 import type { TaskPlaces } from './taskPlaces.ts';
 import type { PayDay } from './unsettled.ts';
 
@@ -157,7 +158,7 @@ function hoursKept(
 function recordsKept(plan: GanttPlan, isKept: (facts: Facts) => boolean, places: TaskPlaces): GanttPlan {
   const items = plan.items.filter((item) => isKept(ofItem(item)));
   const keys = new Set(items.map(({ key }) => key));
-  const kept: GanttPlan = { ...plan, items, worklogs: hoursKept(plan, isKept, places) };
+  const kept: GanttPlan = { ...plan, items, links: linksAmong(plan, keys), worklogs: hoursKept(plan, isKept, places) };
   if (plan.payments) kept.payments = plan.payments.filter((payment) => isKept(ofPayment(payment, plan.items)));
   if (plan.payDays) kept.payDays = plan.payDays.filter((payment) => isKept(ofPayment(payment, plan.items)));
   if (plan.unplaced) kept.unplaced = plan.unplaced.filter((payment) => isKept(ofUnplaced(payment)));

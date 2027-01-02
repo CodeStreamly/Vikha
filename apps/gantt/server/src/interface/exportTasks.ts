@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** A task as an exported file holds it, a tracker's or one kept in Vikha, with its history and its comments. */
+/**
+ * A task as an exported file holds it, a tracker's or one kept in Vikha, with its history and its comments, and a link
+ * between two.
+ */
 import { TASK_FIELDS, WORK_MEANINGS } from '@vikha/domain';
 import { z } from 'zod';
 import { TASK_STATUSES } from '../common/workspaceSettings.ts';
@@ -18,10 +21,10 @@ const MADE = { by: TEXT, agent: SAID.exactOptional(), comment: TEXT.exactOptiona
 /** A change of a task's day. */
 const DATE_CHANGE = z.object({ field: z.enum(['start', 'due']), from: TEXT, to: TEXT, at: TEXT, ...MADE });
 
-/** The fields a history names beside the planned days, in its own words for the type and the status. */
+/** The fields a history names beside the planned days, in its own words for the type and the status; `blocks` of old. */
 const FIELDS = z.enum([
   ...TASK_FIELDS.filter((field) => field !== 'start' && field !== 'due' && field !== 'kind' && field !== 'state'),
-  ...(['type', 'status', 'epic', 'began', 'closed'] as const),
+  ...(['type', 'status', 'epic', 'blocks', 'began', 'closed'] as const),
 ]);
 
 /** A value of a field. */
@@ -39,6 +42,23 @@ const FIELD_CHANGE = z.object({
   ...MADE,
   fromMeans: MEANS,
   toMeans: MEANS,
+});
+
+/** What is marked on a link or its line only where it is so. */
+const MARK = z.literal(true).exactOptional();
+
+/** A link of the task made or taken away. */
+const LINK_CHANGE = z.object({
+  field: z.literal('link'),
+  ...{ link: SAID.exactOptional(), kind: SAID, name: TEXT, side: z.enum(['from', 'to']) },
+  ...{ from: TEXT, to: TEXT, at: SAID, closed: MARK, known: MARK },
+  ...MADE,
+});
+
+/** A link between two tasks. */
+export const LINK = z.object({
+  ...{ id: TEXT, kind: SAID, from: TEXT, to: TEXT, by: TEXT, at: TEXT, agent: SAID.exactOptional() },
+  ...{ tracker: MARK, closed: MARK, open: z.boolean().exactOptional() },
 });
 
 /** A comment on a task. */
@@ -80,7 +100,7 @@ export const ITEM = z.object({
   /** Absent in a file written before the plan told it. */
   began: TEXT.default(null),
   closed: TEXT,
-  history: z.array(z.union([DATE_CHANGE, FIELD_CHANGE])),
+  history: z.array(z.union([DATE_CHANGE, FIELD_CHANGE, LINK_CHANGE])),
   labels: TEXTS.nullable(),
   loe: z.boolean().exactOptional(),
   invoice: z.boolean().exactOptional(),

@@ -31,7 +31,7 @@ import type { PayDay, PaymentOut } from '../src/unsettled.ts';
 export function makePlan(over: Partial<GanttPlan> = {}): GanttPlan {
   return {
     ...{ today: '2026-12-03', asOf: '2026-12-03T09:00', historyStart: '2026-01-01', taskUrlBase: '' },
-    ...{ people: [], timeOff: [], projects: [], items: [], worklogs: [] },
+    ...{ people: [], timeOff: [], projects: [], items: [], links: [], worklogs: [] },
     ...over,
   };
 }

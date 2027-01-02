@@ -6,6 +6,7 @@ import { test } from 'vitest';
 import type { GanttItem, GanttPlan } from '../src/plan.ts';
 import type { GanttProject } from '../src/project.ts';
 import { authorsIn, peopleHolding, withAuthors } from '../src/peopleNamed.ts';
+import { makeLink } from './links.ts';
 import {
   makeCardBy,
   makeCost,
@@ -35,6 +36,7 @@ function makeNamingPlan(): GanttPlan {
     timeOff: [makeTimeOff({ person: 'away' }), makeTimeOff({ log: [makeLogged('timeOff.approve', 'decider')] })],
     projects: [makeSite()],
     items: [makeWork({ assignee: 'assignee', history: [makeMoved('mover')] })],
+    links: [makeLink({ by: 'linker' })],
     worklogs: [makeWorklog({ person: 'logger' })],
     payments: [makePayment({ log: [makeLogged('receipt.add', 'receiver')] }), makePayment()],
     unplaced: [makeUnplaced({ log: [makeLogged('receipt.add', 'finder')] }), makeUnplaced()],
@@ -48,8 +50,19 @@ test('a plan’s records are of its projects’ teams, assignees, owners and who
   assert.deepEqual([...peopleHolding(makeNamingPlan())], ['member', 'assignee', 'logger', 'owner']);
 });
 
-test('a plan’s histories name whoever changed or decided anything it holds, a card and a time off too', () => {
-  const authors = ['mover', 'receiver', 'finder', 'buyer', 'renamer', 'decider', 'carder', 'switcher', 'dismisser'];
+test('a plan’s histories name whoever changed, linked or decided anything it holds, a card and a time off too', () => {
+  const authors = [
+    'mover',
+    'linker',
+    'receiver',
+    'finder',
+    'buyer',
+    'renamer',
+    'decider',
+    'carder',
+    'switcher',
+    'dismisser',
+  ];
   assert.deepEqual([...authorsIn(makeNamingPlan())], authors);
 });
 

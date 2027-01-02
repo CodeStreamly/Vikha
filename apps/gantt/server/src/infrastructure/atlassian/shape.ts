@@ -15,7 +15,7 @@
  * the category of that one. A name nothing tells of counts as one nobody began in.
  * Jira does not say that a change's `from` and `to` are ids of statuses, so one that is none falls back to the name.
  */
-import type { StatusCat, TaskStatus, WorkMeaning } from '@vikha/domain';
+import { STATUS_MEANS, type StatusCat, type TaskStatus, type WorkMeaning } from '@vikha/domain';
 import type { KeptWay, TrackerFields, TrackerSettings } from '../../domain/workspace.ts';
 import { own, type Basics } from './basics.ts';
 
@@ -66,16 +66,6 @@ const CATEGORY_STATUS: Readonly<Record<string, TaskStatus>> = { indeterminate: '
 /** Jira's status categories as the chart's. */
 const CATEGORIES: Readonly<Record<string, StatusCat>> = { new: 'todo', indeterminate: 'progress', done: 'done' };
 
-/** What each status of the chart means. */
-const MEANS: Readonly<Record<TaskStatus, WorkMeaning>> = {
-  'To Do': 'todo',
-  'In Progress': 'progress',
-  'In Review': 'review',
-  Blocked: 'blocked',
-  Done: 'done',
-  Canceled: 'canceled',
-};
-
 /**
  * The chart's status and category of the status the item stands in.
  *
@@ -110,11 +100,11 @@ function categoryOf({ id, name }: Named, { statusName, category }: Basics, liste
 
 /** What the status the item stands in means. */
 export function meansNow(found: Basics, shape: TrackerShape): WorkMeaning {
-  return MEANS[statusNow(found, shape)[0]];
+  return STATUS_MEANS[statusNow(found, shape)[0]];
 }
 
 /** What a status of the past meant, of an item that stands where these basics say. */
 export function meantBy(named: Named, found: Basics, { statuses, listed = {} }: TrackerShape): WorkMeaning {
   const known = own(statuses, named.name) ?? own(USUAL_SHAPE.statuses, named.name);
-  return MEANS[known ?? own(CATEGORY_STATUS, categoryOf(named, found, listed)) ?? 'To Do'];
+  return STATUS_MEANS[known ?? own(CATEGORY_STATUS, categoryOf(named, found, listed)) ?? 'To Do'];
 }

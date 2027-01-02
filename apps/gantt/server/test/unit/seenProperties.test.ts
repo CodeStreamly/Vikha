@@ -19,7 +19,9 @@ import {
   type GanttPlan,
   type RoleAct,
   type RoleKind,
+  type TaskLink,
 } from '@vikha/domain';
+import { without } from '../../src/domain/recording.ts';
 import { OWNERS_RIGHTS } from '../../src/domain/rights.ts';
 import { planSeen, type Viewer } from '../../src/domain/seen.ts';
 import { PROJECTS, someProjects } from '../drawnAccess.ts';
@@ -161,7 +163,7 @@ function isOpenPerson(plan: GanttPlan, one: Ticked, id: string): boolean {
 const DAY_ALONE = ['payDays', 'trigger', 'after', 'closed', 'amountWhy', 'awaitedSince'];
 
 /** What stands in place of what is not told: a history line's words, the marks that say less is told, a day alone. */
-const MARKS = ['money', 'paid', 'nameOnly', ...DAY_ALONE];
+const MARKS = ['money', 'paid', 'nameOnly', 'open', ...DAY_ALONE];
 const UNTOLD = ['', 'Payment changed', 'Procurement changed', 'Card changed', ...MARKS];
 
 /** What the viewer is sent of the plan, but for the days counted from what they see. */
@@ -202,6 +204,19 @@ test.prop([plans, excepted, teams, someTicks])(
   },
 );
 
-test.prop([plans, teams])('the owner is sent the whole plan', (plan, team) => {
-  assert.deepEqual(planSeen(plan, { rights: OWNERS_RIGHTS, team: new Set(team) }), plan);
-});
+/** The plan but for its links and the lines of its histories about them, which have a rule for everybody. */
+function withoutLinks(plan: GanttPlan): Omit<GanttPlan, 'links'> {
+  const items = plan.items.map((item) => ({ ...item, history: item.history.filter(({ field }) => field !== 'link') }));
+  return { ...without(plan, ['links']), items };
+}
+
+test.prop([plans, teams])(
+  'the owner is sent the whole plan, but for the links to a task that is nowhere',
+  (plan, team) => {
+    const seen = planSeen(plan, { rights: OWNERS_RIGHTS, team: new Set(team) });
+    assert.deepEqual(withoutLinks(seen), withoutLinks(plan));
+    const isKept = ({ from, to, tracker }: TaskLink): boolean =>
+      [from, to].filter((key) => key === 'gone:work').length < (tracker === true ? 2 : 1);
+    assert.deepEqual(seen.links, plan.links.filter(isKept));
+  },
+);

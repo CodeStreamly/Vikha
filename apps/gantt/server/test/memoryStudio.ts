@@ -69,6 +69,8 @@ export class MemoryStudio implements DemoContent {
   readonly projects = (): ReturnType<DemoContent['projects']> => this.owned;
   /** The tasks it keeps in them: none unless a test says. */
   readonly tasks: DemoContent['tasks'] = () => [];
+  /** The links between those: none unless a test says. */
+  readonly links: DemoContent['links'] = [];
   /** The payments it has not settled yet: none unless a test says. */
   readonly open: PaymentSent[] = [];
   /** The payments it has not settled yet, by the use case's name for them. */

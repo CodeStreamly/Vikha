@@ -58,8 +58,6 @@ interface Saving {
   readonly places: FilePlaces;
   /** Now, and the time zone the file is named in. */
   readonly now: () => { readonly at: Date; readonly zone: string };
-  /** That it was called off, in the viewer's language. */
-  readonly calledOff: () => string;
   readonly reporter: ErrorReporter;
 }
 
@@ -101,13 +99,13 @@ export class BackupKeeper {
     return { backupAt: this.#last.at, onBackup: () => this.save() };
   }
 
-  /** Save the data where the person chooses, and say what was saved; rejects with the reason to show. */
-  async save(): Promise<BackupResult> {
-    const { places, now, calledOff, reporter } = this.#saving;
+  /** Save the data where the person chooses, and say what was saved, null when they chose no place; rejects with the reason to show. */
+  async save(): Promise<BackupResult | null> {
+    const { places, now, reporter } = this.#saving;
     const { at, zone } = now();
     const moment = wallTimeOf(at.toISOString(), zone).replace('T', '-').replaceAll(':', '');
     const place = await places.choose(`vikha-${moment}.dump`);
-    if (place === null) throw new Error(calledOff());
+    if (place === null) return null;
     return await reported(reporter, 'save all of the data', () => this.#kept(place));
   }
 

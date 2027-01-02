@@ -10,6 +10,7 @@
  * milestone over it is, is not kept: it is the nearest task over it up the chain of parents.
  */
 import type { IsoDate } from './days.ts';
+import type { LinkStood, LinkTold } from './links.ts';
 import type { WorkMeaning } from './work.ts';
 
 /** What the form of a task kept in Vikha holds: the whole of what a person says of one. */
@@ -42,8 +43,6 @@ export interface TaskDraft {
   estimate: number | null;
   /** Hours left; kept on the level under a task only. */
   remaining: number | null;
-  /** The keys of the tasks it blocks. */
-  blocks: string[];
   /** Done with AI; null for not said. */
   ai: true | null;
   description: string | null;
@@ -79,7 +78,7 @@ export interface TaskAdding {
   readonly task: NewTask;
   readonly comment: string | null;
   /** The id whoever makes it gives this one making (a UUID): asked again with it, the task already made is the answer. */
-  readonly id?: string;
+  readonly id?: string | undefined;
 }
 
 /** A task changed: the fields that change, as they were read and as they are to be, and why. */
@@ -102,8 +101,12 @@ export interface CommentAdding {
 /**
  * A field as a task's history names it: its type and its status by the word the chart has for them, and the task over
  * it as `epic` for a task under a milestone, as `parent` for one under a task.
+ *
+ * @remarks
+ * `blocks`, the keys of the tasks it blocks, is in lines of before links alone.
  */
-export type TaskHistoryField = Exclude<TaskField, 'kind' | 'state'> | 'type' | 'status' | 'epic' | keyof WorkDays;
+export type TaskHistoryField =
+  Exclude<TaskField, 'kind' | 'state'> | 'type' | 'status' | 'epic' | 'blocks' | keyof WorkDays;
 
 /** A value of a field in a task's history: a status and a type by what they were called that day. */
 export type TaskValue = string | number | boolean | string[] | null;
@@ -136,8 +139,19 @@ export interface FieldChange extends TaskChangeBy {
   toMeans?: WorkMeaning;
 }
 
+/** One link of a task kept in Vikha made or taken away; each of its two tasks has a line of its own. */
+export interface LinkChange extends TaskChangeBy, LinkTold {
+  at: string;
+  /**
+   * Where the other task stood last; null where it stood nowhere, absent where nothing says.
+   *
+   * @security whoever reads the plan - kept with the line to tell who may know of that task, and never sent
+   */
+  stood?: LinkStood | null;
+}
+
 /** One line of a task's history. */
-export type TaskChange = DateChange | FieldChange;
+export type TaskChange = DateChange | FieldChange | LinkChange;
 
 /** A comment on a task, never changed afterwards. */
 export interface ItemComment {

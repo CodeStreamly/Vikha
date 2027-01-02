@@ -35,6 +35,7 @@ import { makeWorkspaceChanging, makeKey, makeTeamToml, makeWorkspaceDraft } from
 import { twoWorkspaces, withDatabase, withMigrated } from './databases.ts';
 import { heldBy, workspaceTables } from './quillbrook.ts';
 import { connectTrackers } from './trackedWorkspaces.ts';
+import { SILENT, UNWRITTEN } from './workspaceTables.ts';
 import {
   clientsConnected,
   decisionsMade,
@@ -47,15 +48,6 @@ import {
 } from './workspaceWrites.ts';
 
 vi.mock('../../src/infrastructure/http.ts', async (original) => (await import('./offline.ts')).offline(original));
-
-/**
- * The workspace tables no open page follows, by name: a write in them tells nothing.
- *
- * @remarks
- * The mark a page follows (`src/domain/seenMark.ts`) is read from none: a note on a person is its author's alone (#12),
- * a tracker's tasks are told once the plan is drawn from them (#235), a visit with the list of workspaces (#388).
- */
-const SILENT = ['person_notes', 'tracker_pulls', 'tracker_tasks', 'workspace_visits'];
 
 /** Every write the stores make of what a page shows of the workspace, in an order in which each one can be made. */
 function writesIn(db: Kysely<Database>, id: string): Write[] {
@@ -159,7 +151,7 @@ test('AC1: every write in a workspace tells it once, and no table a page is read
         writes.map(([name]) => [name, 1]),
       );
       const tables = [...(await workspaceTables(db)), 'workspaces'];
-      assert.deepEqual([...touched, ...SILENT].sort(), tables.sort());
+      assert.deepEqual([...touched, ...SILENT, ...UNWRITTEN].sort(), tables.sort());
     });
   });
 }, 120_000);

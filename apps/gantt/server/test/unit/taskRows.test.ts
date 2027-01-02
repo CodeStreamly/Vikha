@@ -25,6 +25,7 @@ import { makeChoice } from '../priorities.ts';
 const makeLineRow = (over: Partial<Parameters<typeof changeOf>[0]> = {}): Parameters<typeof changeOf>[0] => ({
   ...{ task_id: 'task-1', field: 'title', was: 'Cart', becomes: 'Pay', was_means: null, becomes_means: null },
   ...{ by_person: 'pm-1', agent: null, at: '2026-12-03 14:05:00', comment: null },
+  ...{ link_id: null, link_kind: null, link_name: null, link_side: null, stood: null },
   ...over,
 });
 
@@ -57,7 +58,6 @@ function taskIn(over: Parameters<typeof makeTaskRow>[0]): OwnTask {
   const keys = {
     keyOf: new Map([['task-1', 'ACME-1']]),
     formerOf: new Map<string, string[]>(),
-    blocksOf: new Map<string, string[]>(),
   };
   return taskOf(makeTaskRow(over), keys, known);
 }

@@ -33,7 +33,7 @@ import {
 } from '../common/workspaceSettings.ts';
 import { read } from './bodies.ts';
 import { MONEY } from './exportMoney.ts';
-import { ITEM } from './exportTasks.ts';
+import { ITEM, LINK } from './exportTasks.ts';
 
 /** A text that is always there. */
 const SAID = z.string();
@@ -152,6 +152,8 @@ const EXPORT: z.ZodType<WorkspaceExport> = z.object({
     timeOff: z.array(AWAY),
     projects: z.array(PROJECT),
     items: z.array(ITEM),
+    /** Absent in a file written before tasks were linked by kinds. */
+    links: z.array(LINK).default([]),
     worklogs: z.array(WORKLOG),
     work: WORK.exactOptional(),
   }),

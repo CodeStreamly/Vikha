@@ -12,7 +12,8 @@ import type { WindowTask, WindowTaskChange } from '../../../src/application/ownT
 import { OwnTasksKeeper } from '../../../src/application/ownTasks.ts';
 import { ConflictError } from '../../../src/application/ports.ts';
 import { openDesignSystem } from '../../designSystem.ts';
-import { FakeOwnTasks, makeOpenedShop, makeOwnTask } from '../../ownTasks.ts';
+import { FakeOwnTasks } from '../../fakeOwnTasks.ts';
+import { makeOpenedShop, makeOwnTask } from '../../ownTasks.ts';
 import { MOVED_TWICE, RENAMED, ShopPage } from '../../shopPage.ts';
 
 const design = await openDesignSystem();
@@ -27,9 +28,6 @@ function openShop(refusals = 0): ShopPage {
     items: [makeOwnTask()],
     work: USUAL_WORK,
     store: (server) => ({
-      newId: () => server.newId(),
-      add: (asked) => server.add(asked),
-      comment: (key, asked) => server.comment(key, asked),
       change: (key, asked) => {
         left -= 1;
         return left < 0 ? server.change(key, asked) : Promise.reject(new Error('No answer'));

@@ -18,6 +18,7 @@ const RULED: ReadonlySet<string> = new Set<keyof GanttPlan>([
   'timeOff',
   'projects',
   'items',
+  'links',
   'worklogs',
   'paymentsAsOf',
   'payments',

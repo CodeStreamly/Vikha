@@ -12,7 +12,8 @@ import { prepare } from '../src/domain/plan.ts';
 import { mountPage } from '../src/presentation/ganttPage.ts';
 import type { openDesignSystem } from './designSystem.ts';
 import { makePageDeps } from './drawing.ts';
-import { FakeOwnTasks, makeOpenedShop } from './ownTasks.ts';
+import { FakeOwnTasks } from './fakeOwnTasks.ts';
+import { makeOpenedShop } from './ownTasks.ts';
 import { makePressedPage, stretchBrowser } from './pressing.ts';
 import { makeSignedInHere } from './signingIn.ts';
 
@@ -32,17 +33,22 @@ export async function openDrawnShop(
   stretchBrowser();
   const server = new FakeOwnTasks(items, USUAL_WORK);
   const tasks = new OwnTasksKeeper(server);
+  const opened = (): ReturnType<typeof makeOpenedShop> => {
+    const shop = makeOpenedShop([...server.tasks.values()], USUAL_WORK);
+    return { ...shop, plan: { ...shop.plan, links: server.links.all() } };
+  };
   const host = { document: { getElementById: () => ({}) }, React, Vikha: design };
   const draw = mountPage({
     ...makePageDeps({ ...host, ReactDOM: { createRoot: () => ({ render: page.draw }) } }),
     onItemSave: (next, change) => tasks.save(next, change),
-    onRefresh: () => Promise.resolve({ data: prepare(makeOpenedShop([...server.tasks.values()], USUAL_WORK).plan) }),
+    onLinkSave: (link, change) => tasks.saveLink(link, change),
+    onRefresh: () => Promise.resolve({ data: prepare(opened().plan) }),
     hearing: [tasks],
     signedIn: makeSignedInHere(),
   });
   const readAgain = (): Promise<void> =>
     page.settled(() => {
-      draw(makeOpenedShop([...server.tasks.values()], USUAL_WORK), {});
+      draw(opened(), {});
       return Promise.resolve();
     });
   await readAgain();

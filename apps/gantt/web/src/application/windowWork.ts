@@ -5,9 +5,10 @@
  * is read by.
  *
  * @remarks
- * Written out here and not taken from GanttApp's own types: a removal also says `was` and `each`, which those do not name.
+ * Written out here over the shared domain's entries and not taken from GanttApp's own types, whose entries also say what
+ * the server does not keep.
  */
-import type { TaskAnswer, TasksShown, WorkPriority, WorkStatus, WorkType } from '@vikha/domain';
+import type { LinkKind, TaskAnswer, TasksShown, WorkPriority, WorkStatus, WorkType } from '@vikha/domain';
 
 /** What a set of types and statuses, of the workspace or given to a project, is refused with. */
 export const NO_SETS = 'Vikha does not keep sets of types and statuses yet';
@@ -30,7 +31,7 @@ interface Unkept {
 }
 
 /** An entry as GanttApp's form was opened on it. */
-export type WindowEntry = WorkStatus | WorkType | WorkPriority | Unkept;
+export type WindowEntry = WorkStatus | WorkType | WorkPriority | LinkKind | Unkept;
 
 /** The tasks a person was shown before an entry went, as GanttApp tells them. */
 interface WindowShown {
@@ -45,9 +46,12 @@ export interface WindowWorkChange extends WindowShown {
   readonly action:
     | `work.${'add' | 'edit' | 'remove'}`
     | `set.${'add' | 'edit' | 'remove'}`
-    | `priority.${'add' | 'edit' | 'move' | 'remove'}`;
-  readonly list: 'statuses' | 'types' | 'fields' | 'sets' | 'priorities';
+    | `priority.${'add' | 'edit' | 'move' | 'remove'}`
+    | `linkKind.${'add' | 'edit' | 'remove' | 'restore'}`;
+  readonly list: 'statuses' | 'types' | 'fields' | 'sets' | 'priorities' | 'links';
   readonly id: string;
+  /** Of a priority added or changed: the person said in its form that a new task gets it. */
+  readonly first?: true;
   /** The ids as they stand after a move. */
   readonly order?: readonly string[];
   /** How many tasks the person was told a removal gives another entry. */

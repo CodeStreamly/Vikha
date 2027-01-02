@@ -15,7 +15,7 @@ function keeping(source: BackupSource = backupSource(), places = new MemoryPlace
   const reports = reporter();
   const moments = ['2026-12-30T08:31:07Z', '2026-12-30T08:31:40Z'].map((at) => new Date(at));
   const now = (): { at: Date; zone: string } => ({ at: moments.shift() ?? assert.fail(), zone: 'Europe/Kyiv' });
-  const keeper = new BackupKeeper({ ...{ source, places, now }, calledOff: () => 'called off', reporter: reports });
+  const keeper = new BackupKeeper({ source, places, now, reporter: reports });
   return { places, reports, keeper };
 }
 
@@ -53,14 +53,15 @@ void test('the place is asked for before the server is, as a browser opens its w
   assert.deepEqual(asked, ['place', 'server']);
 });
 
-void test('when the person chooses no place, no file is made, and that is no failure of the page', async () => {
+void test('when the person chooses no place, no file is made, nothing is said and the last one stays', async () => {
   const { places, reports, keeper } = keeping({
     ...backupSource(),
     make: () => Promise.reject(new Error('a file was made')),
   });
   places.named = null;
-  await assert.rejects(keeper.save(), /^Error: called off$/u);
-  assert.deepEqual(reports.reports, []);
+  await keeper.open();
+  assert.equal(await keeper.save(), null);
+  assert.deepEqual([keeper.props().backupAt, reports.reports], ['2026-12-29T21:05:00Z', []]);
 });
 
 void test('a refusal of the server is said as it is, and the place is left with nothing in it', async () => {
@@ -129,7 +130,7 @@ void test('a server that could not be told is reported, and the file the person 
     ...backupSource(),
     kept: () => Promise.reject(new Error('HTTP 500')),
   });
-  assert.equal((await keeper.save()).file, 'my copy.dump');
+  assert.equal((await keeper.save())?.file, 'my copy.dump');
   assert.deepEqual([places.left, keeper.props().backupAt], [[], '2027-01-15T08:00:00.000Z']);
   assert.deepEqual(reports.reports, [['HTTP 500', { action: 'tell the server that the data was saved' }]]);
 });

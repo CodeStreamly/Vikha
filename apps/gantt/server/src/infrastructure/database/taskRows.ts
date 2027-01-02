@@ -7,26 +7,25 @@ import {
   WORK_MEANINGS,
   type FieldChange,
   type ItemComment,
-  type TaskChange,
   type TaskDraft,
   type TaskHistoryField,
 } from '@vikha/domain';
 import { sql, type Insertable, type RawBuilder, type Selectable } from 'kysely';
 import { z } from 'zod';
-import type { OwnTask, TaskLine } from '../../domain/ownTasks.ts';
+import type { KeptLine, OwnTask, TaskLine } from '../../domain/ownTasks.ts';
 import { minuteOf } from './connection.ts';
 import type { TaskTables } from './decisionTables.ts';
+import { linkColumns, linkLineOf } from './linkRows.ts';
 import { heldUnder } from './rows.ts';
 import type { WorkHeld } from './workHeld.ts';
 
 /** A task's row, but for what only the database reads. */
 export type TaskRow = Omit<Selectable<TaskTables['tasks']>, 'workspace_id' | 'asked_as' | 'created_at' | 'updated_at'>;
 
-/** The keys of tasks by the ids of their rows, those of each task's former ones, and the keys each blocks. */
+/** The keys of tasks by the ids of their rows, and those of each task's former ones. */
 export interface KeysHeld {
   readonly keyOf: ReadonlyMap<string, string>;
   readonly formerOf: ReadonlyMap<string, readonly string[]>;
-  readonly blocksOf: ReadonlyMap<string, readonly string[]>;
 }
 
 /** The id an entry of a list is known by, found by its row's. */
@@ -61,7 +60,7 @@ function hoursOf(text: string | null): number | null {
 }
 
 /** The form of the task in this row. */
-function draftOf(row: TaskRow, { keyOf, blocksOf }: KeysHeld, known: ListsKnown): TaskDraft {
+function draftOf(row: TaskRow, { keyOf }: Pick<KeysHeld, 'keyOf'>, known: ListsKnown): TaskDraft {
   const { title, project, labels, assignee, description, criteria, repo, components } = row;
   return {
     ...{ title, project, labels, assignee, description, criteria, repo, components },
@@ -72,7 +71,6 @@ function draftOf(row: TaskRow, { keyOf, blocksOf }: KeysHeld, known: ListsKnown)
     ...{ blockedNote: row.blocked_note, owner: row.answers_for, start: row.starts_on, due: row.due_on },
     ...{ notBefore: row.not_before, notAfter: row.not_after },
     ...{ estimate: hoursOf(row.estimate), remaining: hoursOf(row.remaining) },
-    blocks: [...(blocksOf.get(row.id) ?? [])],
     ai: row.with_ai ? true : null,
     agents: row.agents_off_at === null ? null : false,
   };
@@ -132,10 +130,15 @@ const CHANGED = [
   ...(['components', 'agents_off_by', 'agents_off_at', 'began_on', 'closed_on'] as const),
 ];
 
-/** The fields of a history but the two planned days, whose lines the chart reads with the day itself. */
+/**
+ * The fields of a history but the two planned days, whose lines the chart reads with the day itself.
+ *
+ * @remarks
+ * A line is kept for good: a field no form has any more, such as `blocks` of before links, is read on.
+ */
 const FIELDS = [
   ...TASK_FIELDS.filter((field) => field !== 'kind' && field !== 'state' && field !== 'start' && field !== 'due'),
-  ...(['type', 'status', 'epic', 'began', 'closed'] as const),
+  ...(['type', 'status', 'epic', 'blocks', 'began', 'closed'] as const),
 ] satisfies readonly TaskHistoryField[];
 
 /** A line of a history as its row keeps it. */
@@ -156,9 +159,10 @@ function meansOf({ was_means: was, becomes_means: becomes }: LineRow): Pick<Fiel
 }
 
 /** The line in this row. */
-export function changeOf(row: LineRow): TaskChange {
+export function changeOf(row: LineRow): KeptLine {
   const { field, was, becomes, by_person: by, agent, comment } = row;
   const made = { by, at: minuteOf(row.at), comment, ...(agent === null ? {} : { agent }) };
+  if (field === 'link') return { ...linkLineOf(row), ...made };
   if (field === 'start' || field === 'due') return { field, from: DAY.parse(was), to: DAY.parse(becomes), ...made };
   return {
     field: z.enum(FIELDS).parse(field),
@@ -180,6 +184,7 @@ export function lineRow(
     ...{ was: JSON.stringify(change.from), becomes: JSON.stringify(change.to) },
     ...{ was_means: was ?? null, becomes_means: becomes ?? null },
     ...{ by_person: change.by, agent: change.agent ?? null, at: change.at, comment: change.comment ?? null },
+    ...linkColumns(change.field === 'link' ? change : null),
   };
 }
 

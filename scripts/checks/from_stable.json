@@ -252,7 +252,7 @@
             "kind": "task",
             "state": "todo",
             "parent": "HARB-1",
-            "blocks": ["HARB-2"]
+            "blocks": []
           },
           "comment": null
         },
@@ -262,10 +262,12 @@
         "call": "POST /api/tasks/HARB-3",
         "body": {
           "was": {
-            "title": "Sign the contract"
+            "title": "Sign the contract",
+            "blocks": []
           },
           "task": {
-            "title": "Sign the bank's contract"
+            "title": "Sign the bank's contract",
+            "blocks": ["HARB-2"]
           },
           "comment": "The bank's own"
         },
@@ -639,6 +641,7 @@
     "tracker_pulls": "a tracker's answers, which only its service gives",
     "tracker_tasks": "a tracker's answers, which only its service gives",
     "project_rankings": "read from a page outside Vikha",
+    "task_links": "what a task blocked, kept before links and written no more",
     "invoices": "come with a file of payments",
     "night_updates": "written when a copy updates itself at night",
     "nbu_rates": "the official rates, read from outside",

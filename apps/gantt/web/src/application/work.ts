@@ -12,7 +12,7 @@ import type { WindowWork, WindowWorkChange } from './windowWork.ts';
 import { workAsked } from './workChange.ts';
 import { WorkRefusedError } from './workRefusals.ts';
 import { orReported } from './fallback.ts';
-import { openedAgain, type Opened, type Refreshed } from './loadPlan.ts';
+import { openedAgain, type Opened } from './loadPlan.ts';
 import { ConflictError, type ErrorReporter, type PlanSource } from './ports.ts';
 
 /** The workspace's statuses, types and priorities as the server keeps them. */
@@ -63,8 +63,6 @@ export class WorkKeeper {
   readonly #ports: WorkPorts;
   /** The plan last drawn; null before the first. */
   #opened: Opened | null = null;
-  /** The priority the page was last told a new task gets; null when it was told of none. */
-  #first: string | null = null;
 
   /** A keeper over these ports; nothing is shown yet. */
   constructor(ports: WorkPorts) {
@@ -73,16 +71,7 @@ export class WorkKeeper {
 
   /** Hear what plan is drawn anew. */
   show(opened: Opened | 'loading'): void {
-    if (opened === 'loading') return;
-    this.#opened = opened;
-    this.#first = opened.plan?.work?.priority ?? null;
-  }
-
-  /** The plan GanttApp refreshes to, the priority a new task gets heard on its way there. */
-  async refreshed(pulling: Promise<Refreshed>): Promise<Refreshed> {
-    const refreshed = await pulling;
-    this.#first = refreshed.data.work?.priority ?? null;
-    return refreshed;
+    if (opened !== 'loading') this.#opened = opened;
   }
 
   /**
@@ -94,11 +83,9 @@ export class WorkKeeper {
    */
   async save(work: WindowWork, change: WindowWorkChange): Promise<KeptLists> {
     try {
-      const asked = workAsked(work, change, this.#first);
+      const asked = workAsked(work, change);
       if (asked === null) throw new ConflictError(GONE);
-      const kept = await this.#ports.store.change(asked, change.comment);
-      this.#first = kept.priority;
-      return kept;
+      return await this.#ports.store.change(asked, change.comment);
     } catch (error: unknown) {
       if (!isOvertaken(error)) throw error;
       await orReported(() => this.#again(), this.#ports.reporter, { action: 'read the statuses and types again' });

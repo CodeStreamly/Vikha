@@ -85,7 +85,7 @@ void test('AC1, AC5: plan types its tasks, open and unplanned, their address, an
       ...{ 'items.0.key': 'DEMO-1', 'items.0.title': 'DEMO-1', 'items.0.type': 'task', 'items.0.project': 'p1' },
       ...{ 'items.0.parent': null, 'items.0.epic': null, 'items.0.start': null, 'items.0.due': null },
       ...{ 'items.0.status': 'To Do', 'items.0.cat': 'todo', 'items.0.assignee': null, 'items.0.estimate': null },
-      ...{ 'items.0.spent': null, 'items.0.closed': null, 'items.0.blocks': [], 'items.0.history': [] },
+      ...{ 'items.0.spent': null, 'items.0.closed': null, 'items.0.history': [] },
     },
   );
   assert.deepEqual(

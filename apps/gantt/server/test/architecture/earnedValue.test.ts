@@ -24,14 +24,21 @@ import {
   type GanttPlan,
   type ValueScope,
 } from '@vikha/domain';
-import { buildStudioPlan, crossed, day, designed, parentIn, someDay, tenths } from '../design.ts';
+import { buildStudioPlan, crossed, day, designed, linksOver, parentIn, someDay, tenths } from '../design.ts';
+import { makeMoved } from '../ownTasks.ts';
 import { makeEmptyPlan, makeMilestone } from '../planning.ts';
 
-/** The keys the drawn work goes under or blocks: two milestones, then work. */
+/** The keys the drawn work goes under or is linked by: two milestones, then work. */
 const KEYS = Array.from({ length: 9 }, (_, place) => `K-${String(place)}`);
 
 /** One of the drawn milestones. */
 const milestone = fc.constantFrom('K-0', 'K-1');
+
+/** What tells that work was under way on 20 Nov 2026 and then stopped: the day it began, and the move out of work. */
+const STOPPED: Partial<GanttItem> = {
+  began: '2026-11-20',
+  history: [makeMoved('progress', 'blocked', '2026-11-20T09:00')],
+};
 
 /** What of an item the rules read, drawn at random. */
 function makeDrawnItem(types: readonly GanttItem['type'][]) {
@@ -46,7 +53,7 @@ function makeDrawnItem(types: readonly GanttItem['type'][]) {
     cat: fc.constantFrom<GanttItem['cat'][]>('todo', 'progress', 'done'),
     status: fc.constantFrom<GanttItem['status'][]>('To Do', 'In Progress', 'Blocked', 'Done', 'Canceled'),
     estimate: fc.option(fc.oneof(tenths(80), fc.constantFrom(0, 8, 40)), { nil: null }),
-    blocks: fc.subarray(KEYS),
+    done: fc.constantFrom<Partial<GanttItem>[]>({}, STOPPED),
     invoice: fc.constantFrom(false, false, false, true),
     loe: fc.constantFrom(false, false, false, true),
   });
@@ -59,14 +66,15 @@ const plans = fc
     milestones: fc.tuple(makeDrawnItem(['epic']), makeDrawnItem(['epic'])),
     work: fc.array(makeDrawnItem(['story', 'task', 'bug', 'subtask', 'subtask']), { maxLength: 7 }),
     logs: fc.array(fc.tuple(day, tenths(30), fc.constantFrom(...KEYS)), { maxLength: 8 }),
+    ...{ links: linksOver(KEYS, 14) },
   })
-  .map(({ today, milestones, work, logs }) => {
+  .map(({ today, milestones, work, logs, links }) => {
     const drawn = [...milestones.map((one) => ({ ...one, epic: null, parent: null })), ...work];
     return makeEmptyPlan({
-      today,
+      ...{ today, links },
       projects: ['site', 'app'].map((id) => ({ id, name: `The ${id}`, priority: 1, team: [] })),
-      items: drawn.map((item, place) =>
-        makeMilestone({ ...item, key: `K-${String(place)}`, parent: parentIn(drawn, item) }),
+      items: drawn.map(({ done, ...item }, place) =>
+        makeMilestone({ ...item, ...done, key: `K-${String(place)}`, parent: parentIn(drawn, item) }),
       ),
       worklogs: logs.map(([date, hours, key]) => ({ person: 'p0', date, hours, key })),
     });
@@ -124,11 +132,12 @@ test('AC1: on the demo’s plan the earned value of every scope is the design sy
 });
 
 /** Each milestone's critical path and the overdue tasks, by the shared domain. */
-function ourMarks({ items, today }: GanttPlan): unknown {
+function ourMarks(plan: GanttPlan): unknown {
+  const { items, today } = plan;
   const milestones = items.filter(({ type }) => type === 'epic');
   const itemOf = itemByKey(items);
   const late = items.filter((item) => isOverdue(item, today, itemOf));
-  return [milestones.map(({ key }) => [...criticalPathOf(items, key)]), late.map(({ key }) => key)];
+  return [milestones.map(({ key }) => [...criticalPathOf(plan, key)]), late.map(({ key }) => key)];
 }
 
 /** The same by the bundle's own rules. */

@@ -9,7 +9,12 @@
 
 type Listener = (event: object) => void;
 
-/** The document every element here belongs to, as React asks for it: by `oninput` it knows that typing is told. */
+/**
+ * The document every element here belongs to, as React asks for it: by `oninput` it knows that typing is told.
+ *
+ * @remarks
+ * Nothing is found in it as a whole: no bar covers its lower edge, and no piece is told of by another's id.
+ */
 export const page = {
   ...{ nodeType: 9, nodeName: '#document', activeElement: null, defaultView: null, oninput: null },
   createElement: (name: string): Piece => new Piece(name),
@@ -17,6 +22,8 @@ export const page = {
   createTextNode: (text: string): Piece => new Piece('#text', text),
   addEventListener: (): void => undefined,
   removeEventListener: (): void => undefined,
+  querySelectorAll: (): Piece[] => [],
+  getElementById: (): null => null,
 };
 
 /** What a person does to the page that React is told of. */
@@ -162,6 +169,11 @@ class Piece {
 
   /** The page keeps no focus. */
   focus(): void {
+    return undefined;
+  }
+
+  /** All of it is in sight. */
+  scrollIntoView(): void {
     return undefined;
   }
 }

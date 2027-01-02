@@ -104,7 +104,7 @@ export function personWeeks(
 
 /** The keys on the critical path of a milestone of the plan, by the shared domain's rule. */
 export function criticalTasks(plan: GanttDataShape, milestone: string): Set<string> {
-  return criticalPathOf(plan.items, milestone);
+  return criticalPathOf({ items: plan.items, links: plan.links ?? [] }, milestone);
 }
 
 /** Whether the task is overdue on the day the page draws, by its day or its milestone's: the rule its problem is found by. */

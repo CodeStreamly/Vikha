@@ -1,9 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** The rows of the tasks kept in Vikha as a server holds them, read again only where they differ from what it holds. */
-import type { ItemComment, TaskChange } from '@vikha/domain';
+/**
+ * The rows of the tasks kept in Vikha and of the links between them as a server holds them, read again only where they
+ * differ from what it holds.
+ */
+import type { ItemComment } from '@vikha/domain';
 import { sql, type Kysely, type RawBuilder } from 'kysely';
+import type { KeptLine } from '../../domain/ownTasks.ts';
 import { HeldRecords } from './heldRecords.ts';
+import type { LinkRow } from './linkRows.ts';
 import { WorkspaceStore, type In, type Scope } from './queries.ts';
 import { linesBy } from './rows.ts';
 import type { Database } from './schema.ts';
@@ -15,40 +20,49 @@ interface KeyRead {
   readonly isPresent: boolean;
 }
 
-/** One task as read: its row, its keys in the order it got them, the keys it blocks, its history and its comments, oldest first. */
+/** One task as read: its row, its keys in the order it got them, its history and its comments, oldest first. */
 export interface TaskRead {
   /** When its row was made, in microseconds: the tasks stand in this order. */
   readonly madeAt: number;
   readonly row: TaskRow;
   readonly keys: readonly KeyRead[];
-  readonly blocks: readonly string[];
-  readonly history: readonly TaskChange[];
+  readonly history: readonly KeptLine[];
   readonly comments: readonly ItemComment[];
 }
 
 /** The tasks as read, by the ids of their rows. */
 export type TasksRead = ReadonlyMap<string, TaskRead>;
 
-/** The tasks of a workspace, held with what each owns; none is read yet. */
-export function noTasksHeld(): HeldRecords<TaskRead> {
-  return new HeldRecords({
-    own: 'tasks',
-    owned: [
-      ['task_keys', 'task_id'],
-      ['task_links', 'task_id'],
-      ['task_log', 'task_id'],
-      ['task_comments', 'task_id'],
-    ],
-  });
+/**
+ * What a server holds of a workspace's tasks, each with what it owns, and of the links between them, each by itself.
+ */
+export interface TasksKept {
+  readonly tasks: HeldRecords<TaskRead>;
+  readonly links: HeldRecords<LinkRow>;
+}
+
+/** The tasks and the links of a workspace of which none is read yet. */
+export function noTasksHeld(): TasksKept {
+  return {
+    tasks: new HeldRecords({
+      own: 'tasks',
+      owned: [
+        ['task_keys', 'task_id'],
+        ['task_log', 'task_id'],
+        ['task_comments', 'task_id'],
+      ],
+    }),
+    links: new HeldRecords({ own: 'kept_links', owned: [] }),
+  };
 }
 
 /** A store of one workspace that reads its tasks again only where they differ from what this server holds of them. */
 export class TasksHeldStore extends WorkspaceStore {
-  /** What this server holds of the workspace's tasks. */
-  protected readonly held: HeldRecords<TaskRead>;
+  /** What this server holds of the workspace's tasks and their links. */
+  protected readonly held: TasksKept;
 
   /** The store of this workspace's rows, over what is held of its tasks: nothing yet, unless it is given. */
-  constructor(db: Kysely<Database>, scope: Scope, held: HeldRecords<TaskRead> = noTasksHeld()) {
+  constructor(db: Kysely<Database>, scope: Scope, held: TasksKept = noTasksHeld()) {
     super(db, scope);
     this.held = held;
   }
@@ -66,7 +80,13 @@ const OF_TASK = [
 /** The columns of a line of a history that are read. */
 const OF_LINE = [
   ...(['task_id', 'field', 'was', 'becomes', 'was_means', 'becomes_means', 'by_person', 'agent', 'at'] as const),
-  'comment',
+  ...(['comment', 'link_id', 'link_kind', 'link_name', 'link_side', 'stood'] as const),
+] as const;
+
+/** The columns of a link that are read. */
+const OF_LINK = [
+  ...(['id', 'place', 'kind', 'from_task_id', 'from_key', 'to_task_id', 'to_key'] as const),
+  ...(['made_by', 'made_agent', 'made_at', 'removed_at'] as const),
 ] as const;
 
 /** The columns of a comment that are read. */
@@ -82,12 +102,11 @@ const ofTasks = (ids: readonly string[]): RawBuilder<boolean> => sql<boolean>`ta
 async function ownedBy(
   { db, scope }: In,
   ids: readonly string[],
-): Promise<{ readonly [Kind in 'keys' | 'blocks' | 'history' | 'comments']: ReadonlyMap<string, TaskRead[Kind]> }> {
+): Promise<{ readonly [Kind in 'keys' | 'history' | 'comments']: ReadonlyMap<string, TaskRead[Kind]> }> {
   const keys = db
     .selectFrom('task_keys')
     .select(['task_id', 'task_key', 'is_present'])
     .where('workspace_id', '=', scope);
-  const links = db.selectFrom('task_links').select(['task_id', 'blocks_key']).where('workspace_id', '=', scope);
   const lines = db.selectFrom('task_log').select(OF_LINE).where('workspace_id', '=', scope);
   const said = db.selectFrom('task_comments').select(OF_COMMENT).where('workspace_id', '=', scope);
   const theirs = ofTasks(ids);
@@ -97,7 +116,6 @@ async function ownedBy(
       key: row.task_key,
       isPresent: row.is_present,
     })),
-    blocks: linesBy(await links.where(theirs).orderBy('position').execute(), taskOf, (row) => row.blocks_key),
     history: linesBy(await lines.where(theirs).orderBy('place').execute(), taskOf, changeOf),
     comments: linesBy(await said.where(theirs).orderBy('place').execute(), taskOf, commentOf),
   };
@@ -115,13 +133,12 @@ async function tasksWith(at: In, ids: readonly string[]): Promise<TasksRead> {
     .where('workspace_id', '=', scope)
     .where(sql<boolean>`id = ANY(${ids}::uuid[])`)
     .execute();
-  const { keys, blocks, history, comments } = await ownedBy(at, ids);
+  const { keys, history, comments } = await ownedBy(at, ids);
   return new Map(
     rows.map(({ placed, ...row }) => [
       row.id,
       {
-        ...{ madeAt: Number(placed), row },
-        ...{ keys: ownOf(keys, row.id), blocks: ownOf(blocks, row.id) },
+        ...{ madeAt: Number(placed), row, keys: ownOf(keys, row.id) },
         ...{ history: ownOf(history, row.id), comments: ownOf(comments, row.id) },
       },
     ]),
@@ -131,4 +148,17 @@ async function tasksWith(at: In, ids: readonly string[]): Promise<TasksRead> {
 /** The tasks as they are now, only those read that differ from what is held. */
 export function tasksRead(at: In, held: HeldRecords<TaskRead>): Promise<TasksRead> {
   return held.now(at, (ids) => tasksWith(at, ids));
+}
+
+/** The links with these ids, those taken away too. */
+async function linksWith({ db, scope }: In, ids: readonly string[]): Promise<ReadonlyMap<string, LinkRow>> {
+  const links = db.selectFrom('kept_links').select(OF_LINK).where('workspace_id', '=', scope);
+  const rows = await links.where(sql<boolean>`id = ANY(${ids}::uuid[])`).execute();
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
+/** The links as they are now, in the order they were made, only those read that differ from what is held. */
+export async function linksRead(at: In, held: HeldRecords<LinkRow>): Promise<LinkRow[]> {
+  const links = await held.now(at, (ids) => linksWith(at, ids));
+  return [...links.values()].sort((one, other) => Number(one.place) - Number(other.place));
 }

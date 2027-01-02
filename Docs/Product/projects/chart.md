@@ -14,8 +14,8 @@ opens the tasks under it. A click opens what you see, and nothing is dragged.
   stripes are the days after its milestone, or a sub-task's task, has ended.
 - **«No milestone»** is the row of the work that stands under none.
 - **A diamond** is a milestone on its due day. Red with «!» is [late or at risk](milestone-date.md).
-- **A violet outline** is a milestone's critical path: the tasks that block one another up to the one finishing last.
-- **An arrow** goes from a task to the one it blocks. Red and dashed, the second starts before the first is over.
+- **A violet outline** is a milestone's critical path: the tasks that wait for the end of one another, up to the one finishing last.
+- **An arrow** goes to the task that [waits for the end](../tasks/links.md) of this one. Red and dashed, it starts sooner.
 - **A coin** is a [payment](../money/expected.md). A dotted line ties it to its milestone, or an advance to the day the
   work starts. One of no milestone stands alone, in the portfolio only. The key under the chart names its signs.
 - **Zoom**, from «Day» to «Quarter», changes the scale alone. While you compare with an earlier day, a hollow diamond
@@ -27,7 +27,7 @@ opens the tasks under it. A click opens what you see, and nothing is dragged.
   no payment.
 - **Who may.** Whoever has «Plan and dates» in their role, for the projects they are given: from the start every ready role
   but a client. Coins are for those who see money.
-- **With an agent.** `read_plan` gives the tasks, their days, what blocks what and the problems. It does not name the
+- **With an agent.** `read_plan` gives the tasks, their days, the links between them and the problems. It does not name the
   critical path or a project's SPI and CPI.
 
 ## Not yet

@@ -8,12 +8,14 @@ import {
   hoursLeft,
   type IsoDate,
   type ItemComment,
+  type LinkChange,
   type TaskChange,
   type TaskDraft,
   type WorkLists,
   type WorkStatus,
   type WorkType,
 } from '@vikha/domain';
+import type { KeptLink, LinkLine, LinksWritten } from './keptLinks.ts';
 import type { KeptWork, RankedWork } from './keptWork.ts';
 import { TaskRefusedError } from './taskRefusals.ts';
 
@@ -36,42 +38,56 @@ export interface OwnTask {
   readonly made: { readonly by: string; readonly at: string; readonly comment: string | null; readonly agent?: string };
 }
 
+/** One line of a task's history as it is kept: a field of it changed, or a link of it. */
+export type KeptLine = Exclude<TaskChange, LinkChange> | LinkLine;
+
 /** A task with everything done to it and said on it, oldest first. */
 export interface OwnTaskTold extends OwnTask {
-  readonly history: readonly TaskChange[];
+  readonly history: readonly KeptLine[];
   readonly comments: readonly ItemComment[];
   /** When anything of it last changed or was said on it. */
   readonly changedAt: string;
 }
 
-/** The workspace's tasks kept in Vikha with the lists they stand in, read at one moment. */
+/** The workspace's tasks kept in Vikha with their links and the lists they stand in, read at one moment. */
 export interface OwnTasks {
   readonly tasks: readonly OwnTaskTold[];
+  /** Every link there is, in the order they were made. */
+  readonly links: readonly KeptLink[];
   readonly work: RankedWork;
 }
 
-/** What a change of the tasks is made to: every task, the lists, and the projects kept in Vikha. */
+/** What a change of the tasks is made to: every task and link, the lists, and the projects kept in Vikha. */
 export interface TasksHeld {
   readonly tasks: readonly OwnTask[];
+  /** Every link there is, in the order they were made. */
+  readonly links: readonly KeptLink[];
+  /** The link with this id that was taken away, as it was; undefined for one that is there, and for none. */
+  readonly linkGone: (id: string) => KeptLink | undefined;
   readonly work: KeptWork;
   /** The key each project numbers its tasks by, by the project's id; null for one that has none. */
   readonly projects: ReadonlyMap<string, string | null>;
   /** Everything done to the task called by this key now, oldest first. */
-  readonly historyOf: (key: string) => readonly TaskChange[];
+  readonly historyOf: (key: string) => readonly KeptLine[];
 }
 
 /** One line of the history of the task with this key, made at a known minute. */
 export interface TaskLine {
   readonly key: string;
-  readonly change: TaskChange & { readonly at: string };
+  readonly change: KeptLine & { readonly at: string };
 }
 
-/** What a change of the tasks keeps: the tasks new or changed, whole, and the lines their histories get. */
+/**
+ * What a change of the tasks keeps: the tasks new or changed, whole, the links changed, and the lines the histories get,
+ * of a task that is not changed otherwise too.
+ */
 export interface TasksWritten {
   /** The key of the task the change is of. */
   readonly about: string;
   readonly tasks: readonly OwnTask[];
   readonly lines: readonly TaskLine[];
+  /** Absent when no link changes. */
+  readonly links?: LinksWritten;
 }
 
 /** The type and the status of a task. */

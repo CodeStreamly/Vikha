@@ -78,12 +78,13 @@ const QUILLBROOK_KEY = 'quillbrook-key';
 /** The id of the role only Quillbrook keeps. */
 export const QUILLBROOK_ROLE = 'R-1';
 
-/** Quillbrook as planted: its id, its agent key, and its client's id and grant. */
+/** Quillbrook as planted: its id, its agent key, its client's id and grant, and the id of the link between its tasks. */
 export interface Planted {
   readonly id: string;
   readonly key: string;
   readonly client: string;
   readonly grant: string;
+  readonly link: string;
 }
 
 /** The fixtures' payments file as Quillbrook's: each payment its client's, its title and 424,242 of its currency. */
@@ -192,7 +193,7 @@ async function quillbrookWork(db: Kysely<Database>, scope: Scope): Promise<void>
 }
 
 /** Quillbrook's settings, agent key and a client it allowed, with a code exchanged for tokens on the copy's entry. */
-async function quillbrookAgents(db: Kysely<Database>, id: string): Promise<Omit<Planted, 'id'>> {
+async function quillbrookAgents(db: Kysely<Database>, id: string): Promise<Omit<Planted, 'id' | 'link'>> {
   const stores = workspaceStores(db, scopeFor(id));
   await stores.settings.keep('{"motto": "Quillbrook motto"}', null);
   const line = { by: makeEmail('zora'), comment: '', summary: 'Quillbrook key issued' };
@@ -245,7 +246,11 @@ export async function plantQuillbrook(db: Kysely<Database>): Promise<Planted> {
   await new DbProfiles(db, scope).keep(makeEmail(), { name: 'Dana Quillbrook' });
   await quillbrookInvitation(db, id);
   await new DbVisits(db).keep(id, makeEmail(), '2026-12-03');
-  return { id, ...agents };
+  const [link = ''] = await namesOf(
+    db,
+    sql<Named>`SELECT id::text AS name FROM kept_links WHERE workspace_id = ${scope}`,
+  );
+  return { id, link, ...agents };
 }
 
 /** Every table of the database that names a workspace on each row, by name. */

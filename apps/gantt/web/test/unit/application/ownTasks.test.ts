@@ -43,7 +43,7 @@ void test('AC2: everything the form of a task says is sent, and the page holds i
   const page = openShop();
   const words = { title: 'Pay', description: 'By card', assignee: 'dev-1' };
   const days = { start: '2026-12-07', due: '2026-12-11' };
-  const limits = { notBefore: '2026-12-01', notAfter: '2026-12-31', blocks: ['AC-4'], ai: true };
+  const limits = { notBefore: '2026-12-01', notAfter: '2026-12-31', ai: true };
   const agents = { repo: 'acme/shop', criteria: ['It pays'], components: ['checkout'], agents: false as const };
   const marks = { priority: 'low' as const, labels: ['Launch'] };
   const [said, at] = [
@@ -91,7 +91,6 @@ const CHANGES: readonly [string, string, Partial<WindowTask>, object, object][] 
   ['no milestone', 'AC-1', { epic: null }, { parent: 'AC-2' }, { parent: null }],
   ['who answers for a milestone', 'AC-2', { owner: 'dev-1' }, { owner: null }, { owner: 'dev-1' }],
   ['an estimate', 'AC-4', { estimate: 8 }, { estimate: null }, { estimate: 8 }],
-  ['a block', 'AC-4', { blocks: ['AC-1'] }, { blocks: [] }, { blocks: ['AC-1'] }],
   ['another type', 'AC-1', { kind: 'bug' }, { kind: 'task' }, { kind: 'bug' }],
   ['a stop with no word of why', 'AC-1', { state: 'blocked' }, { state: 'todo' }, { state: 'blocked' }],
   ['a priority', 'AC-1', { priority: 'high' }, { priority: 'normal' }, { priority: 'high' }],
@@ -183,6 +182,13 @@ for (const [name, held, typed, asked] of HOURS) {
     assert.deepEqual(page.server.asked, [{ ...asked, comment: 'more to do' }]);
   });
 }
+
+void test('the hours left of a task blocked before anybody began it are said over none: nothing fixed its estimate yet', async () => {
+  const page = openShop(makeStarted({ state: 'blocked', status: 'Blocked', estimateAt: null }));
+  await page.edit('AC-4', { remaining: 4 });
+  assert.deepEqual(page.server.asked, [{ was: { remaining: null }, task: { remaining: 4 }, comment: null }]);
+  assert.equal(page.task('AC-4').remaining, 4);
+});
 
 void test('AC2: a card of work with hours nobody corrected is moved without a word of the hours', async () => {
   const page = openShop(makeStarted({ spent: 3 }));

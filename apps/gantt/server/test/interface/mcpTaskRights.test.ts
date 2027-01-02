@@ -112,7 +112,7 @@ test('AC2: one who reaches the tasks and not the plan reads the statuses, types 
   const dana = await tasking({ role: 'manager', access: { areas: { chart: 'none' } } });
   const [isError, lists] = await callerOf(dana)('read_statuses_and_types');
   const read = Object.keys(z.looseObject({}).parse(lists));
-  assert.deepEqual([isError, read], [false, ['statuses', 'types', 'priorities', 'priority', 'projects']]);
+  assert.deepEqual([isError, read], [false, ['statuses', 'types', 'priorities', 'priority', 'projects', 'links']]);
 });
 
 test('AC6: a project one does not see and its tasks are told as ones there are none of', async () => {

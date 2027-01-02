@@ -7,8 +7,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { GanttPlan } from '../src/plan.ts';
-import { filterPlan } from '../src/planFilter.ts';
+import { filterPlan, type PlanFilter } from '../src/planFilter.ts';
 import { taskPlacesOf } from '../src/taskPlaces.ts';
+import { makeLink, makeLinks } from './links.ts';
 import {
   makeCardBy,
   makeCost,
@@ -83,6 +84,25 @@ test('a kept task still names what blocks it, left out by the filter or outside 
     plan.items.map(({ key, blockedBy }) => [key, blockedBy]),
     [['AC-1', ['AC-2', 'ZZ-1']]],
   );
+});
+
+test('a link stays with either of its tasks the filter keeps, and goes when it keeps neither', () => {
+  const closed = makeLink({ id: null, to: null, closed: true, open: true });
+  const links = [
+    ...makeLinks(
+      ['AC-1', 'startAfterEnd', 'AC-2'],
+      ['AC-3', 'checks', 'AC-1'],
+      ['AC-1', 'startAfterEnd', 'ZZ-1'],
+      ['AC-3', 'related', 'AC-2'],
+    ),
+    closed,
+  ];
+  const items = [makeWork(), makeWork({ key: 'AC-2', status: 'Done' }), makeWork({ key: 'AC-3' })];
+  const plan = makePlan({ items, links });
+  const filters: readonly PlanFilter[] = [{ statuses: ['In Progress'] }, { task: 'AC-1' }, { task: 'AC-2' }, {}];
+  const kept = filters.map((filter) => filterPlan(plan, filter, ASKED).plan.links);
+  const [first, second, third, last] = links;
+  assert.deepEqual(kept, [links, [first, second, third, closed], [first, last], links]);
 });
 
 test('a period keeps only the days away in it', () => {

@@ -8,9 +8,8 @@ import assert from 'node:assert/strict';
 import { USUAL_WORK, type TaskDraft, type WorkLists } from '@vikha/domain';
 import { test } from 'vitest';
 import type { OwnTask, TasksWritten } from '../../src/domain/ownTasks.ts';
-import { changedTask, madeTask } from '../../src/domain/savingTasks.ts';
-import { TaskUnseenError } from '../../src/domain/taskRefusals.ts';
-import { makeHeldTasks, makeOwnTask, makeSight, makeTaskAdding, makeTaskChanging, makeTaskSaver } from '../ownTasks.ts';
+import { changedTask } from '../../src/domain/savingTasks.ts';
+import { makeHeldTasks, makeOwnTask, makeTaskChanging, makeTaskSaver } from '../ownTasks.ts';
 
 /** The usual lists with bugs that go through «To Do» and «Done» alone. */
 const FEW: WorkLists = {
@@ -78,18 +77,4 @@ test('AC3: hours said to be left of work cancelled before it began are told as f
     lines.map(({ change: { field, from, to } }) => [field, from, to]),
     [['remaining', null, 3]],
   );
-});
-
-test('AC3: a task may block one just made that the plan does not show yet, where the person sees its project', () => {
-  const late = makeTaskSaver(['ACME-1']);
-  const asking = (project: string, hidden: string[]): TasksWritten => {
-    const held = makeHeldTasks([makeOwnTask('ACME-1', { project }), makeOwnTask('ACME-2')]);
-    const change = { ...makeTaskChanging({ blocks: [] }, { blocks: ['ACME-1'] }), key: 'ACME-2' };
-    return changedTask(held, change, { ...late, sight: makeSight(['ACME-1', ...hidden]) });
-  };
-  assert.deepEqual(asking('harbor', []).tasks[0]?.draft.blocks, ['ACME-1']);
-  assert.throws(() => asking('pier', ['pier']), new TaskUnseenError('ACME-1'));
-  const making = { ...makeTaskAdding({ blocks: ['ACME-1'] }), key: 'ACME-3' };
-  const made = madeTask(makeHeldTasks([makeOwnTask('ACME-1')]), making, late);
-  assert.deepEqual(made.tasks[0]?.draft.blocks, ['ACME-1']);
 });

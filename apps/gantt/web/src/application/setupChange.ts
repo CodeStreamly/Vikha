@@ -6,56 +6,39 @@
  *
  * @remarks
  * The server keeps the name, the icon, the address, the tracker (its site, account, project, token, priorities page, fields and statuses),
- * the calendar, the team's connected one (`setupCalendar.ts`), the time zone, the public holidays, the AI, the automations and where problems go (`setupProblems.ts`). A part the window shows in a shape the server has no word
- * for (a status in the backlog's or the waiting column, a due or estimate field, all of the tracker's projects or
- * several, the AI turned on) is left as the
- * server holds it, so the window's setup after the save differs there and the save names it as not kept
- * (`setupParts.ts`).
+ * the time zone, the public holidays, the AI, the automations and where problems go (`setupProblems.ts`). A part the
+ * window shows in a shape the server has no word for (a status in the backlog's or the waiting column, a due or
+ * estimate field, the AI turned on) is left as the server holds it, so the window's setup after the save differs there
+ * and the save names it as not kept (`setupParts.ts`). The calendars time off is read from are no part of the window:
+ * every save leaves them as they are.
  */
 import {
   canonical,
-  type TaskStatus,
+  STATUS_MEANS,
+  TASK_STATUSES,
   type TrackerProjects,
   type WorkspaceAi,
   type WorkspaceChange,
   type WorkspaceHolidays,
   type WorkspaceView,
 } from '@vikha/domain';
-import type { GanttTask, PublicHoliday, WorkspaceSetup } from '../../../design-system/index.d.ts';
-import { calendarAfter, calendarAsked } from './setupCalendar.ts';
+import type { PublicHoliday, WorkspaceSetup } from '../../../design-system/index.d.ts';
 import { problemsAsked } from './setupProblems.ts';
 
-/** The board's column each of the chart's statuses is shown in. */
-const COLUMNS: Readonly<Record<TaskStatus, GanttTask['status']>> = {
-  'To Do': 'todo',
-  'In Progress': 'progress',
-  'In Review': 'progress',
-  Blocked: 'blocked',
-  Done: 'done',
-  Canceled: 'canceled',
-};
-
-/** The chart's status a column stands for, where it has one. */
-const STATUS_OF: ReadonlyMap<string, TaskStatus> = new Map([
-  ['todo', 'To Do'],
-  ['progress', 'In Progress'],
-  ['blocked', 'Blocked'],
-  ['done', 'Done'],
-  ['canceled', 'Canceled'],
-]);
-
-/** The tracker's statuses as the board's columns; none when the tracker's usual ones are read. */
+/**
+ * The tracker's statuses as the board's columns, each status of the chart in the one of its meaning; none when the
+ * tracker's usual ones are read.
+ */
 export function columnsOf(statuses: WorkspaceView['tracker']['statuses']): WorkspaceSetup['statuses'] {
-  return Object.fromEntries(Object.entries(statuses ?? {}).map(([name, status]) => [name, COLUMNS[status]]));
+  return Object.fromEntries(Object.entries(statuses ?? {}).map(([name, status]) => [name, STATUS_MEANS[status]]));
 }
 
-/** The statuses as set: the held one where its column stays, else the column's own; those with none left out. */
+/** The statuses as set, each as its column means; those of a column with no status left out, and as held when nothing is set anew. */
 function statusesOf(set: WorkspaceSetup['statuses'], held: WorkspaceView['tracker']['statuses']): TrackerStatuses {
   if (canonical(set) === canonical(columnsOf(held))) return held;
   return Object.fromEntries(
     Object.entries(set).flatMap(([name, column]) => {
-      const kept = held?.[name];
-      const status = kept !== undefined && COLUMNS[kept] === column ? kept : STATUS_OF.get(column);
+      const status = TASK_STATUSES.find((one) => STATUS_MEANS[one] === column);
       return status === undefined ? [] : [[name, status] as const];
     }),
   );
@@ -106,11 +89,8 @@ function holidaysOf({ holidays, daysOff }: WorkspaceSetup, held: WorkspaceHolida
   return { country: holidays, off: [...off], own: own.map((day) => ({ date: day.date, name: nameOf(day) })) };
 }
 
-/**
- * The change a saved setup asks of the server, over the settings it was opened with; `letIn` is the account let in to
- * its calendars since then, null when none was.
- */
-export function changeOf(next: WorkspaceSetup, view: WorkspaceView, letIn: string | null = null): WorkspaceChange {
+/** The change a saved setup asks of the server, over the settings it was opened with. */
+export function changeOf(next: WorkspaceSetup, view: WorkspaceView): WorkspaceChange {
   const { jira } = next;
   return {
     name: next.name,
@@ -125,8 +105,8 @@ export function changeOf(next: WorkspaceSetup, view: WorkspaceView, letIn: strin
       statuses: statusesOf(next.statuses, view.tracker.statuses),
     },
     token: jira.token === undefined || jira.token === '' ? null : jira.token,
-    calendar: next.calendar,
-    teamCalendar: calendarAsked(next.teamCalendar, view.teamCalendar, letIn),
+    calendar: view.calendar,
+    teamCalendar: null,
     timezone: next.tz,
     holidays: holidaysOf(next, view.holidays),
     ai: aiOf(next.ai, view.ai),
@@ -144,8 +124,6 @@ export function viewAfter(view: WorkspaceView, change: WorkspaceChange): Workspa
     logo: change.logo,
     address: change.address ?? view.address,
     tracker: { ...tracker, ...change.tracker, tokenSet: tracker.tokenSet || change.token !== null },
-    calendar: change.calendar,
-    teamCalendar: calendarAfter(view.teamCalendar, change.teamCalendar),
     timezone: change.timezone,
     holidays: change.holidays,
     ai: change.ai,

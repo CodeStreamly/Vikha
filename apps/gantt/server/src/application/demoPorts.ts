@@ -4,6 +4,7 @@
 import type {
   GanttCost,
   GanttReceipt,
+  LinkEnds,
   NewTask,
   PriorityAdding,
   ProblemRule,
@@ -68,7 +69,7 @@ interface DemoSaid {
   readonly text: string;
 }
 
-/** A task the studio keeps in Vikha: its project by its name, the tasks it names by the titles of those made before it. */
+/** A task the studio keeps in Vikha: its project by its name, the one over it by the title of one made before it. */
 export interface DemoTaskAsked {
   /** Who makes it. */
   readonly by: string;
@@ -79,6 +80,11 @@ export interface DemoTaskAsked {
   readonly moved: { readonly state: string; readonly comment: string } | null;
   /** The true days of its work, with the reason; absent when it began and closed as Vikha counts it. */
   readonly days?: Partial<WorkDays> & { readonly comment: string };
+}
+
+/** A link of one of the studio's own tasks, each end named by its title, a task of the tracker by its key, and who says it. */
+export interface DemoLinkAsked extends LinkEnds {
+  readonly by: string;
 }
 
 /** The priorities a project the studio keeps in Vikha works with, by its name, said as an agent says them. */
@@ -113,8 +119,10 @@ export interface DemoContent {
   readonly chosen: readonly DemoChoice[];
   /** The photos its people put in, each by their email. */
   readonly photos: readonly { readonly email: string; readonly picture: Picture }[];
-  /** The tasks of the projects it keeps in Vikha alone as that day has them, each after the ones it names. */
+  /** The tasks of the projects it keeps in Vikha alone as that day has them, each after the one over it. */
   tasks(day: string): readonly DemoTaskAsked[];
+  /** The links of those tasks, with one another and with the tracker's. */
+  readonly links: readonly DemoLinkAsked[];
   /** The payments it has not settled as that day has them, each of a project by its name. */
   unsettled(day: string): readonly PaymentSent[];
 }

@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { changeOf, viewAfter } from '../../../src/application/setupChange.ts';
 import { setupOf } from '../../../src/application/setupParts.ts';
 import { makeEmail } from '../../fixtures.ts';
-import { makeAutomation, makeWorkspaceChange, makeWorkspaceView } from '../../settingUp.ts';
+import { makeAutomation, makeTeamCalendar, makeWorkspaceChange, makeWorkspaceView } from '../../settingUp.ts';
 
 void test('the window’s setup as it opened asks for the settings as they run, its usual fields and statuses as none', () => {
   const view = makeWorkspaceView();
@@ -48,33 +48,36 @@ void test('a setup that says nothing of the projects sends none', () => {
   assert.deepEqual(changeOf({ ...shown, jira: unchosen }, view).tracker.projects, []);
 });
 
-void test('a status keeps its own name while its column stays, takes the column’s otherwise, and has none in the backlog', () => {
-  const tracker = {
-    ...makeWorkspaceView().tracker,
-    statuses: { Review: 'In Review' as const, Doing: 'In Progress' as const },
-  };
-  const view = makeWorkspaceView({ tracker });
+void test('a status is sent as its column means, in review too, and one in the backlog is not sent', () => {
+  const view = makeWorkspaceView();
   const statuses = {
-    Review: 'progress' as const,
-    Doing: 'done' as const,
-    Ideas: 'backlog' as const,
-    New: 'todo' as const,
+    ...{ Review: 'review' as const, Doing: 'progress' as const, Shipped: 'done' as const, New: 'todo' as const },
+    ...{ Stuck: 'blocked' as const, Dropped: 'canceled' as const, Ideas: 'backlog' as const },
   };
   assert.deepEqual(changeOf({ ...setupOf(view, null), statuses }, view).tracker.statuses, {
-    Review: 'In Review',
-    Doing: 'Done',
-    New: 'To Do',
+    ...{ Review: 'In Review', Doing: 'In Progress', Shipped: 'Done', New: 'To Do' },
+    ...{ Stuck: 'Blocked', Dropped: 'Canceled' },
   });
 });
 
-void test('a status with no name of its own takes its column’s, whichever column it is set to', () => {
-  const view = makeWorkspaceView();
-  const statuses = { Doing: 'progress' as const, Stuck: 'blocked' as const, Dropped: 'canceled' as const };
-  assert.deepEqual(changeOf({ ...setupOf(view, null), statuses }, view).tracker.statuses, {
-    Doing: 'In Progress',
-    Stuck: 'Blocked',
-    Dropped: 'Canceled',
-  });
+void test('a status in review stands in the column of its own, and a save that leaves it there asks nothing new', () => {
+  const statuses = { Review: 'In Review' as const, Doing: 'In Progress' as const };
+  const view = makeWorkspaceView({ tracker: { ...makeWorkspaceView().tracker, statuses } });
+  const shown = setupOf(view, null);
+  assert.deepEqual(
+    [shown.statuses, changeOf(shown, view).tracker.statuses],
+    [{ Review: 'review', Doing: 'progress' }, statuses],
+  );
+});
+
+void test('the calendars time off is read from are no part of the setup, and any save leaves them as they are', () => {
+  const view = makeWorkspaceView({ teamCalendar: makeTeamCalendar() });
+  const shown = setupOf(view, null);
+  const change = changeOf({ ...shown, name: 'Lumen Works' }, view);
+  const { calendar, teamCalendar } = viewAfter(view, change);
+  assert.deepEqual(['calendar' in shown, 'teamCalendar' in shown], [false, false]);
+  assert.deepEqual([change.calendar, change.teamCalendar], ['time-off@acme.example', null]);
+  assert.deepEqual([calendar, teamCalendar], ['time-off@acme.example', makeTeamCalendar()]);
 });
 
 void test('the fields are sent when both the server reads are chosen, else as they run', () => {

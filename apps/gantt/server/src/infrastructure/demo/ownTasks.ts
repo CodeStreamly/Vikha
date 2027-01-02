@@ -3,10 +3,10 @@
 /**
  * The tasks of the studio's own website, which it keeps in Vikha: two milestones, the work under them on every level,
  * what its people said on it, the true days of what was under way before, one task that waits for an answer and one
- * cancelled.
+ * cancelled; and the links between them.
  */
 import type { NewTask } from '@vikha/domain';
-import type { DemoTaskAsked } from '../../application/ports.ts';
+import type { DemoLinkAsked, DemoTaskAsked } from '../../application/ports.ts';
 import { addDays } from '../../domain/days.ts';
 import { mondayFrom } from './calendar.ts';
 import { OWN_PROJECT } from './ownProjects.ts';
@@ -15,12 +15,33 @@ import { studioFile } from './sources.ts';
 /** A task of the studio before its project is said: it stands in the status work starts from unless told otherwise. */
 type Asked = Pick<NewTask, 'title' | 'kind'> & Partial<NewTask>;
 
-/** The titles other tasks name. */
-const [SITE, BLOG, CASES, CALL] = [
+/** The titles other tasks and the links name. */
+const [SITE, BLOG, CASES, CALL, DEFECT] = [
   'New portfolio is online',
   'Studio blog is open',
   'Case study pages',
   'A visitor books a call',
+  'Contact form loses the phone number',
+];
+
+/** The titles the links alone name. */
+const [PAGE, LAYOUT, ARTICLE, NEWSLETTER] = [
+  'The page itself',
+  'Page layout',
+  'First article: how a brand book is made',
+  'Newsletter sign-up',
+];
+
+/** The brand book of a client, finished long ago and kept in the tracker: its key. */
+const BRAND_BOOK = 'DEMO-210';
+
+/** What the studio said of its tasks two by two: what waits for what, what came from what, and what is related. */
+export const STUDIO_LINKS: readonly DemoLinkAsked[] = [
+  { by: 'acct-theo', kind: 'startAfterEnd', from: CALL, to: DEFECT },
+  { by: 'acct-lee', kind: 'startAfterEnd', from: PAGE, to: LAYOUT },
+  { by: 'acct-omar', kind: 'endAfterEnd', from: CALL, to: PAGE },
+  { by: 'acct-sofia', kind: 'cameFrom', from: ARTICLE, to: BRAND_BOOK },
+  { by: 'acct-pm', kind: 'related', from: NEWSLETTER, to: DEFECT },
 ];
 
 /** Why the days of work older than the project's tasks are said. */
@@ -67,9 +88,9 @@ function portfolio(day: string, pm: string): DemoTaskAsked[] {
       ...{ labels: ['Launch', 'Client feedback'], ...during(21, 30) },
     }),
     asked('acct-theo', {
-      ...{ title: 'Contact form loses the phone number', kind: 'bug', parent: SITE, state: 'review' },
+      ...{ title: DEFECT, kind: 'bug', parent: SITE, state: 'review' },
       ...{ priority: 'high', labels: ['Client feedback'] },
-      ...{ assignee: 'acct-theo', description: phone, blocks: [CALL], ...during(-3, 4) },
+      ...{ assignee: 'acct-theo', description: phone, ...during(-3, 4) },
     }),
   ];
 }
@@ -77,11 +98,11 @@ function portfolio(day: string, pm: string): DemoTaskAsked[] {
 /** The pieces of the case study pages. */
 function pieces(day: string, pm: string): DemoTaskAsked[] {
   const [during, piece] = [spanIn(day), { kind: 'subtask', parent: CASES }];
-  const [layout, page, done] = ['Page layout', 'The page itself', during(-7, -3)];
+  const done = during(-7, -3);
   return [
     asked(
       'acct-lee',
-      { title: page, ...piece, assignee: 'acct-nadia', estimate: 16, ai: true, ...during(0, 11) },
+      { title: PAGE, ...piece, assignee: 'acct-nadia', estimate: 16, ai: true, ...during(0, 11) },
       {
         moved: { state: 'progress', comment: 'The layout is agreed' },
       },
@@ -89,8 +110,8 @@ function pieces(day: string, pm: string): DemoTaskAsked[] {
     asked(
       'acct-lee',
       {
-        ...{ title: layout, ...piece, state: 'done', assignee: 'acct-lee', estimate: 12, remaining: 0 },
-        ...{ blocks: [page], ...done },
+        ...{ title: LAYOUT, ...piece, state: 'done', assignee: 'acct-lee', estimate: 12, remaining: 0 },
+        ...done,
       },
       { days: { began: done.start, closed: done.due, comment: BEFORE } },
     ),
@@ -112,7 +133,7 @@ function blog(day: string, pm: string): DemoTaskAsked[] {
     asked(pm, { title: BLOG, kind: 'epic', owner: 'acct-sofia', ...during(28, 60) }),
     asked('acct-sofia', {
       ...{
-        title: 'First article: how a brand book is made',
+        title: ARTICLE,
         kind: 'task',
         parent: BLOG,
         state: 'blocked',
@@ -122,7 +143,7 @@ function blog(day: string, pm: string): DemoTaskAsked[] {
     }),
     asked(
       pm,
-      { title: 'Newsletter sign-up', kind: 'story', parent: BLOG, priority: 'low', labels: ['Writing'] },
+      { title: NEWSLETTER, kind: 'story', parent: BLOG, priority: 'low', labels: ['Writing'] },
       { moved: { state: 'canceled', comment: 'The blog comes first; we come back to it in the spring' } },
     ),
   ];

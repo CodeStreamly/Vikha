@@ -22,6 +22,7 @@ import {
 const NOT_KEPT = {
   fields: 'Vikha does not keep fields of a workspace’s own yet',
   sets: NO_SETS,
+  links: 'Vikha does not keep kinds of links of a workspace’s own yet',
 } as const;
 
 /** The status an entry is; null when it is another. */
@@ -78,19 +79,14 @@ function removalAsked(change: WindowWorkChange): WorkAsked | null {
  * The change to ask the server for, made on the entry as the form was opened on it.
  *
  * @remarks
- * Null when there is nothing to ask: no such entry, or a change that does not say what was there. `first` is the
- * priority the page was told a new task gets, null for none.
+ * Null when there is nothing to ask: no such entry, or a change that does not say what was there.
  *
  * @throws ComingLaterError for a list the server does not keep.
  */
-export function workAsked(
-  work: WindowWork,
-  change: WindowWorkChange,
-  first: string | null,
-): WorkAsked | PriorityAsked | null {
+export function workAsked(work: WindowWork, change: WindowWorkChange): WorkAsked | PriorityAsked | null {
   const { list, action } = change;
-  if (list === 'fields' || list === 'sets') throw new ComingLaterError(NOT_KEPT[list]);
-  if (list === 'priorities') return priorityAsked(work, change, first);
+  if (list === 'fields' || list === 'sets' || list === 'links') throw new ComingLaterError(NOT_KEPT[list]);
+  if (list === 'priorities') return priorityAsked(work, change);
   if (action === 'work.remove') return removalAsked(change);
   return list === 'types' ? typeAsked(work, change) : statusAsked(work, change);
 }

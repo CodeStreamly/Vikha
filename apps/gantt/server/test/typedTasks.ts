@@ -105,7 +105,6 @@ export function typed(isWrong: boolean): fc.Arbitrary<TaskDraft> {
     owner: fc.constantFrom(null, 'pm-1'),
     ...{ start: someDay, due: someDay, notBefore: someDay, notAfter: someDay },
     ...{ estimate: hours(least), remaining: hours(least) },
-    blocks: fc.uniqueArray(fc.constantFrom('K-3', 'K-4', ...(isWrong ? ['ACME-1'] : []))),
     ai: fc.constantFrom(null, true as const),
     ...{ description: words, criteria: entries, components: entries },
     repo: fc.constantFrom(null, 'acme/shop'),
@@ -137,6 +136,11 @@ export function kept(task: OwnTask, draft: TaskDraft): OwnTask {
 /** Whether the task was cancelled before its work began, with an estimate that has no day yet. */
 export function isGivenUp({ draft, estimateAt }: OwnTask): boolean {
   return draft.estimate !== null && estimateAt === null && standingOf(LISTS, draft).status.means === 'canceled';
+}
+
+/** Whether the task was held back before its work began, with an estimate that has no day yet. */
+export function isHeldBack({ draft, estimateAt }: OwnTask): boolean {
+  return draft.estimate !== null && estimateAt === null && standingOf(LISTS, draft).status.means === 'blocked';
 }
 
 /** Two forms of one task, one after another: of types on one level, an estimate that is fixed kept, the hours left said. */

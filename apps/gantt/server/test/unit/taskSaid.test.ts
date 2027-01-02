@@ -54,9 +54,9 @@ test('AC3: a project, a type, a status and the tasks named are the ids and the k
   assert.deepEqual(
     meantBy({
       ...{ project: 'harbor works', kind: 'Sub-task', state: 'IN PROGRESS' },
-      ...{ parent: 'old-1', blocks: ['acme-2', 'zz-9'] },
+      ...{ parent: 'old-1' },
     }),
-    { project: 'harbor', kind: 'subtask', state: 'progress', parent: 'NEW-1', blocks: ['ACME-2', 'zz-9'] },
+    { project: 'harbor', kind: 'subtask', state: 'progress', parent: 'NEW-1' },
   );
 });
 

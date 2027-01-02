@@ -3,7 +3,7 @@
 /**
  * What GanttApp saves through the server besides the settings: money, procurements, what the projects are called, what is
  * decided about the problems, the time off, people's cards, the viewer's own name and photo, the statuses and types of
- * the tasks, and the tasks kept in Vikha.
+ * the tasks, the tasks kept in Vikha and the links between them.
  */
 import type { GanttAppProps, JiraProjectList } from '../../../design-system/index.d.ts';
 import { saveCost } from '../application/costs.ts';
@@ -20,7 +20,7 @@ import type { WorkKeeper } from '../application/work.ts';
 /** Where each is kept, and where a failure to read a rate goes. */
 interface SavingDeps extends Omit<SavingStores, 'notes' | 'work' | 'tasks'> {
   readonly work: Pick<WorkKeeper, 'save'>;
-  readonly tasks: Pick<OwnTasksKeeper, 'save'>;
+  readonly tasks: Pick<OwnTasksKeeper, 'save' | 'saveLink'>;
   readonly reporter: ErrorReporter;
 }
 
@@ -40,6 +40,7 @@ export type SavingProps = Required<
     | 'onProfileSave'
     | 'onWorkSave'
     | 'onItemSave'
+    | 'onLinkSave'
   >
 >;
 
@@ -66,13 +67,16 @@ export function savingProps(deps: SavingDeps): SavingProps {
     onProfileSave: (person, patch) => own.save(person, patch),
     onWorkSave: (lists, change) => work.save(lists, change),
     onItemSave: (task, change) => tasks.save(task, change),
+    onLinkSave: (link, change) => tasks.saveLink(link, change),
   };
 }
 
 /** Only what GanttApp saves through, of everything the page is made from. */
 export function savedThrough(deps: SavingProps): SavingProps {
   const { onPaymentSave, getRate, onCostSave, onProjectSave, onJiraProjects, ...told } = deps;
-  const { onProblemSave, onMarkSave, onTimeOffSave, onPersonSave, onProfileSave, onWorkSave, onItemSave } = told;
-  const own = { onProblemSave, onMarkSave, onTimeOffSave, onPersonSave, onProfileSave, onWorkSave, onItemSave };
-  return { onPaymentSave, getRate, onCostSave, onProjectSave, onJiraProjects, ...own };
+  const { onProblemSave, onMarkSave, onTimeOffSave, onPersonSave, onProfileSave, ...kept } = told;
+  const { onWorkSave, onItemSave, onLinkSave } = kept;
+  const own = { onProblemSave, onMarkSave, onTimeOffSave, onPersonSave, onProfileSave };
+  const tasks = { onWorkSave, onItemSave, onLinkSave };
+  return { onPaymentSave, getRate, onCostSave, onProjectSave, onJiraProjects, ...own, ...tasks };
 }

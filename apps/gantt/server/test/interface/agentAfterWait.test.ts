@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { StoreAwayError } from '../../src/application/ports.ts';
 import { callWith, readCall, toolsWith } from '../authorizing.ts';
-import { danasClient, danasPlanClient, toldBy, type DanasClient } from '../grantPeople.ts';
+import { danasClient, danasClientOver, danasPlanClient, toldBy, type DanasClient } from '../grantPeople.ts';
 import { answeredAfter } from '../heldBody.ts';
 import { answeringAfter, makePicking, pickerOf } from '../picking.ts';
 import { makeEmptyPlan } from '../planning.ts';
@@ -22,6 +22,12 @@ const LEFT = {
   error: 'invalid_token',
   error_description:
     'The person who allowed this client is not in the workspace, or was never recorded: someone in it allows the client again',
+};
+
+/** What a client whose token opens nothing any more is told. */
+const WORN = {
+  error: 'invalid_token',
+  error_description: 'This token or key works no longer: renew the token, or take the key the workspace has now',
 };
 
 test('a call that ends after its person left is refused as one of a client with no place, and nothing is reported', async () => {
@@ -40,10 +46,42 @@ test('a call that ends after its token ran out is refused as one of a token to r
     return Promise.resolve();
   });
   assert.equal(answer.status, 401);
-  assert.deepEqual(await answer.json(), {
-    error: 'invalid_token',
-    error_description: 'This token or key works no longer: renew the token, or take the key the workspace has now',
+  assert.deepEqual(await answer.json(), WORN);
+});
+
+/** Dana's client, and what happens while its next call waits for the plan. */
+async function waitingClient(): Promise<{ client: DanasClient; during: (what: () => Promise<void>) => void }> {
+  let meanwhile = (): Promise<void> => Promise.resolve();
+  const last = async () => {
+    await meanwhile();
+    return { plan: makeEmptyPlan(), notes: [] };
+  };
+  const client = await danasClientOver(last, { role: 'manager' });
+  return {
+    client,
+    during: (what) => {
+      meanwhile = what;
+    },
+  };
+}
+
+test('a call whose client is let go while it waits for the plan is refused as the next one is', async () => {
+  const { client, during } = await waitingClient();
+  during(async () => {
+    await client.store.revokeGrant('client-2');
   });
+  const answer = await client.fetch(callWith('secret-2', 'read_plan'));
+  assert.deepEqual([answer.status, await answer.json()], [401, WORN]);
+  assert.equal((await client.fetch(callWith('secret-2', 'read_plan'))).status, 401);
+});
+
+test('a call that records, of a client that may only read by the time the plan has come, is refused', async () => {
+  const { client, during } = await waitingClient();
+  during(async () => {
+    await client.store.setRights('client-2', 'read');
+  });
+  const asked = { title: 'Call Acme', project: 'site', by: 'dev-1', comment: 'agreed' };
+  assert.match(await toldBy(client, 'create_task', asked), /^This client may only read/u);
 });
 
 test('a call that ends after its person was limited reads the plan as they see it then', async () => {

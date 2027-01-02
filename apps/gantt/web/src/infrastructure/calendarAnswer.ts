@@ -1,28 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/**
- * The team's calendar (#427) as the server answers it, in the settings and while it is being connected, narrowed from
- * `unknown`.
- */
-import type { AccountCalendar, OfferedCalendar, OfferedCalendars, TeamCalendar } from '@vikha/domain';
+/** The team's calendar (#427) as the server answers it in the settings, narrowed from `unknown`. */
+import type { AccountCalendar, TeamCalendar } from '@vikha/domain';
 import { everyOf, fieldOf, isTextOrNull, namedOf, oneOf, textOf } from './serverAnswer.ts';
 
 /** A calendar of the account a value holds; null when it is not one. */
 function calendarOf(value: unknown): AccountCalendar | null {
   const [named, right] = [namedOf(value), oneOf(['write', 'read'], fieldOf(value, 'right'))];
   return named === null || right === null ? null : { ...named, right };
-}
-
-/** A calendar offered a value holds, with how much time off it would begin; null when it is not one. */
-function offeredOf(value: unknown): OfferedCalendar | null {
-  const [calendar, events] = [calendarOf(value), fieldOf(value, 'events')];
-  return calendar === null || typeof events !== 'number' ? null : { ...calendar, events };
-}
-
-/** What an account offers, as a value holds it; null when it does not. */
-export function offeredCalendarsOf(value: unknown): OfferedCalendars | null {
-  const [account, calendars] = [textOf(value, 'account'), everyOf(fieldOf(value, 'calendars'), offeredOf)];
-  return account === null || calendars === null ? null : { account, calendars };
 }
 
 /** Why the calendar a value holds does not answer, null when it does; undefined when the value does not say. */

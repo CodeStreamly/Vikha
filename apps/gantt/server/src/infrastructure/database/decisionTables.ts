@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The tables of what people decided about the problems, each only ever added to, of what they are known by, of the
- * statuses, types and priorities a workspace's tasks have, and of the tasks kept in Vikha: each with its keys, its links, its
- * history and what was said on it; and of the number of the last change of all that.
+ * The tables of what people decided about the problems, each only ever added to, of the statuses, types and priorities a
+ * workspace's tasks have, and of the tasks kept in Vikha: each with its keys, its links, its history and what was said on
+ * it; and of the number of the last change of all that.
  */
-import type { PriorityColor, WorkLevel, WorkMeaning } from '@vikha/domain';
+import type { LinkSide, PriorityColor, WorkLevel, WorkMeaning } from '@vikha/domain';
 import type { ColumnType, Generated } from 'kysely';
-import type { Picture } from '../../domain/profile.ts';
 import type { CardTables } from './cardTables.ts';
 import type { TimeOffTables } from './timeOffTables.ts';
 import type { ChangingColumns, OwnedColumns, ProjectTables } from './updateTables.ts';
@@ -47,21 +46,6 @@ interface ItemMarksTable extends DecisionColumns {
   item: string;
   mark: string;
   is_on: boolean;
-}
-
-/** What one person chose to be known by in one workspace, by the address they sign in with. */
-export interface ProfilesTable {
-  /** The workspace the row belongs to. */
-  workspace_id: string;
-  email: string;
-  name: string | null;
-  picture_choice: ColumnType<'account' | 'none' | 'own', 'account' | 'none' | 'own' | undefined>;
-  picture: Buffer | null;
-  picture_type: Picture['type'] | null;
-  picture_version: string | null;
-  account_picture: string | null;
-  created_at: Generated<string>;
-  updated_at: string | null;
 }
 
 /** What a status, a type and a priority have in common: the place in its list, the word or the name. */
@@ -176,11 +160,24 @@ interface TaskNumbersTable extends ChangingColumns {
   is_shared: Generated<boolean>;
 }
 
-/** One task that waits for a task kept in Vikha, by its key. */
+/** One task that waited for a task kept in Vikha, as links were kept before; written no more. */
 interface TaskLinksTable extends OwnedColumns {
   task_id: string;
   blocks_key: string;
   position: number;
+}
+
+/** The ends of a link: each the id of a task kept in Vikha or the key of a tracker's, never both. */
+type EndColumn = 'from_task_id' | 'from_key' | 'to_task_id' | 'to_key';
+
+/** Who made a link and who took it away, and when: null where nobody said, the last three while the link is there. */
+type MadeColumn = `${'made' | 'removed'}_${'by' | 'agent' | 'at'}`;
+
+/** One link between two tasks. */
+interface KeptLinksTable extends ChangingColumns, Record<EndColumn | MadeColumn, string | null> {
+  /** Later links have higher places. */
+  place: Generated<string>;
+  kind: string;
 }
 
 /** What a line of a task's history and a comment on it both keep. */
@@ -192,7 +189,7 @@ interface SaidColumns extends OwnedColumns {
   at: string;
 }
 
-/** One field of a task changed. */
+/** One field of a task changed, or a link of it, which alone fills the last five. */
 interface TaskLogTable extends SaidColumns {
   field: string;
   was: ColumnType<unknown, string>;
@@ -201,6 +198,13 @@ interface TaskLogTable extends SaidColumns {
   becomes_means: WorkMeaning | null;
   by_person: string | null;
   comment: string | null;
+  link_id: string | null;
+  link_kind: string | null;
+  /** What the kind was called that day; null for one Vikha brings. */
+  link_name: string | null;
+  link_side: LinkSide | null;
+  /** Where the other task stood last, as JSON. */
+  stood: ColumnType<unknown, string | null>;
 }
 
 /** One comment on a task. */
@@ -216,6 +220,7 @@ export interface TaskTables {
   task_keys: TaskKeysTable;
   task_numbers: TaskNumbersTable;
   task_links: TaskLinksTable;
+  kept_links: KeptLinksTable;
   task_log: TaskLogTable;
   task_comments: TaskCommentsTable;
 }
@@ -227,13 +232,12 @@ interface WorkspaceChangesTable extends ChangingColumns {
 }
 
 /**
- * The tables of the projects, the time off, the people's cards, what was decided about problems, what people are known
- * by, the tasks' statuses, types and priorities and the tasks kept in Vikha, and the number of their last change, by name.
+ * The tables of the projects, the time off, the people, what was decided about problems, the tasks' statuses, types and
+ * priorities and the tasks kept in Vikha, and the number of their last change, by name.
  */
 export interface PlanTables extends ProjectTables, TimeOffTables, CardTables, WorkTables, TaskTables {
   problem_checks: ProblemChecksTable;
   problem_dismissals: ProblemDismissalsTable;
   item_marks: ItemMarksTable;
-  profiles: ProfilesTable;
   workspace_changes: WorkspaceChangesTable;
 }

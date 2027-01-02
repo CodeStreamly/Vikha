@@ -17,7 +17,6 @@ import { ConflictError } from '../../../src/application/ports.ts';
 import type { WindowWorkChange } from '../../../src/application/windowWork.ts';
 import { WorkKeeper, type KeptLists, type WorkStore } from '../../../src/application/work.ts';
 import { EntryChangedError, WorkRefusedError } from '../../../src/application/workRefusals.ts';
-import { prepare } from '../../../src/domain/plan.ts';
 import { plan, reporter } from '../../fixtures.ts';
 import { FakeWorkStore, makeKeptLists, makeOpenedWork } from '../../workLists.ts';
 
@@ -48,11 +47,16 @@ function makeOpenPage(store: WorkStore & { readonly lists: KeptLists }, failure:
   return { keeper, drawn, reports: reports.reports };
 }
 
-/** GanttApp's save of this priority called «Renamed» on these lists, nothing said of which one a new task gets. */
-function renamePriority(keeper: WorkKeeper, lists: KeptLists, id: string): Promise<KeptLists> {
+/** GanttApp's save of this priority called «Renamed» on these lists, by default with nothing said of a new task's. */
+function renamePriority(
+  keeper: WorkKeeper,
+  lists: KeptLists,
+  { id, ...said }: Pick<WindowWorkChange, 'first'> & { readonly id: string },
+): Promise<KeptLists> {
   const seen = lists.priorities.find((one) => one.id === id) ?? assert.fail(`no priority «${id}»`);
   const priorities = lists.priorities.map((one) => (one.id === id ? { ...one, name: 'Renamed' } : one));
-  return keeper.save({ ...lists, priorities }, makeChange({ action: 'priority.edit', list: 'priorities', id, seen }));
+  const change = makeChange({ action: 'priority.edit', list: 'priorities', id, seen, ...said });
+  return keeper.save({ ...lists, priorities }, change);
 }
 
 /** A store that refuses every change with this, holding Lumen Works' lists. */
@@ -178,7 +182,10 @@ void test('AC1: a priority added comes back among the lists under its own id, an
   const { keeper } = makeOpenPage(store);
   const [usual, later] = [makeKeptLists(), makePriority({ id: 'p1', name: 'Later' })];
   const wanted = { ...usual, priorities: [...usual.priorities, later], priority: 'p1' };
-  const added = await keeper.save(wanted, makeChange({ action: 'priority.add', list: 'priorities', id: 'p1' }));
+  const added = await keeper.save(
+    wanted,
+    makeChange({ action: 'priority.add', list: 'priorities', id: 'p1', first: true }),
+  );
   const kept = await keeper.save(makeRenamed(added, 'Montage'), makeChange({ id: 'cut', seen: cutCalled() }));
   const ids = ['high', 'normal', 'low', 'server-1'];
   assert.deepEqual(
@@ -190,42 +197,18 @@ void test('AC1: a priority added comes back among the lists under its own id, an
   );
 });
 
-void test('AC1: the priority a new task gets, renamed, leaves the one somebody chose for new tasks meanwhile', async () => {
+void test('AC1: the one a new task gets stays what it is at the server, until the person says it of another', async () => {
   const store = new FakeWorkStore(makeKeptLists());
   const { keeper } = makeOpenPage(store);
   store.lists = makeKeptLists({ priority: 'low' });
-  const kept = await renamePriority(keeper, makeKeptLists(), 'normal');
-  assert.deepEqual([kept.priority, kept.priorities[1]?.name], ['low', 'Renamed']);
-});
-
-void test('AC1: so it is where the page learned which one a new task gets from a save, or from a refresh', async () => {
-  const low = makeKeptLists({ priority: 'low' });
-  const saving = new FakeWorkStore(low);
-  const saved = makeOpenPage(saving).keeper;
-  const shown = await renamePriority(saved, makeKeptLists(), 'high');
-  saving.lists = { ...shown, priority: 'high' };
-  const refreshing = new FakeWorkStore(makeKeptLists({ priority: 'high' }));
-  const refreshed: WorkKeeper = makeOpenPage(refreshing).keeper;
-  const pulled = { data: { ...prepare(plan()), work: low } };
-  assert.equal(await refreshed.refreshed(Promise.resolve(pulled)), pulled);
-  const kept = [await renamePriority(saved, shown, 'low'), await renamePriority(refreshed, low, 'low')];
+  const renamed = await renamePriority(keeper, makeKeptLists(), { id: 'normal' });
+  const chosen = await renamePriority(keeper, { ...renamed, priority: 'high' }, { id: 'high', first: true });
   assert.deepEqual(
-    kept.map(({ priority }) => priority),
-    ['high', 'high'],
-  );
-});
-
-void test('AC1: a priority changed to be the one a new task gets is, as is one on a page that was told of none', async () => {
-  const [chosen, untold] = [new FakeWorkStore(makeKeptLists()), new FakeWorkStore(makeKeptLists({ priority: 'high' }))];
-  const page = makeOpenPage(untold).keeper;
-  page.show(makeOpenedWork(makeLumenWork()));
-  const kept = [
-    await renamePriority(makeOpenPage(chosen).keeper, makeKeptLists({ priority: 'low' }), 'low'),
-    await renamePriority(page, makeKeptLists(), 'normal'),
-  ];
-  assert.deepEqual(
-    kept.map(({ priority }) => priority),
-    ['low', 'normal'],
+    [renamed, chosen].map(({ priority, priorities }) => [priority, priorities.map(({ name }) => name)]),
+    [
+      ['low', [null, 'Renamed', null]],
+      ['high', ['Renamed', 'Renamed', null]],
+    ],
   );
 });
 

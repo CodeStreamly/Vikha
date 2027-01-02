@@ -29,8 +29,8 @@ function namedIn(history: readonly TaskChange[]): (string | null)[] {
 }
 
 /**
- * The ids of those the plan's histories name: of its tasks (whoever made or commented on one too), money, projects, time off and people's cards, and whoever
- * decided about its problems.
+ * The ids of those the plan's histories name: of its tasks (whoever made, linked or commented on one too), money,
+ * projects, time off and people's cards, and whoever decided about its problems.
  */
 export function authorsIn(plan: GanttPlan): Set<string | null> {
   const { payments = [], unplaced = [], costs = [], checks = [], dismissed = [] } = plan;
@@ -42,6 +42,7 @@ export function authorsIn(plan: GanttPlan): Set<string | null> {
       ...comments.map(({ by }) => by),
       ...[made?.by ?? [], agentsBy?.by ?? []].flat(),
     ]),
+    ...plan.links.map(({ by }) => by),
     ...logged.flatMap(({ log = [] }) => log.map(({ by }) => by)),
     ...[...checks, ...dismissed].map(({ by }) => by),
   ]);

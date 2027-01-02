@@ -47,6 +47,7 @@ const NEEDS: readonly Closed[] = [
   { method: 'POST', path: /^\/api\/costs$/, need: OF_COSTS.saved },
   { method: 'POST', path: /^\/api\/tasks$/, need: OF_TASKS.added },
   { method: 'POST', path: /^\/api\/tasks\//, need: OF_TASKS.changed },
+  { method: 'POST', path: /^\/api\/task-links(?:\/|$)/, need: OF_TASKS.changed },
   { method: 'POST', path: /^\/api\/updates$/, need: OF_SETTINGS.changed, copys: 'starts an update' },
   { method: 'POST', path: /^\/api\/updates\/check$/, need: OF_SETTINGS.changed, copys: 'asks for new releases' },
   { method: 'PUT', path: /^\/api\/updates\/channel$/, need: OF_SETTINGS.changed, copys: 'changes the update channel' },

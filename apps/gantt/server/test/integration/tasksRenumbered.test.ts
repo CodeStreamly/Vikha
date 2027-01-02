@@ -28,7 +28,7 @@ import {
   runFile,
   withWorkspace,
 } from './databases.ts';
-import { changed, harborIn, made, waitsFor } from './savedTasks.ts';
+import { blocking, changed, harborIn, made, waitsFor } from './savedTasks.ts';
 
 /** The migration that keeps a counter a start. */
 const NUMBERS = '20261227184114_task_numbers_by_project.sql';
@@ -53,13 +53,16 @@ async function rekeyed(projects: DbProjects, code: string, seen: number): Promis
 
 /** Every task by the keys it has and had, and what it blocks. */
 async function called(tasks: DbTasks): Promise<unknown[]> {
-  return (await tasks.all()).tasks.map(({ key, formerKeys, draft }) => [key, formerKeys, draft.blocks]);
+  const all = await tasks.all();
+  const blockedBy = (key: string): string[] => all.links.filter(({ to }) => to === key).map(({ from }) => from);
+  return all.tasks.map(({ key, formerKeys }) => [key, formerKeys, blockedBy(key)]);
 }
 
 test('#816 AC1, AC3: a new key numbers every task anew with what it blocks, and going back gives the numbers back', async () => {
   await withWorkspace(async (db) => {
     const { projects, tasks } = await keyedIn(db);
-    assert.deepEqual([await made(tasks), await made(tasks, makeTaskAdding({ blocks: ['VH-1'] }))], ['VH-1', 'VH-2']);
+    assert.deepEqual([await made(tasks), await made(tasks)], ['VH-1', 'VH-2']);
+    await blocking(tasks, 'VH-2', ['VH-1']);
     assert.deepEqual(await rekeyed(projects, 'HB', 1), [{ start: 'VH', project: 'harbor' }]);
     assert.deepEqual(await called(tasks), [
       ['HB-1', ['VH-1'], []],

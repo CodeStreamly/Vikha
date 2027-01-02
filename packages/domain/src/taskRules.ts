@@ -12,6 +12,7 @@
 import { canonical } from './canonical.ts';
 import type { ItemType, StatusCat, TaskStatus } from './plan.ts';
 import type { KeptTask, TaskDraft, TaskField } from './task.ts';
+import { isUnbegun } from './taskDays.ts';
 import { isLabelLong, labelsKept } from './taskLabels.ts';
 import type { WorkLevel, WorkMeaning } from './work.ts';
 
@@ -33,7 +34,6 @@ export const TASK_FIELDS = [
   'notAfter',
   'estimate',
   'remaining',
-  'blocks',
   'ai',
   'description',
   'criteria',
@@ -47,12 +47,12 @@ export const EMPTY_TASK: TaskDraft = {
   ...{ title: '', project: null, kind: '', state: '', parent: null, blockedNote: null },
   ...{ priority: null, labels: null },
   ...{ assignee: null, owner: null, start: null, due: null, notBefore: null, notAfter: null },
-  ...{ estimate: null, remaining: null, blocks: [], ai: null, description: null },
+  ...{ estimate: null, remaining: null, ai: null, description: null },
   ...{ criteria: null, repo: null, components: null, agents: null },
 };
 
 /** What can be wrong with a field of the form by itself. */
-export type TaskWrong = 'empty' | 'beforeStart' | 'beforeNotBefore' | 'number' | 'self' | 'long';
+export type TaskWrong = 'empty' | 'beforeStart' | 'beforeNotBefore' | 'number' | 'long';
 
 /** What is wrong with a draft, by field; nothing when it may be kept. */
 export type TaskProblem = Partial<Record<TaskField, TaskWrong>>;
@@ -107,8 +107,8 @@ function isBefore(later: string | null, earlier: string | null): boolean {
   return later !== null && earlier !== null && later < earlier;
 }
 
-/** What is wrong with the draft of a task of this level, by field; `key` is the task's own, null for one to make. */
-export function taskProblems(draft: TaskDraft, level: WorkLevel, key: string | null): TaskProblem {
+/** What is wrong with the draft of a task of this level, by field. */
+export function taskProblems(draft: TaskDraft, level: WorkLevel): TaskProblem {
   const wrong: readonly (readonly [TaskField, TaskWrong, boolean])[] = [
     ['title', 'empty', draft.title.trim() === ''],
     ['project', 'empty', draft.project === null],
@@ -117,7 +117,6 @@ export function taskProblems(draft: TaskDraft, level: WorkLevel, key: string | n
     ['notAfter', 'beforeNotBefore', isBefore(draft.notAfter, draft.notBefore)],
     ['estimate', 'number', isNoHours(draft.estimate)],
     ['remaining', 'number', isNoHours(draft.remaining)],
-    ['blocks', 'self', key !== null && draft.blocks.includes(key)],
     ['labels', 'long', level === 'task' && draft.labels?.some(isLabelLong) === true],
   ];
   return Object.fromEntries(wrong.filter(([, , isWrong]) => isWrong).map(([field, why]) => [field, why]));
@@ -162,7 +161,6 @@ export function taskKept(draft: TaskDraft, level: WorkLevel, means: WorkMeaning)
     ...OF_LEVELS,
     title: draft.title.trim(),
     blockedNote: means === 'blocked' ? words(draft.blockedNote) : null,
-    blocks: [...new Set(draft.blocks)],
     description: words(draft.description),
     ...ofLevel(draft, level),
   };
@@ -180,14 +178,9 @@ interface Estimated {
   readonly means: WorkMeaning;
 }
 
-/** Whether work in a status of this meaning has not started. */
-export function isBeforeStart(means: WorkMeaning): boolean {
-  return drawnMeaning(means).cat === 'todo';
-}
-
-/** Whether the estimate changes no more: work started with it, and only the hours left change from then on. */
+/** Whether the estimate changes no more: work began with it, and only the hours left change from then on. */
 export function isEstimateFixed({ estimate, estimateAt, means }: Estimated): boolean {
-  return estimateAt !== null || (estimate !== null && !isBeforeStart(means));
+  return estimateAt !== null || (estimate !== null && !isUnbegun(means));
 }
 
 /**

@@ -15,7 +15,7 @@ What you can do about one: [Deciding on a problem](deciding.md). An agent reads 
   [rate](../money/rates.md).
 - **Late work.** «Overdue and not done»: the day of a milestone or a task has passed or, when a task has none, its open
   milestone's. A late sub-task is not listed. «Blocked too long»: a task, not a sub-task, blocked for more working days
-  than the company allows.
+  than the company allows, unless it gives no reason and a linked task still holds its start.
 - **Behind.** «Milestone behind its plan or over its hours»: the work done is worth under 0.9 of the hours planned by
   today (SPI) or of those spent (CPI), once these are 8 or more. Without estimates it is not judged; work nobody gave a
   day is never behind.

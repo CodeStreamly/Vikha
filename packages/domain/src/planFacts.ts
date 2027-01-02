@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
-/** A plan read once for the rules that look across its tasks: a task by its key, its children, blockers and hours. */
+/** A plan read once for the rules that look across its tasks: a task by its key, its children, its links and its hours. */
 import type { ItemMark } from './decisions.ts';
+import { listedBy } from './listedBy.ts';
 import type { GanttItem, GanttPlan } from './plan.ts';
+import { keysBefore, linksIn, type PlanLinks } from './planLinks.ts';
 
 /** The plan with its tasks by key and by what ties them. */
 export interface PlanFacts {
@@ -11,7 +13,9 @@ export interface PlanFacts {
   readonly item: (key: string | null) => GanttItem | undefined;
   /** The tasks right under this one. */
   readonly children: (key: string) => readonly GanttItem[];
-  /** The tasks that block this one, each once. */
+  /** What the plan's tasks are linked by. */
+  readonly links: PlanLinks;
+  /** The tasks this one begins after the end of, each once, in the plan's order. */
   readonly blockers: (key: string) => readonly GanttItem[];
   /** The hours each person logged on this task, in the order they first did. */
   readonly logged: (key: string) => ReadonlyMap<string, number>;
@@ -23,19 +27,6 @@ export interface PlanFacts {
 export function itemByKey(items: readonly GanttItem[]): PlanFacts['item'] {
   const byKey = new Map<string | null, GanttItem>(items.map((item) => [item.key, item]));
   return (key) => byKey.get(key);
-}
-
-/** The items by each key they are listed under, in their own order. */
-function listedBy(items: readonly GanttItem[], keysOf: (item: GanttItem) => readonly (string | null)[]) {
-  const lists = new Map<string | null, GanttItem[]>();
-  for (const item of items) {
-    for (const key of keysOf(item)) {
-      const listed = lists.get(key) ?? [];
-      listed.push(item);
-      lists.set(key, listed);
-    }
-  }
-  return (key: string): readonly GanttItem[] => lists.get(key) ?? [];
 }
 
 /** The hours each person logged, task by task. */
@@ -56,11 +47,11 @@ function marksOf({ marks = {} }: GanttPlan): PlanFacts['isMarked'] {
 
 /** The plan's facts. */
 export function factsOf(plan: GanttPlan): PlanFacts {
+  const [item, links] = [itemByKey(plan.items), linksIn(plan)];
   return {
-    plan,
-    item: itemByKey(plan.items),
+    ...{ plan, item, links },
     children: listedBy(plan.items, ({ parent }) => [parent]),
-    blockers: listedBy(plan.items, ({ blocks }) => [...new Set(blocks)]),
+    blockers: (key) => keysBefore(links, key).flatMap((before) => item(before) ?? []),
     logged: hoursLogged(plan),
     isMarked: marksOf(plan),
   };

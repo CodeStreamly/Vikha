@@ -24,9 +24,12 @@ import { makeSaid, makeTaskAdding, makeTaskChanging } from '../ownTasks.ts';
 import { makeChoice, makePriorityAdded, makePriorityGiven, makePriorityRemoved } from '../priorities.ts';
 import { makeProjectStep } from '../projects.ts';
 import { makeMoving, makeStatusAdded, makeStatusEdited, makeStatusRemoved, statusCalled } from '../work.ts';
-import { bytesOf } from './bytesRead.ts';
+import { bytesCounted } from './bytesRead.ts';
 import { COPY_WORKSPACE, copyWorkspaceId, withWorkspace } from './databases.ts';
-import { changed, described, harborIn, made, multiplied } from './savedTasks.ts';
+import { blocking, changed, described, harborIn, linked, made, multiplied, relinked } from './savedTasks.ts';
+
+/** How many bytes the database sends while a call runs. */
+const bytesOf = bytesCounted();
 
 /** As many tasks as a company keeps in a few months. */
 const MANY = 800;
@@ -80,6 +83,17 @@ test('AC1: a comment on a task among many brings that task alone', async () => {
     const store = await heldMany(db);
     const brought = await bytesOf(async () => {
       await store.say(makeSaid());
+      await store.all();
+    });
+    assert.equal(amount(brought), 'little');
+  });
+});
+
+test('a link made among many tasks and many links brings its two tasks and itself alone', async () => {
+  await withWorkspace(async (db) => {
+    const store = await heldMany(db);
+    const brought = await bytesOf(async () => {
+      await linked(store, { kind: 'related', from: 'ACME-1', to: 'ACME-2' });
       await store.all();
     });
     assert.equal(amount(brought), 'little');
@@ -178,9 +192,15 @@ const GIVEN: PriorityChanging = (held) => {
 /** `low` removed, its tasks taking `high`. */
 const REMOVED = makePriorityRemoved({ was: { id: 'low', name: null, color: 'grey', note: null }, n: 3 });
 
+/** Take the one link by meaning away, or put it back. */
+async function related(db: Kysely<Database>, store: DbTasks, isThere: boolean): Promise<void> {
+  const { rows } = await sql<{ id: string }>`SELECT id FROM kept_links WHERE kind = 'related'`.execute(db);
+  await relinked(store, rows[0]?.id ?? '', isThere);
+}
+
 /** Every way what is kept of the tasks may change, by its name: through the stores, and row by row. */
 const WAYS: readonly (readonly [way: string, change: (db: Kysely<Database>, store: DbTasks) => Promise<unknown>])[] = [
-  ['a task made', (_, store) => made(store, makeTaskAdding({ title: 'Third', blocks: ['ACME-1'] }))],
+  ['a task made', (_, store) => made(store, makeTaskAdding({ title: 'Third' }))],
   ['a project given its priorities', (db) => ranked(db, GIVEN)],
   ['a priority removed', (db) => ranked(db, (held, id) => prioritiesChanged(held, REMOVED, id))],
   ['a task changed', (_, store) => changed(store, 'ACME-1', RENAMED)],
@@ -197,7 +217,10 @@ const WAYS: readonly (readonly [way: string, change: (db: Kysely<Database>, stor
   ['a status removed', (db) => worked(db, makeStatusRemoved(READY, 'review'))],
   ['a row of a task', (db) => sql`UPDATE tasks SET repo = 'acme/harbor' WHERE title = 'Second'`.execute(db)],
   ['a key', (db) => sql`UPDATE task_keys SET task_key = 'ACME-9' WHERE task_key = 'ACME-2'`.execute(db)],
-  ['a link removed', (db) => sql`DELETE FROM task_links`.execute(db)],
+  ['a link made', (_, store) => linked(store, { kind: 'related', from: 'ACME-1', to: 'ACME-3' })],
+  ['a link taken away', (db, store) => related(db, store, false)],
+  ['the link put back', (db, store) => related(db, store, true)],
+  ['a link removed', (db) => sql`DELETE FROM kept_links WHERE kind = 'related'`.execute(db)],
   ['a line of a history', (db) => sql`UPDATE task_log SET comment = 'agreed'`.execute(db)],
   ['a comment removed', (db) => sql`DELETE FROM task_comments WHERE thread_id IS NOT NULL`.execute(db)],
   ['a task removed', (db) => sql`DELETE FROM tasks WHERE title = 'Second'`.execute(db)],
@@ -207,7 +230,7 @@ test('AC4: after each way a task may change, what a server holds is what one tha
   await withWorkspace(async (db) => {
     const store = await harborIn(db);
     await made(store);
-    await made(store, makeTaskAdding({ title: 'Second', blocks: ['ACME-1'] }));
+    await blocking(store, await made(store, makeTaskAdding({ title: 'Second' })), ['ACME-1']);
     const [held, fresh]: [OwnTasks[], OwnTasks[]] = [[await store.all()], []];
     for (const [, change] of WAYS) {
       await change(db, store);

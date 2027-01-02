@@ -5,11 +5,14 @@
  * the design system's own functions, as its form, its board and its conversation make it.
  */
 import type { WorkLists } from '@vikha/domain';
+import type { LinkEdits } from '../../design-system/index.d.ts';
 import type { WindowTask, WindowTaskChange } from '../src/application/ownTaskChange.ts';
 import { OwnTasksKeeper, type OwnTasksStore } from '../src/application/ownTasks.ts';
+import type { SavedLink, SavedLinks, SavedTask, WindowLink, WindowLinkChange } from '../src/application/taskLinks.ts';
 import { prepare } from '../src/domain/plan.ts';
 import type { openDesignSystem } from './designSystem.ts';
-import { FakeOwnTasks, makeOpenedShop, makeShop } from './ownTasks.ts';
+import { FakeOwnTasks, storeOver } from './fakeOwnTasks.ts';
+import { makeOpenedShop, makeShop } from './ownTasks.ts';
 
 /** Who works on the page, and when. */
 const WRITER = { by: 'dev-1', at: '2026-12-03T14:05', comment: null };
@@ -23,8 +26,8 @@ export const MOVED_TWICE = [
   { was: { state: 'progress' }, task: { state: 'done' }, comment: null },
 ];
 
-/** What the person says in a form, with the reason they give. */
-type Typed = Partial<WindowTask> & { readonly why?: string };
+/** What the person says in a form, with the links they change and the reason they give. */
+type Typed = Partial<WindowTask> & { readonly why?: string; readonly edits?: LinkEdits };
 
 /** The form of a task: the plan and the task it was opened on, and what it held then. */
 interface OpenForm {
@@ -48,12 +51,12 @@ export class ShopPage {
       items,
       work,
       store,
-    }: { items: readonly WindowTask[]; work: WorkLists; store?: (server: FakeOwnTasks) => OwnTasksStore },
+    }: { items: readonly WindowTask[]; work: WorkLists; store?: (server: FakeOwnTasks) => Partial<OwnTasksStore> },
   ) {
     this.#design = design;
     this.#work = work;
     this.server = new FakeOwnTasks(items, work);
-    this.keeper = new OwnTasksKeeper(store?.(this.server) ?? this.server);
+    this.keeper = new OwnTasksKeeper(storeOver(this.server, store?.(this.server)));
     this.#shop = makeShop(items, work);
     this.keeper.show(makeOpenedShop(items, work));
   }
@@ -73,7 +76,12 @@ export class ShopPage {
 
   /** Draw the tasks as the server has them now, with no plan heard: what a refusal alone told of them. */
   draw(): void {
-    this.#shop = makeShop([...this.server.tasks.values()], this.#work);
+    this.#shop = { ...makeShop([...this.server.tasks.values()], this.#work), links: this.server.links.all() };
+  }
+
+  /** The links the page shows, each in short. */
+  links(): string[] {
+    return (this.#shop.links ?? []).map(({ id, kind, from, to }) => [id, from, kind, to].join(' '));
   }
 
   /** The plan as the server has it now is on its way to the page: heard, and not drawn yet. */
@@ -102,23 +110,23 @@ export class ShopPage {
   }
 
   /** Change a task in its form, opened now or before. */
-  edit(key: string, { why = '', ...typed }: Typed, form = this.open(key)): Promise<WindowTask> {
+  edit(key: string, { why = '', edits, ...typed }: Typed, form = this.open(key)): Promise<SavedTask> {
     const { shop, task, holds } = form;
     const next = this.#design.GanttItems.apply(shop, task, { ...holds, ...this.#picked(typed) }, WRITER);
-    return this.#save(next, 'item.edit', why);
+    return this.#save(next, { action: 'item.edit', comment: why, ...(edits && { links: edits }) });
   }
 
   /** Make a task in the form opened there. */
-  make(at: { project: string | null; parent?: string }, { why = '', ...typed }: Typed): Promise<WindowTask> {
+  make(at: { project: string | null; parent?: string }, { why = '', edits, ...typed }: Typed): Promise<SavedTask> {
     const { GanttItems: items, GanttWork: lists } = this.#design;
     const blank = items.blank(this.#shop, at);
     const work = lists.of(this.#shop);
     const [kind, state] = [lists.kindOf(work, blank).id, lists.stateOf(work, blank).id];
-    return this.#save(
-      items.apply(this.#shop, null, { ...blank, kind, state, ...this.#picked(typed) }, WRITER),
-      'item.create',
-      why,
-    );
+    return this.#save(items.apply(this.#shop, null, { ...blank, kind, state, ...this.#picked(typed) }, WRITER), {
+      action: 'item.create',
+      comment: why,
+      ...(edits && { links: edits }),
+    });
   }
 
   /** Carry a card to the status: shown at once, put back when it is refused. */
@@ -127,7 +135,7 @@ export class ShopPage {
     const next = this.#design.GanttItems.apply(this.#shop, was, { ...was, ...this.#picked({ state }) }, WRITER);
     this.#put(next);
     try {
-      return await this.#save(next, 'item.edit', '');
+      return await this.#save(next, { action: 'item.edit', comment: '' });
     } catch (error: unknown) {
       this.#put(was);
       throw error;
@@ -136,11 +144,16 @@ export class ShopPage {
 
   /** Write on a task, in answer to a message when one is named. */
   say(key: string, words: string, to?: string): Promise<WindowTask> {
-    return this.#save(
-      this.#design.GanttItems.comment(this.task(key), words, WRITER.by, WRITER.at, to),
-      'item.comment',
-      '',
-    );
+    const next = this.#design.GanttItems.comment(this.task(key), words, WRITER.by, WRITER.at, to);
+    return this.#save(next, { action: 'item.comment', comment: '' });
+  }
+
+  /** Make, take away or put back a link in the window of a task, as GanttApp puts the answer into its plan. */
+  async link(link: WindowLink, change: WindowLinkChange): Promise<SavedLink> {
+    const saved = await this.keeper.saveLink(link, change);
+    const [made, removed] = change.action === 'link.remove' ? [[], [saved.link.id ?? '']] : [[saved.link], []];
+    this.#putLinks({ made, removed, moved: saved.moved });
+    return saved;
   }
 
   /** What the lists put on a task for a status and a type picked in them. */
@@ -155,10 +168,17 @@ export class ShopPage {
     };
   }
 
-  async #save(next: WindowTask, action: WindowTaskChange['action'], comment: string): Promise<WindowTask> {
-    const kept = await this.keeper.save(next, { action, comment, by: WRITER.by, summary: 's' });
+  async #save(next: WindowTask, change: Omit<WindowTaskChange, 'by' | 'summary'>): Promise<SavedTask> {
+    const saved = await this.keeper.save(next, { ...change, by: WRITER.by, summary: 's' });
+    const { linked, ...kept } = saved;
+    if (linked !== undefined) this.#putLinks(linked);
     this.#put({ ...next, ...kept });
-    return kept;
+    return saved;
+  }
+
+  #putLinks(saved: SavedLinks): void {
+    this.#shop = this.#design.GanttLinks.put(this.#shop, saved);
+    for (const task of saved.moved) this.#put(task);
   }
 
   #put(task: WindowTask): void {

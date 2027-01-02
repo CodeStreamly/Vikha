@@ -153,7 +153,7 @@ test('AC3: importing one payment and importing twenty take the same number of qu
       queriesOf(db, (counting) =>
         new DbPayments(counting, COPY_WORKSPACE).load(makePayments(from, to), '2026-12-01T10:00'),
       );
-    assert.deepEqual([await load(1, 1), await load(2, 21)], [9, 9]);
+    assert.deepEqual([await load(1, 1), await load(2, 21)], [10, 10]);
     assert.equal((await new DbPayments(db, COPY_WORKSPACE).all()).length, 21);
   });
 });

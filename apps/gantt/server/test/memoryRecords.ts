@@ -73,7 +73,11 @@ export function deleteExample(records: MemoryRecords, gone: ExampleRows): void {
     ({ log = [] }) => !log.some((one) => one.action === 'project.add' && new RegExp(reason, 'u').test(one.comment)),
   );
   for (const { id } of projects.known) own.delete(id);
-  for (const [key, { task }] of ownTasks.kept) if (own.has(task.draft.project ?? '')) ownTasks.kept.delete(key);
+  for (const [key, { task }] of ownTasks.kept) {
+    if (!own.has(task.draft.project ?? '')) continue;
+    ownTasks.kept.delete(key);
+    ownTasks.links.drop(key);
+  }
   const held = { ...work.lists, choices: new Map([...work.lists.choices].filter(([id]) => !own.has(id))) };
   work.lists = { ...held, ...withoutExampleRanks({ work: held, tasks: work.ranked.tasks() }, [...work.example]) };
   const entered = [...payments.stored.values()].filter(({ log }) =>

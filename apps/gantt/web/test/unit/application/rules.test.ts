@@ -23,6 +23,7 @@ import { prepare } from '../../../src/domain/plan.ts';
 import { makePayment, plan } from '../../fixtures.ts';
 import { makeInvoice } from '../../invoices.ts';
 import { makeCheckOptions, makeWarning } from '../../problems.ts';
+import { makeLink } from '../../taskLinks.ts';
 
 /** A plan whose one item is Acme's launch milestone, due 11 Dec 2026 unless `over` says. */
 function planWith(over: Partial<GanttItem> = {}): ReturnType<typeof prepare> {
@@ -238,20 +239,25 @@ void test('AC2: a rule’s problems are those the server sent of it, in their or
   assert.deepEqual(DOMAIN_RULES.checks?.overdue?.(sent, makeCheckOptions()), [late, later]);
 });
 
-void test('AC4: the critical path of a milestone is the shared domain’s, over the tasks of the plan', () => {
+void test('AC4: the critical path of a milestone is the shared domain’s, over the tasks that begin after the end of others', () => {
   const days = { epic: 'ACME-9', start: '2026-12-01' };
   const [first, second, third] = plan(['ACME-1', 'ACME-2', 'ACME-3']).items;
   assert.ok(first && second && third);
   const items = [
-    { ...first, ...days, due: '2026-12-04', blocks: ['ACME-2'] },
+    { ...first, ...days, due: '2026-12-04' },
     { ...second, ...days, due: '2026-12-11' },
     { ...third, ...days, due: '2026-12-10' },
   ];
-  const drawn = prepare({ ...plan(), items });
+  const links = [
+    makeLink({ from: 'ACME-2', to: 'ACME-1' }),
+    makeLink({ id: 'link-2', kind: 'related', from: 'ACME-2', to: 'ACME-3' }),
+  ];
+  const drawn = prepare({ ...plan(), items, links });
   assert.deepEqual(
     [criticalTasks(drawn, 'ACME-9'), criticalTasks(drawn, 'ACME-8')],
     [new Set(['ACME-2', 'ACME-1']), new Set()],
   );
+  assert.deepEqual(criticalTasks(prepare({ ...plan(), items }), 'ACME-9'), new Set(['ACME-2']));
 });
 
 void test('AC5: a task is overdue on the day of the plan the page draws', () => {

@@ -5,11 +5,11 @@
  * only before the beginning a person said.
  */
 import assert from 'node:assert/strict';
-import type { FieldChange, IsoDate, TaskChange, TaskChanging, WorkMeaning } from '@vikha/domain';
+import type { FieldChange, IsoDate, TaskChanging, WorkMeaning } from '@vikha/domain';
 import { test } from 'vitest';
 import { USUAL_KEPT, type RankedWork } from '../../src/domain/keptWork.ts';
 import { movedTasks } from '../../src/domain/movedTasks.ts';
-import type { OwnTask } from '../../src/domain/ownTasks.ts';
+import type { KeptLine, OwnTask } from '../../src/domain/ownTasks.ts';
 import { buildPlan } from '../../src/domain/plan.ts';
 import { changedTask } from '../../src/domain/savingTasks.ts';
 import { sourcedOwn } from '../../src/domain/sourcedOwn.ts';
@@ -26,7 +26,7 @@ import {
 import { sources } from '../support.ts';
 
 /** A task with what was done to it. */
-type Told = readonly [task: OwnTask, history: readonly TaskChange[]];
+type Told = readonly [task: OwnTask, history: readonly KeptLine[]];
 
 /** The task and its history once these fields are asked of it. */
 function savedOn([task, history]: Told, asked: TaskChanging['task']): Told {
@@ -104,7 +104,7 @@ function meantAnew([task, history]: Told, was: WorkMeaning, now: WorkMeaning, da
 }
 
 test('AC3: a closing given back is the later one, where the status alone meant work between the two', () => {
-  const said: TaskChange = { field: 'closed', from: '2026-11-20', to: '2026-10-09', ...makeChangeMade() };
+  const said: KeptLine = { field: 'closed', from: '2026-11-20', to: '2026-10-09', ...makeChangeMade() };
   const closed: Told = [
     makeOwnTask('ACME-1', { state: 'done' }, { closed: '2026-10-09' }),
     [makeMoved('progress', 'done', '2026-11-20T10:00'), said],

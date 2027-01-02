@@ -42,7 +42,6 @@ const REFUSED: Readonly<Record<TaskRefusal, string>> = {
   beforeStart: 'The due day is before the start',
   beforeNotBefore: 'The latest finish is before the earliest start',
   number: 'It must be a number of hours, zero or more',
-  self: 'A task cannot block itself',
   long: 'A label is at most 40 characters long',
   gone: 'It is no longer in this workspace: choose another',
   status: 'Tasks of this type do not go through this status',

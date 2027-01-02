@@ -5,9 +5,8 @@
  *
  * @remarks
  * An item's project is the one the task names (`projects.ts`), else its parent chain's; its epic is the nearest epic up the chain. Only
- * items with a project are drawn, and a project a person made is there with none. What an item blocks is named only among the items read; what blocks it (`blockedBy`)
- * comes from those same links, and from the source's word on the item itself for a blocker not read, kept by its key
- * alone. Projects come by priority, 10 first, then by name. Hours logged are every worklog on the drawn items, however
+ * items with a project are drawn, and a project a person made is there with none. What an item blocks and what blocks it
+ * are read from the links (`plannedLinks.ts`). Projects come by priority, 10 first, then by name. Hours logged are every worklog on the drawn items, however
  * long ago, by its author, on the day it started: earned value counts every task done since its work began, so its
  * actual hours must count as far back. The day the work of an item began is counted here, from everything read of it, so
  * it is the same day for every reader, whatever of the item is left out for them.
@@ -23,7 +22,9 @@ import {
 } from '@vikha/domain';
 import { byKeys, byText } from './days.ts';
 import { daysAway, people } from './people.ts';
+import type { KeptLink } from './keptLinks.ts';
 import { historyStartOf } from './planDates.ts';
+import { plannedLinks, withBlockers } from './plannedLinks.ts';
 import { projectOf, type KnownProject } from './projects.ts';
 import { projectShown } from './projectShown.ts';
 import { keyOrder } from './taskPrefix.ts';
@@ -33,6 +34,8 @@ import type { Team } from './team.ts';
 /** Everything a plan is built from, read by the caller. */
 export interface Sources {
   readonly tasks: readonly SourcedTask[];
+  /** The links kept in Vikha, in the order they were made; what a tracker keeps is said by its tasks. */
+  readonly links: readonly KeptLink[];
   readonly team: Team;
   /** The projects the workspace knows, so a renamed one stays itself; none when it keeps none. */
   readonly known?: readonly KnownProject[];
@@ -103,19 +106,7 @@ function placed({ tasks, known = [], today }: Sources): readonly [Map<string, Ga
     });
     if (project) named.set(project.id, project);
   }
-  for (const item of items.values()) item.blocks = item.blocks.filter((other) => items.has(other));
   return [items, named];
-}
-
-/** The items, each naming those that block it: every item read whose links hold it, and those not read its source names. */
-function withBlockers(items: ReadonlyMap<string, GanttItem>): GanttItem[] {
-  const links = [...items.values()].flatMap(({ key, blocks }) => blocks.map((held) => ({ held, key })));
-  const byHeld = Map.groupBy(links, ({ held }) => held);
-  return [...items.values()].map(({ blockedBy: told = [], ...item }) => {
-    const read = (byHeld.get(item.key) ?? []).map(({ key }) => key);
-    const blockers = new Set([...told.filter((key) => !items.has(key)), ...read]);
-    return blockers.size === 0 ? item : { ...item, blockedBy: [...blockers].sort(byText) };
-  });
 }
 
 /** One entry per worklog on the drawn items, by day, key and person. */
@@ -146,9 +137,10 @@ function projects(
 /** The plan without payments (they are attached by the caller) and without the page's own index. */
 export function buildPlan(src: Sources): GanttPlan {
   const [items, named] = placed(src);
-  const all = withBlockers(items);
   const everyone = people(src.team, src.tasks);
-  const drawn = all.filter((it) => it.project);
+  const drawn = [...items.values()].filter((it) => it.project).sort(byKeys(({ key }) => keyOrder(key)));
+  const keys = new Set(drawn.map(({ key }) => key));
+  const links = plannedLinks(src.links, src.tasks, keys);
   return {
     today: src.today,
     asOf: src.asOf,
@@ -156,8 +148,9 @@ export function buildPlan(src: Sources): GanttPlan {
     taskUrlBase: src.taskUrlBase,
     people: everyone,
     timeOff: daysAway(src.team, everyone),
-    projects: projects(named, all, src.priorities),
-    items: drawn.sort(byKeys(({ key }) => keyOrder(key))),
-    worklogs: worklogs(src, new Set(drawn.map((it) => it.key))),
+    projects: projects(named, drawn, src.priorities),
+    items: withBlockers(drawn, links),
+    links,
+    worklogs: worklogs(src, keys),
   };
 }

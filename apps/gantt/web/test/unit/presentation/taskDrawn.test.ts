@@ -10,31 +10,23 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ItemFormProps } from '../../../../design-system/index.d.ts';
 import type { WindowTask } from '../../../src/application/ownTaskChange.ts';
-import { openDesignSystem } from '../../designSystem.ts';
+import { openWithForm } from '../../drawnForm.ts';
 import { openDrawnShop } from '../../drawnShop.ts';
 import { makeOwnTask, makeTaskAsked } from '../../ownTasks.ts';
 
-const design = await openDesignSystem();
-const { ItemForm: drawForm } = design;
-/** What GanttApp gave the form it drew last. */
-let given: ItemFormProps | null = null;
-design.ItemForm = (props) => {
-  given = props;
-  return drawForm(props);
-};
+const { design, form } = await openWithForm();
 
 /** The shop on this address over a server holding these tasks, no form drawn on it yet. */
 function openShop(address: string, items: readonly WindowTask[]): ReturnType<typeof openDrawnShop> {
-  given = null;
+  form.given = null;
   return openDrawnShop(design, address, items);
 }
 
 /** Save the form drawn last with this typed in it; resolves with why it was refused, else null. */
 async function save(typed: Partial<WindowTask>, action: 'item.create' | 'item.edit'): Promise<unknown> {
-  assert.ok(given?.edit, 'the page shows no form to save');
-  const { data, itemKey, at, edit } = given;
+  assert.ok(form.given?.edit, 'the page shows no form to save');
+  const { data, itemKey, at, edit } = form.given;
   const { GanttItems: items, GanttWork: lists } = design;
   const task = typeof itemKey === 'string' ? (data.byKey[itemKey] ?? null) : null;
   const blank = task ?? items.blank(data, at ?? {});
@@ -56,7 +48,7 @@ void test('AC1: a task made in the form stands on the page under the key the ser
   assert.deepEqual(server.asked, [{ task, comment: null }]);
   await page.press('Cancel');
   await page.press('New task');
-  assert.equal(given?.data.byKey['AC-41']?.title, 'Checkout');
+  assert.equal(form.given?.data.byKey['AC-41']?.title, 'Checkout');
   await page.leave();
 });
 

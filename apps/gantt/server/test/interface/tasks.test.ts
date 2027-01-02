@@ -13,7 +13,7 @@ import type { MemberAccess } from '@vikha/domain';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { makeAskedOnce, makeTaskAdding, makeTaskChanging, PLAN_ALONE, TASKS_ALONE } from '../ownTasks.ts';
-import { HARBOR, opened, saved, sent, TASK, tasking } from '../tasking.ts';
+import { HARBOR, makeBlocking, opened, saved, sent, TASK, tasking } from '../tasking.ts';
 
 test('AC1, AC2: a milestone, a task and a sub-task are made one after another and are on the plan opened next', async () => {
   const dana = await tasking();
@@ -186,10 +186,13 @@ test('AC6: a tracker’s task is neither changed nor commented on here', async (
   assert.deepEqual(await sent(dana, '/AC-2/comments', { text: 'Hi' }), [422, refused]);
 });
 
-test('AC3: a task may block a tracker’s that is on the chart, and none there is none of', async () => {
+test('AC6: a tracker’s task waits for none kept here, and one there is none of is none to link', async () => {
   const dana = await tasking();
-  const blocking = await saved(dana, '', makeTaskAdding({ blocks: ['AC-2'] }));
-  assert.deepEqual(blocking['blocks'], ['AC-2']);
-  const [status, answer] = await sent(dana, '', makeTaskAdding({ blocks: ['AC-404'] }));
-  assert.deepEqual([status, answer], [404, { error: 'no task or project AC-404 on the chart' }]);
+  const [refused, told] = await sent(dana, '', makeBlocking(['AC-3']));
+  assert.partialDeepStrictEqual([refused, told], [422, { kind: 'tracker' }]);
+  const [status, answer] = await sent(dana, '', makeBlocking(['AC-404']));
+  assert.deepEqual(
+    [status, answer],
+    [404, { error: 'One of the two tasks, the link or its kind is not here', kind: 'gone' }],
+  );
 });

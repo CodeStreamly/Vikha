@@ -7,7 +7,9 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import type { GanttItem, GanttPlan } from '@vikha/domain';
+import type { Kysely } from 'kysely';
 import { test, vi } from 'vitest';
+import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { wire } from '../../src/wiring.ts';
 import { makeNewcomer } from '../copying.ts';
 import { folder, KeptReports } from '../serving.ts';
@@ -21,16 +23,28 @@ function siteOf({ items, projects }: GanttPlan): GanttItem[] {
   return items.filter(({ project }) => project === site);
 }
 
-/** The tasks of the website of a demo made over a fresh copy, and those the plan shows once its example was deleted. */
-async function tasksOver(url: string): Promise<readonly [GanttItem[], GanttItem[]]> {
+/** The kinds of the links the studio says, in their order. */
+const KINDS = ['startAfterEnd', 'startAfterEnd', 'endAfterEnd', 'cameFrom', 'related'];
+
+/** The kinds of the links the database keeps, in the order they were made. */
+async function kindsIn(db: Kysely<Database>): Promise<string[]> {
+  return (await db.selectFrom('kept_links').select('kind').orderBy('place').execute()).map(({ kind }) => kind);
+}
+
+/**
+ * The tasks of the website of a demo made over a fresh copy with its links, and what is left once its example was
+ * deleted.
+ */
+async function tasksOver(url: string): Promise<readonly [GanttItem[], GanttItem[], (readonly string[])[]]> {
   const root = folder();
   const env = { TEAM_FILE: join(root, 'none.toml'), CACHE_DIR: root, STATIC_DIR: root, DATABASE_URL: url };
   const { services, db } = await wire(env, new KeptReports());
   try {
     await services.workspace.welcome(makeNewcomer());
     const site = siteOf((await services.workspace.parts().plans.last()).plan);
+    const made = await kindsIn(db);
     await services.workspace.clearExample(makeNewcomer().email);
-    return [site, (await services.workspace.parts().plans.last()).plan.items];
+    return [site, (await services.workspace.parts().plans.last()).plan.items, [made, await kindsIn(db)]];
   } finally {
     await db.destroy();
   }
@@ -45,7 +59,7 @@ function heldUp(site: readonly GanttItem[]): (readonly [string, string | undefin
 
 test('the studio’s own project has tasks on every level, comments and one cancelled, and all go with the example', async () => {
   await withDatabase(async (url) => {
-    const [site, left] = await tasksOver(url);
+    const [site, left, links] = await tasksOver(url);
     const titles = new Map(site.map(({ key, title }) => [key, title]));
     const drawn = site.map(({ title, type, status, parent }) => [title, type, status, titles.get(parent ?? '')]);
     const [portfolio, pages, blog] = ['New portfolio is online', 'Case study pages', 'Studio blog is open'];
@@ -70,6 +84,6 @@ test('the studio’s own project has tasks on every level, comments and one canc
       ['Contact form loses the phone number', 'A visitor books a call'],
       ['Page layout', 'The page itself'],
     ]);
-    assert.deepEqual(left, []);
+    assert.deepEqual([left, links], [[], [KINDS, []]]);
   });
 }, 120_000);

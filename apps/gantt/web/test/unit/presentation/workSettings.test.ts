@@ -105,7 +105,7 @@ void test('AC5: the last status to finish in offers no removal and says why', as
 
 void test('AC5: the last type of a level offers no removal and says why', async () => {
   const page = await openWorkSettings(new FakeWorkStore(makeLumenWork()), { on: 'worktypes' });
-  await page.press('Milestone epicOver tasks · every status0 tasks');
+  await page.press('Milestone epicA large area of work with many tasks under it.Over tasks · every status0 tasks');
   assert.match(page.words(), /This type cannot be removed: it is the only one of its level/u);
   assert.doesNotMatch(page.words(), /Remove type/u);
 });

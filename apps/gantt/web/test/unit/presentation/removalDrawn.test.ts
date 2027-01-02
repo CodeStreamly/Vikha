@@ -108,7 +108,7 @@ void test('#821 AC4: a task whose new type has not its status is offered those t
   const begun = { state: 'progress', status: 'In Progress', cat: 'progress' } as const;
   const items = [makeOwnTask({ type: 'bug', kind: 'bug', ...begun })];
   const page = await openWorkSettings(store, { on: 'worktypes', items });
-  await page.press('BugTask · every status1 task');
+  await page.press('BugSomething does not work as it should.Task · every status1 task');
   await page.press('Remove type');
   await page.tick('AC-1 Checkout: Shoot');
   assert.match(page.words(), /The type “Shoot” has no status “In Progress”\. The new status:/u);

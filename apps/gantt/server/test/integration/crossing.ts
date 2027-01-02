@@ -23,7 +23,7 @@ import { withMatch } from '../../src/domain/trackerMatch.ts';
 import { makeEmail } from '../factories.ts';
 import { AcmeBrowser, acmeHeld, seedAcme, wiredCopy, type Called, type WiredCopy } from './acmeCopy.ts';
 import { toolCalls } from './acmeTools.ts';
-import { keepTasks } from './crossedTasks.ts';
+import { keepTasks, linkTasks } from './crossedTasks.ts';
 import { withMigrated } from './databases.ts';
 import {
   emptyIn,
@@ -83,6 +83,7 @@ export async function everyCall(browser: AcmeBrowser, copy: WiredCopy, quillbroo
   await writeEverything(browser);
   await copy.services.workspace.edit((held) => withMatch(held, held.settings.owner ?? '', 'dev-1'), MATCHED);
   await keepTasks(browser);
+  await linkTasks(browser, quillbrook.link);
   await inviteEverything(browser);
   await connectEverything(browser, quillbrook);
   await manageConnections(browser, quillbrook);

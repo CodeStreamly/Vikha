@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Plans drawn at random over three projects, for the tests of what a person receives: every task, payment, procurement
- * and history names others at random, those of other projects among them.
+ * and history names others at random, those of other projects among them, and so does every link.
  *
  * @remarks
  * Each text and key says whose it is and which right gives it, as `whose:kind`, so a test reads from what a person was
@@ -13,13 +13,16 @@
  * `away` are a person's.
  */
 import { fc } from '@fast-check/vitest';
+import { LINK_KINDS } from '@vikha/domain';
 import type {
   GanttCost,
   GanttItem,
   GanttPayment,
   GanttPerson,
   GanttPlan,
+  LinkChange,
   PaymentQuestion,
+  TaskLink,
   TimeOffEntry,
 } from '@vikha/domain';
 import { historyStartOf } from '../src/domain/planDates.ts';
@@ -48,6 +51,40 @@ const key = fc.constantFrom(...KEYS, 'gone:money');
 /** Some of the keys. */
 const keys = fc.subarray([...KEYS, 'gone:money'], { maxLength: 3 });
 
+/** A key a link names: of any task, or one of a tracker's no plan holds, which goes wherever the link goes. */
+const linked = fc.constantFrom(...KEYS, 'gone:work');
+
+/** A kind of link. */
+const linkKind = fc.constantFrom(...LINK_KINDS.map(({ id }) => id));
+
+/** Links between any two tasks, some of them the tracker's. */
+const links: fc.Arbitrary<TaskLink[]> = fc
+  .uniqueArray(fc.record({ from: linked, to: linked, kind: linkKind, isTracked: fc.boolean(), by: person }), {
+    maxLength: 6,
+    selector: ({ from, to, isTracked }) => `${from}>${to} ${String(isTracked)}`,
+  })
+  .map((drawn) =>
+    drawn.map(({ isTracked, by, ...ends }, at): TaskLink => {
+      if (isTracked) return { ...ends, id: `${ends.from}>${ends.to}`, by: null, at: null, tracker: true };
+      return { ...ends, id: `link-${String(at)}`, by, at: '2026-12-02T10:00' };
+    }),
+  );
+
+/** Where the other task of a line stood last, as far as it was kept. */
+const stood = fc.oneof(
+  fc.constantFrom(null, { tracker: true } as const),
+  fc.record({ type: fc.constantFrom('epic', 'task'), project }),
+);
+
+/** A line of a link to any task, made or taken away. */
+const linkLine: fc.Arbitrary<LinkChange> = fc
+  .record({ other: linked, kind: linkKind, isMade: fc.boolean(), stood, by: person })
+  .map(({ other, isMade, ...said }) => ({
+    ...{ field: 'link', link: 'link-1', name: null, side: 'from', at: '2026-12-02T10:00', comment: other },
+    ...{ from: isMade ? null : other, to: isMade ? other : null },
+    ...said,
+  }));
+
 /** What a task is: a milestone, ongoing work, or a task under either. */
 const KIND = { type: fc.constantFrom('epic', 'task'), isOngoing: fc.boolean() } as const;
 
@@ -56,9 +93,13 @@ function drawnItem(own: string): fc.Arbitrary<GanttItem> {
   const isInvoice = own.endsWith(':money');
   const [of = null] = own.split(':');
   return fc
-    .record({ parent: key, epic: key, blocks: keys, blockedBy: keys, assignee: fc.option(person), by: person, ...KIND })
-    .map(({ by, isOngoing, ...links }) => {
-      const history = [{ field: 'due' as const, from: null, to: '2026-12-10', by, at: '2026-12-02' }];
+    .record({
+      ...{ parent: key, epic: key, blocks: keys, blockedBy: keys, assignee: fc.option(person), by: person },
+      ...{ told: fc.array(linkLine, { maxLength: 2 }), ...KIND },
+    })
+    .map(({ by, isOngoing, told, ...places }) => {
+      const moved = { field: 'due' as const, from: null, to: '2026-12-10', by, at: '2026-12-02' };
+      const history = [moved, ...told];
       const said = {
         key: own,
         title: own,
@@ -66,7 +107,7 @@ function drawnItem(own: string): fc.Arbitrary<GanttItem> {
         ...(isInvoice ? { invoice: true } : {}),
         ...(isOngoing ? { loe: true } : {}),
       };
-      return makeMilestone({ ...links, ...said, history });
+      return makeMilestone({ ...places, ...said, history });
     });
 }
 
@@ -129,6 +170,7 @@ function drawnAway(id: string): fc.Arbitrary<TimeOffEntry> {
 /** The records of a plan, each project's and each person's. */
 const records = fc.record({
   items: fc.tuple(...KEYS.map(drawnItem)),
+  links,
   payments: fc.tuple(...PROJECTS.map(drawnPayment)),
   costs: fc.tuple(...[...PROJECTS, 'none'].map(drawnCost)),
   people: fc.tuple(...PEOPLE.map(drawnPerson)),

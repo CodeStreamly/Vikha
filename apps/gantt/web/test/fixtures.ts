@@ -35,7 +35,7 @@ export function plan(items: readonly string[] = PLAN.tasks): ServerPlan {
     people: [],
     timeOff: [],
     projects: [],
-    items: items.map((key) => ({ ...task, ...open, key, title: key, created, blocks: [], history: [] })),
+    items: items.map((key) => ({ ...task, ...open, key, title: key, created, history: [] })),
   };
 }
 
