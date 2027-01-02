@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.27.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.26.0...vikha-v0.27.0) (2027-01-02)
+
+
+### Features
+
+* **VH-834:** tasks are linked, and each link says what it is for ([8d18264](https://github.com/CodeStreamly/Vikha/commit/8d1826458a9b0b8f90c9d5835d9503d581e2e75c))
+* **VH-919:** an agent gets a short answer about a task, and finds the tasks it needs by words ([f6c93a2](https://github.com/CodeStreamly/Vikha/commit/f6c93a276bffac5f17cf6e95152e3c294ab96eb8))
+
+
+### Bug Fixes
+
+* **VH-844:** nothing waits for the database without end, and no request reads what nobody asked for ([93e2d81](https://github.com/CodeStreamly/Vikha/commit/93e2d81ff9cca1fc7eb99766008dd69aa0b44020))
+* **VH-918:** every change and every answer goes by the rights a person has at that very moment ([dfce0be](https://github.com/CodeStreamly/Vikha/commit/dfce0bee95c4878fa220574ca6f638ac05c5baee))
+* **VH-947:** the stream of changes ends at its time also for a page that stopped reading it ([657242b](https://github.com/CodeStreamly/Vikha/commit/657242b2c1a126aaf7203517dbd5153aae8b7679))
+* **VH-952:** a start that cannot change the database names the migration that did not run ([af4c81b](https://github.com/CodeStreamly/Vikha/commit/af4c81bf7d0c3fd24a6cbf8be4869d98727840ae))
+
 ## [0.26.0](https://github.com/CodeStreamly/Vikha/compare/vikha-v0.25.1...vikha-v0.26.0) (2027-01-01)
 
 
