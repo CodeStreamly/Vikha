@@ -1,13 +1,25 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /** The rows of the example a workspace started from, deleted for good inside the transaction that keeps it without. */
-import { sql } from 'kysely';
+import { sql, type RawBuilder } from 'kysely';
 import type { ExampleRows } from '../../application/workspacePorts.ts';
-import { endFinance } from './finance.ts';
+import { endFinance, holdMoney } from './finance.ts';
 import { holdProjects } from './projects.ts';
 import type { In } from './queries.ts';
 import { dropExampleWork } from './exampleWork.ts';
 import { holdWork } from './workHeld.ts';
+
+/**
+ * Write in the lines of a link the project its other task stands in, for every task of these projects: once they are
+ * deleted nothing else says it, and by it alone a line is cut for its reader.
+ */
+async function keepStood({ db, scope }: In, projects: RawBuilder<unknown>): Promise<void> {
+  await sql`UPDATE task_log SET stood = jsonb_set(task_log.stood, '{project}', to_jsonb(other.project))
+    FROM task_keys JOIN tasks AS other ON other.workspace_id = task_keys.workspace_id AND other.id = task_keys.task_id
+    WHERE task_keys.workspace_id = ${scope} AND other.project IN (${projects})
+      AND task_log.workspace_id = ${scope} AND task_log.field = 'link'
+      AND task_keys.task_key = coalesce(task_log.was #>> '{}', task_log.becomes #>> '{}')`.execute(db);
+}
 
 /**
  * Delete the projects made for this reason and every task in them, once nobody saves a project or a task, with the
@@ -18,6 +30,7 @@ async function deleteProjects({ db, scope }: In, reason: string): Promise<void> 
     AND comment ~ ${reason}`;
   await holdProjects({ db, scope });
   await holdWork({ db, scope });
+  await keepStood({ db, scope }, made);
   await sql`DELETE FROM task_links WHERE workspace_id = ${scope} AND blocks_key IN (SELECT task_key FROM task_keys
     JOIN tasks ON tasks.workspace_id = task_keys.workspace_id AND tasks.id = task_keys.task_id
     WHERE task_keys.workspace_id = ${scope} AND tasks.project IN (${made}))`.execute(db);
@@ -27,17 +40,14 @@ async function deleteProjects({ db, scope }: In, reason: string): Promise<void> 
 
 /**
  * Delete the example's payments, those the studio names and those added on the page for this reason, with what was paid
- * for them; and once no payment is left the planning rates, but those a procurement that stays was counted at.
- *
- * @remarks
- * The rates' table is taken before the payments', as a file of payments takes them (`DbPayments.load`): it holds both
- * whole, another workspace's too, so in the other order each could wait for the other (PostgreSQL 17, LOCK).
+ * for them, once nobody saves the workspace's money; and once no payment is left the planning rates, but those a
+ * procurement that stays was counted at.
  */
 async function deletePayments({ db, scope }: In, { payments, recorded }: ExampleRows): Promise<void> {
   const theirs = sql`SELECT unnest(${[...payments]}::text[]) UNION SELECT payment_id FROM payment_log
     WHERE workspace_id = ${scope} AND action = 'payment.add' AND by_person = ${recorded.by}
     AND comment ~ ${recorded.reason}`;
-  await sql`LOCK TABLE finance IN ROW EXCLUSIVE MODE`.execute(db);
+  await holdMoney({ db, scope });
   await sql`DELETE FROM cost_payments WHERE workspace_id = ${scope} AND payment_id IN (${theirs})`.execute(db);
   await sql`DELETE FROM payments WHERE workspace_id = ${scope} AND id IN (${theirs})`.execute(db);
   await endFinance({ db, scope });
@@ -54,8 +64,8 @@ async function deletePayments({ db, scope }: In, { payments, recorded }: Example
  * The count of the workspace's keys stays, so none an example's task had is ever given again.
  *
  * A person's own fee stays and names only the payments that stay. A payment's invoices, receipts and history go by
- * their keys (`on delete cascade`), and so does the history of time off, of a card and of a project; a procurement's
- * history has none, so it is deleted last, once the procurements found by it are gone.
+ * their keys (`on delete cascade`), and so do the links of a task and the history of time off, of a card and of a
+ * project; a procurement's history has none, so it is deleted last, once the procurements found by it are gone.
  *
  * @security the projects a person was let into - of them whoever stays keeps only those the workspace still keeps; the
  * others went with the example, and so did the ones its tracker told of, which have no row of their own

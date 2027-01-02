@@ -227,6 +227,7 @@ export async function partsFor(ground: Ground, workspace: Workspace | null): Pro
     taskUrlBase: browseBase(accountOf(env)),
     lastChange: () => lastChange({ db: ground.db, scope }),
     tell: () => tellPulled({ db: ground.db, scope }),
+    reporter: ground.reporter,
   });
   const books = { payments, plans, clock };
   const money = new PaymentsService(books);

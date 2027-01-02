@@ -27,6 +27,12 @@ function dumping(does?: string): PgDump {
   return made;
 }
 
+/** A file made and left unread, for what pg_dump is told: one that is neither read nor left stays open. */
+async function madeAndLeft(files: PgDumpFiles): Promise<void> {
+  const { content } = await files.make(STAYS);
+  await content.cancel();
+}
+
 afterEach(() => {
   vi.unstubAllEnvs();
 });
@@ -45,14 +51,15 @@ test('a file longer than one piece is read whole', async () => {
   assert.equal(await new Response(content).text(), 'v'.repeat(200_000));
 });
 
-test('pg_dump is told the database without its password, and the same form as the copy’s nightly dumps', async () => {
+test('pg_dump is told the database without its password, the form of the copy’s nightly dumps, and how long to wait for a table', async () => {
   const { command, told, disk } = dumping();
-  await new PgDumpFiles(URL_GIVEN, { command }).make(STAYS);
+  await madeAndLeft(new PgDumpFiles(URL_GIVEN, { command }));
   const args = told('args');
   assert.deepEqual(args.slice(0, -1), [
     '--format=custom',
     '--schema=public',
     '--no-password',
+    '--lock-wait-timeout=10000',
     `--dbname=${makeDatabaseUrl()}`,
   ]);
   assert.match(args.at(-1) ?? '', new RegExp(`^--file=${disk}/vikha-data-[^/]+/data\\.dump$`, 'u'));
@@ -61,14 +68,14 @@ test('pg_dump is told the database without its password, and the same form as th
 test('pg_dump is given the password in its environment, and nothing else the server holds there', async () => {
   vi.stubEnv('VIKHA_KEY', 'invented-key');
   const { command, told } = dumping();
-  await new PgDumpFiles(URL_GIVEN, { command }).make(STAYS);
+  await madeAndLeft(new PgDumpFiles(URL_GIVEN, { command }));
   const given = told('env').filter((line) => /^(PG|VIKHA|DATABASE)/u.test(line));
   assert.deepEqual(given.toSorted(), ['PGCONNECT_TIMEOUT=15', 'PGPASSWORD=s@crt']);
 });
 
 test('a database without a password is asked with none', async () => {
   const { command, told } = dumping();
-  await new PgDumpFiles(makeDatabaseUrl(), { command }).make(STAYS);
+  await madeAndLeft(new PgDumpFiles(makeDatabaseUrl(), { command }));
   assert.deepEqual(
     told('env').filter((line) => line.startsWith('PGPASSWORD')),
     [],
@@ -84,6 +91,15 @@ test('a pg_dump that ends badly says why in its first line, keeps the whole besi
   assert.equal(failure.message, 'pg_dump: error: the server went away');
   assert.match(failure.cause.message, /^Command failed: /u);
   assert.deepEqual(readdirSync(disk), []);
+});
+
+test('a pg_dump that was not given a table in time is told as a busy database, to be asked again', async () => {
+  const says = 'pg_dump: error: query failed: ERROR:  canceling statement due to statement timeout';
+  const { command } = dumping(`echo '${says}' >&2; echo 'pg_dump: detail: Query was: LOCK TABLE' >&2; exit 1`);
+  await assert.rejects(
+    new PgDumpFiles(URL_GIVEN, { command }).make(STAYS),
+    /^Error: a table of the database was busy for too long: try again in a minute$/u,
+  );
 });
 
 test('a pg_dump that ends badly and says nothing is told by its code', async () => {
@@ -108,12 +124,15 @@ test('a pg_dump that takes too long is stopped, and leaves nothing on the disk',
 test('a file read to its end, and one left before it, are both closed', async () => {
   const { command } = dumping();
   const files = new PgDumpFiles(URL_GIVEN, { command });
-  const open = (): number => readdirSync('/dev/fd').length;
+  const open = (): string[] => readdirSync('/dev/fd');
   await new Response((await files.make(STAYS)).content).text();
   const before = open();
   await new Response((await files.make(STAYS)).content).text();
   await (await files.make(STAYS)).content.cancel();
-  assert.equal(open(), before);
+  assert.deepEqual(
+    open().filter((one) => !before.includes(one)),
+    [],
+  );
 });
 
 test('a making called off ends pg_dump, and what it wrote is taken off the disk only once it has ended', async () => {

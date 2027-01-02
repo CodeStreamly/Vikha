@@ -55,7 +55,7 @@ async function makeFollowing() {
   const tasks = { settled: () => Promise.resolve(() => false) };
   const shown = { tasks, settings, team, setup, copySignIn, problems, workspaces };
   const parts = { plan: source(new Error('unused'), paid), ...shown, draw };
-  return { drawn, draw, started, server, signIns, read: rereading(parts, started) };
+  return { drawn, draw, started, server, signIns, plans: parts.plan, ...rereading(parts, started) };
 }
 
 void test('AC1: a payment, a setting and the workspace’s name someone saved reach GanttApp in one draw', async () => {
@@ -107,4 +107,18 @@ void test('AC6: what was read and is not taken up leaves GanttApp the plan it ha
   draw(...started);
   const [before, after] = drawn.props;
   assert.deepEqual([before?.data === after?.data, before?.workspaceSetup === after?.workspaceSetup], [true, true]);
+});
+
+void test('the moment a beat tells reaches GanttApp in a plan of its own, which is how it takes one, with nothing read', async () => {
+  const { drawn, plans, showReadAt } = await makeFollowing();
+  await showReadAt('2026-12-04T09:10');
+  const [before, after] = drawn.props;
+  assert.deepEqual(
+    [after?.data, after?.mirrorAsOf],
+    [{ ...before?.data, asOf: '2026-12-04T09:10' }, '2026-12-04T09:10'],
+  );
+  assert.deepEqual(
+    [before?.data === after?.data, before?.settings === after?.settings, plans.calls],
+    [false, true, []],
+  );
 });

@@ -13,12 +13,12 @@ import { z } from 'zod';
 import type { WorkspaceEntry } from '../../application/workspacePorts.ts';
 import { NO_WORKSPACE, RefusedError } from '../../domain/recording.ts';
 import type { TrackerSettings } from '../../domain/workspace.ts';
-import { SETTINGS } from './keptWorkspace.ts';
+import { TRACKER } from './keptWorkspace.ts';
 import type { In } from './queries.ts';
 import { keepLine } from './workspaceLog.ts';
 
-/** The settings of a workspace's row. */
-const ROW = z.object({ settings: SETTINGS });
+/** The tracker's part of the settings of a workspace's row. */
+const ROW = z.object({ tracker: TRACKER });
 
 /**
  * The tracker's settings as kept, the workspace's row held until this transaction ends: taken before any other row of
@@ -27,10 +27,10 @@ const ROW = z.object({ settings: SETTINGS });
  * @throws RefusedError when no such workspace is kept.
  */
 export async function trackerHeld({ db, scope }: In): Promise<TrackerSettings> {
-  const held = sql`SELECT settings FROM workspaces WHERE id = ${scope} FOR NO KEY UPDATE`;
+  const held = sql`SELECT settings -> 'tracker' AS tracker FROM workspaces WHERE id = ${scope} FOR NO KEY UPDATE`;
   const [row] = (await held.execute(db)).rows;
   if (row === undefined) throw new RefusedError(NO_WORKSPACE);
-  return ROW.parse(row).settings.tracker;
+  return ROW.parse(row).tracker;
 }
 
 /**

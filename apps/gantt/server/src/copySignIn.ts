@@ -7,6 +7,7 @@
  */
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
+import type { SeatsRead } from './application/listPorts.ts';
 import type { OwnSignIn } from './application/ownSignIn.ts';
 import type { CalendarAccounts, ErrorReporter, Identities, MembersStore } from './application/ports.ts';
 import { SignInService } from './application/signIn.ts';
@@ -142,14 +143,14 @@ export function membersOf(db: Kysely<Database>): DbMembers {
   });
 }
 
-/** The team's access of each workspace held, entered by the copy's sign-in as it stands at each call. */
+/** The team's access of each workspace held, entered by the copy's sign-in as it stands at each call; by its seats when they are read. */
 export function teamOver(
   env: Env,
   { own, reporter }: { readonly own: Pick<OwnSignIn, 'inUse'>; readonly reporter: ErrorReporter },
   members: MembersStore,
-): (held: CopyWorkspace) => TeamAccess {
+): (held: CopyWorkspace, seats?: SeatsRead) => TeamAccess {
   const ways = { signInNow: signInNowOf(env, own), reporter };
-  return (held) => new TeamAccess(held, members, ways);
+  return (held, seats) => new TeamAccess(held, members, { ...ways, seats });
 }
 
 /** What the copy brings to a client of its own: on its machine it is answered at `VIKHA_PORT` (its port by default). */

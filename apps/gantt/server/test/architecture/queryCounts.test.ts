@@ -124,6 +124,7 @@ const LISTED = [
   'DbProjects.change',
   'DbProjects.keep',
   'DbRoles.kept',
+  'DbSeats.among',
   'DbTakenEvents.take',
   'DbTakenEvents.taken',
   'DbTimeOff.all',

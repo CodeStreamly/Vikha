@@ -63,6 +63,7 @@ export async function serveEmpty({
     named: {
       names: new MemoryEnteredNames(),
       belongs: () => Promise.resolve(false),
+      isIn: () => Promise.resolve(false),
       isShut: () => Promise.resolve(false),
       holdsNone: () => Promise.resolve(holdsNone),
       claim: () => Promise.resolve(),

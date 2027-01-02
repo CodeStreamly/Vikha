@@ -8,8 +8,11 @@ import assert from 'node:assert/strict';
 import { sql } from 'kysely';
 import { test } from 'vitest';
 import { DbTeam } from '../../src/infrastructure/database/team.ts';
-import { bytesOf } from './bytesRead.ts';
+import { bytesCounted } from './bytesRead.ts';
 import { copyWorkspaceId, withWorkspace } from './databases.ts';
+
+/** How many bytes the database sends while a call runs. */
+const bytesOf = bytesCounted();
 
 /** How many people the company has: a team of so many weighs more than a reading may bring. */
 const MANY = 100;

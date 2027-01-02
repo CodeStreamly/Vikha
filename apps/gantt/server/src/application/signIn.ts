@@ -156,13 +156,13 @@ export class SignInService {
 
   /**
    * The account as `account` knows it and whether it is in a workspace, the session's token checked
-   * once for both; null as `account`.
+   * once for both, the workspace with the id `at` looked at first; null as `account`.
    *
    * @security an account in no workspace - it is somebody only where `isIn` holds; the rest may only be told who it is
    */
-  async standing(carried: Carried, renewing: Renewing): Promise<Standing | null> {
+  async standing(carried: Carried, renewing: Renewing, at: string | null = null): Promise<Standing | null> {
     const known = await this.account(carried, renewing);
-    return known === null ? null : { ...known, isIn: await this.#admits(known.person) };
+    return known === null ? null : { ...known, isIn: await this.#admits(known.person, at) };
   }
 
   /**
@@ -207,7 +207,7 @@ export class SignInService {
   }
 
   /**
-   * Is this vouched-for person in any of the copy's workspaces?
+   * Is this vouched-for person in any of the copy's workspaces, the one with the id `at` looked at first?
    *
    * @remarks
    * The first of the first workspace's team in becomes its owner when it has none; nobody else ever does. The team is
@@ -215,10 +215,10 @@ export class SignInService {
    *
    * @security a sign-in - one whose place in a workspace is no longer active is in none, whatever the team's cards say
    */
-  async #admits(person: SignedIn): Promise<boolean> {
+  async #admits(person: SignedIn, at: string | null = null): Promise<boolean> {
     if (!this.#vouched(person)) return false;
     const isOnTeam = memberByEmail(await this.#door.team(), person.email) !== null;
-    if (!(await this.#door.belongs(person.email))) return false;
+    if (!(await this.#door.belongs(person.email, at))) return false;
     if (isOnTeam) await this.#door.enter(person.email);
     return true;
   }

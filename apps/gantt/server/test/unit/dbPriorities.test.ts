@@ -16,6 +16,7 @@ import {
   type WorkPriority,
   type WorkType,
 } from '@vikha/domain';
+import type { UnknownRow } from 'kysely';
 import { test } from 'vitest';
 import type { PriorityChanging } from '../../src/application/ports.ts';
 import { prioritiesChanged } from '../../src/domain/changingPriorities.ts';
@@ -33,7 +34,7 @@ import {
   makePriorityRemoved,
   makeRanked,
 } from '../priorities.ts';
-import { scriptedDatabase } from '../scriptedDatabase.ts';
+import { scriptedDatabase, upToWhere } from '../scriptedDatabase.ts';
 import { makeMoving, makeWorkType } from '../work.ts';
 
 /** The workspace the lists are of. */
@@ -53,17 +54,18 @@ function chosen(project: string, { ids, first, notes }: PriorityChoice): object[
 /** What «Harbor» chose. */
 const CHOICE = makeChoice({ notes: { high: 'A client waits' } });
 
-/** What else the database keeps: what «Harbor» chose, and the types, «own-type» the example's. */
+/** What else the database keeps: «Harbor»'s choice, what its tasks stand in, and the types, «own-type» the example's. */
 interface Beside {
+  readonly isKept?: boolean;
   readonly choice?: PriorityChoice;
+  readonly stands?: UnknownRow[];
   readonly types?: readonly WorkType[];
 }
 
 /** The store over a database that keeps these priorities and what stands beside them, and what it was asked. */
 function makeStore(
   priorities: readonly WorkPriority[] = makeRanked().priorities,
-  isKept = true,
-  { choice = CHOICE, types = [] }: Beside = {},
+  { isKept = true, choice = CHOICE, stands = [], types = [] }: Beside = {},
 ) {
   const typed = types.map((type, position) => ({ ...type, key: type.id, position, isExample: type.id === 'own-type' }));
   const { db, asked } = scriptedDatabase((text) => {
@@ -71,6 +73,7 @@ function makeStore(
     if (text.includes('AS statuses'))
       return [{ statuses: [], types: typed, priorities: priorities.map(rowed), choices }];
     if (text.includes('from "projects"')) return [{ project: 'harbor', code: 'HARB' }];
+    if (text.includes('from "tasks"')) return stands;
     return isKept && text.includes('FROM workspaces') ? [{ id: ACME }] : [];
   });
   const at = { db, scope: scopeFor(ACME) };
@@ -109,8 +112,7 @@ test('#808 AC1, AC2: the priorities and what each project chose of them are read
 });
 
 test('#808 AC2: a project none of whose priorities is marked as a new task’s gives it the workspace’s', async () => {
-  const choice = makeChoice({ ids: ['high', 'normal'], first: '' });
-  const work = await makeStore(undefined, true, { choice }).store.read();
+  const work = await makeStore(undefined, { choice: makeChoice({ ids: ['high', 'normal'], first: '' }) }).store.read();
   assert.equal(work.choices.get('harbor')?.first, '');
   assert.equal(prioritiesIn(work, 'harbor').priority, 'normal');
 });
@@ -192,11 +194,7 @@ test('#808: what the example adds is marked as its own until a person changes it
 
 test('#808: with the example goes the priority it added, a type it added too, and nothing where it added none', async () => {
   const types = [makeWorkType({ id: 'task', name: null, statuses: null }), makeWorkType({ statuses: null })];
-  const [there, both, away] = [
-    makeStore(),
-    makeStore(undefined, true, { types }),
-    makeStore(USUAL_PRIORITIES.priorities),
-  ];
+  const [there, both, away] = [makeStore(), makeStore(undefined, { types }), makeStore(USUAL_PRIORITIES.priorities)];
   await dropExampleWork(there.at);
   await dropExampleWork(both.at);
   await dropExampleWork(away.at);
@@ -213,6 +211,21 @@ test('#808: with the example goes the priority it added, a type it added too, an
       [],
     ],
   );
+});
+
+test('#808: the example’s priority that a task has stays, asked of the database with no task read', async () => {
+  const droppedBy = async (...had: (string | null)[]): Promise<unknown[]> => {
+    const stands = had.map((priority) => ({ task_type_id: 'a-type', task_status_id: 'a-status', priority }));
+    const { at, asked } = makeStore(undefined, { stands });
+    await dropExampleWork(at);
+    return upToWhere(asked.slice(2));
+  };
+  const stood = 'select distinct "task_type_id", "task_status_id", "priority" from "tasks"';
+  assert.deepEqual(await droppedBy('high', 'critical'), [[stood, [ACME]]]);
+  assert.deepEqual(await droppedBy(null, 'high'), [
+    [stood, [ACME]],
+    ['DELETE FROM "task_priorities"', [ACME, ['critical']]],
+  ]);
 });
 
 test('#808 AC1: what is written over a row is all that may change in it, never the word it is known by', async () => {
@@ -240,6 +253,6 @@ test('#808 AC2: a change is told which projects are kept in Vikha, read once nob
 test('#808 AC5: a change that makes no difference writes nothing, and one in no workspace is refused', async () => {
   const same: PriorityChanging = (held) => prioritiesChanged(held, makePriorityMoved(['high']), 'unused');
   assert.deepEqual(await written(same), []);
-  const none = makeStore([], false);
+  const none = makeStore([], { isKept: false });
   await assert.rejects(none.store.rank(same, why), new RefusedError(NO_WORKSPACE));
 });

@@ -28,7 +28,7 @@ async function readOnce(calendar: CalendarSources | null, { isConnected = false 
   const team = { read: vi.fn<() => Promise<Team>>(() => Promise.resolve(makeCalendarTeam())) };
   const tasks = new NoCredentials(new JiraCache(mkdtempSync(join(tmpdir(), 'vikha-plan-'))));
   if (isConnected) tasks.pull = () => Promise.reject(AWAY);
-  const kept = { payments: new MemoryPayments(), calendar };
+  const kept = { payments: new MemoryPayments(), calendar, reporter: { report: () => undefined } };
   const plans = new PlanService({ tasks, team, clock: CLOCK, ...kept });
   await plans.last();
   team.read.mockClear();

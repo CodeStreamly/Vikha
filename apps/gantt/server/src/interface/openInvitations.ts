@@ -20,6 +20,7 @@
  */
 import type { Hono } from 'hono';
 import { z } from 'zod';
+import { afterKept } from '../application/afterSave.ts';
 import type { InvitationService } from '../application/invitations.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
 import { InvitationRefused, type Invitation } from '../domain/invitation.ts';
@@ -75,7 +76,7 @@ async function liveIn(c: Ctx, doors: Doors): Promise<Live[]> {
 }
 
 /** `GET /api/invitations`: what waits for the addresses these sign-ins prove, each address asked about once. */
-async function listed(c: Ctx, { invitations }: Services, live: readonly Live[]): Promise<Response> {
+async function listed(c: Ctx, invitations: InvitationService, live: readonly Live[]): Promise<Response> {
   const proven = new Set(live.map(({ proves }) => proves).filter((email) => email !== null));
   const waiting = await Promise.all([...proven].map((email) => invitations.openTo(email)));
   return json(c, 200, { invitations: waiting.flat() });
@@ -110,7 +111,7 @@ function accepted(c: Ctx, { invitations, reporter }: Services, { served, live }:
       const { by, invitation } = await joinedThrough(invitations, asked, live);
       const { workspace, email } = invitation;
       await cameInto(served, workspace, email);
-      const place = await served.switcher.memberIn(workspace.id, email);
+      const place = await afterKept(() => served.switcher.memberIn(workspace.id, email));
       const answer = json(c, 200, { workspace, ...urlField(c, place?.address ?? null) });
       const checked = live.flatMap((one) => one.by ?? []);
       return withCookies(answer, await joining(c, { checked, reporter }, { by, workspace }));
@@ -129,7 +130,9 @@ async function forLive(c: Ctx, doors: Doors, answer: (live: readonly Live[]) => 
  */
 export function openInvitationRoutes(app: Hono<Bound>, services: Services, served: ServedWorkspaces): void {
   const path = '/api/invitations';
-  app.get(path, (c) => whereSignedIn(c, () => forLive(c, doorsOf(c, services), (live) => listed(c, services, live))));
+  app.get(path, (c) =>
+    whereSignedIn(c, () => forLive(c, doorsOf(c, services), (live) => listed(c, services.invitations, live))),
+  );
   app.post(`${path}/accept-open`, (c) =>
     whereSignedIn(c, () => forLive(c, doorsOf(c, services), (live) => accepted(c, services, { served, live }))),
   );

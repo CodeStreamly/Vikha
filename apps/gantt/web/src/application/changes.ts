@@ -8,24 +8,13 @@
  * The server tells a mark, `<access>.<seen>`: another first half means the person's rights changed, and the page
  * loads again; another second half, that something they see did. Only a page that is shown holds a stream: a hidden
  * one closes its own and catches up when shown, so many tabs never use up the browser's connections to the server.
+ *
+ * A pull of the tasks that brought nothing new moves no mark: when they were last read comes with the stream's beat, the
+ * first as soon as a stream opens, and is shown with nothing read again.
  */
+import type { ChangeStream, Told } from './changePorts.ts';
 import { NoAccessError } from './noAccess.ts';
 import type { ErrorReporter } from './ports.ts';
-
-/** What the stream tells: where the person stands, that it is alive, that they may follow no more, that it ended for good. */
-export type Told =
-  { readonly kind: 'now' | 'changed'; readonly mark: string } | { readonly kind: 'beat' | 'gone' | 'lost' };
-
-/** The server's stream of changes (`GET /api/changes`). */
-export interface ChangeStream {
-  /**
-   * Open the stream and hear what it tells, until the function returned closes it.
-   *
-   * @remarks
-   * It connects again by itself after a break; `lost` says it will not: the server refused it or answered no stream.
-   */
-  open(hear: (told: Told) => void): () => void;
-}
 
 /** Whether the person can see the page. */
 export interface Presence {
@@ -63,6 +52,8 @@ interface FollowerPorts {
   readonly windows: OpenWindows;
   /** Read the page's parts again; rejects with a {@link NoAccessError} when the person may see them no more. */
   readonly read: () => Promise<ReadAgain>;
+  /** Show that the tasks were last read at this moment, over what the page shows already. */
+  readonly showReadAt: (readAt: string) => Promise<void>;
   /** Read again and show at once what may change under an open window: nothing a person types into. */
   readonly readOver: () => Promise<void>;
   readonly reload: () => void;
@@ -89,7 +80,7 @@ function accessOf(mark: string): string | undefined {
  * @remarks
  * One read runs at a time; changes told meanwhile are read together once after it. What was read is not shown over an
  * open window, where the person may be typing: it is read again once the window is closed; only what `readOver` reads
- * is shown over one, at each new mark. A read that fails is reported, and the next change, or the next stream opened, tries again.
+ * is shown over one, at each new mark. A read that fails is reported, and the next change or beat tries it again.
  *
  * @security one who left the workspace or lost rights - the page loads again at once, even over an open window
  */
@@ -103,6 +94,8 @@ export class ChangesFollower {
   #told: string | null = null;
   #shown: string | null = null;
   #isReading = false;
+  /** Whether what shows over an open window is to be read again, its last read failed. */
+  #isOverMissed = false;
   /** Set once the page loads again: nothing is followed after it. */
   #isOver = false;
 
@@ -156,10 +149,26 @@ export class ChangesFollower {
     this.#heardAt = this.#ports.pulse.now();
     if (told.kind === 'gone') this.#reload();
     else if (told.kind === 'lost') void this.#check();
+    else if (told.kind === 'beat') this.#hearBeat(told.readAt);
     else if ('mark' in told) {
       this.#meet(told.mark);
       if (told.kind === 'now' && isBusy) void this.#check();
     }
+  }
+
+  /**
+   * A beat: what failed to be read is read again, and the moment it carries is shown on a page that shows the last mark told.
+   *
+   * @remarks
+   * A page behind that mark leaves the moment: what it reads brings its own, and the next beat says it again. Over an open
+   * window only what shows there is read.
+   */
+  #hearBeat(readAt: string | undefined): void {
+    const { windows, showReadAt } = this.#ports;
+    if (this.#isOverMissed) void this.#showOver();
+    if (this.#isReading || windows.isOpen()) return;
+    if (this.#told !== this.#shown) void this.#catchUp();
+    else if (readAt !== undefined) void showReadAt(readAt);
   }
 
   /** A mark told: the page loads again when the access is another, and is read again when it shows another. */
@@ -176,9 +185,11 @@ export class ChangesFollower {
 
   /** Show what may change under an open window as it is now. */
   async #showOver(): Promise<void> {
+    this.#isOverMissed = false;
     try {
       await this.#ports.readOver();
     } catch (error: unknown) {
+      this.#isOverMissed = true;
       this.#failed(error);
     }
   }

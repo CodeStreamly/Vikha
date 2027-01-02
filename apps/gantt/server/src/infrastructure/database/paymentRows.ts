@@ -11,7 +11,7 @@ import { outColumns, outIn, questionColumns, questionIn, termsColumns, termsIn }
 import { stepOf } from './paymentLog.ts';
 import { ownedRows, ownersWithLog } from './ownerStore.ts';
 import type { In, Scope } from './queries.ts';
-import { receiptOf, receiptRow } from './rows.ts';
+import { insertRows, receiptOf, receiptRow } from './rows.ts';
 import type { Database, InvoicesTable, PaymentsTable, ReceiptsTable } from './schema.ts';
 
 /** When a payment is due. */
@@ -57,18 +57,17 @@ export async function paymentsOf(at: In, ids: readonly string[]): Promise<Stored
   }));
 }
 
-/** Write the receipts of the payments, each payment's in order, in one statement. */
+/** Write the receipts of the payments, each payment's in order. */
 export async function insertReceipts(
   [trx, scope]: [Transaction<Database>, Scope],
   payments: readonly Pick<StoredPayment, 'id' | 'received'>[],
 ): Promise<void> {
   const rows = payments.flatMap((p) => p.received.map((r, n) => ({ ...receiptRow(p.id, n, r), workspace_id: scope })));
-  if (rows.length === 0) return;
-  await trx.insertInto('receipts').values(rows).execute();
+  await insertRows(trx, 'receipts', rows);
 }
 
 /**
- * Write new payments with their invoices and receipts: one statement per table, however many payments.
+ * Write new payments with their invoices and receipts: a statement per table and portion of rows.
  *
  * @perf A statement per payment would make an import of a hundred payments three hundred queries.
  */
@@ -76,14 +75,13 @@ export async function insertPayments(
   [trx, scope]: [Transaction<Database>, Scope],
   added: readonly StoredPayment[],
 ): Promise<void> {
-  if (added.length === 0) return;
   const payments = added.map((p) => ({
     ...headingOf(p),
     ...{ ...termsColumns(p), ...questionColumns(p.question), ...outColumns(p.out ?? null) },
     trigger: p.trigger,
     workspace_id: scope,
   }));
-  await trx.insertInto('payments').values(payments).execute();
+  await insertRows(trx, 'payments', payments);
   const invoices = added.flatMap((p) =>
     p.invoices.map((i, n) => ({
       payment_id: p.id,
@@ -94,6 +92,6 @@ export async function insertPayments(
       workspace_id: scope,
     })),
   );
-  if (invoices.length > 0) await trx.insertInto('invoices').values(invoices).execute();
+  await insertRows(trx, 'invoices', invoices);
   await insertReceipts([trx, scope], added);
 }

@@ -6,7 +6,9 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { LostAnswerError } from '../../src/application/ports.ts';
 import { RefusedError } from '../../src/domain/recording.ts';
+import { awayAfter } from '../awayAfter.ts';
 import { backupOver, MemoryBackupLog, MemoryDataFiles } from '../backingUp.ts';
 
 /** The signal of one who waits for the file to its end. */
@@ -48,6 +50,14 @@ test('one who tells of an older file is answered when the data was last saved', 
   const { service } = backingUp();
   await service.kept('2027-01-15T08:00:00.000Z');
   assert.equal(await service.kept('2027-01-14T08:00:00.000Z'), '2027-01-15T08:00:00.000Z');
+});
+
+test('a moment that was kept is told as maybe kept when it could not be read again', async () => {
+  const { service, log } = backingUp();
+  const back = awayAfter([log, 'keep'], [log, 'last']);
+  await assert.rejects(service.kept('2027-01-15T08:00:00.000Z'), LostAnswerError);
+  back();
+  assert.equal(await service.last(), '2027-01-15T08:00:00.000Z');
 });
 
 test('a file left before its end is let go, and the data does not count as saved', async () => {

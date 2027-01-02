@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { RefusedError } from '../../src/domain/recording.ts';
 import { StoppedMoment } from '../access.ts';
-import { FakeRates, makeDayRates, MemoryRates, ratesOver } from '../rates.ts';
+import { AwayRates, FakeRates, makeDayRates, MemoryRates, ratesOver } from '../rates.ts';
 import { KeptReports } from '../serving.ts';
 
 /** The day the clock of the tests stands on. */
@@ -128,6 +128,24 @@ test('AC5: with the lists kept away too nothing is offered, and both failures ar
     [away, { action: 'read the rates of the day' }],
     [away, { action: 'read the rates kept' }],
   ]);
+});
+
+test('rates not read for the database alone are looked for again by the next ask, not in ten minutes', async () => {
+  const source = new FakeRates();
+  const rates = ratesOver({ source, cache: new AwayRates(1, 2) });
+  const [first, next] = [await rates.ofDay(TODAY), await rates.ofDay(TODAY)];
+  assert.deepEqual([first, next?.day, source.asked], [null, TODAY, [TODAY]]);
+});
+
+test.each([
+  ['the day’s own list', 1, 1],
+  ['those of the days before it', 2, 2],
+])('with the database away for %s alone the next ask looks again', async (_what, away, asked) => {
+  const [source, cache] = [new FakeRates({ [TODAY]: null }), new AwayRates(away)];
+  await cache.keep('2026-12-01', makeDayRates('2026-12-01'));
+  const rates = ratesOver({ source, cache });
+  await rates.ofDay(TODAY);
+  assert.deepEqual([(await rates.ofDay(TODAY))?.day, source.asked.length], ['2026-12-01', asked]);
 });
 
 test('a list of an earlier day is offered with its day, and the source is asked again in ten minutes', async () => {

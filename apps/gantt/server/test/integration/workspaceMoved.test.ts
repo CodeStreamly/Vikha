@@ -5,7 +5,7 @@
  * workspace takes it, and goes with the workspace.
  */
 import assert from 'node:assert/strict';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import type { Workspace } from '../../src/domain/workspace.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
@@ -15,6 +15,7 @@ import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { makeEmail } from '../factories.ts';
 import { makeWorkspaceChanging, makeKey, makeWorkspaceDraft } from '../workspaces.ts';
 import { withMigrated } from './databases.ts';
+import { untilWaiting } from './waiting.ts';
 
 /** A copy that holds Acme at `acme`: its store, Acme, its moves, and which workspace each address leads to. */
 interface Moving {
@@ -78,6 +79,20 @@ test('AC3: an address another workspace has is refused, and neither workspace mo
       [await led('acme', 'studio'), await db.selectFrom('workspace_former_addresses').select('id').execute()],
       [[acme.id, studio.id], []],
     );
+  });
+});
+
+test('a move that waits for a save in its workspace holds up no other workspace made meanwhile', async () => {
+  await withMigrated(async (db) => {
+    const { store, acme, move, led } = await makeMoving(db);
+    const { made, moving } = await db.transaction().execute(async (trx) => {
+      await sql`SELECT id FROM workspaces WHERE id = ${acme.id}::uuid FOR KEY SHARE`.execute(trx);
+      const started = { done: move(acme, 'lumen') };
+      await untilWaiting(trx);
+      return { made: await store.keepBeside(makeWorkspaceDraft({ name: 'Studio' }), 'studio'), moving: started };
+    });
+    await moving.done;
+    assert.deepEqual(await led('studio', 'lumen', 'acme'), [made.id, acme.id, acme.id]);
   });
 });
 

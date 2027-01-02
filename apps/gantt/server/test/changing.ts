@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Following the changes in tests: a feed told by hand, the marks over a workspace's services, and a reader of the
- * stream's events.
+ * Following the changes in tests: a feed told by hand, the marks over a workspace's services, the timers of a stream
+ * moved by the test, and a reader of its events.
  */
 import { EventEmitter } from 'node:events';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { ChangesService } from '../src/application/changes.ts';
 import type { ChangeFeed } from '../src/application/ports.ts';
 import { NodeSecrets } from '../src/infrastructure/secrets.ts';
@@ -52,6 +53,16 @@ export function followedOver(
   const told = { clock, feed, secrets: new NodeSecrets() };
   const sources = { workspace, plans, settings, team, connections, agentKeys, ...told };
   return { changes: new ChangesService(sources), feed };
+}
+
+/** Every test of the file that calls this moves the timers of its streams itself; they go on by themselves after it. */
+export function movesStreamTimers(): void {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 }
 
 /** The fields of an event of a stream, by name. */

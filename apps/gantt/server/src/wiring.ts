@@ -74,7 +74,8 @@ import { onceThere } from './infrastructure/database/away.ts';
 import { DbChanges, listenerAt } from './infrastructure/database/changes.ts';
 import { PgDumpFiles } from './infrastructure/dataFiles.ts';
 import { DbBackups } from './infrastructure/database/backups.ts';
-import { connect, databaseAt, migrate } from './infrastructure/database/connection.ts';
+import { connect, databaseAt } from './infrastructure/database/connection.ts';
+import { migrateAt } from './infrastructure/database/migrating.ts';
 import type { Database } from './infrastructure/database/schema.ts';
 import { DbWorkspaceAddresses } from './infrastructure/database/workspaceAddresses.ts';
 import { DbRates } from './infrastructure/database/rates.ts';
@@ -125,10 +126,10 @@ function passwordOf(env: Env): string | null {
 
 /** The database, its password read from the secret's file when one is given, migrated. */
 async function database(env: Env): Promise<Kysely<Database>> {
-  const db = connect(value(env, 'DATABASE_URL'), passwordOf(env));
-  const applied = await onceThere(() => migrate(db));
+  const [url, password] = [value(env, 'DATABASE_URL'), passwordOf(env)];
+  const applied = await onceThere(() => migrateAt(url, password));
   logLine('info', `Database migrations applied: ${applied.join(', ') || 'none'}`);
-  return db;
+  return connect(url, password);
 }
 
 /** A secret's file read, trimmed; empty when no file is named. */

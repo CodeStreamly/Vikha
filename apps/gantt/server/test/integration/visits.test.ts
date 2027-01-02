@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
-import { DbVisits } from '../../src/infrastructure/database/visits.ts';
+import { DbVisits, lastAmong } from '../../src/infrastructure/database/visits.ts';
 import { DbWorkspaceAddresses } from '../../src/infrastructure/database/workspaceAddresses.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
@@ -30,12 +30,11 @@ async function keptIn(db: Kysely<Database>): Promise<(readonly [string, string, 
 test('AC1: nobody has a day until one is kept, then it is read for that person alone', async () => {
   await withWorkspace(async (db, _url, acme) => {
     const visits = new DbVisits(db);
-    const before = await visits.lastOf(acme, makeEmail());
+    const lastOf = async (email: string): Promise<string | null> =>
+      (await lastAmong(db, [acme], email)).get(acme) ?? null;
+    const before = await lastOf(makeEmail());
     await visits.keep(acme, makeEmail(), '2026-12-07');
-    assert.deepEqual(
-      [before, await visits.lastOf(acme, makeEmail()), await visits.lastOf(acme, makeEmail('omar'))],
-      [null, '2026-12-07', null],
-    );
+    assert.deepEqual([before, await lastOf(makeEmail()), await lastOf(makeEmail('omar'))], [null, '2026-12-07', null]);
   });
 });
 

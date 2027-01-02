@@ -12,7 +12,7 @@ import type { SeatsKept } from '../src/application/ports.ts';
 import { InvitationService } from '../src/application/invitations.ts';
 import { SignInService } from '../src/application/signIn.ts';
 import { doorOf } from '../src/application/signInDoor.ts';
-import type { SignedIn } from '../src/application/signInPorts.ts';
+import type { Door, SignedIn } from '../src/application/signInPorts.ts';
 import type { KeptSignIn } from '../src/application/switcher.ts';
 import { TeamAccess } from '../src/application/teamAccess.ts';
 import { makeApp } from '../src/interface/http.ts';
@@ -96,7 +96,7 @@ export async function waitingCopy({
   const parts = { team, store, secrets: new CountingSecrets(), moment: new StoppedMoment() };
   const invitations = new InvitationService(parts);
   const identities = new MemoryIdentities(account);
-  const belongs = (email: string): Promise<boolean> => named.workspaces.belongs(email);
+  const belongs: Door['belongs'] = (email, at) => named.workspaces.belongs(email, at);
   const isInvited = (email: string): Promise<boolean> => invitations.hasOpen(email);
   const holdsNone = (): Promise<boolean> => named.workspaces.holdsNone();
   const door = doorOf(named.first.copy, { isSignUpOpen, namedOwner, holdsNone, belongs, isInvited });

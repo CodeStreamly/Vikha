@@ -14,6 +14,7 @@ import type { Team } from '../domain/team.ts';
 import { isUnmatched, personOnChart, withMatch, type TrackerPerson } from '../domain/trackerMatch.ts';
 import { NotOwnerError, roleIn, type Workspace } from '../domain/workspace.ts';
 import type { WorkspaceEdit } from '../domain/workspaceChange.ts';
+import { afterKept } from './afterSave.ts';
 import type { Parts } from './copyParts.ts';
 import type { WorkspaceEntry } from './workspacePorts.ts';
 
@@ -78,7 +79,8 @@ export class TrackerMatchService {
    * Keep the owner (by their email, or null) matched as asked, logged with why, and offer again.
    *
    * @throws RefusedError when the copy holds no workspace, nobody entered it, it pulls no tracker or the tracker does
-   * not bring that person; NotOwnerError when someone but the owner asks.
+   * not bring that person; NotOwnerError when someone but the owner asks; LostAnswerError when it was kept and could
+   * not be offered again.
    */
   async match(by: string | null, asked: MatchAsked): Promise<TrackerMatchOffer> {
     const email = this.#emailAsking(by);
@@ -91,7 +93,7 @@ export class TrackerMatchService {
     const said = named === null ? 'Not matched to anyone' : `Matched to ${named.name}`;
     const entry = { by: email, comment: asked.comment, summary: `${asked.lead}${said} in ${offer.tracker}` };
     const kept = await this.#copy.edit((held) => withMatch(held, email, asked.person), entry);
-    return this.#offerTo(kept, email, offer.tracker);
+    return afterKept(() => this.#offerTo(kept, email, offer.tracker));
   }
 
   /** The tracker's people offered to the person with this email in this workspace. */

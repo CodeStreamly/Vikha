@@ -29,6 +29,7 @@
  * `account=<address>` when another account is what mends it.
  */
 import type { Hono } from 'hono';
+import { afterKept } from '../application/afterSave.ts';
 import type { InvitationService } from '../application/invitations.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { Entrance, Finished, NotSignedIn, Session, SignedIn } from '../application/signInPorts.ts';
@@ -164,7 +165,7 @@ async function joined(c: Ctx, served: ServedWorkspaces, finish: Finish): Promise
   const finished = await finish(entrance);
   if (!finished.ok) return notJoined(c, finished);
   const dropped = [NO_BEGUN, NO_INVITE];
-  return signedInto(c, served, { ...finished, asked: entrance.workspace, page: FIRST_VISIT, dropped });
+  return afterKept(() => signedInto(c, served, { ...finished, asked: entrance.workspace, page: FIRST_VISIT, dropped }));
 }
 
 /**

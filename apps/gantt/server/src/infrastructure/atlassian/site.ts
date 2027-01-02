@@ -63,10 +63,13 @@ export async function readOnce(account: Atlassian, read: Read): Promise<string> 
   return body(await account.send(request), request.url);
 }
 
-/** Send a read, retried on a temporary failure; the answer's text, or an error for an error answer. */
-export async function readText(account: Atlassian, read: Read): Promise<string> {
+/**
+ * Send a read, retried on a temporary failure until the signal, when one is given; the answer's text, or an error for an
+ * error answer.
+ */
+export async function readText(account: Atlassian, read: Read, signal?: AbortSignal): Promise<string> {
   const request = requestOf(account, read);
-  const retrying = account.waiting === undefined ? {} : { waiting: account.waiting };
+  const retrying = { waiting: account.waiting, signal };
   const answer = await withRetries(() => account.send(request), read.what ?? `Jira ${read.path}`, retrying);
   return body(answer, request.url);
 }

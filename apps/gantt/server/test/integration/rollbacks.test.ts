@@ -13,7 +13,8 @@ import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
-import { migrate, MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
+import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
+import { migrate } from '../../src/infrastructure/database/migrating.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { folderWith } from '../migrationFolders.ts';
 import { runFile, withAppDatabase } from './databases.ts';
@@ -76,7 +77,7 @@ function differences(expected: readonly string[], actual: readonly string[]): st
 
 test('each rollback brings the schema back to before its migration, and the migration runs again', async () => {
   await withAppDatabase(async (db) => {
-    await migrate(db, folderWith({}));
+    await migrate(db, folderWith({ '20260101000000_nothing.sql': 'SELECT 1' }));
     const wrong: { file: string; step: string; lines: string[] }[] = [];
     for (const file of FILES) {
       const before = await schemaOf(db);

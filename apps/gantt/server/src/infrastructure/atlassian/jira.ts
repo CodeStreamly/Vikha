@@ -163,10 +163,10 @@ export class JiraApi {
     throw new EndlessListError();
   }
 
-  /** The item with these fields, its whole change history and its worklogs. */
-  async item(key: string, asked: readonly string[]): Promise<RawItem> {
+  /** The item with these fields, its whole change history and its worklogs; nothing more is asked once the signal is given. */
+  async item(key: string, asked: readonly string[], signal?: AbortSignal): Promise<RawItem> {
     const params = { fields: asked.join(','), expand: 'changelog' };
-    const read = boundedRead(this.#read);
+    const read = boundedRead((part) => readText(this.#account, part, signal));
     const raw = parsed(ITEM, await read({ path: `/rest/api/3/issue/${key}`, params }));
     const fields = raw.fields ?? {};
     return {

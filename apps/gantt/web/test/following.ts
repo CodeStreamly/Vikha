@@ -3,7 +3,8 @@
 /**
  * An open page that follows changes, for its tests: the stream, the browser and the server's answers worked by hand.
  */
-import { ChangesFollower, type ReadAgain, type Told } from '../src/application/changes.ts';
+import type { Told } from '../src/application/changePorts.ts';
+import { ChangesFollower, type ReadAgain } from '../src/application/changes.ts';
 import { reporter } from './fixtures.ts';
 
 /** How one read of the page's parts ends: what was read, or the failure it rejects with. */
@@ -64,12 +65,16 @@ function makeServer(steps: string[]) {
       });
     });
   };
-  return { reads, heard, over, ports: { stream, read, readOver, reload: () => void steps.push('reload') } };
+  const showReadAt = (readAt: string): Promise<void> => {
+    steps.push(`read at ${readAt}`);
+    return Promise.resolve();
+  };
+  return { reads, heard, over, ports: { stream, read, showReadAt, readOver, reload: () => void steps.push('reload') } };
 }
 
 /** An open page that follows, with no window open over it, and what a test works it with. */
 class FollowedPage {
-  /** What happened, in order: `open` and `close` of the stream, `read`, `show`, `reload`. */
+  /** What happened, in order: `open` and `close` of the stream, `read`, `show`, `read at` a moment shown, `reload`. */
   readonly steps: string[] = [];
   readonly #reported = reporter();
   readonly reports = this.#reported.reports;

@@ -15,8 +15,11 @@ import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbTimeOff } from '../../src/infrastructure/database/timeOff.ts';
 import { makeDecisionChange } from '../decisions.ts';
 import { makeKeptTimeOff, makeTimeOffChange } from '../timeOff.ts';
-import { bytesOf } from './bytesRead.ts';
+import { bytesCounted } from './bytesRead.ts';
 import { COPY_WORKSPACE, withWorkspace } from './databases.ts';
+
+/** How many bytes the database sends while a call runs. */
+const bytesOf = bytesCounted();
 
 /** What a reading after one change may bring: less than a tenth of what the first one does. */
 const LITTLE = 3_000;

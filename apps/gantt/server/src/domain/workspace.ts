@@ -20,7 +20,7 @@ import {
   type WorkspaceProblems,
 } from '@vikha/domain';
 import { cardOf, type Newcomer } from './newcomers.ts';
-import { knownAs, type OwnerAddresses } from './ownerAddresses.ts';
+import { knownAs, type OwnedWorkspace, type OwnerAddresses } from './ownerAddresses.ts';
 import type { OwnersPass } from './ownersPass.ts';
 import { RefusedError } from './recording.ts';
 import type { TeamToml } from './team.ts';
@@ -225,7 +225,7 @@ export function givesAnything(draft: WorkspaceDraft): boolean {
 export type WorkspaceRole = 'owner' | 'member';
 
 /** The person's role in the workspace, by their email. */
-export function roleIn(settings: WorkspaceSettings, email: string): WorkspaceRole {
+export function roleIn(settings: OwnerAddresses, email: string): WorkspaceRole {
   return isOwnedBy(settings, email) ? 'owner' : 'member';
 }
 
@@ -233,7 +233,7 @@ export function roleIn(settings: WorkspaceSettings, email: string): WorkspaceRol
 export type Deleter = { readonly email: string } | 'copy key';
 
 /** Whether the deleter is the workspace's owner: its agent key is, since only its owner can issue it. */
-function ownsIt(settings: WorkspaceSettings, by: Deleter): boolean {
+function ownsIt(settings: OwnerAddresses, by: Deleter): boolean {
   return by === 'copy key' || isOwnedBy(settings, by.email);
 }
 
@@ -242,7 +242,7 @@ function ownsIt(settings: WorkspaceSettings, by: Deleter): boolean {
  *
  * @throws NotOwnerError when someone else asks; RefusedError when the name given is another.
  */
-export function deletable(workspace: WorkspaceDraft, asked: { readonly by: Deleter; readonly name: string }): void {
+export function deletable(workspace: Omit<OwnedWorkspace, 'id'>, asked: { by: Deleter; name: string }): void {
   if (!ownsIt(workspace.settings, asked.by)) throw new NotOwnerError("Only the workspace's owner may delete it");
   if (asked.name.trim() !== workspace.name) {
     throw new RefusedError(`Type the workspace's name, ${workspace.name}, to delete it`);

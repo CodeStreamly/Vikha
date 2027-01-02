@@ -23,7 +23,15 @@ import { makeEmail } from '../factories.ts';
 import { folder, KeptReports, services } from '../serving.ts';
 import { makeSignedInApp } from '../signedIn.ts';
 import { makeSignedIn, MemoryIdentities } from '../signingIn.ts';
-import { browsing, makeAskedWorkspace, makeMembership, type Answer, type Browser } from '../switching.ts';
+import {
+  browsing,
+  makeAskedWorkspace,
+  makeEntered,
+  makeHeldSignIn,
+  makeMembership,
+  type Answer,
+  type Browser,
+} from '../switching.ts';
 
 /** The switcher's one row: Acme, under Ola's name, hers, open, two people in it and no day kept. */
 function makeAcmeRow(over: Readonly<Record<string, unknown>> = {}): Record<string, unknown> {
@@ -142,6 +150,17 @@ test('AC4: the one workspace is not made by the switcher either, while the copy 
     name: 'RefusedError',
     message: 'This copy serves one workspace',
   });
+});
+
+test('the one workspace is listed once, whether a browser entered it, entered it after another, or never did', async () => {
+  const { switcher } = oneWorkspace(await services(folder(), new KeptReports()));
+  const [quill, acme] = [makeEntered({ id: 'quill-1' }), makeEntered({ id: 'workspace-1' })];
+  const listed: string[][] = [];
+  for (const entered of [[acme], [quill, acme], [quill]]) {
+    const rows = await switcher.rows([makeHeldSignIn({ entered })], null);
+    listed.push(rows.map(({ id }) => id));
+  }
+  assert.deepEqual(listed, [['workspace-1'], ['workspace-1'], ['workspace-1']]);
 });
 
 test('the word of the database is waited for by who signed in; where nobody signs in the plan opens without it', async () => {

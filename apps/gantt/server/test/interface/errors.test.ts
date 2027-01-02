@@ -106,7 +106,7 @@ test('a database that is away is a reported 503 that says when to try again, wha
     JSON.parse(answer.body) as unknown,
   ]);
   const said = (answer: typeof health): object => ({
-    error: 'Vikha cannot reach its database right now: try again in a minute',
+    error: "Vikha's database did not answer in time: try again in a minute",
     code: answer.headers['x-request-id'],
     reason: 'database-away',
   });

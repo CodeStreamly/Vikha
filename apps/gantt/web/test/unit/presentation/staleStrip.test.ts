@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { openedAgain } from '../../../src/application/loadPlan.ts';
 import { mountPage } from '../../../src/presentation/ganttPage.ts';
 import type { PulledPlan } from '../../../src/application/ports.ts';
 import { prepare } from '../../../src/domain/plan.ts';
@@ -114,6 +115,20 @@ void test('AC4: the refresh of the page draws the same opened plan again at once
     drawn.props.map((props) => props.syncError),
     [{ kind: 'silent', message: 'the tracker did not answer' }, null],
   );
+});
+
+void test('the strip goes, and stays gone, once a beat tells that the same tasks were read since', () => {
+  const { window, strips: read } = makeDrawnWindow(design);
+  const draw = mountPage({ ...makePageDeps(window), clock: () => new Date('2026-12-04T07:10:00Z') });
+  const opened = { plan: { ...plan(), ...PULLED, sync: makeSync() }, strip: '', state: 'ready' } as const;
+  draw(opened, {});
+  const counts = [read().length];
+  const later = openedAgain(opened, { ...opened.plan, asOf: '2026-12-04T09:05' });
+  for (const shown of [later, later]) {
+    draw(shown, {});
+    counts.push(read().length);
+  }
+  assert.deepEqual(counts, [1, 0, 0]);
 });
 
 void test('AC5: with no tracker connected old tasks show no strip', () => {

@@ -3,7 +3,7 @@
 /** What the plan is built from, as the ports it is read through. */
 import type { CalendarSources } from './calendarReading.ts';
 import type { RecordSources } from './planRecords.ts';
-import type { Clock, OwnTasksStore, ProjectsStore, TaskSource, TeamSource } from './ports.ts';
+import type { Clock, ErrorReporter, OwnTasksStore, ProjectsStore, TaskSource, TeamSource } from './ports.ts';
 import type { RankingRead } from './projectRankingPorts.ts';
 
 /** Where the plan comes from: the tasks, the team, our database, the clock, and the sources it can do without. */
@@ -23,4 +23,6 @@ export interface PlanSources extends RecordSources {
   readonly lastChange?: () => Promise<number>;
   /** Tells whoever follows the workspace that its tasks were pulled again. */
   readonly tell?: () => Promise<void>;
+  /** Where a plan that could not be drawn again after a save is told. */
+  readonly reporter: ErrorReporter;
 }

@@ -93,8 +93,8 @@ export class JiraMirror extends CachedItems implements TaskSource {
     const known = isKnown ? (state.updated ?? {}) : {};
     const changed = [...stamps].filter(([key, stamp]) => known[key] !== stamp).map(([key]) => key);
     if (isElsewhere) this.cache.clear();
-    await eachOf(changed, WORKERS, async (key) => {
-      this.cache.save(await this.#api.item(key, reading.fields));
+    await eachOf(changed, WORKERS, async (key, failed) => {
+      this.cache.save(await this.#api.item(key, reading.fields, failed));
     });
     const { left, removed } = this.#unnamed(stamps, (key) => isLeft(this.cache.item(key), reading));
     for (const key of removed) this.cache.drop(key);

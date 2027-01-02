@@ -74,6 +74,7 @@ export async function switcherApp(over: Partial<Services> = {}, around: Around =
   const named = {
     names: new MemoryEnteredNames(),
     belongs: async (email: string) => (await workspaces.allOf(email)).length > 0,
+    isIn: async (id: string, email: string) => (await workspaces.memberIn(id, email)) !== null,
     isShut: () => Promise.resolve(false),
     holdsNone: () => Promise.resolve(false),
     claim: () => Promise.resolve(),

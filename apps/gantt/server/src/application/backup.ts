@@ -7,6 +7,7 @@
  * Who may is judged before (`interface/rights.ts`).
  */
 import { RefusedError } from '../domain/recording.ts';
+import { afterKept } from './afterSave.ts';
 import type { Moment } from './ports.ts';
 
 /** A file of all the data, made whole. */
@@ -93,7 +94,7 @@ export class BackupService {
   /**
    * Keep the moment told with a file as when the data was last saved, its owner having it; when it was last saved then.
    *
-   * @throws RefusedError when the moment is later than now.
+   * @throws RefusedError when the moment is later than now; LostAnswerError when it was kept and could not be read again.
    */
   async kept(at: string): Promise<string | null> {
     const { log, moment } = this.#saving;
@@ -101,7 +102,7 @@ export class BackupService {
       throw new RefusedError('The data cannot have been saved later than now');
     }
     await log.keep(at);
-    return await log.last();
+    return afterKept(() => log.last());
   }
 
   /** The file, counted before it is made, so a failure to count leaves no file behind. */

@@ -72,6 +72,19 @@ function momentAt(seconds: number): RawBuilder<string> {
   return sql<string>`to_timestamp(${seconds})`;
 }
 
+/** Whether the invitation of the row waits for this address at this second, its member not in yet. */
+function waitingFor(email: string, now: number): RawBuilder<boolean> {
+  return sql<boolean>`i.email = ${email} AND ${IS_OPEN} AND i.expires_at > ${momentAt(now)} AND m.state = 'invited'`;
+}
+
+/** Which of the invitations asked for are read, and what of their workspaces. */
+interface Reading {
+  /** With the workspace's icon, a few hundred kilobytes at the most. */
+  readonly isShown: boolean;
+  /** Only the last sent. */
+  readonly isLast: boolean;
+}
+
 /** The open invitations' update that ends them this way, now. */
 function ending(
   trx: Transaction<Database>,
@@ -119,9 +132,16 @@ export class DbInvitations extends DbStore implements InvitationsStore {
 
   /** The invitations to this address open at this second, with the workspace and its icon, the last sent first. */
   async openTo(email: string, now: number): Promise<WaitingInvitation[]> {
-    const isWaiting = sql<boolean>`i.email = ${email} AND ${IS_OPEN} AND i.expires_at > ${momentAt(now)}
-      AND m.state = 'invited'`;
-    return (await this.#rows(isWaiting)).map((row) => WAITING.parse(row));
+    const rows = await this.#rows(waitingFor(email, now), { isShown: true, isLast: false });
+    return rows.map((row) => WAITING.parse(row));
+  }
+
+  /** Whether any invitation to this address is open at this second. */
+  async hasOpen(email: string, now: number): Promise<boolean> {
+    const { rows } = await sql`SELECT i.id FROM workspace_invitations i
+      JOIN workspace_members m ON m.workspace_id = i.workspace_id AND m.email = i.email
+      WHERE ${waitingFor(email, now)} LIMIT 1`.execute(this.db);
+    return rows.length > 0;
   }
 
   /** Use the invitation up and let its member in, both at once: false, and nothing changed, when it is not open. */
@@ -136,14 +156,14 @@ export class DbInvitations extends DbStore implements InvitationsStore {
 
   /** The last invitation sent of those this is true of; null when there is none. */
   async #lastOf(isAsked: RawBuilder<boolean>): Promise<KeptInvitation | null> {
-    const [last] = await this.#rows(isAsked);
+    const [last] = await this.#rows(isAsked, { isShown: false, isLast: true });
     if (last === undefined) return null;
     const { roleName, ...kept } = ROW.parse(last);
     return { ...kept, role: roleInvited(kept.role, roleName) };
   }
 
   /** The invitations this is true of, each with its workspace and its member, the last sent first. */
-  #rows(isAsked: RawBuilder<boolean>): Promise<unknown[]> {
+  #rows(isAsked: RawBuilder<boolean>, { isShown, isLast }: Reading): Promise<unknown[]> {
     return this.db
       .selectFrom('workspace_invitations as i')
       .innerJoin('workspaces as w', 'w.id', 'i.workspace_id')
@@ -156,13 +176,14 @@ export class DbInvitations extends DbStore implements InvitationsStore {
       .select(['i.email', 'i.name', 'i.invited_by_name as by', 'm.role', 'm.state', 'r.name as roleName'])
       .select([
         sql`json_build_object('id', w.id, 'name', w.name)`.as('workspace'),
-        sql<string | null>`w.settings->>'logo'`.as('logo'),
         sql<number>`extract(epoch FROM i.expires_at)::float8`.as('expiresAt'),
         sql<boolean>`i.used_at IS NOT NULL`.as('isUsed'),
         sql<boolean>`i.withdrawn_at IS NOT NULL`.as('isWithdrawn'),
       ])
+      .$if(isShown, (rows) => rows.select(sql<string | null>`w.settings->>'logo'`.as('logo')))
       .where(isAsked)
       .orderBy('i.created_at', 'desc')
+      .$if(isLast, (rows) => rows.limit(1))
       .execute();
   }
 

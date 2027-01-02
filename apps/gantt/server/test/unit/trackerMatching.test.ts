@@ -10,7 +10,9 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { LostAnswerError } from '../../src/application/ports.ts';
 import { TrackerMatchService } from '../../src/application/trackerMatch.ts';
+import { awayAfter } from '../awayAfter.ts';
 import { makeKeptWorkspace, openCopy, openKeptCopy, type MemoryCopy } from '../copying.ts';
 import { makeEmail } from '../factories.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
@@ -51,6 +53,14 @@ test('a match is kept with its history, and the chart names the person entered a
       [{ by: email, comment: '', summary: 'Matched to Pat in Trackly' }],
     ],
   );
+});
+
+test('a match that was kept is told as maybe kept when the people could not be read to offer them again', async () => {
+  const memory = await openKeptCopy();
+  const { matching, email } = await entered(memory);
+  awayAfter([memory.copy, 'edit'], [memory.copy, 'team']);
+  await assert.rejects(matching.match(email, makeAsked('pm-1')), LostAnswerError);
+  assert.deepEqual(memory.copy.held()?.settings.matches, { [email]: 'pm-1' });
 });
 
 test('a match changed and then undone is logged each time, and undone it is asked no more', async () => {

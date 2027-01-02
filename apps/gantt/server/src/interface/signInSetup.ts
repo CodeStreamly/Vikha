@@ -20,6 +20,7 @@
 import { NO_SECRET_KEPT, type CopySignIn, type CopySignInSave } from '@vikha/domain';
 import type { Hono } from 'hono';
 import { z } from 'zod';
+import { afterKept } from '../application/afterSave.ts';
 import type { SignInSetup } from '../application/signInSetup.ts';
 import type { SignedIn } from '../application/signInPorts.ts';
 import type { WorkspaceEntry } from '../application/workspacePorts.ts';
@@ -102,6 +103,19 @@ async function written(c: Ctx, first: Services, { by, what }: { by: SignedIn; wh
   await workspace.edit(unchanged, setupLine(by, what));
 }
 
+/** How the sign-in stands, with 200. */
+async function viewed(c: Ctx, setting: Setting): Promise<Response> {
+  return json(c, 200, await viewOf(c, setting));
+}
+
+/** A change that was kept: written into the history, and answered with how the sign-in stands after it. */
+function told(c: Ctx, first: Services, { setting, what }: { setting: Setting; what: string }): Promise<Response> {
+  return afterKept(async () => {
+    await written(c, first, { by: setting.person, what });
+    return viewed(c, setting);
+  });
+}
+
 /**
  * `PUT /api/copy/sign-in`: the client put on trial, answered with how the sign-in stands after it.
  *
@@ -113,8 +127,7 @@ function saved(c: Ctx, first: Services): Promise<Response> {
       const { setup, person } = setting;
       if (!(await setup.save(read(SAVE, text), person.name)))
         return json(c, 400, { error: NO_SECRET, reason: NO_SECRET_KEPT });
-      await written(c, first, { by: person, what: 'client saved' });
-      return json(c, 200, await viewOf(c, setting));
+      return told(c, first, { setting, what: 'client saved' });
     });
   return bodyAnswered(c, { limit: MAX_BODY, forbidding: null }, put);
 }
@@ -135,14 +148,13 @@ const REMOVE: Forgetting = { forget: (setup) => setup.remove(), what: 'removed' 
 function forgetting(first: Services, { forget, what }: Forgetting): (c: Ctx) => Promise<Response> {
   return (c) =>
     forOwner(c, first, async (setting) => {
-      if (await forget(setting.setup)) await written(c, first, { by: setting.person, what });
-      return json(c, 200, await viewOf(c, setting));
+      return (await forget(setting.setup)) ? told(c, first, { setting, what }) : viewed(c, setting);
     });
 }
 
 /** The routes that set up the copy's own sign-in, `first` the services of the copy's first workspace. */
 export function signInSetupRoutes(app: Hono<Bound>, first: Services): void {
-  app.get('/api/copy/sign-in', (c) => forOwner(c, first, async (setting) => json(c, 200, await viewOf(c, setting))));
+  app.get('/api/copy/sign-in', (c) => forOwner(c, first, (setting) => viewed(c, setting)));
   app.put('/api/copy/sign-in', (c) => forOwner(c, first, () => saved(c, first)));
   app.delete('/api/copy/sign-in/trial', forgetting(first, DROP));
   app.delete('/api/copy/sign-in', forgetting(first, REMOVE));

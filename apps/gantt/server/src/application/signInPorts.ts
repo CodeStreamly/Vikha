@@ -204,8 +204,11 @@ export interface Door {
    * sign-up is open.
    */
   isOpen(): Promise<boolean>;
-  /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
-  belongs(email: string): Promise<boolean>;
+  /**
+   * Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in: the one with the id
+   * `at`, where one is given, is looked at first, and alone when they are in it.
+   */
+  belongs(email: string, at?: string | null): Promise<boolean>;
   /** Whether an open invitation into any of the copy's workspaces waits for the person. */
   isInvited(email: string): Promise<boolean>;
   /** A member came in: the first one into a workspace with no owner becomes it. */

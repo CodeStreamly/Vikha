@@ -107,13 +107,15 @@ function keptToken(c: Ctx): string {
  *
  * @remarks
  * A lone session beside is asked about first, as an add does (`switcher.ts`): it decides which address the link names.
+ * So are the roles: nothing is read once the person is invited, and the link, shown this once, is not lost for it.
  */
 function invited(c: Ctx): Promise<Response> {
   return bodyAnswered(c, { limit: LIMIT, forbidding: NotAllowedError }, async (text) => {
     await loneStanding(c);
     const { invitations, team } = servicesIn(c);
-    const sent = await invitations.invite(signedInPerson(c), read(INVITE, text));
-    const member = { ...sent.member, ...givenTold(await team.roles(), sent.member) };
+    const [invitee, roles] = [read(INVITE, text), await team.roles()];
+    const sent = await invitations.invite(signedInPerson(c), invitee);
+    const member = { ...sent.member, ...givenTold(roles, sent.member) };
     const link = invitationLink(originOf(c, sent.address), sent.token);
     return json(c, 201, { member, person: null, link, expires: momentOf(sent.expiresAt) });
   });

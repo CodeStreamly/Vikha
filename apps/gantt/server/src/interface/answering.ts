@@ -10,7 +10,7 @@
  * 127.0.0.1 (DNS rebinding) nor make the browser write here (cross-site requests).
  */
 import type { Context, MiddlewareHandler } from 'hono';
-import { StoreAwayError } from '../application/ports.ts';
+import { LostAnswerError, StoreAwayError } from '../application/ports.ts';
 import type { SignInService } from '../application/signIn.ts';
 import type { Session, SignedIn, Standing } from '../application/signInPorts.ts';
 import type { KeptSignIn } from '../application/switcher.ts';
@@ -202,29 +202,38 @@ interface Failure {
   readonly message: string;
 }
 
-/** What is said while the database is away for a moment. */
-export const AWAY = 'Vikha cannot reach its database right now: try again in a minute';
+/** What is said while the database is away for a moment, or too busy to answer in time. */
+const AWAY = "Vikha's database did not answer in time: try again in a minute";
+
+/** What is said of a save whose answer was lost: the page's own words for one (`web/src/infrastructure/httpOwnTasks.ts`). */
+const NOT_KNOWN = 'no answer from the server, so it is not known whether it was kept';
 
 /** The seconds after which a request is worth sending again. */
 const AGAIN = '60';
+
+/** The failure as it is told: one of the database in its own words, whatever was asked for, any other as it is given. */
+export function toldAs({ error, status, message }: Failure): Omit<Failure, 'error'> {
+  if (error instanceof StoreAwayError) return { status: 503, message: AWAY };
+  if (error instanceof LostAnswerError) return { status: 500, message: NOT_KNOWN };
+  return { status, message };
+}
 
 /**
  * Report the error, log it and answer with a readable message and the request id as its code.
  *
  * @remarks
  * A database that is away for a moment is never the failure given but a 503 that says when to try again
- * (RFC 9110, 15.6.4), whatever was asked for.
+ * (RFC 9110, 15.6.4), whatever was asked for. A save that may have been kept says neither.
  */
 export function failed(c: Ctx, services: Pick<Services, 'reporter'>, failure: Failure): Response {
   const fields = requestFields(c);
   services.reporter.report(failure.error, fields);
-  const isAway = failure.error instanceof StoreAwayError;
-  const status = isAway ? 503 : failure.status;
+  const { status, message } = toldAs(failure);
   const name = failure.error instanceof Error ? failure.error.constructor.name : 'Error';
   logLine('error', `${name} answered ${String(status)}`, fields);
   const code = c.get('requestId');
-  if (!isAway) return json(c, status, { error: failure.message, code });
-  const answer = json(c, status, { error: AWAY, code, reason: 'database-away' });
+  if (!(failure.error instanceof StoreAwayError)) return json(c, status, { error: message, code });
+  const answer = json(c, status, { error: message, code, reason: 'database-away' });
   answer.headers.set('Retry-After', AGAIN);
   return answer;
 }

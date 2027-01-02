@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The pool telling a database that is away from a query it refused, and handing everything else on as it is.
+ * The pool telling a database that is away, or too busy to answer in time, from a query it refused, and handing
+ * everything else on as it is.
  *
  * @remarks
  * The connections are stand-ins here; a real one the server closes is in `test/integration/database.test.ts`.
@@ -9,8 +10,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { PostgresCursor, PostgresPool, PostgresPoolClient, PostgresQueryResult } from 'kysely';
-import { StoreAwayError } from '../../src/application/ports.ts';
-import { IDLE_MS, onceThere, tellingAway } from '../../src/infrastructure/database/away.ts';
+import { LostAnswerError, StoreAwayError } from '../../src/application/ports.ts';
+import { IDLE_MS, isLockRefused, onceThere, tellingAway } from '../../src/infrastructure/database/away.ts';
+import { queriesOver } from '../scriptedPool.ts';
 
 /** An error with this code, as PostgreSQL's answers and the system's own have one. */
 function coded(code: unknown, message = 'it failed'): Error {
@@ -20,6 +22,7 @@ function coded(code: unknown, message = 'it failed'): Error {
 /** A connection that answers every query with one row, or fails it with what it was given. */
 class FakeClient implements PostgresPoolClient {
   readonly told: unknown[] = [];
+  readonly query = queriesOver((text, values) => this.#answered(text, values));
   readonly #failure: unknown;
 
   /** One whose queries fail with this; none does for null. */
@@ -27,14 +30,8 @@ class FakeClient implements PostgresPoolClient {
     this.#failure = failure;
   }
 
-  query<R>(sql: string, parameters: readonly unknown[]): Promise<PostgresQueryResult<R>>;
-  query<R>(cursor: PostgresCursor<R>): PostgresCursor<R>;
   /** Keep what is asked and answer it. */
-  query<R>(
-    asked: string | PostgresCursor<R>,
-    parameters?: readonly unknown[],
-  ): Promise<PostgresQueryResult<R>> | PostgresCursor<R> {
-    if (typeof asked !== 'string') return asked;
+  #answered<R>(asked: string, parameters: readonly unknown[] | undefined): Promise<PostgresQueryResult<R>> {
     this.told.push([asked, parameters]);
     const answer = Promise.withResolvers<PostgresQueryResult<R>>();
     if (this.#failure === null) answer.resolve({ command: 'SELECT', rowCount: 0, rows: [] });
@@ -91,10 +88,24 @@ test.each([
   ['its pooler has none', coded('XX000', '(EMAXCONNSESSION) max clients reached in session mode')],
   ['the connection ended', new Error('Connection terminated unexpectedly')],
   ['the connection had failed before', new Error('Client has encountered a connection error and is not queryable')],
+  ['every connection stayed taken', new Error('timeout exceeded when trying to connect')],
+  ['a connection of its own was not opened in time', new Error('timeout expired')],
+  ['PostgreSQL ended a connection that stood idle inside a transaction', coded('25P03')],
+  ['no answer came in time', new Error('Query read timeout')],
 ])('a query fails as one of a database that is away when %s', async (_why, failure) => {
   const error = await failedWith(failure);
   assert.ok(error instanceof StoreAwayError);
   assert.deepEqual([error.message, error.cause], [`The database is away: ${failure.message}`, failure]);
+});
+
+test.each([
+  ['a lock is not given in time', coded('55P03', 'canceling statement due to lock timeout')],
+  ['a statement runs over its limit', coded('57014', 'canceling statement due to statement timeout')],
+  ['two saves waited for each other and this one was ended', coded('40P01', 'deadlock detected')],
+])('a query fails as one to ask again later when %s, the database said to be busy', async (_why, failure) => {
+  const error = await failedWith(failure);
+  assert.ok(error instanceof StoreAwayError);
+  assert.deepEqual([error.message, error.cause], [`The database is busy: ${failure.message}`, failure]);
 });
 
 test.each([
@@ -103,6 +114,7 @@ test.each([
   ['an error of its own code', coded('XX000', 'cache lookup failed')],
   ['an error with no code', new Error('the last Connection terminated')],
   ['words that only begin so', new Error('it is not queryable by you')],
+  ['words of another limit', new Error('the timeout expired, it said')],
   ['a code that is no text', coded(57, 'odd')],
   ['what is no error', { code: '57P01' }],
 ])('a query fails with %s as it came', async (_what, failure) => {
@@ -135,6 +147,10 @@ test('everything else reaches the pool and its connection as it was asked', asyn
 
 test.each([
   ['closed when it told that the database is away', coded('57P01'), true],
+  ['closed when it stood idle inside a transaction for too long', coded('25P03'), true],
+  ['kept when a lock was not given in time', coded('55P03'), false],
+  ['kept when the statement ran over its limit', coded('57014'), false],
+  ['kept when it was ended for another that waited for it', coded('40P01'), false],
   ['kept when it only refused the query', coded('23505'), false],
 ])('a connection given back after a failed query is %s', async (_what, failure, isClosed) => {
   const connection = new FakeClient(failure);
@@ -142,6 +158,39 @@ test.each([
   await assert.rejects(client.query('SELECT 1', []));
   client.release(false);
   assert.deepEqual(connection.told.at(-1), ['release', isClosed]);
+});
+
+/** What this statement over a connection that fails with this is answered with, and the connection. */
+async function saidOver(failure: Error, ...statements: string[]): Promise<readonly [unknown[], FakeClient]> {
+  const connection = new FakeClient(failure);
+  const client = await tellingAway(poolOf(connection)).connect();
+  const said: unknown[] = [];
+  for (const text of statements) await client.query(text, []).catch((error: unknown) => said.push(error));
+  return [said, connection];
+}
+
+test.each([
+  ['its connection broke', new Error('Connection terminated unexpectedly')],
+  ['PostgreSQL was going down', coded('57P01')],
+  ['no answer came in time', new Error('Query read timeout')],
+])('a save is told as one that may have been kept when it was being kept and %s', async (_why, failure) => {
+  const [[error]] = await saidOver(failure, 'commit');
+  assert.ok(error instanceof LostAnswerError);
+  assert.deepEqual(
+    [error.message, error.cause],
+    [`The database did not say whether it kept the save: ${failure.message}`, failure],
+  );
+});
+
+test('a save the database gave up as it was being kept is told as one that was not', async () => {
+  const [[error]] = await saidOver(coded('57014', 'canceled'), 'commit');
+  assert.deepEqual([error instanceof LostAnswerError, String(error)], [false, 'Error: The database is busy: canceled']);
+});
+
+test('nothing more is asked over a connection that was lost: each who asks is told what the first was', async () => {
+  const [[first, second], connection] = await saidOver(coded('57P01'), 'commit', 'rollback');
+  assert.deepEqual([first instanceof LostAnswerError, second], [true, first]);
+  assert.deepEqual(connection.told, [['commit', []]]);
 });
 
 test('a connection that waited unused as long as the pool lets one wait is closed, and another is given', async () => {
@@ -194,6 +243,26 @@ test('when every connection of the pool slept, each is closed before one is open
   );
 });
 
+test('a query that found the database busy is asked once, and is never made again by itself', async () => {
+  const connection = new FakeClient(coded('55P03'));
+  const client = await tellingAway(poolOf(connection)).connect();
+  await assert.rejects(client.query('INSERT', []), StoreAwayError);
+  assert.deepEqual(connection.told, [['INSERT', []]]);
+});
+
+test('a lock not given is known through what the pool tells of it, and two that waited for each other too', () => {
+  const told = (cause: Error): Error => new StoreAwayError('The database is busy', { cause });
+  const errors = [
+    told(coded('55P03')),
+    coded('55P03'),
+    coded('40P01'),
+    told(coded('57014')),
+    new Error('55P03'),
+    '55P03',
+  ];
+  assert.deepEqual(errors.map(isLockRefused), [true, true, true, false, false, false]);
+});
+
 /** What is asked fails with each of these in turn, then answers how often it was asked. */
 function failingWith(...failures: Error[]): () => Promise<number> {
   let asked = 0;
@@ -205,8 +274,13 @@ function failingWith(...failures: Error[]): () => Promise<number> {
 }
 
 test('what a server asks of a database that is away is asked again until it answers', async () => {
-  const ask = failingWith(coded('53300'), new StoreAwayError('The database is away'), coded('ECONNREFUSED'));
-  assert.equal(await onceThere(ask, [0, 0, 0]), 4);
+  const ask = failingWith(
+    coded('53300'),
+    new StoreAwayError('The database is away'),
+    new LostAnswerError('The database did not say'),
+    coded('ECONNREFUSED'),
+  );
+  assert.equal(await onceThere(ask, [0, 0, 0, 0]), 5);
 });
 
 test('a database still away after the last wait is told by its own error', async () => {

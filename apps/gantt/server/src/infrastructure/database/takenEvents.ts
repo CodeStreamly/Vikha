@@ -12,6 +12,7 @@ import type { LinkedEvent, TakenEvent, TakenIn } from '../../domain/takingIn.ts'
 import { tellChanged } from './changes.ts';
 import { minuteOf } from './connection.ts';
 import { WorkspaceStore, type Db } from './queries.ts';
+import { insertRows } from './rows.ts';
 import type { Database } from './schema.ts';
 import { stepRow, timeOffRow } from './timeOff.ts';
 import { holdKept } from './workspaceRow.ts';
@@ -121,16 +122,14 @@ export class DbTakenEvents extends WorkspaceStore implements TakenEventsStore {
     return own.where('calendar_id', '=', calendarId).select(['event', 'person', 'time_off_id as off']).execute();
   }
 
-  /** Write the time off that begins with its first step, then the events: one statement a table, however many. */
+  /** Write the time off that begins with its first step, then the events: a statement per table and portion of rows. */
   async #write(trx: Transaction<Database>, calendarId: string, events: readonly Placed[]): Promise<void> {
     const own = { workspace_id: this.scope };
     const begun = events.flatMap(({ id, begun: off }) => (off === null ? [] : [{ id, off }]));
-    if (begun.length > 0) {
-      const rows = begun.map(({ id, off }) => ({ ...timeOffRow(off), ...own, id }));
-      await trx.insertInto('time_off').values(rows).execute();
-      const steps = begun.map(({ id, off }) => ({ ...stepRow({ time_off_id: id, position: 0 }, off.step), ...own }));
-      await trx.insertInto('time_off_log').values(steps).execute();
-    }
+    const rows = begun.map(({ id, off }) => ({ ...timeOffRow(off), ...own, id }));
+    await insertRows(trx, 'time_off', rows);
+    const steps = begun.map(({ id, off }) => ({ ...stepRow({ time_off_id: id, position: 0 }, off.step), ...own }));
+    await insertRows(trx, 'time_off_log', steps);
     const taken = events.map(({ event, person, id }) => ({
       event,
       person,
@@ -138,6 +137,6 @@ export class DbTakenEvents extends WorkspaceStore implements TakenEventsStore {
       calendar_id: calendarId,
       ...own,
     }));
-    await trx.insertInto('calendar_events').values(taken).execute();
+    await insertRows(trx, 'calendar_events', taken);
   }
 }

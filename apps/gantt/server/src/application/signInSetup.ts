@@ -14,6 +14,7 @@
  */
 import type { CopySignIn, CopySignInSave } from '@vikha/domain';
 import { passStanding, type OwnersPass } from '../domain/ownersPass.ts';
+import { afterKept } from './afterSave.ts';
 import { SignInTrial, type TrialParts } from './signInTrial.ts';
 import type { ClientInUse, ClientSet, KeptTrial } from './signInTrialPorts.ts';
 
@@ -129,13 +130,16 @@ export class SignInSetup {
   /**
    * Put the client on trial in place of any before it, saying who saved it, then ask the provider whether it knows it;
    * false, and nothing changed, when it brings no secret and none that opens is kept for this very client.
+   *
+   * @throws LostAnswerError when the client was kept, and that the provider does not know it could not be.
    */
   async save({ clientId, secret, audience }: CopySignInSave, by: string): Promise<boolean> {
     const known = secret ?? (await this.#keptSecret(clientId));
     if (known === null) return false;
     const trial = await this.#parts.trials.keep({ id: clientId, audience, secret: known }, by);
     const refusal = await this.#refusalOf(trial);
-    if (refusal !== null) await this.#parts.trials.fail(trial.attempt, { kind: 'wrongSecret', reason: refusal });
+    if (refusal === null) return true;
+    await afterKept(() => this.#parts.trials.fail(trial.attempt, { kind: 'wrongSecret', reason: refusal }));
     return true;
   }
 

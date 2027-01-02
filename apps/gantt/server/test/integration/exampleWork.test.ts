@@ -11,6 +11,7 @@ import { test } from 'vitest';
 import { prioritiesChanged } from '../../src/domain/changingPriorities.ts';
 import { workChanged } from '../../src/domain/changingWork.ts';
 import { USUAL_KEPT } from '../../src/domain/keptWork.ts';
+import { dropExampleWork } from '../../src/infrastructure/database/exampleWork.ts';
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { startWork } from '../../src/infrastructure/database/startingWork.ts';
@@ -25,8 +26,13 @@ import {
   makeTypeAdded,
   statusCalled,
 } from '../work.ts';
+import { bytesCounted } from './bytesRead.ts';
 import { clearExample } from './clearedExample.ts';
-import { twoWorkspaces, withMigrated } from './databases.ts';
+import { COPY_WORKSPACE, twoWorkspaces, withMigrated, withWorkspace } from './databases.ts';
+import { described, harborIn, made, multiplied } from './savedTasks.ts';
+
+/** How many bytes the database sends while a call runs. */
+const bytesOf = bytesCounted();
 
 /** Asks for a change of the lists held at that moment. */
 type Asking = (held: WorkLists) => WorkAsked;
@@ -128,4 +134,25 @@ test('#808: the example’s priority goes with it, another place in the list or 
   ];
   const usual = [null, null, null];
   assert.deepEqual(left, [usual, [...usual, 'Critical'], usual]);
+});
+
+/** What taking the example's status, used by none, off the lists brings where this many described tasks are kept. */
+function broughtBeside(many: number): Promise<number> {
+  return withWorkspace(async (db) => {
+    await made(await harborIn(db));
+    await multiplied(db, many);
+    await described(db);
+    const store = new DbWork(db, COPY_WORKSPACE);
+    const why = { by: makeEmail(), comment: '', moving: makeMoving(), isExample: true };
+    await store.change((held, key) => workChanged(held, makeStatusAdded(), key), why);
+    const brought = await bytesOf(() => dropExampleWork({ db, scope: COPY_WORKSPACE }));
+    assert.deepEqual(await store.read(), USUAL_KEPT);
+    return brought;
+  });
+}
+
+test('taking the example off the lists brings no task’s text: beside 400 described tasks as much as beside 200', async () => {
+  const [few, many] = [await broughtBeside(200), await broughtBeside(400)];
+  const told = Math.abs(many - few) < 1000 ? 'as much' : `${String(few)} bytes beside 200, ${String(many)} beside 400`;
+  assert.deepEqual([few > 0, told], [true, 'as much']);
 });

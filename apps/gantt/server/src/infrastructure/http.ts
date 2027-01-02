@@ -135,15 +135,29 @@ export function body(answer: HttpAnswer, url: string): string {
   return answer.text;
 }
 
-/** How the retries wait and where they say so; replaced in tests. */
+/** How the retries wait, no longer than until the signal when one is given, and where they say so; replaced in tests. */
 export interface Waiting {
-  sleep(seconds: number): Promise<void>;
+  sleep(seconds: number, signal?: AbortSignal): Promise<void>;
   say(line: string): void;
+}
+
+/** Wait this many seconds, or until the signal, which whoever waited then asks about. */
+function waited(seconds: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const over = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', over);
+      resolve();
+    };
+    const timer = setTimeout(over, seconds * 1000);
+    if (signal?.aborted === true) over();
+    else signal?.addEventListener('abort', over);
+  });
 }
 
 /** Real waits, said on stderr. */
 export const REAL_WAITING: Waiting = {
-  sleep: (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000)),
+  sleep: waited,
   say: (line) => process.stderr.write(`${line}\n`),
 };
 
@@ -199,7 +213,9 @@ function lastAnswer(tried: Tried): HttpAnswer {
 interface Retrying {
   /** Repeating the request cannot do harm (a read); a post repeats only what surely did not take effect. */
   readonly safe?: boolean;
-  readonly waiting?: Waiting;
+  readonly waiting?: Waiting | undefined;
+  /** Once given, nothing more is sent and no wait goes on; a request under way is waited for. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 /**
@@ -207,19 +223,22 @@ interface Retrying {
  *
  * @remarks
  * The last answer or error is returned or thrown as is, so callers keep their own error handling.
+ * @throws the signal's reason once it is given.
  */
 export async function withRetries(
   send: () => Promise<HttpAnswer>,
   what: string,
   options: Retrying = {},
 ): Promise<HttpAnswer> {
-  const { safe: isSafe = true, waiting = REAL_WAITING } = options;
+  const { safe: isSafe = true, waiting = REAL_WAITING, signal } = options;
   for (const wait of RETRY_WAITS) {
+    signal?.throwIfAborted();
     const tried = await attempt(send);
     const delay = delayAfter(tried, wait, isSafe);
     if (delay === null) return lastAnswer(tried);
     waiting.say(`${what}: ${failure(tried)}, trying again in ${String(delay)}s`);
-    await waiting.sleep(delay);
+    await waiting.sleep(delay, signal);
   }
+  signal?.throwIfAborted();
   return send();
 }

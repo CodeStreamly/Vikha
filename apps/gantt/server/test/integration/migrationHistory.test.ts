@@ -9,7 +9,8 @@ import { renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { sql } from 'kysely';
 import { test } from 'vitest';
-import { connect, migrate } from '../../src/infrastructure/database/connection.ts';
+import { connect } from '../../src/infrastructure/database/connection.ts';
+import { migrate } from '../../src/infrastructure/database/migrating.ts';
 import { folderWith } from '../migrationFolders.ts';
 import { withDatabase } from './databases.ts';
 

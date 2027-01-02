@@ -8,6 +8,7 @@ import { sql, type RawBuilder, type Transaction } from 'kysely';
 import type { Workspaces } from '../../application/ports.ts';
 import type { KeptWorkspace, WorkspaceAfter, WorkspaceChanging } from '../../application/workspacePorts.ts';
 import { NO_WORKSPACE, RefusedError } from '../../domain/recording.ts';
+import type { OwnedWorkspace } from '../../domain/ownerAddresses.ts';
 import type { TeamToml } from '../../domain/team.ts';
 import type { Workspace, WorkspaceDraft } from '../../domain/workspace.ts';
 import { AddressTakenError } from '../../domain/workspaceAddress.ts';
@@ -17,11 +18,12 @@ import { deleteExample } from './exampleRows.ts';
 import { settingsText } from './keptWorkspace.ts';
 import { isWorkspaceId, scopeFor, type Db } from './queries.ts';
 import type { Database } from './schema.ts';
-import { KEEPING, keptIn, sealedIn, WORKSPACE_COLUMNS, workspaceIn } from './sealedRow.ts';
+import { KEEPING, keptIn, ownedIn, sealedIn, WORKSPACE_COLUMNS, workspaceIn } from './sealedRow.ts';
 import { SealedStore } from './sealedStore.ts';
 import { addressTurn, isAddressFree, madeAddress, moveAddress, takeFormer } from './workspaceAddresses.ts';
 import { startWork } from './startingWork.ts';
 import { keepLine } from './workspaceLog.ts';
+import { holdToDelete } from './workspaceRow.ts';
 import { wipeRows } from './workspaceWipe.ts';
 
 /** A key of a workspace's settings and its value. */
@@ -54,6 +56,11 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
   /** The same, with the keeping its row is at. */
   asKept(id: string): Promise<KeptWorkspace | null> {
     return this.#kept(this.db, id);
+  }
+
+  /** What the workspace with this id is called and whose it is, alone. */
+  async owned(id: string): Promise<OwnedWorkspace | null> {
+    return isWorkspaceId(id) ? ownedIn(this.db, id) : null;
   }
 
   /** The keeping the workspace's row is at now, alone. */
@@ -150,7 +157,9 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
    * @remarks
    * The row is locked before it is read, and stays so until all of it is kept. In PostgreSQL's usual isolation, READ
    * COMMITTED, a read that waited for another's write gives the row as that write left it (PostgreSQL 17, Transaction
-   * Isolation), so a change is never made of anything older.
+   * Isolation), so a change is never made of anything older. The lock lets the saves in the workspace go on, which hold
+   * its key alone: only a change that deletes rows waits for them, and one that moves the address, a key (PostgreSQL 17,
+   * Explicit Locking).
    *
    * @throws RefusedError when there is no such workspace any more; AddressTakenError when it moves to an address
    * another workspace has; what the change throws, with nothing written.
@@ -163,6 +172,7 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
       if (changed === null) return { ...kept, over: kept.keeping };
       const { workspace, entry } = changed;
       const at = { db: trx, scope: scopeFor(id) };
+      if (entry?.gone !== undefined) await holdToDelete(at);
       const keeping = await this.#written(trx, workspace);
       if (entry?.gone !== undefined) await deleteExample(at, entry.gone);
       if (entry !== null) await keepLine(at, entry);
@@ -171,14 +181,14 @@ export class DbWorkspaces extends SealedStore implements Workspaces {
     });
   }
 
-  /** The workspace as its row has it, the row locked until the transaction ends when asked; null when there is none. */
+  /** The workspace as its row has it, the row held from other changes until the transaction ends when asked; null when there is none. */
   async #kept(db: Db, id: string, isLocked = false): Promise<KeptWorkspace | null> {
     if (!isWorkspaceId(id)) return null;
     const row = db
       .selectFrom('workspaces')
       .select([...WORKSPACE_COLUMNS, KEEPING.as('keeping')])
       .where('id', '=', id);
-    const read = await (isLocked ? row.forUpdate() : row).executeTakeFirst();
+    const read = await (isLocked ? row.forNoKeyUpdate() : row).executeTakeFirst();
     return read === undefined ? null : keptIn(this.sealer, read);
   }
 

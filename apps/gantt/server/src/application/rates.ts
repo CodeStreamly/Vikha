@@ -7,7 +7,14 @@
 import { addDays, roundHalfEven } from '@vikha/domain';
 import type { DayRates } from '../domain/planningRates.ts';
 import { REPORTING, RefusedError } from '../domain/recording.ts';
-import type { Clock, ErrorReporter, ExchangeRates, Moment, RatesCache } from './ports.ts';
+import {
+  StoreAwayError,
+  type Clock,
+  type ErrorReporter,
+  type ExchangeRates,
+  type Moment,
+  type RatesCache,
+} from './ports.ts';
 
 /** How long a source that gave no list of the day is left alone, in seconds. */
 const LEFT_ALONE = 600;
@@ -37,6 +44,12 @@ export interface PlanRates {
 interface Found {
   readonly rates: DayRates | null;
   readonly until: number | null;
+}
+
+/** The rates a step read, null for none; and whether it failed for the database the lists are kept in, away for a moment. */
+interface Read {
+  readonly rates: DayRates | null;
+  readonly isAway: boolean;
 }
 
 /** Runs of a step by the day it is of: one run for everybody who asks before it is over. */
@@ -89,7 +102,7 @@ export class RateService {
     const held = this.#found.get(today);
     const asked = this.ofDay(today);
     if (held !== undefined) return held.rates;
-    return (await this.#kept(today)) ?? asked;
+    return (await this.#kept(today)).rates ?? asked;
   }
 
   /**
@@ -97,7 +110,7 @@ export class RateService {
    *
    * @remarks
    * A source that fails, or has no list of the day yet, is left alone for ten minutes, and meanwhile the answer is the
-   * same. Never rejects.
+   * same. Our own database away is no answer of the source: the next to ask looks again. Never rejects.
    */
   async ofDay(today: string): Promise<DayRates | null> {
     const held = this.#found.get(today);
@@ -105,28 +118,34 @@ export class RateService {
     return this.#looking.run(today, () => this.#lookedFor(today));
   }
 
-  /** The list of the day, else the latest kept of the days before it, held as found for the day; null: there is neither. */
+  /**
+   * The list of the day, else the latest kept of the days before it; null: there is neither.
+   *
+   * @remarks
+   * Held as found for the day, unless our own database was away for a part of it.
+   */
   async #lookedFor(today: string): Promise<DayRates | null> {
     const own = await this.#reported(() => this.#listOf(today), 'read the rates of the day');
-    const rates = own ?? (await this.#kept(today));
+    const { rates, isAway } = own.rates === null ? await this.#kept(today) : own;
+    if (own.isAway || isAway) return rates;
     const until = rates?.day === today ? null : this.#from.moment.seconds() + LEFT_ALONE;
     for (const day of this.#found.keys()) if (day < addDays(today, -1)) this.#found.delete(day);
     this.#found.set(today, { rates, until });
     return rates;
   }
 
-  /** The latest list kept that may still stand in on this day; null when there is none. */
-  #kept(today: string): Promise<DayRates | null> {
+  /** The latest list kept that may still stand in on this day. */
+  #kept(today: string): Promise<Read> {
     return this.#reported(() => this.#from.cache.latest(addDays(today, -DAYS_BACK), today), 'read the rates kept');
   }
 
-  /** What the step answers; null when it fails, the failure told to the reporter. */
-  async #reported(step: () => Promise<DayRates | null>, action: string): Promise<DayRates | null> {
+  /** What the step read; none when it fails, the failure told to the reporter. */
+  async #reported(step: () => Promise<DayRates | null>, action: string): Promise<Read> {
     try {
-      return await step();
+      return { rates: await step(), isAway: false };
     } catch (error) {
       this.#from.reporter.report(error, { action });
-      return null;
+      return { rates: null, isAway: error instanceof StoreAwayError };
     }
   }
 

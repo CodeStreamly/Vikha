@@ -6,16 +6,12 @@
  */
 import assert from 'node:assert/strict';
 import { readdirSync, writeFileSync } from 'node:fs';
-import type * as Files from 'node:fs';
 import { join } from 'node:path';
 import { test, vi } from 'vitest';
 import { JiraCache } from '../../src/infrastructure/atlassian/cache.ts';
 import { folder } from '../serving.ts';
 
-vi.mock('node:fs', async (original) => {
-  const files = await original<typeof Files>();
-  return { ...files, readdirSync: (path: string) => files.readdirSync(path).reverse() };
-});
+vi.mock('node:fs', async (original) => (await import('../filesInAnyOrder.ts')).inAnyOrder(original));
 
 test('the items kept are in the order of their files’ names, and no other file of the folder is one', () => {
   const [root, keys] = [folder(), ['ACME-1', 'ACME-10', 'LUM-1']];

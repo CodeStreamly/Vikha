@@ -9,9 +9,6 @@ import { holdToDelete } from './workspaceRow.ts';
 /**
  * Every table of a workspace's data but the workspaces themselves; the copy's own tables (the migrations, the NBU's
  * rates, the night updates, the queue's, the copy's mark) are not among them.
- *
- * @remarks
- * The money settings come before the payments, as a file of payments takes the two tables (`DbPayments.load`).
  */
 const WORKSPACE_TABLES = [
   'finance',
@@ -40,6 +37,10 @@ const WORKSPACE_TABLES = [
 /**
  * Delete the workspace and all its rows, and nothing else: in one statement, so the keys pointing at the workspace are
  * checked once they are gone, and once whoever holds the workspace's row is done.
+ *
+ * @remarks
+ * Every save of the workspace's money holds that row (`changingKept`), so none runs beside the delete and its turn is not
+ * taken here.
  */
 export async function wipeRows(trx: Transaction<Database>, id: string): Promise<void> {
   const wiped = (table: keyof Database): RawBuilder<unknown> =>

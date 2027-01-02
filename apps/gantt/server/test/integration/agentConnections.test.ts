@@ -5,6 +5,7 @@
  * workspace with its own rights and person, its rows leaving with it alone.
  */
 import assert from 'node:assert/strict';
+import { sql } from 'kysely';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { DbAgentAccess } from '../../src/infrastructure/database/access.ts';
@@ -143,6 +144,23 @@ test('a call is marked in the one workspace it was made in', async () => {
     await client.whole.used(one, NOW + 60);
     const used = async (id: string) => (await new DbAgentAccess(db, scopeFor(id)).connections())[0]?.lastUsedAt;
     assert.deepEqual([await used(acme), await used(lumen)], [null, NOW + 60]);
+  });
+});
+
+test('a second call within a minute leaves the grant’s row as it was, and one some minutes later moves it', async () => {
+  await withMigrated(async (db) => {
+    const { client, lumen } = await inBoth(db);
+    const one = (await client.whole.ofClient(client.client.id)).find((grant) => grant.workspace === lumen);
+    assert.ok(one !== undefined);
+    const markedAt = async (at: number): Promise<{ readonly version: string; readonly used: number } | undefined> => {
+      await client.whole.used(one, at);
+      const { rows } = await sql<{ version: string; used: number }>`SELECT xmin::text AS version,
+        extract(epoch FROM last_used_at)::float8 AS used FROM agent_grants WHERE id = ${one.id}::uuid`.execute(db);
+      return rows[0];
+    };
+    const [first, again, later] = [await markedAt(NOW), await markedAt(NOW + 59), await markedAt(NOW + 180)];
+    assert.deepEqual([first?.used, again, later?.used], [NOW, first, NOW + 180]);
+    assert.notEqual(later?.version, first?.version);
   });
 });
 

@@ -146,6 +146,12 @@ test('a workspace two sign-ins reach is listed once, under the sign-in that ente
   );
 });
 
+test.each([makeSignedIn(), null])('a workspace kept twice under a sign-in is one row (%#)', async (person) => {
+  const held = [makeHeldSignIn({ person, entered: [makeEntered(), makeEntered({ name: 'Acme again' })] })];
+  const [acme, other] = await new WorkspaceSwitcher(makeCopy()).rows(held, null);
+  assert.deepEqual([acme?.name, other?.id === acme?.id], ['Acme', false]);
+});
+
 test('AC5: a workspace no live sign-in of the browser belongs to is entered by none', async () => {
   const switcher = new WorkspaceSwitcher(makeCopy());
   const entered = await Promise.all([

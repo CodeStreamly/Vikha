@@ -9,7 +9,7 @@ paths:
 
 The schema is the SQL files in `apps/gantt/supabase/migrations/`, laid out as the Supabase CLI lays them out and
 applied by the app at start, in order, each exactly once (`schema_migrations`,
-`src/infrastructure/database/connection.ts`): a team's copy has no CLI. A version in `schema_migrations` that no file
+`src/infrastructure/database/migrating.ts`): a team's copy has no CLI. A version in `schema_migrations` that no file
 holds stops the start before any SQL runs, naming it (`test/integration/migrationHistory.test.ts`), as Supabase's
 own runner does. Queries go through Kysely, typed by
 `schema.ts`. Its way back: `database/migration-rollbacks.md`; how it is written: `database/migrations-from-the-docs.md`;

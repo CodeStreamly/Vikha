@@ -6,7 +6,9 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { LostAnswerError } from '../../src/application/ports.ts';
 import type { ClientInUse } from '../../src/application/signInTrialPorts.ts';
+import { awayAfter } from '../awayAfter.ts';
 import { makeCopyClient } from '../ownSignIn.ts';
 import {
   AT,
@@ -163,6 +165,14 @@ test('a client the provider does not know has failed, with its sentence, asked w
       { kind: 'wrongSecret', reason: 'The OAuth client was not found.', at: AT },
     ],
   );
+});
+
+test('a client that was kept is told as maybe kept when what the provider said of it could not be', async () => {
+  const { setup, provider, trials } = await setting();
+  provider.refusal = 'The OAuth client was not found.';
+  awayAfter([trials, 'keep'], [trials, 'fail']);
+  await assert.rejects(setup.save(SAVE, 'Dana'), LostAnswerError);
+  assert.equal(trials.trial?.id, 'client-2');
 });
 
 test('a provider that cannot be asked leaves the client saved, and is reported', async () => {

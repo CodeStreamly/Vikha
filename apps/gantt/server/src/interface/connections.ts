@@ -25,6 +25,7 @@
  * `alone: true` and none of these, and stands in no other workspace's list.
  */
 import type { Hono } from 'hono';
+import { afterKept } from '../application/afterSave.ts';
 import { NotFoundError } from '../application/money.ts';
 import { isMore } from '../application/knownWorkspaces.ts';
 import type { Connection } from '../domain/access.ts';
@@ -86,6 +87,11 @@ async function disconnected(c: Ctx, grant: string): Promise<null> {
   return null;
 }
 
+/** The connected clients, with 200. */
+async function listed(asked: Asked): Promise<Response> {
+  return json(asked.c, 200, { clients: await clientRows(asked), ...homeField(asked.c) });
+}
+
 /**
  * The connected clients after the change with 200, or what the page shows for a change that could not be made: what the
  * change answers itself, if anything.
@@ -93,9 +99,7 @@ async function disconnected(c: Ctx, grant: string): Promise<null> {
 async function changed(asked: Asked, change: () => Promise<Response | null>): Promise<Response> {
   const { c } = asked;
   try {
-    const refused = await change();
-    if (refused !== null) return refused;
-    return json(c, 200, { clients: await clientRows(asked), ...homeField(c) });
+    return (await change()) ?? (await afterKept(() => listed(asked)));
   } catch (error: unknown) {
     if (isMalformed(error)) return json(c, 400, { error: invalid('change of rights', error) });
     if (error instanceof NotFoundError) return json(c, 404, { error: NOT_CONNECTED });
@@ -106,7 +110,7 @@ async function changed(asked: Asked, change: () => Promise<Response | null>): Pr
 /** The routes of Settings → Connections, in the workspace each request is served from. */
 export function connectionRoutes(app: Hono<Bound>, served: ServedWorkspaces, hosts: CopyHosts): void {
   const asked = (c: Ctx): Asked => ({ c, served, hosts });
-  app.get('/api/connections', (c) => changed(asked(c), () => Promise.resolve(null)));
+  app.get('/api/connections', (c) => listed(asked(c)));
   app.put(GRANT, (c) =>
     withBody(c, MAX_BODY, (text) => changed(asked(c), () => rightsSet(c, c.req.param('grant'), text))),
   );

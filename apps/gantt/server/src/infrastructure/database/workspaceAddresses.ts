@@ -12,8 +12,9 @@
 import { sql, type Transaction } from 'kysely';
 import type { WorkspaceAddresses } from '../../application/workspacePorts.ts';
 import { addressChoice, AddressTakenError, freeAddress } from '../../domain/workspaceAddress.ts';
-import type { Db } from './queries.ts';
+import { scopeFor, type Db } from './queries.ts';
 import type { Database } from './schema.ts';
+import { holdToDelete } from './workspaceRow.ts';
 
 /** Wait for the transactions giving a workspace its address before this one: an advisory lock held until it ends. */
 export async function addressTurn(trx: Transaction<Database>): Promise<void> {
@@ -52,11 +53,16 @@ export async function takeFormer(trx: Transaction<Database>, address: string): P
 /**
  * Give the workspace this address, where it has another: the one it leaves leads to it from then on.
  *
+ * @remarks
+ * The saves in the workspace are waited for before the turn is taken: the address is a key, so the write of it waits for
+ * them, and whoever waits with the turn taken holds up every workspace that is made or moved meanwhile.
+ *
  * @throws AddressTakenError when another workspace has it.
  */
 export async function moveAddress(trx: Transaction<Database>, id: string, address: string): Promise<void> {
   const held = await trx.selectFrom('workspaces').select('address').where('id', '=', id).executeTakeFirstOrThrow();
   if (held.address === address) return;
+  await holdToDelete({ db: trx, scope: scopeFor(id) });
   await addressTurn(trx);
   if (!(await isAddressFree(trx, address))) throw new AddressTakenError();
   await takeFormer(trx, address);

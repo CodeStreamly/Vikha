@@ -54,7 +54,7 @@ function exceptionRows(can: Readonly<Record<string, unknown>>): RoleRows {
 }
 
 /** A row as a member; what an exception opens and is not known is left out. */
-function memberOf(row: unknown): WorkspaceMember {
+export function memberOf(row: unknown): WorkspaceMember {
   const { access, ...member } = MEMBER_ROW.parse(row);
   const { except, ...set } = access;
   const known = except?.map(({ projects, can }) => ({ projects, can: exceptionRows(can) }));

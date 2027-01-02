@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { StoreAwayError } from '../../src/application/ports.ts';
-import { migrate } from '../../src/infrastructure/database/connection.ts';
+import { migrate } from '../../src/infrastructure/database/migrating.ts';
 import { folderWith } from '../migrationFolders.ts';
 import { scriptedDatabase } from '../scriptedDatabase.ts';
 

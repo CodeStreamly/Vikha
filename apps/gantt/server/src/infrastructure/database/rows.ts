@@ -8,11 +8,11 @@
  * a row the migrations would not allow fails loudly instead of reaching the chart.
  */
 import { decimal, moneyFromDecimal, type LogEntry, type RateSource } from '@vikha/domain';
-import { sql, type Insertable, type RawBuilder } from 'kysely';
+import { sql, type Insertable, type InsertObject, type Kysely, type RawBuilder } from 'kysely';
 import { z } from 'zod';
 import type { StoredReceipt } from '../../domain/stored.ts';
 import { minuteOf } from './connection.ts';
-import type { ReceiptsTable } from './schema.ts';
+import type { Database, ReceiptsTable } from './schema.ts';
 
 /** The moment in this column, as ISO 8601 in UTC; null where the column is. */
 export function momentIn<T extends string | null>(column: string): RawBuilder<T> {
@@ -66,6 +66,15 @@ const ROWS_AT_ONCE = 1000;
 /** Write the rows in their order, as many at a time as one statement takes; nothing for none. */
 export async function inPortions<Row>(rows: readonly Row[], write: (some: Row[]) => Promise<unknown>): Promise<void> {
   for (let from = 0; from < rows.length; from += ROWS_AT_ONCE) await write(rows.slice(from, from + ROWS_AT_ONCE));
+}
+
+/** Put the new rows into the table in their order, as many at a time as one statement takes; nothing for none. */
+export async function insertRows<Table extends keyof Database>(
+  db: Kysely<Database>,
+  table: Table,
+  rows: readonly InsertObject<Database, Table>[],
+): Promise<void> {
+  await inPortions(rows, (some) => db.insertInto(table).values(some).execute());
 }
 
 /** A rate's source as kept, or none. */

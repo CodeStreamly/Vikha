@@ -131,8 +131,9 @@ export class InvitationService {
   }
 
   /** Whether an invitation waits for this proven address. */
-  async hasOpen(email: string): Promise<boolean> {
-    return (await this.openTo(email)).length > 0;
+  hasOpen(email: string): Promise<boolean> {
+    const { store, moment } = this.#parts;
+    return store.hasOpen(email.toLowerCase(), moment.seconds());
   }
 
   /**

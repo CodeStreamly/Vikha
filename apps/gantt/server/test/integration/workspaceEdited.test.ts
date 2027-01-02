@@ -2,17 +2,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A change of a workspace on a real PostgreSQL: of two at once the second waits for the first and is made of what it
- * left; one that refuses, or finds the workspace gone, keeps nothing; each write leaves the row at another keeping.
+ * left; one that refuses, or finds the workspace gone, keeps nothing; each write leaves the row at another keeping; and
+ * a save of what the workspace keeps goes on beside a change of its settings.
  */
 import assert from 'node:assert/strict';
 import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import type { WorkspaceEntry } from '../../src/application/workspacePorts.ts';
 import type { Workspace } from '../../src/domain/workspace.ts';
+import { DbProjects } from '../../src/infrastructure/database/projects.ts';
+import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbWorkspaces } from '../../src/infrastructure/database/workspaces.ts';
 import { Sealer } from '../../src/infrastructure/sealing.ts';
 import { makeEmail } from '../factories.ts';
+import { makeHarbor, makeMade } from '../ownProjects.ts';
 import {
   makeWorkspaceChanging,
   makeKey,
@@ -97,5 +101,21 @@ test('every write of the workspace leaves it at another keeping, a change that m
       [new Set(keepings).size, renamed.over, renamed.keeping, nothing.keeping, nothing.over],
       [4, keepings[0], keepings[1], keepings[3], keepings[3]],
     );
+  });
+});
+
+test('a save in the workspace is done while a change of its settings is not over yet', async () => {
+  await withMigrated(async (db) => {
+    const { store, acme } = await makeAcme(db);
+    const { renaming } = await db.transaction().execute(async (trx) => {
+      await sql`LOCK TABLE workspace_log IN EXCLUSIVE MODE`.execute(trx);
+      const started = store.change(acme.id, makeWorkspaceChanging({ name: 'Lumen Works' }, ENTRY));
+      await untilWaiting(trx);
+      await new DbProjects(db, scopeFor(acme.id)).add(() => ({ project: makeHarbor(), step: makeMade() }), null);
+      return { renaming: started };
+    });
+    await renaming;
+    const kept = await new DbProjects(db, scopeFor(acme.id)).all();
+    assert.deepEqual([(await store.byId(acme.id))?.name, kept.length], ['Lumen Works', 1]);
   });
 });

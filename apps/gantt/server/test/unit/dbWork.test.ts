@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { WorkAsked, WorkLists } from '@vikha/domain';
+import type { UnknownRow } from 'kysely';
 import { test } from 'vitest';
 import { workChanged } from '../../src/domain/changingWork.ts';
 import { NO_WORKSPACE, RefusedError } from '../../src/domain/recording.ts';
@@ -17,7 +18,7 @@ import { dropExampleWork } from '../../src/infrastructure/database/exampleWork.t
 import { scopeFor } from '../../src/infrastructure/database/queries.ts';
 import { startWork } from '../../src/infrastructure/database/startingWork.ts';
 import { DbWork } from '../../src/infrastructure/database/work.ts';
-import { scriptedDatabase } from '../scriptedDatabase.ts';
+import { scriptedDatabase, upToWhere } from '../scriptedDatabase.ts';
 import {
   makeMoving,
   makeStatusAdded,
@@ -50,14 +51,18 @@ function rowed(entry: { readonly id: string }, position: number, isExample: bool
   return { ...entry, key, position: position + 3, isExample };
 }
 
+/** The rows of what each task stands in and has: no task. */
+const NOWHERE: UnknownRow[] = [];
+
 /** The store over a database that holds these lists, their own entries the example's or not, and what it was asked. */
-function makeStore(held = makeHeld(), { isKept = true, isExample = false } = {}) {
+function makeStore(held = makeHeld(), { isKept = true, isExample = false, stands = NOWHERE } = {}) {
   const row = (entry: { readonly id: string }, at: number): object =>
     rowed(entry, at, isExample && entry.id.startsWith('own-'));
   const { db, asked } = scriptedDatabase((text) => {
     if (text.includes('AS statuses')) {
       return [{ statuses: held.statuses.map(row), types: held.types.map(row), priorities: [], choices: [] }];
     }
+    if (text.includes('from "tasks"')) return stands;
     return isKept && text.includes('FROM workspaces') ? [{ id: ACME }] : [];
   });
   const at = { db, scope: scopeFor(ACME) };
@@ -235,7 +240,7 @@ test('what the example added is taken off the lists in turn, its types first, an
   await dropExampleWork(away.at);
   const read = ["SELECT pg_advisory_xact_lock(hashtext('work'),", 'SELECT (SELECT'];
   const gone = ['DELETE FROM "task_types"', 'DELETE FROM "task_statuses"'];
-  assert.deepEqual([there.steps(), away.steps()], [[...read, 'WITH kept', ...gone], read]);
+  assert.deepEqual([there.steps(), away.steps()], [[...read, 'select distinct', ...gone], read]);
   assert.deepEqual(
     there.asked.slice(3).map(({ values }) => values),
     [
@@ -243,4 +248,22 @@ test('what the example added is taken off the lists in turn, its types first, an
       [ACME, ['own-status']],
     ],
   );
+});
+
+test('the example’s status or type that a task stands in stays, the statuses such a type goes through too, asked of the database with no task read', async () => {
+  const stands = (type: string, status: string): UnknownRow[] => [
+    { task_type_id: type, task_status_id: status, priority: null },
+  ];
+  const [inStatus, inType] = [stands('row-bug', 'own-status'), stands('own-type', 'row-todo')];
+  const droppedBy = async (rows: UnknownRow[]): Promise<unknown[]> => {
+    const { at, asked } = makeStore(makeHeld(), { isExample: true, stands: rows });
+    await dropExampleWork(at);
+    return upToWhere(asked.slice(2));
+  };
+  const stood = 'select distinct "task_type_id", "task_status_id", "priority" from "tasks"';
+  assert.deepEqual(await droppedBy(inStatus), [
+    [stood, [ACME]],
+    ['DELETE FROM "task_types"', [ACME, ['own-type']]],
+  ]);
+  assert.deepEqual(await droppedBy(inType), [[stood, [ACME]]]);
 });

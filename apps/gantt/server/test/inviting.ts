@@ -114,6 +114,11 @@ export class MemoryInvitations implements InvitationsStore {
     );
   }
 
+  /** Whether one of those is. */
+  async hasOpen(email: string, now: number): Promise<boolean> {
+    return (await this.openTo(email, now)).length > 0;
+  }
+
   /** The invitation used up and its member in, when it is open. */
   redeem(digest: string, now: number): Promise<boolean> {
     return this.#usedUp(() => this.held.find((one) => one.sent.digest === digest), now);

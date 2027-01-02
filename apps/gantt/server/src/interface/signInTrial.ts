@@ -23,6 +23,7 @@
  * sign-in up; anything else changes nothing
  */
 import type { Hono } from 'hono';
+import { afterKept } from '../application/afterSave.ts';
 import type { NotBegun, SignInTrial, TrialAnswer, TrialPass } from '../application/signInTrial.ts';
 import type { CopyWorkspace } from '../application/workspace.ts';
 import { ownersAccount, passKept } from '../domain/ownersAccount.ts';
@@ -176,7 +177,7 @@ async function finished(c: Ctx, served: ServedWorkspaces, { found, begun }: Answ
   const setup = served.first().signInSetup;
   if (setup === null || !(await mayFinish(c, served, { found, trial }))) return;
   const pass = await passing(c, setup.trial, { found, begun });
-  if (pass !== null) await changeWritten(c, served, { found, trial, pass });
+  if (pass !== null) await afterKept(() => changeWritten(c, served, { found, trial, pass }));
 }
 
 /** The answer to the trial this browser began, wherever it leads: the browser ends on the page the trial began at. */

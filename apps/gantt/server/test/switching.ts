@@ -99,11 +99,13 @@ export class MemorySwitcherWorkspaces implements SwitcherWorkspaces {
     return Promise.resolve(this.memberships.get(email)?.find((membership) => membership.id === id) ?? null);
   }
 
-  /** The person's membership as their list shows it: with how many it holds and the day they last came in. */
-  async listedFor(id: string, email: string): Promise<ListedWorkspace | null> {
-    const membership = await this.memberIn(id, email);
-    if (membership === null) return null;
-    return { ...membership, members: this.sizes.get(id) ?? 1, lastIn: this.visits.get(`${id} ${email}`) ?? null };
+  /** The person's memberships among these as their list shows them: with how many each holds and the day they last came in. */
+  async listedFor(ids: readonly string[], email: string): Promise<ListedWorkspace[]> {
+    const places = (await Promise.all(ids.map((id) => this.memberIn(id, email)))).filter((place) => place !== null);
+    return places.map((place) => {
+      const { id } = place;
+      return { ...place, members: this.sizes.get(id) ?? 1, lastIn: this.visits.get(`${id} ${email}`) ?? null };
+    });
   }
 
   /** Keep that the person came in today, or fail as told. */

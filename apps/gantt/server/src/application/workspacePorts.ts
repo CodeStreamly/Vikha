@@ -4,6 +4,7 @@
 import type { Role, WorkspaceMember } from '@vikha/domain';
 import type { RoleWord } from '../domain/rolesTold.ts';
 import type { Newcomer } from '../domain/newcomers.ts';
+import type { OwnedWorkspace } from '../domain/ownerAddresses.ts';
 import type { Workspace, WorkspaceDraft } from '../domain/workspace.ts';
 import type { RolesStore } from './rolePorts.ts';
 
@@ -37,6 +38,8 @@ export interface Workspaces {
    * @throws AddressTakenError when another workspace has the address.
    */
   keepBeside(draft: WorkspaceDraft, address: string | null): Promise<Workspace>;
+  /** What the workspace with this id is called and whose it is, with nothing else of it read; null when there is none. */
+  owned(id: string): Promise<OwnedWorkspace | null>;
   /** Keep this email, lower case, as the workspace's owner when it has none: false when it has one already. */
   keepOwner(id: string, email: string): Promise<boolean>;
   /** Delete the workspace with this id and every row of its data for good, at once; the copy's mark stays. */
@@ -115,6 +118,8 @@ export interface WorkspaceFiles {
 export interface Belonging {
   /** The ids of every workspace the person belongs to: the ones they own first, each group the oldest first. */
   allOf(email: string): Promise<string[]>;
+  /** Whether this workspace is one of those, with no other looked at. */
+  isIn(id: string, email: string): Promise<boolean>;
 }
 
 /** A workspace as a browser remembers entering it: its id and its name then. */
@@ -163,8 +168,6 @@ export interface ListedWorkspace extends Membership {
 
 /** The day each person last came into each workspace, by their email in lower case. */
 export interface Visits {
-  /** The day the person last came into this workspace; null when none is kept. */
-  lastOf(workspace: string, email: string): Promise<string | null>;
   /** Keep that the person came into this workspace on this day. */
   keep(workspace: string, email: string, day: string): Promise<void>;
 }
@@ -173,8 +176,8 @@ export interface Visits {
 export interface SwitcherWorkspaces {
   /** The workspace with this id and the person's role in it, when they are an active member; null when not, or none. */
   memberIn(id: string, email: string): Promise<Membership | null>;
-  /** The workspace with this id as the person's list shows it; null as in `memberIn`. */
-  listedFor(id: string, email: string): Promise<ListedWorkspace | null>;
+  /** These workspaces as the person's list shows them, in this order; one `memberIn` answers null for is left out. */
+  listedFor(ids: readonly string[], email: string): Promise<ListedWorkspace[]>;
   /** Keep that the person came into this workspace today; nothing when there is none. */
   cameIn(id: string, email: string): Promise<void>;
   /** The ids of every workspace the person belongs to: the ones they own first, each group the oldest first. */

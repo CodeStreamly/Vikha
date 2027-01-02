@@ -44,6 +44,12 @@ void test('a mark the page shows already, and the beat, read nothing', async () 
   assert.deepEqual(page.steps, []);
 });
 
+void test('a beat that comes before the first mark reads nothing', async () => {
+  const page = makeFollowedPage();
+  await page.tell({ kind: 'beat' });
+  assert.deepEqual([page.steps, page.over.count], [['open'], 0]);
+});
+
 void test('a read that fails is reported, and the next change tries again', async () => {
   const page = await makeFollowedUpToDate();
   await page.tell({ kind: 'changed', mark: 'a.2' });
@@ -61,6 +67,36 @@ void test('a change whose read failed is read again when the next stream tells t
   await page.answer(new Error('HTTP 502'));
   await page.tell({ kind: 'now', mark: 'a.2' });
   assert.deepEqual(page.steps, ['read', 'read']);
+});
+
+void test('a change whose read failed is read again at each beat until it is shown, one read at a time', async () => {
+  const page = await makeFollowedUpToDate();
+  await page.tell({ kind: 'changed', mark: 'a.2' });
+  await page.answer(new Error('HTTP 502'));
+  await page.tell({ kind: 'beat' });
+  await page.tell({ kind: 'beat' });
+  await page.answer(new Error('HTTP 503'));
+  await page.tell({ kind: 'beat' });
+  await page.answer();
+  await page.tell({ kind: 'beat' });
+  assert.deepEqual(page.steps, ['read', 'read', 'read', 'show']);
+  assert.deepEqual(
+    page.reports.map(([error]) => error),
+    ['HTTP 502', 'HTTP 503'],
+  );
+});
+
+void test('AC6: a change whose read failed waits under an open window for the first beat after it is closed', async () => {
+  const page = await makeFollowedUpToDate();
+  await page.tell({ kind: 'changed', mark: 'a.2' });
+  await page.answer(new Error('HTTP 502'));
+  page.openWindow();
+  await page.tell({ kind: 'beat' });
+  const open = [...page.steps];
+  await page.closeWindow();
+  await page.tell({ kind: 'beat' });
+  await page.answer();
+  assert.deepEqual([open, page.steps], [['read'], ['read', 'read', 'show']]);
 });
 
 /** A page that read `a.2` under an open window: it shows nothing of it until the window is closed. */
@@ -221,6 +257,19 @@ void test('AC3: a failed read of what shows over a window is reported, and the n
   page.over.failure = null;
   await page.tell({ kind: 'changed', mark: 'a.3' });
   assert.deepEqual([page.reports, page.over.count], [[['HTTP 502', { action: 'read what changed' }]], 3]);
+});
+
+void test('AC3: what shows over an open window, its read failed, is read again at each beat until it is in', async () => {
+  const page = await makeFollowedUpToDate();
+  page.openWindow();
+  page.over.failure = new Error('HTTP 502');
+  await page.tell({ kind: 'changed', mark: 'a.2' });
+  const before = page.over.count;
+  await page.tell({ kind: 'beat' });
+  page.over.failure = null;
+  await page.tell({ kind: 'beat' });
+  await page.tell({ kind: 'beat' });
+  assert.deepEqual([page.over.count - before, page.reports.length], [2, 2]);
 });
 
 void test('AC6: a mark of other rights loads the page again and reads nothing over a window', async () => {

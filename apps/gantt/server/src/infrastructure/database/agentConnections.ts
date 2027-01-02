@@ -34,6 +34,9 @@ import { tellEach } from './changes.ts';
 import { DbStore } from './queries.ts';
 import type { Database } from './schema.ts';
 
+/** The seconds the last call kept stands for: a client calls many times in a row, and its page tells the day and the minute. */
+const MARKED_EVERY = 60;
+
 /** A token of one grant as its row reads, and whether it works for that grant still. */
 interface TokenRow extends Grant {
   readonly kind: KeptToken['kind'];
@@ -162,10 +165,11 @@ export class DbAgentConnections extends DbStore implements AgentConnections {
     await this.#ended(connection, codesOfPeopleDropped);
   }
 
-  /** A token called for this grant at this moment. */
+  /** A token called for this grant at this moment: kept unless one of the minute before is. */
   async used({ id, workspace }: Pick<Grant, 'id' | 'workspace'>, at: number): Promise<void> {
     await sql`UPDATE agent_grants SET last_used_at = to_timestamp(${at})
-      WHERE id = ${id}::uuid AND workspace_id = ${workspace}::uuid`.execute(this.db);
+      WHERE id = ${id}::uuid AND workspace_id = ${workspace}::uuid
+        AND (last_used_at IS NULL OR last_used_at <= to_timestamp(${at - MARKED_EVERY}))`.execute(this.db);
   }
 
   /** Every live grant of this client, the first started first. */

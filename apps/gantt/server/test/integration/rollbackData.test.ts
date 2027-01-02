@@ -11,7 +11,7 @@ import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import { MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
-import { DbVisits } from '../../src/infrastructure/database/visits.ts';
+import { DbVisits, lastAmong } from '../../src/infrastructure/database/visits.ts';
 import { makeEmail } from '../factories.ts';
 import { newerThan, rollBack, runFile, withMigrated, withWorkspace } from './databases.ts';
 
@@ -130,7 +130,7 @@ test('#388: the rollback of the days people last came in stops while one is kept
     await assert.rejects(rollBack(db, '20261223141615_workspace_visits.sql'), {
       message: 'workspace_visits holds the day somebody last came in; keep this migration while any exists',
     });
-    assert.equal(await new DbVisits(db).lastOf(id, makeEmail()), '2026-12-07');
+    assert.deepEqual([...(await lastAmong(db, [id], makeEmail()))], [[id, '2026-12-07']]);
   });
 }, 120_000);
 

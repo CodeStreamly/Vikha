@@ -168,16 +168,24 @@ export async function askedOfEach<T>(c: Ctx, ask: (signIn: KeptSignIn) => Promis
   return Promise.all(asked);
 }
 
+/** The id of the workspace whose address was asked; null at an address of none. */
+function askedIn(c: Ctx): string | null {
+  return c.get('at')?.id ?? null;
+}
+
 /**
  * Whom a sign-in names now, in a workspace of the copy or in none, and the session renewed on the way; null for nobody.
+ *
+ * @remarks
+ * At a workspace's address that workspace is looked at first, and the rest of the copy's only for one who is not in it.
  *
  * @security a name typed on the copy's own machine - only one this copy marked and still keeps, and only there
  */
 export async function standingBy(c: Ctx, by: KeptSignIn, doors: Doors): Promise<Standing | null> {
-  const { way } = by;
-  if (way.kind === 'account') return doors.signIn === null ? null : doors.signIn.standing(way.session, keeping(c, by));
+  const [{ way }, at] = [by, askedIn(c)];
+  if (way.kind === 'account') return doors.signIn?.standing(way.session, keeping(c, by), at) ?? null;
   const isMarkedHere = isSameMark(way.mark, doors.names.mark(way.name));
-  const standing = isLocalCopy(c) && isMarkedHere ? await doors.entry.standing(way.name) : null;
+  const standing = isLocalCopy(c) && isMarkedHere ? await doors.entry.standing(way.name, at) : null;
   return standing === null ? null : { ...standing, renewed: null };
 }
 

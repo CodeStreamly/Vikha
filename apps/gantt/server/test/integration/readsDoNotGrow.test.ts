@@ -12,7 +12,7 @@
  */
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
-import { bytesOf } from './bytesRead.ts';
+import { bytesCounted } from './bytesRead.ts';
 import { AcmeBrowser, seedAcme } from './acmeCopy.ts';
 import { leaveForGood, readEverything } from './acmeCalls.ts';
 import { everyCall, withCopy } from './crossing.ts';
@@ -23,6 +23,9 @@ import { WORKSPACE_TABLES } from './workspaceTables.ts';
 
 vi.mock('../../src/infrastructure/http.ts', async (original) => (await import('./offline.ts')).offline(original));
 vi.stubEnv('PATH', `${pgDump().folder}:/usr/bin:/bin`);
+
+/** How many bytes the database sends while a call runs. */
+const bytesOf = bytesCounted();
 
 /** How long both runs may take. */
 const RUN = 120_000;

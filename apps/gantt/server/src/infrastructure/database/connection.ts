@@ -1,21 +1,35 @@
 // SPDX-FileCopyrightText: 2026 Ievgen Chugunov, doing business as CodeStreamly
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The Gantt's own database (the local Supabase's PostgreSQL): the connection and the migrations.
+ * The Gantt's own database (the local Supabase's PostgreSQL): the connection, how long it is waited for, at most, so
+ * that one request that is stuck never holds up the others for good, and where its migrations are (`migrating.ts`
+ * applies them).
  *
  * @remarks
- * The schema is the SQL files in `apps/gantt/supabase/migrations/` (`<UTC moment>_<name>.sql`, made by the Supabase
- * CLI), applied in order at start under an advisory lock, each
- * exactly once (`schema_migrations`), in one transaction. The data lives in the Supabase stack's volume, never in git.
+ * The data lives in the Supabase stack's volume, never in git.
+ *
+ * Neither pg nor PostgreSQL has a limit of waiting of its own. The numbers, each from what stands beside it:
+ *
+ * - A connection, ten seconds: with every one of the pool taken for that long, those asked next would only wait too.
+ *   Whoever opens one waits five more at most, for the answer to the limits below.
+ * - A lock, ten seconds for each: ten times the second after which PostgreSQL looks for two that wait for each other,
+ *   which is so found first. A save asks for several, one after another, so a task's may outlive the thirty seconds the
+ *   page gives it, which then says that it is not known whether it was kept.
+ * - A statement, sixty seconds: no request asks for more than the rows of one workspace. It is half of the two minutes a
+ *   hosted database may allow at most, so the limit met is this one, which is told in words.
+ * - Idle inside a transaction, sixty seconds: the longest honest one packs the tasks of a tracker between two statements.
+ *   PostgreSQL then ends the connection, and with it every lock it held.
+ * - An answer, seventy seconds: the three above are kept by PostgreSQL, so they end nothing once it, or the network, says
+ *   nothing more. A little over a statement's, so that whatever PostgreSQL can still tell is told by it; the connection
+ *   is then closed. A migration's connection alone has no such limit (`migrating.ts`).
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { setTimeout } from 'node:timers/promises';
 import { Kysely, PostgresDialect, sql } from 'kysely';
-import pg from 'pg';
-import { StoreAwayError } from '../../application/ports.ts';
+import pg, { type ClientBase, type QueryConfig } from 'pg';
 import { stamp, writeLine } from '../../common/jsonLines.ts';
-import { byText } from '../../domain/days.ts';
 import { IDLE_MS, tellingAway } from './away.ts';
 import type { Database } from './schema.ts';
 
@@ -40,15 +54,41 @@ export function migrationsAbove(start: string): string {
 /** The migrations folder, where `supabase migration new --workdir apps/gantt` writes. */
 export const MIGRATIONS = migrationsAbove(dirname(fileURLToPath(import.meta.url)));
 
-/** The advisory lock key: one migrator at a time. */
-const LOCK = 727_001;
-
 /** The types read as text as they come: date, timestamp. */
 const AS_TEXT = [pg.types.builtins.DATE, pg.types.builtins.TIMESTAMP];
 
 /** Text as it came. */
 function asText(value: string): string {
   return value;
+}
+
+/** How long whoever asks waits for a connection, in milliseconds. */
+const CONNECTION_MS = 10_000;
+
+/** How long a statement may stay without an answer, in milliseconds. */
+const SILENT_MS = 70_000;
+
+/** A statement with how long its answer may take, in milliseconds: pg takes it beside the text, its types do not say so. */
+interface Hurried extends QueryConfig {
+  readonly query_timeout: number;
+}
+
+/** What a session is told of the rest; five seconds are enough to answer it, for it asks nothing of any table. */
+const OF_SESSION: Hurried = {
+  text: "SET lock_timeout = '10s'; SET statement_timeout = '60s'; SET idle_in_transaction_session_timeout = '60s'",
+  query_timeout: 5000,
+};
+
+/**
+ * Tell a connection just opened its limits; the pool gives it to nobody before this is answered.
+ *
+ * @remarks
+ * By statements, not by what a connection is opened with: whether a pooler hands that on is not promised. A pooler that
+ * gives a whole session to one client clears it before the next one's (`DISCARD ALL`), so `pg_dump` and the queue of jobs
+ * never meet these limits.
+ */
+function limited(opened: Pick<ClientBase, 'query'>): unknown {
+  return opened.query(OF_SESSION);
 }
 
 /** What is done when the database drops a connection (a restart, a terminated backend). */
@@ -75,85 +115,46 @@ export function databaseAt(url: string, password: string | null): string {
   return target.toString();
 }
 
+/** What is done with a dropped connection, and how long a statement may stay without an answer (undefined: no limit). */
+interface Waiting {
+  readonly lost: Lost;
+  readonly silentMs: number | undefined;
+}
+
 /**
- * The database at this URL, over a small pool; the password, when given, comes from a secret file, not the URL.
+ * The database of this connection string over a small pool.
  *
  * @remarks
  * Dates and timestamps are read as the text PostgreSQL sends, for every pool of this process: the server has no
  * other use of pg. The pool listens to a connection only while it is idle, and an error nobody listens to ends the
  * process, so the one in use is listened to here.
  */
-export function connect(url: string, password: string | null = null, lost: Lost = logLost): Kysely<Database> {
+function pooled(connectionString: string, { lost, silentMs }: Waiting): Kysely<Database> {
   for (const id of AS_TEXT) pg.types.setTypeParser(id, asText);
-  const pool = new pg.Pool({ connectionString: databaseAt(url, password), max: 4, idleTimeoutMillis: IDLE_MS });
+  const waits = { idleTimeoutMillis: IDLE_MS, connectionTimeoutMillis: CONNECTION_MS, query_timeout: silentMs };
+  const pool = new pg.Pool({ connectionString, max: 4, ...waits, onConnect: limited });
   pool.on('error', lost);
   pool.on('acquire', (client) => client.on('error', lost));
   pool.on('release', (_error, client) => client.off('error', lost));
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool: tellingAway(pool) }) });
 }
 
+/**
+ * The database at this URL, over connections that wait no longer than their limits; the password, when
+ * given, comes from a secret file, not the URL.
+ */
+export function connect(url: string, password: string | null = null, lost: Lost = logLost): Kysely<Database> {
+  return pooled(databaseAt(url, password), { lost, silentMs: SILENT_MS });
+}
+
+/** The same database for its migrations alone: a statement of theirs is waited for as long as it takes. */
+export function connectToMigrate(url: string, password: string | null): Kysely<Database> {
+  return pooled(databaseAt(url, password), { lost: logLost, silentMs: undefined });
+}
+
 /** A timestamp's text to the minute, `2026-12-03T14:05`. */
 export function minuteOf(stamp: string): string {
   return stamp.slice(0, 16).replace(' ', 'T');
-}
-
-/**
- * Refuse a history that holds a version no file in the folder has, before any SQL runs, as Supabase's own runner does.
- *
- * @throws Error naming each such version: a migration renamed or removed, or a release older than its database.
- */
-function refuseLost(done: ReadonlySet<string>, files: readonly string[], folder: string): void {
-  const present = new Set(files.map((name) => name.slice(0, -'.sql'.length)));
-  const lost = [...done].filter((version) => !present.has(version));
-  if (lost.length === 0) return;
-  throw new Error(
-    `The database's migration history has no file for ${lost.join(', ')} in ${folder}: a migration was renamed or ` +
-      'removed, or this release is older than the database. Run the release that has them, or restore the dump ' +
-      'made before the upgrade.',
-  );
-}
-
-/**
- * Run the SQL of the migration with this version.
- *
- * @throws StoreAwayError as it is, for the start asks again; any other error under the migration's name.
- */
-async function runNamed(db: Kysely<Database>, version: string, text: string): Promise<void> {
-  try {
-    await sql.raw(text).execute(db);
-  } catch (error: unknown) {
-    if (!(error instanceof Error) || error instanceof StoreAwayError) throw error;
-    throw new Error(`The migration ${version} did not run: ${error.message}`, { cause: error });
-  }
-}
-
-/**
- * Apply every migration not applied yet, in name order, in one transaction; returns what was applied.
- *
- * @throws Error naming the migration that did not run, with what the database said; nothing is then applied.
- */
-export async function migrate(db: Kysely<Database>, folder: string = MIGRATIONS): Promise<string[]> {
-  return db.transaction().execute(async (trx) => {
-    await sql`SELECT pg_advisory_xact_lock(${LOCK})`.execute(trx);
-    await sql`CREATE TABLE IF NOT EXISTS schema_migrations (
-      version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`.execute(trx);
-    const done = new Set(
-      (await trx.selectFrom('schema_migrations').select('version').orderBy('version').execute()).map((r) => r.version),
-    );
-    const applied: string[] = [];
-    const files = readdirSync(folder)
-      .filter((name) => name.endsWith('.sql'))
-      .sort(byText);
-    refuseLost(done, files, folder);
-    for (const name of files) {
-      const version = name.slice(0, -'.sql'.length);
-      if (done.has(version)) continue;
-      await runNamed(trx, version, readFileSync(join(folder, name), 'utf8'));
-      await trx.insertInto('schema_migrations').values({ version }).execute();
-      applied.push(version);
-    }
-    return applied;
-  });
 }
 
 /**
@@ -168,7 +169,7 @@ export async function waitFor(db: Kysely<Database>, seconds = 60): Promise<void>
       return;
     } catch (error: unknown) {
       if (left <= 1) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await setTimeout(1000);
     }
   }
 }

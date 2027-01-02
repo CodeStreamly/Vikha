@@ -16,6 +16,18 @@ import type { DataFile, DataFiles } from '../application/backup.ts';
 /** The longest pg_dump may take, in milliseconds: under the five minutes a hosted copy's request may last. */
 const LONGEST = 240_000;
 
+/**
+ * How long pg_dump waits for a table, in milliseconds.
+ *
+ * @remarks
+ * It takes every table before it reads any and holds those it has, so while it waits for one that a migration changes,
+ * the next change of the others waits for it. With no limit it would stand there until {@link LONGEST}.
+ */
+const FOR_A_TABLE = 10_000;
+
+/** What PostgreSQL says of a table pg_dump was not given in time: it waits by a limit on the statement that asks. */
+const NOT_GIVEN = 'canceling statement due to statement timeout';
+
 /** The most of a file read at once, in bytes. */
 const PIECE = 65_536;
 
@@ -45,11 +57,12 @@ function toldOf(url: string): Told {
   return { address: target.toString(), env: password === '' ? env : { ...env, PGPASSWORD: password } };
 }
 
-/** Why pg_dump made no file: that it is not here, that it was stopped, or what it said first. */
+/** Why pg_dump made no file: that it is not here, that it was stopped, that a table was busy, or what it said first. */
 function reasonOf(error: Error & { readonly killed?: boolean; readonly code?: unknown }, said: string): string {
   if (error.code === 'ENOENT') return 'this copy has no pg_dump to save the data with';
   if (error.killed === true) return 'pg_dump was stopped: it took longer than it may';
   const first = said.replace(/\n[\s\S]*/u, '');
+  if (first.endsWith(NOT_GIVEN)) return 'a table of the database was busy for too long: try again in a minute';
   return first === '' ? `pg_dump ended with code ${String(error.code)}` : first;
 }
 
@@ -65,7 +78,15 @@ function failureOf(error: Error, said: string): Error {
  * `execFile` tells of an aborted signal at once, while pg_dump is still ending and may write to its file.
  */
 function dumped({ address, env }: Told, path: string, { command, longest, signal }: Run): Promise<void> {
-  const what = ['--format=custom', '--schema=public', '--no-password', `--dbname=${address}`, `--file=${path}`];
+  const waiting = `--lock-wait-timeout=${String(FOR_A_TABLE)}`;
+  const what = [
+    '--format=custom',
+    '--schema=public',
+    '--no-password',
+    waiting,
+    `--dbname=${address}`,
+    `--file=${path}`,
+  ];
   return new Promise((resolve, reject) => {
     let failure: Error | null = null;
     const running = execFile(command, what, { env, timeout: longest, signal }, (error, _out, said) => {

@@ -54,18 +54,14 @@ test("the kept workspace is Acme's draft with the seed's team, fresh on every ca
   );
 });
 
-test('the copy’s workspaces are opened with nobody in any team and no day kept, each fresh, unless a test says', async () => {
+test('the copy’s workspaces are opened with nobody in any team and no seat read, the days fresh, unless a test says', async () => {
   const { store, belonging, copy } = await openCopy();
   const [visits, open] = [new MemoryVisits(), () => Promise.resolve(copy)];
-  await visits.keep('acme-1', makeEmail(), '2026-12-07');
   const [plain, said] = [makeOpening({ store, belonging, open }), makeOpening({ store, belonging, open, visits })];
   const nobody = plain.teamOf(copy);
   assert.deepEqual(
     [await nobody.memberOf(makeEmail()), await nobody.members(), plain.visits === said.visits],
     [null, [], false],
   );
-  assert.deepEqual(
-    [await plain.visits.lastOf('acme-1', makeEmail()), await said.visits.lastOf('acme-1', makeEmail())],
-    [null, '2026-12-07'],
-  );
+  assert.deepEqual([(await plain.seats.among(['acme-1'], makeEmail())).size, said.visits === visits], [0, true]);
 });

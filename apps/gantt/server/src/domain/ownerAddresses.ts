@@ -16,6 +16,13 @@ export interface OwnerAddresses {
   readonly ownerName?: string | undefined;
 }
 
+/** What a workspace is called and whose it is: all that is asked before what its owner alone does to it. */
+export interface OwnedWorkspace {
+  readonly id: string;
+  readonly name: string;
+  readonly settings: OwnerAddresses;
+}
+
 /** The address this person, by their email in any case, is one by in the workspace: its owner's, by their account or name given back too. */
 export function knownAs({ owner, ownerAccount, ownerName }: OwnerAddresses, email: string): string {
   const address = email.toLowerCase();

@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Told } from '../../src/application/changes.ts';
+import type { Told } from '../../src/application/changePorts.ts';
 import { httpChanges } from '../../src/infrastructure/httpChanges.ts';
 
 type Listener = (event: { readonly data?: unknown }) => void;
@@ -51,13 +51,30 @@ void test('each event of the stream tells what it says, a mark with it where the
   source.send('changed', '053cdcd7.b1e09f35');
   source.send('beat', 'beat');
   source.send('gone', 'gone');
-  assert.equal(source.path, '/api/changes');
+  assert.equal(source.path, '/api/changes?readAt=beat');
   assert.deepEqual(told, [
     { kind: 'now', mark: '053cdcd7.4c2cbfad' },
     { kind: 'changed', mark: '053cdcd7.b1e09f35' },
     { kind: 'beat' },
     { kind: 'gone' },
   ]);
+});
+
+void test('a beat tells when the tasks were last read where it carries that moment, else only that the stream is alive', () => {
+  const { told, source } = openStream();
+  for (const carried of [
+    '2026-12-03T14:05',
+    'beat',
+    '',
+    '2026-12-03',
+    '2026-12-03T14:05 or so',
+    'at 2026-12-03T14:05',
+    7,
+  ])
+    source.send('beat', carried);
+  const [moment, ...others] = told;
+  assert.deepEqual(moment, { kind: 'beat', readAt: '2026-12-03T14:05' });
+  assert.deepEqual(others, Array(6).fill({ kind: 'beat' }));
 });
 
 void test('a mark the page cannot read is a stream lost, never taken as a mark', () => {

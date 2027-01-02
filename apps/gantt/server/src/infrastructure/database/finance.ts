@@ -5,8 +5,8 @@
  * has payments.
  *
  * @remarks
- * They are one row. A write of it is one statement, right whoever else writes it meanwhile, or is made while nobody else
- * can write it.
+ * They are one row, which stands beside the payments: whoever writes it, or adds or deletes payments, first takes the
+ * turn of the workspace's money ({@link holdMoney}).
  *
  * @security whoever may save a payment, and whoever reads a plan - the rates reach the database only as bound
  * parameters, and every statement names the workspace
@@ -46,6 +46,24 @@ function settingsIn(row: FinanceRow): StoredFinance {
     paidShare: Number(row.paid_share),
     since: row.since === null ? null : minuteOf(row.since),
   };
+}
+
+/**
+ * Hold the workspace's money until this transaction ends, once every save before it that added or deleted payments, or
+ * wrote these settings, is over.
+ *
+ * @remarks
+ * A transaction-level advisory lock on the payments and the workspace, taken once the workspace's own row is held and
+ * before a row of the payments or of the settings: a file of payments writes the settings it read, and nobody else
+ * writes them in between. Another workspace's saves never wait for it (PostgreSQL 17, Advisory Locks).
+ *
+ * The settings' row is held right after it, for the servers of 0.24.1, which run beside this one while it takes their
+ * place: they know no such turn and lock both tables whole, the settings first. Asking for the row, kept or not, waits
+ * for that lock with nothing of either table held, and holds it off in its turn (PostgreSQL 17, Explicit Locking).
+ */
+export async function holdMoney({ db, scope }: In): Promise<void> {
+  await sql`SELECT pg_advisory_xact_lock(hashtext('payments'), hashtext((${scope})::text))`.execute(db);
+  await db.selectFrom('finance').select('id').where('workspace_id', '=', scope).forUpdate().execute();
 }
 
 /** The workspace's money settings; null when it has none. */
@@ -95,7 +113,7 @@ export async function startFinance(at: In, starting: StoredFinance): Promise<voi
   await writing(at, starting, { since: sql`coalesce(finance.since, excluded.since)` }).execute();
 }
 
-/** Keep these settings in place of those there, which the caller read once nobody else could write them. */
+/** Keep these settings in place of those there, which the caller read once it held the workspace's money. */
 export async function replaceFinance(at: In, settings: StoredFinance): Promise<void> {
   await writing(at, settings, AS_WRITTEN).execute();
 }

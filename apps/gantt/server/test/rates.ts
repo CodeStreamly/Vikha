@@ -3,7 +3,7 @@
 /**
  * The official rates for the tests: a day's list, a source of them and the lists kept, in memory.
  */
-import type { ExchangeRates, RatesCache } from '../src/application/ports.ts';
+import { StoreAwayError, type ExchangeRates, type RatesCache } from '../src/application/ports.ts';
 import { RateService, type RatesFrom } from '../src/application/rates.ts';
 import type { DayRates } from '../src/domain/planningRates.ts';
 import { StoppedMoment } from './access.ts';
@@ -58,6 +58,25 @@ export class MemoryRates implements RatesCache {
   keep(day: string, rates: DayRates): Promise<void> {
     this.kept.set(day, { ...rates, day });
     return Promise.resolve();
+  }
+}
+
+/** Lists kept in a database that is away for the asks of these numbers, counted from one. */
+export class AwayRates extends MemoryRates {
+  readonly #away: ReadonlySet<number>;
+  #asks = 0;
+
+  /** None kept yet, and away for these asks. */
+  constructor(...away: readonly number[]) {
+    super();
+    this.#away = new Set(away);
+  }
+
+  /** The latest list kept, or the database away. */
+  override latest(from: string, to: string): Promise<DayRates | null> {
+    this.#asks += 1;
+    if (this.#away.has(this.#asks)) return Promise.reject(new StoreAwayError('The database is busy'));
+    return super.latest(from, to);
   }
 }
 

@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { USUAL_WORK } from '@vikha/domain';
 import { NoAccessError } from '../../src/application/noAccess.ts';
-import { LostAnswerError, TaskChangedError, TaskRefusedError } from '../../src/application/ownTasks.ts';
 import { ConflictError, ServerFailureError } from '../../src/application/ports.ts';
+import { LostAnswerError, TaskChangedError, TaskRefusedError } from '../../src/application/taskRefusals.ts';
 import { httpOwnTasks } from '../../src/infrastructure/httpOwnTasks.ts';
 import type { Fetch } from '../../src/infrastructure/serverAnswer.ts';
 import { openDesignSystem } from '../designSystem.ts';
@@ -140,4 +140,23 @@ void test('a failure of the server carries the code of its request, and one with
   const bare = await refusalOf(502, null);
   assert.ok(bare instanceof LostAnswerError);
   assert.deepEqual([bare.code, bare.cause], [null, new Error('HTTP 502', { cause: undefined })]);
+});
+
+void test('a task pressed again after the server could not say whether it was kept is asked for under the same id', async () => {
+  const kept = {
+    ok: true,
+    status: 200,
+    json: () => Promise.resolve({ task: makeOwnTask({ key: 'SH-7', title: 'Pay' }) }),
+  };
+  const lost = { ok: false, status: 500, json: () => Promise.resolve({ error: NO_ANSWER, code: 'req-9' }) };
+  const [answers, sent, ids] = [[lost, kept], new Array<unknown>(), ['id-1', 'id-2']];
+  const fetchFn: Fetch<'POST'> = (_path, { body = '' }) => {
+    sent.push(Reflect.get(Object(JSON.parse(body)), 'id'));
+    return Promise.resolve(answers.shift() ?? kept);
+  };
+  const store = httpOwnTasks(fetchFn, () => ids.shift() ?? 'id-3');
+  const page = new ShopPage(design, { items: [], work: USUAL_WORK, store: () => store });
+  await assert.rejects(page.make({ project: 'shop' }, { title: 'Pay' }), LostAnswerError);
+  await page.make({ project: 'shop' }, { title: 'Pay' });
+  assert.deepEqual([sent, page.task('SH-7').title], [['id-1', 'id-1'], 'Pay']);
 });

@@ -16,13 +16,13 @@ import type { KeptWork } from '../../domain/keptWork.ts';
 import { firstsBefore, rankedAnew } from '../../domain/movedPriorities.ts';
 import type { OwnTask } from '../../domain/ownTasks.ts';
 import { filled } from '../../domain/values.ts';
-import type { HeldRecords } from './heldRecords.ts';
 import { ownProjects } from './ownProjects.ts';
 import type { In } from './queries.ts';
+import { insertRows } from './rows.ts';
 import type { Database } from './schema.ts';
-import { writeTasks } from './tasks.ts';
 import { tasksHeld } from './tasksHeld.ts';
-import type { TaskRead } from './tasksRead.ts';
+import type { TasksKept } from './tasksRead.ts';
+import { writeTasks } from './tasksWrite.ts';
 import { workHeld, type WorkHeld } from './workHeld.ts';
 import { keepLine } from './workspaceLog.ts';
 
@@ -103,7 +103,7 @@ async function writeChoices(at: In, { choices: before }: KeptWork, { choices: af
   await sql`DELETE FROM project_priorities WHERE workspace_id = ${scope}
     AND project = ANY(${others}::text[])`.execute(db);
   const rows = others.flatMap((project) => choiceRows(at, project, after.get(project)));
-  if (rows.length > 0) await db.insertInto('project_priorities').values(rows).execute();
+  await insertRows(db, 'project_priorities', rows);
 }
 
 /**
@@ -128,7 +128,7 @@ async function keepFirsts(
 interface Ranking {
   readonly change: PriorityChanging;
   readonly why: WorkReason;
-  readonly held: HeldRecords<TaskRead>;
+  readonly held: TasksKept;
 }
 
 /** The tasks as they are held, with the ids of their rows. */

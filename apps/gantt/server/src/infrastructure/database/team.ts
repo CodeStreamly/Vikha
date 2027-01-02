@@ -10,8 +10,13 @@ import { TEAM } from '../parse.ts';
 import { DbStore } from './queries.ts';
 import type { Database } from './schema.ts';
 
-/** The team as the settings hold it: null when they hold none. */
-const KEPT_TEAM = TEAM.nullable();
+/** The team as a workspace's row holds it, of its settings alone: null when they hold none. */
+export const KEPT_TEAM = sql`settings -> 'team'`;
+
+/** The team read of a workspace's row; nobody when it holds none yet. */
+export function teamKept(team: unknown): Team {
+  return teamFrom(TEAM.nullable().parse(team) ?? {});
+}
 
 /** The team as it was read, and the version of the workspace's row it was read of. */
 interface HeldTeam {
@@ -42,14 +47,14 @@ export class DbTeam extends DbStore implements TeamSource {
    */
   async read(): Promise<Team> {
     const held = this.#held;
-    const written = sql`CASE WHEN ${VERSION} IS DISTINCT FROM ${held?.version ?? null} THEN settings -> 'team' END`;
+    const written = sql`CASE WHEN ${VERSION} IS DISTINCT FROM ${held?.version ?? null} THEN ${KEPT_TEAM} END`;
     const now = await this.db
       .selectFrom('workspaces')
       .where('id', '=', this.#workspace)
       .select([VERSION.as('version'), written.as('team')])
       .executeTakeFirstOrThrow();
     if (held?.version === now.version) return held.team;
-    const team = teamFrom(KEPT_TEAM.parse(now.team) ?? {});
+    const team = teamKept(now.team);
     this.#held = { version: now.version, team };
     return team;
   }

@@ -12,14 +12,16 @@ import { sql, type Kysely } from 'kysely';
 import { test } from 'vitest';
 import type { CostAction, LogEntry } from '@vikha/domain';
 import type { StoredCost } from '../../src/domain/stored.ts';
-import { connect, migrate, MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
+import { connect, MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
+import { migrate } from '../../src/infrastructure/database/migrating.ts';
 import { DbCosts } from '../../src/infrastructure/database/costs.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { DbPayments } from '../../src/infrastructure/database/payments.ts';
 import { DbSettings } from '../../src/infrastructure/database/stores.ts';
 import { makeLogEntry, makeReceipt, makeStoredTool } from '../factories.ts';
 import { importedDoc } from '../support.ts';
-import { COPY_WORKSPACE, startedBeside, withDatabase, withWorkspace } from './databases.ts';
+import { COPY_WORKSPACE, withDatabase, withWorkspace } from './databases.ts';
+import { startedBeside } from './startedBeside.ts';
 import { waitingOnLocks } from './waiting.ts';
 
 /** The migration that gives the settings a version. */

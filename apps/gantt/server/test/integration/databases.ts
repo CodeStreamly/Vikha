@@ -23,7 +23,8 @@ import {
   type UnknownRow,
 } from 'kysely';
 import pg from 'pg';
-import { connect, migrate, MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
+import { connect, MIGRATIONS } from '../../src/infrastructure/database/connection.ts';
+import { migrate } from '../../src/infrastructure/database/migrating.ts';
 import type { Scope } from '../../src/infrastructure/database/queries.ts';
 import type { Database } from '../../src/infrastructure/database/schema.ts';
 import { makeWorkspaceSettings } from '../workspaces.ts';
@@ -223,53 +224,6 @@ export async function othersOn(url: string): Promise<number> {
   }
 }
 
-/** Resolves once a caller waits on an advisory lock here, or once `isOver` says the call awaited is over already. */
-async function untilLockWaited(db: Kysely<Database>, isOver: () => boolean): Promise<void> {
-  if (isOver()) return;
-  const { rows } = await sql<{ waiting: boolean }>`
-    SELECT exists(SELECT 1 FROM pg_locks JOIN pg_database ON pg_database.oid = pg_locks.database
-      WHERE datname = current_database() AND locktype = 'advisory' AND NOT granted) AS waiting`.execute(db);
-  if (rows[0]?.waiting !== true) await untilLockWaited(db, isOver);
-}
-
-/** A call started beside another transaction: its answer, and whether it waited on a lock that transaction held. */
-interface StartedCall<T> {
-  readonly done: Promise<T>;
-  readonly hasWaited: boolean;
-}
-
-/**
- * Starts the call while another transaction holds what `hold` takes, and commits that once the call waits on a lock or is over;
- * the call's answer, wrapped so it is awaited only after the commit.
- */
-export async function startedBeside<T>(
-  db: Kysely<Database>,
-  hold: (trx: Kysely<Database>) => Promise<unknown>,
-  call: () => Promise<T>,
-): Promise<StartedCall<T>> {
-  let isOver = false;
-  return await db.transaction().execute(async (trx) => {
-    await hold(trx);
-    const done = call().finally(() => {
-      isOver = true;
-    });
-    await untilLockWaited(db, () => isOver);
-    return { done, hasWaited: !isOver };
-  });
-}
-
-/** Starts the call while another transaction holds the workspaces' lock and keeps Acme as the copy's first. */
-export function whileAcmeIsKept<T>(db: Kysely<Database>, call: () => Promise<T>): Promise<StartedCall<T>> {
-  const settings = JSON.stringify(makeWorkspaceSettings());
-  const keepAcme = async (trx: Kysely<Database>): Promise<void> => {
-    await sql`SELECT pg_advisory_xact_lock(hashtext('workspaces'))`.execute(trx);
-    await sql`WITH acme AS (
-        INSERT INTO workspaces (name, address, settings) VALUES ('Acme', 'acme', ${settings}::jsonb) RETURNING id)
-      INSERT INTO copy_marks (first_workspace_id) SELECT id FROM acme`.execute(trx);
-  };
-  return startedBeside(db, keepAcme, call);
-}
-
 /** The rollbacks' folder, beside the migrations'. */
 const ROLLBACKS = join(dirname(MIGRATIONS), 'rollbacks');
 
@@ -289,4 +243,9 @@ export function newerThan(version: string): string[] {
 /** Roll back the migration in this file, after every newer one. */
 export async function rollBackThrough(db: Kysely<Database>, file: string): Promise<void> {
   for (const one of [...newerThan(file), file]) await rollBack(db, one);
+}
+
+/** Run the migration in this file, then every newer one. */
+export async function runThrough(db: Kysely<Database>, file: string): Promise<void> {
+  for (const one of [file, ...newerThan(file).toReversed()]) await runFile(db, join(MIGRATIONS, one));
 }

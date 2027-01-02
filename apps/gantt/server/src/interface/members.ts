@@ -14,6 +14,7 @@
  */
 import type { WorkspaceMember } from '@vikha/domain';
 import type { Hono } from 'hono';
+import { afterKept } from '../application/afterSave.ts';
 import { mailboxOf } from '../domain/enteredNames.ts';
 import { NotAllowedError } from '../domain/members.ts';
 import { rolesSeen } from '../domain/rolesTold.ts';
@@ -52,7 +53,7 @@ function changed(c: Ctx): Promise<Response> {
   return bodyAnswered(c, { limit: LIMIT, forbidding: NotAllowedError }, async (text) => {
     const [member, note] = memberSave(text);
     await servicesIn(c).team.change(signedInPerson(c).email, member, note);
-    return listed(c, servicesIn(c));
+    return afterKept(() => listed(c, servicesIn(c)));
   });
 }
 

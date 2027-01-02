@@ -35,7 +35,6 @@ import { httpProblems } from './infrastructure/httpProblems.ts';
 import { ProblemsKeeper } from './application/problems.ts';
 import { OwnNotes } from './application/notes.ts';
 import { httpSettings } from './infrastructure/httpSettings.ts';
-import { httpTeamCalendar } from './infrastructure/httpTeamCalendar.ts';
 import { httpWorkspaceView } from './infrastructure/httpWorkspaceView.ts';
 import { httpCopySignIn } from './infrastructure/httpCopySignIn.ts';
 import { openGoogleSignIn } from './presentation/googleSignIn.ts';
@@ -45,7 +44,6 @@ import { openSetup } from './presentation/workspaceSetup.ts';
 import { consoleLine, serverReporter } from './infrastructure/telemetry/serverReporter.ts';
 import { mountPage } from './presentation/ganttPage.ts';
 import { atItsAddress } from './presentation/openedAddress.ts';
-import { lettingIn } from './presentation/accountWindow.ts';
 import { arrive } from './presentation/arriving.ts';
 import { mountInvitation } from './presentation/invitation.ts';
 import { asidesOf } from './presentation/asides.ts';
@@ -83,11 +81,11 @@ const reporter = serverReporter(fetchHere, consoleLine);
 listenUncaught(window, reporter);
 const [source, keeper] = [httpPlanSource(fetchHere), new SettingsKeeper(httpSettings(fetchHere))];
 const setups = new WorkspaceSetupKeeper(httpWorkspaceView(fetchHere), { settings: keeper, reporter });
-const [letIn, kept] = [lettingIn(window, httpTeamCalendar(fetchHere)), httpKept(fetchHere)];
+const kept = httpKept(fetchHere);
 const problems = new ProblemsKeeper(httpProblems(fetchHere));
 const [notes, members, tasks] = [new OwnNotes(kept.notes), httpMembers(fetchHere), new OwnTasksKeeper(kept.tasks)];
 const connections = new ConnectionsKeeper(httpConnections(fetchHere), window.location.origin);
-const saving = { source: httpBackup(fetchHere), places: browserFiles(window), words: window.Vikha, reporter };
+const saving = { source: httpBackup(fetchHere), places: browserFiles(window), reporter };
 /** The page as last drawn, so a new answer about versions draws it again. */
 let last: Parameters<ReturnType<typeof mountPage>> = ['loading', null];
 /** Draw the page again as last drawn; nothing until the plan is open. */
@@ -164,7 +162,7 @@ function follow({ readOver, ...opened }: OpenedParts, started: PageState): void 
   new ChangesFollower({
     stream: httpChanges(window.EventSource),
     ...watchedIn(window),
-    read: rereading({ plan: source, settings: keeper, setup: setups, problems, tasks, ...opened }, started),
+    ...rereading({ plan: source, settings: keeper, setup: setups, problems, tasks, ...opened }, started),
     readOver,
     reload: reloadHere,
     reporter,
@@ -178,7 +176,7 @@ function openPlan(session: PageSession, entered: Entered, signing: SigningAway):
   const today = minuteIn(new Date(), new Intl.DateTimeFormat().resolvedOptions().timeZone).slice(0, 10);
   const people = openTeam(new MembersKeeper(members, roles, session.person), reporter, readsMembers(session));
   const owner = session.person?.role === 'owner' ? ownerActsIn(entered.workspaces, deleting) : null;
-  const setup = openSetup(setups, reporter, { owner, letIn });
+  const setup = openSetup(setups, reporter, owner);
   const backup = openBackup({ ...saving, clock: () => new Date() }, canManageCopy(session));
   const copySignIn = openGoogleSignIn(httpCopySignIn(fetchHere), { reporter, go: goTo, redraw: redrawn });
   const page = mountPage({

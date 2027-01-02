@@ -4,13 +4,15 @@
  * Temporary failures are retried; definite answers and risky repeats are not.
  */
 import assert from 'node:assert/strict';
-import { test, vi } from 'vitest';
+import { getEventListeners } from 'node:events';
+import { onTestFinished, test, vi } from 'vitest';
 import {
   body,
   fetchSendWith,
   HttpStatusError,
   LongAnswerError,
   MAX_RETRY_AFTER,
+  REAL_WAITING,
   RETRY_WAITS,
   withRetries,
   type HttpAnswer,
@@ -67,6 +69,32 @@ test("after the last retry the failure is the caller's", async () => {
   const down = connectionError();
   const [failing] = sequence(down, down, down, down);
   await assert.rejects(withRetries(failing, 'x', { waiting }), down);
+});
+
+test('a request given up while it waits to be sent again is not sent, and one given up before is never sent', async () => {
+  const [giving, reason] = [new AbortController(), new Error('another failed')];
+  const waiting = new RecordedWaits();
+  const [send, calls] = sequence(503, 200);
+  const sleep = (seconds: number, signal?: AbortSignal): Promise<void> => {
+    giving.abort(reason);
+    return signal === giving.signal ? waiting.sleep(seconds) : Promise.reject(new Error('no signal'));
+  };
+  const { signal } = giving;
+  await assert.rejects(withRetries(send, 'x', { signal, waiting: { say: () => undefined, sleep } }), reason);
+  await assert.rejects(withRetries(send, 'x', { signal, waiting }), reason);
+  assert.equal(calls.length, 1);
+});
+
+test('the last try is not made for one given up meanwhile', async () => {
+  const [giving, waiting] = [new AbortController(), new RecordedWaits()];
+  const [send, calls] = sequence(503, 503, 503, 200);
+  const sleep = (seconds: number): Promise<void> => {
+    if (seconds === RETRY_WAITS.at(-1)) giving.abort(new Error('another failed'));
+    return waiting.sleep(seconds);
+  };
+  const giveUp = withRetries(send, 'x', { signal: giving.signal, waiting: { say: () => undefined, sleep } });
+  await assert.rejects(giveUp, /^Error: another failed$/u);
+  assert.equal(calls.length, RETRY_WAITS.length);
 });
 
 test('Retry-After is respected and capped', async () => {
@@ -159,4 +187,19 @@ test('an answer too long is final: it is not asked for again', async () => {
   const [send, calls] = sequence(new LongAnswerError('too long'), 200);
   await assert.rejects(withRetries(send, 'Jira', { waiting }), { name: 'LongAnswerError', message: 'too long' });
   assert.deepEqual([calls.length, waiting.waits], [1, []]);
+});
+
+test('a real wait is over in its seconds or once the signal is given, before it or during it, and leaves nothing behind', async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  const giving = new AbortController();
+  const whole = REAL_WAITING.sleep(60, giving.signal);
+  await vi.advanceTimersByTimeAsync(60_000);
+  await whole;
+  assert.deepEqual(getEventListeners(giving.signal, 'abort'), []);
+  const during = REAL_WAITING.sleep(60, giving.signal);
+  assert.equal(vi.getTimerCount(), 1);
+  giving.abort(new Error('another failed'));
+  await Promise.all([during, REAL_WAITING.sleep(60, giving.signal)]);
+  assert.equal(vi.getTimerCount(), 0);
 });

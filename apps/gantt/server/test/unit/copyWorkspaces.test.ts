@@ -44,6 +44,11 @@ class FakeBelonging implements Belonging {
     const first = this.#firsts.get(email);
     return Promise.resolve(first === undefined ? [] : [first]);
   }
+
+  /** Whether that first one is this. */
+  isIn(id: string, email: string): Promise<boolean> {
+    return Promise.resolve(this.#firsts.get(email) === id);
+  }
 }
 
 /** Quillbrook's rows: Omar a manager in it, Zora invited and not in yet. */

@@ -257,8 +257,8 @@ test('a refresh that succeeds answers the new plan', async () => {
   const plan = new PlanService({
     tasks,
     team: new TomlTeamFile(`${FIXTURES}config.toml`),
-    payments: await loadedPayments(),
     clock: { today: () => '2026-12-03', minute: () => '2026-12-03T20:15' },
+    ...{ payments: await loadedPayments(), reporter: new KeptReports() },
   });
   const [status, body] = await running({ ...(await services(root, new KeptReports())), plan }, root, (url) =>
     get(`${url}/api/refresh`, { method: 'POST' }),

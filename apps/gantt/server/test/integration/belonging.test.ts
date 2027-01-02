@@ -119,6 +119,33 @@ test('AC1: every workspace a person belongs to is listed, the ones they own firs
   });
 });
 
+test('one workspace asked about alone answers for each person as the list of all of theirs does, whatever they are in it', async () => {
+  await withMigrated(async (db) => {
+    const [acme, lumen] = await plantPeople(db);
+    await nameOnTeam(db, lumen, [makeEmail('Dana').toUpperCase(), makeEmail('zora')]);
+    await sql`UPDATE workspaces SET settings = settings || jsonb_build_object('ownerAccount', ${makeEmail('ola')}::text,
+      'ownerName', ${makeEmail('mira')}::text) WHERE id = ${lumen}::uuid`.execute(db);
+    const belonging = new DbBelonging(db);
+    const asked = async (name: string): Promise<unknown[]> => {
+      const all = await belonging.allOf(makeEmail(name));
+      const alone = [await belonging.isIn(acme, makeEmail(name)), await belonging.isIn(lumen, makeEmail(name))];
+      return [name, alone, [all.includes(acme), all.includes(lumen)]];
+    };
+    const names = ['nadia', 'Nadia', 'ola', 'mira', 'dana', 'omar', 'zora', 'pat', 'lena'];
+    assert.deepEqual(await Promise.all(names.map(asked)), [
+      ['nadia', [true, true], [true, true]],
+      ['Nadia', [true, true], [true, true]],
+      ['ola', [false, true], [false, true]],
+      ['mira', [false, true], [false, true]],
+      ['dana', [false, true], [false, true]],
+      ['omar', [true, false], [true, false]],
+      ['zora', [false, false], [false, false]],
+      ['pat', [false, false], [false, false]],
+      ['lena', [false, false], [false, false]],
+    ]);
+  });
+});
+
 test('every workspace a person belongs to is read in one query, for one workspace as for two', async () => {
   await withMigrated(async (db) => {
     await plantPeople(db);

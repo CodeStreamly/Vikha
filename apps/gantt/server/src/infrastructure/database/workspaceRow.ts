@@ -51,7 +51,10 @@ export async function takeMembersTurn({ db, scope }: In): Promise<void> {
   if (rows.length === 0) throw new RefusedError(NO_WORKSPACE);
 }
 
-/** Hold the workspace for its delete: once whoever holds it is done, nobody else does until this transaction ends. */
+/**
+ * Hold the workspace for its delete, for the delete of the example in it, or for its move to another address: once
+ * whoever holds it is done, nobody else does until this transaction ends.
+ */
 export async function holdToDelete({ db, scope }: In): Promise<void> {
   await sql`SELECT id FROM workspaces WHERE id = ${scope} FOR UPDATE`.execute(db);
 }

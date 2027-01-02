@@ -44,6 +44,8 @@ export interface InvitationsStore {
    * The invitations to this address (in lower case) open at this second, of whichever workspaces, the last sent first.
    */
   openTo(email: string, now: number): Promise<WaitingInvitation[]>;
+  /** Whether any invitation to this address (in lower case) is open at this second, of whichever workspace. */
+  hasOpen(email: string, now: number): Promise<boolean>;
   /** The last invitation of this workspace to this address (in lower case), open or not; null when none is kept. */
   lastTo(workspace: string, email: string): Promise<KeptInvitation | null>;
   /** As {@link redeem}, for the invitation of this workspace to this address (in lower case) that is open. */

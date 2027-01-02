@@ -45,8 +45,10 @@ export type EntryDoor = Pick<Door, 'team' | 'roleOf' | 'held'>;
 /** The copy as entering by name meets it: the names it keeps, who belongs, the workspace nobody owns yet. */
 export interface NamedCopy {
   readonly names: EnteredNames;
-  /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in. */
-  readonly belongs: (email: string) => Promise<boolean>;
+  /** Whether the person belongs to any of the copy's workspaces, as its rights guard lets them in: the one `at` first. */
+  readonly belongs: (email: string, at?: string | null) => Promise<boolean>;
+  /** Whether the person belongs to this one of them, their name a way into it, with no other looked at. */
+  readonly isIn: (id: string, email: string) => Promise<boolean>;
   /** Whether each workspace of the person's is entered by its owner's account alone, so that their name opens none. */
   readonly isShut: (email: string) => Promise<boolean>;
   /** Whether the copy holds no workspace at all. */
@@ -112,15 +114,20 @@ export class EntryService {
    * The person by this name, in a workspace or in none; null for a name the copy does not keep, or one
    * that opens none of its workspaces.
    *
+   * @remarks
+   * The workspace with the id `at`, where one is given, is looked at first, and alone when they are in it.
+   *
    * @security a name in no workspace - somebody only where `isIn` holds; the rest may only be told so and make one
    */
-  async standing(name: string): Promise<NamedStanding | null> {
+  async standing(name: string, at: string | null = null): Promise<NamedStanding | null> {
     const kept = await this.#known(name);
     if (kept === null) return null;
     const { email } = kept;
-    if (await this.#copy.isShut(email)) return null;
+    const isThere = at !== null && (await this.#copy.isIn(at, email));
+    if (!isThere && (await this.#copy.isShut(email))) return null;
     const from = { picture: null, emailVerified: true, domain: null, ways: [NAME_WAY] };
-    return { person: { id: email, email, name: kept.name, ...from }, isIn: await this.#copy.belongs(email) };
+    const person = { id: email, email, name: kept.name, ...from };
+    return { person, isIn: isThere || (await this.#copy.belongs(email)) };
   }
 
   /** The person's workspace was deleted: their name is kept no more, unless they belong to another workspace. */

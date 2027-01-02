@@ -18,6 +18,7 @@ import { settle, tasksRoot, type Env } from './environment.ts';
 import { DbBelonging } from './infrastructure/database/belonging.ts';
 import { forgottenWith, heldStoresOver } from './infrastructure/database/heldStores.ts';
 import type { Database } from './infrastructure/database/schema.ts';
+import { DbSeats } from './infrastructure/database/seats.ts';
 import { DbVisits } from './infrastructure/database/visits.ts';
 import { STUDIO } from './infrastructure/demo/content.ts';
 import { SystemMoment } from './infrastructure/secrets.ts';
@@ -61,7 +62,8 @@ export async function copyOver(given: Env, db: Kysely<Database>, has: CopyHas): 
   const beside = { ...deps, partsOf: besideParts, isBeside: true };
   const open = (opened: Workspace | null): Promise<CopyWorkspace> => CopyWorkspace.open(beside, opened);
   const teamOf = teamOver(given, { own, reporter }, deps.members);
-  return new CopyWorkspaces(first, { store, belonging, visits: new DbVisits(db), open, teamOf });
+  const kept = { store, belonging, visits: new DbVisits(db), seats: new DbSeats(db) };
+  return new CopyWorkspaces(first, { ...kept, open, teamOf });
 }
 
 /**

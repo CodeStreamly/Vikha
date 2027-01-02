@@ -124,6 +124,40 @@ test('requests that come together, one while the question is on its way, share t
   assert.deepEqual([questions(), onTeam(other)], [1, ['pm-1']]);
 });
 
+test.each([
+  { answer: 'the very keeping held', keeping: '0', isHeard: false, asked: 0 },
+  { answer: 'another keeping', keeping: '1', isHeard: false, asked: 1 },
+  { answer: 'no such workspace', keeping: null, isHeard: false, asked: 1 },
+  { answer: 'the keeping held before a change was heard of', keeping: '0', isHeard: true, asked: 1 },
+])('a question asked with others’ and answered by $answer spares $asked of its own', async (row) => {
+  const { store, other, questions } = await pausedServer();
+  other.moment.at += 5;
+  const answer = other.copy.asking();
+  store.keepingOf = row.isHeard ? unanswered : store.keepingOf.bind(store);
+  const heard = row.isHeard ? ['workspace-1'] : [];
+  heard.forEach((id) => {
+    store.feed.tell(id);
+  });
+  await other.copy.settled();
+  Reflect.deleteProperty(store, 'keepingOf');
+  answer(row.keeping);
+  await other.copy.heldAsKept();
+  assert.equal(questions(), row.asked);
+});
+
+test('a question asked with others’ makes a word sure from when it was asked, not from its answer', async () => {
+  const { other, questions } = await pausedServer();
+  other.moment.at += 5;
+  const answer = other.copy.asking();
+  other.moment.at += 4;
+  answer('0');
+  await other.copy.heldAsKept();
+  const within = questions();
+  other.moment.at += 1;
+  await other.copy.heldAsKept();
+  assert.deepEqual([within, questions()], [0, 1]);
+});
+
 test("a server's own save is a sure word for the five seconds after it, one that found its work done too", async () => {
   const paused = await pausedServer();
   const { copy, moment } = paused.other;

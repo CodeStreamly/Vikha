@@ -48,6 +48,26 @@ export interface Shown {
   readonly agentKey: string | null;
 }
 
+/** A built plan, and apart from it the moment its task source was last read; null where none is read. */
+interface ReadApart {
+  readonly built: Built;
+  readonly readAt: string | null;
+}
+
+/**
+ * The built plan with the moment its task source was last read taken out of it, for a page told that moment beside its
+ * mark: a pull that brought nothing new then leaves the mark as it was.
+ *
+ * @remarks
+ * How the pulls go stays in the plan, so one that failed moves the mark. Without a source the moment is of the last
+ * change made in Vikha, and stays too. It is everyone's who is sent the plan (`seenFields.ts`).
+ */
+export function readingApart(built: Built): ReadApart {
+  const { asOf, sync } = built.plan;
+  if (sync === undefined || asOf === '') return { built, readAt: null };
+  return { built: { ...built, plan: { ...built.plan, asOf: '' } }, readAt: asOf };
+}
+
 /** What of a client moves the mark: not its last call, or every call would read each open page again, nor who allowed it. */
 function clientSeen({ grant, name, rights }: Connection): Pick<Connection, 'grant' | 'name' | 'rights'> {
   return { grant, name, rights };

@@ -14,6 +14,7 @@
  * @security the workspace a request is judged in - whoever lost their way in on another server has none here either
  */
 import type { Workspace } from '../domain/workspace.ts';
+import { afterKept } from './afterSave.ts';
 import type { HoldingDeps, Parts, Watcher } from './copyParts.ts';
 import { SureWord, type Asked } from './sureWord.ts';
 import type { KeptWorkspace, WorkspaceChanging } from './workspacePorts.ts';
@@ -80,10 +81,12 @@ export class HeldWorkspace {
    * Hold the workspace with this id as its store has it now (null, or no such one: none), its parts made again.
    *
    * @remarks
-   * Its changes are heard from before it is read, so none is missed between the two.
+   * Its changes are heard from before it is read, so none is missed between the two. What is held is no sure word from
+   * then on: when it cannot be read, the next request asks.
    */
   async hold(id: string | null): Promise<void> {
     this.#hear(id);
+    this.#word.doubt();
     const asked = this.#word.asking();
     await this.#become(id === null ? null : await this.#deps.store.asKept(id), asked);
   }
@@ -96,12 +99,15 @@ export class HeldWorkspace {
   /**
    * Keep what the change makes of the workspace with this id as its store has it, and hold that, its parts made again
    * unless it is the very keeping held.
+   *
+   * @throws what the store throws, nothing kept; LostAnswerError when it was kept and could not be held again: what is
+   *   held is unsure from then on, so the next request reads it.
    */
   async change(id: string, changing: WorkspaceChanging): Promise<Workspace> {
     const asked = this.#word.asking();
     const after = await this.#deps.store.change(id, changing);
     if (after.keeping === this.#kept?.keeping) this.#word.give(asked);
-    else await this.#become(after, asked);
+    else await afterKept(() => this.#become(after, asked));
     return after.workspace;
   }
 
@@ -125,6 +131,19 @@ export class HeldWorkspace {
    */
   async asKept(): Promise<void> {
     if (this.#kept !== null && !this.#word.isGood()) await this.#asked.ask();
+  }
+
+  /**
+   * A question about the workspace held asked from now together with others': what takes its answer, the keeping read.
+   *
+   * @remarks
+   * Only the very keeping held is a sure word; after any other answer it is asked about on its own (`asKept`).
+   */
+  asking(): (keeping: string | null) => void {
+    const asked = this.#word.asking();
+    return (keeping) => {
+      if (keeping === this.#kept?.keeping) this.#word.give(asked);
+    };
   }
 
   /** Hold what the store has where it differs from the workspace held; a word given meanwhile spares the question. */

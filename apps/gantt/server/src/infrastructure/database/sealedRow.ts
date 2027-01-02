@@ -3,9 +3,11 @@
 /** A workspace's row read and written: its settings validated, its tokens opened and sealed with the copy's key. */
 import { sql, type RawBuilder } from 'kysely';
 import type { KeptWorkspace } from '../../application/workspacePorts.ts';
+import type { OwnedWorkspace } from '../../domain/ownerAddresses.ts';
 import type { Workspace, WorkspaceSecrets } from '../../domain/workspace.ts';
 import type { Sealer } from '../sealing.ts';
 import { isNone, NO_SECRETS, SECRETS, SETTINGS } from './keptWorkspace.ts';
+import type { Db } from './queries.ts';
 
 /** The columns a workspace is read from. */
 export const WORKSPACE_COLUMNS = [
@@ -24,6 +26,23 @@ export const WORKSPACE_COLUMNS = [
  * began in, so a keeping is only ever told apart from another.
  */
 export const KEEPING: RawBuilder<string> = sql<string>`coalesce(workspaces.updated_at::text, '')`;
+
+/** The addresses a workspace's owner is one by, each alone among its settings; null where there is none. */
+const OWNER_COLUMNS = [
+  sql<string | null>`workspaces.settings->>'owner'`.as('owner'),
+  sql<string | null>`workspaces.settings->>'ownerAccount'`.as('ownerAccount'),
+  sql<string | null>`workspaces.settings->>'ownerName'`.as('ownerName'),
+] as const;
+
+/** What the workspace with this id is called and whose it is, with nothing else of its row read; null when there is none. */
+export async function ownedIn(db: Db, id: string): Promise<OwnedWorkspace | null> {
+  const named = db.selectFrom('workspaces').select(['id', 'name', ...OWNER_COLUMNS]);
+  const row = await named.where('id', '=', id).executeTakeFirst();
+  if (row === undefined) return null;
+  const { owner, ownerAccount, ownerName } = row;
+  const settings = { owner, ownerAccount: ownerAccount ?? undefined, ownerName: ownerName ?? undefined };
+  return { id: row.id, name: row.name, settings };
+}
 
 /** A row as read. */
 interface Row extends Pick<Workspace, 'id' | 'name' | 'address'> {

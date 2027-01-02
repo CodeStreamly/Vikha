@@ -52,7 +52,11 @@ function theirs(eb: ExpressionBuilder<Database, 'workspaces'>, email: Expression
 }
 
 /** The workspace with this id when it is this email's, lower case, as a query. */
-export function belongingTo(db: Db, id: string, email: Expression<string>): Expression<unknown> {
+export function belongingTo(
+  db: Db,
+  id: string,
+  email: Expression<string>,
+): SelectQueryBuilder<Database, 'workspaces', { id: string }> {
   return db
     .selectFrom('workspaces')
     .select('workspaces.id')
@@ -74,5 +78,11 @@ export class DbBelonging extends DbStore implements Belonging {
       .orderBy('workspaces.id')
       .execute();
     return rows.map((row) => row.id);
+  }
+
+  /** Whether the person belongs to the workspace with this id, by the very condition that lists them all. */
+  async isIn(id: string, email: string): Promise<boolean> {
+    const found = await belongingTo(this.db, id, sql<string>`${email.toLowerCase()}`).executeTakeFirst();
+    return found !== undefined;
   }
 }

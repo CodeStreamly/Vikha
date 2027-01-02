@@ -35,6 +35,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { knownAs } from '../domain/ownerAddresses.ts';
 import { NotOwnerError } from '../domain/workspace.ts';
+import { afterKept } from '../application/afterSave.ts';
 import type { SignInService } from '../application/signIn.ts';
 import { problemsIn, workspaceView } from '../application/workspaceView.ts';
 import { MAX_ICON, PROBLEMS } from '../common/workspaceSettings.ts';
@@ -61,9 +62,22 @@ const DELETE = z.object({ name: z.string().min(1).max(200), tell: z.literal('las
 /** The page that holds the workspace's delete, in the page's folder. */
 const DELETE_PAGE = { path: '/workspaceDelete.html', what: "workspace's delete page" };
 
+/** Do this for one who deleted a workspace: it is gone by now, so a failure is reported and keeps nobody in. */
+async function onceGone({ reporter }: Services, action: string, work: () => Promise<void>): Promise<void> {
+  try {
+    await work();
+  } catch (error: unknown) {
+    reporter.report(error, { action });
+  }
+}
+
 /** The way out after the delete: the session ended, or the name forgotten. */
-async function leaving(c: Ctx, signIn: SignInService | null): Promise<Response> {
-  return signIn === null ? bare(c, { status: 204, cookies: forgottenLines(c) }) : signedOut(c, signIn);
+async function leaving(c: Ctx, services: Services): Promise<Response> {
+  const { signIn } = services;
+  if (signIn === null) return bare(c, { status: 204, cookies: forgottenLines(c) });
+  const end: SignInService['end'] = (carried) =>
+    onceGone(services, 'end the session of who deleted a workspace', () => signIn.end(carried));
+  return signedOut(c, { end });
 }
 
 /** The way out with this told in it, its cookies as they are. */
@@ -101,7 +115,7 @@ function saved(c: Ctx, services: Services): Promise<Response> {
     const saver = { rights: rightsIn(c), given: services.calendar.given(person.email) };
     await services.workspace.change(change, { by: person.email.toLowerCase(), ...why }, saver);
     if (change.teamCalendar !== null) services.calendar.saved(person.email);
-    return viewed(c, services);
+    return afterKept(() => viewed(c, services));
   });
 }
 
@@ -111,7 +125,7 @@ function exampleDeleted(c: Ctx, services: Services): Promise<Response> {
     const person = askingPerson(c, services);
     if (person === null) return json(c, 401, { error: 'Enter first' });
     await services.workspace.clearExample(person.email);
-    return viewed(c, services);
+    return afterKept(() => viewed(c, services));
   });
 }
 
@@ -122,8 +136,8 @@ async function deleted(c: Ctx, services: Services, text: string): Promise<Respon
   const { name, tell } = DELETE.parse(JSON.parse(text));
   const owner = knownAs(services.workspace.held()?.settings ?? {}, person.email);
   const isLast = await services.workspace.remove({ by: { email: person.email }, name });
-  await services.entry.forget(owner);
-  const left = await leaving(c, services.signIn);
+  await onceGone(services, 'forget who deleted a workspace', () => services.entry.forget(owner));
+  const left = await leaving(c, services);
   return tell === undefined ? left : telling(left, { last: isLast });
 }
 

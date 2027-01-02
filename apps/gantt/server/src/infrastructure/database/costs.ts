@@ -183,39 +183,40 @@ export class DbCosts extends OwnerStore<StoredCost> implements CostsStore {
   }
 
   /**
-   * Mark the procurement deleted and log the change, in one transaction, when still as opened; returns the log.
+   * Mark the procurement deleted and log the change, in one transaction, when still as opened; returns the log, read in
+   * it: once the delete is kept, nothing more is asked of the database to answer it.
    *
    * @throws RangeError when the workspace holds no procurement of this id, and nothing is logged.
    */
-  async remove(opened: Opened, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]> {
-    const { id } = opened;
-    await changingKept(this.in(), async (trx) => {
-      await this.unchanged(trx, opened);
-      if (!(await this.#mark(trx, id, true))) throw new RangeError(`no procurement ${id}`);
-      await writeLog(this.in(trx), 'cost', [id, entry]);
+  remove(opened: Opened, entry: LogEntry<CostAction>): Promise<LogEntry<CostAction>[]> {
+    return this.#marked(opened, true, async (trx) => {
+      await writeLog(this.in(trx), 'cost', [opened.id, entry]);
+      return (await logOf(this.in(trx), 'cost', [opened.id])).map((e) => authoredOf(e, ACTIONS));
     });
-    return (await logOf(this.in(), 'cost', [id])).map((e) => authoredOf(e, ACTIONS));
   }
 
   /** Bring the deleted procurement back and log the change, in one transaction, when its log is still as opened. */
   restore(opened: Opened, entry: LogEntry<CostAction>): Promise<StoredCost> {
-    const { id } = opened;
-    return changingKept(this.in(), async (trx) => {
-      await this.unchanged(trx, opened);
-      if (!(await this.#mark(trx, id, false))) throw new RangeError(`no deleted procurement ${id}`);
-      return this.logged(trx, id, entry);
-    });
+    return this.#marked(opened, false, (trx) => this.logged(trx, opened.id, entry));
   }
 
-  /** Mark the workspace's procurement of this id deleted, or back, when it is not so yet; false when none was. */
-  async #mark(trx: Transaction<Database>, id: string, deleted: boolean): Promise<boolean> {
-    const changed = await trx
-      .updateTable('costs')
-      .set({ deleted })
-      .where('id', '=', id)
-      .where('workspace_id', '=', this.scope)
-      .where('deleted', '=', !deleted)
-      .executeTakeFirst();
-    return changed.numUpdatedRows > 0n;
+  /**
+   * Mark the workspace's procurement deleted, or back, when still as opened, and log it so, in one transaction.
+   *
+   * @throws RangeError when the workspace holds none of this id to mark so, and nothing is kept.
+   */
+  #marked<T>(opened: Opened, deleted: boolean, log: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
+    return changingKept(this.in(), async (trx) => {
+      await this.unchanged(trx, opened);
+      const marked = await trx
+        .updateTable('costs')
+        .set({ deleted })
+        .where('id', '=', opened.id)
+        .where('workspace_id', '=', this.scope)
+        .where('deleted', '=', !deleted)
+        .executeTakeFirst();
+      if (marked.numUpdatedRows === 0n) throw new RangeError(`no ${deleted ? '' : 'deleted '}procurement ${opened.id}`);
+      return log(trx);
+    });
   }
 }

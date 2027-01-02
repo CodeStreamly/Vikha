@@ -14,19 +14,12 @@
  * workspace is kept as they enter it (#388), never as an open page is read again. Whether the open workspace is the
  * copy's last (#464), which its delete says, is told to its owner alone.
  *
- * @perf A row is read per workspace a browser holds, a handful: each one's role comes from its own team and members.
+ * @perf What the rows of a sign-in need is read of all its workspaces together (`listedWorkspaces.ts`), not row by row.
  *
  * @security every switch - a workspace is entered only through a sign-in whose person is an active member of it
  */
 import type { Session, SignedIn } from './signInPorts.ts';
-import type {
-  Addressed,
-  AskedWorkspace,
-  Entered,
-  ListedWorkspace,
-  Membership,
-  SwitcherWorkspaces,
-} from './workspacePorts.ts';
+import type { Addressed, AskedWorkspace, Entered, Membership, SwitcherWorkspaces } from './workspacePorts.ts';
 
 /** How a browser is signed in: a name typed on a local copy, or an account's session with its email. */
 export type SignInWay =
@@ -85,6 +78,14 @@ export interface HeldSignIn {
   readonly entered: readonly Entered[];
 }
 
+/** A sign-in that has not run out. */
+type LiveSignIn = HeldSignIn & { readonly person: SignedIn };
+
+/** Whether the sign-in still names its person. */
+function isLive(signIn: HeldSignIn): signIn is LiveSignIn {
+  return signIn.person !== null;
+}
+
 /** One row of the switcher: the workspace, the email it is entered with, the role there (null: ran out). */
 export interface SwitcherRow {
   readonly id: string;
@@ -113,6 +114,17 @@ interface Listing {
   readonly rows: SwitcherRow[];
   readonly seen: Set<string>;
   readonly open: string | null;
+}
+
+/** Those of these workspaces that no row was looked for yet, each once; they count as looked for from now on. */
+function unseen<T extends Pick<Entered, 'id'>>({ seen }: Listing, those: readonly T[]): T[] {
+  const left: T[] = [];
+  for (const one of those) {
+    if (seen.has(one.id)) continue;
+    seen.add(one.id);
+    left.push(one);
+  }
+  return left;
 }
 
 /** The workspace switcher over the copy's workspaces. */
@@ -203,37 +215,33 @@ export class WorkspaceSwitcher {
 
   /** The rows of the workspaces the sign-in entered, not listed yet: by their names then once it ran out. */
   async #entered(listing: Listing, signIn: HeldSignIn): Promise<void> {
-    for (const entered of signIn.entered) {
-      if (listing.seen.has(entered.id)) continue;
-      listing.seen.add(entered.id);
-      const email = signIn.person?.email;
-      if (email === undefined) {
-        const { id, name } = entered;
-        const unknown = { address: null, logo: null, role: null, members: null, lastIn: null };
-        const under = { email: signIn.email, person: signIn.name };
-        listing.rows.push({ id, name, ...unknown, ...under, current: id === listing.open, expired: true });
-      } else {
-        await this.#listed(listing, signIn, await this.#workspaces.listedFor(entered.id, email));
-      }
+    const entered = unseen(listing, signIn.entered);
+    if (isLive(signIn)) {
+      await this.#listed(listing, signIn, entered);
+      return;
+    }
+    const unknown = { address: null, logo: null, role: null, members: null, lastIn: null };
+    const under = { email: signIn.email, person: signIn.name };
+    for (const { id, name } of entered) {
+      listing.rows.push({ id, name, ...unknown, ...under, current: id === listing.open, expired: true });
     }
   }
 
   /** The rows of the other workspaces a live sign-in's person belongs to, not listed yet. */
   async #others(listing: Listing, signIn: HeldSignIn): Promise<void> {
-    const email = signIn.person?.email;
-    if (email === undefined) return;
-    for (const id of await this.#workspaces.allOf(email)) {
-      if (listing.seen.has(id)) continue;
-      listing.seen.add(id);
-      await this.#listed(listing, signIn, await this.#workspaces.listedFor(id, email));
-    }
+    if (!isLive(signIn)) return;
+    const all = (await this.#workspaces.allOf(signIn.person.email)).map((id) => ({ id }));
+    await this.#listed(listing, signIn, unseen(listing, all));
   }
 
-  /** The row of a workspace the live sign-in's person is in, under its email or name; none when they are not. */
-  async #listed(listing: Listing, { email, name }: HeldSignIn, listed: ListedWorkspace | null): Promise<void> {
-    if (listed === null) return;
-    const isCurrent = listed.id === listing.open;
-    const last = isCurrent && listed.role === 'owner' ? { last: await this.#workspaces.isOnly(listed.id) } : {};
-    listing.rows.push({ ...listed, email, person: name, current: isCurrent, expired: false, ...last });
+  /** The rows of those of these workspaces the live sign-in's person is in, read together, under its email or name. */
+  async #listed(listing: Listing, signIn: LiveSignIn, those: readonly Pick<Entered, 'id'>[]): Promise<void> {
+    const { person, email, name } = signIn;
+    const ids = those.map(({ id }) => id);
+    for (const listed of await this.#workspaces.listedFor(ids, person.email)) {
+      const isCurrent = listed.id === listing.open;
+      const last = isCurrent && listed.role === 'owner' ? { last: await this.#workspaces.isOnly(listed.id) } : {};
+      listing.rows.push({ ...listed, email, person: name, current: isCurrent, expired: false, ...last });
+    }
   }
 }

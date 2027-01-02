@@ -119,16 +119,25 @@ async function addressAsked(c: Ctx, served: ServedWorkspaces): Promise<Response>
   return json(c, 200, { ok: await served.switcher.isFree(address) });
 }
 
+/** A workspace just made, and its maker's email. */
+interface MadeBy {
+  readonly id: string;
+  readonly email: string;
+}
+
 /**
  * How the person who made this workspace is seen in it.
  *
  * @remarks
  * The workspace is theirs by now, so a failure to keep this is reported and undoes nothing: made again, its address
- * would be taken. They set both in their settings.
+ * would be taken. They set both in their settings. The workspace itself reports it, once it is found.
  */
-async function seenAs({ profiles, reporter }: Services, email: string, face: ProfileChange): Promise<void> {
+async function seenAs(served: ServedWorkspaces, { id, email }: MadeBy, face: ProfileChange): Promise<void> {
+  let { reporter } = served.first();
   try {
-    await profiles.keep(email, face);
+    const made = await served.forPerson(email, id);
+    ({ reporter } = made);
+    await made.profiles.keep(email, face);
   } catch (error: unknown) {
     reporter.report(error, { action: 'keep the name and photo of who made a workspace' });
   }
@@ -152,7 +161,7 @@ async function added(c: Ctx, served: ServedWorkspaces, text: string): Promise<Re
     ? switcher.addFirst(person, asked)
     : switcher.add(person, asked));
   if (workspace === null) return notMade(c);
-  if (face !== null) await seenAs(await served.forPerson(person.email, workspace.id), person.email, face);
+  if (face !== null) await seenAs(served, { id: workspace.id, email: person.email }, face);
   await cameInto(served, workspace, person.email);
   const opened = openedLines(cameThrough(c), { id: workspace.id, name: workspace.name });
   return withCookies(json(c, 201, { workspace, ...urlField(c, workspace.address) }), opened);

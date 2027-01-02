@@ -8,7 +8,7 @@
  * names the workspace, and the id of a payment added is made here
  */
 import { randomUUID } from 'node:crypto';
-import type { DebtAction, LogEntry, PaymentOut } from '@vikha/domain';
+import { Serial, type DebtAction, type LogEntry, type PaymentOut } from '@vikha/domain';
 import { sql, type Transaction } from 'kysely';
 import type { Assignment, Opened, PaymentsStore, PaymentStep, TermsStep } from '../../application/ports.ts';
 import { addedId, isAddedHere } from '../../domain/addingPayment.ts';
@@ -26,14 +26,14 @@ import type {
   StoredStep,
   StoredTerms,
 } from '../../domain/stored.ts';
-import { addRates, financeKept, replaceFinance, startFinance } from './finance.ts';
+import { addRates, financeKept, holdMoney, replaceFinance, startFinance } from './finance.ts';
 import { HeldRecords } from './heldRecords.ts';
 import { OwnerStore } from './ownerStore.ts';
 import { outColumns, questionColumns, termsColumns } from './paymentColumns.ts';
 import { ACTIONS, writeStep } from './paymentLog.ts';
 import { insertPayments, insertReceipts, paymentsOf } from './paymentRows.ts';
 import { writeNaming } from './projects.ts';
-import type { Db } from './queries.ts';
+import type { Db, In } from './queries.ts';
 import type { Database } from './schema.ts';
 import { changingKept } from './workspaceRow.ts';
 
@@ -52,6 +52,15 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
     ],
   });
 
+  /**
+   * The saves of the workspace's money, one at a time.
+   *
+   * @remarks
+   * In the database they would wait for each other anyway, each with one of the server's few connections in hand: as many
+   * as there are, and nobody of another workspace is served. Here only the first of them has one.
+   */
+  readonly #line = new Serial();
+
   /** The planning rates and since when there are payments; null before either. */
   finance(): Promise<StoredFinance | null> {
     return financeKept(this.in());
@@ -63,7 +72,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
    * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
    */
   keepRates(taken: StoredFinance): Promise<StoredFinance> {
-    return changingKept(this.in(), (trx) => addRates(this.in(trx), taken));
+    return this.#inTurn((at) => addRates(at, taken));
   }
 
   /** The payments with these ids. */
@@ -129,11 +138,29 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
    */
   add(payment: NewPayment, starting: StoredFinance): Promise<StoredPayment> {
     const added = { ...payment, id: addedId(randomUUID()) };
-    return changingKept(this.in(), async (trx) => {
-      await startFinance(this.in(trx), starting);
+    return this.#inTurn(async (at, trx) => {
+      await startFinance(at, starting);
       await insertPayments([trx, this.scope], [added]);
       return this.#stepped(trx, added.id, added.log[0]);
     });
+  }
+
+  /**
+   * Write in the turn of the workspace's money, in one transaction.
+   *
+   * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
+   */
+  #inTurn<T>(write: (at: In, trx: Transaction<Database>) => Promise<T>): Promise<T> {
+    return this.#inLine(async (trx) => {
+      const at = this.in(trx);
+      await holdMoney(at);
+      return write(at, trx);
+    });
+  }
+
+  /** Write in one transaction, which begins once every save asked before it is over. */
+  #inLine<T>(write: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
+    return this.#line.run(() => changingKept(this.in(), write));
   }
 
   /** Inside the transaction, the payment with these terms and the line of its log. */
@@ -160,7 +187,7 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
    * workspace is kept no more.
    */
   #changing(opened: Opened, change: (trx: Transaction<Database>) => Promise<StoredPayment>): Promise<StoredPayment> {
-    return changingKept(this.in(), async (trx) => {
+    return this.#inLine(async (trx) => {
       const held = await trx
         .selectFrom('payments')
         .select('id')
@@ -180,13 +207,11 @@ export class DbPayments extends OwnerStore<StoredPayment> implements PaymentsSto
    * @throws RefusedError in a copy that holds no workspace, and nothing is kept.
    */
   load({ payments, rates, paidShare }: Imported, since: string): Promise<string[]> {
-    return changingKept(this.in(), async (trx) => {
-      await sql`LOCK TABLE finance, payments IN EXCLUSIVE MODE`.execute(trx);
+    return this.#inTurn(async (at, trx) => {
       const { rows } = await sql<{ id: string }>`SELECT id FROM payments
         WHERE workspace_id = ${this.scope}`.execute(trx);
       const held = new Set(rows.map(({ id }) => id));
       const isFirstFile = rows.every(({ id }) => isAddedHere(id));
-      const at = this.in(trx);
       const [given, kept] = [{ reporting: REPORTING, rates, rateSources: {}, paidShare, since }, await financeKept(at)];
       await (isFirstFile ? replaceFinance(at, withFile(given, kept)) : startFinance(at, given));
       const added = payments.filter(({ id }) => !held.has(id));

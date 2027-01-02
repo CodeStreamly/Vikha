@@ -7,9 +7,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { USUAL_WORK } from '@vikha/domain';
-import { LostAnswerError } from '../../../src/application/ownTasks.ts';
+import { openedAgain } from '../../../src/application/loadPlan.ts';
+import { LostAnswerError } from '../../../src/application/taskRefusals.ts';
 import { openDesignSystem } from '../../designSystem.ts';
-import { makeOwnTask, type FakeOwnTasks } from '../../ownTasks.ts';
+import type { FakeOwnTasks } from '../../fakeOwnTasks.ts';
+import { makeOpenedShop, makeOwnTask } from '../../ownTasks.ts';
 import { PLAN_HEARD, ShopPage } from '../../shopPage.ts';
 
 const design = await openDesignSystem();
@@ -21,9 +23,6 @@ function openLossy(...answers: Error[]): ShopPage {
     items: [],
     work: USUAL_WORK,
     store: (server) => ({
-      newId: () => server.newId(),
-      comment: (key, asked) => server.comment(key, asked),
-      change: (key, asked) => server.change(key, asked),
       add: async (asked) => {
         const made = await server.add(asked);
         const lost = left.shift();
@@ -73,6 +72,15 @@ for (const [how, see] of PLAN_HEARD) {
     assert.equal(await press(page, 'Pay'), 'AC-42');
   });
 }
+
+void test('AC1: the tasks shown before, drawn again with a later moment of the last pull, still bring the task made', async () => {
+  const page = openLossy(new LostAnswerError('no answer'));
+  const opened = makeOpenedShop([makeOwnTask()], USUAL_WORK);
+  page.keeper.show(opened);
+  await press(page, 'Pay');
+  page.keeper.show(openedAgain(opened, { ...opened.plan, asOf: '2026-12-04T09:10' }));
+  assert.equal(await press(page, 'Pay'), 'AC-41');
+});
 
 void test('AC1: a page drawn with no plan yet still brings the task made', async () => {
   const page = openLossy(new LostAnswerError('no answer'));
